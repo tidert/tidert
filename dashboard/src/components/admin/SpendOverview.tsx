@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Pager } from "@/components/admin/Pager";
 import { StatCard } from "@/components/admin/Primitives";
 import { UserCell } from "@/components/admin/UserCell";
 import { TableScroll } from "@/components/ui/table-scroll";
@@ -9,6 +10,8 @@ import { useUsageByApp, useUsageRequestsAdmin, useUsageTimeline, useUsageTopUser
 import { change, count, splitPeriods, usd } from "@/lib/spend";
 
 const PERIODS = [7, 30, 90] as const;
+const REQUESTS_PER_PAGE = 20;
+const APPS_PER_PAGE = 6;
 
 const axisTick = { fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" };
 const tooltipStyle = {
@@ -20,9 +23,11 @@ const tooltipStyle = {
 
 export function SpendOverview() {
   const [days, setDays] = useState<number>(30);
+  const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
+  const [appPage, setAppPage] = useState(0);
   const spend = useUsageTimeline("cost_usd", days * 2);
   const requests = useUsageTimeline("requests", days * 2);
-  const recent = useUsageRequestsAdmin({ limit: 20, days });
+  const recent = useUsageRequestsAdmin({ limit: REQUESTS_PER_PAGE, days, cursor: cursors[cursors.length - 1] });
   const topUsers = useUsageTopUsers("cost_usd", days, 10);
   const apps = useUsageByApp(days, 20);
 
@@ -33,6 +38,13 @@ export function SpendOverview() {
   const users = topUsers.data?.users ?? [];
   const appRows = [...(apps.data?.apps ?? [])].sort((a, b) => b.cost_usd - a.cost_usd);
   const maxApp = appRows[0]?.cost_usd ?? 0;
+  const appPages = Math.max(1, Math.ceil(appRows.length / APPS_PER_PAGE));
+  const shownApps = appRows.slice(appPage * APPS_PER_PAGE, (appPage + 1) * APPS_PER_PAGE);
+  const choosePeriod = (p: number) => {
+    setDays(p);
+    setCursors([undefined]);
+    setAppPage(0);
+  };
 
   return (
     <section className="space-y-4">
@@ -46,7 +58,7 @@ export function SpendOverview() {
             <button
               key={p}
               type="button"
-              onClick={() => setDays(p)}
+              onClick={() => choosePeriod(p)}
               aria-pressed={days === p}
               className={cn(
                 "rounded-md border px-3 py-1 font-mono text-xs",
@@ -127,7 +139,7 @@ export function SpendOverview() {
             <p className="py-8 text-center text-sm text-muted-foreground">No application has spent in this period.</p>
           ) : (
             <ul className="space-y-3">
-              {appRows.map((a) => (
+              {shownApps.map((a) => (
                 <li key={a.app_id}>
                   <div className="flex items-baseline justify-between gap-2 text-sm">
                     <span className="truncate font-mono">{a.app_id}</span>
@@ -142,6 +154,16 @@ export function SpendOverview() {
                 </li>
               ))}
             </ul>
+          )}
+          {appRows.length > APPS_PER_PAGE && (
+            <Pager
+              page={appPage + 1}
+              label={`${appRows.length} applications`}
+              hasPrevious={appPage > 0}
+              hasNext={appPage < appPages - 1}
+              onPrevious={() => setAppPage((p) => p - 1)}
+              onNext={() => setAppPage((p) => p + 1)}
+            />
           )}
         </div>
       </div>
@@ -184,6 +206,17 @@ export function SpendOverview() {
             </tbody>
           </table>
         </TableScroll>
+        {recent.data && (
+          <Pager
+            page={cursors.length}
+            label={summary ? `${summary.requests.toLocaleString()} requests in ${days} days` : undefined}
+            hasPrevious={cursors.length > 1}
+            hasNext={recent.data.has_more}
+            loading={recent.isFetching}
+            onPrevious={() => setCursors((c) => c.slice(0, -1))}
+            onNext={() => recent.data?.next_cursor && setCursors((c) => [...c, recent.data!.next_cursor])}
+          />
+        )}
       </div>
     </section>
   );

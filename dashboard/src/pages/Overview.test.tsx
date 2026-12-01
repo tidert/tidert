@@ -1,11 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import Overview from "./Overview";
 import { change, splitPeriods } from "@/lib/spend";
 
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+
+const requestPages: (string | undefined)[] = [];
 
 const empty = { data: undefined, isLoading: false, error: null };
 const today = new Date().toISOString().slice(0, 10);
@@ -34,12 +36,18 @@ vi.mock("@/lib/api/usage", () => ({
   }),
   useUsageTopUsers: () => ({ data: { users: [{ user_id: "rellay:fred", value: 30 }] } }),
   useUsageByApp: () => ({ data: { apps: [{ app_id: "rellay-assistant", cost_usd: 30, requests: 40, users: 1, sessions: 3 }] } }),
-  useUsageRequestsAdmin: () => ({
+  useUsageRequestsAdmin: (opts: { cursor?: string }) => {
+    requestPages.push(opts.cursor);
+    return {
+    isFetching: false,
     data: {
+      has_more: !opts.cursor,
+      next_cursor: opts.cursor ? undefined : "page-2",
       summary: { requests: 40, prompt_tokens: 100000, cache_read_tokens: 90000, completion_tokens: 2000, cost_usd: 30, distinct_users: 1 },
       items: [{ id: "1", created_at: new Date().toISOString(), user_id: "rellay:fred", app_id: "rellay-assistant", prompt_tokens: 49760, cache_read_tokens: 49580, completion_tokens: 300, cost_usd: 0.0075 }],
     },
-  }),
+    };
+  },
 }));
 
 describe("overview", () => {
@@ -58,6 +66,22 @@ describe("overview", () => {
     expect(screen.getByText("Latest requests")).toBeTruthy();
     expect(screen.getAllByText("rellay-assistant").length).toBeGreaterThan(0);
     expect(screen.queryByText(/undefined|NaN/)).toBeNull();
+  });
+
+  it("pages through the requests instead of growing the table", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Overview />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/^page 1/)).toBeTruthy();
+    fireEvent.click(screen.getByText("next →"));
+    expect(requestPages.at(-1)).toBe("page-2");
+    expect(screen.getByText(/^page 2/)).toBeTruthy();
+    fireEvent.click(screen.getByText("← previous"));
+    expect(requestPages.at(-1)).toBeUndefined();
   });
 
   it("splits a timeline into this period and the previous one, day by day", () => {
