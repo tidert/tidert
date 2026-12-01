@@ -1,0 +1,190 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { StatCard } from "@/components/admin/Primitives";
+import { UserCell } from "@/components/admin/UserCell";
+import { TableScroll } from "@/components/ui/table-scroll";
+import { cn } from "@/lib/utils";
+import { useUsageByApp, useUsageRequestsAdmin, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
+import { change, count, splitPeriods, usd } from "@/lib/spend";
+
+const PERIODS = [7, 30, 90] as const;
+
+const axisTick = { fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" };
+const tooltipStyle = {
+  background: "hsl(var(--popover))",
+  border: "1px solid hsl(var(--border))",
+  fontFamily: "monospace",
+  fontSize: 11,
+};
+
+export function SpendOverview() {
+  const [days, setDays] = useState<number>(30);
+  const spend = useUsageTimeline("cost_usd", days * 2);
+  const requests = useUsageTimeline("requests", days * 2);
+  const recent = useUsageRequestsAdmin({ limit: 20, days });
+  const topUsers = useUsageTopUsers("cost_usd", days, 10);
+  const apps = useUsageByApp(days, 20);
+
+  const spendSplit = useMemo(() => splitPeriods(spend.data?.series ?? [], days), [spend.data, days]);
+  const reqSplit = useMemo(() => splitPeriods(requests.data?.series ?? [], days), [requests.data, days]);
+  const summary = recent.data?.summary;
+  const cachedShare = summary && summary.prompt_tokens > 0 ? (summary.cache_read_tokens / summary.prompt_tokens) * 100 : 0;
+  const users = topUsers.data?.users ?? [];
+  const appRows = [...(apps.data?.apps ?? [])].sort((a, b) => b.cost_usd - a.cost_usd);
+  const maxApp = appRows[0]?.cost_usd ?? 0;
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">consumption</div>
+          <h2 className="text-lg font-semibold">Who spends what</h2>
+        </div>
+        <div className="flex gap-1" role="group" aria-label="Period">
+          {PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setDays(p)}
+              aria-pressed={days === p}
+              className={cn(
+                "rounded-md border px-3 py-1 font-mono text-xs",
+                days === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {p} days
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard label={`Spend · ${days} days`} value={usd(spendSplit.current)} hint={change(spendSplit.current, spendSplit.previous)} accent="primary" />
+        <StatCard label="Requests" value={count(reqSplit.current)} hint={change(reqSplit.current, reqSplit.previous)} />
+        <StatCard label="Active users" value={summary ? summary.distinct_users : "—"} hint={`over ${days} days`} />
+        <StatCard
+          label="Read from cache"
+          value={summary ? `${cachedShare.toFixed(0)}%` : "—"}
+          hint={summary ? `${count(summary.cache_read_tokens)} of ${count(summary.prompt_tokens)} input tokens` : undefined}
+          accent={cachedShare >= 50 ? "accent" : cachedShare > 0 ? "warning" : undefined}
+        />
+      </div>
+
+      <div className="surface rounded-lg p-4">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="text-sm font-medium">Spend per day</div>
+          <div className="flex items-center gap-4 font-mono text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-primary" />last {days} days</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0 w-3 border-t border-dashed border-muted-foreground" />previous {days} days</span>
+          </div>
+        </div>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={spendSplit.rows}>
+              <defs>
+                <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.03} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+              <XAxis dataKey="date" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`} minTickGap={16} />
+              <YAxis tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => usd(v)} width={56} />
+              <Tooltip
+                contentStyle={tooltipStyle}
+                formatter={(v: number, name: string) => [usd(v), name === "current" ? "this day" : `same day, previous ${days} days`]}
+              />
+              <Area type="monotone" dataKey="current" stroke="hsl(var(--primary))" strokeWidth={1.75} fill="url(#spendFill)" />
+              <Line type="monotone" dataKey="previous" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="surface rounded-lg p-4">
+          <div className="mb-2 text-sm font-medium">Top users by spend</div>
+          {users.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No spend in this period.</p>
+          ) : (
+            <div style={{ height: Math.max(160, users.length * 30) }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={users} layout="vertical" margin={{ left: 8, right: 16 }}>
+                  <XAxis type="number" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => usd(v)} />
+                  <YAxis type="category" dataKey="user_id" tick={axisTick} tickLine={false} axisLine={false} width={150} tickFormatter={(u: string) => (u.length > 22 ? `${u.slice(0, 21)}…` : u)} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [usd(v), "spend"]} cursor={{ fill: "hsl(var(--muted))" }} />
+                  <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 3, 3, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="surface rounded-lg p-4">
+          <div className="mb-2 text-sm font-medium">Spend by application</div>
+          {appRows.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No application has spent in this period.</p>
+          ) : (
+            <ul className="space-y-3">
+              {appRows.map((a) => (
+                <li key={a.app_id}>
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-mono">{a.app_id}</span>
+                    <span className="font-mono tabular-nums">{usd(a.cost_usd)}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-muted">
+                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${maxApp > 0 ? (a.cost_usd / maxApp) * 100 : 0}%` }} />
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                    {count(a.requests)} requests · {a.users} users · {a.sessions} conversations
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="surface rounded-lg p-4">
+        <div className="mb-2 flex items-baseline justify-between">
+          <div className="text-sm font-medium">Latest requests</div>
+          <Link to="/usage" className="font-mono text-[11px] text-muted-foreground hover:text-foreground">all requests →</Link>
+        </div>
+        <TableScroll>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <th className="py-2 pr-3">When</th>
+                <th className="py-2 pr-3">User</th>
+                <th className="py-2 pr-3">App</th>
+                <th className="py-2 pr-3 text-right">Input</th>
+                <th className="py-2 pr-3 text-right">From cache</th>
+                <th className="py-2 pr-3 text-right">Output</th>
+                <th className="py-2 text-right">Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(recent.data?.items ?? []).map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
+                  <td className="py-2 pr-3"><UserCell user_id={r.user_id} /></td>
+                  <td className="py-2 pr-3 font-mono text-xs">{r.app_id ?? "—"}</td>
+                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.prompt_tokens)}</td>
+                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.cache_read_tokens)}</td>
+                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.completion_tokens)}</td>
+                  <td className={cn("py-2 text-right font-mono tabular-nums", r.error_code ? "text-destructive" : "")}>{r.error_code ? r.error_code : usd(r.cost_usd)}</td>
+                </tr>
+              ))}
+              {recent.data && recent.data.items.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-muted-foreground">No request in this period.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </TableScroll>
+      </div>
+    </section>
+  );
+}
