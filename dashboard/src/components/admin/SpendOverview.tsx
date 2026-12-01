@@ -1,17 +1,19 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Paged } from "@/components/admin/Paged";
 import { Pager } from "@/components/admin/Pager";
 import { StatCard } from "@/components/admin/Primitives";
 import { UserCell } from "@/components/admin/UserCell";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { cn } from "@/lib/utils";
 import { useUserDirectory } from "@/lib/api/auth";
-import { useUsageByApp, useUsageRequestsAdmin, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
+import { useUsageByApp, useUsageRequestsAdmin, useUsageSessionsList, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
 import { change, count, splitPeriods, usd } from "@/lib/spend";
 
 const PERIODS = [7, 30, 90] as const;
-const REQUESTS_PER_PAGE = 20;
+const REQUESTS_PER_PAGE = 8;
+const CONVERSATIONS_PER_PAGE = 8;
 const APPS_PER_PAGE = 6;
 
 const axisTick = { fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" };
@@ -22,6 +24,13 @@ const tooltipStyle = {
   fontSize: 11,
 };
 
+function when(iso: string): string {
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return sameDay ? time : `${d.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
+}
+
 export function SpendOverview() {
   const [days, setDays] = useState<number>(30);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -31,6 +40,7 @@ export function SpendOverview() {
   const recent = useUsageRequestsAdmin({ limit: REQUESTS_PER_PAGE, days, cursor: cursors[cursors.length - 1] });
   const topUsers = useUsageTopUsers("cost_usd", days, 10);
   const apps = useUsageByApp(days, 20);
+  const conversations = useUsageSessionsList(days, 200);
 
   const spendSplit = useMemo(() => splitPeriods(spend.data?.series ?? [], days), [spend.data, days]);
   const reqSplit = useMemo(() => splitPeriods(requests.data?.series ?? [], days), [requests.data, days]);
@@ -175,6 +185,48 @@ export function SpendOverview() {
 
       <div className="surface rounded-lg p-4">
         <div className="mb-2 flex items-baseline justify-between">
+          <div className="text-sm font-medium">Recent conversations</div>
+          <Link to="/sessions" className="font-mono text-[11px] text-muted-foreground hover:text-foreground">all conversations →</Link>
+        </div>
+        <Paged rows={conversations.data?.sessions ?? []} size={CONVERSATIONS_PER_PAGE}>{(pageRows) => (
+          <TableScroll>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="py-2 pr-3">Last activity</th>
+                  <th className="py-2 pr-3">User</th>
+                  <th className="py-2 pr-3">App</th>
+                  <th className="py-2 pr-3 text-right">Requests</th>
+                  <th className="py-2 pr-3 text-right">Tokens</th>
+                  <th className="py-2 pr-3 text-right">Cost</th>
+                  <th className="py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((c) => (
+                  <tr key={c.session_id} className="border-t border-border">
+                    <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{c.last_seen_at ? when(c.last_seen_at) : "—"}</td>
+                    <td className="py-2 pr-3">{c.user_id ? <Link to={`/users/${encodeURIComponent(c.user_id)}`}><UserCell user_id={c.user_id} /></Link> : "—"}</td>
+                    <td className="py-2 pr-3 font-mono text-xs">{c.app_id ?? "—"}</td>
+                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{c.events}</td>
+                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(c.prompt_tokens + c.completion_tokens)}</td>
+                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{usd(c.cost_usd)}</td>
+                    <td className="py-2 text-right"><Link to={`/sessions/${encodeURIComponent(c.session_id)}`} className="font-mono text-[11px] text-primary hover:underline">open →</Link></td>
+                  </tr>
+                ))}
+                {conversations.data && conversations.data.sessions.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-muted-foreground">No conversation in this period.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </TableScroll>
+        )}</Paged>
+      </div>
+
+      <div className="surface rounded-lg p-4">
+        <div className="mb-2 flex items-baseline justify-between">
           <div className="text-sm font-medium">Latest requests</div>
           <Link to="/usage" className="font-mono text-[11px] text-muted-foreground hover:text-foreground">all requests →</Link>
         </div>
@@ -185,27 +237,29 @@ export function SpendOverview() {
                 <th className="py-2 pr-3">When</th>
                 <th className="py-2 pr-3">User</th>
                 <th className="py-2 pr-3">App</th>
-                <th className="py-2 pr-3 text-right">Input</th>
-                <th className="py-2 pr-3 text-right">From cache</th>
-                <th className="py-2 pr-3 text-right">Output</th>
+                <th className="py-2 pr-3">Conversation</th>
+                <th className="py-2 pr-3 text-right">Tokens in · cached · out</th>
                 <th className="py-2 text-right">Cost</th>
               </tr>
             </thead>
             <tbody>
               {(recent.data?.items ?? []).map((r) => (
                 <tr key={r.id} className="border-t border-border">
-                  <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</td>
-                  <td className="py-2 pr-3"><UserCell user_id={r.user_id} /></td>
+                  <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{when(r.created_at)}</td>
+                  <td className="py-2 pr-3"><Link to={`/users/${encodeURIComponent(r.user_id)}`}><UserCell user_id={r.user_id} /></Link></td>
                   <td className="py-2 pr-3 font-mono text-xs">{r.app_id ?? "—"}</td>
-                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.prompt_tokens)}</td>
-                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.cache_read_tokens)}</td>
-                  <td className="py-2 pr-3 text-right font-mono tabular-nums">{count(r.completion_tokens)}</td>
+                  <td className="py-2 pr-3 font-mono text-xs">
+                    {r.session_id ? <Link to={`/sessions/${encodeURIComponent(r.session_id)}`} className="text-primary hover:underline">{r.session_id.slice(0, 8)}</Link> : "—"}
+                  </td>
+                  <td className="py-2 pr-3 text-right font-mono text-xs tabular-nums">
+                    {count(r.prompt_tokens)} · <span className={r.cache_read_tokens > 0 ? "text-accent" : "text-muted-foreground"}>{count(r.cache_read_tokens)}</span> · {count(r.completion_tokens)}
+                  </td>
                   <td className={cn("py-2 text-right font-mono tabular-nums", r.error_code ? "text-destructive" : "")}>{r.error_code ? r.error_code : usd(r.cost_usd)}</td>
                 </tr>
               ))}
               {recent.data && recent.data.items.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted-foreground">No request in this period.</td>
+                  <td colSpan={6} className="py-8 text-center text-muted-foreground">No request in this period.</td>
                 </tr>
               )}
             </tbody>
