@@ -6,6 +6,7 @@ import { StatCard } from "@/components/admin/Primitives";
 import { UserCell } from "@/components/admin/UserCell";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { cn } from "@/lib/utils";
+import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageByApp, useUsageRequestsAdmin, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
 import { change, count, splitPeriods, usd } from "@/lib/spend";
 
@@ -35,7 +36,11 @@ export function SpendOverview() {
   const reqSplit = useMemo(() => splitPeriods(requests.data?.series ?? [], days), [requests.data, days]);
   const summary = recent.data?.summary;
   const cachedShare = summary && summary.prompt_tokens > 0 ? (summary.cache_read_tokens / summary.prompt_tokens) * 100 : 0;
-  const users = topUsers.data?.users ?? [];
+  const directory = useUserDirectory();
+  const users = (topUsers.data?.users ?? []).map((u) => {
+    const known = directory.data?.get(u.user_id);
+    return { ...u, label: known?.email || known?.display_name || u.user_id };
+  });
   const appRows = [...(apps.data?.apps ?? [])].sort((a, b) => b.cost_usd - a.cost_usd);
   const maxApp = appRows[0]?.cost_usd ?? 0;
   const appPages = Math.max(1, Math.ceil(appRows.length / APPS_PER_PAGE));
@@ -124,7 +129,7 @@ export function SpendOverview() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={users} layout="vertical" margin={{ left: 8, right: 16 }}>
                   <XAxis type="number" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => usd(v)} />
-                  <YAxis type="category" dataKey="user_id" tick={axisTick} tickLine={false} axisLine={false} width={150} tickFormatter={(u: string) => (u.length > 22 ? `${u.slice(0, 21)}…` : u)} />
+                  <YAxis type="category" dataKey="label" tick={axisTick} tickLine={false} axisLine={false} width={190} tickFormatter={(u: string) => (u.length > 28 ? `${u.slice(0, 27)}…` : u)} />
                   <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [usd(v), "spend"]} cursor={{ fill: "hsl(var(--muted))" }} />
                   <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 3, 3, 0]} />
                 </BarChart>

@@ -21,7 +21,7 @@ vi.mock("recharts", async () => {
   const actual = await vi.importActual<typeof import("recharts")>("recharts");
   return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div style={{ width: 800, height: 300 }}>{children}</div> };
 });
-vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => empty }));
+vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => ({ data: new Map([["rellay:fred", { id: "rellay:fred", email: "fred@agency.test", display_name: null }]]) }) }));
 vi.mock("@/lib/api/health", () => ({ useHealthz: () => empty, useReadyz: () => empty }));
 vi.mock("@/lib/api/costcap", () => ({
   useCostCap: () => empty,
