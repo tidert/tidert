@@ -1,0 +1,42 @@
+package db
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// sqliteColumns are columns added after the SQLite schema was first created.
+// SQLite has no ADD COLUMN IF NOT EXISTS, so each is added when missing.
+var sqliteColumns = []struct{ table, column, decl string }{
+	{"gateway_models", "pricing_source", "TEXT NOT NULL DEFAULT 'auto'"},
+	{"gateway_models", "markup_percent", "REAL"},
+	{"gateway_usage_events", "upstream_cost_usd", "REAL NOT NULL DEFAULT 0"},
+	{"gateway_models", "price_tiers", "TEXT NOT NULL DEFAULT '[]'"},
+	{"gateway_models", "cost_per_web_search", "REAL NOT NULL DEFAULT 0"},
+	{"gateway_models", "cost_per_image", "REAL NOT NULL DEFAULT 0"},
+}
+
+func ensureSQLiteColumns(ctx context.Context, p *Pool) error {
+	for _, c := range sqliteColumns {
+		rows, err := p.lite.db.QueryContext(ctx, `SELECT name FROM pragma_table_info(?)`, c.table)
+		if err != nil {
+			return fmt.Errorf("migrations: columns of %s: %w", c.table, err)
+		}
+		found := false
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err == nil && strings.EqualFold(name, c.column) {
+				found = true
+			}
+		}
+		rows.Close()
+		if found {
+			continue
+		}
+		if _, err := p.lite.db.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, c.table, c.column, c.decl)); err != nil {
+			return fmt.Errorf("migrations: add %s.%s: %w", c.table, c.column, err)
+		}
+	}
+	return nil
+}

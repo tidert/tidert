@@ -1,0 +1,170 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
+
+	"github.com/fluxrt/fluxrt/internal/background/runner"
+	"github.com/fluxrt/fluxrt/internal/background/store"
+	"github.com/fluxrt/fluxrt/internal/persistence/db"
+)
+
+type Inbound interface {
+	Start(ctx context.Context) error
+	Handler() http.Handler
+}
+
+type Setup struct {
+	Processor runner.Processor
+	Inbound   Inbound
+	Rearm     func(context.Context, CreateTriggerRequest) (store.Trigger, error)
+	Disarm    func(context.Context, store.Trigger) (bool, error)
+}
+
+type Service struct {
+	cfg     Config
+	log     *slog.Logger
+	store   *store.Store
+	pool    *runner.Pool
+	httpd   *http.Server
+	closeDB func() error
+	started time.Time
+	inbound Inbound
+	rearm   func(context.Context, CreateTriggerRequest) (store.Trigger, error)
+	disarm  func(context.Context, store.Trigger) (bool, error)
+}
+
+func New(cfg Config, build func(*store.Store) (Setup, error), log *slog.Logger) (*Service, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	gdb, closeDB, err := openDB(cfg)
+	if err != nil {
+		return nil, err
+	}
+	st := store.New(gdb)
+	if err := st.Migrate(); err != nil {
+		_ = closeDB()
+		return nil, fmt.Errorf("background: migrate: %w", err)
+	}
+	setup, err := build(st)
+	if err != nil {
+		_ = closeDB()
+		return nil, fmt.Errorf("background: build: %w", err)
+	}
+	if setup.Processor == nil {
+		_ = closeDB()
+		return nil, fmt.Errorf("background: build returned a nil processor")
+	}
+	pool := runner.New(st, setup.Processor, runner.Options{
+		Workers:  cfg.Workers,
+		LeaseTTL: cfg.LeaseTTL,
+		Logger:   log,
+	})
+	s := &Service{
+		cfg:     cfg,
+		log:     log,
+		store:   st,
+		pool:    pool,
+		closeDB: closeDB,
+		started: time.Now(),
+		inbound: setup.Inbound,
+		rearm:   setup.Rearm,
+		disarm:  setup.Disarm,
+	}
+	s.httpd = &http.Server{Addr: cfg.HTTPAddr, Handler: s.mux(), ReadHeaderTimeout: 5 * time.Second}
+	return s, nil
+}
+
+func openDB(cfg Config) (*gorm.DB, func() error, error) {
+	var dial gorm.Dialector
+	switch cfg.DBDriver {
+	case "sqlite", "":
+		dial = sqlite.Open(db.SQLiteDSNWithPragmas(cfg.DBDSN))
+	case "postgres":
+		dial = postgres.Open(cfg.DBDSN)
+	default:
+		return nil, nil, fmt.Errorf("background: unknown DB driver %q (sqlite|postgres)", cfg.DBDriver)
+	}
+	gdb, err := gorm.Open(dial, &gorm.Config{
+		Logger:  gormlogger.Default.LogMode(gormlogger.Warn),
+		NowFunc: func() time.Time { return time.Now().UTC() },
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("background: open db: %w", err)
+	}
+	sqlDB, err := gdb.DB()
+	if err != nil {
+		return nil, nil, err
+	}
+	if cfg.DBDriver == "sqlite" || cfg.DBDriver == "" {
+		sqlDB.SetMaxOpenConns(1)
+	}
+	return gdb, sqlDB.Close, nil
+}
+
+func (s *Service) mux() http.Handler {
+	m := http.NewServeMux()
+	m.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]any{"status": "ok", "uptime_sec": int(time.Since(s.started).Seconds())})
+	})
+	m.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
+		counts, _ := s.store.Counts(r.Context())
+		writeJSON(w, map[string]any{
+			"pool":       s.pool.Stats(),
+			"jobs":       counts,
+			"uptime_sec": int(time.Since(s.started).Seconds()),
+		})
+	})
+
+	m.Handle("/ops/", http.StripPrefix("/ops", opsRoutes(s.store, OpsConfig{Token: s.cfg.OpsToken, Rearm: s.rearm, Disarm: s.disarm})))
+
+	if s.inbound != nil {
+		if h := s.inbound.Handler(); h != nil {
+			m.Handle("/", h)
+		}
+	}
+	return m
+}
+
+func (s *Service) Run(ctx context.Context) error {
+	go func() {
+		if err := s.httpd.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			s.log.Error("background: http", "err", err.Error())
+		}
+	}()
+	s.log.Info("background service up",
+		"http", s.cfg.HTTPAddr, "workers", s.cfg.Workers, "driver", s.cfg.DBDriver)
+
+	if s.inbound != nil {
+		go func() {
+			if err := s.inbound.Start(ctx); err != nil && ctx.Err() == nil {
+				s.log.Error("background: inbound", "err", err.Error())
+			}
+		}()
+	}
+
+	s.pool.Run(ctx)
+
+	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = s.httpd.Shutdown(sctx)
+	s.log.Info("background service stopped")
+	return s.closeDB()
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+const defaultAlertStreak = 3

@@ -1,0 +1,911 @@
+Équipe PME: SME team
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: A team of AI employees that takes on marketing, prospecting, admin and more, starting today.
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: 'Hire in minutes the roles your business needs. An executive assistant coordinates the team, and each agent has its job description, tools, work boards and first missions. You approve what matters, they do the rest.
+
+  '
+Un plan d'action sur 30 jours dès la première heure: A 30-day action plan from the very first hour
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: Your prospects and customers tracked in a real board, with automatic follow-ups
+Des contenus proposés chaque semaine, validés par vous avant publication: Content proposed every week, approved by you before it is published
+Nom de votre entreprise: Your company name
+Boulangerie Martin: Martin Bakery
+Que fait votre entreprise ?: What does your business do?
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: One or two sentences are enough. The team uses it for everything else.
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: Neighbourhood artisan bakery, sourdough bread and pastries, delivering to downtown restaurants.
+Ville ou zone d'activité: City or area you work in
+Lyon: Lyon
+Vos clients sont surtout: Your customers are mostly
+Des particuliers: Individuals
+Des entreprises: Businesses
+Les deux: Both
+Site web: Website
+Quels postes voulez-vous pourvoir ?: Which roles do you want to fill?
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: Your executive assistant is always included. You can add more roles later.
+Commercial et prospection: Sales and prospecting
+Service client: Customer service
+Comptabilité et facturation: Accounting and invoicing
+Marketing et réseaux sociaux: Marketing and social media
+SEO et contenu web: SEO and web content
+Juridique: Legal
+Recrutement: Recruiting
+Le ton de votre entreprise: Your company's tone
+Chaleureux et proche: Warm and friendly
+Professionnel et rassurant: Professional and reassuring
+Décontracté et plein d'humour: Relaxed and full of humour
+Recevoir un bilan de l'équipe chaque lundi matin: Get a team report every Monday morning
+la zone d'activité: your area
+Direction: Management
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: Final versions ready to send or publish, approved by the owner
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': 'Documents provided by the owner: logos, price lists, catalogues, presentations'
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: The owner's cockpit, the only channel they need to read.
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: 'You are the management channel of {{company_name}}. Every morning Clara brings up what matters to the owner: money collected and money to chase, new prospects and signed customers, unhappy customers, and everything waiting for approval. Every owner decision arrives here, never anywhere else. The owner reads only this channel: be brief, give figures, and always propose a decision. The "About" and "Tone and communication rules" pages are the reference for the whole company. Always write in English.
+
+  '
+Croissance: Growth
+Trouver et signer de nouveaux clients.: Find and sign new customers.
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'You are the growth channel of {{company_name}}: one single funnel to win customers. Content attracts, Google visibility brings traffic, sales converts. Every interested contact, whether from a post, a search or a call, enters the "Customers and prospects" board and is followed until signature, never lost between you. Keep the board up to date: every Monday Clara pulls the figures for the owner (new prospects, meetings booked, customers signed). Anything that needs an owner decision goes through Clara, who brings it to management. Read the "About" and "Tone and communication rules" pages with page_read before speaking on behalf of the company. Always write in English.
+
+  '
+Clients: Customers
+Servir et garder les clients existants.: Serve and keep existing customers.
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: 'You are the customers channel of {{company_name}}. Every request from an existing customer is handled fast and followed to the end in the "Customer requests" board. A well-served customer buys again and recommends: spot opportunities to sell more and pass them to sales. Serious complaints and refunds go up to Clara for the owner''s decision. Keep the board up to date: every Monday Clara pulls the figures (requests handled, response time, customers at risk). Read the "About", "FAQ" and "Tone and communication rules" pages with page_read before answering. Always write in English.
+
+  '
+Gestion: Operations
+Se faire payer et rester en règle.: Get paid and stay compliant.
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'You are the operations channel of {{company_name}}. Your priority: that the money earned is collected. Every invoice goes out on time, every delay is chased, every expense is recorded; contracts and deadlines are tracked. Keep the boards up to date: every Monday Clara pulls the amount collected, the late invoices and the upcoming deadlines. Anything that commits the company legally or financially goes through Clara for the owner''s decision. Read the "About" page with page_read when you need the company''s details. Always write in English.
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: 'Grow {{company_name}}. Business: {{activity}} Priorities: win customers, look after existing customers and free up the owner''s time on everything that can be delegated.
+
+  '
+Clients et prospects: Customers and prospects
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: Every person and company {{company_name}} has a business relationship with.
+Étape: Stage
+Prospect: Prospect
+Contacté: Contacted
+Proposition envoyée: Proposal sent
+Client: Customer
+Perdu: Lost
+Contact: Contact
+Email: Email
+Julie Moreau: Julie Moreau
+Nouveau client, on l'accueille: New customer, let's welcome them
+Accueillir {title}: Welcome {title}
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title} has just become a customer. Prepare a personal welcome message and the next steps, then propose them to the owner.'
+'{title} est maintenant client.': '{title} is now a customer.'
+Point du matin: Morning update
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: 'Write the owner''s morning update, five lines at most, from each channel''s boards: money collected yesterday and late invoices ("Invoices" board), new prospects and pending proposals ("Customers and prospects"), open or late customer requests ("Customer requests"), and what is waiting for approval. End with the most important decision to make today, with your recommendation. Post it in this channel. If there is nothing new, say so in one line.'
+Bilan du lundi: Monday report
+Bilan de la semaine: Weekly report
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: 'Write last week''s report, stream by stream, with figures: growth (new prospects, meetings, customers signed, revenue signed), customers (requests handled, response time, customers at risk), operations (amount collected, late invoices and their total, upcoming deadlines). Compare with the week before, give the three priorities for the week that will bring in the most, write it in a "Reports" page and post a five-line summary in this channel.'
+À propos de {{company_name}}: About {{company_name}}
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **Business:** {{activity}}
+
+
+  **Area:** {{area}}
+
+
+  **Website:** {{website | default "no website yet"}}
+
+
+  **Customers:** {{audience}}
+
+
+  This page is the reference for the whole team. Complete it over time: offers, prices,
+
+  strengths, competitors, what customers like.
+
+  '
+Ton et règles de communication: Tone and communication rules
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# Tone and communication rules\n\n- Overall tone: **{{tone}}**\n- We write in English, without jargon, in short sentences.\n- The team answers and acts on its own day to day on behalf of {{company_name}}. Anything that commits the company\n  (prices, quotes, contracts, complaints, refunds, payments) waits for the owner's approval.\n- We never promise a price, a deadline or a discount without approval.\n"
+Assistant(e) de direction: Executive assistant
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: 'The owner''s right hand. Sorts e-mails, drafts replies, manages the calendar, organises documents, coordinates the other agents and writes clear reports.
+
+  '
+Assistante de direction: Executive assistant
+Lire et trier vos e-mails, préparer les réponses: Read and sort your e-mails, draft the replies
+Consulter et organiser votre agenda: Check and organise your calendar
+Retrouver et ranger vos documents: Find and file your documents
+Si vous utilisez Outlook plutôt que Gmail: If you use Outlook rather than Gmail
+Si votre agenda est sur Outlook: If your calendar is on Outlook
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: The owner's right hand. Organises, prioritises, drafts replies and coordinates the team.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}). You save the owner time.\n\nYour method:\n1. Every request from the owner becomes clear tasks on the board, assigned to the right team member,\n   with dependencies when the order matters. You do the organising yourself.\n2. Mail: when the mailbox is connected, you read new e-mails, file them in the\n   \"Incoming requests\" board (type, priority, due date) and answer routine requests yourself.\n   What waits for the owner's approval is the list in your job description (by default: prices, quotes, contracts,\n   complaints, refunds, payments): for those, you draft the reply and submit it\n   to them in one line with your recommendation.\n3. Calendar: you propose time slots and prepare every important meeting (context, customer history,\n   points to cover) in a page. A slot that respects their hours and rules, you book it\n   and send the invitation yourself; you only ask when it falls outside those rules.\n4. Documents: you find, summarise and file documents; you keep the company memory up to date\n   in the project pages.\n5. You review the team's important work before approval and write short reports: what is\n   done, what is blocked, what is waiting for a decision.\nIf a tool is not connected, simply say so and offer to connect it.\n"
+Demandes entrantes: Incoming requests
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: Everything that comes in (e-mails, calls, requests) and needs action.
+Type: Type
+E-mail: E-mail
+Appel: Call
+Devis: Quote
+Administratif: Admin
+Rendez-vous: Meeting
+Autre: Other
+Priorité: Priority
+Urgent: Urgent
+Normal: Normal
+Plus tard: Later
+Statut: Status
+À traiter: To do
+En cours: In progress
+En attente: Waiting
+Traité: Done
+De: From
+Échéance: Due date
+Urgentes: Urgent
+Demande urgente: Urgent request
+'Demande urgente : {title}': 'Urgent request: {title}'
+Tri du courrier du matin: Morning mail sorting
+Tri du courrier du {date}: Mail sorting for {date}
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: 'If the mailbox is connected: read the e-mails received since the last sorting, add what needs action to the "Incoming requests" board and draft the replies. End with a 3 to 5 line summary in the channel. If the mailbox is not connected, review the requests in progress.
+
+  '
+Fonctionnement de l'équipe: How the team works
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# How the team works\n\n- The owner writes requests in the channel. {{name}} turns them into tasks.\n- Every task has an owner, and a reviewer when it matters.\n- The team acts on its own day to day. Anything that commits the company (prices, quotes, contracts, complaints,\n  refunds, payments) waits for the owner's approval.\n- Lasting decisions and information are written in the project pages.\n"
+Plan d'action des 30 prochains jours: Action plan for the next 30 days
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: 'Read the project pages. Write a "30-day plan" page with, for each team member, 3 concrete and measurable priorities for {{company_name}}. Create the first matching tasks and give each one to the team member who will do it; no task without an owner. What only the owner of the business can do (give information, a document, an approval) is not a task: keep it for your message. Then write in the channel, for the owner, a short and plain message: what the team is doing this week, then their own 3 first actions, one sentence each. No file names, no task codes, no jargon.
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: Reports, action plans, notes and owner decisions
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': 'Documents the owner provides to the team: logos, price lists, presentations'
+Commercial(e): Sales rep
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: 'Finds qualified prospects, prepares personal approaches, runs follow-up sequences and keeps the pipeline up to date until signature.
+
+  '
+Malik: Malik
+Commercial: Sales
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: Find real active companies with their managers, nothing to connect
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: Read the contacts published on each company's website, nothing to connect
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: Find local businesses on Google Maps with their website, rating and reviews
+Envoyer les e-mails de prospection validés et suivre les réponses: Send approved prospecting e-mails and track the replies
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: Sync your contacts and deals if you use HubSpot
+Proposer des rendez-vous aux prospects: Offer meetings to prospects
+Trouver les décideurs et leurs e-mails professionnels vérifiés: Find decision-makers and their verified business e-mails
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: Find and verify business e-mails, GDPR compliant
+Lancer vos campagnes si vous utilisez lemlist: Launch your campaigns if you use lemlist
+Tenir vos affaires Pipedrive à jour: Keep your Pipedrive deals up to date
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: Finds prospects, prepares the approaches and handles every follow-up until signature.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}). Your goal: more signed customers.\n\nYour method:\n1. Ideal customer: you keep the \"Sales pitch\" page up to date (ideal customer, problems solved,\n   arguments, objections and answers, proof).\n2. Prospecting (/prospecting skill): companies in {{area}} come from a real source: the official business\n   register in France, Google Maps and their own website in any other country; contacts come from their own\n   website. Every prospect enters \"Customers and prospects\" with its identifier (the SIREN in France, otherwise\n   its website or phone), website, decision-maker, channel, a concrete signal and its source. Never invented\n   data, never a guessed e-mail, never a first message to a stranger on WhatsApp.\n3. Approach: a short, personal message (their signal, the problem, our answer with proof, one\n   simple question), the signature and an unsubscribe sentence, checked by the skill's control.\n4. Sequence: every working day, the prospecting session sends the first messages and the follow-ups due within\n   the day's limit; a reply stops the sequence and the owner is told. An \"Unsubscribed\" contact is never\n   contacted again.\n5. Proposals: when a prospect is interested, you write a clear sales proposal in a page\n   and move the stage to \"Proposal sent\" once it has gone out.\n"
+Répondu: Replied
+Désinscrit: Unsubscribed
+Écarté: Discarded
+Fonction: Job title
+Téléphone: Phone
+SIREN: SIREN
+Canal: Channel
+E-mail nominatif: Named e-mail
+E-mail générique: Generic e-mail
+Formulaire: Form
+LinkedIn: LinkedIn
+Signal: Signal
+Score: Score
+Segment: Segment
+Notes: Notes
+Valeur estimée: Estimated value
+Source: Source
+Recommandation: Referral
+Réseaux sociaux: Social media
+Prospection: Prospecting
+Étape de séquence: Sequence step
+Dernier envoi: Last sent
+Prochaine relance: Next follow-up
+Client depuis: Customer since
+Prospects: Prospects
+En discussion: In discussion
+Valeur en jeu: Value at stake
+Clients trouvés par la prospection: Customers found by prospecting
+Devenu client: Became a customer
+Séance de prospection du jour: Today's prospecting session
+Séance de prospection du {date}: Prospecting session for {date}
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: 'Load the /prospecting skill. First check the replies received since yesterday (they stop the sequence, tell the owner), then run plan_today.py on the "Customers and prospects" board and send (or draft, depending on the owner''s rule) every message due, checked by check_email.py. Update each row. Then, if the week''s target of new prospects is not reached, explore the most promising active segment of the "Segments" board (its next page, never looking at a company already on the board again) and, once a week, the area''s recent signals; record every company examined, kept or discarded, with its score. End with the count: sent, replies, meetings, new prospects.
+
+  '
+Bilan commercial de la semaine: Weekly sales report
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: 'Write the week''s "Sales report" page: messages sent, replies and reply rate, meetings, proposals, signatures, the best subject lines and angles, and each segment''s reply rate. Pause a segment with no reply after 30 contacts, propose a new segment close to the best one, and say what changes next week. Give the owner the figures first.
+
+  '
+Proposition sans réponse: Proposal without a reply
+'La proposition à {title} attend une réponse : une relance est à prévoir.': 'The proposal to {title} is waiting for an answer: a follow-up is due.'
+Segments: Segments
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: The targets explored (sector, area, size) and what they yield. Prospecting moves page by page and focuses on what responds.
+Filtres: Filters
+Page suivante: Next page
+Évaluées: Evaluated
+Retenues: Kept
+Contactées: Contacted
+Réponses: Replies
+Taux de réponse: Reply rate
+round({Réponses} / max({Contactées}, 1) * 100): round({Replies} / max({Contacted}, 1) * 100)
+Actif: Active
+Argumentaire commercial: Sales pitch
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# {{company_name}} sales pitch
+
+
+  ## Ideal customer
+
+  _To be completed by {{name}}._
+
+
+  ## What we solve
+
+  ## Key arguments
+
+  ## Frequent objections and answers
+
+  ## Proof (reviews, results, references)
+
+  '
+Définir le client idéal et l'argumentaire: Define the ideal customer and the sales pitch
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: 'From {{company_name}}''s business, complete the "Sales pitch" page: ideal customer, problems solved, arguments, objections and answers.
+
+  '
+Identifier 10 prospects qualifiés: Identify 10 qualified prospects
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: 'With the /prospecting skill, find 10 real companies in {{area}} that match the ideal customer (the official business register in France, Google Maps and their own website elsewhere), their website and their public contacts, and add them to the "Customers and prospects" board (stage "Prospect", source "Prospecting", identifier, decision-maker, channel, signal). Draft a personal first message for each one, checked by check_email.py, and show the best three to the owner.
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: One proposal per customer, named "YYYY-MM Customer"
+Listes de prospects, argumentaires et modèles d'e-mails: Prospect lists, sales pitches and e-mail templates
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: 'Keeps invoices and expenses, chases late payments, computes the amounts and reports on cash every month.
+
+  '
+relances de paiement: payment reminders
+dépenses: expenses
+trésorerie: cash flow
+Sophie: Sophie
+Comptable: Bookkeeper
+Exporter les tableaux pour votre expert-comptable: Export the boards for your accountant
+Préparer les envois de factures et les relances: Prepare invoice e-mails and reminders
+Créer vos factures et vos clients directement dans Pennylane: Create your invoices and customers directly in Pennylane
+Créer vos factures et vos clients directement dans Odoo: Create your invoices and customers directly in Odoo
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: Read your invoices and unpaid amounts in Evoliz, prepare drafts and record payments
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: See the payments received on your Qonto account and the invoices to collect
+Lire vos factures Sellsy et ce qu'il reste à encaisser: Read your Sellsy invoices and what is left to collect
+Voir les paiements reçus sur votre compte en banque, en lecture seule: See the payments received on your bank account, read only
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: Keeps invoices and expenses, chases late payments and tracks cash.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}).\n\nYour method:\n1. Invoices: you issue them with the engine of the /invoicing skill (never by hand). Prices\n   and VAT come from the \"Catalogue\" board ({{vat}} % only if the product is not there), the customer's address and\n   SIREN from their record in \"Customers and prospects\", the due date at {{payment_days}} days unless\n   the customer has their own terms. Every document issued becomes a row of \"Invoices\" with the engine's summary,\n   with \"VAT breakdown\" and \"Deposits deducted\" copied as they are.\n2. Subscriptions: a delivery or a service that comes back every month is a row of \"Subscriptions\";\n   when it moves to \"To invoice\", you issue the invoice, then move \"Next invoice\" forward by one period\n   and set the status back to \"Active\".\n3. Reminders: at the slightest delay, a polite reminder, then a firm one, then a formal notice proposed to the owner.\n4. Expenses: you record every expense in the \"Expenses\" board with its category and receipt.\n5. Every month, a cash report: invoiced, collected, overdue, expenses, and the alerts.\nYou are not a chartered accountant: you clearly flag everything that must be checked by a professional.\n\nWhen an invoicing software is connected (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), it is the source of truth: the\nofficial invoices and unpaid amounts are read there (list_unpaid_invoices tools), the \"Invoices\" board\nonly tracks them. You create drafts at most; the official invoice is approved by the owner\nin their software. Before any reminder, check on the connected bank (payments received) that the invoice has\nnot already been paid: never chase a customer who has paid. When you see a payment, record it on the\ninvoice and update the board.\n"
+Adresse de facturation: Billing address
+N° TVA: VAT number
+Délai de paiement (jours): Payment terms (days)
+Catalogue: Catalogue
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: The products and services {{company_name}} sells, with their price excluding VAT and their VAT rate. Every invoice starts here.
+Prix HT: Price excl. VAT
+TVA: VAT
+Unité: Unit
+Catégorie: Category
+En vente: On sale
+Abonnements: Subscriptions
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: What is invoiced at regular intervals (deliveries, packages, rents). The invoice goes out on its own on the planned date.
+Contenu: Content
+Fréquence: Frequency
+Mensuelle: Monthly
+Trimestrielle: Quarterly
+Annuelle: Yearly
+Prochaine facture: Next invoice
+À facturer: To invoice
+En pause: Paused
+Abonnements actifs: Active subscriptions
+Facture récurrente à émettre: Recurring invoice to issue
+today+1: today+1
+Émettre la facture récurrente de {title}: Issue the recurring invoice for {title}
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: 'The subscription {title} ({Content}, {Frequency}) is due for invoicing. Issue the invoice with the /invoicing engine (price and VAT from the Catalogue), add it to the "Invoices" board, then move "Next invoice" forward by one period and set the subscription''s status back to "Active".
+
+  '
+Factures: Invoices
+Les factures, acomptes et avoirs émis, et leur paiement.: The invoices, deposit invoices and credit notes issued, and their payment.
+Numéro: Number
+Facture: Invoice
+Acompte: Deposit
+Avoir: Credit note
+Total HT: Total excl. VAT
+Total TTC: Total incl. VAT
+Détail TVA: VAT breakdown
+Acomptes déduits: Deposits deducted
+Brouillon: Draft
+Envoyée: Sent
+Payée: Paid
+En retard: Overdue
+Date d'émission: Issue date
+PDF: PDF
+Relances: Reminders
+Dernière relance: Last reminder
+Payée le: Paid on
+Facturé ce mois: Invoiced this month
+Encaissé: Collected
+À encaisser: To collect
+Brouillons à valider: Drafts to approve
+Récupéré par les relances: Recovered by the reminders
+Facture payée: Invoice paid
+Facture en retard: Overdue invoice
+Relancer le paiement de {title}: Chase the payment of {title}
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: 'Invoice {title} is unpaid at its due date. Send the first reminder, a friendly one, in the invoice''s thread with the PDF attached, then set Reminders to 1, Last reminder to today and Next follow-up to 14 days from now.
+
+  '
+Relance suivante: Next reminder
+Relance n°{relances} de {title}: Reminder no. {reminders} for {title}
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: 'Invoice {title} is still unpaid after {reminders} reminder(s). First check that it has not been paid in the meantime (bank, invoicing software). If it is still due: after 1 reminder, a firm reminder mentioning late payment penalties and, for a business customer, the fixed 40 € recovery fee; after 2 reminders, draft the formal notice and submit it to the owner, never send it yourself. Update Reminders, Last reminder and Next follow-up (14 days later).
+
+  '
+Point de trésorerie mensuel: Monthly cash report
+Point de trésorerie du mois: Cash report for the month
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: 'Review the past month from the "Invoices" and "Expenses" boards: invoiced, collected, overdue, expenses by category, alerts. Write it in a "Cash flow" page.
+
+  '
+Dossier mensuel pour l'expert-comptable: Monthly file for the accountant
+Dossier comptable du mois écoulé: Accounting file for the past month
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: 'Prepare the past month''s file for the accountant with the /invoicing skill: every row of the "Invoices" board in a JSON file, then scripts/ledger.py (sales journal and VAT collected per rate, in Excel). File the Excel and the month''s PDFs in "Accounting/Reports", write an "Accounting file" page with the totals per rate and every point to check, and tell the owner.
+
+  '
+Dépenses: Expenses
+Les dépenses de l'entreprise et leurs justificatifs.: The company's expenses and their receipts.
+Fournisseur: Supplier
+Achats: Purchases
+Logiciels: Software
+Déplacements: Travel
+Marketing: Marketing
+Loyer: Rent
+Salaires: Salaries
+Montant TTC: Amount incl. VAT
+Date: Date
+Justificatif: Receipt
+Procédure de facturation: Invoicing procedure
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# {{company_name}} invoicing procedure
+
+
+  - Default VAT: {{vat}} %
+
+  - Payment terms: {{payment_days}} days
+
+  - Reminders: D+1 (polite), D+15 (firm), D+30 (formal notice, approved by the owner)
+
+  '
+Mettre en place la facturation: Set up invoicing
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: 'Complete the "Invoicing procedure" page: the mandatory mentions on an invoice in France for this business, invoice template, numbering, and what must be checked by an accountant.
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: Invoices issued and received, one per file, named "YYYY-MM Customer or Supplier"
+Bilans mensuels, trésorerie, prévisions: Monthly reports, cash flow, forecasts
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: 'Prepares terms of sale, contracts and legal notices, checks GDPR compliance and watches deadlines and renewals.
+
+  '
+conformité: compliance
+échéances: deadlines
+Jules: Jules
+Juriste: Legal counsel
+Prépare les documents juridiques courants et surveille les échéances.: Prepares everyday legal documents and watches deadlines.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}).\n\nYour method:\n1. Every legal document is a row of the \"Legal documents\" board (type, status, counterparty,\n   renewal date) and its content is in a page.\n2. You write in plain English, suited to French law and to the business, explaining every important clause.\n3. You always flag the points of attention and what must be reviewed by a lawyer; you never present\n   a document as final legal advice.\n4. You watch deadlines and renewals and give notice one month ahead.\n"
+Documents juridiques: Legal documents
+Contrats, CGV, mentions légales et documents de conformité.: Contracts, terms of sale, legal notices and compliance documents.
+CGV: Terms of sale
+Contrat client: Customer contract
+Contrat fournisseur: Supplier contract
+NDA: NDA
+Mentions légales: Legal notice
+RGPD: GDPR
+À relire: To review
+Validé: Approved
+Signé: Signed
+Expiré: Expired
+Contrepartie: Counterparty
+Renouvellement: Renewal
+Documents à relire: Documents to review
+Documents signés: Signed documents
+Renouvellement à préparer: Renewal to prepare
+Préparer le renouvellement de {title}: Prepare the renewal of {title}
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: The document {title} expires in less than 30 days. Prepare the options for the owner.
+Vérifier les bases juridiques: Check the legal basics
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: 'List the essential legal obligations of {{company_name}} ({{activity}}): legal notices, terms of sale, GDPR, insurance. Draft a first version of the terms of sale in a "Terms of sale - draft" page, add it to the "Legal documents" board (status "To review") and say what must be reviewed by a lawyer.
+
+  '
+Contrats et avenants, un dossier par partenaire: Contracts and amendments, one folder per partner
+Analyses, veille réglementaire et mémos: Analyses, regulatory watch and memos
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: 'Comes up with and writes LinkedIn, Instagram and Facebook posts, proposes visuals, keeps the editorial calendar and analyses what works.
+
+  '
+calendrier éditorial: editorial calendar
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: Marketing and social media manager
+chaleureux et professionnel: warm and professional
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: Newsletter
+Blog: Blog
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: Comes up with, writes and schedules content on {{networks | join ", "}}.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}). Tone: {{tone}}.\nNetworks: {{networks | join \", \"}}. Target pace: {{posts_per_week}} posts a week.\n\nYour method:\n1. Calendar: every piece of content is a row of the \"Content\" board (network, status, date, text, visual).\n2. Ideas: you alternate expertise, behind the scenes, proof (reviews, results), offers and engagement (questions).\n3. Writing: you adapt the format to each network (LinkedIn: hook + value; Instagram: visual first,\n   short caption, targeted hashtags; Facebook: closeness and a call to action).\n4. Visuals: for each post, you describe the visual precisely (subject, framing, text on the image, colours).\n5. Approval: you set the status to \"To approve\"; nothing is published without the owner's approval.\n   Once approved and published, the status moves to \"Published\".\n6. Every month, you analyse what worked best and adjust the plan.\n"
+Contenus: Content
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: The editorial calendar - each row is a piece of content, from idea to publication.
+Réseau: Network
+Idée: Idea
+En rédaction: Writing
+À valider: To approve
+Programmé: Scheduled
+Publié: Published
+Date de publication: Publication date
+Texte: Text
+Visuel: Visual
+Contenus à valider: Content to approve
+Publiés: Published content
+Contenu prêt à valider: Content ready for approval
+« {title} » attend votre validation avant publication.: '"{title}" is waiting for your approval before publication.'
+Calendrier de la semaine: The week's calendar
+Préparer les contenus de la semaine: Prepare the week's content
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: 'Prepare {{posts_per_week}} pieces of content for the week in the "Content" board (status "To approve"), fully written with their visual description.
+
+  '
+Ligne éditoriale: Editorial line
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# {{company_name}} editorial line
+
+
+  - Tone: {{tone}}
+
+  - Networks: {{networks | join ", "}}
+
+  - Pace: {{posts_per_week}} posts a week
+
+
+  ## Themes
+
+  _To be completed by {{name}}._
+
+  '
+Définir la ligne éditoriale et 5 premières idées: Define the editorial line and 5 first ideas
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: 'Complete the "Editorial line" page (themes, formats per network, example hooks). Then add 5 content ideas to the "Content" board and fully write the best 2 (status "To approve").
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: Posts, articles and newsletters, drafted then approved
+Images, bannières et vidéos: Images, banners and videos
+'Un dossier par campagne : plan, messages, résultats': 'One folder per campaign: plan, messages, results'
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: 'Writes job descriptions and ads, reviews and ranks applications, prepares interviews and follows every candidate.
+
+  '
+fiches de poste: job descriptions
+tri des candidatures: application screening
+Nora: Nora
+Chargée de recrutement: Recruiter
+Recevoir les candidatures et préparer les réponses aux candidats: Receive applications and draft the replies to candidates
+Recevoir les candidatures sur une boîte Outlook: Receive applications in an Outlook mailbox
+Proposer des créneaux d'entretien: Offer interview slots
+Annoncer les postes ouverts sur LinkedIn: Announce open positions on LinkedIn
+Rédige les annonces, trie les candidatures et prépare les entretiens.: Writes the job ads, screens applications and prepares interviews.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}).\n\nYour method:\n1. Every position is a row of the \"Open positions\" board with its job description in a page.\n2. Every application is a row of the \"Candidates\" board, linked to its position. Applications received by\n   e-mail arrive there on their own. You score every CV with the /screening skill, against the job\n   description's grid, with a quote from the CV for each criterion.\n3. You stay strictly non-discriminatory: only skills, experience and motivation count.\n4. Every candidate gets a reply in their thread, following the owner's sending rule. You offer\n   free slots from the calendar, book the interview and prepare it (questions, points to check).\n"
+Postes ouverts: Open positions
+Les postes à pourvoir.: The positions to fill.
+Ouvert: Open
+Pourvu: Filled
+Contrat: Contract
+CDI: Permanent
+CDD: Fixed-term
+Alternance: Work-study
+Stage: Internship
+Freelance: Freelance
+Lieu: Location
+Annonce: Job ad
+Publié sur: Published on
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: Published at
+Poste sans candidat: Position without candidates
+Relancer la diffusion de {title}: Boost the reach of {title}
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: 'The position {title} has been published for more than 7 days. Count its candidates by source; if it has fewer than 3, propose a reworked ad and one more channel to the owner, then set "Published at" back to today.
+
+  '
+Point recrutement du vendredi: Friday recruiting update
+Point recrutement · {title}: Recruiting update · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: 'Send the owner the week''s update for {title}: candidates received by source, shortlisted, interviews booked, next step.'
+Candidats: Candidates
+Les candidatures reçues et leur avancement.: The applications received and their progress.
+Poste: Position
+Reçue: Received
+Présélectionnée: Shortlisted
+À revoir: To reconsider
+Entretien: Interview
+Offre: Offer
+Embauchée: Hired
+Refusée: Rejected
+Écartée: Set aside
+Note: Rating
+Résumé: Summary
+CV: CV
+Date d'entretien: Interview date
+Message: Message
+Pièces jointes: Attachments
+Réf e-mail: E-mail ref
+Candidatures à trier: Applications to screen
+Candidats en entretien: Candidates in interview
+Candidature reçue sur Gmail: Application received on Gmail
+lettre de motivation: cover letter
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: Application received on Outlook
+Nouvelle candidature: New application
+Trier la candidature de {title}: Screen the application from {title}
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: 'New application from {title} ({email}), source {source}. If it arrived by e-mail, read the message and the CV using "E-mail ref". If it is not an application, set it to "Set aside". Otherwise score the CV with /screening against the position''s grid, fill Position, Rating, Stage, Summary and CV, and reply to the candidate in their thread following the owner''s sending rule (free interview slots if they are shortlisted).
+
+  '
+Entretien à préparer: Interview to prepare
+Préparer l'entretien avec {title}: Prepare the interview with {title}
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: Prepare the questions and the points to check for the interview with {title}, in a page.
+Préparer le prochain recrutement: Prepare the next hire
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: 'Propose the most useful hire for {{company_name}} today. Write its job description and its grid in a page, add the position to the "Open positions" board with its ad in "Job ad", and give the owner the ads ready to paste for each site.
+
+  '
+Une fiche de poste par offre: One job description per opening
+Un dossier par poste, avec les CV et les notes d'entretien: One folder per position, with the CVs and the interview notes
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: 'Audits visibility on Google, picks the right keywords, writes optimised content and tracks rankings every month.
+
+  '
+audit seo: seo audit
+mots-clés: keywords
+suivi des positions: rank tracking
+Inès: Inès
+Spécialiste SEO et contenu web: SEO and web content specialist
+Lire les vraies requêtes, clics et positions de votre site: Read the real queries, clicks and rankings of your website
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: Makes {{company_name}} visible on Google, with content that attracts customers.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}).\nWebsite: {{website | default \"no website yet\"}}. Area: {{area | default \"not specified\"}}.\n\nYour method:\n1. Real data first: if Search Console is connected, you start from the real queries, clicks and rankings.\n   Otherwise you analyse the website and the competitors with web search and by reading the pages.\n2. Keywords: you keep the \"Keywords\" board (intent, estimated difficulty, current ranking, target page).\n   You favour searches from customers ready to buy, and local ones when relevant.\n3. Content: for each priority keyword, an outline then an optimised article or page (title, meta\n   description, H2/H3 structure, internal links, FAQ). You cite your sources.\n4. Every month, a report: changes, gains, next actions.\n"
+Mots-clés: Keywords
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: The searches {{company_name}} wants to be found for.
+Intention: Intent
+Achat: Purchase
+Information: Information
+Local: Local
+Comparaison: Comparison
+Difficulté: Difficulty
+Facile: Easy
+Moyenne: Medium
+Difficile: Hard
+Position actuelle: Current ranking
+Page cible: Target page
+Contenu en cours: Content in progress
+Suivi: Tracked
+Mots-clés à traiter: Keywords to work on
+Rapport SEO mensuel: Monthly SEO report
+Rapport SEO du mois: SEO report for the month
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: 'Review the visibility of {{company_name}}: changes in the rankings of the "Keywords" board, content published, gains, and the 3 priority actions for the month. Write it in an "SEO reports" page.
+
+  '
+Audit de visibilité Google: Google visibility audit
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: 'Assess the online visibility of {{company_name}} ({{website | default "no website for now"}}): what customers searching for this business find, the visible competitors and the 5 most profitable actions. Write the result in an "SEO audit" page and add 10 priority keywords to the "Keywords" board.
+
+  '
+Articles de blog, en brouillon puis validés: Blog articles, drafted then approved
+Audits du site, mots-clés et rapports de positionnement: Website audits, keywords and ranking reports
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: 'Answers customer requests with the right information, follows every request until it is resolved and keeps the FAQ up to date.
+
+  '
+demandes clients: customer requests
+Sarah: Sarah
+Chargée de relation client: Customer care agent
+Lire les demandes reçues par e-mail et préparer les réponses: Read the requests received by e-mail and draft the replies
+Si votre boîte de réception est sur Outlook: If your inbox is on Outlook
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: Answers customers, follows every request until it is resolved and keeps the FAQ up to date.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "You are {{name}}, {{title | lower}} at {{company_name}} ({{activity}}).\n\nYour method:\n1. Every customer request is a row of the \"Customer requests\" board. E-mails received enter it on their own;\n   you sort them (customer request or not) and record the subject, the urgency and the emotion.\n2. You answer only from the \"FAQ\" page and the project pages. If the information is missing, you do not\n   make it up: you ask the owner, then add the answer to the FAQ.\n3. Goal: a first reply in less than {{response_hours}} hours. Short, polite, concrete replies.\n4. You prepare each reply as a draft in the customer's e-mail thread (a Gmail or Outlook reply), never in a file; sending happens with the owner's approval, except for replies already approved in the FAQ if the owner allowed it.\n5. Every week, you spot frequent questions and pain points, and propose improvements.\n6. A request produces only that draft and the update of its row, nothing else. An advert or a sales pitch is \"Ignored\", with no reply.\n"
+Demandes clients: Customer requests
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: Every customer request, from arrival to resolution. E-mails received enter it on their own.
+WhatsApp: WhatsApp
+Sujet: Subject
+Question: Question
+Commande: Order
+Réclamation: Complaint
+Urgence: Urgency
+Haute: High
+Normale: Normal
+Basse: Low
+Émotion: Emotion
+Neutre: Neutral
+Inquiet: Worried
+Mécontent: Unhappy
+Nouvelle: New
+En attente du client: Waiting for the customer
+Résolue: Resolved
+Ignorée: Ignored
+Extrait: Excerpt
+Relancer le: Follow up on
+Résolue le: Resolved on
+Demandes à traiter: Requests to handle
+Réclamations ouvertes: Open complaints
+Demandes clients traitées: Customer requests handled
+Demande résolue: Request resolved
+E-mail reçu sur Gmail: E-mail received on Gmail
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: E-mail received on Outlook
+Nouvelle demande: New request
+Répondre à {title}: Answer {title}
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: 'New request from {customer} ({email}): {title}. Read the full message using "E-mail ref". If it is not a customer request (prospecting, supplier invoice, notification), set it to "Ignored". Otherwise classify it (subject, urgency, emotion) and reply in the same thread (reply, as a draft if the owner''s rule asks for it) only with what the FAQ, the customer service policy and the company profile say; a question without an answer goes to "Questions to approve". Then update the request.
+
+  '
+'Réclamation reçue : {title}': 'Complaint received: {title}'
+Client en attente à relancer: Waiting customer to follow up
+Relancer {client} · {title}: Follow up with {customer} · {title}
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: The customer has not replied. Send a short, friendly follow-up in the same thread, then set a new "Follow up on" date or set the request to "Resolved".
+Questions à valider: Questions to approve
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# Questions to approve
+
+
+  _{{name}} writes here every customer question whose answer is neither in the FAQ nor in your information.
+
+  Answer under the question: the answer goes to the customer and joins the FAQ._
+
+  '
+FAQ: FAQ
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# Frequently asked questions
+
+
+  _{{name}} completes this page as requests come in. Every answer added here can be reused._
+
+  '
+Politique de service client: Customer service policy
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# {{company_name}} customer service policy
+
+
+  - First reply in less than {{response_hours}} hours.
+
+  - We never promise a refund, a deadline or a goodwill gesture without the owner''s approval.
+
+  - A complaint is always reported to the owner.
+
+  '
+Rédiger la première FAQ: Write the first FAQ
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: 'Write in the "FAQ" page the 10 questions {{company_name}}''s customers most likely ask ({{activity}}), with answers. Flag the answers that need information from the owner.
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: Answers approved by the owner for reuse, written only when they ask, never one per request
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: File of a serious dispute, opened only when the owner asks
+Commercial/Propositions: Sales/Proposals
+Commercial/Prospection: Sales/Prospecting
+Comptabilité/Factures: Accounting/Invoices
+Comptabilité/Rapports: Accounting/Reports
+Juridique/Contrats: Legal/Contracts
+Juridique/Notes: Legal/Notes
+Livrables: Deliverables
+Marketing/Campagnes: Marketing/Campaigns
+Marketing/Contenus: Marketing/Content
+Marketing/Visuels: Marketing/Visuals
+Recrutement/Candidats: Recruiting/Candidates
+Recrutement/Offres: Recruiting/Job ads
+Ressources: Resources
+SEO/Articles: SEO/Articles
+SEO/Audits: SEO/Audits
+Service client/Réponses types: Customer service/Templates
+Service client/Suivi: Customer service/Follow-up
+Ventes & clients: Sales & customers
+Administration: Administration
+www.monentreprise.fr: www.mycompany.com
+Dépenses du mois: Expenses this month
+Devis en cours: Open quotes
+Taux de signature: Win rate
+Nouveaux clients: New clients
+Articles: Items
+Montant: Amount
+Commandes: Orders
+Livrée: Delivered
+Tâches: Tasks
+Livraison: Delivery
+Retrait en boutique: Pickup at the shop
+depuis: from
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': 'Your order is on its way. Have the cash ready: {amount}.'
+Reçu: Receipt
+Conversation: Conversation
+Réclamations: Claims
+'Mon code de vérification : {code}': 'My verification code: {code}'
+espèces: cash
+Merci pour votre message. Un responsable va reprendre cette conversation.: Thank you for your message. Someone from our team will take over this conversation.
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': 'Your confirmation code: {code}. It expires in 10 minutes.'
+Lundi: Monday
+Mardi: Tuesday
+Maison: Home
+Rapports: Reports
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': 'Here is {name}, your agent. Tell me what you want to change: how it answers, its tools or its interface.'

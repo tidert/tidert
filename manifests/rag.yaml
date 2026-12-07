@@ -1,0 +1,31 @@
+id: rag
+version: 1.0.0
+description: Retrieval-augmented generation (knowledge bases, embeddings, citations).
+config_schema:
+  backend: { type: object }
+  embedding_model: { type: any }  # string id or {id, dimensions, pooling} object
+  retrieval_strategy: { type: string }
+  pipeline: { type: object }
+  chunking: { type: object }
+  reranker: { type: object }
+  cache: { type: object }
+  citations: { type: object }
+  sources: { type: array }
+  auto_index: { type: object }
+  acl: { type: object }
+  default_knowledge_base: { type: string }
+  cursor_dsn: { type: string }
+  max_knowledge_bases: { type: integer }
+  max_documents: { type: integer }
+tools:
+  - { name: create_knowledge_base, description: Create a knowledge base., risk_level: medium, params: [{name: name, type: string, required: true}] }
+  - { name: delete_knowledge_base, description: Delete a knowledge base., risk_level: high, irreversible: true, params: [{name: name, type: string, required: true}] }
+  - { name: list_knowledge_bases, description: List knowledge bases., risk_level: low, params: [] }
+  - { name: knowledge_base_stats, description: Return statistics for a KB., risk_level: low, params: [{name: name, type: string, required: true}] }
+  - { name: ingest, description: Ingest a document., risk_level: medium, params: [{name: text, type: string}, {name: path, type: string}, {name: kb, type: string}] }
+  - { name: ingest_file, description: Ingest a file., risk_level: medium, params: [{name: path, type: string, required: true}] }
+  - { name: ingest_directory, description: Ingest a directory., risk_level: medium, params: [{name: path, type: string, required: true}] }
+  - { name: query, description: Retrieve from a KB., risk_level: low, params: [{name: query, type: string, required: true}, {name: kb, type: string}] }
+  - { name: migrate_embeddings, description: Re-embed a KB under a new model., risk_level: high, params: [{name: from, type: string, required: true}, {name: to, type: string, required: true}] }
+  - { name: index_stats, description: Index / engine statistics., risk_level: low, params: [] }
+  - { name: reindex, description: Reindex a knowledge base., risk_level: medium, params: [{name: kb, type: string}] }

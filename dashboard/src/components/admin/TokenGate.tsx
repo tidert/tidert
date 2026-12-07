@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, KeyRound, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { BrandMark } from "@/components/admin/BrandMark";
+import { appConfig } from "@/lib/appConfig";
+import { api, GatewayApiError, getApiToken, setApiToken, SIGNED_OUT_EVENT } from "@/lib/api/client";
+import { CALLBACK_PATH, finishSignIn, startSignIn } from "@/lib/oidc";
+
+type Access = "checking" | "admin" | "not_admin" | "invalid" | "unreachable";
+
+/** Asks the gateway whether the credential administers it: the gateway, not
+ *  the browser, knows each issuer's roles. */
+async function checkAccess(): Promise<Access> {
+  try {
+    await api("/admin/settings/runtime");
+    return "admin";
+  } catch (e) {
+    if (e instanceof GatewayApiError) {
+      if (e.status === 401) return "invalid";
+      if (e.status === 403) return "not_admin";
+    }
+    return "unreachable";
+  }
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  const { name } = appConfig().brand;
+  return (
+    <div className="grid min-h-screen place-items-center bg-background p-6">
+      <div className="surface w-full max-w-sm rounded-xl border border-border p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <BrandMark className="h-10 w-10" />
+          <div>
+            <div className="text-base font-semibold tracking-tight">{name}</div>
+            <div className="text-xs text-muted-foreground">{appConfig().brand.tagline}</div>
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Callback({ onDone }: { onDone: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const oidc = appConfig().auth.oidc;
+    if (!oidc) {
+      setError("No identity provider is configured in config.json.");
+      return;
+    }
+    finishSignIn(oidc, window.location.search)
+      .then((token) => {
+        setApiToken(token);
+        window.history.replaceState({}, "", "/");
+        onDone();
+      })
+      .catch((e: Error) => setError(e.message));
+  }, [onDone]);
+  return (
+    <Frame>
+      {error ? (
+        <div className="space-y-4">
+          <p className="flex gap-2 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
+          </p>
+          <Button variant="outline" className="w-full" onClick={() => window.location.assign("/")}>
+            Back to sign-in
+          </Button>
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Signing you in…
+        </p>
+      )}
+    </Frame>
+  );
+}
+
+function SignIn({ problem, onToken }: { problem: Access | null; onToken: (t: string) => void }) {
+  const { auth } = appConfig();
+  const [key, setKey] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const message =
+    problem === "invalid"
+      ? "This credential was refused or has expired."
+      : problem === "not_admin"
+        ? "This account is signed in but does not administer the gateway."
+        : problem === "unreachable"
+          ? "The gateway did not answer. Check gateway_url in config.json and the gateway's CORS settings."
+          : null;
+  return (
+    <Frame>
+      <div className="space-y-4">
+        {(message || error) && (
+          <p className="flex gap-2 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error || message}
+          </p>
+        )}
+        {auth.oidc && (
+          <Button
+            className="w-full"
+            onClick={() => startSignIn(auth.oidc!).catch((e: Error) => setError(e.message))}
+          >
+            {auth.oidc.label || "Sign in"}
+          </Button>
+        )}
+        {auth.oidc && auth.admin_key && (
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
+          </div>
+        )}
+        {auth.admin_key && (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (key.trim()) onToken(key.trim());
+            }}
+          >
+            <Label htmlFor="admin-key">Admin key</Label>
+            <Input
+              id="admin-key"
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="Paste the administrator key"
+            />
+            <Button type="submit" variant={auth.oidc ? "outline" : "default"} className="w-full gap-2">
+              <KeyRound className="h-4 w-4" /> Sign in with the admin key
+            </Button>
+          </form>
+        )}
+        {!auth.oidc && !auth.admin_key && (
+          <p className="text-sm text-muted-foreground">No sign-in method is enabled in config.json.</p>
+        )}
+      </div>
+    </Frame>
+  );
+}
+
+export function TokenGate({ children }: { children: React.ReactNode }) {
+  const [token, setToken] = useState<string | null>(() => getApiToken());
+  const [access, setAccess] = useState<Access | null>(null);
+  const [problem, setProblem] = useState<Access | null>(null);
+  const onCallback = typeof window !== "undefined" && window.location.pathname === CALLBACK_PATH;
+
+  const refresh = useCallback(() => setToken(getApiToken()), []);
+
+  useEffect(() => {
+    const out = () => setToken(null);
+    window.addEventListener(SIGNED_OUT_EVENT, out);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, out);
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setAccess(null);
+      return;
+    }
+    setAccess("checking");
+    checkAccess().then((a) => {
+      if (a === "admin") {
+        setAccess(a);
+        setProblem(null);
+        return;
+      }
+      setProblem(a);
+      if (a !== "unreachable") setApiToken(null);
+      setToken(null);
+    });
+  }, [token]);
+
+  if (onCallback && !token) return <Callback onDone={refresh} />;
+  if (!token) {
+    return (
+      <SignIn
+        problem={problem}
+        onToken={(t) => {
+          setApiToken(t);
+          setToken(t);
+        }}
+      />
+    );
+  }
+  if (access !== "admin") {
+    return (
+      <Frame>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Checking access…
+        </p>
+      </Frame>
+    );
+  }
+  return <>{children}</>;
+}

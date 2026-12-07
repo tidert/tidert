@@ -1,0 +1,26 @@
+schema_version: 2
+
+app:
+  app_id: chat
+  name: Chat
+  version: "0.1.0"
+
+agents:
+  - id: coordinator
+    role: coordinator
+    delegate_to: [worker]
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "hi"
+
+  - id: worker
+    role: worker
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "hi"

@@ -1,0 +1,78 @@
+[Unit]
+Description=FluxRT Gateway (Go) — high-performance LLM routing gateway
+Documentation=https://github.com/fluxrt
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+# Run as a dedicated unprivileged user. Create with:
+#   useradd --system --no-create-home --shell /usr/sbin/nologin fluxrt
+User=fluxrt
+Group=fluxrt
+
+# Working directory + binary location. Adjust paths to wherever you
+# deploy the binary (e.g. /opt/fluxrt-gateway/).
+WorkingDirectory=/opt/fluxrt-gateway
+ExecStart=/opt/fluxrt-gateway/gateway-go
+
+# Env file holds FLUXRT_GATEWAY_* secrets (DATABASE_URL, MASTER_KEY,
+# JWKS_URL, TLS_CERT_FILE / TLS_KEY_FILE, GLOBAL_COST_CAP_USD, ...).
+# Keep it 0600 owned by root:fluxrt.
+EnvironmentFile=/etc/fluxrt/gateway.env
+
+# --- Restart policy ---
+# Always restart on failure (panic, OOM, upstream timeout cascade,
+# ListenAndServeTLS cert-load failure). RestartSec keeps the SCM from
+# tight-looping if config is broken.
+Restart=on-failure
+RestartSec=5s
+StartLimitIntervalSec=60
+StartLimitBurst=10
+
+# --- Graceful shutdown ---
+# Match the gateway's internal ShutdownGracePeriod (default 15s).
+# SIGTERM triggers httpServer.Shutdown(); SIGKILL after 30s if it
+# overshoots.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# --- Hardening (sandbox the process so a code-exec bug can't pivot) ---
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+# The gateway writes the log file under /var/log/fluxrt/. Allow
+# writes there and to the cert dir if Let's Encrypt renews in place.
+ReadWritePaths=/var/log/fluxrt
+ReadOnlyPaths=/etc/fluxrt
+
+# Stdout/stderr to journald (use `journalctl -u fluxrt-gateway -f`).
+StandardOutput=journal
+StandardError=journal
+
+# Bind only what the network namespace needs.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=any
+
+# Resource limits — sized for sustained 5K req/s on a single instance.
+# Each in-flight request burns ~2 FDs (client conn + upstream conn) and
+# 1 goroutine (~8KB stack init). For 20K concurrent connections worst
+# case → ~40K FDs needed, ~160MB RAM for stacks. We give plenty of
+# headroom so a burst can't OOM or hit EMFILE.
+LimitNOFILE=1048576
+LimitNPROC=65536
+
+[Install]
+WantedBy=multi-user.target

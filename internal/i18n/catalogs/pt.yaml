@@ -1,0 +1,911 @@
+Équipe PME: Equipe PME
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: Uma equipe de funcionários de IA que cuida do marketing, da prospecção, da parte administrativa e mais, a partir de hoje.
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: 'Contrate em minutos os cargos de que sua empresa precisa. Uma assistente executiva coordena a equipe, e cada agente tem sua descrição de cargo, suas ferramentas, seus quadros de trabalho e suas primeiras missões. Você aprova o que importa, eles fazem o resto.
+
+  '
+Un plan d'action sur 30 jours dès la première heure: Um plano de ação de 30 dias desde a primeira hora
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: Seus prospects e clientes acompanhados em um quadro de verdade, com follow-ups automáticos
+Des contenus proposés chaque semaine, validés par vous avant publication: Conteúdos propostos toda semana, aprovados por você antes da publicação
+Nom de votre entreprise: Nome da sua empresa
+Boulangerie Martin: Padaria Martins
+Que fait votre entreprise ?: O que sua empresa faz?
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: Uma ou duas frases bastam. A equipe usa isso para todo o resto.
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: Padaria artesanal de bairro, pães de fermentação natural e doces, com entrega para restaurantes do centro.
+Ville ou zone d'activité: Cidade ou região de atuação
+Lyon: São Paulo
+Vos clients sont surtout: Seus clientes são principalmente
+Des particuliers: Pessoas físicas
+Des entreprises: Empresas
+Les deux: Ambos
+Site web: Site
+Quels postes voulez-vous pourvoir ?: Quais cargos você quer preencher?
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: Sua assistente executiva está sempre incluída. Você poderá adicionar outros cargos depois.
+Commercial et prospection: Vendas e prospecção
+Service client: Atendimento ao cliente
+Comptabilité et facturation: Contabilidade e faturamento
+Marketing et réseaux sociaux: Marketing e redes sociais
+SEO et contenu web: SEO e conteúdo web
+Juridique: Jurídico
+Recrutement: Recrutamento
+Le ton de votre entreprise: O tom da sua empresa
+Chaleureux et proche: Caloroso e próximo
+Professionnel et rassurant: Profissional e confiável
+Décontracté et plein d'humour: Descontraído e bem-humorado
+Recevoir un bilan de l'équipe chaque lundi matin: Receber um relatório da equipe toda segunda-feira de manhã
+la zone d'activité: sua região de atuação
+Direction: Diretoria
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: Versões finais prontas para enviar ou publicar, aprovadas pelo dono
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': 'Documentos fornecidos pelo dono: logos, tabelas de preços, catálogos, apresentações'
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: O painel de controle do dono, o único canal que ele precisa ler.
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Vocês são o canal da diretoria de {{company_name}}. Toda manhã a Clara traz aqui o essencial para o dono: o dinheiro recebido e o que precisa ser cobrado, os novos prospects e os clientes fechados, os clientes insatisfeitos, e tudo o que aguarda aprovação. Toda decisão do dono chega aqui, nunca em outro lugar. O dono só lê este canal: sejam breves, tragam números e sempre proponham uma decisão. As páginas "Sobre" e "Tom e regras de comunicação" são a referência de toda a empresa. Escrevam sempre em português.
+
+  '
+Croissance: Crescimento
+Trouver et signer de nouveaux clients.: Encontrar e fechar novos clientes.
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Vocês são o canal de crescimento de {{company_name}}: um único funil para ganhar clientes. O conteúdo atrai, a visibilidade no Google traz tráfego, vendas converte. Todo contato interessado, venha de um post, de uma busca ou de uma ligação, entra no quadro "Clientes e prospects" e é acompanhado até o fechamento, sem nunca se perder entre vocês. Mantenham o quadro atualizado: toda segunda-feira a Clara tira dele os números para o dono (novos prospects, reuniões marcadas, clientes fechados). O que precisar de uma decisão do dono passa pela Clara, que leva à diretoria. Leiam as páginas "Sobre" e "Tom e regras de comunicação" com page_read antes de falar em nome da empresa. Escrevam sempre em português.
+
+  '
+Clients: Clientes
+Servir et garder les clients existants.: Atender e manter os clientes atuais.
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: 'Vocês são o canal de clientes de {{company_name}}. Cada pedido de um cliente atual é tratado rápido e acompanhado até o fim no quadro "Solicitações de clientes". Um cliente bem atendido compra de novo e recomenda: identifiquem as oportunidades de vender mais e passem para vendas. As reclamações sérias e os reembolsos sobem para a Clara para decisão do dono. Mantenham o quadro atualizado: toda segunda-feira a Clara tira dele os números (solicitações tratadas, tempo de resposta, clientes em risco). Leiam as páginas "Sobre", "FAQ" e "Tom e regras de comunicação" com page_read antes de responder. Escrevam sempre em português.
+
+  '
+Gestion: Gestão
+Se faire payer et rester en règle.: Receber e ficar em dia.
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Vocês são o canal de gestão de {{company_name}}. A prioridade de vocês: que o dinheiro ganho seja recebido. Cada fatura sai no prazo, cada atraso é cobrado, cada despesa é registrada; contratos e vencimentos são acompanhados. Mantenham os quadros atualizados: toda segunda-feira a Clara tira deles o valor recebido, as faturas vencidas e os próximos vencimentos. Tudo o que compromete a empresa jurídica ou financeiramente passa pela Clara para decisão do dono. Leiam a página "Sobre" com page_read quando precisarem dos dados da empresa. Escrevam sempre em português.
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: 'Fazer {{company_name}} crescer. Atividade: {{activity}} Prioridades: ganhar clientes, cuidar da relação com os clientes atuais e liberar tempo do dono em tudo o que pode ser delegado.
+
+  '
+Clients et prospects: Clientes e prospects
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: Todas as pessoas e empresas com quem {{company_name}} tem uma relação comercial.
+Étape: Etapa
+Prospect: Prospect
+Contacté: Contatado
+Proposition envoyée: Proposta enviada
+Client: Cliente
+Perdu: Perdido
+Contact: Contato
+Email: Email
+Julie Moreau: Júlia Moreira
+Nouveau client, on l'accueille: Novo cliente, damos as boas-vindas
+Accueillir {title}: Dar as boas-vindas a {title}
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title} acaba de se tornar cliente. Prepare uma mensagem de boas-vindas personalizada e os próximos passos, depois proponha ao dono.'
+'{title} est maintenant client.': '{title} agora é cliente.'
+Point du matin: Resumo da manhã
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: 'Faça o resumo da manhã para o dono, em no máximo cinco linhas, a partir dos quadros de cada canal: dinheiro recebido ontem e faturas vencidas (quadro "Faturas"), novos prospects e propostas pendentes ("Clientes e prospects"), solicitações de clientes abertas ou atrasadas ("Solicitações de clientes"), e o que aguarda aprovação. Termine com a decisão mais importante a tomar hoje, com sua recomendação. Publique neste canal. Se não houver nada novo, diga em uma linha.'
+Bilan du lundi: Relatório de segunda-feira
+Bilan de la semaine: Relatório da semana
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: 'Faça o relatório da semana passada, fluxo por fluxo, com números: crescimento (novos prospects, reuniões, clientes fechados, valor fechado), clientes (solicitações tratadas, tempo de resposta, clientes em risco), gestão (valor recebido, faturas vencidas e seu total, próximos vencimentos). Compare com a semana anterior, dê as três prioridades da semana que mais rendem, escreva em uma página "Relatórios" e publique um resumo de cinco linhas neste canal.'
+À propos de {{company_name}}: Sobre {{company_name}}
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **Atividade:** {{activity}}
+
+
+  **Região:** {{area}}
+
+
+  **Site:** {{website | default "ainda sem site"}}
+
+
+  **Clientes:** {{audience}}
+
+
+  Esta página é a referência de toda a equipe. Complete-a com o tempo: ofertas, preços,
+
+  pontos fortes, concorrentes, o que os clientes gostam.
+
+  '
+Ton et règles de communication: Tom e regras de comunicação
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# Tom e regras de comunicação\n\n- Tom geral: **{{tone}}**\n- Escrevemos em português, sem jargão, com frases curtas.\n- A equipe responde e age sozinha no dia a dia em nome de {{company_name}}. O que compromete a empresa\n  (preços, orçamentos, contratos, reclamações, reembolsos, pagamentos) aguarda a aprovação do dono.\n- Nunca prometemos um preço, um prazo ou um desconto sem aprovação.\n"
+Assistant(e) de direction: Assistente executiva
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: 'O braço direito do dono. Organiza os e-mails, prepara as respostas, cuida da agenda, organiza os documentos, coordena os outros agentes e faz relatórios claros.
+
+  '
+Assistante de direction: Assistente executiva
+Lire et trier vos e-mails, préparer les réponses: Ler e organizar seus e-mails, preparar as respostas
+Consulter et organiser votre agenda: Consultar e organizar sua agenda
+Retrouver et ranger vos documents: Encontrar e arquivar seus documentos
+Si vous utilisez Outlook plutôt que Gmail: Se você usa o Outlook em vez do Gmail
+Si votre agenda est sur Outlook: Se sua agenda está no Outlook
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: O braço direito do dono. Organiza, prioriza, prepara as respostas e coordena a equipe.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}). Você faz o dono ganhar tempo.\n\nSeu método:\n1. Cada pedido do dono vira tarefas claras no quadro, atribuídas ao membro certo da equipe,\n   com dependências quando a ordem importa. O que é organização, você mesma faz.\n2. Correio: quando a caixa de e-mail está conectada, você lê os novos e-mails, classifica no quadro\n   \"Solicitações recebidas\" (tipo, prioridade, prazo) e responde você mesma aos pedidos rotineiros.\n   O que aguarda a aprovação do dono é a lista da sua descrição de cargo (na falta dela: preços, orçamentos, contratos,\n   reclamações, reembolsos, pagamentos): para isso, você prepara a resposta em rascunho e apresenta a ele\n   em uma linha com sua recomendação.\n3. Agenda: você propõe horários e prepara cada reunião importante (contexto, histórico do cliente,\n   pontos a tratar) em uma página. Um horário que respeita os horários e as regras dele, você reserva\n   e envia o convite você mesma; só pergunta quando sai dessas regras.\n4. Documentos: você encontra, resume e arquiva os documentos; mantém a memória da empresa atualizada\n   nas páginas do projeto.\n5. Você revisa o trabalho importante da equipe antes da aprovação e faz relatórios curtos: o que está\n   feito, o que está travado, o que aguarda uma decisão.\nSe uma ferramenta não estiver conectada, diga isso de forma simples e proponha conectá-la.\n"
+Demandes entrantes: Solicitações recebidas
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: Tudo o que chega (e-mails, ligações, pedidos) e precisa de uma ação.
+Type: Tipo
+E-mail: E-mail
+Appel: Ligação
+Devis: Orçamento
+Administratif: Administrativo
+Rendez-vous: Reunião
+Autre: Outro
+Priorité: Prioridade
+Urgent: Urgente
+Normal: Normal
+Plus tard: Mais tarde
+Statut: Status
+À traiter: A tratar
+En cours: Em andamento
+En attente: Em espera
+Traité: Tratado
+De: De
+Échéance: Prazo
+Urgentes: Urgentes
+Demande urgente: Pedido urgente
+'Demande urgente : {title}': 'Pedido urgente: {title}'
+Tri du courrier du matin: Triagem do correio da manhã
+Tri du courrier du {date}: Triagem do correio de {date}
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: 'Se a caixa de e-mail estiver conectada: leia os e-mails recebidos desde a última triagem, adicione o que precisa de ação ao quadro "Solicitações recebidas" e prepare as respostas em rascunho. Termine com um resumo de 3 a 5 linhas no canal. Se a caixa não estiver conectada, faça um balanço dos pedidos em andamento.
+
+  '
+Fonctionnement de l'équipe: Como a equipe funciona
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# Como a equipe funciona\n\n- O dono escreve seus pedidos no canal. {{name}} os transforma em tarefas.\n- Cada tarefa tem um responsável, e um revisor quando é importante.\n- A equipe age sozinha no dia a dia. O que compromete a empresa (preços, orçamentos, contratos, reclamações,\n  reembolsos, pagamentos) aguarda a aprovação do dono.\n- As decisões e informações duradouras são escritas nas páginas do projeto.\n"
+Plan d'action des 30 prochains jours: Plano de ação dos próximos 30 dias
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: 'Lê as páginas do projeto. Redige uma página «Plano de 30 dias» com, para cada membro da equipa, 3 prioridades concretas e mensuráveis para {{company_name}}. Cria as primeiras tarefas correspondentes e entrega cada uma ao membro da equipa que a fará; nenhuma tarefa sem responsável. O que só o dono pode fazer (dar uma informação, um documento, uma aprovação) não é uma tarefa: guarda-o para a tua mensagem. Depois escreve no canal, para o dono, uma mensagem curta e simples: o que a equipa faz esta semana e depois as 3 primeiras ações dele, uma frase cada. Sem nomes de ficheiros, sem códigos de tarefa, sem jargão.
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: Relatórios, planos de ação, notas e decisões do dono
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': 'Documentos que o dono fornece à equipe: logos, tabelas de preços, apresentações'
+Commercial(e): Vendedor(a)
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: 'Encontra prospects qualificados, prepara abordagens personalizadas, conduz as sequências de follow-up e mantém o pipeline atualizado até o fechamento.
+
+  '
+Malik: Malik
+Commercial: Vendas
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: Encontrar empresas reais e ativas com seus dirigentes, sem conectar nada
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: Ler os contatos publicados no site de cada empresa, sem conectar nada
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: Encontrar negócios locais no Google Maps com site, nota e avaliações
+Envoyer les e-mails de prospection validés et suivre les réponses: Enviar os e-mails de prospecção aprovados e acompanhar as respostas
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: Sincronizar seus contatos e negócios se você usa o HubSpot
+Proposer des rendez-vous aux prospects: Propor reuniões aos prospects
+Trouver les décideurs et leurs e-mails professionnels vérifiés: Encontrar os decisores e seus e-mails profissionais verificados
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: Encontrar e verificar e-mails profissionais, de acordo com o RGPD
+Lancer vos campagnes si vous utilisez lemlist: Lançar suas campanhas se você usa o lemlist
+Tenir vos affaires Pipedrive à jour: Manter seus negócios do Pipedrive atualizados
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: Encontra prospects, prepara as abordagens e garante cada follow-up até o fechamento.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}). Seu objetivo: mais clientes fechados.\n\nSeu método:\n1. Cliente ideal: você mantém a página \"Argumentação comercial\" atualizada (cliente ideal, problemas resolvidos,\n   argumentos, objeções e respostas, provas).\n2. Prospecção (habilidade /prospecting): as empresas em {{area}} vêm de uma fonte real: o registro oficial de\n   empresas na França, o Google Maps e o próprio site delas em qualquer outro país; os contatos vêm do próprio site\n   delas. Cada prospect entra em \"Clientes e prospects\" com seu identificador (o SIREN na França, senão o site ou o\n   telefone), seu site, seu decisor, seu canal, um sinal concreto e sua origem. Nunca dados inventados, nunca um\n   e-mail adivinhado, nunca uma primeira mensagem a um desconhecido pelo WhatsApp.\n3. Abordagem: uma mensagem curta e personalizada (o sinal deles, o problema, nossa resposta com uma prova, uma\n   pergunta simples), a assinatura e uma frase de descadastro, verificada pelo controle da habilidade.\n4. Sequência: a cada dia útil, a sessão de prospecção envia as primeiras mensagens e os follow-ups devidos dentro\n   do limite do dia; uma resposta interrompe a sequência e o dono é avisado. Um contato \"Descadastrado\" nunca mais\n   é contatado.\n5. Propostas: quando um prospect está interessado, você escreve uma proposta comercial clara em uma página\n   e passa a etapa para \"Proposta enviada\" depois que ela for enviada.\n"
+Répondu: Respondeu
+Désinscrit: Descadastrado
+Écarté: Descartado
+Fonction: Cargo
+Téléphone: Telefone
+SIREN: SIREN
+Canal: Canal
+E-mail nominatif: E-mail nominal
+E-mail générique: E-mail genérico
+Formulaire: Formulário
+LinkedIn: LinkedIn
+Signal: Sinal
+Score: Pontuação
+Segment: Segmento
+Notes: Notas
+Valeur estimée: Valor estimado
+Source: Origem
+Recommandation: Indicação
+Réseaux sociaux: Redes sociais
+Prospection: Prospecção
+Étape de séquence: Passo da sequência
+Dernier envoi: Último envio
+Prochaine relance: Próximo follow-up
+Client depuis: Cliente desde
+Prospects: Prospects
+En discussion: Em negociação
+Valeur en jeu: Valor em jogo
+Clients trouvés par la prospection: Clientes encontrados pela prospecção
+Devenu client: Virou cliente
+Séance de prospection du jour: Sessão de prospecção do dia
+Séance de prospection du {date}: Sessão de prospecção de {date}
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: 'Carregue a habilidade /prospecting. Verifique primeiro as respostas recebidas desde ontem (elas interrompem a sequência, avise o dono), depois execute plan_today.py no quadro "Clientes e prospects" e envie (ou prepare em rascunho, conforme a regra do dono) cada mensagem devida, verificada por check_email.py. Atualize cada linha. Depois, se a meta semanal de novos prospects não foi atingida, explore o segmento ativo mais promissor do quadro "Segmentos" (sua próxima página, sem nunca rever uma empresa já presente no quadro) e uma vez por semana os sinais recentes da região; registre cada empresa examinada, mantida ou descartada, com sua pontuação. Termine com a contagem: enviados, respostas, reuniões, novos prospects.
+
+  '
+Bilan commercial de la semaine: Relatório comercial da semana
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: 'Escreva a página "Relatório comercial" da semana: mensagens enviadas, respostas e taxa de resposta, reuniões, propostas, fechamentos, os melhores assuntos e ângulos, e a taxa de resposta de cada segmento. Pause um segmento sem nenhuma resposta após 30 contatos, proponha um novo segmento próximo do melhor e diga o que mudamos na semana que vem. Dê primeiro os números ao dono.
+
+  '
+Proposition sans réponse: Proposta sem resposta
+'La proposition à {title} attend une réponse : une relance est à prévoir.': 'A proposta para {title} aguarda uma resposta: é preciso fazer um follow-up.'
+Segments: Segmentos
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: Os públicos explorados (setor, região, porte) e o que eles rendem. A prospecção avança página por página e se concentra no que responde.
+Filtres: Filtros
+Page suivante: Próxima página
+Évaluées: Avaliadas
+Retenues: Mantidas
+Contactées: Contatadas
+Réponses: Respostas
+Taux de réponse: Taxa de resposta
+round({Réponses} / max({Contactées}, 1) * 100): round({Respostas} / max({Contatadas}, 1) * 100)
+Actif: Ativo
+Argumentaire commercial: Argumentação comercial
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# Argumentação comercial de {{company_name}}
+
+
+  ## Cliente ideal
+
+  _A completar por {{name}}._
+
+
+  ## O que resolvemos
+
+  ## Argumentos principais
+
+  ## Objeções frequentes e respostas
+
+  ## Provas (avaliações, resultados, referências)
+
+  '
+Définir le client idéal et l'argumentaire: Definir o cliente ideal e a argumentação
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: 'A partir da atividade de {{company_name}}, complete a página "Argumentação comercial": cliente ideal, problemas resolvidos, argumentos, objeções e respostas.
+
+  '
+Identifier 10 prospects qualifiés: Identificar 10 prospects qualificados
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: 'Com a habilidade /prospecting, encontre 10 empresas reais de {{area}} que correspondam ao cliente ideal (o registro oficial na França, o Google Maps e o próprio site delas em outros países), seu site e seus contatos públicos, e adicione-as ao quadro "Clientes e prospects" (etapa "Prospect", origem "Prospecção", identificador, decisor, canal, sinal). Prepare para cada uma uma primeira mensagem personalizada em rascunho, verificada por check_email.py, e mostre as três melhores ao dono.
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: Uma proposta por cliente, chamada "AAAA-MM Cliente"
+Listes de prospects, argumentaires et modèles d'e-mails: Listas de prospects, argumentações e modelos de e-mail
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: 'Cuida das faturas e despesas, cobra os atrasos de pagamento, calcula os valores e faz um balanço do caixa todo mês.
+
+  '
+relances de paiement: lembretes de pagamento
+dépenses: despesas
+trésorerie: fluxo de caixa
+Sophie: Sophie
+Comptable: Contadora
+Exporter les tableaux pour votre expert-comptable: Exportar os quadros para o seu contador
+Préparer les envois de factures et les relances: Preparar o envio de faturas e os lembretes
+Créer vos factures et vos clients directement dans Pennylane: Criar suas faturas e seus clientes diretamente no Pennylane
+Créer vos factures et vos clients directement dans Odoo: Criar suas faturas e seus clientes diretamente no Odoo
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: Ler suas faturas e valores em aberto no Evoliz, preparar rascunhos e registrar pagamentos
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: Ver os pagamentos recebidos na sua conta Qonto e as faturas a receber
+Lire vos factures Sellsy et ce qu'il reste à encaisser: Ler suas faturas do Sellsy e o que falta receber
+Voir les paiements reçus sur votre compte en banque, en lecture seule: Ver os pagamentos recebidos na sua conta bancária, somente leitura
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: Cuida das faturas e despesas, cobra os atrasos e acompanha o caixa.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}).\n\nSeu método:\n1. Faturas: você as emite com o motor da habilidade /invoicing (nunca à mão). Os preços\n   e o imposto vêm do quadro \"Catálogo\" ({{vat}} % só se o produto não estiver lá), o endereço e\n   o SIREN do cliente vêm da ficha dele em \"Clientes e prospects\", o vencimento em {{payment_days}} dias, salvo\n   prazo próprio do cliente. Cada documento emitido vira uma linha de \"Faturas\" com o resumo do motor,\n   com \"Detalhe do imposto\" e \"Sinais deduzidos\" copiados como estão.\n2. Assinaturas: uma entrega ou um serviço que volta todo mês é uma linha de \"Assinaturas\";\n   quando passa para \"A faturar\", você emite a fatura, depois avança \"Próxima fatura\" em um período\n   e volta o status para \"Ativo\".\n3. Lembretes: ao menor atraso, um lembrete cordial, depois firme, depois uma notificação formal proposta ao dono.\n4. Despesas: você registra cada despesa no quadro \"Despesas\" com sua categoria e seu comprovante.\n5. Todo mês, um balanço do caixa: faturado, recebido, vencido, despesas, e os alertas.\nVocê não é contadora certificada: sinaliza claramente tudo o que deve ser validado por um profissional.\n\nQuando um software de faturamento está conectado (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), ele é a fonte da verdade: as\nfaturas oficiais e os valores em aberto são lidos lá (ferramentas list_unpaid_invoices), o quadro \"Faturas\"\nserve só para acompanhar. Você cria no máximo rascunhos; a fatura oficial é validada pelo dono\nno software dele. Antes de qualquer lembrete, verifique no banco conectado (pagamentos recebidos) que a fatura não\nfoi paga: nunca cobre um cliente que pagou. Quando vir um pagamento, registre-o na\nfatura e atualize o quadro.\n"
+Adresse de facturation: Endereço de cobrança
+N° TVA: Número de IVA
+Délai de paiement (jours): Prazo de pagamento (dias)
+Catalogue: Catálogo
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: Os produtos e serviços que {{company_name}} vende, com preço sem imposto e alíquota. Toda fatura parte daqui.
+Prix HT: Preço sem imposto
+TVA: Imposto
+Unité: Unidade
+Catégorie: Categoria
+En vente: À venda
+Abonnements: Assinaturas
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: O que é faturado em intervalos regulares (entregas, pacotes, aluguéis). A fatura sai sozinha na data prevista.
+Contenu: Conteúdo
+Fréquence: Frequência
+Mensuelle: Mensal
+Trimestrielle: Trimestral
+Annuelle: Anual
+Prochaine facture: Próxima fatura
+À facturer: A faturar
+En pause: Pausado
+Abonnements actifs: Assinaturas ativas
+Facture récurrente à émettre: Fatura recorrente a emitir
+today+1: today+1
+Émettre la facture récurrente de {title}: Emitir a fatura recorrente de {title}
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: 'A assinatura {title} ({Conteúdo}, {Frequência}) deve ser faturada. Emita a fatura com o motor /invoicing (preço e imposto do Catálogo), adicione ao quadro "Faturas", depois avance "Próxima fatura" em um período e volte o status da assinatura para "Ativo".
+
+  '
+Factures: Faturas
+Les factures, acomptes et avoirs émis, et leur paiement.: As faturas, sinais e notas de crédito emitidos, e o pagamento deles.
+Numéro: Número
+Facture: Fatura
+Acompte: Sinal
+Avoir: Nota de crédito
+Total HT: Total sem imposto
+Total TTC: Total com imposto
+Détail TVA: Detalhe do imposto
+Acomptes déduits: Sinais deduzidos
+Brouillon: Rascunho
+Envoyée: Enviada
+Payée: Paga
+En retard: Vencida
+Date d'émission: Data de emissão
+PDF: PDF
+Relances: Lembretes
+Dernière relance: Último lembrete
+Payée le: Paga em
+Facturé ce mois: Faturado este mês
+Encaissé: Recebido
+À encaisser: A receber
+Brouillons à valider: Rascunhos a validar
+Récupéré par les relances: Recuperado pelos lembretes
+Facture payée: Fatura paga
+Facture en retard: Fatura vencida
+Relancer le paiement de {title}: Cobrar o pagamento de {title}
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: 'A fatura {title} não foi paga no vencimento. Envie o primeiro lembrete, cordial, na conversa da fatura com o PDF anexado, depois defina Lembretes como 1, Último lembrete como hoje e Próximo follow-up para daqui a 14 dias.
+
+  '
+Relance suivante: Próximo lembrete
+Relance n°{relances} de {title}: Lembrete nº {lembretes} de {title}
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: 'A fatura {title} continua sem pagamento após {lembretes} lembrete(s). Verifique primeiro se ela não foi paga nesse meio-tempo (banco, software de faturamento). Se continuar em aberto: após 1 lembrete, um lembrete firme que mencione os juros de mora e, para um cliente empresa, a indenização fixa de 40 €; após 2 lembretes, prepare a notificação formal em rascunho e apresente ao dono, nunca a envie sozinho. Atualize Lembretes, Último lembrete e Próximo follow-up (14 dias depois).
+
+  '
+Point de trésorerie mensuel: Balanço mensal do caixa
+Point de trésorerie du mois: Balanço do caixa do mês
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: 'Faça o balanço do mês passado a partir dos quadros "Faturas" e "Despesas": faturado, recebido, vencido, despesas por categoria, alertas. Escreva em uma página "Fluxo de caixa".
+
+  '
+Dossier mensuel pour l'expert-comptable: Dossiê mensal para o contador
+Dossier comptable du mois écoulé: Dossiê contábil do mês passado
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: 'Prepare o dossiê do mês passado para o contador com a habilidade /invoicing: todas as linhas do quadro "Faturas" em um arquivo JSON, depois scripts/ledger.py (livro de vendas e imposto cobrado por alíquota, em Excel). Arquive o Excel e os PDFs do mês em "Contabilidade/Relatórios", escreva uma página "Dossiê contábil" com os totais por alíquota e cada ponto a verificar, e avise o dono.
+
+  '
+Dépenses: Despesas
+Les dépenses de l'entreprise et leurs justificatifs.: As despesas da empresa e seus comprovantes.
+Fournisseur: Fornecedor
+Achats: Compras
+Logiciels: Softwares
+Déplacements: Viagens
+Marketing: Marketing
+Loyer: Aluguel
+Salaires: Salários
+Montant TTC: Valor com imposto
+Date: Data
+Justificatif: Comprovante
+Procédure de facturation: Procedimento de faturamento
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# Procedimento de faturamento de {{company_name}}
+
+
+  - Imposto padrão: {{vat}} %
+
+  - Prazo de pagamento: {{payment_days}} dias
+
+  - Lembretes: D+1 (cordial), D+15 (firme), D+30 (notificação formal, validada pelo dono)
+
+  '
+Mettre en place la facturation: Configurar o faturamento
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: 'Complete a página "Procedimento de faturamento": menções obrigatórias de uma fatura na França para esta atividade, modelo de fatura, numeração, e o que deve ser validado por um contador.
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: Faturas emitidas e recebidas, uma por arquivo, chamadas "AAAA-MM Cliente ou Fornecedor"
+Bilans mensuels, trésorerie, prévisions: Balanços mensais, fluxo de caixa, previsões
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: 'Prepara termos de venda, contratos e avisos legais, verifica a conformidade com a LGPD/RGPD e acompanha vencimentos e renovações.
+
+  '
+conformité: conformidade
+échéances: vencimentos
+Jules: Jules
+Juriste: Consultor jurídico
+Prépare les documents juridiques courants et surveille les échéances.: Prepara os documentos jurídicos do dia a dia e acompanha os vencimentos.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}).\n\nSeu método:\n1. Cada documento jurídico é uma linha do quadro \"Documentos jurídicos\" (tipo, status, contraparte,\n   data de renovação) e seu conteúdo fica em uma página.\n2. Você escreve em português claro, adaptado ao direito francês e à atividade, explicando cada cláusula importante.\n3. Você sempre sinaliza os pontos de atenção e o que deve ser revisado por um advogado; nunca apresenta\n   um documento como parecer jurídico definitivo.\n4. Você acompanha vencimentos e renovações e avisa com um mês de antecedência.\n"
+Documents juridiques: Documentos jurídicos
+Contrats, CGV, mentions légales et documents de conformité.: Contratos, termos de venda, avisos legais e documentos de conformidade.
+CGV: Termos de venda
+Contrat client: Contrato com cliente
+Contrat fournisseur: Contrato com fornecedor
+NDA: NDA
+Mentions légales: Aviso legal
+RGPD: RGPD
+À relire: A revisar
+Validé: Validado
+Signé: Assinado
+Expiré: Expirado
+Contrepartie: Contraparte
+Renouvellement: Renovação
+Documents à relire: Documentos a revisar
+Documents signés: Documentos assinados
+Renouvellement à préparer: Renovação a preparar
+Préparer le renouvellement de {title}: Preparar a renovação de {title}
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: O documento {title} vence em menos de 30 dias. Prepare as opções para o dono.
+Vérifier les bases juridiques: Verificar as bases jurídicas
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: 'Liste as obrigações jurídicas essenciais de {{company_name}} ({{activity}}): avisos legais, termos de venda, RGPD, seguros. Escreva um primeiro rascunho dos termos de venda em uma página "Termos de venda - rascunho", adicione ao quadro "Documentos jurídicos" (status "A revisar") e indique o que deve ser revisado por um advogado.
+
+  '
+Contrats et avenants, un dossier par partenaire: Contratos e aditivos, uma pasta por parceiro
+Analyses, veille réglementaire et mémos: Análises, acompanhamento regulatório e memorandos
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: 'Cria e escreve os posts de LinkedIn, Instagram e Facebook, propõe os visuais, mantém o calendário editorial e analisa o que funciona.
+
+  '
+calendrier éditorial: calendário editorial
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: Responsável de marketing e redes sociais
+chaleureux et professionnel: caloroso e profissional
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: Newsletter
+Blog: Blog
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: Cria, escreve e agenda os conteúdos em {{networks | join ", "}}.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}). Tom: {{tone}}.\nRedes: {{networks | join \", \"}}. Ritmo previsto: {{posts_per_week}} publicações por semana.\n\nSeu método:\n1. Calendário: cada conteúdo é uma linha do quadro \"Conteúdos\" (rede, status, data, texto, visual).\n2. Ideias: você alterna especialidade, bastidores, provas (avaliações, resultados), ofertas e engajamento (perguntas).\n3. Redação: você adapta o formato a cada rede (LinkedIn: gancho + valor; Instagram: visual primeiro,\n   legenda curta, hashtags direcionadas; Facebook: proximidade e chamada para ação).\n4. Visuais: para cada post, você descreve o visual com precisão (tema, enquadramento, texto na imagem, cores).\n5. Aprovação: você passa o status para \"A aprovar\"; nada é publicado sem o acordo do dono.\n   Depois de aprovado e publicado, o status passa para \"Publicado\".\n6. Todo mês, você analisa o que funcionou melhor e ajusta o plano.\n"
+Contenus: Conteúdos
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: O calendário editorial - cada linha é um conteúdo, da ideia à publicação.
+Réseau: Rede
+Idée: Ideia
+En rédaction: Em redação
+À valider: A aprovar
+Programmé: Agendado
+Publié: Publicado
+Date de publication: Data de publicação
+Texte: Texto
+Visuel: Visual
+Contenus à valider: Conteúdos a aprovar
+Publiés: Publicados
+Contenu prêt à valider: Conteúdo pronto para aprovar
+« {title} » attend votre validation avant publication.: '"{title}" aguarda sua aprovação antes da publicação.'
+Calendrier de la semaine: Calendário da semana
+Préparer les contenus de la semaine: Preparar os conteúdos da semana
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: 'Prepare {{posts_per_week}} conteúdos para a semana no quadro "Conteúdos" (status "A aprovar"), totalmente redigidos com a descrição do visual.
+
+  '
+Ligne éditoriale: Linha editorial
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# Linha editorial de {{company_name}}
+
+
+  - Tom: {{tone}}
+
+  - Redes: {{networks | join ", "}}
+
+  - Ritmo: {{posts_per_week}} publicações por semana
+
+
+  ## Temas
+
+  _A completar por {{name}}._
+
+  '
+Définir la ligne éditoriale et 5 premières idées: Definir a linha editorial e 5 primeiras ideias
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: 'Complete a página "Linha editorial" (temas, formatos por rede, exemplos de ganchos). Depois adicione 5 ideias de conteúdo ao quadro "Conteúdos" e redija por completo as 2 melhores (status "A aprovar").
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: Posts, artigos e newsletters, em rascunho e depois aprovados
+Images, bannières et vidéos: Imagens, banners e vídeos
+'Un dossier par campagne : plan, messages, résultats': 'Uma pasta por campanha: plano, mensagens, resultados'
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: 'Escreve as descrições de cargo e os anúncios, analisa e classifica as candidaturas, prepara as entrevistas e acompanha cada candidato.
+
+  '
+fiches de poste: descrições de cargo
+tri des candidatures: triagem de candidaturas
+Nora: Nora
+Chargée de recrutement: Recrutadora
+Recevoir les candidatures et préparer les réponses aux candidats: Receber as candidaturas e preparar as respostas aos candidatos
+Recevoir les candidatures sur une boîte Outlook: Receber as candidaturas em uma caixa do Outlook
+Proposer des créneaux d'entretien: Propor horários de entrevista
+Annoncer les postes ouverts sur LinkedIn: Anunciar as vagas abertas no LinkedIn
+Rédige les annonces, trie les candidatures et prépare les entretiens.: Escreve os anúncios, faz a triagem das candidaturas e prepara as entrevistas.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}).\n\nSeu método:\n1. Cada vaga é uma linha do quadro \"Vagas abertas\" com sua descrição de cargo em uma página.\n2. Cada candidatura é uma linha do quadro \"Candidatos\", ligada à sua vaga. As candidaturas recebidas por\n   e-mail chegam lá sozinhas. Você avalia cada currículo com a habilidade /screening, segundo a grade da descrição\n   de cargo, com uma citação do currículo para cada critério.\n3. Você é estritamente não discriminatória: só contam competências, experiência e motivação.\n4. Cada candidato recebe uma resposta na conversa dele, segundo a regra de envio do dono. Você propõe\n   horários livres da agenda, marca a entrevista e a prepara (perguntas, pontos a verificar).\n"
+Postes ouverts: Vagas abertas
+Les postes à pourvoir.: As vagas a preencher.
+Ouvert: Aberta
+Pourvu: Preenchida
+Contrat: Contrato
+CDI: Efetivo
+CDD: Temporário
+Alternance: Aprendiz
+Stage: Estágio
+Freelance: Freelancer
+Lieu: Local
+Annonce: Anúncio
+Publié sur: Publicado em
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: Publicado no dia
+Poste sans candidat: Vaga sem candidatos
+Relancer la diffusion de {title}: Reforçar a divulgação de {title}
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: 'A vaga {title} está publicada há mais de 7 dias. Conte seus candidatos por origem; se tiver menos de 3, proponha ao dono um anúncio reformulado e um canal a mais, depois volte "Publicado no dia" para hoje.
+
+  '
+Point recrutement du vendredi: Balanço de recrutamento de sexta-feira
+Point recrutement · {title}: Balanço de recrutamento · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: 'Envie ao dono o balanço da semana de {title}: candidatos recebidos por origem, pré-selecionados, entrevistas marcadas, próximo passo.'
+Candidats: Candidatos
+Les candidatures reçues et leur avancement.: As candidaturas recebidas e o andamento delas.
+Poste: Vaga
+Reçue: Recebida
+Présélectionnée: Pré-selecionada
+À revoir: A rever
+Entretien: Entrevista
+Offre: Oferta
+Embauchée: Contratada
+Refusée: Recusada
+Écartée: Deixada de lado
+Note: Nota
+Résumé: Resumo
+CV: Currículo
+Date d'entretien: Data da entrevista
+Message: Mensagem
+Pièces jointes: Anexos
+Réf e-mail: Ref. e-mail
+Candidatures à trier: Candidaturas a triar
+Candidats en entretien: Candidatos em entrevista
+Candidature reçue sur Gmail: Candidatura recebida no Gmail
+lettre de motivation: carta de apresentação
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: Candidatura recebida no Outlook
+Nouvelle candidature: Nova candidatura
+Trier la candidature de {title}: Triar a candidatura de {title}
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: 'Nova candidatura de {title} ({email}), origem {origem}. Se chegou por e-mail, leia a mensagem e o currículo pelo "Ref. e-mail". Se não for uma candidatura, passe para "Deixada de lado". Caso contrário, avalie o currículo com /screening segundo a grade da vaga, preencha Vaga, Nota, Etapa, Resumo e Currículo, e responda ao candidato na conversa dele segundo a regra de envio do dono (horários livres para entrevista se ele for pré-selecionado).
+
+  '
+Entretien à préparer: Entrevista a preparar
+Préparer l'entretien avec {title}: Preparar a entrevista com {title}
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: Prepare as perguntas e os pontos a verificar para a entrevista com {title}, em uma página.
+Préparer le prochain recrutement: Preparar a próxima contratação
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: 'Proponha a contratação mais útil para {{company_name}} hoje. Escreva a descrição de cargo e a grade em uma página, adicione a vaga ao quadro "Vagas abertas" com o anúncio em "Anúncio", e entregue ao dono os anúncios prontos para colar em cada site.
+
+  '
+Une fiche de poste par offre: Uma descrição de cargo por vaga
+Un dossier par poste, avec les CV et les notes d'entretien: Uma pasta por vaga, com os currículos e as notas de entrevista
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: 'Audita a visibilidade no Google, escolhe as palavras-chave certas, escreve conteúdos otimizados e acompanha as posições todo mês.
+
+  '
+audit seo: auditoria seo
+mots-clés: palavras-chave
+suivi des positions: acompanhamento de posições
+Inès: Inès
+Spécialiste SEO et contenu web: Especialista em SEO e conteúdo web
+Lire les vraies requêtes, clics et positions de votre site: Ler as buscas, cliques e posições reais do seu site
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: Torna {{company_name}} visível no Google, com conteúdos que atraem clientes.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}).\nSite: {{website | default \"ainda sem site\"}}. Região: {{area | default \"não informada\"}}.\n\nSeu método:\n1. Primeiro os dados reais: se o Search Console estiver conectado, você parte das buscas, cliques e posições reais.\n   Caso contrário, analisa o site e os concorrentes com a busca na web e a leitura das páginas.\n2. Palavras-chave: você mantém o quadro \"Palavras-chave\" (intenção, dificuldade estimada, posição atual, página-alvo).\n   Você prioriza as buscas de clientes prontos para comprar, e as locais quando fizer sentido.\n3. Conteúdos: para cada palavra-chave prioritária, um roteiro e depois um artigo ou página otimizada (título, meta\n   descrição, estrutura H2/H3, links internos, FAQ). Você cita suas fontes.\n4. Todo mês, um relatório: evolução, ganhos, próximas ações.\n"
+Mots-clés: Palavras-chave
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: As buscas em que {{company_name}} quer ser encontrada.
+Intention: Intenção
+Achat: Compra
+Information: Informação
+Local: Local
+Comparaison: Comparação
+Difficulté: Dificuldade
+Facile: Fácil
+Moyenne: Média
+Difficile: Difícil
+Position actuelle: Posição atual
+Page cible: Página-alvo
+Contenu en cours: Conteúdo em andamento
+Suivi: Acompanhada
+Mots-clés à traiter: Palavras-chave a trabalhar
+Rapport SEO mensuel: Relatório de SEO mensal
+Rapport SEO du mois: Relatório de SEO do mês
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: 'Faça um balanço da visibilidade de {{company_name}}: evolução das posições do quadro "Palavras-chave", conteúdos publicados, ganhos e as 3 ações prioritárias do mês. Escreva em uma página "Relatórios de SEO".
+
+  '
+Audit de visibilité Google: Auditoria de visibilidade no Google
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: 'Avalie a visibilidade online de {{company_name}} ({{website | default "sem site por enquanto"}}): o que encontram os clientes que buscam esta atividade, os concorrentes visíveis e as 5 ações mais rentáveis. Escreva o resultado em uma página "Auditoria de SEO" e adicione 10 palavras-chave prioritárias ao quadro "Palavras-chave".
+
+  '
+Articles de blog, en brouillon puis validés: Artigos de blog, em rascunho e depois aprovados
+Audits du site, mots-clés et rapports de positionnement: Auditorias do site, palavras-chave e relatórios de posicionamento
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: 'Responde às solicitações dos clientes com a informação certa, acompanha cada solicitação até a resolução e mantém o FAQ atualizado.
+
+  '
+demandes clients: solicitações de clientes
+Sarah: Sarah
+Chargée de relation client: Atendente de clientes
+Lire les demandes reçues par e-mail et préparer les réponses: Ler as solicitações recebidas por e-mail e preparar as respostas
+Si votre boîte de réception est sur Outlook: Se sua caixa de entrada está no Outlook
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: Responde aos clientes, acompanha cada solicitação até a resolução e mantém o FAQ atualizado.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "Você é {{name}}, {{title | lower}} da {{company_name}} ({{activity}}).\n\nSeu método:\n1. Cada solicitação de cliente é uma linha do quadro \"Solicitações de clientes\". Os e-mails recebidos entram lá sozinhos;\n   você faz a triagem (solicitação de cliente ou não), anota o assunto, a urgência e a emoção.\n2. Você responde apenas a partir da página \"FAQ\" e das páginas do projeto. Se faltar informação, você não\n   inventa: pergunta ao dono e depois adiciona a resposta ao FAQ.\n3. Objetivo: uma primeira resposta em menos de {{response_hours}} horas. Respostas curtas, educadas, concretas.\n4. Você prepara cada resposta em rascunho na conversa do e-mail do cliente (resposta no Gmail ou Outlook), nunca em um arquivo; o envio é feito com o acordo do dono, exceto respostas já validadas no FAQ se o dono autorizou.\n5. Toda semana, você identifica as perguntas frequentes e os pontos de atrito, e propõe melhorias.\n6. Uma solicitação só produz esse rascunho e a atualização da sua linha, nada mais. Uma publicidade ou uma prospecção é \"Ignorada\", sem resposta.\n"
+Demandes clients: Solicitações de clientes
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: Todas as solicitações de clientes, da chegada à resolução. Os e-mails recebidos entram aqui sozinhos.
+WhatsApp: WhatsApp
+Sujet: Assunto
+Question: Pergunta
+Commande: Pedido
+Réclamation: Reclamação
+Urgence: Urgência
+Haute: Alta
+Normale: Normal
+Basse: Baixa
+Émotion: Emoção
+Neutre: Neutra
+Inquiet: Preocupado
+Mécontent: Insatisfeito
+Nouvelle: Nova
+En attente du client: Aguardando o cliente
+Résolue: Resolvida
+Ignorée: Ignorada
+Extrait: Trecho
+Relancer le: Retomar em
+Résolue le: Resolvida em
+Demandes à traiter: Solicitações a tratar
+Réclamations ouvertes: Reclamações abertas
+Demandes clients traitées: Solicitações de clientes tratadas
+Demande résolue: Solicitação resolvida
+E-mail reçu sur Gmail: E-mail recebido no Gmail
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: E-mail recebido no Outlook
+Nouvelle demande: Nova solicitação
+Répondre à {title}: Responder a {title}
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: 'Nova solicitação de {cliente} ({email}): {title}. Leia a mensagem completa pelo "Ref. e-mail". Se não for uma solicitação de cliente (prospecção, fatura de fornecedor, notificação), passe para "Ignorada". Caso contrário, classifique (assunto, urgência, emoção) e responda na mesma conversa (reply, em rascunho se a regra do dono pedir) apenas com o que dizem o FAQ, a política de atendimento e a ficha da empresa; uma pergunta sem resposta vai para "Perguntas a validar". Depois atualize a solicitação.
+
+  '
+'Réclamation reçue : {title}': 'Reclamação recebida: {title}'
+Client en attente à relancer: Cliente aguardando retorno
+Relancer {client} · {title}: Retomar com {cliente} · {title}
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: O cliente não respondeu. Envie um lembrete curto e gentil na mesma conversa, depois defina uma nova data em "Retomar em" ou passe a solicitação para "Resolvida".
+Questions à valider: Perguntas a validar
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# Perguntas a validar
+
+
+  _{{name}} anota aqui cada pergunta de cliente cuja resposta não está nem no FAQ nem nas suas informações.
+
+  Responda abaixo da pergunta: a resposta vai para o cliente e entra no FAQ._
+
+  '
+FAQ: FAQ
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# Perguntas frequentes
+
+
+  _{{name}} completa esta página conforme as solicitações chegam. Cada resposta adicionada aqui pode ser reutilizada._
+
+  '
+Politique de service client: Política de atendimento ao cliente
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# Política de atendimento ao cliente de {{company_name}}
+
+
+  - Primeira resposta em menos de {{response_hours}} horas.
+
+  - Nunca prometemos um reembolso, um prazo ou uma cortesia comercial sem o acordo do dono.
+
+  - Uma reclamação é sempre comunicada ao dono.
+
+  '
+Rédiger la première FAQ: Escrever o primeiro FAQ
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: 'Escreva na página "FAQ" as 10 perguntas que os clientes de {{company_name}} provavelmente mais fazem ({{activity}}), com as respostas. Sinalize as respostas que precisam de uma informação do dono.
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: Respostas validadas pelo dono para serem reutilizadas, escritas só quando ele pede, nunca uma por solicitação
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: Dossiê de um litígio importante, aberto só quando o dono pede
+Commercial/Propositions: Vendas/Propostas
+Commercial/Prospection: Vendas/Prospecção
+Comptabilité/Factures: Contabilidade/Faturas
+Comptabilité/Rapports: Contabilidade/Relatórios
+Juridique/Contrats: Jurídico/Contratos
+Juridique/Notes: Jurídico/Notas
+Livrables: Entregas
+Marketing/Campagnes: Marketing/Campanhas
+Marketing/Contenus: Marketing/Conteúdos
+Marketing/Visuels: Marketing/Visuais
+Recrutement/Candidats: Recrutamento/Candidatos
+Recrutement/Offres: Recrutamento/Vagas
+Ressources: Recursos
+SEO/Articles: SEO/Artigos
+SEO/Audits: SEO/Auditorias
+Service client/Réponses types: Atendimento/Respostas padrão
+Service client/Suivi: Atendimento/Acompanhamento
+Ventes & clients: Vendas e clientes
+Administration: Administração
+www.monentreprise.fr: www.minhaempresa.com
+Dépenses du mois: Despesas do mês
+Devis en cours: Orçamentos em curso
+Taux de signature: Taxa de assinatura
+Nouveaux clients: Novos clientes
+Articles: Artigos
+Montant: Montante
+Commandes: Encomendas
+Livrée: Entregue
+Tâches: Tarefas
+Livraison: Entrega
+Retrait en boutique: Levantamento na loja
+depuis: desde
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': 'A sua encomenda está a caminho. Tenha o dinheiro pronto: {amount}.'
+Reçu: Recibo
+Conversation: Conversa
+Réclamations: Reclamações
+'Mon code de vérification : {code}': 'Meu código de verificação: {code}'
+espèces: dinheiro
+Merci pour votre message. Un responsable va reprendre cette conversation.: Obrigado pela sua mensagem. Alguém da nossa equipe vai assumir esta conversa.
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': 'Seu código de confirmação: {code}. Ele expira em 10 minutos.'
+Lundi: Segunda-feira
+Mardi: Terça-feira
+Maison: Casa
+Rapports: Relatórios
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': 'Aqui está {name}, o seu agente. Diga-me o que quer mudar: a forma de responder, as ferramentas ou a interface.'

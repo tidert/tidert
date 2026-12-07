@@ -1,0 +1,48 @@
+schema_version: 2
+
+app:
+  app_id: chat
+  name: Chat
+  version: "0.1.0"
+
+tools:
+  modules:
+    agent_spawn: {}
+  capabilities:
+    default_policy: auto
+    grant:
+      - module: agent_spawn
+        tools: [agent]
+
+agents:
+  - id: main
+    role: coordinator
+    delegate_to:
+      - id: billing_agent
+        instructions: "Delegate here whenever the question mentions invoices or payments."
+      - support_agent
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "hi"
+
+  - id: billing_agent
+    role: specialist
+    specialty: billing
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "You handle billing."
+
+  - id: support_agent
+    role: specialist
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "You handle support."

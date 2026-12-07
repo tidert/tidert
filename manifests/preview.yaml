@@ -1,0 +1,31 @@
+id: preview
+version: 2.0.0
+description: See and drive the running app in the preview pane.
+tools:
+  - name: inspect
+    description: >-
+      Look at your app actually running in the user's preview, and optionally
+      interact with it first. Returns whether the page rendered or came up
+      blank, the route on screen, the runtime failures it hit, the visible
+      text, and the elements you can act on. Pass `actions` to navigate, click,
+      type or press before reading the resulting state back. For layout taste
+      also call preview.snapshot.
+    risk_level: low
+    params:
+      - { name: actions, type: array }
+      - { name: text, type: boolean }
+      - { name: full, type: boolean }
+  - name: snapshot
+    description: >-
+      Capture a real PNG of the live preview for vision — layout taste,
+      overlaps, cut-off labels, blank regions. Writes snapshot.png into the
+      workdir and attaches the image. For PDFs, page/pages/max_pages capture
+      beyond page 1 (snapshot-pN.png). Use after inspect is clean on any UI
+      change; inspect alone does not see pixels.
+    risk_level: low
+    params:
+      - { name: path, type: string }
+      - { name: settle_ms, type: integer }
+      - { name: page, type: integer }
+      - { name: pages, type: string }
+      - { name: max_pages, type: integer }

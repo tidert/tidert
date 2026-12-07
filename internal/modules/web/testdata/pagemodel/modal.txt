@@ -1,0 +1,10 @@
+Article — https://site.example/a/b
+
+dialog:
+[e3] dialog "We use cookies"
+## We use cookies
+[e5] button "Accept all"
+[e6] button "Reject"
+
+# An article
+[e2] link "Next" -> /next

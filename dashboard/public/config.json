@@ -1,0 +1,19 @@
+{
+  "gateway_url": "",
+  "brand": {
+    "name": "Gateway",
+    "logo_url": "",
+    "favicon_url": "",
+    "accent": ""
+  },
+  "auth": {
+    "admin_key": true,
+    "oidc": {
+      "issuer": "",
+      "client_id": "",
+      "scopes": "openid profile email",
+      "audience": "",
+      "label": ""
+    }
+  }
+}

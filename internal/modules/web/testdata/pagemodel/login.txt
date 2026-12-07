@@ -1,0 +1,20 @@
+Sign in — Acme — https://site.example/a/b
+
+# Sign in
+[e4] textbox "Email address" (required)
+[e5] textbox "Password" (required)
+[e6] checkbox "Remember me" (checked)
+[e7] combobox = "Acme EU"
+[e8] option "Acme EU"
+[e9] option "Acme US"
+[e10] button "Sign in"
+[e11] button "Reset"
+[e12] link "Forgot your password?" -> /forgot
+
+nav:
+[e1] link "Acme" -> /
+[e2] link "Help" -> /help
+
+footer:
+[e13] link "Terms" -> /terms
+[e14] link "Privacy" -> /privacy

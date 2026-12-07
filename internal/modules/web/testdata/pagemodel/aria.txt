@@ -1,0 +1,7 @@
+ARIA — https://site.example/a/b
+
+[e1] textbox "Card number" (required, invalid)
+[e2] button "Close"
+### Custom heading
+[e4] tab "First"
+[e5] tab "Second"

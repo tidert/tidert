@@ -1,0 +1,10 @@
+Blue runner — Shop — https://site.example/a/b
+
+# Blue runner
+## Size
+[e3] radio "40"
+[e4] radio "41" (checked)
+[e5] textbox "Quantity" = "1"
+[e99] button "Add to cart"
+[e6] button "Notify me" (disabled)
+[e7] link "Size guide" -> https://partner.example/size-guide

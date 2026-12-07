@@ -1,0 +1,28 @@
+schema_version: 2
+
+app:
+  app_id: chat
+  name: Chat
+  version: "0.1.0"
+
+tools:
+  modules:
+    agent_spawn: {}
+  capabilities:
+    default_policy: auto
+    grant:
+      - module: agent_spawn
+        tools: [agent]
+
+agents:
+  - id: main
+    role: coordinator
+    delegate_to:
+      - id: ghost_agent
+        instructions: "This agent does not exist."
+    brain:
+      provider: anthropic
+      model: claude-sonnet-4-6
+      config:
+        api_key: "sk-ant-test"
+    system_prompt: "hi"

@@ -1,0 +1,233 @@
+package db
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
+)
+
+const (
+	changesChannel     = "fluxrt_changes"
+	changesLockKey     = 7364021190
+	changesRetryMin    = 250 * time.Millisecond
+	changesRetryMax    = 10 * time.Second
+	changesInstallWait = 30 * time.Second
+)
+
+var (
+	watchedMu     sync.Mutex
+	watchedTables = map[string]bool{}
+	identPattern  = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+)
+
+func WatchTables(tables ...string) {
+	watchedMu.Lock()
+	defer watchedMu.Unlock()
+	for _, t := range tables {
+		watchedTables[t] = true
+	}
+}
+
+type changeFeed struct {
+	dsn    string
+	filter *absenceFilter
+	logger *slog.Logger
+	tables map[string][]string
+}
+
+type change struct {
+	Table  string         `json:"t"`
+	Values map[string]any `json:"v"`
+}
+
+func (f *absenceFilter) watchedColumns() map[string][]string {
+	out := map[string][]string{}
+	for table, cols := range f.columns {
+		for name := range cols {
+			out[table] = append(out[table], name)
+		}
+		sort.Strings(out[table])
+	}
+	watchedMu.Lock()
+	defer watchedMu.Unlock()
+	for table := range watchedTables {
+		if _, ok := out[table]; !ok {
+			out[table] = nil
+		}
+	}
+	return out
+}
+
+func startChangeFeed(root *gorm.DB, f *absenceFilter, dsn string, logger *slog.Logger) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	feed := &changeFeed{dsn: dsn, filter: f, logger: logger, tables: f.watchedColumns()}
+	ctx, cancel := context.WithTimeout(context.Background(), changesInstallWait)
+	err := feed.install(ctx, root)
+	cancel()
+	if err != nil {
+		logger.Warn("db: change notifications are off, every read goes to the database", slog.String("err", err.Error()))
+		return
+	}
+	ready := make(chan struct{})
+	go feed.listen(ready)
+	select {
+	case <-ready:
+	case <-time.After(changesInstallWait):
+		logger.Warn("db: change notifications not ready yet, reads go to the database until they are")
+	}
+}
+
+func (c *changeFeed) install(ctx context.Context, root *gorm.DB) error {
+	return root.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", changesLockKey).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(`CREATE OR REPLACE FUNCTION fluxrt_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+	r jsonb;
+	vals jsonb := '{}'::jsonb;
+	i int;
+BEGIN
+	IF TG_OP <> 'DELETE' THEN
+		r := to_jsonb(NEW);
+		FOR i IN 0 .. TG_NARGS - 1 LOOP
+			vals := vals || jsonb_build_object(TG_ARGV[i], r -> TG_ARGV[i]);
+		END LOOP;
+	END IF;
+	PERFORM pg_notify('` + changesChannel + `', jsonb_build_object('t', TG_TABLE_NAME, 'v', vals)::text);
+	RETURN NULL;
+END
+$$`).Error; err != nil {
+			return err
+		}
+		for table, cols := range c.tables {
+			if !identPattern.MatchString(table) {
+				return fmt.Errorf("table name %q", table)
+			}
+			var exists bool
+			if err := tx.Raw("SELECT to_regclass(?) IS NOT NULL", "public."+table).Scan(&exists).Error; err != nil {
+				return err
+			}
+			if !exists {
+				c.filter.blindTable(table)
+				continue
+			}
+			args := make([]string, 0, len(cols))
+			for _, col := range cols {
+				if !identPattern.MatchString(col) {
+					return fmt.Errorf("column name %q", col)
+				}
+				args = append(args, "'"+col+"'")
+			}
+			if err := tx.Exec("DROP TRIGGER IF EXISTS fluxrt_changed ON " + table).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec("CREATE TRIGGER fluxrt_changed AFTER INSERT OR UPDATE OR DELETE ON " + table + " FOR EACH ROW EXECUTE FUNCTION fluxrt_changed(" + strings.Join(args, ", ") + ")").Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (c *changeFeed) listen(ready chan struct{}) {
+	wait := changesRetryMin
+	signalled := false
+	for {
+		err := c.session(func() {
+			wait = changesRetryMin
+			if !signalled {
+				signalled = true
+				close(ready)
+			}
+		})
+		c.filter.forget()
+		if err != nil {
+			c.logger.Warn("db: change notifications interrupted, reads go to the database until they resume", slog.String("err", err.Error()))
+		}
+		time.Sleep(wait)
+		wait = min(wait*2, changesRetryMax)
+	}
+}
+
+func (c *changeFeed) session(onReady func()) error {
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, c.dsn)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, "LISTEN "+changesChannel); err != nil {
+		return err
+	}
+	c.filter.armed.Store(true)
+	onReady()
+	for {
+		n, err := conn.WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		c.apply(n.Payload)
+	}
+}
+
+func (c *changeFeed) apply(payload string) {
+	var ch change
+	if json.Unmarshal([]byte(payload), &ch) != nil || ch.Table == "" {
+		untrackedWrite.Add(1)
+		return
+	}
+	bumpTable(ch.Table)
+	cols := c.filter.columns[ch.Table]
+	for name, value := range ch.Values {
+		if column := cols[name]; column != nil {
+			if s, ok := value.(string); ok {
+				column.add(s)
+			} else if value != nil {
+				column.add(value)
+			}
+		}
+	}
+}
+
+func (f *absenceFilter) forget() {
+	f.armed.Store(false)
+	for _, cols := range f.columns {
+		for _, c := range cols {
+			c.mu.Lock()
+			c.loaded, c.off, c.values = false, false, map[string]struct{}{}
+			c.mu.Unlock()
+		}
+	}
+	untrackedWrite.Add(1)
+}
+
+func (f *absenceFilter) blindTable(table string) {
+	for _, c := range f.columns[table] {
+		c.mu.Lock()
+		c.blind = true
+		c.mu.Unlock()
+	}
+}
+
+func VersionsTrusted(conn *gorm.DB) bool {
+	if conn == nil || conn.Config == nil || conn.Dialector == nil {
+		return false
+	}
+	if conn.Dialector.Name() == "sqlite" {
+		return true
+	}
+	f, ok := conn.Config.Plugins[absencePlugin].(*absenceFilter)
+	return ok && f.dsn != "" && f.armed.Load()
+}

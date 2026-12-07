@@ -1,0 +1,12 @@
+id: database
+version: 1.0.0
+description: SQL access (Postgres, MySQL, SQLite, MSSQL, Oracle).
+declared_permissions: [database.read, database.write]
+constraints:
+  - { name: allowed_actions, type: string_list, scope: universal }
+config_schema:
+  setup: { type: array }
+tools:
+  - { name: connect, description: Open a connection (named DB from config, or kind + dsn when allowed)., risk_level: medium, params: [{name: connection_id, type: string, required: true}, {name: driver, type: string, required: true}] }
+  - { name: query, description: Run a query against a connection., risk_level: low, params: [{name: sql, type: string, required: true}, {name: connection_id, type: string}] }
+  - { name: disconnect, description: Close a connection., risk_level: low, params: [{name: connection_id, type: string, required: true}] }

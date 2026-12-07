@@ -1,0 +1,43 @@
+# The runtime for this example, on this machine. Values in ${...} come from
+# the environment (see README.md): no secret lives in this file.
+server:
+  host: 127.0.0.1
+  port: 8000
+  public_base_url: http://127.0.0.1:8000
+public_api: { enabled: true }
+sessions: { root: "${PWD}/examples/connect-your-product/.data/sessions" }
+database: { driver: sqlite, dsn: "${PWD}/examples/connect-your-product/.data/runtime.db" }
+apps:
+  root: "${PWD}/examples/connect-your-product/.data/apps"
+  builtins: []
+  install: ["${PWD}/examples/connect-your-product/shop-assistant"]
+  env:
+    # What the agent's app.yaml may read with {{env.NAME}}: the model, nothing else.
+    allow: [MODEL, MODEL_API_KEY, MODEL_BASE_URL]
+background: { manage: false }
+voice: { manage: false }
+workers:
+  # The MCP module runs in a worker process: it connects to the shop's server
+  # with each customer's token and lists the shop's tools for their turns.
+  pools:
+    - { id: mcp, modules: [mcp], count: 1, start_timeout: 45s }
+auth:
+  enabled: true
+  dev_mode: false
+  issuers:
+    # The shop signs its customers' tokens and publishes its keys: the runtime
+    # trusts them for the shop's agent only, under its own name space.
+    - id: shop
+      issuer: http://127.0.0.1:3000
+      jwks_url: http://127.0.0.1:3000/.well-known/jwks.json
+      audience: shop-users
+      subject_prefix: "shop:"
+      allowed_for: [token_exchange]
+      apps: [shop-assistant]
+  token_exchange:
+    enabled: true
+    key_file: "${PWD}/examples/connect-your-product/.data/exchange-key.pem"
+    clients:
+      # The shop's server exchanges a customer's token for a runtime token.
+      - { id: shop-backend, secret_sha256: "${SHOP_CLIENT_SECRET_SHA256}", issuers: [shop] }
+logging: { level: info, format: text }

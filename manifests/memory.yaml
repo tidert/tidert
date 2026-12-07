@@ -1,0 +1,10 @@
+id: memory
+version: 1.0.0
+description: Per-session working memory (goals, todos, facts).
+tools:
+  # Runtime-verified against the engine dispatcher (dispatchMemoryTool) and
+  # system_modules.go: these four are the memory tools that actually exist.
+  - { name: set_goal, description: Set the session's high-level goal., risk_level: low, params: [{name: goal, type: string, required: true}] }
+  - { name: remember, description: Store a durable fact that survives context compaction., risk_level: low, params: [{name: content, type: string, required: true}] }
+  - { name: task_create, description: Add one step to the plan., risk_level: low, params: [{name: subject, type: string, required: true}, {name: description, type: string}] }
+  - { name: task_update, description: Update a step's status in real time., risk_level: low, params: [{name: task_id, type: string, required: true}, {name: status, type: string, required: true}] }

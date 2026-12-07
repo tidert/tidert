@@ -1,0 +1,699 @@
+{
+ "data": [
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "file"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "Claude"
+   },
+   "benchmarks": {
+    "artificial_analysis": {
+     "agentic_index": null,
+     "coding_index": null,
+     "cyber_index": null,
+     "decision_index": null,
+     "economics_index": 19.1,
+     "engineering_index": 17,
+     "finance_and_accounting_index": 19.4,
+     "healthcare_and_medical_index": 12.1,
+     "intelligence_index": 7.4,
+     "legal_index": 18,
+     "multilingual_index": 0.834,
+     "openness_index": 11.1,
+     "strategy_and_ops_index": 11.2
+    },
+    "design_arena": [
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 1037,
+      "rank": 114,
+      "win_rate": 41.1
+     },
+     {
+      "arena": "models",
+      "category": "asciiart",
+      "elo": 1115,
+      "rank": 57,
+      "win_rate": 47.5
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 1156,
+      "rank": 107,
+      "win_rate": 44.9
+     },
+     {
+      "arena": "models",
+      "category": "dataviz",
+      "elo": 1118,
+      "rank": 102,
+      "win_rate": 45.6
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 1068,
+      "rank": 105,
+      "win_rate": 44.7
+     },
+     {
+      "arena": "models",
+      "category": "svg",
+      "elo": 1065,
+      "rank": 87,
+      "win_rate": 39
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 1084,
+      "rank": 106,
+      "win_rate": 42.7
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 1163,
+      "rank": 108,
+      "win_rate": 45.1
+     }
+    ]
+   },
+   "canonical_slug": "anthropic/claude-4.5-haiku-20251001",
+   "context_length": 200000,
+   "created": 1760547638,
+   "default_parameters": {
+    "frequency_penalty": null,
+    "presence_penalty": null,
+    "repetition_penalty": null,
+    "temperature": null,
+    "top_k": null,
+    "top_p": null
+   },
+   "description": "Claude Haiku 4.5 is Anthropic\u2019s fastest and most efficient model, delivering near-frontier intelligence at a fraction of the cost and latency of larger Claude models. Matching Claude Sonnet 4\u2019s performance...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": "",
+   "id": "anthropic/claude-haiku-4.5",
+   "knowledge_cutoff": null,
+   "links": {
+    "details": "/api/v1/models/anthropic/claude-4.5-haiku-20251001/endpoints"
+   },
+   "name": "Anthropic: Claude Haiku 4.5",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.000005",
+    "input_cache_read": "0.0000001",
+    "input_cache_write": "0.00000125",
+    "input_cache_write_1h": "0.000002",
+    "prompt": "0.000001",
+    "web_search": "0.01"
+   },
+   "reasoning": {
+    "mandatory": false
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_completion_tokens",
+    "max_tokens",
+    "reasoning",
+    "response_format",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_k",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 200000,
+    "is_moderated": true,
+    "max_completion_tokens": 64000
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "file"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "Claude"
+   },
+   "benchmarks": {
+    "artificial_analysis": {
+     "agentic_index": null,
+     "coding_index": null,
+     "cyber_index": null,
+     "decision_index": null,
+     "economics_index": null,
+     "engineering_index": null,
+     "finance_and_accounting_index": null,
+     "healthcare_and_medical_index": null,
+     "intelligence_index": null,
+     "legal_index": null,
+     "multilingual_index": 0.893,
+     "openness_index": 11.1,
+     "strategy_and_ops_index": null
+    },
+    "design_arena": [
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 1122,
+      "rank": 80,
+      "win_rate": 51
+     },
+     {
+      "arena": "models",
+      "category": "asciiart",
+      "elo": 1190,
+      "rank": 30,
+      "win_rate": 55.9
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 1224,
+      "rank": 74,
+      "win_rate": 51.5
+     },
+     {
+      "arena": "models",
+      "category": "dataviz",
+      "elo": 1161,
+      "rank": 79,
+      "win_rate": 47.4
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 1137,
+      "rank": 78,
+      "win_rate": 51.1
+     },
+     {
+      "arena": "models",
+      "category": "svg",
+      "elo": 1155,
+      "rank": 66,
+      "win_rate": 52.2
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 1156,
+      "rank": 79,
+      "win_rate": 49.4
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 1230,
+      "rank": 78,
+      "win_rate": 51.8
+     },
+     {
+      "arena": "agents",
+      "category": "fullstack",
+      "elo": 1096,
+      "rank": 39,
+      "win_rate": 43.7
+     },
+     {
+      "arena": "agents",
+      "category": "mobileapps",
+      "elo": 1132,
+      "rank": 40,
+      "win_rate": 53
+     },
+     {
+      "arena": "agents",
+      "category": "webapps",
+      "elo": 1028,
+      "rank": 44,
+      "win_rate": 43.2
+     }
+    ]
+   },
+   "canonical_slug": "anthropic/claude-4.5-sonnet-20250929",
+   "context_length": 1000000,
+   "created": 1759161676,
+   "default_parameters": {
+    "frequency_penalty": null,
+    "presence_penalty": null,
+    "repetition_penalty": null,
+    "temperature": 1,
+    "top_k": null,
+    "top_p": 1
+   },
+   "description": "Claude Sonnet 4.5 is Anthropic\u2019s most advanced Sonnet model to date, optimized for real-world agents and coding workflows. It delivers state-of-the-art performance on coding benchmarks such as SWE-bench Verified, with...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": "",
+   "id": "anthropic/claude-sonnet-4.5",
+   "knowledge_cutoff": "2025-01-31",
+   "links": {
+    "details": "/api/v1/models/anthropic/claude-4.5-sonnet-20250929/endpoints"
+   },
+   "name": "Anthropic: Claude Sonnet 4.5",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.000015",
+    "input_cache_read": "0.0000003",
+    "input_cache_write": "0.00000375",
+    "input_cache_write_1h": "0.000006",
+    "overrides": [
+     {
+      "completion": "0.0000225",
+      "input_cache_read": "0.0000006",
+      "input_cache_write": "0.0000075",
+      "input_cache_write_1h": "0.000012",
+      "min_prompt_tokens": 200000,
+      "prompt": "0.000006"
+     }
+    ],
+    "prompt": "0.000003",
+    "web_search": "0.01"
+   },
+   "reasoning": {
+    "mandatory": false
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_completion_tokens",
+    "max_tokens",
+    "reasoning",
+    "response_format",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_k",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 1000000,
+    "is_moderated": true,
+    "max_completion_tokens": 64000
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "file",
+     "audio",
+     "video"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file+audio+video->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "Gemini"
+   },
+   "benchmarks": {
+    "artificial_analysis": {
+     "agentic_index": null,
+     "coding_index": null,
+     "cyber_index": null,
+     "decision_index": null,
+     "economics_index": null,
+     "engineering_index": null,
+     "finance_and_accounting_index": null,
+     "healthcare_and_medical_index": null,
+     "intelligence_index": null,
+     "legal_index": null,
+     "multilingual_index": 0.903,
+     "openness_index": 5.6,
+     "strategy_and_ops_index": null
+    },
+    "design_arena": [
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 1045,
+      "rank": 108,
+      "win_rate": 50.6
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 1193,
+      "rank": 93,
+      "win_rate": 57.5
+     },
+     {
+      "arena": "models",
+      "category": "dataviz",
+      "elo": 1215,
+      "rank": 57,
+      "win_rate": 68.2
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 1082,
+      "rank": 102,
+      "win_rate": 54.2
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 1123,
+      "rank": 95,
+      "win_rate": 57.5
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 1207,
+      "rank": 92,
+      "win_rate": 58.4
+     }
+    ]
+   },
+   "canonical_slug": "google/gemini-2.5-pro",
+   "context_length": 1048576,
+   "created": 1750169544,
+   "default_parameters": {
+    "frequency_penalty": null,
+    "temperature": null,
+    "top_p": null
+   },
+   "description": "Gemini 2.5 Pro is Google\u2019s state-of-the-art AI model designed for advanced reasoning, coding, mathematics, and scientific tasks. It employs \u201cthinking\u201d capabilities, enabling it to reason through responses with enhanced accuracy...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": "2026-12-01",
+   "hugging_face_id": "",
+   "id": "google/gemini-2.5-pro",
+   "knowledge_cutoff": "2025-01-31",
+   "links": {
+    "details": "/api/v1/models/google/gemini-2.5-pro/endpoints"
+   },
+   "name": "Google: Gemini 2.5 Pro",
+   "per_request_limits": null,
+   "pricing": {
+    "audio": "0.00000125",
+    "completion": "0.00001",
+    "image": "0.00000125",
+    "input_audio_cache": "0.000000125",
+    "input_cache_read": "0.000000125",
+    "input_cache_write": "0.000000375",
+    "internal_reasoning": "0.00001",
+    "overrides": [
+     {
+      "audio": "0.0000025",
+      "completion": "0.000015",
+      "input_audio_cache": "0.00000025",
+      "input_cache_read": "0.00000025",
+      "min_prompt_tokens": 200000,
+      "prompt": "0.0000025"
+     }
+    ],
+    "prompt": "0.00000125",
+    "web_search": "0.014"
+   },
+   "reasoning": {
+    "mandatory": true
+   },
+   "supported_parameters": [
+    "include_reasoning",
+    "max_tokens",
+    "reasoning",
+    "response_format",
+    "seed",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 1048576,
+    "is_moderated": false,
+    "max_completion_tokens": 65536
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "instruct_type": null,
+    "modality": "text->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "DeepSeek"
+   },
+   "benchmarks": {
+    "design_arena": [
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 1051,
+      "rank": 105,
+      "win_rate": 50.5
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 1149,
+      "rank": 113,
+      "win_rate": 48.4
+     },
+     {
+      "arena": "models",
+      "category": "dataviz",
+      "elo": 1083,
+      "rank": 115,
+      "win_rate": 50
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 1024,
+      "rank": 123,
+      "win_rate": 43.8
+     },
+     {
+      "arena": "models",
+      "category": "svg",
+      "elo": 1016,
+      "rank": 99,
+      "win_rate": 38.8
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 1077,
+      "rank": 109,
+      "win_rate": 52.7
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 1160,
+      "rank": 110,
+      "win_rate": 48.5
+     }
+    ]
+   },
+   "canonical_slug": "deepseek/deepseek-chat-v3",
+   "context_length": 163840,
+   "created": 1735241320,
+   "default_parameters": {},
+   "description": "DeepSeek-V3 is the latest model from the DeepSeek team, building upon the instruction following and coding abilities of the previous versions. Pre-trained on nearly 15 trillion tokens, the reported evaluations...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": "deepseek-ai/DeepSeek-V3",
+   "id": "deepseek/deepseek-chat",
+   "knowledge_cutoff": "2024-07-31",
+   "links": {
+    "details": "/api/v1/models/deepseek/deepseek-chat-v3/endpoints"
+   },
+   "name": "DeepSeek: DeepSeek V3",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.0000010287",
+    "prompt": "0.0000002574"
+   },
+   "supported_parameters": [
+    "frequency_penalty",
+    "logit_bias",
+    "max_tokens",
+    "min_p",
+    "presence_penalty",
+    "repetition_penalty",
+    "response_format",
+    "seed",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_k",
+    "top_p"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 128000,
+    "is_moderated": false,
+    "max_completion_tokens": 16000
+   }
+  },
+  {
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image",
+     "file"
+    ],
+    "instruct_type": null,
+    "modality": "text+image+file->text",
+    "output_modalities": [
+     "text"
+    ],
+    "tokenizer": "GPT"
+   },
+   "benchmarks": {
+    "design_arena": [
+     {
+      "arena": "models",
+      "category": "3d",
+      "elo": 833,
+      "rank": 135,
+      "win_rate": 39.2
+     },
+     {
+      "arena": "models",
+      "category": "codecategories",
+      "elo": 901,
+      "rank": 148,
+      "win_rate": 34.8
+     },
+     {
+      "arena": "models",
+      "category": "dataviz",
+      "elo": 858,
+      "rank": 141,
+      "win_rate": 36
+     },
+     {
+      "arena": "models",
+      "category": "gamedev",
+      "elo": 877,
+      "rank": 144,
+      "win_rate": 42.3
+     },
+     {
+      "arena": "models",
+      "category": "uicomponent",
+      "elo": 869,
+      "rank": 143,
+      "win_rate": 38.1
+     },
+     {
+      "arena": "models",
+      "category": "website",
+      "elo": 871,
+      "rank": 152,
+      "win_rate": 31.5
+     }
+    ]
+   },
+   "canonical_slug": "openai/gpt-4o",
+   "context_length": 128000,
+   "created": 1715558400,
+   "default_parameters": {},
+   "description": "GPT-4o (\"o\" for \"omni\") is OpenAI's latest AI model, supporting both text and image inputs with text outputs. It maintains the intelligence level of [GPT-4 Turbo](/models/openai/gpt-4-turbo) while being twice as...",
+   "endpoints": [
+    "/api/v1/chat/completions",
+    "/api/v1/completions",
+    "/api/v1/messages",
+    "/api/v1/responses"
+   ],
+   "expiration_date": null,
+   "hugging_face_id": null,
+   "id": "openai/gpt-4o",
+   "knowledge_cutoff": "2023-10-31",
+   "links": {
+    "details": "/api/v1/models/openai/gpt-4o/endpoints"
+   },
+   "name": "OpenAI: GPT-4o",
+   "per_request_limits": null,
+   "pricing": {
+    "completion": "0.00001",
+    "input_cache_read": "0.00000125",
+    "prompt": "0.0000025"
+   },
+   "supported_parameters": [
+    "frequency_penalty",
+    "logit_bias",
+    "logprobs",
+    "max_completion_tokens",
+    "max_tokens",
+    "prediction",
+    "presence_penalty",
+    "response_format",
+    "seed",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_logprobs",
+    "top_p",
+    "web_search_options"
+   ],
+   "supported_voices": null,
+   "top_provider": {
+    "context_length": 128000,
+    "is_moderated": true,
+    "max_completion_tokens": 16384
+   }
+  }
+ ]
+}

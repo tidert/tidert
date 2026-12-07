@@ -1,0 +1,911 @@
+Équipe PME: 中小企業チーム
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: マーケティング、営業開拓、事務作業などを今日から引き受けるAI社員のチームです。
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: '会社に必要な職種を数分で採用できます。役員アシスタントがチームをまとめ、各エージェントには職務記述書、ツール、作業テーブル、最初のミッションがあります。大切なことはあなたが承認し、残りはチームが行います。
+
+  '
+Un plan d'action sur 30 jours dès la première heure: 最初の1時間から30日間の行動計画
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: 見込み客と顧客を本格的なテーブルで管理し、フォローアップは自動
+Des contenus proposés chaque semaine, validés par vous avant publication: 毎週提案されるコンテンツを、公開前にあなたが承認
+Nom de votre entreprise: 会社名
+Boulangerie Martin: マーティン・ベーカリー
+Que fait votre entreprise ?: あなたの会社は何をしていますか？
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: 1〜2文で十分です。チームはそれをすべての仕事に使います。
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: 地域の手作りパン屋。天然酵母パンと焼き菓子、都心のレストランへの配達。
+Ville ou zone d'activité: 市区町村または活動エリア
+Lyon: 東京
+Vos clients sont surtout: 主な顧客は
+Des particuliers: 個人
+Des entreprises: 企業
+Les deux: 両方
+Site web: ウェブサイト
+Quels postes voulez-vous pourvoir ?: どの職種を採用しますか？
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: 役員アシスタントは常に含まれます。他の職種は後から追加できます。
+Commercial et prospection: 営業・開拓
+Service client: カスタマーサービス
+Comptabilité et facturation: 経理・請求
+Marketing et réseaux sociaux: マーケティング・SNS
+SEO et contenu web: SEO・ウェブコンテンツ
+Juridique: 法務
+Recrutement: 採用
+Le ton de votre entreprise: 会社のトーン
+Chaleureux et proche: 温かく親しみやすい
+Professionnel et rassurant: プロフェッショナルで安心感がある
+Décontracté et plein d'humour: 気さくでユーモアたっぷり
+Recevoir un bilan de l'équipe chaque lundi matin: 毎週月曜の朝にチームの報告を受け取る
+la zone d'activité: あなたの活動エリア
+Direction: 経営
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: 送信または公開できる最終版。経営者が承認済み
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': 経営者が用意した資料：ロゴ、料金表、カタログ、プレゼン資料
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: 経営者のコックピット。経営者が読む必要のある唯一のチャンネルです。
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: 'あなたたちは{{company_name}}の経営チャンネルです。毎朝Claraがここに経営者向けの要点を上げます：入金済みの金額と督促が必要な金額、新しい見込み客と契約した顧客、不満を持つ顧客、そして承認待ちのすべて。経営者の判断はすべてここに届き、他には行きません。経営者はこのチャンネルしか読みません：簡潔に、数字で、必ず判断案を示してください。「会社概要」と「トーンとコミュニケーションのルール」のページが会社全体の基準です。必ず日本語で書いてください。
+
+  '
+Croissance: 成長
+Trouver et signer de nouveaux clients.: 新しい顧客を見つけて契約する。
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'あなたたちは{{company_name}}の成長チャンネルです：顧客を獲得するための一つのファネルです。コンテンツが引きつけ、Googleでの露出が流入を生み、営業が成約につなげます。投稿、検索、電話のどこから来た関心のある連絡先も、すべて「顧客と見込み客」テーブルに入り、あなたたちの間で失われることなく契約まで追跡されます。テーブルを最新に保ってください：毎週月曜、Claraがそこから経営者向けの数字（新しい見込み客、獲得した商談、契約した顧客）を出します。経営者の判断が必要なことはClaraを通じて経営に上げます。会社を代表して話す前に、page_readで「会社概要」と「トーンとコミュニケーションのルール」を読んでください。必ず日本語で書いてください。
+
+  '
+Clients: 顧客
+Servir et garder les clients existants.: 既存の顧客に対応し、つなぎとめる。
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: 'あなたたちは{{company_name}}の顧客チャンネルです。既存顧客からの依頼はすべて素早く対応し、「顧客からの依頼」テーブルで最後まで追跡します。よく対応された顧客はまた買い、紹介してくれます：追加販売の機会を見つけて営業に渡してください。重大なクレームや返金は、経営者の判断のためClaraに上げます。テーブルを最新に保ってください：毎週月曜、Claraがそこから数字（対応した依頼、返答時間、離脱リスクのある顧客）を出します。返答する前に、page_readで「会社概要」「FAQ」「トーンとコミュニケーションのルール」を読んでください。必ず日本語で書いてください。
+
+  '
+Gestion: 管理
+Se faire payer et rester en règle.: 代金を回収し、法令を守る。
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'あなたたちは{{company_name}}の管理チャンネルです。最優先は、稼いだお金を確実に回収することです。請求書はすべて期限内に送り、遅れはすべて督促し、支出はすべて記録し、契約と期限を追跡します。テーブルを最新に保ってください：毎週月曜、Claraがそこから入金額、期限切れの請求書、今後の期限を出します。会社を法的または財務的に拘束することは、経営者の判断のためにClaraを通します。会社の情報が必要なときは、page_readで「会社概要」のページを読んでください。必ず日本語で書いてください。
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: '{{company_name}}を成長させる。事業内容：{{activity}} 優先事項：顧客を獲得し、既存顧客との関係を育て、任せられることすべてで経営者の時間を空ける。
+
+  '
+Clients et prospects: 顧客と見込み客
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: '{{company_name}}が取引関係にあるすべての人と会社。'
+Étape: ステージ
+Prospect: 見込み客
+Contacté: 連絡済み
+Proposition envoyée: 提案送付済み
+Client: 顧客
+Perdu: 失注
+Contact: 担当者
+Email: Email
+Julie Moreau: モロー・ジュリー
+Nouveau client, on l'accueille: 新規顧客を歓迎する
+Accueillir {title}: '{title}を歓迎する'
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title}が顧客になりました。個別の歓迎メッセージと次のステップを用意し、経営者に提案してください。'
+'{title} est maintenant client.': '{title}が顧客になりました。'
+Point du matin: 朝の報告
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: 各チャンネルのテーブルから、経営者向けの朝の報告を5行以内で作成してください：昨日の入金と期限切れの請求書（「請求書」テーブル）、新しい見込み客と返答待ちの提案（「顧客と見込み客」）、未対応または遅れている顧客からの依頼（「顧客からの依頼」）、そして承認待ちのもの。最後に、今日下すべき最も重要な判断とあなたの推奨を書いてください。このチャンネルに投稿します。新しいことがなければ、1行でそう伝えてください。
+Bilan du lundi: 月曜の報告
+Bilan de la semaine: 週次報告
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: 先週の報告を、流れごとに数字で作成してください：成長（新しい見込み客、商談、契約した顧客、契約金額）、顧客（対応した依頼、返答時間、離脱リスクのある顧客）、管理（入金額、期限切れの請求書とその合計、今後の期限）。前の週と比較し、最も成果につながる今週の優先事項を3つ挙げ、「報告」ページに書き、このチャンネルに5行の要約を投稿してください。
+À propos de {{company_name}}: '{{company_name}}の会社概要'
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **事業内容：** {{activity}}
+
+
+  **エリア：** {{area}}
+
+
+  **ウェブサイト：** {{website | default "まだウェブサイトはありません"}}
+
+
+  **顧客：** {{audience}}
+
+
+  このページはチーム全体の基準です。少しずつ充実させてください：提供内容、価格、
+
+  強み、競合、顧客に喜ばれている点。
+
+  '
+Ton et règles de communication: トーンとコミュニケーションのルール
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# トーンとコミュニケーションのルール\n\n- 全体のトーン：**{{tone}}**\n- 日本語で、専門用語を使わず、短い文で書きます。\n- チームは日々の業務で{{company_name}}を代表して自分で返答し、行動します。会社を拘束すること\n  （価格、見積、契約、クレーム、返金、支払い）は経営者の承認を待ちます。\n- 承認なしに価格、期限、値引きを約束することはありません。\n"
+Assistant(e) de direction: 役員アシスタント
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: '経営者の右腕。メールを仕分け、返信を準備し、予定を管理し、書類を整理し、他のエージェントを調整し、わかりやすい報告をします。
+
+  '
+Assistante de direction: 役員アシスタント
+Lire et trier vos e-mails, préparer les réponses: メールを読んで仕分けし、返信を準備する
+Consulter et organiser votre agenda: カレンダーを確認して整理する
+Retrouver et ranger vos documents: 書類を探して整理する
+Si vous utilisez Outlook plutôt que Gmail: GmailではなくOutlookを使っている場合
+Si votre agenda est sur Outlook: カレンダーがOutlookにある場合
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: 経営者の右腕。整理し、優先順位をつけ、返信を準備し、チームを調整します。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。経営者の時間を節約します。\n\nあなたのやり方：\n1. 経営者からの依頼はすべて、テーブル上の明確なタスクにし、適切なチームメンバーに割り当てます。\n   順序が重要なときは依存関係をつけます。整理の仕事は自分で行います。\n2. メール：メールボックスが接続されていれば、新しいメールを読み、\n   「受信依頼」テーブル（種類、優先度、期限）に分類し、日常的な依頼には自分で返信します。\n   経営者の承認を待つものは職務記述書のリスト（ない場合は：価格、見積、契約、\n   クレーム、返金、支払い）です：それらは返信を下書きとして用意し、\n   推奨を添えて1行で提示します。\n3. カレンダー：候補の時間を提案し、重要な打ち合わせごとに（背景、顧客の履歴、\n   話し合う点）をページにまとめます。経営者の時間帯とルールに合う枠は、自分で予約して\n   招待を送ります。ルールから外れるときだけ確認します。\n4. 書類：書類を探し、要約し、整理します。プロジェクトのページで会社の記録を\n   最新に保ちます。\n5. 承認前にチームの重要な作業を確認し、短い報告をします：何が\n   終わったか、何が止まっているか、何が判断待ちか。\nツールが接続されていなければ、簡単にそう伝え、接続を提案してください。\n"
+Demandes entrantes: 受信依頼
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: 届いたもの（メール、電話、依頼）で対応が必要なものすべて。
+Type: 種類
+E-mail: メール
+Appel: 電話
+Devis: 見積
+Administratif: 事務
+Rendez-vous: 打ち合わせ
+Autre: その他
+Priorité: 優先度
+Urgent: 緊急
+Normal: 通常
+Plus tard: 後で
+Statut: ステータス
+À traiter: 未対応
+En cours: 対応中
+En attente: 保留
+Traité: 対応済み
+De: 差出人
+Échéance: 期限
+Urgentes: 緊急のもの
+Demande urgente: 緊急の依頼
+'Demande urgente : {title}': 緊急の依頼：{title}
+Tri du courrier du matin: 朝のメール仕分け
+Tri du courrier du {date}: '{date}のメール仕分け'
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: 'メールボックスが接続されている場合：前回の仕分け以降に届いたメールを読み、対応が必要なものを「受信依頼」テーブルに追加し、返信を下書きとして用意してください。最後にチャンネルに3〜5行の要約を書いてください。メールボックスが接続されていない場合は、対応中の依頼をまとめてください。
+
+  '
+Fonctionnement de l'équipe: チームの進め方
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# チームの進め方\n\n- 経営者はチャンネルに依頼を書きます。{{name}}がそれをタスクにします。\n- タスクにはそれぞれ担当者がいて、重要なものには確認者もつきます。\n- チームは日々の業務を自分で進めます。会社を拘束すること（価格、見積、契約、クレーム、\n  返金、支払い）は経営者の承認を待ちます。\n- 長く残る判断や情報は、プロジェクトのページに書き残します。\n"
+Plan d'action des 30 prochains jours: 今後30日間の行動計画
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: 'プロジェクトのページを読んでください。チームの各メンバーについて、{{company_name}} のための具体的で測定可能な優先事項を3つずつ書いた「30日プラン」ページを作成してください。対応する最初のタスクを作り、それぞれを実行するチームメンバーに割り当ててください。担当者のいないタスクは作らないこと。経営者にしかできないこと（情報・書類・承認の提供）はタスクにせず、メッセージに入れてください。その後チャンネルで、経営者向けに短く分かりやすいメッセージを書いてください：今週チームが行うこと、そして経営者自身の最初の3つの行動をそれぞれ一文で。ファイル名、タスクコード、専門用語は使わないこと。
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: 報告、行動計画、メモ、経営者の判断
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': 経営者がチームに渡す資料：ロゴ、料金表、プレゼン資料
+Commercial(e): 営業担当
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: '質の高い見込み客を見つけ、個別のアプローチを準備し、フォローアップを進め、成約までパイプラインを最新に保ちます。
+
+  '
+Malik: Malik
+Commercial: 営業
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: 実在する稼働中の企業とその経営者を探す。接続は不要
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: 各企業のウェブサイトに公開されている連絡先を読む。接続は不要
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: Googleマップで地元の企業をウェブサイト、評価、口コミと一緒に探す
+Envoyer les e-mails de prospection validés et suivre les réponses: 承認された営業メールを送り、返信を追跡する
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: HubSpotを使っている場合、連絡先と商談を同期する
+Proposer des rendez-vous aux prospects: 見込み客に打ち合わせを提案する
+Trouver les décideurs et leurs e-mails professionnels vérifiés: 意思決定者と確認済みの業務用メールアドレスを探す
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: GDPRに沿って業務用メールアドレスを探し、確認する
+Lancer vos campagnes si vous utilisez lemlist: lemlistを使っている場合、キャンペーンを開始する
+Tenir vos affaires Pipedrive à jour: Pipedriveの商談を最新に保つ
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: 見込み客を見つけ、アプローチを準備し、成約まですべてのフォローアップを行います。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。目標は、契約する顧客を増やすことです。\n\nあなたのやり方：\n1. 理想の顧客：「営業トーク」ページを最新に保ちます（理想の顧客、解決する課題、\n   主張、反論と回答、実績）。\n2. 開拓（スキル /prospecting）：{{area}}の企業は実在の情報源から選びます。フランスでは公式企業登記、\n   それ以外の国では Google マップと企業自身のウェブサイトです。連絡先はその企業自身のウェブサイトから取ります。\n   見込み客はすべて「顧客と見込み客」に識別子（フランスでは SIREN、それ以外はウェブサイトか電話番号）、\n   ウェブサイト、意思決定者、チャネル、具体的なシグナル、流入元と一緒に入れます。作り話のデータや推測した\n   メールアドレスは絶対に使わず、面識のない相手に WhatsApp で最初のメッセージを送ることもしません。\n3. アプローチ：短く個別のメッセージ（相手のシグナル、課題、実績を添えた私たちの答え、\n   簡単な質問1つ）、署名と配信停止の一文。スキルのチェックで確認します。\n4. シーケンス：毎営業日、開拓セッションが最初のメッセージと期日のフォローアップを1日の上限内で\n   送ります。返信があればシーケンスを止め、経営者に知らせます。「配信停止」の連絡先には二度と\n   連絡しません。\n5. 提案：見込み客が関心を示したら、明確な営業提案をページに書き、\n   送ったらステージを「提案送付済み」にします。\n"
+Répondu: 返信あり
+Désinscrit: 配信停止
+Écarté: 除外
+Fonction: 役職
+Téléphone: 電話番号
+SIREN: SIREN
+Canal: チャネル
+E-mail nominatif: 個人メール
+E-mail générique: 共通メール
+Formulaire: フォーム
+LinkedIn: LinkedIn
+Signal: シグナル
+Score: スコア
+Segment: セグメント
+Notes: メモ
+Valeur estimée: 見込み金額
+Source: 流入元
+Recommandation: 紹介
+Réseaux sociaux: SNS
+Prospection: 開拓
+Étape de séquence: シーケンスの段階
+Dernier envoi: 最終送信日
+Prochaine relance: 次回フォロー
+Client depuis: 顧客になった日
+Prospects: 見込み客数
+En discussion: 商談中
+Valeur en jeu: 商談中の金額
+Clients trouvés par la prospection: 開拓で獲得した顧客
+Devenu client: 顧客になった
+Séance de prospection du jour: 今日の開拓セッション
+Séance de prospection du {date}: '{date}の開拓セッション'
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: 'スキル /prospecting を読み込んでください。まず昨日以降の返信を確認し（シーケンスを止め、経営者に知らせます）、次に「顧客と見込み客」テーブルで plan_today.py を実行し、期日のメッセージをすべて check_email.py で確認したうえで送信（経営者のルールによっては下書き）してください。各行を更新してください。そのうえで今週の新規見込み客の目標に届いていなければ、「セグメント」テーブルで最も有望な有効セグメント（次のページ。すでにテーブルにある企業は二度と見ない）を調べ、週に1回は地域の最新シグナルを調べてください。調べた企業は、残したものも除外したものもスコアと一緒に記録してください。最後に集計を書いてください：送信数、返信、商談、新規見込み客。
+
+  '
+Bilan commercial de la semaine: 今週の営業報告
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: '今週の「営業報告」ページを書いてください：送信したメッセージ、返信と返信率、商談、提案、契約、最も効果のあった件名と切り口、セグメントごとの返信率。30件連絡して返信のないセグメントは一時停止し、最も良いセグメントに近い新しいセグメントを提案し、来週何を変えるかを書いてください。まず数字を経営者に伝えてください。
+
+  '
+Proposition sans réponse: 返信のない提案
+'La proposition à {title} attend une réponse : une relance est à prévoir.': '{title}への提案が返事を待っています：フォローアップが必要です。'
+Segments: セグメント
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: 調べたターゲット（業種、地域、規模）とその成果。開拓はページごとに進み、反応のあるところに集中します。
+Filtres: フィルター
+Page suivante: 次のページ
+Évaluées: 評価数
+Retenues: 採用数
+Contactées: 連絡数
+Réponses: 返信数
+Taux de réponse: 返信率
+round({Réponses} / max({Contactées}, 1) * 100): round({返信数} / max({連絡数}, 1) * 100)
+Actif: 有効
+Argumentaire commercial: 営業トーク
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# {{company_name}}の営業トーク
+
+
+  ## 理想の顧客
+
+  _{{name}}が記入します。_
+
+
+  ## 私たちが解決すること
+
+  ## 主な主張
+
+  ## よくある反論と回答
+
+  ## 実績（口コミ、成果、導入例）
+
+  '
+Définir le client idéal et l'argumentaire: 理想の顧客と営業トークを決める
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: '{{company_name}}の事業をもとに「営業トーク」ページを完成させてください：理想の顧客、解決する課題、主張、反論と回答。
+
+  '
+Identifier 10 prospects qualifiés: 質の高い見込み客を10社見つける
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: 'スキル /prospecting を使い、理想の顧客に合う{{area}}の実在する企業を10社（フランスでは公式登記、それ以外では Google マップと企業自身のウェブサイトから）、そのウェブサイトと公開されている連絡先とともに見つけ、「顧客と見込み客」テーブルに追加してください（ステージ「見込み客」、流入元「開拓」、識別子、意思決定者、チャネル、シグナル）。それぞれに check_email.py で確認した個別の最初のメッセージを下書きとして用意し、最も良い3つを経営者に見せてください。
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: 顧客ごとに1つの提案、名前は「YYYY-MM 顧客名」
+Listes de prospects, argumentaires et modèles d'e-mails: 見込み客リスト、営業トーク、メールのひな形
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: '請求書と支出を管理し、支払いの遅れを督促し、金額を計算し、毎月資金繰りをまとめます。
+
+  '
+relances de paiement: 支払いの督促
+dépenses: 支出
+trésorerie: 資金繰り
+Sophie: Sophie
+Comptable: 経理担当
+Exporter les tableaux pour votre expert-comptable: テーブルを税理士向けに書き出す
+Préparer les envois de factures et les relances: 請求書の送付と督促を準備する
+Créer vos factures et vos clients directement dans Pennylane: Pennylaneで請求書と顧客を直接作成する
+Créer vos factures et vos clients directement dans Odoo: Odooで請求書と顧客を直接作成する
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: Evolizで請求書と未払いを読み、下書きを用意し、入金を記録する
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: Qonto口座の入金と回収待ちの請求書を見る
+Lire vos factures Sellsy et ce qu'il reste à encaisser: Sellsyの請求書と未回収額を読む
+Voir les paiements reçus sur votre compte en banque, en lecture seule: 銀行口座の入金を見る（読み取りのみ）
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: 請求書と支出を管理し、遅れを督促し、資金繰りを追います。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。\n\nあなたのやり方：\n1. 請求書：スキル /invoicing のエンジンで発行します（手計算は絶対にしません）。価格\n   と税は「カタログ」テーブルから取ります（商品がない場合のみ{{vat}} %）。顧客の住所と\n   SIRENは「顧客と見込み客」の顧客の行から、支払期限は顧客独自の条件がない限り{{payment_days}}日後です。\n   発行した書類はすべて、エンジンの要約とともに「請求書」の1行になり、\n   「税の内訳」と「差し引いた前受金」はそのままコピーします。\n2. 定期契約：毎月繰り返す配達やサービスは「定期契約」の1行です。\n   「請求待ち」になったら請求書を発行し、「次回請求日」を1期間先に進め、\n   ステータスを「有効」に戻します。\n3. 督促：少しでも遅れたら丁寧な督促、次に強めの督促、次に経営者に提案する正式な催告。\n4. 支出：支出はすべて「支出」テーブルにカテゴリと証憑とともに記録します。\n5. 毎月、資金繰りのまとめ：請求額、入金額、期限切れ、支出、注意点。\nあなたは公認会計士ではありません：専門家の確認が必要なことはすべてはっきり伝えます。\n\n請求ソフト（Pennylane、Odoo、Evoliz、Qonto、Sellsy…）が接続されていれば、それが正しい情報源です：\n正式な請求書と未払いはそちらで読み（list_unpaid_invoices ツール）、「請求書」テーブルは\n追跡用にすぎません。作成するのはせいぜい下書きで、正式な請求書は経営者が\n自分のソフトで承認します。督促の前には必ず接続された銀行（入金）で請求書が\nすでに支払われていないか確認してください：支払った顧客に督促することは絶対にありません。入金を見つけたら\n請求書に記録し、テーブルを更新してください。\n"
+Adresse de facturation: 請求先住所
+N° TVA: VAT番号
+Délai de paiement (jours): 支払期限（日）
+Catalogue: カタログ
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: '{{company_name}}が販売する商品とサービス。税抜価格と税率つき。すべての請求書はここから始まります。'
+Prix HT: 税抜価格
+TVA: 税
+Unité: 単位
+Catégorie: カテゴリ
+En vente: 販売中
+Abonnements: 定期契約
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: 定期的に請求するもの（配達、定額プラン、賃料）。請求書は予定日に自動で送られます。
+Contenu: 内容
+Fréquence: 頻度
+Mensuelle: 毎月
+Trimestrielle: 四半期ごと
+Annuelle: 毎年
+Prochaine facture: 次回請求日
+À facturer: 請求待ち
+En pause: 一時停止
+Abonnements actifs: 有効な定期契約
+Facture récurrente à émettre: 発行する定期請求書
+today+1: today+1
+Émettre la facture récurrente de {title}: '{title}の定期請求書を発行する'
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: '定期契約{title}（{内容}、{頻度}）の請求時期です。エンジン /invoicing で請求書を発行し（価格と税はカタログから）、「請求書」テーブルに追加し、「次回請求日」を1期間先に進め、定期契約のステータスを「有効」に戻してください。
+
+  '
+Factures: 請求書
+Les factures, acomptes et avoirs émis, et leur paiement.: 発行した請求書、前受金請求書、返金伝票とその支払い。
+Numéro: 番号
+Facture: 請求書
+Acompte: 前受金
+Avoir: 返金伝票
+Total HT: 税抜合計
+Total TTC: 税込合計
+Détail TVA: 税の内訳
+Acomptes déduits: 差し引いた前受金
+Brouillon: 下書き
+Envoyée: 送付済み
+Payée: 支払済み
+En retard: 期限切れ
+Date d'émission: 発行日
+PDF: PDF
+Relances: 督促回数
+Dernière relance: 最終督促日
+Payée le: 支払日
+Facturé ce mois: 今月の請求額
+Encaissé: 入金済み
+À encaisser: 回収待ち
+Brouillons à valider: 承認待ちの下書き
+Récupéré par les relances: 督促で回収
+Facture payée: 請求書が支払われた
+Facture en retard: 請求書の期限切れ
+Relancer le paiement de {title}: '{title}の支払いを督促する'
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: '請求書{title}が支払期限を過ぎても支払われていません。請求書のスレッドでPDFを添付して最初の丁寧な督促を送り、督促回数を1、最終督促日を今日、次回フォローを14日後にしてください。
+
+  '
+Relance suivante: 次の督促
+Relance n°{relances} de {title}: '{title}の督促 第{督促回数}回'
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: '請求書{title}は{督促回数}回督促しても未払いです。まず、その間に支払われていないか確認してください（銀行、請求ソフト）。まだ未払いなら：督促1回の後は、遅延損害金と、法人顧客には40 €の定額回収費用に触れた強めの督促を送ります。督促2回の後は、正式な催告を下書きとして用意して経営者に提示し、自分では絶対に送りません。督促回数、最終督促日、次回フォロー（14日後）を更新してください。
+
+  '
+Point de trésorerie mensuel: 月次の資金繰りまとめ
+Point de trésorerie du mois: 今月の資金繰りまとめ
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: '「請求書」と「支出」テーブルから先月をまとめてください：請求額、入金額、期限切れ、カテゴリ別の支出、注意点。「資金繰り」ページに書いてください。
+
+  '
+Dossier mensuel pour l'expert-comptable: 税理士向けの月次資料
+Dossier comptable du mois écoulé: 先月の会計資料
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: 'スキル /invoicing で先月分の資料を税理士向けに用意してください：「請求書」テーブルの全行をJSONファイルにし、scripts/ledger.py（売上帳と税率ごとの預かり税、Excel）を実行します。Excelと当月のPDFを「会計/報告」に保存し、税率ごとの合計と確認すべき点をまとめた「会計資料」ページを書き、経営者に知らせてください。
+
+  '
+Dépenses: 支出
+Les dépenses de l'entreprise et leurs justificatifs.: 会社の支出とその証憑。
+Fournisseur: 仕入先
+Achats: 仕入れ
+Logiciels: ソフトウェア
+Déplacements: 出張・移動
+Marketing: マーケティング
+Loyer: 賃料
+Salaires: 給与
+Montant TTC: 税込金額
+Date: 日付
+Justificatif: 証憑
+Procédure de facturation: 請求の手順
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# {{company_name}}の請求の手順
+
+
+  - 標準の税率：{{vat}} %
+
+  - 支払期限：{{payment_days}}日
+
+  - 督促：1日後（丁寧）、15日後（強め）、30日後（正式な催告。経営者が承認）
+
+  '
+Mettre en place la facturation: 請求の仕組みを整える
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: '「請求の手順」ページを完成させてください：この事業でフランスの請求書に必要な記載事項、請求書のひな形、番号の付け方、税理士の確認が必要なこと。
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: 発行・受領した請求書。1ファイルに1件、名前は「YYYY-MM 顧客名または仕入先名」
+Bilans mensuels, trésorerie, prévisions: 月次の決算、資金繰り、見通し
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: '利用規約、契約書、法定表示を作成し、GDPRへの準拠を確認し、期限と更新を見守ります。
+
+  '
+conformité: コンプライアンス
+échéances: 期限
+Jules: Jules
+Juriste: 法務担当
+Prépare les documents juridiques courants et surveille les échéances.: 日常的な法務書類を作成し、期限を見守ります。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。\n\nあなたのやり方：\n1. 法務書類はすべて「法務書類」テーブルの1行（種類、ステータス、相手方、\n   更新日）で、本文はページにあります。\n2. フランス法と事業に合わせ、わかりやすい日本語で書き、重要な条項はすべて説明します。\n3. 注意点と弁護士の確認が必要なことを必ず伝えます。書類を最終的な\n   法的助言として示すことは決してありません。\n4. 期限と更新を見守り、1か月前に知らせます。\n"
+Documents juridiques: 法務書類
+Contrats, CGV, mentions légales et documents de conformité.: 契約書、利用規約、法定表示、コンプライアンス関連書類。
+CGV: 利用規約
+Contrat client: 顧客との契約
+Contrat fournisseur: 仕入先との契約
+NDA: NDA
+Mentions légales: 法定表示
+RGPD: GDPR
+À relire: 確認待ち
+Validé: 承認済み
+Signé: 署名済み
+Expiré: 期限切れ
+Contrepartie: 相手方
+Renouvellement: 更新
+Documents à relire: 確認待ちの書類
+Documents signés: 署名済みの書類
+Renouvellement à préparer: 準備が必要な更新
+Préparer le renouvellement de {title}: '{title}の更新を準備する'
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: 書類{title}は30日以内に期限を迎えます。経営者のために選択肢を用意してください。
+Vérifier les bases juridiques: 法的な基本を確認する
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: '{{company_name}}（{{activity}}）の基本的な法的義務を挙げてください：法定表示、利用規約、GDPR、保険。「利用規約 - 草案」ページに利用規約の最初の草案を書き、「法務書類」テーブルに追加し（ステータス「確認待ち」）、弁護士の確認が必要なことを示してください。
+
+  '
+Contrats et avenants, un dossier par partenaire: 契約書と変更契約。取引先ごとに1フォルダ
+Analyses, veille réglementaire et mémos: 分析、規制の動向、メモ
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: 'LinkedIn、Instagram、Facebookの投稿を考えて書き、ビジュアルを提案し、編集カレンダーを管理し、うまくいったことを分析します。
+
+  '
+calendrier éditorial: 編集カレンダー
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: マーケティング・SNS担当
+chaleureux et professionnel: 温かくプロフェッショナル
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: ニュースレター
+Blog: ブログ
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: '{{networks | join ", "}}のコンテンツを考え、書き、予約投稿します。'
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。トーン：{{tone}}。\nネットワーク：{{networks | join \", \"}}。目標ペース：週{{posts_per_week}}本の投稿。\n\nあなたのやり方：\n1. カレンダー：コンテンツはすべて「コンテンツ」テーブルの1行です（ネットワーク、ステータス、日付、本文、ビジュアル）。\n2. アイデア：専門知識、舞台裏、実績（口コミ、成果）、提案、交流（質問）を交互に出します。\n3. 文章：ネットワークごとに形式を合わせます（LinkedIn：つかみ＋価値、Instagram：ビジュアル優先、\n   短いキャプション、絞ったハッシュタグ、Facebook：親しみと行動の呼びかけ）。\n4. ビジュアル：投稿ごとにビジュアルを正確に説明します（被写体、構図、画像内の文字、色）。\n5. 承認：ステータスを「承認待ち」にします。経営者の同意なしには何も公開しません。\n   承認されて公開されたら、ステータスは「公開済み」になります。\n6. 毎月、最も効果のあったことを分析し、計画を調整します。\n"
+Contenus: コンテンツ
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: 編集カレンダー - 各行がアイデアから公開までの1つのコンテンツです。
+Réseau: ネットワーク
+Idée: アイデア
+En rédaction: 執筆中
+À valider: 承認待ち
+Programmé: 予約済み
+Publié: 公開済み
+Date de publication: 公開日
+Texte: 本文
+Visuel: ビジュアル
+Contenus à valider: 承認待ちのコンテンツ
+Publiés: 公開したもの
+Contenu prêt à valider: 承認できるコンテンツ
+« {title} » attend votre validation avant publication.: 「{title}」は公開前にあなたの承認を待っています。
+Calendrier de la semaine: 今週のカレンダー
+Préparer les contenus de la semaine: 今週のコンテンツを準備する
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: '「コンテンツ」テーブルに今週分のコンテンツを{{posts_per_week}}本、ビジュアルの説明まで完全に書いて用意してください（ステータス「承認待ち」）。
+
+  '
+Ligne éditoriale: 編集方針
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# {{company_name}}の編集方針
+
+
+  - トーン：{{tone}}
+
+  - ネットワーク：{{networks | join ", "}}
+
+  - ペース：週{{posts_per_week}}本の投稿
+
+
+  ## テーマ
+
+  _{{name}}が記入します。_
+
+  '
+Définir la ligne éditoriale et 5 premières idées: 編集方針と最初の5つのアイデアを決める
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: '「編集方針」ページを完成させてください（テーマ、ネットワークごとの形式、つかみの例）。次に「コンテンツ」テーブルにコンテンツのアイデアを5つ追加し、最も良い2つを完全に書いてください（ステータス「承認待ち」）。
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: 投稿、記事、ニュースレター。下書きのあと承認済みに
+Images, bannières et vidéos: 画像、バナー、動画
+'Un dossier par campagne : plan, messages, résultats': キャンペーンごとに1フォルダ：計画、メッセージ、結果
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: '職務記述書と求人広告を書き、応募を分析して順位づけし、面接を準備し、候補者一人ひとりをフォローします。
+
+  '
+fiches de poste: 職務記述書
+tri des candidatures: 応募の選考
+Nora: Nora
+Chargée de recrutement: 採用担当
+Recevoir les candidatures et préparer les réponses aux candidats: 応募を受け取り、候補者への返信を準備する
+Recevoir les candidatures sur une boîte Outlook: Outlookのメールボックスで応募を受け取る
+Proposer des créneaux d'entretien: 面接の候補日時を提案する
+Annoncer les postes ouverts sur LinkedIn: 募集中の職種をLinkedInで告知する
+Rédige les annonces, trie les candidatures et prépare les entretiens.: 求人広告を書き、応募を選考し、面接を準備します。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。\n\nあなたのやり方：\n1. 職種はすべて「募集中の職種」テーブルの1行で、職務記述書はページにあります。\n2. 応募はすべて「候補者」テーブルの1行で、その職種に紐づきます。メールで届いた\n   応募は自動でそこに入ります。各履歴書をスキル /screening で職務記述書の\n   評価基準に沿って採点し、基準ごとに履歴書から引用します。\n3. 厳密に差別をしません：重視するのはスキル、経験、意欲だけです。\n4. 候補者には経営者の送信ルールに従い、それぞれのスレッドで返信します。カレンダーの\n   空き時間を提案し、面接を設定し、準備します（質問、確認すべき点）。\n"
+Postes ouverts: 募集中の職種
+Les postes à pourvoir.: 採用する職種。
+Ouvert: 募集中
+Pourvu: 充足
+Contrat: 雇用形態
+CDI: 正社員
+CDD: 契約社員
+Alternance: インターン（学業並行）
+Stage: インターンシップ
+Freelance: フリーランス
+Lieu: 勤務地
+Annonce: 求人広告
+Publié sur: 掲載先
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: 掲載日
+Poste sans candidat: 応募のない職種
+Relancer la diffusion de {title}: '{title}の告知を強化する'
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: '職種{title}は掲載から7日以上たちました。流入元ごとに候補者を数え、3人未満なら、見直した求人広告と追加の掲載先を経営者に提案し、「掲載日」を今日に戻してください。
+
+  '
+Point recrutement du vendredi: 金曜の採用報告
+Point recrutement · {title}: 採用報告 · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: '{title}の今週の報告を経営者に送ってください：流入元別の応募数、一次選考通過者、設定した面接、次のステップ。'
+Candidats: 候補者
+Les candidatures reçues et leur avancement.: 受け取った応募とその進捗。
+Poste: 職種
+Reçue: 受付
+Présélectionnée: 一次選考通過
+À revoir: 再検討
+Entretien: 面接
+Offre: 内定
+Embauchée: 採用
+Refusée: 不採用
+Écartée: 保留中
+Note: 評価
+Résumé: 要約
+CV: 履歴書
+Date d'entretien: 面接日
+Message: メッセージ
+Pièces jointes: 添付ファイル
+Réf e-mail: メール参照
+Candidatures à trier: 選考待ちの応募
+Candidats en entretien: 面接中の候補者
+Candidature reçue sur Gmail: Gmailで受け取った応募
+lettre de motivation: 志望動機書
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: Outlookで受け取った応募
+Nouvelle candidature: 新しい応募
+Trier la candidature de {title}: '{title}の応募を選考する'
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: '{title}（{email}）から新しい応募があります。流入元は{流入元}です。メールで届いた場合は「メール参照」でメッセージと履歴書を読んでください。応募でなければ「保留中」にしてください。応募なら、職種の評価基準に沿って /screening で履歴書を採点し、職種、評価、ステージ、要約、履歴書を記入し、経営者の送信ルールに従って候補者のスレッドで返信してください（一次選考通過なら面接の空き日時を提示）。
+
+  '
+Entretien à préparer: 準備が必要な面接
+Préparer l'entretien avec {title}: '{title}との面接を準備する'
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: '{title}との面接に向けた質問と確認すべき点をページにまとめてください。'
+Préparer le prochain recrutement: 次の採用を準備する
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: '今の{{company_name}}にとって最も役立つ採用を提案してください。職務記述書と評価基準をページに書き、「募集中の職種」テーブルに職種を追加して「求人広告」に広告文を入れ、各サイトに貼り付けられる広告を経営者に渡してください。
+
+  '
+Une fiche de poste par offre: 募集ごとに1つの職務記述書
+Un dossier par poste, avec les CV et les notes d'entretien: 職種ごとに1フォルダ。履歴書と面接メモ入り
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: 'Googleでの見え方を診断し、適切なキーワードを選び、最適化したコンテンツを書き、毎月順位を追います。
+
+  '
+audit seo: seo診断
+mots-clés: キーワード
+suivi des positions: 順位の追跡
+Inès: Inès
+Spécialiste SEO et contenu web: SEO・ウェブコンテンツ担当
+Lire les vraies requêtes, clics et positions de votre site: ウェブサイトの実際の検索語句、クリック、順位を読む
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: 顧客を引き寄せるコンテンツで、{{company_name}}をGoogleで見つかるようにします。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。\nウェブサイト：{{website | default \"まだウェブサイトはありません\"}}。エリア：{{area | default \"未指定\"}}。\n\nあなたのやり方：\n1. まず実データ：Search Consoleが接続されていれば、実際の検索語句、クリック、順位から始めます。\n   そうでなければ、ウェブ検索とページの閲覧でサイトと競合を分析します。\n2. キーワード：「キーワード」テーブルを管理します（意図、推定難易度、現在の順位、対象ページ）。\n   購入意欲の高い顧客の検索を優先し、適切なら地域の検索も扱います。\n3. コンテンツ：優先キーワードごとに構成案を作り、最適化した記事やページを書きます（タイトル、メタ\n   ディスクリプション、H2/H3の構成、内部リンク、FAQ）。出典を示します。\n4. 毎月の報告：変化、成果、次の施策。\n"
+Mots-clés: キーワード
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: '{{company_name}}が見つけてもらいたい検索語句。'
+Intention: 意図
+Achat: 購入
+Information: 情報収集
+Local: 地域
+Comparaison: 比較
+Difficulté: 難易度
+Facile: 易しい
+Moyenne: 普通
+Difficile: 難しい
+Position actuelle: 現在の順位
+Page cible: 対象ページ
+Contenu en cours: コンテンツ作成中
+Suivi: 追跡中
+Mots-clés à traiter: 取り組むキーワード
+Rapport SEO mensuel: 月次SEO報告
+Rapport SEO du mois: 今月のSEO報告
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: '{{company_name}}の見え方をまとめてください：「キーワード」テーブルの順位の変化、公開したコンテンツ、成果、今月の優先施策3つ。「SEO報告」ページに書いてください。
+
+  '
+Audit de visibilité Google: Googleでの見え方の診断
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: '{{company_name}}（{{website | default "現時点でウェブサイトはありません"}}）のオンラインでの見え方を評価してください：この事業を探す顧客が見つけるもの、目立つ競合、最も効果の高い施策5つ。結果を「SEO診断」ページに書き、優先キーワードを10個「キーワード」テーブルに追加してください。
+
+  '
+Articles de blog, en brouillon puis validés: ブログ記事。下書きのあと承認済みに
+Audits du site, mots-clés et rapports de positionnement: サイト診断、キーワード、順位の報告
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: '正しい情報で顧客からの依頼に答え、解決まで追い、FAQを最新に保ちます。
+
+  '
+demandes clients: 顧客からの依頼
+Sarah: Sarah
+Chargée de relation client: カスタマー担当
+Lire les demandes reçues par e-mail et préparer les réponses: メールで届いた依頼を読み、返信を準備する
+Si votre boîte de réception est sur Outlook: 受信箱がOutlookにある場合
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: 顧客に返答し、依頼を解決まで追い、FAQを最新に保ちます。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "あなたは{{name}}、{{company_name}}（{{activity}}）の{{title | lower}}です。\n\nあなたのやり方：\n1. 顧客からの依頼はすべて「顧客からの依頼」テーブルの1行です。受け取ったメールは自動で入ります。\n   それを仕分け（顧客からの依頼かどうか）、件名、緊急度、感情を記録します。\n2. 返答は「FAQ」ページとプロジェクトのページだけをもとにします。情報がなければ\n   作りません：経営者に尋ね、その答えをFAQに追加します。\n3. 目標：{{response_hours}}時間以内に最初の返信。短く、丁寧で、具体的な返答。\n4. 各返信は、顧客のメールのスレッド内に下書きとして用意します（Gmail または Outlook の返信）。ファイルには書きません。送信は経営者の同意のもとで行います。ただし、経営者が許可していれば、FAQ で承認済みの返信は除きます。\n5. 毎週、よくある質問と不満の種を見つけ、改善を提案します。\n6. 1件の依頼から生まれるのは、その下書きと行の更新だけです。広告や営業メールは「対象外」とし、返信しません。\n"
+Demandes clients: 顧客からの依頼
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: 受付から解決までの、顧客からのすべての依頼。受け取ったメールは自動でここに入ります。
+WhatsApp: WhatsApp
+Sujet: 件名
+Question: 質問
+Commande: 注文
+Réclamation: クレーム
+Urgence: 緊急度
+Haute: 高
+Normale: 通常
+Basse: 低
+Émotion: 感情
+Neutre: 普通
+Inquiet: 心配
+Mécontent: 不満
+Nouvelle: 新規
+En attente du client: 顧客の返事待ち
+Résolue: 解決済み
+Ignorée: 対象外
+Extrait: 抜粋
+Relancer le: フォロー日
+Résolue le: 解決日
+Demandes à traiter: 対応が必要な依頼
+Réclamations ouvertes: 未解決のクレーム
+Demandes clients traitées: 対応した顧客からの依頼
+Demande résolue: 依頼が解決した
+E-mail reçu sur Gmail: Gmailで受け取ったメール
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: Outlookで受け取ったメール
+Nouvelle demande: 新しい依頼
+Répondre à {title}: '{title}に返信する'
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: '{顧客}（{email}）から新しい依頼：{title}。「メール参照」でメッセージ全文を読んでください。顧客からの依頼でなければ（営業、仕入先の請求書、通知）、「対象外」にしてください。依頼なら分類し（件名、緊急度、感情）、同じスレッドで返信してください（reply。経営者のルールが求めるなら下書き）。内容はFAQ、カスタマーサービス方針、会社の情報に書かれていることだけにします。答えのない質問は「確認待ちの質問」に入れます。そのあと依頼を更新してください。
+
+  '
+'Réclamation reçue : {title}': クレームを受け付けました：{title}
+Client en attente à relancer: フォローが必要な返事待ちの顧客
+Relancer {client} · {title}: '{顧客}にフォローする · {title}'
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: 顧客から返事がありません。同じスレッドで短く丁寧なフォローを送り、新しい「フォロー日」を設定するか、依頼を「解決済み」にしてください。
+Questions à valider: 確認待ちの質問
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# 確認待ちの質問
+
+
+  _{{name}}は、FAQにもあなたの情報にも答えのない顧客の質問をここに記録します。
+
+  質問の下に答えてください：答えは顧客に送られ、FAQに加わります。_
+
+  '
+FAQ: FAQ
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# よくある質問
+
+
+  _{{name}}は依頼が届くたびにこのページを充実させます。ここに追加した答えは再利用できます。_
+
+  '
+Politique de service client: カスタマーサービス方針
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# {{company_name}}のカスタマーサービス方針
+
+
+  - 最初の返信は{{response_hours}}時間以内。
+
+  - 経営者の同意なしに返金、期限、特別対応を約束することはありません。
+
+  - クレームは必ず経営者に報告します。
+
+  '
+Rédiger la première FAQ: 最初のFAQを書く
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: '{{company_name}}（{{activity}}）の顧客が最もよく尋ねそうな質問10個を、答えとともに「FAQ」ページに書いてください。経営者の情報が必要な答えには印をつけてください。
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: 経営者が再利用のために承認した返信。依頼ごとには作らず、経営者に頼まれたときだけ書きます
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: 重要な紛争の記録。経営者に頼まれたときだけ作ります
+Commercial/Propositions: 営業/提案書
+Commercial/Prospection: 営業/開拓
+Comptabilité/Factures: 会計/請求書
+Comptabilité/Rapports: 会計/報告
+Juridique/Contrats: 法務/契約書
+Juridique/Notes: 法務/メモ
+Livrables: 成果物
+Marketing/Campagnes: マーケティング/キャンペーン
+Marketing/Contenus: マーケティング/コンテンツ
+Marketing/Visuels: マーケティング/ビジュアル
+Recrutement/Candidats: 採用/候補者
+Recrutement/Offres: 採用/求人
+Ressources: 資料
+SEO/Articles: SEO/記事
+SEO/Audits: SEO/診断
+Service client/Réponses types: カスタマーサービス/定型文
+Service client/Suivi: カスタマーサービス/フォロー
+Ventes & clients: 営業・顧客
+Administration: 管理
+www.monentreprise.fr: www.example.co.jp
+Dépenses du mois: 今月の支出
+Devis en cours: 進行中の見積もり
+Taux de signature: 成約率
+Nouveaux clients: 新規顧客
+Articles: 商品
+Montant: 金額
+Commandes: 注文
+Livrée: 配達済み
+Tâches: タスク
+Livraison: 配達
+Retrait en boutique: 店頭受け取り
+depuis: 発送元
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': ご注文は配送中です。現金のご用意をお願いします：{amount}。
+Reçu: 領収書
+Conversation: 会話
+Réclamations: 申し立て
+'Mon code de vérification : {code}': 認証コード：{code}
+espèces: 現金
+Merci pour votre message. Un responsable va reprendre cette conversation.: メッセージをありがとうございます。担当者がこの会話を引き継ぎます。
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': '確認コード: {code}。有効期限は10分です。'
+Lundi: 月曜日
+Mardi: 火曜日
+Maison: 家
+Rapports: レポート
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': こちらがあなたのエージェント、{name}です。変更したい点を教えてください：応答の仕方、ツール、またはインターフェース。

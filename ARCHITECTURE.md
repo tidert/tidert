@@ -1,0 +1,91 @@
+# Architecture
+
+This page is the map of the code: what each part does, where it lives, and the path a message takes from the API to a tool and back. Read it before your first change.
+
+## The processes
+
+FluxRT runs as a daemon and a few worker processes it starts and supervises itself. You start the daemon; it starts the rest.
+
+| Binary | Source | Role |
+|---|---|---|
+| `fluxrtd` | `cmd/fluxrtd` | The daemon: HTTP API, sessions, the agent loop, apps, approvals, streaming |
+| `fluxrt-worker-llm` | `cmd/fluxrt-worker-llm` | Calls the model providers, over a local socket from the daemon |
+| `fluxrt-worker` | `cmd/fluxrt-worker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
+| `fluxrt-worker-embeddings`, `-tokenizer`, `fluxrt-voice`, `fluxrt-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
+| `fluxrt` | `cmd/fluxrt`, `clients/cli` | The command-line client |
+
+Workers are found next to the daemon's own binary, so a release is one folder. The gateway (`gateway/`) is a separate Go module: an LLM and MCP gateway that holds provider keys and tracks quotas and costs per customer.
+
+## The path of a message
+
+```
+POST /v1/conversations/{id}/messages            internal/server/apiv1_conversations.go
+  └─ session message handler                    internal/server/api_sessions.go  (postMessage)
+       └─ session runner wakes a turn           runtime.TurnInput
+            └─ Engine.Run                       internal/runtime/engine.go
+                 ├─ app definition (compiled)   internal/appmgr → internal/compiler
+                 ├─ session state, event log    internal/runtime/sessionstore
+                 ├─ model call                  internal/llm → fluxrt-worker-llm
+                 ├─ tool call                   internal/runtime/tooldispatcher.go
+                 │    ├─ policy and approval    internal/runtime/policyeval.go, approval_card.go
+                 │    └─ module.Invoke          pkg/module (in process, or a worker via internal/module/proxy)
+                 └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
+```
+
+1. **The API.** `/v1/*` is the public API (`internal/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
+2. **The turn.** The engine loads the compiled app, the session state and the agent, then loops: call the model, run the tools it asks for, feed the results back, until the agent answers or stops.
+3. **Tools.** Every tool call goes through one dispatcher: policy, approvals, constraints, middleware, then the module. A tool declared with an approval pauses the turn; the turn resumes when the user decides (`POST /v1/conversations/{id}/approvals/{id}`).
+4. **Events.** Everything the turn does is written to the session's event log and published. Clients follow it over SSE and resume after a reconnection from the last event id they saw.
+
+## The hot-path rule
+
+A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/server` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
+
+## Apps and manifests
+
+An app is a YAML manifest (`schema_version: 2`): agents, their model, the modules and tools they may use, approvals, context, channels. See `examples/` and `docs-site/docs/language/`.
+
+- `internal/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
+- `internal/appmgr`: installs, upgrades and lists apps. `internal/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
+
+## Modules
+
+A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `mcp`, `rag`, `web`, `browser`, `scheduler` and more, in `internal/modules/`.
+
+- A module embeds `module.Base` from `pkg/module` (the SDK, Apache-2.0), registers its tools in its constructor and itself in an `init()` function.
+- The daemon includes a module through a blank import in `cmd/fluxrtd/main.go`; a module that may run in a worker is also imported in `cmd/fluxrt-worker/main.go`.
+- An app enables it under `tools.modules` and grants its tools under `tools.capabilities.grant`.
+
+To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). For tools that live in your own product, you do not need a module: expose them over MCP and use the `mcp` module.
+
+## Where things live
+
+| Area | Directories |
+|---|---|
+| HTTP API, auth, token exchange | `internal/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
+| Realtime transport | `internal/adapters/transport` |
+| Agent loop | `internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`) |
+| Sessions and event log | `internal/runtime/sessionstore`, `internal/persistence` |
+| Context building, compaction | `internal/runtime/context`, `internal/runtime/contextcompact` |
+| Models | `internal/llm` (providers in `internal/llm/bifrost`, tool-call parsing in `internal/llm/toolcall`) |
+| Manifests | `internal/compiler`, `internal/appmgr` |
+| Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
+| Workers | `internal/worker` (process supervision), `internal/module/worker`, `internal/module/proxy` |
+| MCP | `internal/modules/mcp`, `internal/mcphub`, `internal/mcpservers` |
+| Knowledge base, search | `internal/kb`, `internal/indexer`, `internal/embeddings`, `internal/csearch` |
+| Sandbox | `internal/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
+| Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
+| Config | `internal/config`, `config.example.yaml` |
+| Clients | `clients/cli`, `dashboard/` |
+| Docs | `docs-site/` |
+
+## Running the tests
+
+The full suite is large. While you work, run the package you change:
+
+```bash
+go test ./internal/modules/http/...
+go test -short ./internal/runtime/...
+```
+
+Before a pull request, run `go vet ./...` and the packages your change touches. CI runs `go test -short ./...` and the hot-path tests on SQLite and Postgres.

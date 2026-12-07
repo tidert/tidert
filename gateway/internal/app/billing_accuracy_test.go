@@ -1,0 +1,128 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"net/http"
+	"testing"
+
+	"github.com/fluxrt/fluxrt/gateway/internal/config"
+)
+
+type billedRow struct {
+	prompt, completion, cacheRead, cacheWrite int
+	cost                                      float64
+}
+
+func (g *gateway) billedFor(user string) []billedRow {
+	g.t.Helper()
+	rows, err := g.pool.Query(context.Background(), `SELECT prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens, total_cost_usd
+		FROM gateway_usage_events WHERE user_id = $1`, user)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []billedRow
+	for rows.Next() {
+		var r billedRow
+		if err := rows.Scan(&r.prompt, &r.completion, &r.cacheRead, &r.cacheWrite, &r.cost); err != nil {
+			g.t.Fatal(err)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// Published prices per million tokens.
+var (
+	gpt4o  = price{input: 2.50, output: 10.00, cacheRead: 1.25}
+	sonnet = price{input: 3.00, output: 15.00, cacheRead: 0.30, cacheWrite: 3.75}
+)
+
+func openAIReply(stream bool) func(http.ResponseWriter, map[string]any) {
+	usage := map[string]any{"prompt_tokens": 1100, "completion_tokens": 50, "total_tokens": 1150,
+		"prompt_tokens_details": map[string]any{"cached_tokens": 1000}}
+	if !stream {
+		return func(w http.ResponseWriter, _ map[string]any) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "chatcmpl-1", "object": "chat.completion", "created": 1, "model": "gpt-4o",
+				"choices": []any{map[string]any{"index": 0, "message": map[string]any{"role": "assistant", "content": "hi"}, "finish_reason": "stop"}},
+				"usage":   usage})
+		}
+	}
+	last := finishChunk("chatcmpl-1", 0, 0)
+	last["usage"] = usage
+	return sse(textChunk("chatcmpl-1", "hi"), last)
+}
+
+func anthropicReply(stream bool) func(http.ResponseWriter, map[string]any) {
+	return func(w http.ResponseWriter, _ map[string]any) {
+		if !stream {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5",
+				"content": []any{map[string]any{"type": "text", "text": "hi"}}, "stop_reason": "end_turn",
+				"usage": map[string]any{"input_tokens": 100, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 1000, "output_tokens": 50}})
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(200)
+		f := w.(http.Flusher)
+		for _, ev := range []struct {
+			name string
+			data map[string]any
+		}{
+			{"message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": "msg_1", "type": "message", "role": "assistant",
+				"model": "claude-sonnet-4-5", "content": []any{},
+				"usage": map[string]any{"input_tokens": 100, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 1000, "output_tokens": 1}}}},
+			{"content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}}},
+			{"content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": "hi"}}},
+			{"content_block_stop", map[string]any{"type": "content_block_stop", "index": 0}},
+			{"message_delta", map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 50}}},
+			{"message_stop", map[string]any{"type": "message_stop"}},
+		} {
+			b, _ := json.Marshal(ev.data)
+			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.name, b)
+			f.Flush()
+		}
+	}
+}
+
+func TestBilling_EachProviderIsBilledExactlyAtItsPublishedPrice(t *testing.T) {
+	cases := []struct {
+		name, compat, model string
+		p                   price
+		reply               func(bool) func(http.ResponseWriter, map[string]any)
+		want                billedRow
+	}{
+		{"openai", "openai_compat", "gpt-4o", gpt4o, openAIReply,
+			billedRow{prompt: 1100, completion: 50, cacheRead: 1000, cost: (100*2.50 + 1000*1.25 + 50*10.00) / 1e6}},
+		{"anthropic", "anthropic", "claude-sonnet-4-5", sonnet, anthropicReply,
+			billedRow{prompt: 1300, completion: 50, cacheRead: 1000, cacheWrite: 200, cost: (100*3.00 + 1000*0.30 + 200*3.75 + 50*15.00) / 1e6}},
+	}
+	for _, tc := range cases {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%v", tc.name, stream), func(t *testing.T) {
+				id := newIssuer(t)
+				up := newUpstream(t)
+				g := newGateway(t, func(c *config.Config) { id.trust(c) })
+				g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+				g.routePriced(up, "m1", tc.model, tc.compat, tc.p)
+				up.reply = tc.reply(stream)
+				body := chatOf("hello")
+				body["stream"] = stream
+				if code, out := g.do("POST", "/v1/chat/completions", body, bearer(id.token(t, "acme"))...); code != 200 {
+					t.Fatalf("%d %s", code, out)
+				}
+				var rows []billedRow
+				eventually(t, "the usage row", func() bool { rows = g.billedFor("acme"); return len(rows) == 1 })
+				got := rows[0]
+				if got.prompt != tc.want.prompt || got.completion != tc.want.completion || got.cacheRead != tc.want.cacheRead ||
+					got.cacheWrite != tc.want.cacheWrite || math.Abs(got.cost-tc.want.cost) > 1e-12 {
+					t.Fatalf("billed %+v\nwant   %+v", got, tc.want)
+				}
+			})
+		}
+	}
+}

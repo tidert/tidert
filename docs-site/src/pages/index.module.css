@@ -1,0 +1,524 @@
+/* ==========================================================
+ *  Homepage - FluxRT brand
+ *  Mirrors the in-app DS tokens and the BrandMark feel.
+ * ========================================================== */
+
+/* ─── Hero ────────────────────────────────────────────────── */
+
+.hero {
+  position: relative;
+  padding: 6rem 0 4rem;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at 50% -20%,
+    color-mix(in srgb, var(--digi-text-bright) 7%, transparent),
+    transparent 60%
+  );
+  overflow: hidden;
+}
+
+.heroBrandWrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+}
+
+/* Composite brand mark, mirrors the BrandMark component used by Flutter
+   and the web client: gradient tile + soft top-left highlight + the brain
+   logo tinted to onAccent (white). */
+.heroBrand {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--digi-border);
+  box-shadow: 0 18px 48px -14px var(--digi-glow);
+}
+
+.heroBrandTile {
+  position: absolute;
+  inset: 0;
+  background: var(--digi-surface-alt);
+}
+
+.heroBrandGloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0) 50%
+  );
+}
+
+.heroBrandMark {
+  position: relative;
+  object-fit: contain;
+  filter: brightness(0);
+}
+
+:global([data-theme="dark"]) .heroBrandMark {
+  filter: brightness(0) invert(1);
+}
+
+/* Ribbon-D brand mark (hero) */
+.heroMark {
+  color: var(--digi-text-bright);
+  display: block;
+}
+.heroMark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 21;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.heroMarkGhost {
+  opacity: 0.2;
+}
+.heroMarkInk {
+  stroke-dasharray: 60 260;
+}
+
+/* Hero wordmark: the ribbon "D" plays the initial, inline before "igitorn". */
+.heroWordmark {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.heroWordmarkMark {
+  height: 0.94em;
+  width: auto;
+  margin-right: 0.03em;
+  color: inherit;
+  flex: 0 0 auto;
+}
+.heroWordmarkMark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 21;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Opening splash: the ribbon draws itself, then fades to reveal the page */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ifm-background-color);
+  transition: opacity 0.5s ease;
+}
+.splashLeaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.splashMark {
+  width: 132px;
+  height: 132px;
+  color: var(--digi-text-bright);
+}
+.splashMark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 21;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.splashGhost {
+  opacity: 0.2;
+}
+.splashInk {
+  stroke-dasharray: 0 260;
+  animation: digiDraw 1.5s cubic-bezier(0.35, 0, 0.15, 1) forwards;
+}
+@keyframes digiDraw {
+  from {
+    stroke-dasharray: 0 260;
+  }
+  to {
+    stroke-dasharray: 60 260;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splashInk {
+    stroke-dasharray: 60 260;
+    animation: none;
+  }
+}
+
+.heroTitle {
+  font-size: 3.75rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  margin-bottom: 1rem;
+  color: var(--digi-text-bright);
+  line-height: 1.05;
+}
+
+.heroSubtitle {
+  font-size: 1.2rem;
+  line-height: 1.55;
+  color: var(--digi-text-muted);
+  max-width: 640px;
+  margin: 0 auto 2.5rem;
+}
+
+.heroButtons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.heroCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.4rem;
+  border-radius: 11px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.005em;
+  transition:
+    transform 120ms ease,
+    box-shadow 200ms ease,
+    background 120ms ease,
+    border-color 120ms ease;
+  text-decoration: none !important;
+}
+
+.heroCtaPrimary {
+  color: var(--digi-on-accent) !important;
+  background: var(--digi-accent);
+}
+
+.heroCtaPrimary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px -10px var(--digi-glow);
+}
+
+.heroCtaGhost {
+  color: var(--digi-text-bright) !important;
+  background: var(--digi-surface);
+  border: 1px solid var(--digi-border);
+}
+
+.heroCtaGhost:hover {
+  border-color: var(--digi-border-hover);
+  background: var(--digi-surface-alt);
+  transform: translateY(-1px);
+}
+
+.heroShot {
+  display: block;
+  max-width: 1000px;
+  margin: 3rem auto 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--digi-border);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.heroShot:hover {
+  border-color: var(--digi-border-hover);
+  box-shadow: 0 28px 70px -20px var(--digi-glow);
+  transform: translateY(-2px);
+}
+
+.heroShot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ─── Feature grid ────────────────────────────────────────── */
+
+.features {
+  padding: 5rem 0 4rem;
+}
+
+.featureGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.featureCard {
+  display: block;
+  padding: 1.6rem;
+  border-radius: 14px;
+  border: 1px solid var(--digi-border);
+  background: var(--digi-surface);
+  text-decoration: none !important;
+  color: inherit;
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.featureCard:hover {
+  border-color: var(--digi-border-hover);
+  box-shadow: 0 14px 36px -12px var(--digi-glow);
+  transform: translateY(-2px);
+}
+
+.featureIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  font-size: 1.35rem;
+  background: var(--digi-surface-alt);
+  border: 1px solid var(--digi-border);
+  color: var(--digi-text-bright);
+  margin-bottom: 1rem;
+}
+
+.featureTitle {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 0.4rem;
+  letter-spacing: -0.01em;
+  color: var(--digi-text-bright);
+}
+
+.featureDescription {
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--digi-text-muted);
+  margin: 0;
+}
+
+/* ─── Quick example section ───────────────────────────────── */
+
+.example {
+  padding: 4rem 0 5rem;
+  border-top: 1px solid var(--digi-border);
+  background: var(--digi-surface);
+}
+
+.exampleGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+  align-items: center;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.exampleTitle {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 1rem;
+  color: var(--digi-text-bright);
+}
+
+.exampleLead {
+  font-size: 1.025rem;
+  color: var(--digi-text-muted);
+  line-height: 1.6;
+  margin-bottom: 1.75rem;
+}
+
+.exampleBullets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-bottom: 1.75rem;
+}
+
+.exampleBullets > div {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  font-size: 0.95rem;
+  color: var(--digi-text);
+  line-height: 1.55;
+}
+
+.exampleBullets strong {
+  color: var(--digi-text-bright);
+  font-weight: 600;
+}
+
+.bulletDot {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-top: 0.6rem;
+  border-radius: 50%;
+  background: var(--digi-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--digi-text-bright) 10%, transparent);
+}
+
+.exampleActions {
+  display: flex;
+  gap: 1rem;
+}
+
+.exampleLink {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+.exampleLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Code mockup */
+
+.exampleCode {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0F0F0F;
+  border: 1px solid #1A1A1A;
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+}
+
+.exampleCodeHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.7rem 1rem;
+  background: #161616;
+  border-bottom: 1px solid #1A1A1A;
+}
+
+.exampleCodeDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2A2A2A;
+}
+
+.exampleCodeDot:nth-child(1) { background: #FF5F56; }
+.exampleCodeDot:nth-child(2) { background: #FFBD2E; }
+.exampleCodeDot:nth-child(3) { background: #27C93F; }
+
+.exampleCodeFile {
+  margin-left: 0.75rem;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.78rem;
+  color: #8A8A8A;
+}
+
+.exampleCodeBody {
+  margin: 0;
+  padding: 1.2rem 1.4rem;
+  background: #0F0F0F;
+  color: #E6E6E6;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.85rem;
+  line-height: 1.65;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.exampleCodeBody code {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: inherit !important;
+  font-size: inherit !important;
+}
+
+/* ─── Stability section ───────────────────────────────────── */
+
+.stability {
+  padding: 4rem 0 6rem;
+}
+
+.stabilityCard {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5rem;
+  padding: 2.5rem;
+  border-radius: 18px;
+  background: var(--digi-surface);
+  border: 1px solid var(--digi-border);
+}
+
+.stabilityCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.stabilityTitle {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--digi-text-bright);
+  margin: 0;
+}
+
+.stabilityBody {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--digi-text);
+  margin: 0;
+}
+
+/* ─── Responsive ─────────────────────────────────────────── */
+
+@media (max-width: 996px) {
+  .hero {
+    padding: 4rem 0 3rem;
+  }
+  .heroTitle {
+    font-size: 2.4rem;
+  }
+  .heroSubtitle {
+    font-size: 1.05rem;
+  }
+  .features {
+    padding: 3rem 0;
+  }
+  .example,
+  .stability {
+    padding: 3rem 0;
+  }
+  .exampleGrid,
+  .stabilityCard {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .exampleTitle {
+    font-size: 1.6rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .heroTitle {
+    font-size: 2rem;
+  }
+  .heroButtons {
+    flex-direction: column;
+    width: 100%;
+  }
+  .heroCta {
+    justify-content: center;
+  }
+}

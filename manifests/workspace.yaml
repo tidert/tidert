@@ -1,0 +1,23 @@
+id: workspace
+version: 1.0.0
+# Git-backed change tracking for a session workspace. This module is INTERNAL:
+# the runtime and the Studio client drive it to track pending changes and run the
+# approval / revert UI. Every tool is internal:true and is NOT part of an agent's
+# tool surface - a builder agent never grants or calls these. File read/write/
+# edit is the `filesystem` module, not this one. Runtime-verified against
+# internal/modules/workspace/module.go.
+description: Git-backed change tracking for a session workspace (status / diff / commit).
+supported_platforms: [linux, darwin, windows]
+tools:
+  - { name: baseline, description: Initialise the shadow repo and commit the workspace's starting state., risk_level: low, internal: true, params: [{name: workdir, type: string, required: true}] }
+  - { name: changes, description: List the agent's pending file changes since the baseline., risk_level: low, internal: true, params: [{name: workdir, type: string, required: true}] }
+  - { name: diff, description: Unified diff plus insertion/deletion counts for one changed file., risk_level: low, internal: true, params: [{name: workdir, type: string, required: true}, {name: path, type: string, required: true}] }
+  - { name: history, description: List the committed revisions of one file (approval history)., risk_level: low, internal: true, params: [{name: workdir, type: string, required: true}, {name: path, type: string, required: true}] }
+  - { name: commit, description: Commit the approved (staged) changes, advancing the baseline., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: message, type: string}, {name: paths, type: array}] }
+  - { name: approve, description: Approve paths, committing them in the shadow repo as one revision., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: paths, type: array}, {name: message, type: string}] }
+  - { name: reject, description: Reject the given paths, restoring each to the baseline., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: paths, type: array}] }
+  - { name: revert, description: Revert one file to a past revision as a fresh pending change., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: path, type: string, required: true}, {name: revision, type: integer, required: true}] }
+  - { name: log, description: List the whole workspace history (every approval), newest first., risk_level: low, internal: true, params: [{name: workdir, type: string, required: true}] }
+  - { name: revert_commit, description: Restore files to their content at a past commit as a pending change., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: sha, type: string, required: true}, {name: paths, type: array}] }
+  - { name: approve_hunks, description: Approve specific hunks of one file, leaving the rest pending., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: path, type: string, required: true}, {name: hunks, type: array, required: true}, {name: message, type: string}] }
+  - { name: reject_hunks, description: Reject specific hunks of one file, keeping the rest., risk_level: medium, internal: true, params: [{name: workdir, type: string, required: true}, {name: path, type: string, required: true}, {name: hunks, type: array, required: true}] }

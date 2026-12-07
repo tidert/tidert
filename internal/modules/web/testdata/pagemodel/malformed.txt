@@ -1,0 +1,2 @@
+[e1] link "No quotes" -> /nq
+[e2] button "Trailing cell"

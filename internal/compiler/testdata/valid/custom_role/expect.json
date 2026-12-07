@@ -1,0 +1,4 @@
+{
+  "description": "agents[].role is open text - a custom label like \"supervisor\" compiles, only \"coordinator\" is special",
+  "build_ok": true
+}

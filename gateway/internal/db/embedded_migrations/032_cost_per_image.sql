@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE gateway_models ADD COLUMN IF NOT EXISTS cost_per_image numeric(20,12) NOT NULL DEFAULT 0;
+
+COMMIT;

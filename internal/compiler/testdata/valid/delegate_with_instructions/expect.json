@@ -1,0 +1,4 @@
+{
+  "description": "delegate_to accepts bare ids and {id, instructions} objects side by side, agent_spawn declared",
+  "build_ok": true
+}

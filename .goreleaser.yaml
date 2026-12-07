@@ -1,0 +1,118 @@
+version: 2
+
+# CI/CD releases: see .github/workflows/release.yml (native matrix runners, no Docker needed).
+# goreleaser is kept for local dev/snapshot builds only. Run: goreleaser build --snapshot --clean
+
+project_name: fluxrt
+
+builds:
+  - id: fluxrtd
+    main: ./cmd/fluxrtd
+    binary: fluxrtd
+    flags: [-trimpath]
+    ldflags: &ldflags
+      - -s -w
+      - -X github.com/fluxrt/fluxrt/internal/version.Version={{ .Version }}
+      - -X github.com/fluxrt/fluxrt/internal/version.BuildDate={{ .Date }}
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt
+    dir: ./clients/cli
+    main: ./cmd/fluxrt
+    binary: fluxrt
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=0]
+
+  - id: fluxrt-background
+    main: ./cmd/fluxrt-background
+    binary: fluxrt-background
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt-voice
+    main: ./cmd/fluxrt-voice
+    binary: fluxrt-voice
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt-worker
+    main: ./cmd/fluxrt-worker
+    binary: fluxrt-worker
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt-worker-llm
+    main: ./cmd/fluxrt-worker-llm
+    binary: fluxrt-worker-llm
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt-worker-embeddings
+    main: ./cmd/fluxrt-worker-embeddings
+    binary: fluxrt-worker-embeddings
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter, onnx]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+  - id: fluxrt-worker-tokenizer
+    main: ./cmd/fluxrt-worker-tokenizer
+    binary: fluxrt-worker-tokenizer
+    flags: [-trimpath]
+    ldflags: *ldflags
+    tags: [treesitter]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    env: [CGO_ENABLED=1]
+
+archives:
+  - id: default
+    name_template: "{{ .ProjectName }}-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    formats: [tar.gz]
+    files:
+      - .fluxrt.yaml.example
+      - LICENSE
+      - scripts/install.sh
+      - scripts/install.ps1
+      - .goreleaser-tui/{{ .Os }}/{{ .Arch }}/fluxrt-tui{{ .Extension }}
+
+checksum:
+  name_template: "checksums-{{ .Version }}.txt"
+
+release:
+  github:
+    owner: fluxrt
+    name: fluxrt
+  header: |
+    ## FluxRT {{ .Version }}
+  footer: |
+    See the [install guide](https://docs.fluxrt.dev/install) for setup instructions.
+  extra_files:
+    - glob: ./scripts/install.sh
+    - glob: ./scripts/install.ps1

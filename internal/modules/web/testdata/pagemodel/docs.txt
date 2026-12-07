@@ -1,0 +1,104 @@
+Getting Started | FluxRT — https://site.example/a/b
+
+[e71] button "On this page"
+## Your first app
+[e75] link "providers" -> /a/b#using-different-providers
+## Running the app
+## What validation checks
+## How it works
+## Execution modes
+[e85] link "Triggers" -> /docs/language/triggers
+[e86] link "App Configuration → runtime" -> /docs/language/app-config#runtime---lifecycle-and-execution-policy
+## Using different providers
+[e89] link "Agents → Validated provider hints" -> /docs/language/agents#validated-provider-hints
+[e90] link "Agents → Tool-call recovery" -> /docs/language/agents#tool-call-recovery
+## Useful CLI commands
+## Next steps
+[e104] link "Your first app" -> /a/b#your-first-app
+[e105] link "Running the app" -> /a/b#running-the-app
+[e106] link "What validation checks" -> /a/b#what-validation-checks
+[e107] link "How it works" -> /a/b#how-it-works
+[e108] link "Execution modes" -> /a/b#execution-modes
+[e110] link "Useful CLI commands" -> /a/b#useful-cli-commands
+[e111] link "Next steps" -> /a/b#next-steps
+
+[e1] link "Skip to main content" -> /a/b#__docusaurus_skipToContent_fallback
+[e11] button "Scroll back to top"
+
+aside:
+[e69] button "Collapse sidebar"
+
+nav:
+[e2] button "Toggle navigation bar" (collapsed)
+[e3] link "igitorn" -> /
+[e4] link "Language" -> /docs
+[e5] link "Reference" -> /docs/reference
+[e6] link "Tutorial" -> /docs/tutorial
+[e7] link "Concepts" -> /docs/concepts
+[e9] button "Switch between dark and light mode (currently system mode)" (disabled)
+[e10] textbox "Search"
+[e13] link "Install" -> /docs/install
+[e14] button "Tutorial" (expanded)
+[e16] link "Getting Started" -> /docs/language/getting-started
+[e17] link "2. Memory" -> /docs/tutorial/tutorial-02-memory
+[e18] link "3. Add a tool" -> /docs/tutorial/tutorial-03-tool
+[e19] link "4. Multi-agent" -> /docs/tutorial/tutorial-04-multi-agent
+[e20] link "5. Background" -> /docs/tutorial/tutorial-05-background
+[e21] link "6. UI surfaces" -> /docs/tutorial/tutorial-06-ui
+[e22] link "7. Deploy" -> /docs/tutorial/tutorial-07-deploying
+[e23] button "Advanced tutorials" (collapsed)
+[e24] button "Security tutorials" (collapsed)
+[e25] button "Language" (expanded)
+[e26] link "Overview" -> /docs/language
+[e27] link "YAML grammar" -> /docs/language/grammar
+[e28] link "App Configuration" -> /docs/language/app-config
+[e29] link "Agents" -> /docs/language/agents
+[e30] link "Tools" -> /docs/language/tools
+[e31] link "Built-in Tools" -> /docs/language/builtin-tools
+[e32] link "Execution Primitives" -> /docs/language/primitives
+[e33] link "MCP - Model Context Protocol" -> /docs/language/mcp
+[e34] link "Output Channels (delivery side of the Channels module)" -> /docs/language/output-channels
+[e35] link "Cognitive Memory" -> /docs/language/memory
+[e36] link "Context Management" -> /docs/language/context-management
+[e37] link "Flows" -> /docs/language/flows
+[e38] link "Macros (redirect)" -> /docs/language/macros
+[e40] link "Expressions" -> /docs/language/expressions
+[e41] link "Security Architecture" -> /docs/language/security
+[e42] link "Multi-Agent Systems" -> /docs/language/multi-agent
+[e43] link "API Integration" -> /docs/language/api-integration
+[e44] link "Examples" -> /docs/language/examples
+[e45] link "Middleware Pipeline" -> /docs/language/middleware
+[e46] link "Web Module" -> /docs/language/web
+[e47] link "Skills" -> /docs/language/skills
+[e48] link "Authentication" -> /docs/language/auth
+[e49] link "App Composition" -> /docs/language/composition
+[e50] link "Daemon Configuration" -> /docs/language/configuration
+[e51] link "Observability & Monitoring" -> /docs/language/observability
+[e52] link "LSP - Real-Time Code Diagnostics" -> /docs/language/lsp
+[e53] link "Hooks" -> /docs/language/tool-hooks
+[e54] link "Project Memory" -> /docs/language/rules
+[e55] link "Production Deployment" -> /docs/language/production
+[e56] link "RAG" -> /docs/language/rag
+[e57] link "Background Sessions" -> /docs/language/background-sessions
+[e58] link "Bundle namespaces - compile-time filesystem injection" -> /docs/language/bundle-namespaces
+[e59] link "Channels Module" -> /docs/language/channels
+[e60] link "Behavior Engine" -> /docs/language/behavior
+[e61] link "Client Manifest" -> /docs/language/client-manifest
+[e62] link "Multi-Tenant App Installs" -> /docs/language/multi-tenant
+[e63] link "App lifecycle & chat" -> /docs/language/dev-cli
+[e64] button "Concepts" (collapsed)
+[e65] button "How-tos" (collapsed)
+[e66] button "Examples" (collapsed)
+[e67] button "Deployment" (collapsed)
+[e68] link "Versioning" -> /docs/versioning
+# Getting Started
+
+footer:
+[e101] link "Edit this page" -> https://github.com/fluxrt/fluxrt-bridge/tree/main/docs-site/docs/language/01-getting-started.md
+[e114] link "Module reference" -> /docs/reference/modules
+[e116] link "CLI" -> /docs/reference/cli
+[e117] link "Socket.IO" -> /docs/reference/api/socketio
+[e118] link "Client SDKs" -> /docs/reference/client-sdks
+[e119] link "Deployment" -> /docs/deployment
+[e121] link "GitHub" -> https://github.com/fluxrt/fluxrt-bridge
+[e122] link "Issues" -> https://github.com/fluxrt/fluxrt-bridge/issues

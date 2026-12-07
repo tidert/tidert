@@ -1,0 +1,152 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Dense dark admin design system. All colors HSL. */
+
+@layer base {
+  :root {
+    /* Force dark-first palette */
+    --background: 224 14% 6%;
+    --foreground: 210 20% 96%;
+
+    --card: 224 14% 8%;
+    --card-foreground: 210 20% 96%;
+
+    --popover: 224 14% 8%;
+    --popover-foreground: 210 20% 96%;
+
+    --primary: 142 70% 45%;
+    --primary-foreground: 224 14% 6%;
+    --primary-glow: 142 80% 55%;
+
+    --secondary: 224 12% 12%;
+    --secondary-foreground: 210 20% 96%;
+
+    --muted: 224 12% 11%;
+    --muted-foreground: 220 9% 55%;
+
+    --accent: 217 91% 60%;
+    --accent-foreground: 224 14% 6%;
+
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 210 20% 98%;
+
+    --warning: 38 92% 55%;
+    --warning-foreground: 224 14% 6%;
+
+    --success: 142 70% 45%;
+    --success-foreground: 224 14% 6%;
+
+    --border: 224 12% 14%;
+    --border-strong: 224 12% 20%;
+    --input: 224 12% 12%;
+    --ring: 142 70% 45%;
+
+    --radius: 0.5rem;
+
+    /* Sidebar tokens */
+    /* Le logo est un aplat noir : sur cette barre latérale très sombre il
+       serait invisible. Même recette que le client web — on recolore le PNG
+       par filtre plutôt que d'entretenir deux fichiers. */
+    --logo-filter: brightness(0) invert(1);
+    --sidebar-background: 224 14% 5%;
+    --sidebar-foreground: 220 9% 70%;
+    --sidebar-primary: 142 70% 45%;
+    --sidebar-primary-foreground: 224 14% 6%;
+    --sidebar-accent: 224 12% 10%;
+    --sidebar-accent-foreground: 210 20% 96%;
+    --sidebar-border: 224 12% 12%;
+    --sidebar-ring: 142 70% 45%;
+
+    /* Gradients & effects */
+    --gradient-surface: linear-gradient(180deg, hsl(224 14% 8%) 0%, hsl(224 14% 6%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%);
+    --shadow-elevated: 0 1px 0 hsl(224 12% 20% / 0.5) inset, 0 8px 24px -8px hsl(0 0% 0% / 0.6);
+    --shadow-glow: 0 0 0 1px hsl(var(--primary) / 0.3), 0 0 24px -4px hsl(var(--primary) / 0.4);
+  }
+
+  .dark {
+    /* Same as root — single dark theme */
+    --background: 224 14% 6%;
+    --foreground: 210 20% 96%;
+    --card: 224 14% 8%;
+    --card-foreground: 210 20% 96%;
+    --popover: 224 14% 8%;
+    --popover-foreground: 210 20% 96%;
+    --primary: 142 70% 45%;
+    --primary-foreground: 224 14% 6%;
+    --secondary: 224 12% 12%;
+    --secondary-foreground: 210 20% 96%;
+    --muted: 224 12% 11%;
+    --muted-foreground: 220 9% 55%;
+    --accent: 217 91% 60%;
+    --accent-foreground: 224 14% 6%;
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 224 12% 14%;
+    --input: 224 12% 12%;
+    --ring: 142 70% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(circle at 0% 0%, hsl(var(--primary) / 0.04) 0%, transparent 40%),
+      radial-gradient(circle at 100% 100%, hsl(var(--accent) / 0.04) 0%, transparent 40%);
+    background-attachment: fixed;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-feature-settings: 'liga', 'calt';
+  }
+
+  /* Subtle scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: hsl(var(--border-strong)); border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.5); }
+}
+
+@layer components {
+  .surface {
+    background: var(--gradient-surface);
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .grid-bg {
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.5) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.5) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .dot-pulse::before {
+    content: '';
+    @apply inline-block w-1.5 h-1.5 rounded-full mr-2 align-middle;
+    background: currentColor;
+    box-shadow: 0 0 0 0 currentColor;
+    animation: dot-pulse 2s infinite;
+  }
+
+  @keyframes dot-pulse {
+    0% { box-shadow: 0 0 0 0 currentColor; }
+    70% { box-shadow: 0 0 0 6px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+}

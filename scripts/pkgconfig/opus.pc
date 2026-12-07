@@ -1,0 +1,8 @@
+prefix=/usr
+includedir=${prefix}/include
+
+Name: opus
+Description: Opus codec, linked statically into the daemon
+Version: 1.4
+Cflags: -I${includedir}/opus
+Libs: -l:libopus.a -lm

@@ -1,0 +1,40 @@
+app:
+  app_id: bundle-bot
+  name: Bundle Bot
+  version: "1.0"
+
+runtime:
+  mode: conversation
+  workdir_mode: auto
+  max_turns: 4
+  timeout: 60
+
+agents:
+  - id: main
+    role: assistant
+    brain:
+      provider: deepseek
+      model: deepseek-chat
+      backend: openai_compat
+      credential:
+        ref: deepseek_main
+        scope: per_user
+        provider: deepseek
+      config:
+        api_key: "{{env.DEEPSEEK_API_KEY}}"
+        base_url: https://api.deepseek.com/v1
+      temperature: 0
+      max_tokens: 400
+    system_prompt: "{{prompt.system}}"
+
+tools:
+  modules:
+    memory: {}
+  capabilities:
+    default_policy: auto
+
+dev:
+  skills:
+    - command: /review
+      description: "Run a code review on the snippet"
+      path: skills/review.md

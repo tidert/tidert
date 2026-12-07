@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The shop</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; margin: 0; display: grid; grid-template-columns: 280px 1fr; height: 100vh; color: #1d1d1f; }
+  aside { border-right: 1px solid #e5e5e5; padding: 20px; background: #fafafa; }
+  main { display: flex; flex-direction: column; height: 100vh; }
+  #thread { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .user { align-self: flex-end; background: #1d1d1f; color: #fff; padding: 8px 12px; border-radius: 14px; max-width: 70%; }
+  .assistant { align-self: flex-start; background: #f2f2f2; padding: 8px 12px; border-radius: 14px; max-width: 70%; white-space: pre-wrap; }
+  .tool { align-self: flex-start; font-size: 13px; color: #6e6e73; }
+  .card { align-self: flex-start; border: 1px solid #d2d2d7; border-radius: 12px; padding: 12px; max-width: 70%; background: #fff; }
+  .card p { margin: 0 0 10px; white-space: pre-wrap; }
+  .card .done { color: #6e6e73; font-size: 13px; }
+  .error { align-self: flex-start; color: #b00020; }
+  form.compose { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid #e5e5e5; }
+  input[type=text] { flex: 1; padding: 9px 12px; border: 1px solid #d2d2d7; border-radius: 10px; font: inherit; }
+  button { padding: 8px 12px; border-radius: 10px; border: 1px solid #d2d2d7; background: #fff; font: inherit; cursor: pointer; }
+  button.primary { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+  li.refunded { color: #6e6e73; text-decoration: line-through; }
+</style>
+</head>
+<body>
+<aside>
+  <form method="post" action="/signin">
+    <label>Signed in as
+      <select name="customer" onchange="sessionStorage.removeItem('conversation'); this.form.submit()">
+        <option value="">—</option><option value="alice">Alice</option><option value="bob">Bob</option>
+      </select>
+    </label>
+  </form>
+  <h3>Your orders</h3>
+  <ul id="orders"></ul>
+  <p style="font-size:13px;color:#6e6e73">Try: « Refund my tote », or « Refund an order » to be asked which.</p>
+</aside>
+<main>
+  <div id="thread"></div>
+  <form class="compose" id="compose">
+    <input type="text" id="message" placeholder="Ask about your orders" autocomplete="off">
+    <button class="primary" id="send">Send</button>
+    <button type="button" id="stop" hidden>Stop</button>
+  </form>
+</main>
+<script>
+// The shop's chat: what it sends and how it shows each event of the runtime
+// (docs-site/docs/api/api-your-interface.md). No library.
+const thread = document.getElementById("thread");
+let conversation = sessionStorage.getItem("conversation") || "";
+let lastSeq = 0;
+let writing = null;         // the assistant message being written
+const tools = new Map();    // tool call id → its line
+const cards = new Map();    // approval id → its card
+
+function add(cls, text) {
+  const el = document.createElement("div");
+  el.className = cls;
+  if (text !== undefined) el.textContent = text;
+  thread.append(el);
+  thread.scrollTop = thread.scrollHeight;
+  return el;
+}
+
+function busy(on) {
+  document.getElementById("send").disabled = on;
+  document.getElementById("stop").hidden = !on;
+}
+
+async function loadOrders() {
+  const res = await fetch("/api/orders");
+  if (!res.ok) return;
+  const { customer, orders } = await res.json();
+  document.querySelector("select[name=customer]").value = customer;
+  document.getElementById("orders").innerHTML = orders
+    .map((o) => `<li class="${o.refunded ? "refunded" : ""}">#${o.id} ${o.item} · €${(o.cents / 100).toFixed(2)}</li>`)
+    .join("");
+}
+
+// One event, shown as the guide says.
+function show(type, d) {
+  switch (type) {
+    case "turn.started": busy(true); break;
+    case "message":
+      if (d.role === "user") add("user", d.content);
+      else { (writing || add("assistant")).textContent = d.content; writing = null; }
+      break;
+    case "text.delta":
+      writing = writing || add("assistant", "");
+      writing.textContent += d.text;
+      break;
+    case "tool.call":
+      if (d.name.startsWith("context_builder")) break; // the runtime's own search
+      writing = null;
+      tools.set(d.id, add("tool", "… " + d.name.replace(/^mcp_[^.]*\./, "")));
+      break;
+    case "tool.result": {
+      const line = tools.get(d.id);
+      if (line) line.textContent = (d.status === "errored" ? "✗ " : "✓ ") + line.textContent.slice(2);
+      break;
+    }
+    case "approval.requested": writing = null; cards.set(d.id, card(d)); break;
+    case "approval.resolved": {
+      const el = cards.get(d.id);
+      if (el) el.querySelector(".actions").outerHTML =
+        `<div class="done">${d.decision === "approved" ? "✓ " + (d.reason || "Approved") : "✗ " + (d.reason ? "Rejected: " + d.reason : "Skipped")}</div>`;
+      break;
+    }
+    case "error": add("error", "The assistant could not answer this time."); break;
+    case "turn.ended": busy(false); writing = null; loadOrders(); break;
+  }
+}
+
+// An approval card the shop wrote, or a question the agent asks.
+function card(d) {
+  const el = add("card");
+  const p = document.createElement("p");
+  p.textContent = d.kind === "question" ? d.question : d.card || d.action;
+  el.append(p);
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  if (d.kind === "question") {
+    for (const choice of d.choices || []) actions.append(button(choice, () => decide(d.id, "approve", choice)));
+    actions.append(button("Skip", () => decide(d.id, "deny")));
+  } else {
+    const reason = Object.assign(document.createElement("input"), { type: "text", placeholder: "Reason (if you reject)" });
+    actions.append(button("Approve", () => decide(d.id, "approve"), true), button("Reject", () => decide(d.id, "deny", reason.value)), reason);
+  }
+  el.append(actions);
+  return el;
+}
+
+function button(label, onClick, primary) {
+  const b = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+  if (primary) b.className = "primary";
+  b.onclick = onClick;
+  return b;
+}
+
+// Reads the runtime's events (relayed by the shop's server) from the last one seen.
+async function follow(until) {
+  const res = await fetch(`/api/events?conversation=${encodeURIComponent(conversation)}&since=${lastSeq}&until=${until}`);
+  if (!res.ok || !res.body) { busy(false); add("error", "The assistant is not available right now."); return; }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const type = /^event: (.+)$/m.exec(block)?.[1];
+      const data = /^data: (.+)$/m.exec(block)?.[1];
+      if (!type || !data) continue;
+      const d = JSON.parse(data);
+      lastSeq = Math.max(lastSeq, d.seq || 0);
+      show(type, d);
+    }
+  }
+}
+
+async function decide(approval, decision, reason) {
+  await fetch("/api/decide", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversation, approval, decision, reason: reason || "" }) });
+  await follow("settled");
+}
+
+document.getElementById("compose").onsubmit = async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("message");
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = "";
+  busy(true);
+  const res = await fetch("/api/send", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversation, message }) });
+  if (!res.ok) { busy(false); add("error", await res.text()); return; }
+  conversation = (await res.json()).conversation;
+  sessionStorage.setItem("conversation", conversation);
+  await follow("settled");
+};
+
+document.getElementById("stop").onclick = () => fetch(`/api/cancel?conversation=${encodeURIComponent(conversation)}`, { method: "POST" });
+
+// A reload rebuilds the thread from the whole conversation.
+loadOrders();
+if (conversation) follow("now");
+</script>
+</body>
+</html>

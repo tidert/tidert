@@ -1,0 +1,63 @@
+# The assistant of a small shop, plugged into the shop the way a real product
+# plugs in: its tools are the shop's own (over MCP), called with the signed-in
+# customer's token, so the agent can only do what that customer may do.
+schema_version: 2
+
+app:
+  app_id: shop-assistant
+  name: Shop assistant
+  version: "1.0.0"
+  description: "Answers a customer about their orders and refunds one once they approve."
+  author: "you@example.com"
+
+runtime:
+  mode: conversation
+  max_turns: 12
+  # Two tools: the model sees them all on every turn.
+  tool_injection: direct
+
+agents:
+  - id: assistant
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: "{{env.MODEL}}"
+      config:
+        api_key: "{{env.MODEL_API_KEY}}"
+        base_url: "{{env.MODEL_BASE_URL}}"
+    modules:
+      - mcp
+      - context_builder
+    system_prompt: |
+      You are the assistant of a small online shop, talking to one signed-in customer.
+      - list_orders gives this customer's orders. Look before you answer about an order.
+      - refund_order refunds one order. The customer sees a card and approves it first:
+        call it when they ask for a refund, never say it is done before the result says so.
+      - When an order is ambiguous, ask which one with ask_user, listing the orders as choices.
+      Answer in one or two short sentences, in the customer's language.
+
+tools:
+  modules:
+    mcp:
+      config:
+        servers:
+          shop:
+            transport: streamable_http
+            url: "http://127.0.0.1:3000/mcp"
+            timeout: 30
+            # The page the customer is on reaches the shop's tools in _meta.
+            forward_context: true
+            # The shop writes the card the customer approves.
+            approval_card: true
+            auth:
+              type: host_token
+  capabilities:
+    grant:
+      # Every tool of the shop's server; refund_order still waits for approval below.
+      - module: mcp
+      - module: context_builder
+        tools: [ask_user]
+    approve:
+      - module: mcp
+        tools: [refund_order]

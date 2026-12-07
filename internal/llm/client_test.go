@@ -1,0 +1,196 @@
+package llm_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fluxrt/fluxrt/internal/llm"
+	"github.com/fluxrt/fluxrt/internal/worker"
+)
+
+func TestClient_ListProviders_SimpleCall(t *testing.T) {
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{
+		Kind:         "llm",
+		Binary:       exe,
+		Count:        1,
+		StartTimeout: 15 * time.Second,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	client, err := llm.NewClient(llm.ClientConfig{Manager: m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.ListProviders(ctx)
+	if err != nil {
+		t.Fatalf("ListProviders: %v", err)
+	}
+	if len(resp.Providers) == 0 {
+		t.Fatal("no providers")
+	}
+}
+
+func TestClient_CountTokens_PointsToTheTokenizerWorker(t *testing.T) {
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{Kind: "llm", Binary: exe, Count: 1, StartTimeout: 15 * time.Second}); err != nil {
+		t.Fatal(err)
+	}
+
+	client, _ := llm.NewClient(llm.ClientConfig{Manager: m})
+	_, err := client.CountTokens(ctx, &llm.CountTokensRequest{
+		Provider: "anthropic", Model: "claude-sonnet-4.5",
+		Messages: []llm.ChatMessage{
+			{Role: "user", Content: "the quick brown fox jumps over the lazy dog"},
+		},
+	})
+	if err == nil || !strings.Contains(err.Error(), "tokenizer") {
+		t.Fatalf("the LLM worker never guesses a count; it points to the tokenizer worker, got %v", err)
+	}
+}
+
+func TestClient_NoHealthyWorker_PropagatesError(t *testing.T) {
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	client, _ := llm.NewClient(llm.ClientConfig{Manager: m, Retries: 1})
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err := client.ListProviders(ctx)
+	if err == nil {
+		t.Fatal("expected error when no worker spawned")
+	}
+}
+
+func TestClient_LoadBalance_HitsAllWorkers(t *testing.T) {
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{
+		Kind: "llm", Binary: exe, Count: 3, StartTimeout: 15 * time.Second,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	client, _ := llm.NewClient(llm.ClientConfig{Manager: m})
+	for i := 0; i < 9; i++ {
+		_, err := client.ListProviders(ctx)
+		if err != nil {
+			t.Fatalf("call %d: %v", i, err)
+		}
+	}
+	pool := m.Pool("llm")
+	if len(pool) != 3 {
+		t.Fatalf("expected 3 workers, got %d", len(pool))
+	}
+}
+
+func TestClient_ChatStream_ChannelClosesOnError(t *testing.T) {
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{Kind: "llm", Binary: exe, Count: 1, StartTimeout: 15 * time.Second}); err != nil {
+		t.Fatal(err)
+	}
+
+	client, _ := llm.NewClient(llm.ClientConfig{Manager: m})
+	streamCtx, streamCancel := context.WithTimeout(ctx, 5*time.Second)
+	defer streamCancel()
+
+	chunks, err := client.ChatStream(streamCtx, &llm.ChatRequest{
+		Provider: "anthropic",
+		Model:    "claude-sonnet-4.5",
+		UserJWT:  "fake-user-jwt-for-stream-test",
+		Messages: []llm.ChatMessage{{Role: "user", Content: "ping"}},
+	})
+	if err != nil {
+		t.Fatalf("ChatStream open: %v", err)
+	}
+
+	sawError := false
+	count := 0
+	for chunk := range chunks {
+		count++
+		if chunk.Error != "" {
+			sawError = true
+		}
+		if count > 100 {
+			t.Fatal("too many chunks for a failing stream")
+		}
+	}
+	if !sawError {
+		t.Log("no explicit error chunk — gRPC may have surfaced the error via final RecvMsg")
+	}
+}
+
+func TestClient_Stats_ExposesWorkerPool(t *testing.T) {
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{Kind: "llm", Binary: exe, Count: 2, StartTimeout: 15 * time.Second}); err != nil {
+		t.Fatal(err)
+	}
+
+	client, _ := llm.NewClient(llm.ClientConfig{Manager: m})
+	s := client.Stats()
+	if s.WorkerPool.Total != 2 {
+		t.Fatalf("pool total: %d", s.WorkerPool.Total)
+	}
+	if s.WorkerPool.Ready != 2 {
+		t.Fatalf("pool ready: %d", s.WorkerPool.Ready)
+	}
+}

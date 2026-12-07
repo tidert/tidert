@@ -1,0 +1,26 @@
+FluxRT
+Copyright 2026 Paul Mbathé
+
+The runtime and the gateway are licensed under the Functional Source License,
+Version 1.1, ALv2 Future License (FSL-1.1-ALv2; see LICENSE and gateway/LICENSE).
+The module SDK (pkg/), the clients (clients/), the dashboard (dashboard/) and the
+examples (examples/) are licensed under the Apache License, Version 2.0 (see the
+LICENSE file in each). LICENSING.md says which licence covers which directory.
+
+This distribution bundles the following separately-licensed component. It is an
+independent work, merely aggregated with FluxRT, and is NOT covered by the
+licences above:
+
+  * busybox  (internal/modules/bash/goshell/busybox.exe)
+    GNU General Public License, version 2 (GPL-2.0).
+    Source: https://busybox.net/
+
+It also bundles components under permissive licenses, kept with their own
+license files, among them:
+
+  * frontend-design skill  (internal/appmgr/builtins/fluxrt-research/skills/frontend-design)
+    Apache License 2.0, Copyright Anthropic, PBC.
+
+  * Tokenizer vocabularies of DeepSeek, GLM, Qwen, MiMo and Kimi models
+    (internal/runtime/tokencount/assets/), as published by each model's
+    publisher; each keeps its publisher's licence.

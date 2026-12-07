@@ -1,0 +1,3 @@
+# FluxRT Gateway Dashboard - admin-only surface, never indexed.
+User-agent: *
+Disallow: /

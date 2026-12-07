@@ -1,0 +1,223 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/fluxrt/fluxrt/internal/domain/tool"
+)
+
+var (
+	highRiskRe = regexp.MustCompile(`(?:^|_)(?:delete|drop|destroy|remove|kill|purge|truncate|wipe)(?:_|$)`)
+	lowRiskRe  = regexp.MustCompile(`(?:^|_)(?:get|list|search|read|describe|count|fetch|check|browse|view|show|info|status|ping|health)(?:_|$)`)
+)
+
+var pathParamNames = map[string]bool{
+	"path": true, "file_path": true, "filepath": true, "filename": true,
+	"dir": true, "directory": true, "folder": true, "cwd": true, "workdir": true,
+	"workspace": true, "source": true, "src": true, "target": true, "dst": true,
+	"destination": true, "output": true, "input_path": true, "output_path": true,
+}
+
+func (m *Module) LiveTools(ctx context.Context) []tool.Spec {
+	keys := m.ensureConnected(ctx, "")
+	m.mu.RLock()
+	pool := m.pool
+	m.mu.RUnlock()
+	if pool == nil {
+		return nil
+	}
+	live := make(map[string]liveServer, len(keys))
+	for _, srv := range pool.live() {
+		live[srv.id] = srv
+	}
+	var out []tool.Spec
+	for _, id := range slices.Sorted(maps.Keys(keys)) {
+		srv, up := live[keys[id]]
+		if !up {
+			continue
+		}
+		for _, t := range srv.tools {
+			if t != nil {
+				out = append(out, virtualToolSpec(id, t))
+			}
+		}
+		if srv.hasPrompts {
+			out = append(out, promptTools(id)...)
+		}
+		if srv.hasResources {
+			out = append(out, resourceTools(id)...)
+		}
+	}
+	return out
+}
+
+func virtualToolSpec(server string, t *mcpsdk.Tool) tool.Spec {
+	risk, irreversible := toolRisk(t)
+	desc := strings.TrimSpace(t.Description)
+	if desc == "" {
+		desc = "Tool " + t.Name + " on MCP server " + server + "."
+	}
+	return tool.Spec{
+		Name:         "mcp_" + server + "__" + t.Name,
+		Description:  desc,
+		Params:       schemaToParams(t.InputSchema),
+		RiskLevel:    risk,
+		Irreversible: irreversible,
+		Tags:         append([]string{"mcp", server}, groupsOf(t)...),
+	}
+}
+
+const GroupsKey = "runtime/groups"
+
+func groupsOf(t *mcpsdk.Tool) []string {
+	var groups []string
+	for _, g := range list(t.Meta[GroupsKey]) {
+		if s := strings.TrimSpace(text(g)); s != "" && len(groups) < 16 {
+			groups = append(groups, s)
+		}
+	}
+	return groups
+}
+
+func promptTools(server string) []tool.Spec {
+	pre := "mcp_" + server + "__"
+	tags := []string{"mcp", server, "prompt"}
+	return []tool.Spec{
+		{Name: pre + "list_prompts", Description: "List the prompt templates offered by MCP server " + server + ".", RiskLevel: tool.RiskLow, Tags: tags},
+		{Name: pre + "get_prompt", Description: "Fetch a prompt template from MCP server " + server + ".",
+			Params: []tool.ParamSpec{
+				{Name: "prompt_name", Type: "string", Description: "Name of the prompt.", Required: true},
+				{Name: "arguments", Type: "object", Description: "Template arguments."},
+			},
+			RiskLevel: tool.RiskLow, Tags: tags},
+	}
+}
+
+func resourceTools(server string) []tool.Spec {
+	pre := "mcp_" + server + "__"
+	tags := []string{"mcp", server, "resource"}
+	return []tool.Spec{
+		{Name: pre + "list_resources", Description: "List the resources offered by MCP server " + server + ".", RiskLevel: tool.RiskLow, Tags: tags},
+		{Name: pre + "read_resource", Description: "Read a resource from MCP server " + server + ".",
+			Params: []tool.ParamSpec{
+				{Name: "uri", Type: "string", Description: "Resource URI (server-namespaced, not a workspace path).", Required: true, Path: false},
+			},
+			RiskLevel: tool.RiskLow, Tags: tags},
+	}
+}
+
+// toolRisk reads the risk of a server's tool from its annotations, then from
+// its name. An explicit destructive hint makes it high and irreversible; a
+// read-only hint makes it low. A tool whose name destroys (delete_, drop_…)
+// stays high whatever its hints say. Without hints, the name decides.
+func toolRisk(t *mcpsdk.Tool) (tool.RiskLevel, bool) {
+	risk, irreversible := inferRisk(t.Name)
+	ann := t.Annotations
+	switch {
+	case ann == nil || risk == tool.RiskHigh:
+		return risk, irreversible
+	case ann.DestructiveHint != nil && *ann.DestructiveHint:
+		return tool.RiskHigh, true
+	case ann.ReadOnlyHint:
+		return tool.RiskLow, false
+	}
+	return risk, irreversible
+}
+
+func inferRisk(name string) (tool.RiskLevel, bool) {
+	n := strings.ToLower(name)
+	if highRiskRe.MatchString(n) {
+		return tool.RiskHigh, true
+	}
+	if lowRiskRe.MatchString(n) {
+		return tool.RiskLow, false
+	}
+	return tool.RiskMedium, false
+}
+
+func schemaToParams(input any) []tool.ParamSpec {
+	if input == nil {
+		return nil
+	}
+	b, err := json.Marshal(input)
+	if err != nil {
+		return nil
+	}
+	var s struct {
+		Properties map[string]map[string]any `json:"properties"`
+		Required   []string                  `json:"required"`
+	}
+	if json.Unmarshal(b, &s) != nil || len(s.Properties) == 0 {
+		return nil
+	}
+	required := make(map[string]bool, len(s.Required))
+	for _, r := range s.Required {
+		required[r] = true
+	}
+	out := make([]tool.ParamSpec, 0, len(s.Properties))
+	for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
+		p := s.Properties[name]
+		out = append(out, tool.ParamSpec{
+			Name:        name,
+			Type:        schemaType(p["type"]),
+			Description: text(p["description"]),
+			Required:    required[name],
+			Enum:        list(p["enum"]),
+			Schema:      selfContained(p),
+			Path:        pathParamNames[strings.ToLower(name)],
+		})
+	}
+	return out
+}
+
+func text(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+func list(v any) []any {
+	l, _ := v.([]any)
+	return l
+}
+
+func selfContained(schema map[string]any) map[string]any {
+	if schema == nil || pointsOutside(schema) {
+		return nil
+	}
+	return schema
+}
+
+func pointsOutside(v any) bool {
+	switch val := v.(type) {
+	case map[string]any:
+		for k, item := range val {
+			if k == "$ref" || k == "$dynamicRef" || pointsOutside(item) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(val, pointsOutside)
+	}
+	return false
+}
+
+func schemaType(t any) string {
+	switch v := t.(type) {
+	case string:
+		return v
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok && s != "null" {
+				return s
+			}
+		}
+	}
+	return "string"
+}

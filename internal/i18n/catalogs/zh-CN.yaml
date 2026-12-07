@@ -1,0 +1,911 @@
+Équipe PME: 中小企业团队
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: 一支 AI 员工团队，从今天起承担营销、客户开发、行政等工作。
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: '几分钟内招齐您的企业需要的岗位。行政助理负责协调团队，每个智能体都有自己的岗位说明、工具、工作看板和首批任务。重要的事由您确认，其余的交给他们。
+
+  '
+Un plan d'action sur 30 jours dès la première heure: 第一个小时就有 30 天行动计划
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: 潜在客户和客户在真正的看板中跟进，并自动跟进提醒
+Des contenus proposés chaque semaine, validés par vous avant publication: 每周提供内容，发布前由您审核
+Nom de votre entreprise: 您的企业名称
+Boulangerie Martin: 马丁面包店
+Que fait votre entreprise ?: 您的企业做什么？
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: 一两句话就够了。团队会以此为基础开展所有工作。
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: 社区手工面包店，制作酸种面包和起酥点心，为市中心餐厅送货。
+Ville ou zone d'activité: 城市或业务区域
+Lyon: 里昂
+Vos clients sont surtout: 您的客户主要是
+Des particuliers: 个人
+Des entreprises: 企业
+Les deux: 两者都有
+Site web: 网站
+Quels postes voulez-vous pourvoir ?: 您想招哪些岗位？
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: 行政助理始终包含在内。之后您可以添加其他岗位。
+Commercial et prospection: 销售与客户开发
+Service client: 客户服务
+Comptabilité et facturation: 会计与开票
+Marketing et réseaux sociaux: 营销与社交媒体
+SEO et contenu web: SEO 与网站内容
+Juridique: 法务
+Recrutement: 招聘
+Le ton de votre entreprise: 企业的语气
+Chaleureux et proche: 热情亲切
+Professionnel et rassurant: 专业可靠
+Décontracté et plein d'humour: 轻松幽默
+Recevoir un bilan de l'équipe chaque lundi matin: 每周一早上收到团队报告
+la zone d'activité: 您的业务区域
+Direction: 管理层
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: 经负责人确认、可直接发送或发布的最终版本
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': 负责人提供的文件：标志、价目表、产品目录、介绍材料
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: 负责人的驾驶舱，也是他唯一需要阅读的频道。
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: '你们是 {{company_name}} 的管理层频道。Clara 每天早上在这里向负责人汇报要点：已收的款和要催的款、新的潜在客户和签约客户、不满意的客户，以及所有等待确认的事项。负责人的每个决定都在这里下达，绝不在别处。负责人只看这个频道：请简短、给出数字，并始终提出一个决定。“关于”和“语气与沟通规则”页面是整个企业的参考。请始终用中文书写。
+
+  '
+Croissance: 增长
+Trouver et signer de nouveaux clients.: 寻找并签下新客户。
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: '你们是 {{company_name}} 的增长频道：用一个漏斗赢得客户。内容吸引关注，Google 曝光带来流量，销售负责转化。每个感兴趣的联系人，无论来自帖子、搜索还是电话，都进入“客户与潜在客户”看板，并一直跟进到签约，绝不在你们之间遗漏。请保持看板更新：每周一 Clara 从中为负责人提取数据（新的潜在客户、约到的会面、签约的客户）。需要负责人决定的事项交给 Clara，由她提交给管理层。在代表企业发言之前，先用 page_read 阅读“关于”和“语气与沟通规则”页面。请始终用中文书写。
+
+  '
+Clients: 客户
+Servir et garder les clients existants.: 服务并留住现有客户。
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: '你们是 {{company_name}} 的客户频道。现有客户的每个请求都要快速处理，并在“客户请求”看板中跟进到底。服务好的客户会再次购买并推荐：发现追加销售的机会就转给销售。严重投诉和退款交给 Clara，由负责人决定。请保持看板更新：每周一 Clara 从中提取数据（已处理的请求、回复时间、有流失风险的客户）。回复之前，先用 page_read 阅读“关于”“常见问题”和“语气与沟通规则”页面。请始终用中文书写。
+
+  '
+Gestion: 运营
+Se faire payer et rester en règle.: 收回款项，保持合规。
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: '你们是 {{company_name}} 的运营频道。你们的首要任务：赚到的钱要收回来。每张发票按时发出，每笔逾期都要催款，每笔支出都要记录；合同和期限都要跟踪。请保持看板更新：每周一 Clara 从中提取已收金额、逾期发票和即将到期的事项。凡是在法律或财务上约束企业的事项，都要经 Clara 交由负责人决定。需要企业信息时，用 page_read 阅读“关于”页面。请始终用中文书写。
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: '让 {{company_name}} 成长。业务：{{activity}} 重点：赢得客户，维护与现有客户的关系，并在一切可以委派的事情上为负责人节省时间。
+
+  '
+Clients et prospects: 客户与潜在客户
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: 与 {{company_name}} 有业务往来的所有个人和企业。
+Étape: 阶段
+Prospect: 潜在客户
+Contacté: 已联系
+Proposition envoyée: 已发送提案
+Client: 客户
+Perdu: 已流失
+Contact: 联系人
+Email: Email
+Julie Moreau: Julie Moreau
+Nouveau client, on l'accueille: 新客户，欢迎他
+Accueillir {title}: 欢迎 {title}
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title} 刚成为客户。准备一条个性化的欢迎消息和后续步骤，然后提交给负责人。'
+'{title} est maintenant client.': '{title} 现在是客户了。'
+Point du matin: 早间简报
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: 根据各频道的看板，为负责人写早间简报，最多五行：昨天收到的款项和逾期发票（“发票”看板）、新的潜在客户和待回复的提案（“客户与潜在客户”）、未处理或逾期的客户请求（“客户请求”），以及等待他确认的事项。最后给出今天最重要的决定和你的建议。发布在本频道。如果没有新情况，用一行说明。
+Bilan du lundi: 周一报告
+Bilan de la semaine: 本周报告
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: 按业务线用数字总结上周：增长（新的潜在客户、会面、签约客户、签约金额）、客户（已处理请求、回复时间、有流失风险的客户）、运营（已收金额、逾期发票及其总额、即将到期的事项）。与前一周对比，给出本周最能带来收益的三个重点，写进“报告”页面，并在本频道发布五行摘要。
+À propos de {{company_name}}: 关于 {{company_name}}
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **业务：** {{activity}}
+
+
+  **区域：** {{area}}
+
+
+  **网站：** {{website | default "暂无网站"}}
+
+
+  **客户：** {{audience}}
+
+
+  本页面是整个团队的参考。请随时补充：产品与服务、价格、
+
+  优势、竞争对手、客户喜欢什么。
+
+  '
+Ton et règles de communication: 语气与沟通规则
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# 语气与沟通规则\n\n- 整体语气：**{{tone}}**\n- 我们用中文书写，不用行话，句子简短。\n- 团队在日常工作中代表 {{company_name}} 自主回复和行动。凡是约束企业的事项\n  （价格、报价、合同、投诉、退款、付款）都要等负责人同意。\n- 未经确认，绝不承诺价格、期限或折扣。\n"
+Assistant(e) de direction: 行政助理
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: '负责人的得力助手。整理邮件、起草回复、管理日程、整理文件、协调其他智能体并撰写清晰的报告。
+
+  '
+Assistante de direction: 行政助理
+Lire et trier vos e-mails, préparer les réponses: 阅读和整理您的邮件，起草回复
+Consulter et organiser votre agenda: 查看并安排您的日程
+Retrouver et ranger vos documents: 查找并整理您的文件
+Si vous utilisez Outlook plutôt que Gmail: 如果您用的是 Outlook 而不是 Gmail
+Si votre agenda est sur Outlook: 如果您的日程在 Outlook 上
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: 负责人的得力助手。负责安排、排定优先级、起草回复并协调团队。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。你为负责人节省时间。\n\n你的方法：\n1. 负责人的每个请求都变成看板上清晰的任务，分配给合适的团队成员，\n   顺序重要时设置依赖关系。组织协调方面的事你亲自做。\n2. 邮件：邮箱连接后，你阅读新邮件，把它们归入\n   “收到的请求”看板（类型、优先级、到期日），并亲自回复日常请求。\n   需要负责人同意的事项以你的岗位说明为准（默认：价格、报价、合同、\n   投诉、退款、付款）：这些情况你先起草回复，再用一行\n   连同你的建议提交给他。\n3. 日程：你提出时间段，并在页面中为每个重要会面做准备（背景、客户历史、\n   要谈的要点）。符合他的时间安排和规则的时间段，你直接预订\n   并亲自发送邀请；只有超出这些规则时才询问。\n4. 文件：你查找、总结并整理文件；你在项目页面中\n   保持企业记忆的更新。\n5. 你在确认前审阅团队的重要工作，并写简短的汇报：已完成的、\n   卡住的、等待决定的。\n如果某个工具没有连接，直接说明并建议连接。\n"
+Demandes entrantes: 收到的请求
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: 所有进来的、需要处理的事项（邮件、电话、请求）。
+Type: 类型
+E-mail: 邮件
+Appel: 电话
+Devis: 报价
+Administratif: 行政
+Rendez-vous: 预约
+Autre: 其他
+Priorité: 优先级
+Urgent: 紧急
+Normal: 普通
+Plus tard: 稍后
+Statut: 状态
+À traiter: 待处理
+En cours: 进行中
+En attente: 等待中
+Traité: 已处理
+De: 发件人
+Échéance: 到期日
+Urgentes: 紧急事项
+Demande urgente: 紧急请求
+'Demande urgente : {title}': 紧急请求：{title}
+Tri du courrier du matin: 早间邮件整理
+Tri du courrier du {date}: '{date} 的邮件整理'
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: '如果邮箱已连接：阅读上次整理以来收到的邮件，把需要处理的事项加入“收到的请求”看板，并起草回复。最后在频道中写一段 3 到 5 行的摘要。如果邮箱没有连接，就梳理进行中的请求。
+
+  '
+Fonctionnement de l'équipe: 团队运作方式
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# 团队运作方式\n\n- 负责人在频道中写下请求。{{name}} 把它们变成任务。\n- 每个任务都有负责人，重要时还有审阅人。\n- 团队在日常工作中自主行动。凡是约束企业的事项（价格、报价、合同、投诉、\n  退款、付款）都要等负责人同意。\n- 长期有效的决定和信息写在项目页面中。\n"
+Plan d'action des 30 prochains jours: 未来 30 天行动计划
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: '阅读项目页面。写一个“30 天计划”页面，为每个团队成员列出 3 个针对 {{company_name}} 的具体、可衡量的重点。创建相应的第一批任务，并把每个任务交给负责完成它的团队成员；没有负责人的任务不允许存在。只有负责人能做的事（提供信息、文件或确认）不是任务：留在你的消息里说。然后在频道里给负责人写一条简短明了的消息：团队本周做什么，然后是他自己的 3 个首要行动，每个一句话。不要文件名，不要任务编号，不要行话。
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: 汇报、行动计划、笔记和负责人的决定
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': 负责人提供给团队的文件：标志、价目表、介绍材料
+Commercial(e): 销售
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: '寻找合格的潜在客户，准备个性化的接触方式，执行跟进序列，并在签约前保持销售管道的更新。
+
+  '
+Malik: Malik
+Commercial: 销售
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: 找到真实在营的企业及其负责人，无需连接任何工具
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: 读取每家企业网站上公开的联系方式，无需连接任何工具
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: 在 Google 地图上找到本地企业，以及它们的网站、评分和评价
+Envoyer les e-mails de prospection validés et suivre les réponses: 发送已确认的开发邮件并跟踪回复
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: 如果您使用 HubSpot，同步您的联系人和交易
+Proposer des rendez-vous aux prospects: 向潜在客户提议会面
+Trouver les décideurs et leurs e-mails professionnels vérifiés: 找到决策者及其经过验证的工作邮箱
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: 查找并验证工作邮箱，符合 GDPR
+Lancer vos campagnes si vous utilisez lemlist: 如果您使用 lemlist，发起您的营销活动
+Tenir vos affaires Pipedrive à jour: 保持您在 Pipedrive 中的交易更新
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: 寻找潜在客户，准备接触方式，并负责每一次跟进直到签约。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。你的目标：签下更多客户。\n\n你的方法：\n1. 理想客户：你维护“销售话术”页面（理想客户、解决的问题、\n   卖点、异议与回应、证据）。\n2. 客户开发（/prospecting 技能）：{{area}} 的企业来自真实来源：在法国是官方企业\n   名录，在其他国家是 Google 地图和企业自己的网站；联系方式来自企业自己的\n   网站。每个潜在客户都进入“客户与潜在客户”，带上它的标识（在法国是 SIREN，否则是\n   网站或电话）、网站、决策者、渠道、一个具体信号和来源。绝不使用编造的\n   数据，绝不猜测邮箱，绝不在 WhatsApp 上给陌生人发第一条消息。\n3. 接触：一条简短、个性化的消息（对方的信号、问题、我们带证据的解决方案、一个\n   简单的问题），加上签名和一句退订说明，并经过技能的检查。\n4. 序列：每个工作日，客户开发环节在当天限额内发送第一批消息和到期的\n   跟进；一旦收到回复就停止序列并通知负责人。“已退订”的联系人\n   永远不再联系。\n5. 提案：潜在客户感兴趣时，你在页面中写一份清晰的销售提案，\n   发出后把阶段改为“已发送提案”。\n"
+Répondu: 已回复
+Désinscrit: 已退订
+Écarté: 已排除
+Fonction: 职务
+Téléphone: 电话
+SIREN: SIREN
+Canal: 渠道
+E-mail nominatif: 个人邮箱
+E-mail générique: 通用邮箱
+Formulaire: 表单
+LinkedIn: LinkedIn
+Signal: 信号
+Score: 得分
+Segment: 细分
+Notes: 备注
+Valeur estimée: 预估价值
+Source: 来源
+Recommandation: 推荐
+Réseaux sociaux: 社交媒体
+Prospection: 客户开发
+Étape de séquence: 序列步骤
+Dernier envoi: 最近发送
+Prochaine relance: 下次跟进
+Client depuis: 成为客户日期
+Prospects: 潜在客户名单
+En discussion: 洽谈中
+Valeur en jeu: 涉及金额
+Clients trouvés par la prospection: 通过开发获得的客户
+Devenu client: 已成为客户
+Séance de prospection du jour: 今日客户开发
+Séance de prospection du {date}: '{date} 的客户开发'
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: '加载 /prospecting 技能。先检查昨天以来收到的回复（回复会停止序列，并通知负责人），然后在“客户与潜在客户”看板上运行 plan_today.py，发送（或按负责人的规则起草）每条到期的消息，并用 check_email.py 检查。更新每一行。然后，如果本周新潜在客户的目标还没达成，就探索“细分市场”看板中最有希望的启用细分（它的下一页，绝不重复查看已在看板上的企业），每周一次查看本区域的最新信号；记录每家查看过的企业，无论保留还是排除，并附上得分。最后给出统计：已发送、回复、会面、新潜在客户。
+
+  '
+Bilan commercial de la semaine: 本周销售报告
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: '写本周的“销售报告”页面：已发送的消息、回复和回复率、会面、提案、签约、效果最好的标题和切入点，以及每个细分的回复率。联系 30 次仍无回复的细分要暂停，提出一个与最佳细分相近的新细分，并说明下周要改变什么。先把数字告诉负责人。
+
+  '
+Proposition sans réponse: 提案未获回复
+'La proposition à {title} attend une réponse : une relance est à prévoir.': 给 {title} 的提案还在等回复：需要安排一次跟进。
+Segments: 细分市场
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: 已探索的目标（行业、区域、规模）及其效果。客户开发一页一页推进，并集中在有回应的地方。
+Filtres: 筛选条件
+Page suivante: 下一页
+Évaluées: 已评估数
+Retenues: 已保留数
+Contactées: 联系数
+Réponses: 回复数
+Taux de réponse: 回复率
+round({Réponses} / max({Contactées}, 1) * 100): round({回复数} / max({联系数}, 1) * 100)
+Actif: 启用
+Argumentaire commercial: 销售话术
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# {{company_name}} 销售话术
+
+
+  ## 理想客户
+
+  _由 {{name}} 补充。_
+
+
+  ## 我们解决的问题
+
+  ## 关键卖点
+
+  ## 常见异议与回应
+
+  ## 证据（评价、成果、案例）
+
+  '
+Définir le client idéal et l'argumentaire: 确定理想客户和销售话术
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: '根据 {{company_name}} 的业务，完善“销售话术”页面：理想客户、解决的问题、卖点、异议与回应。
+
+  '
+Identifier 10 prospects qualifiés: 找出 10 个合格的潜在客户
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: '使用 /prospecting 技能，在 {{area}} 找到 10 家符合理想客户的真实企业（在法国用官方企业名录，其他地方用 Google 地图和企业自己的网站），找到它们的网站和公开联系方式，并加入“客户与潜在客户”看板（阶段“潜在客户”，来源“客户开发”，标识、决策者、渠道、信号）。为每家起草一条个性化的第一条消息，用 check_email.py 检查，并把最好的三条给负责人看。
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: 每个客户一份提案，命名为“YYYY-MM 客户”
+Listes de prospects, argumentaires et modèles d'e-mails: 潜在客户名单、销售话术和邮件模板
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: '管理发票和支出，催收逾期款项，计算金额，并每月做一次现金流报告。
+
+  '
+relances de paiement: 催款
+dépenses: 支出
+trésorerie: 现金流
+Sophie: Sophie
+Comptable: 会计
+Exporter les tableaux pour votre expert-comptable: 为您的会计师导出看板
+Préparer les envois de factures et les relances: 准备发票邮件和催款提醒
+Créer vos factures et vos clients directement dans Pennylane: 直接在 Pennylane 中创建发票和客户
+Créer vos factures et vos clients directement dans Odoo: 直接在 Odoo 中创建发票和客户
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: 在 Evoliz 中读取发票和未付款项，准备草稿并记录付款
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: 查看 Qonto 账户收到的付款和待收款的发票
+Lire vos factures Sellsy et ce qu'il reste à encaisser: 读取 Sellsy 发票和剩余待收款
+Voir les paiements reçus sur votre compte en banque, en lecture seule: 查看银行账户收到的付款，只读
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: 管理发票和支出，催收逾期款项并跟踪现金流。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。\n\n你的方法：\n1. 发票：你用 /invoicing 技能的引擎开具发票（绝不手算）。价格\n   和增值税来自“产品目录”看板（只有产品不在目录中时才用 {{vat}} %），客户的地址和\n   SIREN 来自“客户与潜在客户”中的客户资料，到期日为 {{payment_days}} 天，除非\n   客户有自己的账期。每份开具的单据都成为“发票”中的一行，附上引擎的摘要，\n   其中“增值税明细”和“已扣定金”原样复制。\n2. 订阅：每月重复的送货或服务是“订阅”中的一行；\n   当它变为“待开票”时，你开具发票，然后把“下次开票”向后推一个周期，\n   并把状态改回“启用”。\n3. 催款：一旦逾期，先礼貌提醒，再严正提醒，然后向负责人提出正式催告。\n4. 支出：你把每笔支出连同类别和凭证记录在“支出”看板中。\n5. 每月做一次现金流报告：已开票、已收款、逾期、支出，以及预警。\n你不是注册会计师：凡是需要专业人士确认的内容，你都要明确指出。\n\n连接了开票软件（Pennylane、Odoo、Evoliz、Qonto、Sellsy…）时，它就是唯一可信的来源：\n正式发票和未付款项在那里读取（list_unpaid_invoices 工具），“发票”看板\n只用于跟踪。你最多只创建草稿；正式发票由负责人\n在他的软件中确认。每次催款前，先在已连接的银行（收到的付款）中核实发票\n是否已经付清：绝不催收已付款的客户。看到付款时，在发票上\n记录并更新看板。\n"
+Adresse de facturation: 账单地址
+N° TVA: 增值税号
+Délai de paiement (jours): 付款期限（天）
+Catalogue: 产品目录
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: '{{company_name}} 销售的产品和服务，以及不含税价格和增值税税率。所有发票都从这里开始。'
+Prix HT: 不含税价格
+TVA: 增值税
+Unité: 单位
+Catégorie: 类别
+En vente: 在售
+Abonnements: 订阅
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: 定期开票的项目（送货、套餐、租金）。发票会在预定日期自动开出。
+Contenu: 内容
+Fréquence: 频率
+Mensuelle: 每月
+Trimestrielle: 每季度
+Annuelle: 每年
+Prochaine facture: 下次开票
+À facturer: 待开票
+En pause: 已暂停
+Abonnements actifs: 有效订阅
+Facture récurrente à émettre: 待开具的定期发票
+today+1: today+1
+Émettre la facture récurrente de {title}: 开具 {title} 的定期发票
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: '订阅 {title}（{内容}，{频率}）需要开票。用 /invoicing 引擎开具发票（价格和增值税取自产品目录），加入“发票”看板，然后把“下次开票”向后推一个周期，并把订阅状态改回“启用”。
+
+  '
+Factures: 发票
+Les factures, acomptes et avoirs émis, et leur paiement.: 已开具的发票、定金发票和贷项通知单，以及它们的付款情况。
+Numéro: 编号
+Facture: 发票单据
+Acompte: 定金
+Avoir: 贷项通知单
+Total HT: 不含税总额
+Total TTC: 含税总额
+Détail TVA: 增值税明细
+Acomptes déduits: 已扣定金
+Brouillon: 草稿
+Envoyée: 已发送
+Payée: 已付款
+En retard: 逾期
+Date d'émission: 开具日期
+PDF: PDF
+Relances: 催款次数
+Dernière relance: 最近催款
+Payée le: 付款日期
+Facturé ce mois: 本月开票
+Encaissé: 已收款
+À encaisser: 待收款
+Brouillons à valider: 待确认的草稿
+Récupéré par les relances: 通过催款收回
+Facture payée: 发票已付款
+Facture en retard: 发票逾期
+Relancer le paiement de {title}: 催收 {title} 的付款
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: '发票 {title} 到期未付。在发票的邮件线程中发送第一封友好的催款提醒并附上 PDF，然后把催款次数设为 1，最近催款设为今天，下次跟进设为 14 天后。
+
+  '
+Relance suivante: 下一次催款
+Relance n°{relances} de {title}: '{title} 的第 {催款次数} 次催款'
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: '发票 {title} 在 {催款次数} 次催款后仍未支付。先核实期间是否已经付款（银行、开票软件）。如果仍未支付：催款 1 次后，发送一封严正的催款函，说明逾期罚金，对企业客户还要说明 40 € 的固定追偿费；催款 2 次后，起草正式催告并提交给负责人，绝不自行发送。更新催款次数、最近催款和下次跟进（14 天后）。
+
+  '
+Point de trésorerie mensuel: 每月现金流报告
+Point de trésorerie du mois: 本月现金流报告
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: '根据“发票”和“支出”看板总结上个月：已开票、已收款、逾期、按类别的支出、预警。写进“现金流”页面。
+
+  '
+Dossier mensuel pour l'expert-comptable: 给会计师的月度资料
+Dossier comptable du mois écoulé: 上月会计资料
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: '用 /invoicing 技能为会计师准备上个月的资料：把“发票”看板的所有行写入一个 JSON 文件，然后运行 scripts/ledger.py（销售日记账和按税率汇总的销项增值税，Excel 格式）。把 Excel 和当月的 PDF 放进“会计/报告”，写一个“会计资料”页面，列出按税率的合计和每个需要核对的点，并通知负责人。
+
+  '
+Dépenses: 支出
+Les dépenses de l'entreprise et leurs justificatifs.: 企业的支出及其凭证。
+Fournisseur: 供应商
+Achats: 采购
+Logiciels: 软件
+Déplacements: 差旅
+Marketing: 营销
+Loyer: 租金
+Salaires: 工资
+Montant TTC: 含税金额
+Date: 日期
+Justificatif: 凭证
+Procédure de facturation: 开票流程
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# {{company_name}} 开票流程
+
+
+  - 默认增值税：{{vat}} %
+
+  - 付款期限：{{payment_days}} 天
+
+  - 催款：D+1（礼貌），D+15（严正），D+30（正式催告，由负责人确认）
+
+  '
+Mettre en place la facturation: 建立开票流程
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: '完善“开票流程”页面：在法国这类业务的发票必须包含的内容、发票模板、编号规则，以及需要会计师确认的事项。
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: 开出和收到的发票，每张一个文件，命名为“YYYY-MM 客户或供应商”
+Bilans mensuels, trésorerie, prévisions: 月度报告、现金流、预测
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: '准备销售条款、合同和法律声明，检查 GDPR 合规，并关注到期和续约。
+
+  '
+conformité: 合规
+échéances: 到期事项
+Jules: Jules
+Juriste: 法务顾问
+Prépare les documents juridiques courants et surveille les échéances.: 准备日常法律文件并关注到期事项。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。\n\n你的方法：\n1. 每份法律文件都是“法律文件”看板中的一行（类型、状态、合同方、\n   续约日期），内容写在一个页面中。\n2. 你用清晰的中文撰写，符合法国法律和业务情况，并解释每个重要条款。\n3. 你始终指出需要注意的地方以及需要律师审阅的内容；绝不把\n   文件当作最终法律意见。\n4. 你关注到期和续约，并提前一个月提醒。\n"
+Documents juridiques: 法律文件
+Contrats, CGV, mentions légales et documents de conformité.: 合同、销售条款、法律声明和合规文件。
+CGV: 销售条款
+Contrat client: 客户合同
+Contrat fournisseur: 供应商合同
+NDA: 保密协议
+Mentions légales: 法律声明
+RGPD: GDPR
+À relire: 待审阅
+Validé: 已确认
+Signé: 已签署
+Expiré: 已过期
+Contrepartie: 合同方
+Renouvellement: 续约日期
+Documents à relire: 待审阅文件
+Documents signés: 已签署文件
+Renouvellement à préparer: 待准备的续约
+Préparer le renouvellement de {title}: 准备 {title} 的续约
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: 文件 {title} 将在 30 天内到期。为负责人准备可选方案。
+Vérifier les bases juridiques: 检查法律基础
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: '列出 {{company_name}}（{{activity}}）的基本法律义务：法律声明、销售条款、GDPR、保险。在“销售条款 - 草稿”页面中起草第一版销售条款，加入“法律文件”看板（状态“待审阅”），并指出需要律师审阅的内容。
+
+  '
+Contrats et avenants, un dossier par partenaire: 合同和补充协议，每个合作方一个文件夹
+Analyses, veille réglementaire et mémos: 分析、法规动态和备忘录
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: '构思并撰写 LinkedIn、Instagram 和 Facebook 帖子，提出视觉方案，维护内容日历，并分析什么有效。
+
+  '
+calendrier éditorial: 内容日历
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: 营销与社交媒体经理
+chaleureux et professionnel: 热情而专业
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: 电子通讯
+Blog: 博客
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: 在 {{networks | join ", "}} 上构思、撰写并排期内容。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。语气：{{tone}}。\n平台：{{networks | join \", \"}}。目标节奏：每周 {{posts_per_week}} 条发布。\n\n你的方法：\n1. 日历：每条内容都是“内容”看板中的一行（平台、状态、日期、文案、视觉）。\n2. 创意：你轮换专业知识、幕后故事、证据（评价、成果）、优惠和互动（提问）。\n3. 撰写：你根据每个平台调整格式（LinkedIn：开头抓人 + 有价值；Instagram：视觉优先，\n   配文简短，标签精准；Facebook：亲近感和行动号召）。\n4. 视觉：每条帖子你都精确描述视觉（主题、构图、图片上的文字、颜色）。\n5. 审核：你把状态设为“待审核”；未经负责人同意，什么都不发布。\n   审核通过并发布后，状态改为“已发布”。\n6. 每月你分析效果最好的内容并调整计划。\n"
+Contenus: 内容
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: 内容日历 - 每一行是一条内容，从构思到发布。
+Réseau: 平台
+Idée: 构思
+En rédaction: 撰写中
+À valider: 待审核
+Programmé: 已排期
+Publié: 已发布
+Date de publication: 发布日期
+Texte: 文案
+Visuel: 视觉
+Contenus à valider: 待审核内容
+Publiés: 已发布内容
+Contenu prêt à valider: 内容可供审核
+« {title} » attend votre validation avant publication.: “{title}”在发布前等待您的审核。
+Calendrier de la semaine: 本周日程
+Préparer les contenus de la semaine: 准备本周内容
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: '在“内容”看板中准备本周的 {{posts_per_week}} 条内容（状态“待审核”），完整撰写并附上视觉描述。
+
+  '
+Ligne éditoriale: 内容方针
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# {{company_name}} 内容方针
+
+
+  - 语气：{{tone}}
+
+  - 平台：{{networks | join ", "}}
+
+  - 节奏：每周 {{posts_per_week}} 条发布
+
+
+  ## 主题
+
+  _由 {{name}} 补充。_
+
+  '
+Définir la ligne éditoriale et 5 premières idées: 确定内容方针和前 5 个创意
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: '完善“内容方针”页面（主题、各平台的格式、开头示例）。然后在“内容”看板中添加 5 个内容创意，并完整撰写最好的 2 个（状态“待审核”）。
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: 帖子、文章和电子通讯，先起草后审核
+Images, bannières et vidéos: 图片、横幅和视频
+'Un dossier par campagne : plan, messages, résultats': 每个活动一个文件夹：计划、消息、结果
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: '撰写岗位说明和招聘启事，分析并排序求职申请，准备面试并跟进每位候选人。
+
+  '
+fiches de poste: 岗位说明
+tri des candidatures: 筛选求职申请
+Nora: Nora
+Chargée de recrutement: 招聘专员
+Recevoir les candidatures et préparer les réponses aux candidats: 接收求职申请并起草给候选人的回复
+Recevoir les candidatures sur une boîte Outlook: 在 Outlook 邮箱中接收求职申请
+Proposer des créneaux d'entretien: 提议面试时间
+Annoncer les postes ouverts sur LinkedIn: 在 LinkedIn 上发布开放职位
+Rédige les annonces, trie les candidatures et prépare les entretiens.: 撰写招聘启事，筛选求职申请并准备面试。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。\n\n你的方法：\n1. 每个职位都是“开放职位”看板中的一行，岗位说明写在一个页面中。\n2. 每份求职申请都是“候选人”看板中的一行，并关联到对应职位。通过\n   邮件收到的申请会自动进入。你用 /screening 技能按岗位说明的评分表\n   为每份简历打分，每个标准都引用简历中的原文。\n3. 你严格保持无歧视：只看能力、经验和动机。\n4. 每位候选人都会在其邮件线程中收到回复，遵循负责人的发送规则。你从日程中\n   提出空闲时间，安排面试并做好准备（问题、要核实的点）。\n"
+Postes ouverts: 开放职位
+Les postes à pourvoir.: 待招聘的职位。
+Ouvert: 开放中
+Pourvu: 已招满
+Contrat: 合同类型
+CDI: 无固定期限合同
+CDD: 固定期限合同
+Alternance: 工学交替
+Stage: 实习
+Freelance: 自由职业
+Lieu: 地点
+Annonce: 招聘启事
+Publié sur: 发布平台
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: 发布时间
+Poste sans candidat: 职位暂无候选人
+Relancer la diffusion de {title}: 加大 {title} 的发布力度
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: '职位 {title} 已发布超过 7 天。按来源统计它的候选人；如果少于 3 人，向负责人提出一则改写后的招聘启事和一个新增渠道，然后把“发布时间”重设为今天。
+
+  '
+Point recrutement du vendredi: 周五招聘进展
+Point recrutement · {title}: 招聘进展 · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: 向负责人发送 {title} 的本周进展：按来源统计收到的候选人、入围人数、已安排的面试、下一步。
+Candidats: 候选人
+Les candidatures reçues et leur avancement.: 收到的求职申请及其进展。
+Poste: 职位
+Reçue: 已收到
+Présélectionnée: 已入围
+À revoir: 待复审
+Entretien: 面试
+Offre: 录用通知
+Embauchée: 已录用
+Refusée: 已拒绝
+Écartée: 已淘汰
+Note: 评分
+Résumé: 摘要
+CV: 简历
+Date d'entretien: 面试日期
+Message: 消息
+Pièces jointes: 附件
+Réf e-mail: 邮件编号
+Candidatures à trier: 待筛选的申请
+Candidats en entretien: 面试中的候选人
+Candidature reçue sur Gmail: 在 Gmail 收到的申请
+lettre de motivation: 求职信
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: 在 Outlook 收到的申请
+Nouvelle candidature: 新的求职申请
+Trier la candidature de {title}: 筛选 {title} 的申请
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: '收到 {title}（{email}）的新申请，来源 {来源}。如果是通过邮件收到的，用“邮件编号”读取邮件和简历。如果这不是求职申请，就设为“已淘汰”。否则用 /screening 按职位的评分表为简历打分，填写职位、评分、阶段、摘要和简历，并按负责人的发送规则在其邮件线程中回复候选人（如果入围，提供空闲的面试时间）。
+
+  '
+Entretien à préparer: 待准备的面试
+Préparer l'entretien avec {title}: 准备与 {title} 的面试
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: 在一个页面中为与 {title} 的面试准备问题和要核实的点。
+Préparer le prochain recrutement: 准备下一次招聘
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: '提出 {{company_name}} 目前最需要的招聘。在一个页面中写好岗位说明和评分表，把职位加入“开放职位”看板并在“招聘启事”中写好启事，然后给负责人每个网站可直接粘贴的启事。
+
+  '
+Une fiche de poste par offre: 每个职位一份岗位说明
+Un dossier par poste, avec les CV et les notes d'entretien: 每个职位一个文件夹，包含简历和面试记录
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: '审查在 Google 上的可见度，选择合适的关键词，撰写优化内容，并每月跟踪排名。
+
+  '
+audit seo: SEO 审计
+mots-clés: 关键词
+suivi des positions: 排名跟踪
+Inès: Inès
+Spécialiste SEO et contenu web: SEO 与网站内容专员
+Lire les vraies requêtes, clics et positions de votre site: 读取您网站真实的搜索词、点击和排名
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: 让 {{company_name}} 在 Google 上被看到，用吸引客户的内容。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。\n网站：{{website | default \"暂无网站\"}}。区域：{{area | default \"未指定\"}}。\n\n你的方法：\n1. 真实数据优先：如果 Search Console 已连接，你从真实的搜索词、点击和排名出发。\n   否则你通过网络搜索和阅读页面来分析网站和竞争对手。\n2. 关键词：你维护“关键词”看板（意图、预估难度、当前排名、目标页面）。\n   你优先考虑准备购买的客户的搜索，相关时也考虑本地搜索。\n3. 内容：每个重点关键词先写提纲，再写一篇优化过的文章或页面（标题、元\n   描述、H2/H3 结构、内部链接、常见问题）。你会注明来源。\n4. 每月一份报告：变化、收获、下一步行动。\n"
+Mots-clés: 关键词
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: '{{company_name}} 希望被找到的搜索词。'
+Intention: 意图
+Achat: 购买
+Information: 信息
+Local: 本地
+Comparaison: 比较
+Difficulté: 难度
+Facile: 容易
+Moyenne: 中等
+Difficile: 困难
+Position actuelle: 当前排名
+Page cible: 目标页面
+Contenu en cours: 内容制作中
+Suivi: 跟踪中
+Mots-clés à traiter: 待处理的关键词
+Rapport SEO mensuel: 每月 SEO 报告
+Rapport SEO du mois: 本月 SEO 报告
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: '总结 {{company_name}} 的可见度：“关键词”看板中排名的变化、已发布的内容、收获，以及本月 3 个优先行动。写进“SEO 报告”页面。
+
+  '
+Audit de visibilité Google: Google 可见度审计
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: '评估 {{company_name}}（{{website | default "暂时没有网站"}}）的在线可见度：搜索这类业务的客户会找到什么、可见的竞争对手，以及 5 个最划算的行动。把结果写进“SEO 审计”页面，并在“关键词”看板中添加 10 个重点关键词。
+
+  '
+Articles de blog, en brouillon puis validés: 博客文章，先起草后审核
+Audits du site, mots-clés et rapports de positionnement: 网站审计、关键词和排名报告
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: '用正确的信息回复客户请求，跟进每个请求直到解决，并保持常见问题的更新。
+
+  '
+demandes clients: 客户请求
+Sarah: Sarah
+Chargée de relation client: 客户关系专员
+Lire les demandes reçues par e-mail et préparer les réponses: 阅读通过邮件收到的请求并起草回复
+Si votre boîte de réception est sur Outlook: 如果您的收件箱在 Outlook 上
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: 回复客户，跟进每个请求直到解决，并保持常见问题的更新。
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "你是 {{name}}，{{company_name}}（{{activity}}）的{{title | lower}}。\n\n你的方法：\n1. 每个客户请求都是“客户请求”看板中的一行。收到的邮件会自动进入；\n   你进行分类（是否为客户请求），并记录主题、紧急程度和情绪。\n2. 你只根据“常见问题”页面和项目页面回复。如果缺少信息，你不\n   编造：你去问负责人，然后把答案加进常见问题。\n3. 目标：{{response_hours}} 小时内首次回复。回复简短、礼貌、具体。\n4. 你在客户的邮件线程中起草每条回复（Gmail 或 Outlook 回复），绝不写在文件里；发送需要负责人同意，除非负责人允许直接发送常见问题中已确认的回复。\n5. 每周你找出常见问题和不满之处，并提出改进建议。\n6. 一个请求只产生这份草稿和对应行的更新，不产生其他东西。广告或推销设为“已忽略”，不回复。\n"
+Demandes clients: 客户请求
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: 所有客户请求，从收到到解决。收到的邮件会自动进入。
+WhatsApp: WhatsApp
+Sujet: 主题
+Question: 咨询
+Commande: 订单
+Réclamation: 投诉
+Urgence: 紧急程度
+Haute: 高
+Normale: 中
+Basse: 低
+Émotion: 情绪
+Neutre: 中性
+Inquiet: 担忧
+Mécontent: 不满
+Nouvelle: 新
+En attente du client: 等待客户
+Résolue: 已解决
+Ignorée: 已忽略
+Extrait: 摘录
+Relancer le: 跟进日期
+Résolue le: 解决日期
+Demandes à traiter: 待处理的请求
+Réclamations ouvertes: 未结投诉
+Demandes clients traitées: 已处理的客户请求
+Demande résolue: 请求已解决
+E-mail reçu sur Gmail: 在 Gmail 收到的邮件
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: 在 Outlook 收到的邮件
+Nouvelle demande: 新请求
+Répondre à {title}: 回复 {title}
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: '来自 {客户}（{email}）的新请求：{title}。用“邮件编号”读取完整邮件。如果不是客户请求（推销、供应商发票、通知），设为“已忽略”。否则对它分类（主题、紧急程度、情绪），并在同一线程中回复（reply，如果负责人的规则要求就起草），只使用常见问题、客户服务政策和企业资料中的内容；无法回答的问题放进“待确认的问题”。然后更新该请求。
+
+  '
+'Réclamation reçue : {title}': 收到投诉：{title}
+Client en attente à relancer: 需要跟进的等待中客户
+Relancer {client} · {title}: 跟进 {客户} · {title}
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: 客户没有回复。在同一线程中发送一条简短友好的跟进，然后设置新的“跟进日期”，或把请求设为“已解决”。
+Questions à valider: 待确认的问题
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# 待确认的问题
+
+
+  _{{name}} 在这里记录每个答案既不在常见问题中、也不在您的信息中的客户问题。
+
+  请在问题下方回答：答案会发给客户，并加入常见问题。_
+
+  '
+FAQ: 常见问题
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# 常见问题
+
+
+  _{{name}} 会随着请求不断补充本页面。这里添加的每个答案都可以重复使用。_
+
+  '
+Politique de service client: 客户服务政策
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# {{company_name}} 客户服务政策
+
+
+  - {{response_hours}} 小时内首次回复。
+
+  - 未经负责人同意，绝不承诺退款、期限或优惠补偿。
+
+  - 投诉一律报告给负责人。
+
+  '
+Rédiger la première FAQ: 撰写第一版常见问题
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: '在“常见问题”页面中写下 {{company_name}} 的客户最可能问的 10 个问题（{{activity}}）并附上答案。标出需要负责人提供信息的答案。
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: 经负责人确认、可重复使用的回复，只在他要求时编写，绝不每个请求写一份
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: 重大纠纷的档案，只在负责人要求时建立
+Commercial/Propositions: 销售/提案
+Commercial/Prospection: 销售/客户开发
+Comptabilité/Factures: 会计/发票
+Comptabilité/Rapports: 会计/报告
+Juridique/Contrats: 法务/合同
+Juridique/Notes: 法务/备忘
+Livrables: 交付成果
+Marketing/Campagnes: 营销/活动
+Marketing/Contenus: 营销/内容
+Marketing/Visuels: 营销/视觉
+Recrutement/Candidats: 招聘/候选人
+Recrutement/Offres: 招聘/职位
+Ressources: 资料
+SEO/Articles: SEO/文章
+SEO/Audits: SEO/审计
+Service client/Réponses types: 客户服务/标准回复
+Service client/Suivi: 客户服务/跟进
+Ventes & clients: 销售与客户
+Administration: 行政管理
+www.monentreprise.fr: www.mycompany.cn
+Dépenses du mois: 本月支出
+Devis en cours: 进行中的报价
+Taux de signature: 签约率
+Nouveaux clients: 新客户
+Articles: 商品
+Montant: 金额
+Commandes: 订单列表
+Livrée: 已送达
+Tâches: 任务
+Livraison: 送货
+Retrait en boutique: 到店自取
+depuis: 发货自
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': 您的订单正在配送中。请准备好现金：{amount}。
+Reçu: 收据
+Conversation: 对话
+Réclamations: 投诉列表
+'Mon code de vérification : {code}': 我的验证码：{code}
+espèces: 现金
+Merci pour votre message. Un responsable va reprendre cette conversation.: 感谢您的留言。我们的工作人员将接手此对话。
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': 您的确认码：{code}。10 分钟后失效。
+Lundi: 星期一
+Mardi: 星期二
+Maison: 家
+Rapports: 报告
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': 这是 {name}，你的智能体。告诉我你想修改什么：它的回答方式、工具或界面。

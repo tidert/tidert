@@ -1,0 +1,844 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"net"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knadh/koanf/parsers/yaml"
+	"github.com/knadh/koanf/providers/env"
+	"github.com/knadh/koanf/v2"
+)
+
+type Config struct {
+	Server        Server        `koanf:"server"`
+	SocketIO      SocketIO      `koanf:"socketio"`
+	Database      Database      `koanf:"database"`
+	Sessions      Sessions      `koanf:"sessions"`
+	Apps          Apps          `koanf:"apps"`
+	Auth          Auth          `koanf:"auth"`
+	Quotas        Quotas        `koanf:"quotas"`
+	Modules       Modules       `koanf:"modules"`
+	Runtime       Runtime       `koanf:"runtime"`
+	Workers       Workers       `koanf:"workers"`
+	Logging       Logging       `koanf:"logging"`
+	LLM           LLM           `koanf:"llm"`
+	Observability Observability `koanf:"observability"`
+	Background    Background    `koanf:"background"`
+	Voice         Voice         `koanf:"voice"`
+	OAuth         OAuth         `koanf:"oauth"`
+	Limits        Limits        `koanf:"limits"`
+	Notifications Notifications `koanf:"notifications"`
+	PublicAPI     PublicAPI     `koanf:"public_api"`
+}
+
+// PublicAPI gates FluxRT-as-a-backend (published projects, end users, pk_/sk_
+// keys). Off by default: with it off, none of its routes or auth paths exist.
+type PublicAPI struct {
+	Enabled bool `koanf:"enabled"`
+}
+
+type Notifications struct {
+	EmailDelay   time.Duration `koanf:"email_delay"`
+	OfflineGrace time.Duration `koanf:"offline_grace"`
+	MaxAge       time.Duration `koanf:"max_age"`
+}
+
+// Limits are the daemon-wide saturation guards. Every value is 0 = DISABLED by
+// default, so the bundled desktop daemon and self-host are never throttled; the
+// shared cloud host opts in via yaml/env. The checks are engineered to add zero
+// I/O on the request hot path (atomic reads only) — see internal/server/httplimit
+// and internal/runtime/diskguard. Tranche 2 will let a user's plan override
+// these per-plan through JWT claims; these stay the fallback/default.
+type Limits struct {
+	// HTTPPerIPRPS / HTTPPerIPBurst: per-source-IP request rate on the daemon's
+	// HTTP surface (coarse flood net; a NAT shares one bucket). 0 = disabled.
+	// A blocked request gets a structured 429 without ever touching disk/DB.
+	HTTPPerIPRPS   float64 `koanf:"http_per_ip_rps"`
+	HTTPPerIPBurst int     `koanf:"http_per_ip_burst"`
+	// PerUserRPS / PerUserBurst: request rate per AUTHENTICATED account (keyed
+	// by JWT user id), the fair-use baseline everyone gets today and that a plan
+	// will override per-tier tomorrow. Anonymous traffic is covered by the
+	// per-IP net instead. 0 = disabled. Same lock-free token bucket: one bucket
+	// op, no I/O on the hot path.
+	PerUserRPS   float64 `koanf:"per_user_rps"`
+	PerUserBurst int     `koanf:"per_user_burst"`
+	// EmbedSessionRPS / EmbedSessionBurst: anti-abuse rate on NEW session creation
+	// keyed by (app id + client IP) - the flood net for an embedded agent, so one
+	// visitor/bot can't spin up sessions without bound on someone's public embed.
+	// Admission only (before any LLM call), so it protects gateway-mode AND BYOK
+	// alike and never touches token accounting. Same lock-free bucket, one op, no
+	// I/O. 0 = disabled (the default): the daemon behaves exactly as before until
+	// an operator sets it. Fail-open by construction (a nil limiter allows).
+	EmbedSessionRPS   float64 `koanf:"embed_session_rps"`
+	EmbedSessionBurst int     `koanf:"embed_session_burst"`
+	// MaxDownloadMB caps a single http.download write to the workdir.
+	// 0 = keep the module's built-in ceiling.
+	MaxDownloadMB int64 `koanf:"max_download_mb"`
+	// MinFreeDiskMB refuses new heavy writes (downloads) when free disk on the
+	// data volume drops below this. Read from a background-refreshed atomic, so
+	// the check costs one atomic load on the hot path. 0 = disabled.
+	MinFreeDiskMB int64 `koanf:"min_free_disk_mb"`
+}
+
+type OAuth struct {
+	PieceRedirectURL string `koanf:"piece_redirect_url"`
+}
+
+type Background struct {
+	OpsURL     string `koanf:"ops_url"`
+	OpsToken   string `koanf:"ops_token"`
+	Manage     bool   `koanf:"manage"`
+	Binary     string `koanf:"binary"`
+	ServiceJWT string `koanf:"service_jwt"`
+	AuthURL    string `koanf:"auth_url"`
+	// PublicURL is the externally reachable base for inbound webhooks
+	// (e.g. https://hooks.example.com). Falls back to OpsURL when empty.
+	PublicURL string `koanf:"public_url"`
+
+	PauseAfterFailures int           `koanf:"pause_after_failures"`
+	TestTriggerTTL     time.Duration `koanf:"test_trigger_ttl"`
+}
+
+type Voice struct {
+	Manage         bool    `koanf:"manage"`
+	Binary         string  `koanf:"binary"`
+	AppID          string  `koanf:"app_id"`
+	Transport      string  `koanf:"transport"`
+	Engine         string  `koanf:"engine"`
+	HTTPAddr       string  `koanf:"http_addr"`
+	Asterisk       string  `koanf:"asterisk"`
+	Twilio         string  `koanf:"twilio"`
+	STTModel       string  `koanf:"stt_model"`
+	TTSModel       string  `koanf:"tts_model"`
+	TTSVoice       string  `koanf:"tts_voice"`
+	Language       string  `koanf:"language"`
+	PublicURL      string  `koanf:"public_url"`
+	StreamURL      string  `koanf:"stream_url"`
+	DefaultCountry string  `koanf:"default_country"`
+	SMSSender      string  `koanf:"sms_sender"`
+	LiveKit        LiveKit `koanf:"livekit"`
+}
+
+type LiveKit struct {
+	URL          string `koanf:"url"`
+	APIKey       string `koanf:"api_key"`
+	APISecret    string `koanf:"api_secret"`
+	Rate         int    `koanf:"rate"`
+	Bitrate      int    `koanf:"bitrate"`
+	MaxMinutes   int    `koanf:"max_minutes"`
+	JoinSeconds  int    `koanf:"join_seconds"`
+	Participants int    `koanf:"participants"`
+}
+
+type Apps struct {
+	Root          string         `koanf:"root"`
+	Hub           AppsHub        `koanf:"hub"`
+	Channel       string         `koanf:"channel"`
+	AdminOnly     []string       `koanf:"admin_only"`
+	Builtins      *[]string      `koanf:"builtins"`
+	Install       []string       `koanf:"install"`
+	HubProvision  []string       `koanf:"hub_provision"`
+	Catalog       []string       `koanf:"catalog"`
+	Env           AppsEnv        `koanf:"env"`
+	RetiredModels []RetiredModel `koanf:"retired_models"`
+}
+
+type AppsEnv struct {
+	All   bool     `koanf:"all"`
+	Allow []string `koanf:"allow"`
+}
+
+type RetiredModel struct {
+	From string `koanf:"from"`
+	To   string `koanf:"to"`
+}
+
+type AppsHub struct {
+	URL             string        `koanf:"url"`
+	Timeout         time.Duration `koanf:"timeout"`
+	VerifySSL       bool          `koanf:"verify_ssl"`
+	MaxArchiveBytes int64         `koanf:"max_archive_bytes"`
+	DaemonKey       string        `koanf:"daemon_key"`
+}
+
+type Workers struct {
+	LLM        WorkerLLM        `koanf:"llm"`
+	Embeddings WorkerEmbeddings `koanf:"embeddings"`
+	Tokenizer  WorkerTokenizer  `koanf:"tokenizer"`
+	OCR        OCR              `koanf:"ocr"`
+	Pools      []WorkerPool     `koanf:"pools"`
+}
+
+type OCR struct {
+	Backend   string            `koanf:"backend"`
+	Model     string            `koanf:"model"`
+	Endpoint  string            `koanf:"endpoint"`
+	APIKey    string            `koanf:"api_key"`
+	Languages []string          `koanf:"languages"`
+	MaxPages  int               `koanf:"max_pages"`
+	Timeout   time.Duration     `koanf:"timeout"`
+	Headers   map[string]string `koanf:"headers"`
+}
+
+type WorkerTokenizer struct {
+	Count         int           `koanf:"count"`
+	BinaryPath    string        `koanf:"binary_path"`
+	StartTimeout  time.Duration `koanf:"start_timeout"`
+	StopTimeout   time.Duration `koanf:"stop_timeout"`
+	BackoffMin    time.Duration `koanf:"backoff_min"`
+	BackoffMax    time.Duration `koanf:"backoff_max"`
+	MaxFailures   int           `koanf:"max_failures"`
+	HealthEvery   time.Duration `koanf:"health_every"`
+	ClientTimeout time.Duration `koanf:"client_timeout"`
+}
+
+type WorkerEmbeddings struct {
+	Count         int           `koanf:"count"`
+	BinaryPath    string        `koanf:"binary_path"`
+	Backend       string        `koanf:"backend"`
+	ModelDir      string        `koanf:"model_dir"`
+	Quantized     bool          `koanf:"quantized"`
+	Device        string        `koanf:"device"`
+	StartTimeout  time.Duration `koanf:"start_timeout"`
+	StopTimeout   time.Duration `koanf:"stop_timeout"`
+	BackoffMin    time.Duration `koanf:"backoff_min"`
+	BackoffMax    time.Duration `koanf:"backoff_max"`
+	MaxFailures   int           `koanf:"max_failures"`
+	HealthEvery   time.Duration `koanf:"health_every"`
+	ClientTimeout time.Duration `koanf:"client_timeout"`
+}
+
+type WorkerPool struct {
+	ID            string            `koanf:"id"`
+	Modules       []string          `koanf:"modules"`
+	Count         int               `koanf:"count"`
+	BinaryPath    string            `koanf:"binary_path"`
+	Env           map[string]string `koanf:"env"`
+	StartTimeout  time.Duration     `koanf:"start_timeout"`
+	StopTimeout   time.Duration     `koanf:"stop_timeout"`
+	BackoffMin    time.Duration     `koanf:"backoff_min"`
+	BackoffMax    time.Duration     `koanf:"backoff_max"`
+	MaxFailures   int               `koanf:"max_failures"`
+	InvokeTimeout time.Duration     `koanf:"invoke_timeout"`
+	Transport     string            `koanf:"transport"`
+}
+
+type WorkerLLM struct {
+	Separate               bool           `koanf:"separate"`
+	Count                  int            `koanf:"count"`
+	BinaryPath             string         `koanf:"binary_path"`
+	GatewayURL             string         `koanf:"gateway_url"`
+	AppNamespace           string         `koanf:"app_namespace"`
+	DecisionModel          string         `koanf:"decision_model"`
+	DecisionTimeout        time.Duration  `koanf:"decision_timeout"`
+	Concurrency            int            `koanf:"concurrency"`
+	BufferSize             int            `koanf:"buffer_size"`
+	StartTimeout           time.Duration  `koanf:"start_timeout"`
+	StopTimeout            time.Duration  `koanf:"stop_timeout"`
+	BackoffMin             time.Duration  `koanf:"backoff_min"`
+	BackoffMax             time.Duration  `koanf:"backoff_max"`
+	MaxFailures            int            `koanf:"max_failures"`
+	HealthEvery            time.Duration  `koanf:"health_every"`
+	ClientRetries          int            `koanf:"client_retries"`
+	ClientTimeout          time.Duration  `koanf:"client_timeout"`
+	PerProviderConcurrency map[string]int `koanf:"per_provider_concurrency"`
+	PerProviderBufferSize  map[string]int `koanf:"per_provider_buffer"`
+}
+
+type Auth struct {
+	Enabled             bool          `koanf:"enabled"`
+	ServiceURL          string        `koanf:"service_url"`
+	Issuer              string        `koanf:"issuer"`
+	Audience            string        `koanf:"audience"`
+	JWKSURL             string        `koanf:"jwks_url"`
+	UserIDClaim         string        `koanf:"user_id_claim"`
+	JWKSRefreshInterval time.Duration `koanf:"jwks_refresh_interval"`
+	JWKSFailureBackoff  time.Duration `koanf:"jwks_failure_backoff"`
+	JWTLeeway           time.Duration `koanf:"jwt_leeway"`
+	DevMode             bool          `koanf:"dev_mode"`
+	// Issuers are identity providers trusted besides the daemon's own
+	// (auth.issuer): typically a host application's, whose users then act on
+	// the daemon under their own namespace.
+	Issuers []TrustedIssuer `koanf:"issuers"`
+	// TokenExchange lets a host application's backend trade its user's token
+	// for a short-lived token of the daemon (RFC 8693).
+	TokenExchange TokenExchange `koanf:"token_exchange"`
+	GatewayTokens GatewayTokens `koanf:"gateway_tokens"`
+}
+
+type GatewayTokens struct {
+	Enabled  bool          `koanf:"enabled"`
+	Issuer   string        `koanf:"issuer"`
+	Audience string        `koanf:"audience"`
+	TokenTTL time.Duration `koanf:"token_ttl"`
+	KeyFile  string        `koanf:"key_file"`
+}
+
+// TokenExchange configures POST /oauth/token.
+type TokenExchange struct {
+	Enabled bool `koanf:"enabled"`
+	// Issuer is the iss of the tokens the daemon signs: its public URL.
+	// server.public_base_url when empty.
+	Issuer string `koanf:"issuer"`
+	// Audience is the aud of those tokens.
+	Audience string `koanf:"audience"`
+	// TokenTTL is how long they live, one hour at most.
+	TokenTTL time.Duration `koanf:"token_ttl"`
+	// KeyFile holds the signing key, created on first start.
+	KeyFile string `koanf:"key_file"`
+	// Clients are the backends allowed to exchange tokens.
+	Clients []ExchangeClient `koanf:"clients"`
+}
+
+// ExchangeClient is the backend of a host application.
+type ExchangeClient struct {
+	ID string `koanf:"id"`
+	// SecretSHA256 is the hex SHA-256 of the client's secret, which must be
+	// random: openssl rand -hex 32.
+	SecretSHA256 string `koanf:"secret_sha256"`
+	// Issuers lists the auth.issuers ids whose tokens the client may exchange.
+	Issuers []string `koanf:"issuers"`
+}
+
+const maxExchangeTTL = time.Hour
+
+var sha256Pattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func (a Auth) validateGatewayTokens() error {
+	g := a.GatewayTokens
+	if !g.Enabled {
+		return nil
+	}
+	const where = "config: auth.gateway_tokens"
+	switch {
+	case g.Issuer == "":
+		return fmt.Errorf("%s.issuer (or server.public_base_url) is required", where)
+	case g.Issuer == a.Issuer:
+		return fmt.Errorf("%s.issuer must differ from auth.issuer, whose keys are not the daemon's", where)
+	case g.Audience == "":
+		return fmt.Errorf("%s.audience is required", where)
+	case g.Audience == a.TokenExchange.Audience && g.Issuer == a.TokenExchange.Issuer:
+		return fmt.Errorf("%s.audience must differ from auth.token_exchange.audience, or the gateway would accept the daemon's own tokens", where)
+	case g.KeyFile == "":
+		return fmt.Errorf("%s.key_file is required", where)
+	case g.TokenTTL <= 0 || g.TokenTTL > maxExchangeTTL:
+		return fmt.Errorf("%s.token_ttl must be between 0 and %s, got %s", where, maxExchangeTTL, g.TokenTTL)
+	}
+	for _, is := range a.Issuers {
+		if is.Issuer == g.Issuer {
+			return fmt.Errorf("%s.issuer is already auth.issuers %s", where, is.ID)
+		}
+	}
+	return nil
+}
+
+func (a Auth) validateTokenExchange() error {
+	x := a.TokenExchange
+	if !x.Enabled {
+		return nil
+	}
+	const where = "config: auth.token_exchange"
+	switch {
+	case !a.Enabled:
+		return fmt.Errorf("%s needs auth.enabled", where)
+	case x.Issuer == "":
+		return fmt.Errorf("%s.issuer (or server.public_base_url) is required", where)
+	case x.Issuer == a.Issuer:
+		return fmt.Errorf("%s.issuer must differ from auth.issuer, whose keys are not the daemon's", where)
+	case x.Audience == "":
+		return fmt.Errorf("%s.audience is required", where)
+	case x.KeyFile == "":
+		return fmt.Errorf("%s.key_file is required", where)
+	case x.TokenTTL <= 0 || x.TokenTTL > maxExchangeTTL:
+		return fmt.Errorf("%s.token_ttl must be between 0 and %s, got %s", where, maxExchangeTTL, x.TokenTTL)
+	case len(x.Clients) == 0:
+		return fmt.Errorf("%s.clients is empty: nobody could exchange a token", where)
+	}
+	exchangeable := map[string]bool{}
+	for _, is := range a.Issuers {
+		if is.Issuer == x.Issuer {
+			return fmt.Errorf("%s.issuer is already auth.issuers %s", where, is.ID)
+		}
+		exchangeable[is.ID] = slices.Contains(is.AllowedFor, IssuerUseTokenExchange)
+	}
+	ids := map[string]bool{}
+	for i, c := range x.Clients {
+		switch {
+		case c.ID == "" || ids[c.ID]:
+			return fmt.Errorf("%s.clients[%d].id %q is empty or used twice", where, i, c.ID)
+		case !sha256Pattern.MatchString(c.SecretSHA256):
+			return fmt.Errorf("%s.clients[%d] (%s).secret_sha256 must be 64 lowercase hex digits", where, i, c.ID)
+		case len(c.Issuers) == 0:
+			return fmt.Errorf("%s.clients[%d] (%s).issuers is empty", where, i, c.ID)
+		}
+		for _, id := range c.Issuers {
+			if !exchangeable[id] {
+				return fmt.Errorf("%s.clients[%d] (%s): auth.issuers has no %q allowed for token_exchange", where, i, c.ID, id)
+			}
+		}
+		ids[c.ID] = true
+	}
+	return nil
+}
+
+// TrustedIssuer is an identity provider whose tokens the daemon accepts.
+type TrustedIssuer struct {
+	// ID names the issuer in logs and errors.
+	ID string `koanf:"id"`
+	// Issuer must equal the tokens' iss claim.
+	Issuer string `koanf:"issuer"`
+	// JWKSURL serves the issuer's signing keys (RS256 or ES256), over HTTPS.
+	JWKSURL string `koanf:"jwks_url"`
+	// Audience, when set, must be in the tokens' aud claim.
+	Audience string `koanf:"audience"`
+	// UserIDClaim holds the user id; "sub" when empty.
+	UserIDClaim string `koanf:"user_id_claim"`
+	// SubjectPrefix namespaces the issuer's users ("myapp:" + sub), so they
+	// can never be taken for the daemon's own users or another issuer's.
+	SubjectPrefix string `koanf:"subject_prefix"`
+	// TenantClaim is the dotted path of the claim holding the user's
+	// organization (e.g. app_metadata.org_id). When set, a token without it is
+	// refused. The tenant is namespaced like the user.
+	TenantClaim string `koanf:"tenant_claim"`
+	// TrustClaims lets the issuer's FluxRT claims count on the daemon:
+	// roles and permissions (an admin acts on the host), plan, scopes,
+	// delegation (act, agents, apps). Off: only the standard identity claims
+	// (iss, sub, aud, exp, iat, nbf, jti, azp, email, name) are kept.
+	TrustClaims bool `koanf:"trust_claims"`
+	// AllowedFor lists what the issuer's tokens are accepted for: "session"
+	// (calling the API directly) and "token_exchange". Empty means session.
+	AllowedFor []string `koanf:"allowed_for"`
+	// Apps are the apps the issuer's users may use; they see no other.
+	Apps []string `koanf:"apps"`
+}
+
+// Uses of a trusted issuer's tokens.
+const (
+	IssuerUseSession       = "session"
+	IssuerUseTokenExchange = "token_exchange"
+)
+
+var subjectPrefixPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}:$`)
+
+func (a Auth) validateIssuers() error {
+	prefixes := map[string]string{}
+	ids := map[string]bool{}
+	for i, is := range a.Issuers {
+		where := fmt.Sprintf("auth.issuers[%d]", i)
+		switch {
+		case strings.TrimSpace(is.ID) == "":
+			return fmt.Errorf("config: %s.id is required", where)
+		case ids[is.ID]:
+			return fmt.Errorf("config: %s.id %q is used twice", where, is.ID)
+		case is.Issuer == "":
+			return fmt.Errorf("config: %s (%s).issuer is required", where, is.ID)
+		case is.Issuer == a.Issuer:
+			return fmt.Errorf("config: %s (%s).issuer is already auth.issuer", where, is.ID)
+		case !jwksURLAllowed(is.JWKSURL):
+			return fmt.Errorf("config: %s (%s).jwks_url must be an https URL (http only on this machine: localhost, 127.0.0.1, ::1)", where, is.ID)
+		case !subjectPrefixPattern.MatchString(is.SubjectPrefix):
+			return fmt.Errorf("config: %s (%s).subject_prefix must be a lowercase name ending with \":\" (e.g. \"myapp:\"), got %q", where, is.ID, is.SubjectPrefix)
+		}
+		if len(is.Apps) == 0 {
+			return fmt.Errorf("config: %s (%s).apps is empty: its users could use nothing", where, is.ID)
+		}
+		if other, taken := prefixes[is.SubjectPrefix]; taken {
+			return fmt.Errorf("config: auth.issuers %s and %s share subject_prefix %q", other, is.ID, is.SubjectPrefix)
+		}
+		for _, use := range is.AllowedFor {
+			if use != IssuerUseSession && use != IssuerUseTokenExchange {
+				return fmt.Errorf("config: %s (%s).allowed_for: unknown use %q (session, token_exchange)", where, is.ID, use)
+			}
+		}
+		ids[is.ID] = true
+		prefixes[is.SubjectPrefix] = is.ID
+	}
+	return nil
+}
+
+type Sessions struct {
+	Root                   string        `koanf:"root"`
+	NumShards              int           `koanf:"num_shards"`
+	QueueCapPerShard       int           `koanf:"queue_cap_per_shard"`
+	BatchMax               int           `koanf:"batch_max"`
+	FlushInterval          time.Duration `koanf:"flush_interval"`
+	FDCachePerShard        int           `koanf:"fd_cache_per_shard"`
+	PerSidQuotaPct         int           `koanf:"per_sid_quota_pct"`
+	Fsync                  bool          `koanf:"fsync"`
+	MaxStatesInMemory      int           `koanf:"max_states_in_memory"`
+	StateIdleEvictAfter    time.Duration `koanf:"state_idle_evict_after"`
+	EvictionInterval       time.Duration `koanf:"eviction_interval"`
+	SubscriberQueueSize    int           `koanf:"subscriber_queue_size"`
+	SubscriberMaxSlowDrops uint64        `koanf:"subscriber_max_slow_drops"`
+	InstanceID             string        `koanf:"instance_id"`
+	Capabilities           []string      `koanf:"capabilities"`
+}
+
+type Server struct {
+	Host          string `koanf:"host"`
+	Port          int    `koanf:"port"`
+	PublicBaseURL string `koanf:"public_base_url"`
+	// WebBaseURL is the browser-facing front origin, when it differs from
+	// PublicBaseURL, the API origin.
+	// Used to build clickable links to agent pages. Empty → links are
+	// left relative (the web client resolves them against its own origin).
+	WebBaseURL string `koanf:"web_base_url"`
+	// Cloud marks a multi-tenant production host. When true, the runtime
+	// injects hard workspace-bound agent rules into every system prompt.
+	Cloud              bool          `koanf:"cloud"`
+	SandboxNetworkApps []string      `koanf:"sandbox_network_apps"`
+	WorkdirQuota       string        `koanf:"workdir_quota"`
+	ReadTimeout        time.Duration `koanf:"read_timeout"`
+	WriteTimeout       time.Duration `koanf:"write_timeout"`
+	HandlerTimeout     time.Duration `koanf:"handler_timeout"`
+	ShutdownTimeout    time.Duration `koanf:"shutdown_timeout"`
+	TurnDrainTimeout   time.Duration `koanf:"turn_drain_timeout"`
+	CORSOrigins        []string      `koanf:"cors_origins"`
+	AuthEnabled        bool          `koanf:"auth_enabled"`
+}
+
+type SocketIO struct {
+	PingInterval      time.Duration `koanf:"ping_interval"`
+	PingTimeout       time.Duration `koanf:"ping_timeout"`
+	MaxHTTPBufferSize int64         `koanf:"max_http_buffer_size"`
+	ConnectTimeout    time.Duration `koanf:"connect_timeout"`
+	RedisURL          string        `koanf:"redis_url"`
+}
+
+type Database struct {
+	Driver          string        `koanf:"driver"`
+	DSN             string        `koanf:"dsn"`
+	MaxOpenConns    int           `koanf:"max_open_conns"`
+	MaxIdleConns    int           `koanf:"max_idle_conns"`
+	ConnMaxLifetime time.Duration `koanf:"conn_max_lifetime"`
+	LogLevel        string        `koanf:"log_level"`
+}
+
+type Modules struct {
+	Paths    []string `koanf:"paths"`
+	Enabled  []string `koanf:"enabled"`
+	Disabled []string `koanf:"disabled"`
+}
+
+type Runtime struct {
+	MaxTurns                  int           `koanf:"max_turns"`
+	MaxConsecutiveFailures    int           `koanf:"max_consecutive_failures"`
+	ToolTimeout               time.Duration `koanf:"tool_timeout"`
+	ContextPressureThreshold  float64       `koanf:"context_pressure_threshold"`
+	TurnIdleTimeout           time.Duration `koanf:"turn_idle_timeout"`
+	MaxConcurrentTurnsGlobal  int           `koanf:"max_concurrent_turns_global"`
+	MaxConcurrentTurnsPerApp  int           `koanf:"max_concurrent_turns_per_app"`
+	MaxConcurrentTurnsPerUser int           `koanf:"max_concurrent_turns_per_user"`
+	MaxConcurrentLLMCalls     int           `koanf:"max_concurrent_llm_calls"`
+	MaxAgentDepth             int           `koanf:"max_agent_depth"`
+	MaxAgentsPerSession       int           `koanf:"max_agents_per_session"`
+	MaxCallAppDepth           int           `koanf:"max_call_app_depth"`
+	Streaming                 bool          `koanf:"streaming"`
+	TitleProvider             string        `koanf:"title_provider"`
+	TitleModel                string        `koanf:"title_model"`
+}
+
+type Logging struct {
+	Level  string `koanf:"level"`
+	Format string `koanf:"format"`
+}
+
+type LLM struct {
+	Providers map[string]map[string]any `koanf:"providers"`
+}
+
+type Observability struct {
+	MetricsEnabled bool   `koanf:"metrics_enabled"`
+	MetricsPath    string `koanf:"metrics_path"`
+	TracingEnabled bool   `koanf:"tracing_enabled"`
+	OTLPEndpoint   string `koanf:"otlp_endpoint"`
+}
+
+// DataDirEnv names the data directory explicitly, for the one case where the
+// home directory is the wrong answer: a Windows service runs as LocalSystem, so
+// "~/.fluxrt" would resolve to the system profile and the daemon would serve
+// an empty database while the user's own apps and sessions sat untouched next
+// door. The installer records the real profile here when it registers the
+// service.
+const DataDirEnv = "FLUXRT_DATA_DIR"
+
+func defaultDataDir() string {
+	if d := strings.TrimSpace(os.Getenv(DataDirEnv)); d != "" {
+		return d
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".fluxrt")
+	}
+	return ".fluxrt"
+}
+
+func defaultAppsRoot() string     { return filepath.Join(defaultDataDir(), "apps") }
+func defaultSessionsRoot() string { return filepath.Join(defaultDataDir(), "sessions") }
+func defaultDSN() string          { return filepath.Join(defaultDataDir(), "fluxrt.db") }
+
+func Defaults() Config {
+	return Config{
+		Server: Server{
+			Host:             "127.0.0.1",
+			Port:             8000,
+			ReadTimeout:      30 * time.Second,
+			WriteTimeout:     30 * time.Second,
+			HandlerTimeout:   10 * time.Minute,
+			ShutdownTimeout:  30 * time.Second,
+			TurnDrainTimeout: 60 * time.Second,
+			CORSOrigins: []string{
+				"http://localhost:3000", "http://127.0.0.1:3000",
+				"http://localhost:5173", "http://127.0.0.1:5173",
+				"http://localhost:5174", "http://127.0.0.1:5174",
+			},
+			AuthEnabled: true,
+		},
+		SocketIO: SocketIO{
+			PingInterval:      25 * time.Second,
+			PingTimeout:       20 * time.Second,
+			MaxHTTPBufferSize: 1_000_000,
+			ConnectTimeout:    45 * time.Second,
+		},
+		Database: Database{
+			Driver:          "sqlite",
+			DSN:             defaultDSN(),
+			MaxOpenConns:    25,
+			MaxIdleConns:    5,
+			ConnMaxLifetime: 5 * time.Minute,
+			LogLevel:        "warn",
+		},
+		Auth: Auth{
+			Enabled:             false,
+			Issuer:              "",
+			Audience:            "",
+			JWKSURL:             "",
+			UserIDClaim:         "sub",
+			JWKSRefreshInterval: 24 * time.Hour,
+			JWKSFailureBackoff:  30 * time.Second,
+			JWTLeeway:           60 * time.Second,
+			DevMode:             false,
+			TokenExchange: TokenExchange{
+				Audience: "fluxrt",
+				TokenTTL: 10 * time.Minute,
+				KeyFile:  filepath.Join(defaultDataDir(), "auth", "exchange-signing-key.pem"),
+			},
+			GatewayTokens: GatewayTokens{
+				Audience: "runtime-gateway",
+				TokenTTL: 10 * time.Minute,
+				KeyFile:  filepath.Join(defaultDataDir(), "auth", "exchange-signing-key.pem"),
+			},
+		},
+		Notifications: Notifications{
+			EmailDelay:   3 * time.Minute,
+			OfflineGrace: time.Minute,
+			MaxAge:       24 * time.Hour,
+		},
+		Apps: Apps{
+			Root: defaultAppsRoot(),
+			Hub: AppsHub{
+				URL:             "",
+				Timeout:         60 * time.Second,
+				VerifySSL:       true,
+				MaxArchiveBytes: 100 * 1024 * 1024,
+			},
+		},
+		Sessions: Sessions{
+			Root:                   defaultSessionsRoot(),
+			NumShards:              32,
+			QueueCapPerShard:       16384,
+			BatchMax:               500,
+			FlushInterval:          25 * time.Millisecond,
+			FDCachePerShard:        512,
+			PerSidQuotaPct:         12,
+			Fsync:                  true,
+			MaxStatesInMemory:      100_000,
+			StateIdleEvictAfter:    30 * time.Minute,
+			EvictionInterval:       1 * time.Minute,
+			SubscriberQueueSize:    1024,
+			SubscriberMaxSlowDrops: 100,
+		},
+		Workers: Workers{
+			LLM: WorkerLLM{
+				Count:           1,
+				GatewayURL:      "",
+				DecisionModel:   "clef-flash",
+				DecisionTimeout: 4 * time.Second,
+				Concurrency:     1024,
+				BufferSize:      16384,
+				StartTimeout:    15 * time.Second,
+				StopTimeout:     10 * time.Second,
+				BackoffMin:      500 * time.Millisecond,
+				BackoffMax:      30 * time.Second,
+				MaxFailures:     5,
+				HealthEvery:     5 * time.Second,
+				// 3 retries (4 attempts) absorbs a short burst of transient
+				// upstream 5xx / rate-limits from a single provider route
+				// (e.g. a Cloudflare blip) before the turn-level retry has to
+				// escalate. Only fires on a retryable failure; all attempts
+				// share one deadline, so this never makes a slow call slower.
+				ClientRetries: 3,
+				ClientTimeout: 60 * time.Second,
+			},
+			Embeddings: WorkerEmbeddings{
+				StartTimeout:  30 * time.Second,
+				StopTimeout:   10 * time.Second,
+				BackoffMin:    500 * time.Millisecond,
+				BackoffMax:    30 * time.Second,
+				MaxFailures:   5,
+				HealthEvery:   5 * time.Second,
+				ClientTimeout: 60 * time.Second,
+			},
+		},
+		Modules: Modules{
+			Paths: []string{"internal/modules"},
+		},
+		Runtime: Runtime{
+			MaxTurns:                  200,
+			MaxConsecutiveFailures:    8,
+			ToolTimeout:               60 * time.Minute,
+			TurnIdleTimeout:           75 * time.Minute,
+			ContextPressureThreshold:  0.75,
+			MaxConcurrentTurnsGlobal:  4096,
+			MaxConcurrentTurnsPerApp:  256,
+			MaxConcurrentTurnsPerUser: 32,
+			Streaming:                 true,
+			MaxAgentDepth:             8,
+			MaxAgentsPerSession:       100000,
+			MaxCallAppDepth:           4,
+		},
+		Logging: Logging{
+			Level:  "info",
+			Format: "tint",
+		},
+		Observability: Observability{
+			MetricsEnabled: true,
+			MetricsPath:    "/metrics",
+		},
+	}
+}
+
+func Load(path string) (*Config, error) {
+	k := koanf.New(".")
+	cfg := Defaults()
+	if err := k.Load(structProvider(&cfg), nil); err != nil {
+		return nil, fmt.Errorf("config: load defaults: %w", err)
+	}
+
+	if path != "" {
+		if _, err := os.Stat(path); err == nil {
+			if err := k.Load(expandedFile{path: path}, yaml.Parser()); err != nil {
+				return nil, fmt.Errorf("config: read %s: %w", path, err)
+			}
+		} else {
+			// Not fatal on purpose (TestConfig_MissingFileIsNotFatal) - a
+			// self-hosted binary should still boot without its file. But a
+			// missed -config falls through to Defaults(), which has auth
+			// disabled and dev_mode on: silent here means every request
+			// gets accepted as anonymous with nothing in the logs to catch
+			// it. Loud instead, so this is visible in the boot log at once.
+			slog.Warn("config: file not found, continuing with defaults (auth is OFF unless set another way)",
+				"path", path)
+		}
+	}
+
+	envProvider := env.Provider("FLUXRT_", ".", func(s string) string {
+		return strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(s, "FLUXRT_")), "__", ".")
+	})
+	if err := k.Load(envProvider, nil); err != nil {
+		return nil, fmt.Errorf("config: load env: %w", err)
+	}
+
+	var out Config
+	if err := k.UnmarshalWithConf("", &out, koanf.UnmarshalConf{Tag: "koanf"}); err != nil {
+		return nil, fmt.Errorf("config: unmarshal: %w", err)
+	}
+	if out.Auth.TokenExchange.Issuer == "" {
+		out.Auth.TokenExchange.Issuer = strings.TrimRight(out.Server.PublicBaseURL, "/")
+	}
+	if out.Auth.GatewayTokens.Issuer == "" {
+		out.Auth.GatewayTokens.Issuer = strings.TrimRight(out.Server.PublicBaseURL, "/")
+	}
+	if err := out.Validate(); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Config) Validate() error {
+	if c.Server.Port < 1 || c.Server.Port > 65535 {
+		return fmt.Errorf("config: server.port %d out of range (1-65535)", c.Server.Port)
+	}
+	if (!c.Auth.Enabled || c.Auth.DevMode) && !loopbackHost(c.Server.Host) {
+		return fmt.Errorf("config: server.host %q is reachable from the network while auth is off or in dev mode, so anyone could act as any user: enable auth (auth.enabled true, auth.dev_mode false) or listen on 127.0.0.1", c.Server.Host)
+	}
+	if err := c.Auth.validateIssuers(); err != nil {
+		return err
+	}
+	if err := c.Auth.validateTokenExchange(); err != nil {
+		return err
+	}
+	if err := c.Auth.validateGatewayTokens(); err != nil {
+		return err
+	}
+	if c.Auth.Enabled && !c.Auth.DevMode &&
+		c.Auth.JWKSURL == "" && c.Auth.Issuer == "" && c.Auth.ServiceURL == "" && len(c.Auth.Issuers) == 0 {
+		return fmt.Errorf("config: auth.enabled requires one of auth.jwks_url, auth.issuer, auth.service_url, auth.issuers (or auth.dev_mode)")
+	}
+	for _, o := range c.Server.CORSOrigins {
+		if o == "*" && len(c.Server.CORSOrigins) > 1 {
+			return fmt.Errorf("config: server.cors_origins cannot mix \"*\" with explicit origins")
+		}
+	}
+	if c.Sessions.NumShards < 1 {
+		return fmt.Errorf("config: sessions.num_shards must be >= 1 (got %d)", c.Sessions.NumShards)
+	}
+	if c.Database.Driver == "" {
+		return fmt.Errorf("config: database.driver is required")
+	}
+	return nil
+}
+
+// loopbackHost says whether a listen address only accepts connections from
+// this machine. An empty host listens on every interface.
+// jwksURLAllowed: keys that sign users' tokens come over https; plain http
+// only from this machine, where nothing on the network can change them (an
+// identity provider run next to the runtime, as in a local trial).
+func jwksURLAllowed(raw string) bool {
+	if strings.HasPrefix(raw, "https://") {
+		return true
+	}
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "http" && loopbackHost(u.Hostname())
+}
+
+func loopbackHost(host string) bool {
+	host = strings.Trim(strings.TrimSpace(host), "[]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+type Quotas struct {
+	DefaultPlan string               `koanf:"default_plan"`
+	Plans       map[string]QuotaPlan `koanf:"plans"`
+}
+
+type QuotaPlan struct {
+	KnowledgeMaxDocBytes     int64 `koanf:"knowledge_max_doc_bytes"`
+	KnowledgeMaxTotalBytes   int64 `koanf:"knowledge_max_total_bytes"`
+	KnowledgeMaxDocs         int64 `koanf:"knowledge_max_docs"`
+	KnowledgeMaxBases        int64 `koanf:"knowledge_max_bases"`
+	KnowledgeMaxWebsitePages int64 `koanf:"knowledge_max_website_pages"`
+	BundleMaxFileBytes       int64 `koanf:"bundle_max_file_bytes"`
+	BundleMaxTotalBytes      int64 `koanf:"bundle_max_total_bytes"`
+}

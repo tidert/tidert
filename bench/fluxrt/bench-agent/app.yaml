@@ -1,0 +1,39 @@
+# The benchmark agent: one model call that asks for a tool, one HTTP tool
+# call, one model call that answers. The model is bench/mockllm.
+schema_version: 2
+
+app:
+  app_id: bench-agent
+  name: Bench agent
+  version: "1.0.0"
+  description: "Shop assistant used by the benchmark."
+
+runtime:
+  mode: conversation
+
+agents:
+  - id: main
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: mock
+      temperature: 0
+      config:
+        api_key: bench
+        base_url: "__MOCK_URL__/v1"   # filled in by bench/run.sh
+    system_prompt: |
+      You are a shop assistant. Check stock with http.get before you answer.
+    modules:
+      - http
+
+tools:
+  modules:
+    http:
+      config:
+        allow_private_hosts: true
+  capabilities:
+    default_policy: auto
+    grant:
+      - module: http
+        tools: [get]

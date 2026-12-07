@@ -1,0 +1,13 @@
+.git
+bin
+dist
+node_modules
+**/node_modules
+gateway
+dashboard
+docs-site
+*.db
+*.test
+design */
+.env
+**/.env

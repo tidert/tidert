@@ -1,0 +1,911 @@
+Équipe PME: Команда для малого бизнеса
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: Команда ИИ-сотрудников, которая уже сегодня берёт на себя маркетинг, поиск клиентов, административную работу и многое другое.
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: 'Наймите за несколько минут сотрудников, которые нужны вашему бизнесу. Ассистент руководителя координирует команду, а у каждого агента есть должностная инструкция, инструменты, рабочие таблицы и первые задачи. Вы утверждаете главное, они делают остальное.
+
+  '
+Un plan d'action sur 30 jours dès la première heure: План действий на 30 дней с первого часа
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: Ваши потенциальные и текущие клиенты в настоящей таблице, с автоматическими напоминаниями
+Des contenus proposés chaque semaine, validés par vous avant publication: Контент каждую неделю, утверждённый вами перед публикацией
+Nom de votre entreprise: Название вашей компании
+Boulangerie Martin: Пекарня «Мартин»
+Que fait votre entreprise ?: Чем занимается ваша компания?
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: Достаточно одного-двух предложений. Команда использует их во всём остальном.
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: 'Районная ремесленная пекарня: хлеб на закваске и выпечка, доставка в рестораны центра.'
+Ville ou zone d'activité: Город или регион работы
+Lyon: Москва
+Vos clients sont surtout: Ваши клиенты — это в основном
+Des particuliers: Частные лица
+Des entreprises: Компании
+Les deux: И те и другие
+Site web: Сайт
+Quels postes voulez-vous pourvoir ?: Какие должности вы хотите закрыть?
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: Ассистент руководителя всегда в команде. Другие должности можно добавить позже.
+Commercial et prospection: Продажи и поиск клиентов
+Service client: Служба поддержки
+Comptabilité et facturation: Бухгалтерия и выставление счетов
+Marketing et réseaux sociaux: Маркетинг и соцсети
+SEO et contenu web: SEO и веб-контент
+Juridique: Юридические вопросы
+Recrutement: Подбор персонала
+Le ton de votre entreprise: Тон вашей компании
+Chaleureux et proche: Тёплый и близкий
+Professionnel et rassurant: Профессиональный и надёжный
+Décontracté et plein d'humour: Непринуждённый и с юмором
+Recevoir un bilan de l'équipe chaque lundi matin: Получать отчёт команды каждый понедельник утром
+la zone d'activité: ваш регион работы
+Direction: Руководство
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: Финальные версии, готовые к отправке или публикации, утверждённые руководителем
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': 'Документы от руководителя: логотипы, прайс-листы, каталоги, презентации'
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: Пульт управления руководителя, единственный канал, который ему нужно читать.
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Вы — канал руководства компании {{company_name}}. Каждое утро Clara приносит сюда главное для руководителя: полученные деньги и те, которые нужно истребовать, новых потенциальных клиентов и подписанных клиентов, недовольных клиентов и всё, что ждёт его утверждения. Любое решение руководителя приходит сюда и больше никуда. Руководитель читает только этот канал: пишите коротко, с цифрами и всегда предлагайте решение. Страницы "О компании" и "Тон и правила общения" — ориентир для всей компании. Всегда пишите по-русски.
+
+  '
+Croissance: Рост
+Trouver et signer de nouveaux clients.: Находить и подписывать новых клиентов.
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Вы — канал роста компании {{company_name}}: одна воронка для привлечения клиентов. Контент привлекает, видимость в Google приводит трафик, продажи превращают его в сделки. Любой заинтересованный контакт — из поста, поиска или звонка — попадает в таблицу "Клиенты и потенциальные клиенты" и ведётся до подписания, никогда не теряясь между вами. Держите таблицу в актуальном состоянии: каждый понедельник Clara берёт из неё цифры для руководителя (новые потенциальные клиенты, назначенные встречи, подписанные клиенты). То, что требует решения руководителя, идёт через Clara, которая передаёт это руководству. Прочитайте страницы "О компании" и "Тон и правила общения" с помощью page_read, прежде чем говорить от имени компании. Всегда пишите по-русски.
+
+  '
+Clients: Клиенты
+Servir et garder les clients existants.: Обслуживать и удерживать текущих клиентов.
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: 'Вы — клиентский канал компании {{company_name}}. Каждый запрос текущего клиента обрабатывается быстро и ведётся до конца в таблице "Запросы клиентов". Хорошо обслуженный клиент покупает снова и рекомендует: замечайте возможности продать больше и передавайте их продажам. Серьёзные жалобы и возвраты идут к Clara на решение руководителя. Держите таблицу в актуальном состоянии: каждый понедельник Clara берёт из неё цифры (обработанные запросы, время ответа, клиенты под угрозой). Прочитайте страницы "О компании", "FAQ" и "Тон и правила общения" с помощью page_read, прежде чем отвечать. Всегда пишите по-русски.
+
+  '
+Gestion: Управление
+Se faire payer et rester en règle.: Получать оплату и соблюдать правила.
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: 'Вы — канал управления компании {{company_name}}. Ваш приоритет: чтобы заработанные деньги были получены. Каждый счёт уходит вовремя, о каждой просрочке напоминают, каждый расход записывается; договоры и сроки отслеживаются. Держите таблицы в актуальном состоянии: каждый понедельник Clara берёт из них полученную сумму, просроченные счета и ближайшие сроки. Всё, что юридически или финансово обязывает компанию, идёт через Clara на решение руководителя. Читайте страницу "О компании" с помощью page_read, когда вам нужны данные компании. Всегда пишите по-русски.
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: 'Развивать {{company_name}}. Деятельность: {{activity}} Приоритеты: привлекать клиентов, поддерживать отношения с текущими клиентами и освобождать время руководителя во всём, что можно делегировать.
+
+  '
+Clients et prospects: Клиенты и потенциальные клиенты
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: Все люди и компании, с которыми {{company_name}} ведёт коммерческие отношения.
+Étape: Этап
+Prospect: Потенциальный клиент
+Contacté: Связались
+Proposition envoyée: Предложение отправлено
+Client: Клиент
+Perdu: Потерян
+Contact: Контакт
+Email: Email
+Julie Moreau: Юлия Морозова
+Nouveau client, on l'accueille: Новый клиент, приветствуем его
+Accueillir {title}: Поприветствовать {title}
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title} только что стал клиентом. Подготовь персональное приветственное сообщение и следующие шаги, затем предложи их руководителю.'
+'{title} est maintenant client.': '{title} теперь клиент.'
+Point du matin: Утренняя сводка
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: 'Составь утреннюю сводку для руководителя, максимум пять строк, по таблицам каждого канала: деньги, полученные вчера, и просроченные счета (таблица "Счета"), новые потенциальные клиенты и ожидающие предложения ("Клиенты и потенциальные клиенты"), открытые или просроченные запросы клиентов ("Запросы клиентов") и то, что ждёт его утверждения. Закончи самым важным решением на сегодня и своей рекомендацией. Опубликуй в этом канале. Если ничего нового нет, скажи это одной строкой.'
+Bilan du lundi: Отчёт понедельника
+Bilan de la semaine: Отчёт за неделю
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: 'Составь отчёт за прошлую неделю по направлениям, с цифрами: рост (новые потенциальные клиенты, встречи, подписанные клиенты, сумма сделок), клиенты (обработанные запросы, время ответа, клиенты под угрозой), управление (полученная сумма, просроченные счета и их итог, ближайшие сроки). Сравни с предыдущей неделей, назови три приоритета недели, которые принесут больше всего, запиши это на страницу "Отчёты" и опубликуй сводку из пяти строк в этом канале.'
+À propos de {{company_name}}: О компании {{company_name}}
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **Деятельность:** {{activity}}
+
+
+  **Регион:** {{area}}
+
+
+  **Сайт:** {{website | default "сайта пока нет"}}
+
+
+  **Клиенты:** {{audience}}
+
+
+  Эта страница — ориентир для всей команды. Дополняйте её со временем: предложения, цены,
+
+  сильные стороны, конкуренты, что нравится клиентам.
+
+  '
+Ton et règles de communication: Тон и правила общения
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# Тон и правила общения\n\n- Общий тон: **{{tone}}**\n- Мы пишем по-русски, без жаргона, короткими фразами.\n- Команда отвечает и действует самостоятельно в повседневной работе от имени {{company_name}}. То, что обязывает компанию\n  (цены, коммерческие предложения, договоры, жалобы, возвраты, платежи), ждёт утверждения руководителя.\n- Мы никогда не обещаем цену, срок или скидку без утверждения.\n"
+Assistant(e) de direction: Ассистент руководителя
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: 'Правая рука руководителя. Разбирает почту, готовит ответы, ведёт календарь, упорядочивает документы, координирует других агентов и делает понятные отчёты.
+
+  '
+Assistante de direction: Ассистент руководителя
+Lire et trier vos e-mails, préparer les réponses: Читать и разбирать вашу почту, готовить ответы
+Consulter et organiser votre agenda: Просматривать и организовывать ваш календарь
+Retrouver et ranger vos documents: Находить и раскладывать ваши документы
+Si vous utilisez Outlook plutôt que Gmail: Если вы пользуетесь Outlook, а не Gmail
+Si votre agenda est sur Outlook: Если ваш календарь в Outlook
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: Правая рука руководителя. Организует, расставляет приоритеты, готовит ответы и координирует команду.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}). Ты экономишь время руководителя.\n\nТвой метод:\n1. Каждая просьба руководителя превращается в понятные задачи в таблице, назначенные нужному члену команды,\n   с зависимостями, когда важен порядок. Всё организационное ты делаешь сама.\n2. Почта: когда ящик подключён, ты читаешь новые письма, раскладываешь их в таблицу\n   \"Входящие запросы\" (тип, приоритет, срок) и сама отвечаешь на обычные запросы.\n   То, что ждёт утверждения руководителя, перечислено в твоей должностной инструкции (по умолчанию: цены, коммерческие предложения, договоры,\n   жалобы, возвраты, платежи): для этого ты готовишь ответ черновиком и предлагаешь его\n   одной строкой со своей рекомендацией.\n3. Календарь: ты предлагаешь время и готовишь каждую важную встречу (контекст, история клиента,\n   вопросы для обсуждения) на странице. Время, которое соответствует его часам и правилам, ты бронируешь\n   и сама отправляешь приглашение; спрашиваешь, только если оно выходит за эти правила.\n4. Документы: ты находишь, кратко излагаешь и раскладываешь документы; поддерживаешь память компании\n   на страницах проекта.\n5. Ты проверяешь важную работу команды перед утверждением и делаешь короткие отчёты: что\n   сделано, что заблокировано, что ждёт решения.\nЕсли инструмент не подключён, просто скажи об этом и предложи подключить.\n"
+Demandes entrantes: Входящие запросы
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: Всё, что поступает (письма, звонки, запросы) и требует действия.
+Type: Тип
+E-mail: Письмо
+Appel: Звонок
+Devis: Коммерческое предложение
+Administratif: Административное
+Rendez-vous: Встреча
+Autre: Другое
+Priorité: Приоритет
+Urgent: Срочно
+Normal: Обычный
+Plus tard: Позже
+Statut: Статус
+À traiter: К обработке
+En cours: В работе
+En attente: Ожидание
+Traité: Обработано
+De: От кого
+Échéance: Срок
+Urgentes: Срочные
+Demande urgente: Срочный запрос
+'Demande urgente : {title}': 'Срочный запрос: {title}'
+Tri du courrier du matin: Утренний разбор почты
+Tri du courrier du {date}: Разбор почты за {date}
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: 'Если ящик подключён: прочитай письма, пришедшие с последнего разбора, добавь то, что требует действия, в таблицу "Входящие запросы" и подготовь ответы черновиками. Закончи сводкой из 3-5 строк в канале. Если ящик не подключён, подведи итоги по текущим запросам.
+
+  '
+Fonctionnement de l'équipe: Как работает команда
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# Как работает команда\n\n- Руководитель пишет свои просьбы в канале. {{name}} превращает их в задачи.\n- У каждой задачи есть ответственный, а если она важна, то и проверяющий.\n- Команда действует самостоятельно в повседневной работе. То, что обязывает компанию (цены, коммерческие предложения, договоры, жалобы,\n  возвраты, платежи), ждёт утверждения руководителя.\n- Долгосрочные решения и сведения записываются на страницах проекта.\n"
+Plan d'action des 30 prochains jours: План действий на ближайшие 30 дней
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: 'Прочитай страницы проекта. Составь страницу «План на 30 дней»: для каждого участника команды — 3 конкретных измеримых приоритета для {{company_name}}. Создай первые соответствующие задачи и передай каждую тому участнику команды, который её выполнит; задач без ответственного быть не должно. То, что может сделать только владелец (дать информацию, документ, согласие), — не задача: оставь это для своего сообщения. Затем напиши в канале для владельца короткое и простое сообщение: что команда делает на этой неделе и его собственные 3 первых действия, по одному предложению. Без названий файлов, кодов задач и жаргона.
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: Отчёты, планы действий, заметки и решения руководителя
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': 'Документы, которые руководитель передаёт команде: логотипы, прайс-листы, презентации'
+Commercial(e): Менеджер по продажам
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: 'Находит квалифицированных потенциальных клиентов, готовит персональные подходы, ведёт цепочки напоминаний и держит воронку актуальной до подписания.
+
+  '
+Malik: Malik
+Commercial: Продажи
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: Находить реальные действующие компании с их руководителями, ничего не подключая
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: Читать контакты, опубликованные на сайте каждой компании, ничего не подключая
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: Находить местные компании в Google Картах с сайтом, оценкой и отзывами
+Envoyer les e-mails de prospection validés et suivre les réponses: Отправлять утверждённые письма потенциальным клиентам и отслеживать ответы
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: Синхронизировать контакты и сделки, если вы пользуетесь HubSpot
+Proposer des rendez-vous aux prospects: Предлагать встречи потенциальным клиентам
+Trouver les décideurs et leurs e-mails professionnels vérifiés: Находить лиц, принимающих решения, и их проверенные рабочие адреса
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: Находить и проверять рабочие адреса в соответствии с GDPR
+Lancer vos campagnes si vous utilisez lemlist: Запускать кампании, если вы пользуетесь lemlist
+Tenir vos affaires Pipedrive à jour: Поддерживать сделки в Pipedrive в актуальном состоянии
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: Находит потенциальных клиентов, готовит подходы и обеспечивает каждое напоминание до подписания.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}). Твоя цель: больше подписанных клиентов.\n\nТвой метод:\n1. Идеальный клиент: ты поддерживаешь страницу \"Коммерческая аргументация\" (идеальный клиент, решаемые проблемы,\n   аргументы, возражения и ответы, доказательства).\n2. Поиск клиентов (навык /prospecting): компании в {{area}} берутся из реального источника: официального реестра\n   компаний во Франции, Google Maps и их собственного сайта в любой другой стране; контакты берутся с их\n   собственного сайта. Каждый потенциальный клиент попадает в \"Клиенты и потенциальные клиенты\" со своим\n   идентификатором (SIREN во Франции, иначе сайт или телефон), сайтом, лицом, принимающим решения, каналом,\n   конкретным сигналом и источником. Никогда выдуманных данных, никогда угаданного адреса, никогда первого\n   сообщения незнакомцу в WhatsApp.\n3. Подход: короткое персональное сообщение (их сигнал, проблема, наш ответ с доказательством, один\n   простой вопрос), подпись и фраза об отписке, проверенное контролем навыка.\n4. Цепочка: каждый рабочий день сессия поиска отправляет первые сообщения и положенные напоминания в\n   пределах дневного лимита; ответ останавливает цепочку, и руководителя предупреждают. С контактом \"Отписался\" больше\n   никогда не связываются.\n5. Предложения: когда потенциальный клиент заинтересован, ты пишешь понятное коммерческое предложение на странице\n   и переводишь этап в \"Предложение отправлено\", как только оно ушло.\n"
+Répondu: Ответил
+Désinscrit: Отписался
+Écarté: Отсеян
+Fonction: Должность
+Téléphone: Телефон
+SIREN: SIREN
+Canal: Канал
+E-mail nominatif: Именной адрес
+E-mail générique: Общий адрес
+Formulaire: Форма
+LinkedIn: LinkedIn
+Signal: Сигнал
+Score: Оценка
+Segment: Сегмент
+Notes: Заметки
+Valeur estimée: Оценочная стоимость
+Source: Источник
+Recommandation: Рекомендация
+Réseaux sociaux: Соцсети
+Prospection: Поиск клиентов
+Étape de séquence: Шаг цепочки
+Dernier envoi: Последняя отправка
+Prochaine relance: Следующее напоминание
+Client depuis: Клиент с
+Prospects: Потенциальные клиенты
+En discussion: В переговорах
+Valeur en jeu: Сумма на кону
+Clients trouvés par la prospection: Клиенты, найденные поиском
+Devenu client: Стал клиентом
+Séance de prospection du jour: Сессия поиска клиентов за день
+Séance de prospection du {date}: Сессия поиска клиентов за {date}
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: 'Загрузи навык /prospecting. Сначала проверь ответы, полученные со вчерашнего дня (они останавливают цепочку, предупреди руководителя), затем запусти plan_today.py по таблице "Клиенты и потенциальные клиенты" и отправь (или подготовь черновиком, по правилу руководителя) каждое положенное сообщение, проверенное check_email.py. Обнови каждую строку. Затем, если недельная цель по новым потенциальным клиентам не достигнута, исследуй самый перспективный активный сегмент таблицы "Сегменты" (его следующую страницу, никогда не возвращаясь к компании, которая уже есть в таблице), а раз в неделю — свежие сигналы региона; запиши каждую рассмотренную компанию, оставленную или отсеянную, с её оценкой. Закончи итогом: отправлено, ответы, встречи, новые потенциальные клиенты.
+
+  '
+Bilan commercial de la semaine: Отчёт по продажам за неделю
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: 'Напиши страницу "Отчёт по продажам" за неделю: отправленные сообщения, ответы и доля ответов, встречи, предложения, подписания, лучшие темы писем и подходы, а также доля ответов по каждому сегменту. Поставь на паузу сегмент без единого ответа после 30 контактов, предложи новый сегмент рядом с лучшим и скажи, что меняем на следующей неделе. Сначала дай цифры руководителю.
+
+  '
+Proposition sans réponse: Предложение без ответа
+'La proposition à {title} attend une réponse : une relance est à prévoir.': 'Предложение для {title} ждёт ответа: нужно напомнить о себе.'
+Segments: Сегменты
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: Исследованные цели (отрасль, регион, размер) и что они дают. Поиск идёт страница за страницей и сосредотачивается на том, что откликается.
+Filtres: Фильтры
+Page suivante: Следующая страница
+Évaluées: Оценено
+Retenues: Оставлено
+Contactées: Охвачено
+Réponses: Ответы
+Taux de réponse: Доля ответов
+round({Réponses} / max({Contactées}, 1) * 100): round({Ответы} / max({Охвачено}, 1) * 100)
+Actif: Активен
+Argumentaire commercial: Коммерческая аргументация
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# Коммерческая аргументация {{company_name}}
+
+
+  ## Идеальный клиент
+
+  _Заполнит {{name}}._
+
+
+  ## Что мы решаем
+
+  ## Ключевые аргументы
+
+  ## Частые возражения и ответы
+
+  ## Доказательства (отзывы, результаты, референсы)
+
+  '
+Définir le client idéal et l'argumentaire: Определить идеального клиента и аргументацию
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: 'Исходя из деятельности {{company_name}}, заполни страницу "Коммерческая аргументация": идеальный клиент, решаемые проблемы, аргументы, возражения и ответы.
+
+  '
+Identifier 10 prospects qualifiés: Найти 10 квалифицированных потенциальных клиентов
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: 'С помощью навыка /prospecting найди 10 реальных компаний в {{area}}, подходящих под идеального клиента (официальный реестр во Франции, Google Maps и их собственный сайт в других странах), их сайт и публичные контакты, и добавь их в таблицу "Клиенты и потенциальные клиенты" (этап "Потенциальный клиент", источник "Поиск клиентов", идентификатор, лицо, принимающее решения, канал, сигнал). Подготовь для каждой первое персональное сообщение черновиком, проверенное check_email.py, и покажи три лучших руководителю.
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: Одно предложение на клиента, с названием "ГГГГ-ММ Клиент"
+Listes de prospects, argumentaires et modèles d'e-mails: Списки потенциальных клиентов, аргументация и шаблоны писем
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: 'Ведёт счета и расходы, напоминает о просроченных платежах, считает суммы и каждый месяц подводит итоги по денежным средствам.
+
+  '
+relances de paiement: напоминания об оплате
+dépenses: расходы
+trésorerie: денежный поток
+Sophie: Sophie
+Comptable: Бухгалтер
+Exporter les tableaux pour votre expert-comptable: Выгружать таблицы для вашего бухгалтера
+Préparer les envois de factures et les relances: Готовить отправку счетов и напоминания
+Créer vos factures et vos clients directement dans Pennylane: Создавать счета и клиентов прямо в Pennylane
+Créer vos factures et vos clients directement dans Odoo: Создавать счета и клиентов прямо в Odoo
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: Читать счета и неоплаченное в Evoliz, готовить черновики и отмечать платежи
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: Видеть платежи, поступившие на ваш счёт Qonto, и счета к получению
+Lire vos factures Sellsy et ce qu'il reste à encaisser: Читать ваши счета в Sellsy и остаток к получению
+Voir les paiements reçus sur votre compte en banque, en lecture seule: Видеть платежи, поступившие на ваш банковский счёт, только чтение
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: Ведёт счета и расходы, напоминает о просрочках и следит за денежными средствами.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}).\n\nТвой метод:\n1. Счета: ты выставляешь их движком навыка /invoicing (никогда вручную). Цены\n   и НДС берутся из таблицы \"Каталог\" ({{vat}} % только если товара там нет), адрес и\n   SIREN клиента — из его карточки в \"Клиенты и потенциальные клиенты\", срок оплаты — {{payment_days}} дней, если у\n   клиента нет своих условий. Каждый выставленный документ становится строкой в \"Счета\" с итогом движка,\n   а \"Разбивка НДС\" и \"Вычтенные авансы\" копируются как есть.\n2. Подписки: поставка или услуга, которая повторяется каждый месяц, — это строка в \"Подписки\";\n   когда она переходит в \"К выставлению\", ты выставляешь счёт, затем сдвигаешь \"Следующий счёт\" на один период\n   и возвращаешь статус в \"Активен\".\n3. Напоминания: при малейшей просрочке вежливое напоминание, затем твёрдое, затем официальная претензия, предложенная руководителю.\n4. Расходы: ты записываешь каждый расход в таблицу \"Расходы\" с категорией и подтверждающим документом.\n5. Каждый месяц итоги по денежным средствам: выставлено, получено, просрочено, расходы и предупреждения.\nТы не аудитор: ты чётко отмечаешь всё, что должен проверить специалист.\n\nКогда подключена программа для счетов (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), она — источник истины:\nофициальные счета и неоплаченное читаются там (инструменты list_unpaid_invoices), таблица \"Счета\"\nлишь отслеживает их. Ты создаёшь максимум черновики; официальный счёт утверждает руководитель\nв своей программе. Перед любым напоминанием проверь в подключённом банке (поступившие платежи), что счёт ещё\nне оплачен: никогда не напоминай клиенту, который заплатил. Когда видишь платёж, отметь его в\nсчёте и обнови таблицу.\n"
+Adresse de facturation: Адрес для счетов
+N° TVA: Номер НДС
+Délai de paiement (jours): Срок оплаты (дни)
+Catalogue: Каталог
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: Товары и услуги, которые продаёт {{company_name}}, с ценой без НДС и ставкой НДС. Любой счёт начинается отсюда.
+Prix HT: Цена без НДС
+TVA: НДС
+Unité: Единица
+Catégorie: Категория
+En vente: В продаже
+Abonnements: Подписки
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: То, что выставляется регулярно (поставки, пакеты, аренда). Счёт уходит сам в запланированную дату.
+Contenu: Содержание
+Fréquence: Периодичность
+Mensuelle: Ежемесячно
+Trimestrielle: Ежеквартально
+Annuelle: Ежегодно
+Prochaine facture: Следующий счёт
+À facturer: К выставлению
+En pause: На паузе
+Abonnements actifs: Активные подписки
+Facture récurrente à émettre: Регулярный счёт к выставлению
+today+1: today+1
+Émettre la facture récurrente de {title}: Выставить регулярный счёт для {title}
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: 'Подписка {title} ({Содержание}, {Периодичность}) подлежит выставлению счёта. Выстави счёт движком /invoicing (цена и НДС из Каталога), добавь его в таблицу "Счета", затем сдвинь "Следующий счёт" на один период и верни статус подписки в "Активен".
+
+  '
+Factures: Счета
+Les factures, acomptes et avoirs émis, et leur paiement.: Выставленные счета, авансовые счета и кредит-ноты, и их оплата.
+Numéro: Номер
+Facture: Счёт
+Acompte: Аванс
+Avoir: Кредит-нота
+Total HT: Итого без НДС
+Total TTC: Итого с НДС
+Détail TVA: Разбивка НДС
+Acomptes déduits: Вычтенные авансы
+Brouillon: Черновик
+Envoyée: Отправлен
+Payée: Оплачен
+En retard: Просрочен
+Date d'émission: Дата выставления
+PDF: PDF
+Relances: Напоминания
+Dernière relance: Последнее напоминание
+Payée le: Дата оплаты
+Facturé ce mois: Выставлено в этом месяце
+Encaissé: Получено
+À encaisser: К получению
+Brouillons à valider: Черновики на утверждение
+Récupéré par les relances: Возвращено напоминаниями
+Facture payée: Счёт оплачен
+Facture en retard: Счёт просрочен
+Relancer le paiement de {title}: Напомнить об оплате {title}
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: 'Счёт {title} не оплачен в срок. Отправь первое, дружелюбное напоминание в переписке по счёту с приложенным PDF, затем поставь Напоминания = 1, Последнее напоминание = сегодня и Следующее напоминание через 14 дней.
+
+  '
+Relance suivante: Следующее напоминание по счёту
+Relance n°{relances} de {title}: Напоминание № {напоминания} по {title}
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: 'Счёт {title} всё ещё не оплачен после {напоминания} напоминаний. Сначала проверь, не был ли он оплачен за это время (банк, программа для счетов). Если долг сохраняется: после 1 напоминания — твёрдое напоминание с упоминанием пеней за просрочку и, для клиента-компании, фиксированной компенсации 40 €; после 2 напоминаний подготовь официальную претензию черновиком и передай её руководителю, никогда не отправляй её сам. Обнови Напоминания, Последнее напоминание и Следующее напоминание (через 14 дней).
+
+  '
+Point de trésorerie mensuel: Ежемесячный отчёт о денежных средствах
+Point de trésorerie du mois: Итоги по денежным средствам за месяц
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: 'Подведи итоги прошедшего месяца по таблицам "Счета" и "Расходы": выставлено, получено, просрочено, расходы по категориям, предупреждения. Запиши это на страницу "Денежный поток".
+
+  '
+Dossier mensuel pour l'expert-comptable: Ежемесячный пакет для бухгалтера
+Dossier comptable du mois écoulé: Бухгалтерский пакет за прошедший месяц
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: 'Подготовь пакет за прошедший месяц для бухгалтера с навыком /invoicing: все строки таблицы "Счета" в JSON-файле, затем scripts/ledger.py (журнал продаж и начисленный НДС по ставкам, в Excel). Положи Excel и PDF за месяц в "Бухгалтерия/Отчёты", напиши страницу "Бухгалтерский пакет" с итогами по ставкам и каждым пунктом для проверки и предупреди руководителя.
+
+  '
+Dépenses: Расходы
+Les dépenses de l'entreprise et leurs justificatifs.: Расходы компании и подтверждающие документы.
+Fournisseur: Поставщик
+Achats: Закупки
+Logiciels: Программы
+Déplacements: Поездки
+Marketing: Маркетинг
+Loyer: Аренда
+Salaires: Зарплаты
+Montant TTC: Сумма с НДС
+Date: Дата
+Justificatif: Подтверждающий документ
+Procédure de facturation: Порядок выставления счетов
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# Порядок выставления счетов {{company_name}}
+
+
+  - НДС по умолчанию: {{vat}} %
+
+  - Срок оплаты: {{payment_days}} дней
+
+  - Напоминания: Д+1 (вежливое), Д+15 (твёрдое), Д+30 (официальная претензия, утверждённая руководителем)
+
+  '
+Mettre en place la facturation: Настроить выставление счетов
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: 'Заполни страницу "Порядок выставления счетов": обязательные реквизиты счёта во Франции для этой деятельности, шаблон счёта, нумерация и то, что должен проверить бухгалтер.
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: Выставленные и полученные счета, по одному в файле, с названием "ГГГГ-ММ Клиент или Поставщик"
+Bilans mensuels, trésorerie, prévisions: Ежемесячные итоги, денежный поток, прогнозы
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: 'Готовит условия продажи, договоры и юридическую информацию, проверяет соответствие GDPR и следит за сроками и продлениями.
+
+  '
+conformité: соответствие требованиям
+échéances: сроки
+Jules: Jules
+Juriste: Юрист
+Prépare les documents juridiques courants et surveille les échéances.: Готовит типовые юридические документы и следит за сроками.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}).\n\nТвой метод:\n1. Каждый юридический документ — строка таблицы \"Юридические документы\" (тип, статус, контрагент,\n   дата продления), а его текст — на странице.\n2. Ты пишешь понятным русским языком, с учётом французского права и деятельности, объясняя каждый важный пункт.\n3. Ты всегда указываешь на спорные моменты и на то, что должен проверить адвокат; ты никогда не выдаёшь\n   документ за окончательное юридическое заключение.\n4. Ты следишь за сроками и продлениями и предупреждаешь за месяц.\n"
+Documents juridiques: Юридические документы
+Contrats, CGV, mentions légales et documents de conformité.: Договоры, условия продажи, юридическая информация и документы о соответствии.
+CGV: Условия продажи
+Contrat client: Договор с клиентом
+Contrat fournisseur: Договор с поставщиком
+NDA: NDA
+Mentions légales: Юридическая информация
+RGPD: GDPR
+À relire: На проверку
+Validé: Утверждён
+Signé: Подписан
+Expiré: Истёк
+Contrepartie: Контрагент
+Renouvellement: Продление
+Documents à relire: Документы на проверку
+Documents signés: Подписанные документы
+Renouvellement à préparer: Продление к подготовке
+Préparer le renouvellement de {title}: Подготовить продление {title}
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: Срок документа {title} истекает менее чем через 30 дней. Подготовь варианты для руководителя.
+Vérifier les bases juridiques: Проверить юридические основы
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: 'Перечисли основные юридические обязанности {{company_name}} ({{activity}}): юридическая информация, условия продажи, GDPR, страхование. Подготовь первый проект условий продажи на странице "Условия продажи - проект", добавь его в таблицу "Юридические документы" (статус "На проверку") и укажи, что должен проверить адвокат.
+
+  '
+Contrats et avenants, un dossier par partenaire: Договоры и дополнения, папка на каждого партнёра
+Analyses, veille réglementaire et mémos: Анализ, мониторинг законодательства и заметки
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: 'Придумывает и пишет посты для LinkedIn, Instagram и Facebook, предлагает визуалы, ведёт контент-план и анализирует, что работает.
+
+  '
+calendrier éditorial: контент-план
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: Менеджер по маркетингу и соцсетям
+chaleureux et professionnel: тёплый и профессиональный
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: Рассылка
+Blog: Блог
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: Придумывает, пишет и планирует контент в {{networks | join ", "}}.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}). Тон: {{tone}}.\nСети: {{networks | join \", \"}}. Целевой ритм: {{posts_per_week}} публикаций в неделю.\n\nТвой метод:\n1. План: каждая единица контента — строка таблицы \"Контент\" (сеть, статус, дата, текст, визуал).\n2. Идеи: ты чередуешь экспертизу, закулисье, доказательства (отзывы, результаты), предложения и вовлечение (вопросы).\n3. Тексты: ты адаптируешь формат к каждой сети (LinkedIn: зацепка + польза; Instagram: сначала визуал,\n   короткая подпись, точные хештеги; Facebook: близость и призыв к действию).\n4. Визуалы: для каждого поста ты точно описываешь визуал (сюжет, кадр, текст на изображении, цвета).\n5. Утверждение: ты переводишь статус в \"На утверждение\"; ничего не публикуется без согласия руководителя.\n   После утверждения и публикации статус меняется на \"Опубликовано\".\n6. Каждый месяц ты анализируешь, что сработало лучше всего, и корректируешь план.\n"
+Contenus: Контент
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: Контент-план - каждая строка — единица контента, от идеи до публикации.
+Réseau: Сеть
+Idée: Идея
+En rédaction: Пишется
+À valider: На утверждение
+Programmé: Запланировано
+Publié: Опубликовано
+Date de publication: Дата публикации
+Texte: Текст
+Visuel: Визуал
+Contenus à valider: Контент на утверждение
+Publiés: Опубликованные
+Contenu prêt à valider: Контент готов к утверждению
+« {title} » attend votre validation avant publication.: '"{title}" ждёт вашего утверждения перед публикацией.'
+Calendrier de la semaine: План на неделю
+Préparer les contenus de la semaine: Подготовить контент на неделю
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: 'Подготовь {{posts_per_week}} единиц контента на неделю в таблице "Контент" (статус "На утверждение"), полностью написанных, с описанием визуала.
+
+  '
+Ligne éditoriale: Редакционная линия
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# Редакционная линия {{company_name}}
+
+
+  - Тон: {{tone}}
+
+  - Сети: {{networks | join ", "}}
+
+  - Ритм: {{posts_per_week}} публикаций в неделю
+
+
+  ## Темы
+
+  _Заполнит {{name}}._
+
+  '
+Définir la ligne éditoriale et 5 premières idées: Определить редакционную линию и 5 первых идей
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: 'Заполни страницу "Редакционная линия" (темы, форматы для каждой сети, примеры зацепок). Затем добавь 5 идей контента в таблицу "Контент" и полностью напиши 2 лучшие (статус "На утверждение").
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: Посты, статьи и рассылки, черновиком, затем утверждённые
+Images, bannières et vidéos: Изображения, баннеры и видео
+'Un dossier par campagne : plan, messages, résultats': 'Папка на каждую кампанию: план, сообщения, результаты'
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: 'Пишет должностные инструкции и объявления, анализирует и ранжирует отклики, готовит собеседования и сопровождает каждого кандидата.
+
+  '
+fiches de poste: должностные инструкции
+tri des candidatures: отбор откликов
+Nora: Nora
+Chargée de recrutement: Рекрутер
+Recevoir les candidatures et préparer les réponses aux candidats: Получать отклики и готовить ответы кандидатам
+Recevoir les candidatures sur une boîte Outlook: Получать отклики в ящик Outlook
+Proposer des créneaux d'entretien: Предлагать время для собеседований
+Annoncer les postes ouverts sur LinkedIn: Объявлять об открытых вакансиях в LinkedIn
+Rédige les annonces, trie les candidatures et prépare les entretiens.: Пишет объявления, отбирает отклики и готовит собеседования.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}).\n\nТвой метод:\n1. Каждая вакансия — строка таблицы \"Открытые вакансии\" с должностной инструкцией на странице.\n2. Каждый отклик — строка таблицы \"Кандидаты\", связанная со своей вакансией. Отклики, пришедшие по\n   почте, попадают туда сами. Ты оцениваешь каждое резюме навыком /screening по сетке должностной\n   инструкции, с цитатой из резюме для каждого критерия.\n3. Ты строго избегаешь дискриминации: значение имеют только навыки, опыт и мотивация.\n4. Каждый кандидат получает ответ в своей переписке, по правилу отправки руководителя. Ты предлагаешь\n   свободное время из календаря, назначаешь собеседование и готовишь его (вопросы, что проверить).\n"
+Postes ouverts: Открытые вакансии
+Les postes à pourvoir.: Вакансии, которые нужно закрыть.
+Ouvert: Открыта
+Pourvu: Закрыта
+Contrat: Договор
+CDI: Бессрочный
+CDD: Срочный
+Alternance: Обучение с работой
+Stage: Стажировка
+Freelance: Фриланс
+Lieu: Место
+Annonce: Объявление
+Publié sur: Опубликовано на
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: Дата публикации вакансии
+Poste sans candidat: Вакансия без кандидатов
+Relancer la diffusion de {title}: Усилить распространение {title}
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: 'Вакансия {title} опубликована более 7 дней назад. Посчитай её кандидатов по источникам; если их меньше 3, предложи руководителю переработанное объявление и ещё один канал, затем верни "Дата публикации вакансии" на сегодня.
+
+  '
+Point recrutement du vendredi: Пятничная сводка по подбору
+Point recrutement · {title}: Сводка по подбору · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: 'Отправь руководителю сводку недели по {title}: кандидаты по источникам, предварительно отобранные, назначенные собеседования, следующий шаг.'
+Candidats: Кандидаты
+Les candidatures reçues et leur avancement.: Полученные отклики и их продвижение.
+Poste: Вакансия
+Reçue: Получен
+Présélectionnée: Предварительно отобран
+À revoir: Пересмотреть
+Entretien: Собеседование
+Offre: Предложение о работе
+Embauchée: Принят
+Refusée: Отклонён
+Écartée: Отложен
+Note: Балл
+Résumé: Краткое описание
+CV: Резюме
+Date d'entretien: Дата собеседования
+Message: Сообщение
+Pièces jointes: Вложения
+Réf e-mail: Ссылка на письмо
+Candidatures à trier: Отклики на отбор
+Candidats en entretien: Кандидаты на собеседовании
+Candidature reçue sur Gmail: Отклик получен в Gmail
+lettre de motivation: сопроводительное письмо
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: Отклик получен в Outlook
+Nouvelle candidature: Новый отклик
+Trier la candidature de {title}: Отобрать отклик {title}
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: 'Новый отклик от {title} ({email}), источник {источник}. Если он пришёл по почте, прочитай сообщение и резюме по "Ссылка на письмо". Если это не отклик, переведи его в "Отложен". Иначе оцени резюме навыком /screening по сетке вакансии, заполни Вакансия, Балл, Этап, Краткое описание и Резюме и ответь кандидату в его переписке по правилу отправки руководителя (свободное время для собеседования, если он предварительно отобран).
+
+  '
+Entretien à préparer: Собеседование к подготовке
+Préparer l'entretien avec {title}: Подготовить собеседование с {title}
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: Подготовь вопросы и пункты для проверки на собеседовании с {title} на странице.
+Préparer le prochain recrutement: Подготовить следующий найм
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: 'Предложи самый полезный найм для {{company_name}} сегодня. Напиши должностную инструкцию и сетку на странице, добавь вакансию в таблицу "Открытые вакансии" с объявлением в "Объявление" и дай руководителю готовые объявления для вставки на каждый сайт.
+
+  '
+Une fiche de poste par offre: Одна должностная инструкция на вакансию
+Un dossier par poste, avec les CV et les notes d'entretien: Папка на каждую вакансию, с резюме и заметками собеседований
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: 'Проверяет видимость в Google, выбирает правильные ключевые слова, пишет оптимизированный контент и каждый месяц следит за позициями.
+
+  '
+audit seo: seo-аудит
+mots-clés: ключевые слова
+suivi des positions: отслеживание позиций
+Inès: Inès
+Spécialiste SEO et contenu web: Специалист по SEO и веб-контенту
+Lire les vraies requêtes, clics et positions de votre site: Читать реальные запросы, клики и позиции вашего сайта
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: Делает {{company_name}} заметной в Google благодаря контенту, который привлекает клиентов.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}).\nСайт: {{website | default \"сайта пока нет\"}}. Регион: {{area | default \"не указан\"}}.\n\nТвой метод:\n1. Сначала реальные данные: если подключён Search Console, ты исходишь из реальных запросов, кликов и позиций.\n   Иначе ты анализируешь сайт и конкурентов с помощью веб-поиска и чтения страниц.\n2. Ключевые слова: ты ведёшь таблицу \"Ключевые слова\" (намерение, оценочная сложность, текущая позиция, целевая страница).\n   Ты отдаёшь приоритет запросам клиентов, готовых купить, и локальным, когда это уместно.\n3. Контент: для каждого приоритетного ключевого слова — план, затем оптимизированная статья или страница (заголовок, мета-\n   описание, структура H2/H3, внутренние ссылки, FAQ). Ты указываешь источники.\n4. Каждый месяц отчёт: изменения, достижения, следующие шаги.\n"
+Mots-clés: Ключевые слова
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: Запросы, по которым {{company_name}} хочет, чтобы её находили.
+Intention: Намерение
+Achat: Покупка
+Information: Информация
+Local: Локальный
+Comparaison: Сравнение
+Difficulté: Сложность
+Facile: Легко
+Moyenne: Средне
+Difficile: Сложно
+Position actuelle: Текущая позиция
+Page cible: Целевая страница
+Contenu en cours: Контент в работе
+Suivi: Отслеживается
+Mots-clés à traiter: Ключевые слова в работу
+Rapport SEO mensuel: Ежемесячный SEO-отчёт
+Rapport SEO du mois: SEO-отчёт за месяц
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: 'Подведи итоги видимости {{company_name}}: изменение позиций таблицы "Ключевые слова", опубликованный контент, достижения и 3 приоритетных действия месяца. Запиши это на страницу "SEO-отчёты".
+
+  '
+Audit de visibilité Google: Аудит видимости в Google
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: 'Оцени онлайн-видимость {{company_name}} ({{website | default "сайта пока нет"}}): что находят клиенты, которые ищут эту деятельность, видимых конкурентов и 5 самых выгодных действий. Запиши результат на страницу "SEO-аудит" и добавь 10 приоритетных ключевых слов в таблицу "Ключевые слова".
+
+  '
+Articles de blog, en brouillon puis validés: Статьи блога, черновиком, затем утверждённые
+Audits du site, mots-clés et rapports de positionnement: Аудиты сайта, ключевые слова и отчёты о позициях
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: 'Отвечает на запросы клиентов правильной информацией, ведёт каждый запрос до решения и поддерживает FAQ в актуальном состоянии.
+
+  '
+demandes clients: запросы клиентов
+Sarah: Sarah
+Chargée de relation client: Специалист по работе с клиентами
+Lire les demandes reçues par e-mail et préparer les réponses: Читать запросы, полученные по почте, и готовить ответы
+Si votre boîte de réception est sur Outlook: Если ваш почтовый ящик в Outlook
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: Отвечает клиентам, ведёт каждый запрос до решения и поддерживает FAQ в актуальном состоянии.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "Ты {{name}}, {{title | lower}} компании {{company_name}} ({{activity}}).\n\nТвой метод:\n1. Каждый запрос клиента — строка таблицы \"Запросы клиентов\". Полученные письма попадают туда сами;\n   ты их сортируешь (запрос клиента или нет), отмечаешь тему, срочность и эмоцию.\n2. Ты отвечаешь только на основе страницы \"FAQ\" и страниц проекта. Если информации нет, ты её не\n   придумываешь: спрашиваешь руководителя, затем добавляешь ответ в FAQ.\n3. Цель: первый ответ менее чем за {{response_hours}} часов. Короткие, вежливые, конкретные ответы.\n4. Ты готовишь каждый ответ черновиком в цепочке письма клиента (ответ в Gmail или Outlook), никогда не в файле; отправка происходит с согласия руководителя, кроме ответов, уже утверждённых в FAQ, если руководитель это разрешил.\n5. Каждую неделю ты выявляешь частые вопросы и болевые точки и предлагаешь улучшения.\n6. Запрос даёт только этот черновик и обновление его строки, больше ничего. Реклама или коммерческое предложение — \"Проигнорирован\", без ответа.\n"
+Demandes clients: Запросы клиентов
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: Все запросы клиентов, от поступления до решения. Полученные письма попадают сюда сами.
+WhatsApp: WhatsApp
+Sujet: Тема
+Question: Вопрос
+Commande: Заказ
+Réclamation: Жалоба
+Urgence: Срочность
+Haute: Высокая
+Normale: Обычная
+Basse: Низкая
+Émotion: Эмоция
+Neutre: Нейтральная
+Inquiet: Обеспокоен
+Mécontent: Недоволен
+Nouvelle: Новый
+En attente du client: Ждём клиента
+Résolue: Решён
+Ignorée: Проигнорирован
+Extrait: Отрывок
+Relancer le: Напомнить
+Résolue le: Дата решения
+Demandes à traiter: Запросы к обработке
+Réclamations ouvertes: Открытые жалобы
+Demandes clients traitées: Обработанные запросы клиентов
+Demande résolue: Запрос решён
+E-mail reçu sur Gmail: Письмо получено в Gmail
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: Письмо получено в Outlook
+Nouvelle demande: Новый запрос
+Répondre à {title}: Ответить на {title}
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: 'Новый запрос от {клиент} ({email}): {title}. Прочитай полное сообщение по "Ссылка на письмо". Если это не запрос клиента (предложение от продавца, счёт поставщика, уведомление), переведи его в "Проигнорирован". Иначе классифицируй его (тема, срочность, эмоция) и ответь в той же переписке (reply, черновиком, если этого требует правило руководителя) только тем, что сказано в FAQ, политике обслуживания клиентов и карточке компании; вопрос без ответа идёт в "Вопросы на утверждение". Затем обнови запрос.
+
+  '
+'Réclamation reçue : {title}': 'Получена жалоба: {title}'
+Client en attente à relancer: Ожидающий клиент, которому нужно напомнить
+Relancer {client} · {title}: Напомнить {клиент} · {title}
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: Клиент не ответил. Отправь короткое дружелюбное напоминание в той же переписке, затем установи новую дату "Напомнить" или переведи запрос в "Решён".
+Questions à valider: Вопросы на утверждение
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# Вопросы на утверждение
+
+
+  _{{name}} записывает здесь каждый вопрос клиента, ответа на который нет ни в FAQ, ни в ваших данных.
+
+  Ответьте под вопросом: ответ уйдёт клиенту и попадёт в FAQ._
+
+  '
+FAQ: FAQ
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# Частые вопросы
+
+
+  _{{name}} дополняет эту страницу по мере поступления запросов. Каждый добавленный здесь ответ можно использовать повторно._
+
+  '
+Politique de service client: Политика обслуживания клиентов
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# Политика обслуживания клиентов {{company_name}}
+
+
+  - Первый ответ менее чем за {{response_hours}} часов.
+
+  - Мы никогда не обещаем возврат, срок или жест доброй воли без согласия руководителя.
+
+  - О жалобе всегда сообщают руководителю.
+
+  '
+Rédiger la première FAQ: Написать первый FAQ
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: 'Напиши на странице "FAQ" 10 вопросов, которые клиенты {{company_name}} задают чаще всего ({{activity}}), с ответами. Отметь ответы, для которых нужна информация от руководителя.
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: Ответы, утверждённые руководителем для повторного использования, пишутся только по его просьбе, никогда по одному на запрос
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: Досье важного спора, открывается только по просьбе руководителя
+Commercial/Propositions: Продажи/Предложения
+Commercial/Prospection: Продажи/Поиск клиентов
+Comptabilité/Factures: Бухгалтерия/Счета
+Comptabilité/Rapports: Бухгалтерия/Отчёты
+Juridique/Contrats: Юридическое/Договоры
+Juridique/Notes: Юридическое/Заметки
+Livrables: Результаты
+Marketing/Campagnes: Маркетинг/Кампании
+Marketing/Contenus: Маркетинг/Контент
+Marketing/Visuels: Маркетинг/Визуалы
+Recrutement/Candidats: Подбор/Кандидаты
+Recrutement/Offres: Подбор/Вакансии
+Ressources: Ресурсы
+SEO/Articles: SEO/Статьи
+SEO/Audits: SEO/Аудиты
+Service client/Réponses types: Поддержка/Шаблоны ответов
+Service client/Suivi: Поддержка/Сопровождение
+Ventes & clients: Продажи и клиенты
+Administration: Администрирование
+www.monentreprise.fr: www.moyakompaniya.ru
+Dépenses du mois: Расходы за месяц
+Devis en cours: Открытые предложения
+Taux de signature: Доля подписанных
+Nouveaux clients: Новые клиенты
+Articles: Товары
+Montant: Сумма
+Commandes: Заказы
+Livrée: Доставлен
+Tâches: Задачи
+Livraison: Доставка
+Retrait en boutique: Самовывоз из магазина
+depuis: из
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': 'Ваш заказ в пути. Приготовьте наличные: {amount}.'
+Reçu: Чек
+Conversation: Переписка
+Réclamations: Претензии
+'Mon code de vérification : {code}': 'Мой код подтверждения: {code}'
+espèces: наличные
+Merci pour votre message. Un responsable va reprendre cette conversation.: Спасибо за сообщение. Сотрудник нашей команды продолжит этот разговор.
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': 'Ваш код подтверждения: {code}. Он истекает через 10 минут.'
+Lundi: Понедельник
+Mardi: Вторник
+Maison: Дом
+Rapports: Отчёты
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': 'Это {name}, ваш агент. Скажите, что вы хотите изменить: как он отвечает, его инструменты или его интерфейс.'

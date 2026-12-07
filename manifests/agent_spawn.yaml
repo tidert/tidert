@@ -1,0 +1,8 @@
+id: agent_spawn
+version: 1.0.0
+description: Spawn and supervise sub-agents (background, blocking, parallel).
+tools:
+  # Runtime-verified: delegation is one tool, `agent`, with modes
+  # (spawn/wait/status/cancel/list) expressed through its args - not separate
+  # tools. See internal/runtime/toolname/toolname.go and system_modules.go.
+  - { name: agent, description: Delegate to a specialist sub-agent (coordinator role only)., risk_level: medium, params: [{name: agent, type: string}, {name: task, type: string}] }

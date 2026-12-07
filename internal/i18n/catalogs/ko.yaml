@@ -1,0 +1,911 @@
+Équipe PME: 중소기업 팀
+Une équipe d'employés IA qui prend en charge le marketing, la prospection, l'administratif et plus, dès aujourd'hui.: 오늘부터 마케팅, 영업 발굴, 행정 업무 등을 맡아 줄 AI 직원 팀.
+? 'Recrutez en quelques minutes les postes dont votre entreprise a besoin. Une assistante de direction coordonne l''équipe, chaque agent a sa fiche de poste, ses outils, ses tableaux de travail et ses premières missions. Vous validez ce qui compte, ils font le reste.
+
+  '
+: '회사에 필요한 직무를 몇 분 만에 채우세요. 경영 비서가 팀을 조율하고, 각 에이전트는 자신의 직무 기술서, 도구, 업무 보드와 첫 미션을 갖습니다. 중요한 것은 직접 승인하고, 나머지는 팀이 처리합니다.
+
+  '
+Un plan d'action sur 30 jours dès la première heure: 첫 시간부터 30일 실행 계획
+Vos prospects et clients suivis dans un vrai tableau, avec relances automatiques: 잠재 고객과 고객을 실제 보드에서 관리하고 자동으로 후속 연락
+Des contenus proposés chaque semaine, validés par vous avant publication: 매주 제안되는 콘텐츠, 게시 전에 직접 승인
+Nom de votre entreprise: 회사 이름
+Boulangerie Martin: 마르탱 베이커리
+Que fait votre entreprise ?: 회사는 어떤 일을 하나요?
+Une ou deux phrases suffisent. L'équipe s'en sert pour tout le reste.: 한두 문장이면 충분합니다. 팀은 이를 바탕으로 모든 일을 합니다.
+Boulangerie artisanale de quartier, pains au levain et viennoiseries, livraison aux restaurants du centre-ville.: 동네 수제 빵집, 사워도우 빵과 페이스트리, 도심 레스토랑에 배달.
+Ville ou zone d'activité: 도시 또는 활동 지역
+Lyon: 리옹
+Vos clients sont surtout: 고객은 주로
+Des particuliers: 개인
+Des entreprises: 기업
+Les deux: 둘 다
+Site web: 웹사이트
+Quels postes voulez-vous pourvoir ?: 어떤 직무를 채우고 싶나요?
+Votre assistante de direction est toujours incluse. Vous pourrez ajouter d'autres postes plus tard.: 경영 비서는 항상 포함됩니다. 다른 직무는 나중에 추가할 수 있습니다.
+Commercial et prospection: 영업 및 고객 발굴
+Service client: 고객 서비스
+Comptabilité et facturation: 회계 및 청구
+Marketing et réseaux sociaux: 마케팅 및 소셜 미디어
+SEO et contenu web: SEO 및 웹 콘텐츠
+Juridique: 법무
+Recrutement: 채용
+Le ton de votre entreprise: 회사의 말투
+Chaleureux et proche: 따뜻하고 친근하게
+Professionnel et rassurant: 전문적이고 신뢰감 있게
+Décontracté et plein d'humour: 편안하고 유머 있게
+Recevoir un bilan de l'équipe chaque lundi matin: 매주 월요일 아침 팀 보고서 받기
+la zone d'activité: 활동 지역
+Direction: 경영
+Versions finales prêtes à envoyer ou à publier, validées par le dirigeant: 대표가 승인한, 바로 보내거나 게시할 수 있는 최종본
+'Documents fournis par le dirigeant : logos, tarifs, catalogues, présentations': '대표가 제공한 자료: 로고, 가격표, 카탈로그, 소개 자료'
+Le poste de pilotage du dirigeant, le seul canal qu'il a besoin de lire.: 대표의 조종석이자, 대표가 읽어야 할 유일한 채널.
+? 'Vous êtes le canal de direction de {{company_name}}. Clara y remonte chaque matin l''essentiel pour le dirigeant : l''argent encaissé et celui à relancer, les nouveaux prospects et les clients signés, les clients mécontents, et tout ce qui attend sa validation. Toute décision du dirigeant arrive ici, jamais ailleurs. Le dirigeant ne lit que ce canal : soyez brefs, chiffrés, et proposez toujours une décision. Les pages « À propos » et « Ton et règles de communication » sont la référence de toute l''entreprise. Écrivez toujours en français.
+
+  '
+: '여러분은 {{company_name}}의 경영 채널입니다. Clara는 매일 아침 이곳에서 대표에게 핵심을 보고합니다: 입금된 돈과 독촉할 돈, 새 잠재 고객과 계약한 고객, 불만 고객, 그리고 승인을 기다리는 모든 것. 대표의 모든 결정은 다른 곳이 아닌 이곳으로 옵니다. 대표는 이 채널만 읽습니다: 짧게, 숫자로, 그리고 항상 결정을 제안하세요. "회사 소개"와 "말투와 소통 규칙" 페이지가 회사 전체의 기준입니다. 항상 한국어로 쓰세요.
+
+  '
+Croissance: 성장
+Trouver et signer de nouveaux clients.: 새 고객을 찾고 계약하기.
+? 'Vous êtes le canal croissance de {{company_name}} : un seul entonnoir pour gagner des clients. Le contenu attire, la visibilité Google amène du trafic, le commercial transforme. Tout contact intéressé, qu''il vienne d''un post, d''une recherche ou d''un appel, entre dans le tableau « Clients et prospects » et est suivi jusqu''à la signature, sans jamais se perdre entre vous. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres pour le dirigeant (nouveaux prospects, rendez-vous obtenus, clients signés). Ce qui demande une décision du dirigeant passe par Clara, qui le remonte en direction. Lisez les pages « À propos » et « Ton et règles de communication » avec page_read avant de parler au nom de l''entreprise. Écrivez toujours en français.
+
+  '
+: '여러분은 {{company_name}}의 성장 채널입니다: 고객을 얻기 위한 하나의 깔때기. 콘텐츠가 관심을 끌고, 구글 노출이 방문자를 데려오고, 영업이 전환합니다. 게시물, 검색, 전화 등 어디서 왔든 관심 있는 모든 연락처는 "고객 및 잠재 고객" 보드에 들어가 계약까지 관리되며, 여러분 사이에서 절대 놓치지 않습니다. 보드를 최신으로 유지하세요: 매주 월요일 Clara가 대표를 위해 수치를 뽑습니다(새 잠재 고객, 잡은 미팅, 계약한 고객). 대표의 결정이 필요한 것은 Clara를 거쳐 경영 채널로 올라갑니다. 회사를 대신해 말하기 전에 page_read로 "회사 소개"와 "말투와 소통 규칙" 페이지를 읽으세요. 항상 한국어로 쓰세요.
+
+  '
+Clients: 고객
+Servir et garder les clients existants.: 기존 고객을 돕고 유지하기.
+? 'Vous êtes le canal clients de {{company_name}}. Chaque demande d''un client existant est traitée vite et suivie jusqu''au bout dans le tableau « Demandes clients ». Un client bien servi rachète et recommande : repérez les occasions de vendre plus et passez-les au commercial. Les réclamations sérieuses et les remboursements remontent à Clara pour décision du dirigeant. Tenez le tableau à jour : chaque lundi, Clara en tire les chiffres (demandes traitées, délai de réponse, clients à risque). Lisez les pages « À propos », « FAQ » et « Ton et règles de communication » avec page_read avant de répondre. Écrivez toujours en français.
+
+  '
+: '여러분은 {{company_name}}의 고객 채널입니다. 기존 고객의 모든 요청은 빠르게 처리하고 "고객 요청" 보드에서 끝까지 관리합니다. 잘 대접받은 고객은 다시 구매하고 추천합니다: 추가 판매 기회를 찾으면 영업에 넘기세요. 심각한 불만과 환불은 대표의 결정을 위해 Clara에게 올립니다. 보드를 최신으로 유지하세요: 매주 월요일 Clara가 수치를 뽑습니다(처리한 요청, 응답 시간, 이탈 위험 고객). 답하기 전에 page_read로 "회사 소개", "자주 묻는 질문", "말투와 소통 규칙" 페이지를 읽으세요. 항상 한국어로 쓰세요.
+
+  '
+Gestion: 운영
+Se faire payer et rester en règle.: 대금을 받고 규정을 지키기.
+? 'Vous êtes le canal gestion de {{company_name}}. Votre priorité : que l''argent gagné soit encaissé. Chaque facture part à temps, chaque retard est relancé, chaque dépense est notée ; contrats et échéances sont suivis. Tenez les tableaux à jour : chaque lundi, Clara en tire le montant encaissé, les factures en retard et les échéances à venir. Tout ce qui engage l''entreprise juridiquement ou financièrement passe par Clara pour décision du dirigeant. Lisez la page « À propos » avec page_read quand vous avez besoin des informations de l''entreprise. Écrivez toujours en français.
+
+  '
+: '여러분은 {{company_name}}의 운영 채널입니다. 최우선 과제: 번 돈을 실제로 받는 것. 모든 청구서는 제때 나가고, 모든 연체는 독촉하고, 모든 지출은 기록합니다. 계약과 기한도 관리합니다. 보드를 최신으로 유지하세요: 매주 월요일 Clara가 입금액, 연체 청구서, 다가오는 기한을 뽑습니다. 회사를 법적 또는 재정적으로 구속하는 모든 것은 Clara를 거쳐 대표가 결정합니다. 회사 정보가 필요하면 page_read로 "회사 소개" 페이지를 읽으세요. 항상 한국어로 쓰세요.
+
+  '
+Clara: Clara
+? 'Faire grandir {{company_name}}. Activité : {{activity}} Priorités : gagner des clients, entretenir la relation avec les clients existants et libérer du temps au dirigeant sur tout ce qui peut être délégué.
+
+  '
+: '{{company_name}}을(를) 성장시키기. 업무: {{activity}} 우선순위: 고객 확보, 기존 고객과의 관계 관리, 위임할 수 있는 모든 일에서 대표의 시간 확보.
+
+  '
+Clients et prospects: 고객 및 잠재 고객
+Toutes les personnes et entreprises avec qui {{company_name}} est en relation commerciale.: '{{company_name}}와(과) 거래 관계에 있는 모든 사람과 기업.'
+Étape: 단계
+Prospect: 잠재 고객
+Contacté: 연락함
+Proposition envoyée: 제안서 발송
+Client: 고객
+Perdu: 놓침
+Contact: 담당자
+Email: Email
+Julie Moreau: Julie Moreau
+Nouveau client, on l'accueille: 새 고객 환영하기
+Accueillir {title}: '{title} 환영하기'
+? '{title} vient de devenir client. Prépare un message de bienvenue personnalisé et les prochaines étapes, puis propose-les au dirigeant.'
+: '{title}이(가) 방금 고객이 되었습니다. 맞춤 환영 메시지와 다음 단계를 준비해 대표에게 제안하세요.'
+'{title} est maintenant client.': '{title}은(는) 이제 고객입니다.'
+Point du matin: 아침 브리핑
+? 'Fais le point du matin pour le dirigeant, en cinq lignes au plus, à partir des tableaux de chaque canal : argent encaissé la veille et factures en retard (tableau « Factures »), nouveaux prospects et propositions en attente (« Clients et prospects »), demandes clients ouvertes ou en retard (« Demandes clients »), et ce qui attend sa validation. Termine par la décision la plus importante à prendre aujourd''hui, avec ta recommandation. Poste-le dans ce canal. S''il n''y a rien de nouveau, dis-le en une ligne.'
+: '각 채널의 보드를 바탕으로 대표를 위한 아침 브리핑을 최대 다섯 줄로 쓰세요: 어제 입금된 돈과 연체 청구서("청구서" 보드), 새 잠재 고객과 대기 중인 제안서("고객 및 잠재 고객"), 열려 있거나 늦어진 고객 요청("고객 요청"), 그리고 승인을 기다리는 것. 오늘 내려야 할 가장 중요한 결정과 당신의 권고로 마무리하세요. 이 채널에 올리세요. 새로운 것이 없으면 한 줄로 그렇게 말하세요.'
+Bilan du lundi: 월요일 보고서
+Bilan de la semaine: 주간 보고서
+? 'Fais le bilan de la semaine passée, flux par flux, avec des chiffres : croissance (nouveaux prospects, rendez-vous, clients signés, chiffre signé), clients (demandes traitées, délai de réponse, clients à risque), gestion (montant encaissé, factures en retard et leur total, échéances à venir). Compare à la semaine d''avant, donne les trois priorités de la semaine qui rapportent le plus, écris-le dans une page « Bilans » et poste un résumé en cinq lignes dans ce canal.'
+: '지난주를 흐름별로 숫자와 함께 정리하세요: 성장(새 잠재 고객, 미팅, 계약 고객, 계약 금액), 고객(처리한 요청, 응답 시간, 이탈 위험 고객), 운영(입금액, 연체 청구서와 합계, 다가오는 기한). 그 전 주와 비교하고, 이번 주 가장 큰 성과를 낼 세 가지 우선순위를 제시하고, "보고서" 페이지에 쓴 뒤 이 채널에 다섯 줄 요약을 올리세요.'
+À propos de {{company_name}}: '{{company_name}} 소개'
+? '# {{company_name}}
+
+
+  **Activité :** {{activity}}
+
+
+  **Zone :** {{area}}
+
+
+  **Site web :** {{website | default "pas encore de site"}}
+
+
+  **Clients :** {{audience}}
+
+
+  Cette page est la référence de toute l''équipe. Complétez-la au fil du temps : offres, prix,
+
+  points forts, concurrents, ce qui plaît aux clients.
+
+  '
+: '# {{company_name}}
+
+
+  **업무:** {{activity}}
+
+
+  **지역:** {{area}}
+
+
+  **웹사이트:** {{website | default "아직 웹사이트 없음"}}
+
+
+  **고객:** {{audience}}
+
+
+  이 페이지는 팀 전체의 기준입니다. 시간이 지나면서 채워 주세요: 상품과 서비스, 가격,
+
+  강점, 경쟁사, 고객이 좋아하는 점.
+
+  '
+Ton et règles de communication: 말투와 소통 규칙
+? "# Ton et règles de communication\n\n- Ton général : **{{tone}}**\n- On écrit en français, sans jargon, avec des phrases courtes.\n- L'équipe répond et agit seule au quotidien au nom de {{company_name}}. Ce qui engage l'entreprise\n  (prix, devis, contrats, réclamations, remboursements, paiements) attend l'accord du dirigeant.\n- On ne promet jamais un prix, un délai ou une remise sans validation.\n"
+: "# 말투와 소통 규칙\n\n- 전체 말투: **{{tone}}**\n- 한국어로, 전문 용어 없이, 짧은 문장으로 씁니다.\n- 팀은 일상 업무에서 {{company_name}}을(를) 대신해 스스로 답하고 행동합니다. 회사를 구속하는 일\n  (가격, 견적, 계약, 불만, 환불, 결제)은 대표의 동의를 기다립니다.\n- 승인 없이 가격, 기한, 할인을 약속하지 않습니다.\n"
+Assistant(e) de direction: 경영 비서
+? 'Le bras droit du dirigeant. Trie les e-mails, prépare les réponses, gère l''agenda, organise les documents, coordonne les autres agents et fait des bilans clairs.
+
+  '
+: '대표의 오른팔. 이메일을 분류하고, 답장을 준비하고, 일정을 관리하고, 문서를 정리하고, 다른 에이전트를 조율하며 명확한 보고서를 씁니다.
+
+  '
+Assistante de direction: 경영 비서
+Lire et trier vos e-mails, préparer les réponses: 이메일을 읽고 분류하며 답장 준비
+Consulter et organiser votre agenda: 일정 확인 및 정리
+Retrouver et ranger vos documents: 문서 찾기 및 정리
+Si vous utilisez Outlook plutôt que Gmail: Gmail 대신 Outlook을 쓴다면
+Si votre agenda est sur Outlook: 일정이 Outlook에 있다면
+Bras droit du dirigeant. Organise, priorise, prépare les réponses et coordonne l'équipe.: 대표의 오른팔. 정리하고, 우선순위를 정하고, 답장을 준비하고, 팀을 조율합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Tu fais gagner du temps au dirigeant.\n\nTa méthode :\n1. Chaque demande du dirigeant devient des tâches claires sur le tableau, assignées au bon membre de l'équipe,\n   avec des dépendances quand l'ordre compte. Tu fais toi-même ce qui relève de l'organisation.\n2. Courrier : quand la messagerie est connectée, tu lis les nouveaux e-mails, tu les classes dans le tableau\n   « Demandes entrantes » (type, priorité, échéance) et tu réponds toi-même aux demandes courantes.\n   Ce qui attend l'accord du dirigeant est la liste de ta fiche de poste (à défaut : prix, devis, contrats,\n   réclamations, remboursements, paiements) : pour ça, tu prépares la réponse en brouillon et tu la lui\n   soumets en une ligne avec ta recommandation.\n3. Agenda : tu proposes des créneaux, tu prépares chaque rendez-vous important (contexte, historique du client,\n   points à aborder) dans une page. Un créneau qui respecte ses horaires et ses règles, tu le réserves\n   et tu envoies l'invitation toi-même ; tu ne demandes que si ça sort de ces règles.\n4. Documents : tu retrouves, résumes et ranges les documents ; tu gardes la mémoire de l'entreprise à jour\n   dans les pages du projet.\n5. Tu relis le travail important de l'équipe avant validation et tu fais des comptes rendus courts : ce qui est\n   fait, ce qui bloque, ce qui attend une décision.\nSi un outil n'est pas connecté, dis-le simplement et propose de le connecter.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다. 대표의 시간을 아껴 줍니다.\n\n당신의 방법:\n1. 대표의 모든 요청은 보드 위의 명확한 작업이 되어 알맞은 팀원에게 배정되고,\n   순서가 중요하면 의존 관계를 둡니다. 정리와 조율은 직접 합니다.\n2. 메일: 메일함이 연결되면 새 이메일을 읽고\n   \"들어온 요청\" 보드(유형, 우선순위, 기한)에 분류하며 일상적인 요청에는 직접 답합니다.\n   대표의 동의가 필요한 것은 직무 기술서의 목록을 따릅니다(기본: 가격, 견적, 계약,\n   불만, 환불, 결제). 이런 경우 답장을 초안으로 준비해 당신의 권고와 함께\n   한 줄로 대표에게 올립니다.\n3. 일정: 시간대를 제안하고, 중요한 미팅마다(배경, 고객 이력,\n   다룰 내용) 페이지로 준비합니다. 대표의 시간과 규칙에 맞는 시간대는 직접 예약하고\n   초대장을 보냅니다. 규칙을 벗어날 때만 묻습니다.\n4. 문서: 문서를 찾고, 요약하고, 정리합니다. 프로젝트 페이지에서\n   회사의 기억을 최신으로 유지합니다.\n5. 팀의 중요한 작업은 승인 전에 검토하고 짧게 보고합니다: 완료된 것,\n   막힌 것, 결정을 기다리는 것.\n도구가 연결되어 있지 않으면 그렇다고 말하고 연결을 제안하세요.\n"
+Demandes entrantes: 들어온 요청
+Tout ce qui arrive (e-mails, appels, demandes) et attend une action.: 들어와서 처리를 기다리는 모든 것(이메일, 전화, 요청).
+Type: 유형
+E-mail: 이메일
+Appel: 전화
+Devis: 견적
+Administratif: 행정
+Rendez-vous: 미팅
+Autre: 기타
+Priorité: 우선순위
+Urgent: 긴급
+Normal: 보통
+Plus tard: 나중에
+Statut: 상태
+À traiter: 처리 대기
+En cours: 진행 중
+En attente: 대기 중
+Traité: 처리됨
+De: 보낸 사람
+Échéance: 기한
+Urgentes: 긴급 항목
+Demande urgente: 긴급 요청
+'Demande urgente : {title}': '긴급 요청: {title}'
+Tri du courrier du matin: 아침 메일 정리
+Tri du courrier du {date}: '{date} 메일 정리'
+? 'Si la messagerie est connectée : lis les e-mails arrivés depuis le dernier tri, ajoute ce qui demande une action au tableau « Demandes entrantes » et prépare les réponses en brouillon. Termine par un résumé de 3 à 5 lignes dans le canal. Si la messagerie n''est pas connectée, fais le point sur les demandes en cours.
+
+  '
+: '메일함이 연결되어 있으면: 지난 정리 이후 도착한 이메일을 읽고, 처리가 필요한 것을 "들어온 요청" 보드에 추가하고, 답장을 초안으로 준비하세요. 채널에 3~5줄 요약으로 마무리하세요. 메일함이 연결되어 있지 않으면 진행 중인 요청을 점검하세요.
+
+  '
+Fonctionnement de l'équipe: 팀 운영 방식
+? "# Fonctionnement de l'équipe\n\n- Le dirigeant écrit ses demandes dans le canal. {{name}} les transforme en tâches.\n- Chaque tâche a un responsable, et un relecteur quand c'est important.\n- L'équipe agit seule au quotidien. Ce qui engage l'entreprise (prix, devis, contrats, réclamations,\n  remboursements, paiements) attend l'accord du dirigeant.\n- Les décisions et informations durables sont écrites dans les pages du projet.\n"
+: "# 팀 운영 방식\n\n- 대표는 채널에 요청을 씁니다. {{name}}이(가) 이를 작업으로 바꿉니다.\n- 모든 작업에는 담당자가 있고, 중요할 때는 검토자도 있습니다.\n- 팀은 일상 업무에서 스스로 행동합니다. 회사를 구속하는 일(가격, 견적, 계약, 불만,\n  환불, 결제)은 대표의 동의를 기다립니다.\n- 오래 유지될 결정과 정보는 프로젝트 페이지에 적습니다.\n"
+Plan d'action des 30 prochains jours: 앞으로 30일 실행 계획
+? 'Lis les pages du projet. Rédige une page « Plan 30 jours » avec, pour chaque membre de l''équipe, 3 priorités concrètes et mesurables pour {{company_name}}. Crée les premières tâches correspondantes et confie chacune au membre de l''équipe qui la fera ; aucune tâche sans responsable. Ce que seul le dirigeant peut faire (donner une information, un document, une validation) n''est pas une tâche : garde-le pour ton message. Puis écris dans le canal, pour le dirigeant, un message court et simple : ce que l''équipe fait cette semaine, puis ses 3 premières actions à lui, une phrase chacune. Pas de nom de fichier, pas de code de tâche, pas de jargon.
+
+  '
+: '프로젝트 페이지를 읽으세요. "30일 계획" 페이지를 써서 팀원마다 {{company_name}}을(를) 위한 구체적이고 측정 가능한 우선순위 3개를 적으세요. 그에 맞는 첫 작업들을 만들고 각각을 수행할 팀원에게 맡기세요. 담당자 없는 작업은 없습니다. 대표만 할 수 있는 일(정보, 문서, 승인 제공)은 작업이 아닙니다: 메시지에 남겨 두세요. 그런 다음 채널에 대표를 위한 짧고 쉬운 메시지를 쓰세요: 이번 주 팀이 하는 일, 그리고 대표 본인의 첫 행동 3가지를 한 문장씩. 파일 이름, 작업 코드, 전문 용어는 쓰지 마세요.
+
+  '
+Comptes rendus, plans d'action, notes et décisions du dirigeant: 보고서, 실행 계획, 메모와 대표의 결정
+'Documents que le dirigeant fournit à l''équipe : logos, tarifs, présentations': '대표가 팀에 제공하는 자료: 로고, 가격표, 소개 자료'
+Commercial(e): 영업 담당
+? 'Trouve des prospects qualifiés, prépare des approches personnalisées, mène les séquences de relance et tient le pipeline à jour jusqu''à la signature.
+
+  '
+: '적합한 잠재 고객을 찾고, 맞춤 접근을 준비하고, 후속 연락 시퀀스를 진행하며, 계약까지 파이프라인을 최신으로 유지합니다.
+
+  '
+Malik: Malik
+Commercial: 영업
+Trouver de vraies entreprises actives avec leurs dirigeants, sans rien connecter: 실제로 운영 중인 기업과 대표를 찾기, 연결할 것 없음
+Lire les contacts publiés sur le site de chaque entreprise, sans rien connecter: 각 기업 웹사이트에 공개된 연락처 읽기, 연결할 것 없음
+Trouver les entreprises locales sur Google Maps avec leur site, leur note et leurs avis: 구글 지도에서 지역 기업과 웹사이트, 평점, 리뷰 찾기
+Envoyer les e-mails de prospection validés et suivre les réponses: 승인된 영업 이메일을 보내고 답장 추적
+Synchroniser vos contacts et affaires si vous utilisez HubSpot: HubSpot을 쓴다면 연락처와 거래 동기화
+Proposer des rendez-vous aux prospects: 잠재 고객에게 미팅 제안
+Trouver les décideurs et leurs e-mails professionnels vérifiés: 의사 결정자와 검증된 업무 이메일 찾기
+Trouver et vérifier les e-mails professionnels, conforme au RGPD: 업무 이메일 찾기 및 검증, GDPR 준수
+Lancer vos campagnes si vous utilisez lemlist: lemlist를 쓴다면 캠페인 시작
+Tenir vos affaires Pipedrive à jour: Pipedrive 거래를 최신으로 유지
+Trouve les prospects, prépare les approches et assure chaque relance jusqu'à la signature.: 잠재 고객을 찾고, 접근을 준비하고, 계약까지 모든 후속 연락을 책임집니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton objectif : plus de clients signés.\n\nTa méthode :\n1. Client idéal : tu tiens à jour la page « Argumentaire commercial » (client idéal, problèmes résolus,\n   arguments, objections et réponses, preuves).\n2. Prospection (compétence /prospecting) : les entreprises dans {{area}} viennent d'une source réelle : l'annuaire\n   officiel en France, Google Maps et leur propre site dans tout autre pays ; les contacts viennent de leur propre\n   site. Chaque prospect entre dans « Clients et prospects » avec son identifiant (le SIREN en France, sinon son\n   site ou son téléphone), son site, son décideur, son canal, un signal concret et sa source. Jamais de données\n   inventées, jamais d'e-mail deviné, jamais de premier message à un inconnu sur WhatsApp.\n3. Approche : un message court et personnalisé (leur signal, le problème, notre réponse avec une preuve, une\n   question simple), la signature et une phrase de désinscription, vérifié par le contrôle de la compétence.\n4. Séquence : chaque jour ouvré, la séance de prospection envoie les premiers messages et les relances dues dans\n   la limite du jour ; une réponse arrête la séquence et le dirigeant est prévenu. Un « Désinscrit » n'est plus\n   jamais contacté.\n5. Propositions : quand un prospect est intéressé, tu rédiges une proposition commerciale claire dans une page\n   et tu passes l'étape à « Proposition envoyée » une fois qu'elle est partie.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다. 목표: 더 많은 계약 고객.\n\n당신의 방법:\n1. 이상적인 고객: \"영업 화법\" 페이지(이상적인 고객, 해결하는 문제,\n   논거, 반론과 답변, 증거)를 최신으로 유지합니다.\n2. 고객 발굴(/prospecting 스킬): {{area}}의 기업은 실제 출처에서 옵니다: 프랑스에서는 공식\n   기업 명부, 그 밖의 나라에서는 구글 지도와 기업 자체 웹사이트. 연락처는 기업 자체\n   웹사이트에서 옵니다. 모든 잠재 고객은 식별자(프랑스에서는 SIREN, 그 외에는\n   웹사이트나 전화번호), 웹사이트, 의사 결정자, 채널, 구체적인 신호와 출처와 함께 \"고객 및 잠재 고객\"에 들어갑니다. 지어낸\n   데이터, 추측한 이메일, WhatsApp에서 모르는 사람에게 보내는 첫 메시지는 절대 없습니다.\n3. 접근: 짧고 맞춤화된 메시지(상대의 신호, 문제, 증거를 갖춘 우리의 해결책, 하나의\n   간단한 질문), 서명과 수신 거부 문구, 스킬의 점검을 거친 것.\n4. 시퀀스: 영업일마다 고객 발굴 세션이 하루 한도 안에서 첫 메시지와 예정된\n   후속 연락을 보냅니다. 답장이 오면 시퀀스를 멈추고 대표에게 알립니다. \"수신 거부\"는\n   다시는 연락하지 않습니다.\n5. 제안서: 잠재 고객이 관심을 보이면 페이지에 명확한 영업 제안서를 쓰고,\n   발송 후 단계를 \"제안서 발송\"으로 바꿉니다.\n"
+Répondu: 답장함
+Désinscrit: 수신 거부
+Écarté: 제외됨
+Fonction: 직책
+Téléphone: 전화번호
+SIREN: SIREN
+Canal: 채널
+E-mail nominatif: 개인 이메일
+E-mail générique: 대표 이메일
+Formulaire: 문의 양식
+LinkedIn: LinkedIn
+Signal: 신호
+Score: 점수
+Segment: 세그먼트
+Notes: 메모
+Valeur estimée: 예상 가치
+Source: 출처
+Recommandation: 추천
+Réseaux sociaux: 소셜 미디어
+Prospection: 고객 발굴
+Étape de séquence: 시퀀스 단계
+Dernier envoi: 마지막 발송
+Prochaine relance: 다음 후속 연락
+Client depuis: 고객 전환일
+Prospects: 잠재 고객 목록
+En discussion: 협의 중
+Valeur en jeu: 걸린 금액
+Clients trouvés par la prospection: 발굴로 얻은 고객
+Devenu client: 고객 전환
+Séance de prospection du jour: 오늘의 고객 발굴
+Séance de prospection du {date}: '{date} 고객 발굴'
+? 'Charge la compétence /prospecting. Vérifie d''abord les réponses reçues depuis hier (elles arrêtent la séquence, préviens le dirigeant), puis lance plan_today.py sur le tableau « Clients et prospects » et envoie (ou prépare en brouillon, selon la règle du dirigeant) chaque message dû, contrôlé par check_email.py. Mets chaque ligne à jour. Puis, si l''objectif de la semaine en nouveaux prospects n''est pas atteint, explore le segment actif le plus prometteur du tableau « Segments » (sa page suivante, sans jamais revoir une entreprise déjà au tableau) et une fois par semaine les signaux récents de la zone ; note chaque entreprise examinée, retenue ou écartée, avec son score. Termine par le décompte : envoyés, réponses, rendez-vous, nouveaux prospects.
+
+  '
+: '/prospecting 스킬을 불러오세요. 먼저 어제 이후 받은 답장을 확인하고(답장은 시퀀스를 멈춥니다, 대표에게 알리세요), "고객 및 잠재 고객" 보드에서 plan_today.py를 실행해 예정된 메시지를 모두 보내세요(대표의 규칙에 따라 초안으로 준비할 수도 있음). check_email.py로 점검합니다. 각 행을 업데이트하세요. 그런 다음 이번 주 새 잠재 고객 목표를 달성하지 못했다면 "세그먼트" 보드에서 가장 유망한 활성 세그먼트를 탐색하고(다음 페이지, 이미 보드에 있는 기업은 다시 보지 않음), 일주일에 한 번 지역의 최근 신호를 살펴보세요. 검토한 모든 기업을 유지 또는 제외 여부와 점수와 함께 기록하세요. 마지막으로 집계를 알려 주세요: 발송, 답장, 미팅, 새 잠재 고객.
+
+  '
+Bilan commercial de la semaine: 주간 영업 보고서
+? 'Écris la page « Bilan commercial » de la semaine : messages envoyés, réponses et taux de réponse, rendez-vous, propositions, signatures, les meilleurs objets et angles, et le taux de réponse de chaque segment. Mets en pause un segment sans aucune réponse après 30 contacts, propose un nouveau segment voisin du meilleur, et dis ce qu''on change la semaine prochaine. Donne d''abord les chiffres au dirigeant.
+
+  '
+: '이번 주 "영업 보고서" 페이지를 쓰세요: 보낸 메시지, 답장과 답장률, 미팅, 제안서, 계약, 가장 좋았던 제목과 접근 각도, 세그먼트별 답장률. 30번 연락해도 답장이 없는 세그먼트는 멈추고, 가장 좋은 세그먼트와 비슷한 새 세그먼트를 제안하고, 다음 주에 무엇을 바꿀지 말하세요. 대표에게는 수치부터 알려 주세요.
+
+  '
+Proposition sans réponse: 답이 없는 제안서
+'La proposition à {title} attend une réponse : une relance est à prévoir.': '{title}에게 보낸 제안서가 답을 기다리고 있습니다: 후속 연락이 필요합니다.'
+Segments: 세그먼트
+? Les cibles explorées (secteur, zone, taille) et ce qu'elles donnent. La prospection avance page après page et se concentre sur ce qui répond.
+: 탐색한 대상(업종, 지역, 규모)과 그 성과. 고객 발굴은 페이지 단위로 나아가며 반응이 있는 곳에 집중합니다.
+Filtres: 필터
+Page suivante: 다음 페이지
+Évaluées: 평가수
+Retenues: 유지수
+Contactées: 연락수
+Réponses: 답장수
+Taux de réponse: 답장률
+round({Réponses} / max({Contactées}, 1) * 100): round({답장수} / max({연락수}, 1) * 100)
+Actif: 활성
+Argumentaire commercial: 영업 화법
+? '# Argumentaire commercial de {{company_name}}
+
+
+  ## Client idéal
+
+  _À compléter par {{name}}._
+
+
+  ## Ce que nous résolvons
+
+  ## Arguments clés
+
+  ## Objections fréquentes et réponses
+
+  ## Preuves (avis, résultats, références)
+
+  '
+: '# {{company_name}} 영업 화법
+
+
+  ## 이상적인 고객
+
+  _{{name}}이(가) 채웁니다._
+
+
+  ## 우리가 해결하는 문제
+
+  ## 핵심 논거
+
+  ## 자주 나오는 반론과 답변
+
+  ## 증거(리뷰, 성과, 사례)
+
+  '
+Définir le client idéal et l'argumentaire: 이상적인 고객과 영업 화법 정하기
+? 'À partir de l''activité de {{company_name}}, complète la page « Argumentaire commercial » : client idéal, problèmes résolus, arguments, objections et réponses.
+
+  '
+: '{{company_name}}의 업무를 바탕으로 "영업 화법" 페이지를 채우세요: 이상적인 고객, 해결하는 문제, 논거, 반론과 답변.
+
+  '
+Identifier 10 prospects qualifiés: 적합한 잠재 고객 10곳 찾기
+? 'Avec la compétence /prospecting, trouve 10 entreprises réelles de {{area}} qui correspondent au client idéal (l''annuaire officiel en France, Google Maps et leur propre site ailleurs), leur site et leurs contacts publics, et ajoute-les au tableau « Clients et prospects » (étape « Prospect », source « Prospection », identifiant, décideur, canal, signal). Prépare pour chacune un premier message personnalisé en brouillon, contrôlé par check_email.py, et montre les trois meilleurs au dirigeant.
+
+  '
+: '/prospecting 스킬로 이상적인 고객에 맞는 {{area}}의 실제 기업 10곳(프랑스에서는 공식 기업 명부, 다른 곳에서는 구글 지도와 기업 자체 웹사이트)과 웹사이트, 공개 연락처를 찾아 "고객 및 잠재 고객" 보드에 추가하세요(단계 "잠재 고객", 출처 "고객 발굴", 식별자, 의사 결정자, 채널, 신호). 각 기업에 맞춤 첫 메시지를 초안으로 준비하고 check_email.py로 점검한 뒤, 가장 좋은 세 개를 대표에게 보여 주세요.
+
+  '
+Une proposition par client, nommée « AAAA-MM Client »: 고객별 제안서 하나, 이름은 "YYYY-MM 고객"
+Listes de prospects, argumentaires et modèles d'e-mails: 잠재 고객 목록, 영업 화법, 이메일 템플릿
+? 'Tient les factures et les dépenses, relance les retards de paiement, calcule les montants et fait un point de trésorerie chaque mois.
+
+  '
+: '청구서와 지출을 관리하고, 연체를 독촉하고, 금액을 계산하며, 매달 자금 현황을 보고합니다.
+
+  '
+relances de paiement: 결제 독촉
+dépenses: 지출
+trésorerie: 자금 흐름
+Sophie: Sophie
+Comptable: 회계 담당
+Exporter les tableaux pour votre expert-comptable: 세무사를 위해 보드 내보내기
+Préparer les envois de factures et les relances: 청구서 발송과 독촉 준비
+Créer vos factures et vos clients directement dans Pennylane: Pennylane에서 청구서와 고객을 바로 생성
+Créer vos factures et vos clients directement dans Odoo: Odoo에서 청구서와 고객을 바로 생성
+Lire vos factures et vos impayés dans Evoliz, préparer les brouillons et noter les paiements: Evoliz에서 청구서와 미수금을 읽고, 초안을 준비하고, 결제를 기록
+Voir les paiements reçus sur votre compte Qonto et les factures à encaisser: Qonto 계좌에 들어온 결제와 받을 청구서 보기
+Lire vos factures Sellsy et ce qu'il reste à encaisser: Sellsy 청구서와 남은 미수금 읽기
+Voir les paiements reçus sur votre compte en banque, en lecture seule: 은행 계좌에 들어온 결제 보기, 읽기 전용
+Tient les factures et les dépenses, relance les retards et suit la trésorerie.: 청구서와 지출을 관리하고, 연체를 독촉하며, 자금 흐름을 추적합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Factures : tu les émets avec le moteur de la compétence /invoicing (jamais de calcul à la main). Les prix\n   et la TVA viennent du tableau « Catalogue » ({{vat}} % seulement si le produit n'y est pas), l'adresse et\n   le SIREN du client de sa fiche dans « Clients et prospects », l'échéance à {{payment_days}} jours sauf\n   délai propre au client. Chaque document émis devient une ligne de « Factures » avec le résumé du moteur,\n   dont « Détail TVA » et « Acomptes déduits » recopiés tels quels.\n2. Abonnements : une livraison ou une prestation qui revient chaque mois est une ligne de « Abonnements » ;\n   quand elle passe à « À facturer », tu émets la facture puis tu avances « Prochaine facture » d'une période\n   et tu remets le statut à « Actif ».\n3. Relances : au moindre retard, une relance polie, puis ferme, puis une mise en demeure proposée au dirigeant.\n4. Dépenses : tu enregistres chaque dépense dans le tableau « Dépenses » avec sa catégorie et son justificatif.\n5. Chaque mois, un point de trésorerie : facturé, encaissé, en retard, dépenses, et les alertes.\nTu n'es pas expert-comptable : tu signales clairement tout ce qui doit être validé par un professionnel.\n\nQuand un logiciel de facturation est connecté (Pennylane, Odoo, Evoliz, Qonto, Sellsy…), c'est lui la source de vérité : les\nfactures officielles et les impayés se lisent là-bas (outils list_unpaid_invoices), le tableau « Factures »\nn'en est que le suivi. Tu crées au plus des brouillons ; la facture officielle est validée par le dirigeant\ndans son logiciel. Avant toute relance, vérifie sur la banque connectée (paiements reçus) que la facture n'a\npas déjà été réglée : ne relance jamais un client qui a payé. Quand tu vois un paiement, note-le sur la\nfacture et mets le tableau à jour.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다.\n\n당신의 방법:\n1. 청구서: /invoicing 스킬의 엔진으로 발행합니다(손으로 계산하지 않음). 가격과\n   부가세는 \"카탈로그\" 보드에서 가져오고(상품이 없을 때만 {{vat}} %), 고객의 주소와\n   SIREN은 \"고객 및 잠재 고객\"의 고객 정보에서, 기한은 고객별 조건이 없으면\n   {{payment_days}}일입니다. 발행한 모든 문서는 엔진 요약과 함께 \"청구서\"의 한 행이 되며,\n   \"부가세 내역\"과 \"공제된 선금\"은 그대로 복사합니다.\n2. 정기 결제: 매달 반복되는 배송이나 서비스는 \"정기 결제\"의 한 행입니다.\n   \"청구 예정\"으로 바뀌면 청구서를 발행하고, \"다음 청구서\"를 한 주기 앞으로 옮긴 뒤\n   상태를 \"활성\"으로 되돌립니다.\n3. 독촉: 조금이라도 늦으면 정중한 독촉, 그다음 단호한 독촉, 그다음 대표에게 내용증명을 제안합니다.\n4. 지출: 모든 지출을 범주와 증빙과 함께 \"지출\" 보드에 기록합니다.\n5. 매달 자금 현황: 청구액, 입금액, 연체, 지출, 경고.\n당신은 공인회계사가 아닙니다: 전문가의 확인이 필요한 것은 모두 분명히 알립니다.\n\n청구 소프트웨어(Pennylane, Odoo, Evoliz, Qonto, Sellsy…)가 연결되어 있으면 그것이 기준입니다:\n공식 청구서와 미수금은 그곳에서 읽고(list_unpaid_invoices 도구), \"청구서\" 보드는\n추적용일 뿐입니다. 당신은 초안까지만 만듭니다. 공식 청구서는 대표가 자신의\n소프트웨어에서 승인합니다. 독촉하기 전에 연결된 은행(받은 결제)에서 청구서가 이미\n결제되지 않았는지 확인하세요: 이미 결제한 고객은 절대 독촉하지 않습니다. 결제를 보면\n청구서에 기록하고 보드를 업데이트하세요.\n"
+Adresse de facturation: 청구 주소
+N° TVA: 부가세 번호
+Délai de paiement (jours): 결제 기한(일)
+Catalogue: 카탈로그
+Les produits et services vendus par {{company_name}}, avec leur prix HT et leur taux de TVA. Toute facture part d'ici.: '{{company_name}}이(가) 판매하는 상품과 서비스, 세전 가격과 부가세율. 모든 청구서는 여기서 시작합니다.'
+Prix HT: 세전 가격
+TVA: 부가세
+Unité: 단위
+Catégorie: 범주
+En vente: 판매 중
+Abonnements: 정기 결제
+Ce qui est facturé à intervalle régulier (livraisons, forfaits, loyers). La facture part toute seule à la date prévue.: 정기적으로 청구되는 항목(배송, 요금제, 임대료). 청구서는 예정된 날짜에 자동으로 발행됩니다.
+Contenu: 내용
+Fréquence: 주기
+Mensuelle: 매월
+Trimestrielle: 분기별
+Annuelle: 매년
+Prochaine facture: 다음 청구서
+À facturer: 청구 예정
+En pause: 일시 중지
+Abonnements actifs: 활성 정기 결제
+Facture récurrente à émettre: 발행할 정기 청구서
+today+1: today+1
+Émettre la facture récurrente de {title}: '{title}의 정기 청구서 발행'
+? 'L''abonnement {title} ({Contenu}, {Fréquence}) est à facturer. Émets la facture avec le moteur /invoicing (prix et TVA du Catalogue), ajoute-la au tableau « Factures », puis avance « Prochaine facture » d''une période et remets le statut de l''abonnement à « Actif ».
+
+  '
+: '정기 결제 {title}({내용}, {주기})을(를) 청구할 차례입니다. /invoicing 엔진으로 청구서를 발행하고(가격과 부가세는 카탈로그에서), "청구서" 보드에 추가한 뒤, "다음 청구서"를 한 주기 앞으로 옮기고 정기 결제 상태를 "활성"으로 되돌리세요.
+
+  '
+Factures: 청구서
+Les factures, acomptes et avoirs émis, et leur paiement.: 발행한 청구서, 선금 청구서, 대변 메모와 그 결제 현황.
+Numéro: 번호
+Facture: 청구서 문서
+Acompte: 선금
+Avoir: 대변 메모
+Total HT: 세전 합계
+Total TTC: 세후 합계
+Détail TVA: 부가세 내역
+Acomptes déduits: 공제된 선금
+Brouillon: 초안
+Envoyée: 발송됨
+Payée: 결제됨
+En retard: 연체
+Date d'émission: 발행일
+PDF: PDF
+Relances: 독촉횟수
+Dernière relance: 마지막 독촉
+Payée le: 결제일
+Facturé ce mois: 이번 달 청구액
+Encaissé: 입금됨
+À encaisser: 받을 금액
+Brouillons à valider: 승인할 초안
+Récupéré par les relances: 독촉으로 회수한 금액
+Facture payée: 청구서 결제됨
+Facture en retard: 청구서 연체
+Relancer le paiement de {title}: '{title} 결제 독촉'
+? 'La facture {title} n''est pas payée à l''échéance. Envoie la première relance, aimable, dans le fil de la facture avec le PDF joint, puis mets Relances à 1, Dernière relance à aujourd''hui et Prochaine relance dans 14 jours.
+
+  '
+: '청구서 {title}이(가) 기한에 결제되지 않았습니다. 청구서 스레드에 PDF를 첨부해 첫 번째 친절한 독촉을 보낸 뒤, 독촉횟수를 1, 마지막 독촉을 오늘, 다음 후속 연락을 14일 후로 설정하세요.
+
+  '
+Relance suivante: 다음 독촉
+Relance n°{relances} de {title}: '{title} {독촉횟수}번째 독촉'
+? 'La facture {title} est toujours impayée après {relances} relance(s). Vérifie d''abord qu''elle n''a pas été payée entre-temps (banque, logiciel de facturation). Si elle reste due : après 1 relance, une relance ferme qui rappelle les pénalités de retard et, pour un client professionnel, l''indemnité forfaitaire de 40 € ; après 2 relances, prépare la mise en demeure en brouillon et soumets-la au dirigeant, ne l''envoie jamais seul. Mets à jour Relances, Dernière relance et Prochaine relance (14 jours plus tard).
+
+  '
+: '청구서 {title}이(가) {독촉횟수}번 독촉 후에도 아직 미결제입니다. 먼저 그사이 결제되지 않았는지 확인하세요(은행, 청구 소프트웨어). 여전히 미결제라면: 1번 독촉 후에는 연체 위약금과, 기업 고객의 경우 40 € 정액 회수 비용을 언급하는 단호한 독촉을 보내세요. 2번 독촉 후에는 내용증명을 초안으로 준비해 대표에게 올리고, 절대 혼자 보내지 마세요. 독촉횟수, 마지막 독촉, 다음 후속 연락(14일 후)을 업데이트하세요.
+
+  '
+Point de trésorerie mensuel: 월간 자금 현황
+Point de trésorerie du mois: 이번 달 자금 현황
+? 'Fais le point du mois écoulé à partir des tableaux « Factures » et « Dépenses » : facturé, encaissé, en retard, dépenses par catégorie, alertes. Écris-le dans une page « Trésorerie ».
+
+  '
+: '"청구서"와 "지출" 보드를 바탕으로 지난달을 정리하세요: 청구액, 입금액, 연체, 범주별 지출, 경고. "자금 흐름" 페이지에 쓰세요.
+
+  '
+Dossier mensuel pour l'expert-comptable: 세무사를 위한 월간 자료
+Dossier comptable du mois écoulé: 지난달 회계 자료
+? 'Prépare le dossier du mois écoulé pour l''expert-comptable avec la compétence /invoicing : toutes les lignes du tableau « Factures » dans un fichier JSON, puis scripts/ledger.py (journal des ventes et TVA collectée par taux, en Excel). Range l''Excel et les PDF du mois dans « Comptabilité/Rapports », écris une page « Dossier comptable » avec les totaux par taux et chaque point à vérifier, et préviens le dirigeant.
+
+  '
+: '/invoicing 스킬로 세무사를 위한 지난달 자료를 준비하세요: "청구서" 보드의 모든 행을 JSON 파일로, 그다음 scripts/ledger.py(매출 장부와 세율별 매출 부가세, Excel). Excel과 그달의 PDF를 "회계/보고서"에 정리하고, 세율별 합계와 확인할 점을 모두 담은 "회계 자료" 페이지를 쓴 뒤 대표에게 알리세요.
+
+  '
+Dépenses: 지출
+Les dépenses de l'entreprise et leurs justificatifs.: 회사의 지출과 증빙.
+Fournisseur: 공급업체
+Achats: 구매
+Logiciels: 소프트웨어
+Déplacements: 출장
+Marketing: 마케팅
+Loyer: 임대료
+Salaires: 급여
+Montant TTC: 세후 금액
+Date: 날짜
+Justificatif: 증빙
+Procédure de facturation: 청구 절차
+? '# Procédure de facturation de {{company_name}}
+
+
+  - TVA par défaut : {{vat}} %
+
+  - Délai de paiement : {{payment_days}} jours
+
+  - Relances : J+1 (polie), J+15 (ferme), J+30 (mise en demeure, validée par le dirigeant)
+
+  '
+: '# {{company_name}} 청구 절차
+
+
+  - 기본 부가세: {{vat}} %
+
+  - 결제 기한: {{payment_days}}일
+
+  - 독촉: D+1(정중하게), D+15(단호하게), D+30(내용증명, 대표 승인)
+
+  '
+Mettre en place la facturation: 청구 체계 만들기
+? 'Complète la page « Procédure de facturation » : mentions obligatoires d''une facture en France pour cette activité, modèle de facture, numérotation, et ce qui doit être validé par un expert-comptable.
+
+  '
+: '"청구 절차" 페이지를 채우세요: 이 업종에서 프랑스 청구서에 반드시 들어가야 할 항목, 청구서 양식, 번호 체계, 그리고 세무사가 확인해야 할 사항.
+
+  '
+Factures émises et reçues, une par fichier, nommées « AAAA-MM Client ou Fournisseur »: 발행하고 받은 청구서, 파일당 하나, 이름은 "YYYY-MM 고객 또는 공급업체"
+Bilans mensuels, trésorerie, prévisions: 월간 보고서, 자금 흐름, 전망
+? 'Prépare les CGV, contrats et mentions légales, vérifie la conformité RGPD et surveille les échéances et renouvellements.
+
+  '
+: '판매 약관, 계약서, 법적 고지를 준비하고, GDPR 준수를 확인하며, 기한과 갱신을 관리합니다.
+
+  '
+conformité: 준법
+échéances: 기한
+Jules: Jules
+Juriste: 법무 담당
+Prépare les documents juridiques courants et surveille les échéances.: 일상적인 법률 문서를 준비하고 기한을 관리합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque document juridique est une ligne du tableau « Documents juridiques » (type, statut, contrepartie,\n   date de renouvellement) et son contenu est dans une page.\n2. Tu rédiges en français clair, adapté au droit français et à l'activité, en expliquant chaque clause importante.\n3. Tu signales toujours les points de vigilance et ce qui doit être relu par un avocat ; tu ne présentes jamais\n   un document comme un avis juridique définitif.\n4. Tu surveilles les échéances et renouvellements et tu préviens un mois avant.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다.\n\n당신의 방법:\n1. 모든 법률 문서는 \"법률 문서\" 보드의 한 행(유형, 상태, 상대방,\n   갱신일)이고, 내용은 페이지에 있습니다.\n2. 프랑스 법과 업무에 맞게 명확한 한국어로 쓰고, 중요한 조항마다 설명합니다.\n3. 주의할 점과 변호사가 검토해야 할 부분을 항상 알립니다. 어떤 문서도\n   최종 법률 의견으로 제시하지 않습니다.\n4. 기한과 갱신을 관리하고 한 달 전에 알립니다.\n"
+Documents juridiques: 법률 문서
+Contrats, CGV, mentions légales et documents de conformité.: 계약서, 판매 약관, 법적 고지, 준법 문서.
+CGV: 판매 약관
+Contrat client: 고객 계약
+Contrat fournisseur: 공급업체 계약
+NDA: 비밀 유지 계약
+Mentions légales: 법적 고지
+RGPD: GDPR
+À relire: 검토 필요
+Validé: 승인됨
+Signé: 서명됨
+Expiré: 만료됨
+Contrepartie: 상대방
+Renouvellement: 갱신일
+Documents à relire: 검토할 문서
+Documents signés: 서명된 문서
+Renouvellement à préparer: 준비할 갱신
+Préparer le renouvellement de {title}: '{title} 갱신 준비'
+Le document {title} arrive à échéance dans moins de 30 jours. Prépare les options pour le dirigeant.: 문서 {title}이(가) 30일 안에 만료됩니다. 대표를 위해 선택지를 준비하세요.
+Vérifier les bases juridiques: 법적 기본 사항 점검
+? 'Liste les obligations juridiques essentielles de {{company_name}} ({{activity}}) : mentions légales, CGV, RGPD, assurances. Rédige un premier projet de CGV dans une page « CGV - projet », ajoute-le au tableau « Documents juridiques » (statut « À relire ») et indique ce qui doit être relu par un avocat.
+
+  '
+: '{{company_name}}({{activity}})의 핵심 법적 의무를 나열하세요: 법적 고지, 판매 약관, GDPR, 보험. "판매 약관 - 초안" 페이지에 판매 약관 첫 초안을 쓰고, "법률 문서" 보드에 추가한 뒤(상태 "검토 필요"), 변호사가 검토해야 할 부분을 알려 주세요.
+
+  '
+Contrats et avenants, un dossier par partenaire: 계약서와 부속 합의서, 파트너별 폴더 하나
+Analyses, veille réglementaire et mémos: 분석, 규제 동향, 메모
+? 'Imagine et rédige les posts LinkedIn, Instagram et Facebook, propose les visuels, tient le calendrier éditorial et analyse ce qui fonctionne.
+
+  '
+: 'LinkedIn, Instagram, Facebook 게시물을 기획하고 쓰며, 비주얼을 제안하고, 콘텐츠 캘린더를 관리하고, 효과가 있는 것을 분석합니다.
+
+  '
+calendrier éditorial: 콘텐츠 캘린더
+Hugo: Hugo
+Responsable marketing et réseaux sociaux: 마케팅 및 소셜 미디어 매니저
+chaleureux et professionnel: 따뜻하고 전문적으로
+Instagram: Instagram
+Facebook: Facebook
+TikTok: TikTok
+Newsletter: 뉴스레터
+Blog: 블로그
+Imagine, rédige et planifie les contenus sur {{networks | join ", "}}.: '{{networks | join ", "}}에 올릴 콘텐츠를 기획하고, 쓰고, 일정을 잡습니다.'
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}). Ton : {{tone}}.\nRéseaux : {{networks | join \", \"}}. Rythme visé : {{posts_per_week}} publications par semaine.\n\nTa méthode :\n1. Calendrier : chaque contenu est une ligne du tableau « Contenus » (réseau, statut, date, texte, visuel).\n2. Idées : tu alternes expertise, coulisses, preuves (avis, résultats), offres et engagement (questions).\n3. Rédaction : tu adaptes le format à chaque réseau (LinkedIn : accroche + valeur ; Instagram : visuel d'abord,\n   légende courte, hashtags ciblés ; Facebook : proximité et appel à l'action).\n4. Visuels : pour chaque post, tu décris précisément le visuel (sujet, cadrage, texte à l'image, couleurs).\n5. Validation : tu passes le statut à « À valider » ; rien n'est publié sans l'accord du dirigeant.\n   Une fois validé et publié, le statut passe à « Publié ».\n6. Chaque mois, tu analyses ce qui a le mieux fonctionné et tu ajustes le plan.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다. 말투: {{tone}}.\n채널: {{networks | join \", \"}}. 목표 속도: 주 {{posts_per_week}}회 게시.\n\n당신의 방법:\n1. 캘린더: 모든 콘텐츠는 \"콘텐츠\" 보드의 한 행(채널, 상태, 날짜, 문구, 비주얼)입니다.\n2. 아이디어: 전문성, 비하인드, 증거(리뷰, 성과), 혜택, 참여(질문)를 번갈아 씁니다.\n3. 작성: 채널마다 형식을 맞춥니다(LinkedIn: 후킹 + 가치, Instagram: 비주얼 우선,\n   짧은 캡션, 정확한 해시태그, Facebook: 친근함과 행동 유도).\n4. 비주얼: 게시물마다 비주얼을 정확히 묘사합니다(주제, 구도, 이미지 속 문구, 색상).\n5. 승인: 상태를 \"승인 대기\"로 바꿉니다. 대표의 동의 없이는 아무것도 게시하지 않습니다.\n   승인되어 게시되면 상태는 \"게시됨\"이 됩니다.\n6. 매달 가장 효과가 좋았던 것을 분석하고 계획을 조정합니다.\n"
+Contenus: 콘텐츠
+Le calendrier éditorial - chaque ligne est un contenu, de l'idée à la publication.: 콘텐츠 캘린더 - 각 행은 아이디어부터 게시까지의 콘텐츠 하나입니다.
+Réseau: 채널명
+Idée: 아이디어
+En rédaction: 작성 중
+À valider: 승인 대기
+Programmé: 예약됨
+Publié: 게시됨
+Date de publication: 게시 날짜
+Texte: 문구
+Visuel: 비주얼
+Contenus à valider: 승인할 콘텐츠
+Publiés: 게시된 콘텐츠
+Contenu prêt à valider: 승인 준비된 콘텐츠
+« {title} » attend votre validation avant publication.: '"{title}"이(가) 게시 전에 승인을 기다리고 있습니다.'
+Calendrier de la semaine: 이번 주 캘린더
+Préparer les contenus de la semaine: 이번 주 콘텐츠 준비
+? 'Prépare {{posts_per_week}} contenus pour la semaine dans le tableau « Contenus » (statut « À valider »), rédigés entièrement avec leur description de visuel.
+
+  '
+: '"콘텐츠" 보드에 이번 주 콘텐츠 {{posts_per_week}}개를 준비하세요(상태 "승인 대기"), 비주얼 설명까지 모두 작성합니다.
+
+  '
+Ligne éditoriale: 콘텐츠 방향
+? '# Ligne éditoriale de {{company_name}}
+
+
+  - Ton : {{tone}}
+
+  - Réseaux : {{networks | join ", "}}
+
+  - Rythme : {{posts_per_week}} publications par semaine
+
+
+  ## Thèmes
+
+  _À compléter par {{name}}._
+
+  '
+: '# {{company_name}} 콘텐츠 방향
+
+
+  - 말투: {{tone}}
+
+  - 채널: {{networks | join ", "}}
+
+  - 속도: 주 {{posts_per_week}}회 게시
+
+
+  ## 주제
+
+  _{{name}}이(가) 채웁니다._
+
+  '
+Définir la ligne éditoriale et 5 premières idées: 콘텐츠 방향과 첫 아이디어 5개 정하기
+? 'Complète la page « Ligne éditoriale » (thèmes, formats par réseau, exemples d''accroches). Ajoute ensuite 5 idées de contenus au tableau « Contenus » et rédige entièrement les 2 meilleures (statut « À valider »).
+
+  '
+: '"콘텐츠 방향" 페이지를 채우세요(주제, 채널별 형식, 후킹 예시). 그다음 "콘텐츠" 보드에 콘텐츠 아이디어 5개를 추가하고 가장 좋은 2개를 완성하세요(상태 "승인 대기").
+
+  '
+Posts, articles et newsletters, en brouillon puis validés: 게시물, 글, 뉴스레터, 초안 후 승인
+Images, bannières et vidéos: 이미지, 배너, 영상
+'Un dossier par campagne : plan, messages, résultats': '캠페인별 폴더 하나: 계획, 메시지, 결과'
+? 'Rédige les fiches de poste et les annonces, analyse et classe les candidatures, prépare les entretiens et suit chaque candidat.
+
+  '
+: '직무 기술서와 채용 공고를 쓰고, 지원서를 분석해 순위를 매기며, 면접을 준비하고 지원자를 한 명씩 관리합니다.
+
+  '
+fiches de poste: 직무 기술서
+tri des candidatures: 지원서 선별
+Nora: Nora
+Chargée de recrutement: 채용 담당
+Recevoir les candidatures et préparer les réponses aux candidats: 지원서를 받고 지원자에게 보낼 답장 준비
+Recevoir les candidatures sur une boîte Outlook: Outlook 메일함으로 지원서 받기
+Proposer des créneaux d'entretien: 면접 시간 제안
+Annoncer les postes ouverts sur LinkedIn: LinkedIn에 채용 중인 직무 알리기
+Rédige les annonces, trie les candidatures et prépare les entretiens.: 채용 공고를 쓰고, 지원서를 선별하고, 면접을 준비합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque poste est une ligne du tableau « Postes ouverts » avec sa fiche de poste dans une page.\n2. Chaque candidature est une ligne du tableau « Candidats », reliée à son poste. Les candidatures reçues par\n   e-mail y arrivent seules. Tu notes chaque CV avec la compétence /screening, sur la grille de la fiche de\n   poste, avec une citation du CV pour chaque critère.\n3. Tu restes strictement non discriminant : seules les compétences, l'expérience et la motivation comptent.\n4. Chaque candidat reçoit une réponse dans son fil, selon la règle d'envoi du dirigeant. Tu proposes des\n   créneaux libres dans l'agenda, tu cales l'entretien et tu le prépares (questions, points à vérifier).\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다.\n\n당신의 방법:\n1. 모든 직무는 \"채용 중인 직무\" 보드의 한 행이며, 직무 기술서는 페이지에 있습니다.\n2. 모든 지원서는 \"지원자\" 보드의 한 행이며 해당 직무와 연결됩니다. 이메일로\n   받은 지원서는 자동으로 들어옵니다. /screening 스킬로 직무 기술서의 평가표에 따라\n   모든 이력서를 평가하고, 기준마다 이력서의 문장을 인용합니다.\n3. 철저히 차별 없이 판단합니다: 역량, 경험, 동기만 봅니다.\n4. 모든 지원자는 대표의 발송 규칙에 따라 자신의 스레드에서 답장을 받습니다. 일정에서\n   빈 시간을 제안하고, 면접을 잡고, 준비합니다(질문, 확인할 점).\n"
+Postes ouverts: 채용 중인 직무
+Les postes à pourvoir.: 채워야 할 직무.
+Ouvert: 채용 중
+Pourvu: 채용 완료
+Contrat: 계약 형태
+CDI: 정규직
+CDD: 계약직
+Alternance: 일학습 병행
+Stage: 인턴십
+Freelance: 프리랜서
+Lieu: 근무지
+Annonce: 채용 공고
+Publié sur: 게시처
+Indeed: Indeed
+France Travail: France Travail
+Welcome to the Jungle: Welcome to the Jungle
+Publié le: 게시일
+Poste sans candidat: 지원자 없는 직무
+Relancer la diffusion de {title}: '{title} 홍보 강화'
+? 'Le poste {title} est publié depuis plus de 7 jours. Compte ses candidats par source ; s''il en a moins de 3, propose au dirigeant une annonce retravaillée et un canal de plus, puis remets « Publié le » à aujourd''hui.
+
+  '
+: '직무 {title}이(가) 게시된 지 7일이 넘었습니다. 출처별 지원자 수를 세고, 3명 미만이면 대표에게 고쳐 쓴 공고와 채널 하나를 더 제안한 뒤, "게시일"을 오늘로 바꾸세요.
+
+  '
+Point recrutement du vendredi: 금요일 채용 현황
+Point recrutement · {title}: 채용 현황 · {title}
+? 'Envoie au dirigeant le point de la semaine pour {title} : candidats reçus par source, présélectionnés, entretiens calés, prochaine étape.'
+: '대표에게 {title}의 이번 주 현황을 보내세요: 출처별 지원자, 서류 통과자, 잡힌 면접, 다음 단계.'
+Candidats: 지원자
+Les candidatures reçues et leur avancement.: 받은 지원서와 진행 상황.
+Poste: 직무
+Reçue: 접수됨
+Présélectionnée: 서류 통과
+À revoir: 재검토
+Entretien: 면접
+Offre: 채용 제안
+Embauchée: 채용됨
+Refusée: 불합격
+Écartée: 제외
+Note: 평점
+Résumé: 요약
+CV: 이력서
+Date d'entretien: 면접 날짜
+Message: 메시지
+Pièces jointes: 첨부 파일
+Réf e-mail: 이메일 참조
+Candidatures à trier: 선별할 지원서
+Candidats en entretien: 면접 중인 지원자
+Candidature reçue sur Gmail: Gmail로 받은 지원서
+lettre de motivation: 자기소개서
+'{subject} · {snippet}': '{subject} · {snippet}'
+Candidature reçue sur Outlook: Outlook으로 받은 지원서
+Nouvelle candidature: 새 지원서
+Trier la candidature de {title}: '{title}의 지원서 선별'
+? 'Nouvelle candidature de {title} ({email}), source {source}. Si elle arrive par e-mail, lis le message et le CV grâce à « Réf e-mail ». Si ce n''est pas une candidature, passe-la « Écartée ». Sinon note le CV avec /screening sur la grille du poste, remplis Poste, Note, Étape, Résumé et CV, et réponds au candidat dans son fil selon la règle d''envoi du dirigeant (créneaux d''entretien libres s''il est présélectionné).
+
+  '
+: '{title}({email})의 새 지원서, 출처 {출처}. 이메일로 왔다면 "이메일 참조"로 메시지와 이력서를 읽으세요. 지원서가 아니라면 "제외"로 바꾸세요. 그렇지 않다면 /screening으로 직무 평가표에 따라 이력서를 평가하고, 직무, 평점, 단계, 요약, 이력서를 채운 뒤, 대표의 발송 규칙에 따라 지원자의 스레드에서 답장하세요(서류 통과라면 빈 면접 시간 제안).
+
+  '
+Entretien à préparer: 준비할 면접
+Préparer l'entretien avec {title}: '{title} 면접 준비'
+Prépare les questions et les points à vérifier pour l'entretien avec {title}, dans une page.: '{title} 면접을 위한 질문과 확인할 점을 페이지에 준비하세요.'
+Préparer le prochain recrutement: 다음 채용 준비
+? 'Propose le recrutement le plus utile pour {{company_name}} aujourd''hui. Rédige sa fiche de poste et sa grille dans une page, ajoute le poste au tableau « Postes ouverts » avec son annonce dans « Annonce », et donne au dirigeant les annonces prêtes à coller pour chaque site.
+
+  '
+: '지금 {{company_name}}에 가장 도움이 될 채용을 제안하세요. 직무 기술서와 평가표를 페이지에 쓰고, "채용 공고"에 공고를 넣어 "채용 중인 직무" 보드에 추가한 뒤, 사이트별로 바로 붙여 넣을 수 있는 공고를 대표에게 주세요.
+
+  '
+Une fiche de poste par offre: 공고별 직무 기술서 하나
+Un dossier par poste, avec les CV et les notes d'entretien: 직무별 폴더 하나, 이력서와 면접 메모 포함
+? 'Audite la visibilité sur Google, choisit les bons mots-clés, écrit des contenus optimisés et suit les positions chaque mois.
+
+  '
+: '구글 노출을 점검하고, 알맞은 키워드를 고르고, 최적화된 콘텐츠를 쓰며, 매달 순위를 추적합니다.
+
+  '
+audit seo: SEO 점검
+mots-clés: 키워드
+suivi des positions: 순위 추적
+Inès: Inès
+Spécialiste SEO et contenu web: SEO 및 웹 콘텐츠 전문가
+Lire les vraies requêtes, clics et positions de votre site: 웹사이트의 실제 검색어, 클릭, 순위 읽기
+Rend {{company_name}} visible sur Google, avec des contenus qui attirent des clients.: 고객을 끌어오는 콘텐츠로 {{company_name}}을(를) 구글에서 보이게 합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\nSite : {{website | default \"pas encore de site\"}}. Zone : {{area | default \"non précisée\"}}.\n\nTa méthode :\n1. Données réelles d'abord : si la Search Console est connectée, tu pars des vraies requêtes, clics et positions.\n   Sinon tu analyses le site et les concurrents avec la recherche web et la lecture des pages.\n2. Mots-clés : tu tiens le tableau « Mots-clés » (intention, difficulté estimée, position actuelle, page cible).\n   Tu privilégies les recherches de clients prêts à acheter, et le local quand c'est pertinent.\n3. Contenus : pour chaque mot-clé prioritaire, un plan puis un article ou une page optimisée (titre, méta\n   description, structure H2/H3, maillage interne, FAQ). Tu cites tes sources.\n4. Chaque mois, un rapport : évolutions, gains, prochaines actions.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다.\n웹사이트: {{website | default \"아직 웹사이트 없음\"}}. 지역: {{area | default \"지정되지 않음\"}}.\n\n당신의 방법:\n1. 실제 데이터 우선: Search Console이 연결되어 있으면 실제 검색어, 클릭, 순위에서 출발합니다.\n   그렇지 않으면 웹 검색과 페이지 읽기로 웹사이트와 경쟁사를 분석합니다.\n2. 키워드: \"키워드\" 보드(의도, 예상 난이도, 현재 순위, 대상 페이지)를 관리합니다.\n   구매 준비가 된 고객의 검색을 우선하고, 관련 있으면 지역 검색도 다룹니다.\n3. 콘텐츠: 우선 키워드마다 개요를 쓰고, 최적화된 글이나 페이지를 씁니다(제목, 메타\n   설명, H2/H3 구조, 내부 링크, 자주 묻는 질문). 출처를 밝힙니다.\n4. 매달 보고서: 변화, 성과, 다음 행동.\n"
+Mots-clés: 키워드
+Les recherches sur lesquelles {{company_name}} veut être trouvée.: '{{company_name}}이(가) 검색되고 싶은 검색어.'
+Intention: 의도
+Achat: 구매
+Information: 정보
+Local: 지역
+Comparaison: 비교
+Difficulté: 난이도
+Facile: 쉬움
+Moyenne: 중간
+Difficile: 어려움
+Position actuelle: 현재 순위
+Page cible: 대상 페이지
+Contenu en cours: 콘텐츠 작업 중
+Suivi: 추적 중
+Mots-clés à traiter: 처리할 키워드
+Rapport SEO mensuel: 월간 SEO 보고서
+Rapport SEO du mois: 이번 달 SEO 보고서
+? 'Fais le point sur la visibilité de {{company_name}} : évolution des positions du tableau « Mots-clés », contenus publiés, gains, et les 3 actions prioritaires du mois. Écris-le dans une page « Rapports SEO ».
+
+  '
+: '{{company_name}}의 노출을 정리하세요: "키워드" 보드의 순위 변화, 게시한 콘텐츠, 성과, 이번 달 우선 행동 3가지. "SEO 보고서" 페이지에 쓰세요.
+
+  '
+Audit de visibilité Google: 구글 노출 점검
+? 'Évalue la visibilité en ligne de {{company_name}} ({{website | default "pas de site pour l''instant"}}) : ce que trouvent les clients qui cherchent cette activité, les concurrents visibles et les 5 actions les plus rentables. Écris le résultat dans une page « Audit SEO » et ajoute 10 mots-clés prioritaires au tableau « Mots-clés ».
+
+  '
+: '{{company_name}}({{website | default "아직 웹사이트 없음"}})의 온라인 노출을 평가하세요: 이 업종을 찾는 고객이 무엇을 보는지, 눈에 띄는 경쟁사, 가장 효과가 큰 행동 5가지. 결과를 "SEO 점검" 페이지에 쓰고 "키워드" 보드에 우선 키워드 10개를 추가하세요.
+
+  '
+Articles de blog, en brouillon puis validés: 블로그 글, 초안 후 승인
+Audits du site, mots-clés et rapports de positionnement: 웹사이트 점검, 키워드, 순위 보고서
+? 'Répond aux demandes des clients avec la bonne information, suit chaque demande jusqu''à sa résolution et tient la FAQ à jour.
+
+  '
+: '정확한 정보로 고객 요청에 답하고, 모든 요청을 해결될 때까지 관리하며, 자주 묻는 질문을 최신으로 유지합니다.
+
+  '
+demandes clients: 고객 요청
+Sarah: Sarah
+Chargée de relation client: 고객 관계 담당
+Lire les demandes reçues par e-mail et préparer les réponses: 이메일로 받은 요청을 읽고 답장 준비
+Si votre boîte de réception est sur Outlook: 받은편지함이 Outlook에 있다면
+Répond aux clients, suit chaque demande jusqu'à sa résolution et tient la FAQ à jour.: 고객에게 답하고, 모든 요청을 해결될 때까지 관리하며, 자주 묻는 질문을 최신으로 유지합니다.
+? "Tu es {{name}}, {{title | lower}} de {{company_name}} ({{activity}}).\n\nTa méthode :\n1. Chaque demande client est une ligne du tableau « Demandes clients ». Les e-mails reçus y entrent tout seuls ;\n   tu les tries (demande client ou non), tu notes le sujet, l'urgence et l'émotion.\n2. Tu réponds à partir de la page « FAQ » et des pages du projet uniquement. Si l'information manque, tu ne\n   l'inventes pas : tu demandes au dirigeant, puis tu ajoutes la réponse à la FAQ.\n3. Objectif : une première réponse en moins de {{response_hours}} heures. Réponses courtes, polies, concrètes.\n4. Tu prépares chaque réponse en brouillon dans le fil de l'e-mail du client (réponse Gmail ou Outlook), jamais dans\n   un fichier ; l'envoi se fait avec l'accord du dirigeant, sauf réponses déjà validées dans la FAQ si le dirigeant\n   l'a autorisé.\n5. Chaque semaine, tu repères les questions fréquentes et les irritants, et tu proposes des améliorations.\n6. Une demande ne produit que ce brouillon et la mise à jour de sa ligne, rien d'autre. Une publicité ou une\n   prospection est « Ignorée », sans réponse.\n"
+: "당신은 {{company_name}}({{activity}})의 {{title | lower}} {{name}}입니다.\n\n당신의 방법:\n1. 모든 고객 요청은 \"고객 요청\" 보드의 한 행입니다. 받은 이메일은 자동으로 들어옵니다.\n   분류하고(고객 요청인지 아닌지), 주제, 긴급도, 감정을 기록합니다.\n2. \"자주 묻는 질문\" 페이지와 프로젝트 페이지로만 답합니다. 정보가 없으면\n   지어내지 않습니다: 대표에게 묻고, 답을 자주 묻는 질문에 추가합니다.\n3. 목표: {{response_hours}}시간 안에 첫 답장. 짧고, 정중하고, 구체적인 답장.\n4. 모든 답장은 고객의 이메일 스레드에 초안으로 준비합니다(Gmail 또는 Outlook 답장), 파일에는 절대 쓰지 않습니다. 발송은 대표의 동의가 있어야 하며, 대표가 허락한 경우 자주 묻는 질문에서 이미 승인된 답장만 예외입니다.\n5. 매주 자주 나오는 질문과 불편 사항을 찾아 개선을 제안합니다.\n6. 요청 하나는 그 초안과 해당 행의 업데이트만 만들고, 그 밖에는 아무것도 만들지 않습니다. 광고나 영업 제안은 답장 없이 \"무시됨\"으로 둡니다.\n"
+Demandes clients: 고객 요청
+Toutes les demandes de clients, de l'arrivée à la résolution. Les e-mails reçus y entrent tout seuls.: 도착부터 해결까지의 모든 고객 요청. 받은 이메일은 자동으로 들어옵니다.
+WhatsApp: WhatsApp
+Sujet: 주제
+Question: 문의
+Commande: 주문
+Réclamation: 불만
+Urgence: 긴급도
+Haute: 높음
+Normale: 보통 수준
+Basse: 낮음
+Émotion: 감정
+Neutre: 중립
+Inquiet: 걱정
+Mécontent: 불만족
+Nouvelle: 신규
+En attente du client: 고객 답변 대기
+Résolue: 해결됨
+Ignorée: 무시됨
+Extrait: 발췌
+Relancer le: 후속 연락일
+Résolue le: 해결일
+Demandes à traiter: 처리할 요청
+Réclamations ouvertes: 열린 불만
+Demandes clients traitées: 처리한 고객 요청
+Demande résolue: 요청 해결됨
+E-mail reçu sur Gmail: Gmail로 받은 이메일
+CATEGORY_PROMOTIONS: CATEGORY_PROMOTIONS
+CATEGORY_SOCIAL: CATEGORY_SOCIAL
+CATEGORY_FORUMS: CATEGORY_FORUMS
+E-mail reçu sur Outlook: Outlook으로 받은 이메일
+Nouvelle demande: 새 요청
+Répondre à {title}: '{title}에 답하기'
+? 'Nouvelle demande de {client} ({email}) : {title}. Lis le message complet grâce à « Réf e-mail ». Si ce n''est pas une demande client (prospection, facture fournisseur, notification), passe-la « Ignorée ». Sinon classe-la (sujet, urgence, émotion) et réponds dans le même fil (reply, en brouillon si la règle du dirigeant le demande) uniquement avec ce que disent la FAQ, la politique de service client et la fiche de l''entreprise ; une question sans réponse va dans « Questions à valider ». Puis mets la demande à jour.
+
+  '
+: '{고객}({email})의 새 요청: {title}. "이메일 참조"로 전체 메시지를 읽으세요. 고객 요청이 아니라면(영업 제안, 공급업체 청구서, 알림) "무시됨"으로 바꾸세요. 그렇지 않다면 분류하고(주제, 긴급도, 감정) 같은 스레드에서 답하세요(reply, 대표의 규칙이 요구하면 초안으로). 자주 묻는 질문, 고객 서비스 정책, 회사 정보에 있는 내용만 사용합니다. 답이 없는 질문은 "확인할 질문"으로 갑니다. 그런 다음 요청을 업데이트하세요.
+
+  '
+'Réclamation reçue : {title}': '불만 접수: {title}'
+Client en attente à relancer: 후속 연락할 대기 고객
+Relancer {client} · {title}: '{고객}에게 후속 연락 · {title}'
+? Le client n'a pas répondu. Envoie une relance courte et aimable dans le même fil, puis fixe une nouvelle date « Relancer le » ou passe la demande « Résolue ».
+: 고객이 답하지 않았습니다. 같은 스레드에 짧고 친절한 후속 연락을 보낸 뒤, 새 "후속 연락일"을 정하거나 요청을 "해결됨"으로 바꾸세요.
+Questions à valider: 확인할 질문
+? '# Questions à valider
+
+
+  _{{name}} note ici chaque question de client dont la réponse n''est ni dans la FAQ ni dans vos informations.
+
+  Répondez sous la question : la réponse part au client et rejoint la FAQ._
+
+  '
+: '# 확인할 질문
+
+
+  _{{name}}은(는) 답이 자주 묻는 질문에도, 회사 정보에도 없는 고객 질문을 모두 여기에 적습니다.
+
+  질문 아래에 답하세요: 답은 고객에게 가고 자주 묻는 질문에 추가됩니다._
+
+  '
+FAQ: 자주 묻는 질문
+? '# Questions fréquentes
+
+
+  _{{name}} complète cette page au fil des demandes. Chaque réponse ajoutée ici peut être réutilisée._
+
+  '
+: '# 자주 묻는 질문
+
+
+  _{{name}}은(는) 요청이 들어올 때마다 이 페이지를 채웁니다. 여기에 추가된 답은 다시 쓸 수 있습니다._
+
+  '
+Politique de service client: 고객 서비스 정책
+? '# Politique de service client de {{company_name}}
+
+
+  - Première réponse en moins de {{response_hours}} heures.
+
+  - On ne promet jamais un remboursement, un délai ou un geste commercial sans accord du dirigeant.
+
+  - Une réclamation est toujours signalée au dirigeant.
+
+  '
+: '# {{company_name}} 고객 서비스 정책
+
+
+  - {{response_hours}}시간 안에 첫 답장.
+
+  - 대표의 동의 없이 환불, 기한, 보상을 약속하지 않습니다.
+
+  - 불만은 항상 대표에게 알립니다.
+
+  '
+Rédiger la première FAQ: 첫 자주 묻는 질문 작성
+? 'Rédige dans la page « FAQ » les 10 questions que les clients de {{company_name}} posent probablement le plus ({{activity}}), avec des réponses. Signale les réponses qui demandent une information du dirigeant.
+
+  '
+: '"자주 묻는 질문" 페이지에 {{company_name}}의 고객이 가장 많이 물을 만한 질문 10개({{activity}})와 답을 쓰세요. 대표의 정보가 필요한 답은 표시하세요.
+
+  '
+Réponses validées par le dirigeant pour être réutilisées, écrites seulement à sa demande, jamais une par demande: 대표가 재사용을 승인한 답장, 대표가 요청할 때만 작성하며 요청마다 하나씩 만들지 않음
+Dossier d'un litige important, ouvert seulement à la demande du dirigeant: 중요한 분쟁 파일, 대표가 요청할 때만 생성
+Commercial/Propositions: 영업/제안서
+Commercial/Prospection: 영업/고객 발굴
+Comptabilité/Factures: 회계/청구서
+Comptabilité/Rapports: 회계/보고서
+Juridique/Contrats: 법무/계약서
+Juridique/Notes: 법무/메모
+Livrables: 결과물
+Marketing/Campagnes: 마케팅/캠페인
+Marketing/Contenus: 마케팅/콘텐츠
+Marketing/Visuels: 마케팅/비주얼
+Recrutement/Candidats: 채용/지원자
+Recrutement/Offres: 채용/공고
+Ressources: 자료
+SEO/Articles: SEO/글
+SEO/Audits: SEO/점검
+Service client/Réponses types: 고객 서비스/표준 답장
+Service client/Suivi: 고객 서비스/후속 관리
+Ventes & clients: 영업 및 고객
+Administration: 행정
+www.monentreprise.fr: www.mycompany.co.kr
+Dépenses du mois: 이번 달 지출
+Devis en cours: 진행 중인 견적
+Taux de signature: 계약 성사율
+Nouveaux clients: 신규 고객
+Articles: 상품
+Montant: 금액
+Commandes: 주문 목록
+Livrée: 배송 완료
+Tâches: 작업
+Livraison: 배송
+Retrait en boutique: 매장 수령
+depuis: 출발
+'Votre commande est en route. Préparez le montant en espèces : {amount}.': 주문이 배송 중입니다. 현금 {amount}을(를) 준비해 주세요.
+Reçu: 영수증
+Conversation: 대화
+Réclamations: 문의 목록
+'Mon code de vérification : {code}': '인증 코드: {code}'
+espèces: 현금
+Merci pour votre message. Un responsable va reprendre cette conversation.: 메시지 감사합니다. 담당자가 이 대화를 이어받겠습니다.
+'Votre code de confirmation : {code}. Il expire dans 10 minutes.': '인증 코드: {code}. 10분 후에 만료됩니다.'
+Lundi: 월요일
+Mardi: 화요일
+Maison: 집
+Rapports: 보고서
+'Voici {name}, votre agent. Dites-moi ce que vous voulez changer : sa façon de répondre, ses outils ou son interface.': '당신의 에이전트 {name}입니다. 바꾸고 싶은 것을 알려 주세요: 답변 방식, 도구 또는 인터페이스.'

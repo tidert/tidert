@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Runs the same agent on FluxRT and on LangGraph against the same mock model,
+# at several concurrency levels, and prints one table.
+#
+#   bench/run.sh                     # both runtimes, c = 1 10 100
+#   ONLY=fluxrt bench/run.sh       # one runtime
+#   LEVELS="1 50" TURNS=5 bench/run.sh
+#   LATENCY=200ms bench/run.sh       # each model call takes 200 ms
+#
+# Needs Go, Python 3.10+ (for LangGraph), curl and jq. Linux for memory figures.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+WORK=${WORK:-$(mktemp -d -t fluxrt-bench-XXXX)}
+LEVELS=${LEVELS:-"1 10 100"}
+TURNS=${TURNS:-5}
+LATENCY=${LATENCY:-0s}
+ONLY=${ONLY:-}
+MOCK_PORT=${MOCK_PORT:-9101}
+DG_PORT=${DG_PORT:-8100}
+LG_PORT=${LG_PORT:-8200}
+MOCK="http://127.0.0.1:$MOCK_PORT"
+RESULTS="$WORK/results.jsonl"
+PIDS=()
+
+cleanup() {
+  for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT
+
+say() { printf '\n== %s\n' "$*"; }
+
+wait_http() { # url, seconds
+  for _ in $(seq 1 $(($2 * 5))); do
+    curl -fsS -o /dev/null "$1" 2>/dev/null && return 0
+    sleep 0.2
+  done
+  echo "timed out waiting for $1" >&2
+  return 1
+}
+
+say "work dir: $WORK"
+: >"$RESULTS"
+
+say "building"
+(cd "$ROOT" && go build -o "$WORK/mockllm" ./bench/mockllm && go build -o "$WORK/load" ./bench/load)
+if [ "$ONLY" != "langgraph" ]; then
+  (cd "$ROOT" && make -s build-daemon build-workers)
+fi
+
+say "mock model on $MOCK (latency $LATENCY)"
+"$WORK/mockllm" -addr "127.0.0.1:$MOCK_PORT" -latency "$LATENCY" >"$WORK/mockllm.log" 2>&1 &
+PIDS+=($!)
+wait_http "$MOCK/v1/models" 10
+
+# Every turn must make two model calls and one tool call; a runtime that skips
+# the tool would look faster than it is. Printed after each runtime.
+check_calls() { # label
+  local s; s=$(curl -fsS "$MOCK/stats")
+  echo "$1: mock saw $(echo "$s" | jq .model_calls) model calls and $(echo "$s" | jq .tool_calls) tool calls in total so far"
+}
+
+run_levels() { # target, url, pids, extra args...
+  local target=$1 url=$2 pids=$3
+  shift 3
+  for c in $LEVELS; do
+    "$WORK/load" -target "$target" -url "$url" -c "$c" -turns "$TURNS" -pids "$pids" -out "$RESULTS" "$@"
+  done
+}
+
+# ---------------------------------------------------------------- FluxRT
+if [ "$ONLY" != "langgraph" ]; then
+  say "FluxRT on :$DG_PORT"
+  DG="http://127.0.0.1:$DG_PORT"
+  mkdir -p "$WORK/dg/app/bench-agent"
+  sed "s|__MOCK_URL__|$MOCK|" "$ROOT/bench/fluxrt/bench-agent/app.yaml" >"$WORK/dg/app/bench-agent/app.yaml"
+  cat >"$WORK/dg/config.yaml" <<EOF
+server:
+  host: "127.0.0.1"
+  port: $DG_PORT
+  auth_enabled: false
+auth:
+  enabled: false
+  dev_mode: true
+public_api:
+  enabled: true
+database:
+  driver: sqlite
+  dsn: "$WORK/dg/fluxrt.db"
+sessions:
+  root: "$WORK/dg/sessions"
+apps:
+  root: "$WORK/dg/apps"
+logging:
+  level: warn
+EOF
+  T0=$(date +%s%N)
+  "$ROOT/bin/fluxrtd" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/fluxrtd.log" 2>&1 &
+  DG_PID=$!
+  PIDS+=($DG_PID)
+  wait_http "$DG/ready" 60
+  echo "ready in $(( ($(date +%s%N) - T0) / 1000000 )) ms"
+
+  H=(-H "Content-Type: application/json" -H "X-User-ID: bench")
+  curl -fsS "${H[@]}" -X POST "$DG/api/apps/install" -d "{\"source\":\"$WORK/dg/app/bench-agent\"}" >/dev/null
+  PROJECT=$(curl -fsS "${H[@]}" -X POST "$DG/api/published-projects" -d '{"name":"bench"}' | jq -r .id)
+  curl -fsS "${H[@]}" -X PATCH "$DG/api/published-projects/$PROJECT" -d '{"agents":["bench-agent"]}' >/dev/null
+  KEY=$(curl -fsS "${H[@]}" -X POST "$DG/api/published-projects/$PROJECT/keys" -d '{"kind":"sk"}' | jq -r '.key // empty')
+  [ -n "$KEY" ] || { echo "could not create a project key" >&2; exit 1; }
+
+  say "FluxRT: warm-up"
+  "$WORK/load" -target fluxrt -url "$DG" -key "$KEY" -c 4 -turns 2 -convs 8 >/dev/null
+  say "FluxRT: idle memory $(awk '/VmRSS/{printf "%.0f MB", $2/1024}' /proc/$DG_PID/status 2>/dev/null || echo n/a) (daemon only)"
+  run_levels fluxrt "$DG" "$DG_PID" -key "$KEY"
+  check_calls FluxRT
+  kill "$DG_PID" 2>/dev/null || true
+fi
+
+# ---------------------------------------------------------------- LangGraph
+if [ "$ONLY" != "fluxrt" ]; then
+  say "LangGraph on :$LG_PORT"
+  LG="http://127.0.0.1:$LG_PORT"
+  if [ ! -x "$WORK/venv/bin/uvicorn" ]; then
+    python3 -m venv "$WORK/venv"
+    "$WORK/venv/bin/pip" install -q -r "$ROOT/bench/langgraph/requirements.txt"
+  fi
+  T0=$(date +%s%N)
+  (cd "$ROOT/bench/langgraph" && MOCK_URL="$MOCK" LANGGRAPH_DB="$WORK/langgraph.db" \
+    exec "$WORK/venv/bin/uvicorn" server:app --host 127.0.0.1 --port "$LG_PORT" --log-level warning) >"$WORK/langgraph.log" 2>&1 &
+  LG_PID=$!
+  PIDS+=($LG_PID)
+  wait_http "$LG/ready" 60
+  echo "ready in $(( ($(date +%s%N) - T0) / 1000000 )) ms"
+
+  say "LangGraph: warm-up"
+  "$WORK/load" -target langgraph -url "$LG" -c 4 -turns 2 -convs 8 >/dev/null
+  run_levels langgraph "$LG" "$LG_PID"
+  check_calls "FluxRT + LangGraph"
+  kill "$LG_PID" 2>/dev/null || true
+fi
+
+say "results: $RESULTS"
+command -v jq >/dev/null && jq -r '[.target, .concurrency, .turns, .errors, (.turns_per_s|floor), .p50_ms, .p95_ms, .p99_ms, (.peak_rss_mb|floor)] | @tsv' "$RESULTS" |
+  (echo -e "runtime\tconc\tturns\terrors\tturns/s\tp50_ms\tp95_ms\tp99_ms\tpeak_rss_mb"; cat) | column -t

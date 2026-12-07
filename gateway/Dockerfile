@@ -1,0 +1,24 @@
+FROM golang:1.27-bookworm AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETOS=linux
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/gateway ./cmd/gateway \
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/gateway-modal ./cmd/gateway-modal
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates tini curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 1001 --home /data --shell /usr/sbin/nologin gateway \
+ && mkdir -p /data && chown gateway:gateway /data
+COPY --from=builder /out/gateway /out/gateway-modal /usr/local/bin/
+USER gateway
+WORKDIR /data
+ENV FLUXRT_GATEWAY_ADDR=:8002
+EXPOSE 8002
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 CMD curl -fs http://127.0.0.1:8002/healthz || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["gateway"]
