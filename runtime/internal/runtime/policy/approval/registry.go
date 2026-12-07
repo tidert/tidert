@@ -70,11 +70,27 @@ type Pending struct {
 	ch chan Resolution
 }
 
+// ParkMargin is how long before the turn's deadline an approval wait ends, so it parks rather than dies with the turn.
+const ParkMargin = 30 * time.Second
+
 func (p *Pending) Wait(ctx context.Context, timeout time.Duration) Resolution {
 	if p == nil || p.r == nil {
 		return Resolution{Result: ResultCancelled, Reason: "no approval registry wired"}
 	}
 	defer p.r.unregister(p.id)
+
+	// The wait ends ParkMargin before the turn that waits: a wait cut by the turn's deadline is cancelled and the
+	// person can no longer answer, while one that ends by its timeout parks the request, answerable later. With the
+	// approval timeout equal to the turn's (one hour), every long wait was cancelled (production, 2026-12-03 and 12-06).
+	if deadline, ok := ctx.Deadline(); ok {
+		left := time.Until(deadline) - ParkMargin
+		if left < time.Millisecond {
+			left = time.Millisecond
+		}
+		if timeout <= 0 || left < timeout {
+			timeout = left
+		}
+	}
 
 	var timeoutCh <-chan time.Time
 	if timeout > 0 {

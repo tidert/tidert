@@ -231,3 +231,17 @@ func itoa(i int) string {
 	}
 	return string(buf[pos:])
 }
+
+// Production, 2026-12-03 and 12-06: approvals waited the whole hour of their turn (approval timeout 3600 s, turn
+// timeout one hour) and died with it, « approval cancelled: context deadline exceeded »; the person could no longer
+// answer them. A wait that ends by its timeout parks the request instead: it must end before the turn does.
+func TestRegistry_Wait_EndsBeforeTheTurnThatWaits(t *testing.T) {
+	r := approval.NewRegistry()
+	p := r.Arm("req-turn")
+	ctx, cancel := context.WithTimeout(context.Background(), approval.ParkMargin+150*time.Millisecond)
+	defer cancel()
+	res := p.Wait(ctx, time.Hour)
+	if res.Result != approval.ResultTimeout {
+		t.Fatalf("result = %v (%s): the turn's deadline came first and the request was cancelled, not parked", res.Result, res.Reason)
+	}
+}
