@@ -26,11 +26,7 @@ func SafeSplitIndex(msgs []sessionstore.Message, keepRecent int) int {
 	if n <= keepRecent {
 		return 0
 	}
-	cut := n - keepRecent
-	for cut > 0 && hasOrphanToolResult(msgs[cut:]) {
-		cut--
-	}
-	return cut
+	return pairSafeCut(msgs, n-keepRecent)
 }
 
 func hasOrphanToolResult(slice []sessionstore.Message) bool {
@@ -501,14 +497,30 @@ func ApplyPrepared(msgs []sessionstore.Message, cutoffSeq uint64, summary string
 		return nil, 0, false
 	}
 	kept := make([]sessionstore.Message, 0, len(msgs))
+	droppedCalls := make(map[string]struct{})
 	for _, m := range msgs {
 		if m.Seq == 0 || m.Seq > cutoffSeq {
 			kept = append(kept, m)
-		} else {
-			dropped++
+			continue
+		}
+		dropped++
+		for _, p := range m.Parts {
+			if p.Type == sessionstore.PartTypeToolCall && p.ToolCall != nil && p.ToolCall.ID != "" {
+				droppedCalls[p.ToolCall.ID] = struct{}{}
+			}
 		}
 	}
-	if dropped == 0 || hasOrphanToolResult(kept) {
+	// refused only when the cut separates a kept result from its dropped call (pairSafeCut): a result whose call is
+	// in no message does not make a prepared summary unusable
+	separated := false
+	for i := range kept {
+		for _, id := range resultCallIDs(&kept[i]) {
+			if _, ok := droppedCalls[id]; ok {
+				separated = true
+			}
+		}
+	}
+	if dropped == 0 || separated {
 		return nil, 0, false
 	}
 	if strings.TrimSpace(summary) == "" {
