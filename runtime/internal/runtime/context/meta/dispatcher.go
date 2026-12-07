@@ -364,7 +364,7 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	}
 	if idx.Focused {
 		delete(out, "has_more")
-		out["note"] = "Run one with execute_tool, using its name and the parameters shown."
+		out["note"] = "From your next step these tools are in your list: call them directly by name, with their parameters as an object. execute_tool also runs them."
 		return jsonOutcome(out)
 	}
 	note := "Ranked matches, not your full toolset. To see more: raise `limit`, refine `query`, or call list_categories / browse_category."

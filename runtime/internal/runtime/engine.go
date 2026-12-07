@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1207,6 +1208,7 @@ func (e *Engine) runPhases(
 	compactPol := resolveAutoCompact(app.Definition.Runtime, mainCompactCtx, agent.Brain.Context)
 	guardKeep := compactPol.keep
 	injCount := 0
+	promoted := 0 // tools found by search this turn and now offered directly (promoteFound)
 	for iter := 0; iter < maxIter; iter++ {
 		if err := ctx.Err(); err != nil {
 			return nil, hooks.Payload{}, fmt.Errorf("runtime: turn cancelled at iter %d: %w", iter, err)
@@ -1516,6 +1518,7 @@ func (e *Engine) runPhases(
 		// the agent the new mode's instructions, and the next turn re-injects the
 		// mode prompt cleanly; rebuilding it mid-loop would risk double-appending
 		// the behavior/context blocks.)
+		tools, promoted = promoteFound(tools, reachable, resp.ToolCalls, outcomes, promoted)
 		if snap.ActiveMode != "" && snap.ActiveMode != appliedMode {
 			if nt, ng, okm := e.modePartition(app, in, modeAgentID, snap.ActiveMode, fullTools); okm {
 				tools = nt
@@ -2154,6 +2157,16 @@ func canonicalizeToolCallNames(calls []llm.ChatToolCall, offered []llm.ToolSpec)
 		if !strings.Contains(name, ".") {
 			if fqn := singleWire[name]; fqn != "" {
 				name = fqn
+			}
+		}
+		// an offered tool's action under the prefix of execute_tool (« context_builder.current_page »): models in focused
+		// mode mix the two. It reaches the tool when one alone has that action; otherwise the name is left as it came.
+		for _, prefix := range []string{"context_builder.", "context_builder_"} {
+			if action, ok := strings.CutPrefix(name, prefix); ok && !slices.Contains(known, name) {
+				if q := toolname.QualifyBareName(action, known); q != action {
+					name = q
+				}
+				break
 			}
 		}
 		return name

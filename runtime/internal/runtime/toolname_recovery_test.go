@@ -92,3 +92,16 @@ func TestCanonicalize_ConnectorToolsInsideRunParallelAndExecuteTool(t *testing.T
 		t.Fatalf("outer names: %q %q", calls[0].Name, calls[1].Name)
 	}
 }
+
+// Production, 2026-12-07: an agent in focused mode called « context_builder.current_page » five times, mixing the
+// prefix of execute_tool with an offered tool's action; each call failed « module context_builder not registered ».
+func TestCanonicalize_AnActionUnderTheContextBuilderPrefixReachesItsTool(t *testing.T) {
+	offered := []llm.ToolSpec{{Name: "mcp_venues__current_page"}, {Name: "context_builder__execute_tool"}, {Name: "alpha__list"}, {Name: "beta__list"}}
+	calls := []llm.ChatToolCall{{Name: "context_builder.current_page"}, {Name: "context_builder_current_page"}, {Name: "context_builder.list"}, {Name: "context_builder.execute_tool"}}
+	canonicalizeToolCallNames(calls, offered)
+	for i, want := range []string{"mcp_venues.current_page", "mcp_venues.current_page", "context_builder.list", "context_builder.execute_tool"} {
+		if calls[i].Name != want {
+			t.Errorf("call %d → %q, want %q", i, calls[i].Name, want)
+		}
+	}
+}
