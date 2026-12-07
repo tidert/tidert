@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"slices"
 	"sort"
 	"sync"
 
@@ -44,6 +45,36 @@ func (r *Registry) WithBus(b Bus) *Registry {
 	r.bus = b
 	r.mu.Unlock()
 	return r
+}
+
+// Restrict applies the operator's modules.enabled and modules.disabled: with a non-empty enabled list only those
+// modules stay, and a disabled one never does. It runs before any module starts and returns the ids it removed, in
+// order. The two settings were read by nothing: a server could not turn off a module it does not use (agent commands
+// on a host where their sandbox cannot start).
+func (r *Registry) Restrict(enabled, disabled []string) []string {
+	keep := func(id string) bool {
+		if slices.Contains(disabled, id) {
+			return false
+		}
+		return len(enabled) == 0 || slices.Contains(enabled, id)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var removed []string
+	for id := range r.factories {
+		if keep(id) {
+			continue
+		}
+		delete(r.factories, id)
+		delete(r.manifests, id)
+		delete(r.instances, id)
+		delete(r.configs, id)
+		delete(r.states, id)
+		delete(r.failed, id)
+		removed = append(removed, id)
+	}
+	slices.Sort(removed)
+	return removed
 }
 
 func (r *Registry) Register(f Factory) error {

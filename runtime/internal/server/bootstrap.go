@@ -11,6 +11,7 @@ import (
 	neturl "net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -223,7 +224,10 @@ func Build(cfg *config.Config) (*Daemon, error) {
 		_ = os.Setenv(bashmod.SandboxNetAppsEnv, strings.Join(cfg.Server.SandboxNetworkApps, ","))
 	}
 	logger, logFile := newLogger(cfg)
-	if isolatesAgents(cfg) {
+	// a server whose operator turned agent commands off (modules.disabled: [bash]) needs neither their limits nor their
+	// sandbox: neither is checked, and their absence is not reported at every start
+	runsCommands := !slices.Contains(cfg.Modules.Disabled, "bash") && (len(cfg.Modules.Enabled) == 0 || slices.Contains(cfg.Modules.Enabled, "bash"))
+	if isolatesAgents(cfg) && runsCommands {
 		if cgroupSetupErr != nil && cfg.Server.Cloud {
 			logger.Error("agent commands run without resource limits", "err", cgroupSetupErr.Error())
 		} else if jails := os.Getenv(cgjail.JailsEnv); jails != "" {
@@ -278,6 +282,9 @@ func Build(cfg *config.Config) (*Daemon, error) {
 	bus := servicebus.New()
 	evtBus := eventbus.New(logger)
 	mods := module.Default.WithBus(busAdapter{bus: bus})
+	if off := mods.Restrict(cfg.Modules.Enabled, cfg.Modules.Disabled); len(off) > 0 {
+		logger.Info("modules turned off by the configuration", "modules", off)
+	}
 
 	// Per-IP HTTP flood guard. Disabled by default (nil limiter, zero hot-path
 	// cost) so desktop/self-host are never throttled; the cloud opts in via
