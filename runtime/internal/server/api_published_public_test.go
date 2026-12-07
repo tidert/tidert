@@ -1,0 +1,207 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/glebarez/sqlite"
+	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
+)
+
+type deskHarness struct {
+	d *Daemon
+	h http.Handler
+}
+
+func newDeskHarness(t *testing.T) *deskHarness {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.PublicProject{}, &models.PublicProjectKey{}, &models.PublicEndUser{}, &models.PublicEndUserSession{}, &models.PublicUsage{}); err != nil {
+		t.Fatal(err)
+	}
+	d := &Daemon{gdb: db, cfg: &config.Config{PublicAPI: config.PublicAPI{Enabled: true}}}
+	r := chi.NewRouter()
+	d.mountPublishedPublic(r)
+	r.Group(func(r chi.Router) {
+		r.Use(authMiddleware)
+		d.mountPublishedProjects(r)
+	})
+	return &deskHarness{d: d, h: r}
+}
+
+func (x *deskHarness) call(t *testing.T, method, path string, headers map[string]string, body string) (int, string) {
+	t.Helper()
+	var rdr io.Reader
+	if body != "" {
+		rdr = strings.NewReader(body)
+	}
+	req := httptest.NewRequest(method, path, rdr)
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	if u := req.Header.Get("X-User-ID"); u != "" && req.Header.Get("Authorization") == "" {
+		req.Header.Set("Authorization", "Bearer jwt-"+u)
+	}
+	rec := httptest.NewRecorder()
+	x.h.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+// project creates an enabled project for user-a with the given patch and
+// returns its id plus a fresh sk_ and pk_.
+func (x *deskHarness) project(t *testing.T, patch string) (id, sk, pk string) {
+	t.Helper()
+	owner := map[string]string{"X-User-ID": "user-a"}
+	_, body := x.call(t, "POST", "/api/published-projects", owner, `{"name":"P"}`)
+	var p struct{ ID string }
+	_ = json.Unmarshal([]byte(body), &p)
+	if code, body := x.call(t, "PATCH", "/api/published-projects/"+p.ID, owner, patch); code != http.StatusOK {
+		t.Fatalf("patch: %d %s", code, body)
+	}
+	key := func(kind string) string {
+		_, body := x.call(t, "POST", "/api/published-projects/"+p.ID+"/keys", owner, `{"kind":"`+kind+`"}`)
+		var k struct{ Key string }
+		_ = json.Unmarshal([]byte(body), &k)
+		return k.Key
+	}
+	return p.ID, key("sk"), key("pk")
+}
+
+func TestPublishedDesk_ServerTokenExchange(t *testing.T) {
+	x := newDeskHarness(t)
+	id, sk, pk := x.project(t, `{"enabled":true}`)
+	auth := func(k string) map[string]string { return map[string]string{"Authorization": "Bearer " + k} }
+
+	code, body := x.call(t, "POST", "/api/public/projects/token", auth(sk), `{"user_id":"cust-1","email":"a@b.c"}`)
+	if code != http.StatusOK {
+		t.Fatalf("exchange: %d %s", code, body)
+	}
+	var out struct {
+		Token     string `json:"token"`
+		EndUserID string `json:"end_user_id"`
+	}
+	_ = json.Unmarshal([]byte(body), &out)
+	c, err := publicapi.VerifyEndUserToken(x.d.endUserTokenKey(), out.Token, time.Now())
+	if err != nil || c.ProjectID != id || c.EndUserID != out.EndUserID {
+		t.Fatalf("issued token does not verify: %+v %v", c, err)
+	}
+	_, again := x.call(t, "POST", "/api/public/projects/token", auth(sk), `{"user_id":"cust-1"}`)
+	if !strings.Contains(again, out.EndUserID) {
+		t.Errorf("same user_id must map to the same end user: %s", again)
+	}
+
+	withOrigin := auth(sk)
+	withOrigin["Origin"] = "https://app.client.fr"
+	if code, _ := x.call(t, "POST", "/api/public/projects/token", withOrigin, `{"user_id":"cust-1"}`); code != http.StatusForbidden {
+		t.Errorf("sk_ used from a browser: %d", code)
+	}
+	for name, k := range map[string]string{"pk_": pk, "dk_": "dk_abc", "none": ""} {
+		if code, _ := x.call(t, "POST", "/api/public/projects/token", auth(k), `{"user_id":"cust-1"}`); code != http.StatusUnauthorized {
+			t.Errorf("exchange with %s: %d", name, code)
+		}
+	}
+
+	owner := map[string]string{"X-User-ID": "user-a"}
+	x.call(t, "PATCH", "/api/published-projects/"+id+"/users/"+out.EndUserID, owner, `{"disabled":true}`)
+	if code, _ := x.call(t, "POST", "/api/public/projects/token", auth(sk), `{"user_id":"cust-1"}`); code != http.StatusForbidden {
+		t.Errorf("token for a blocked end user: %d", code)
+	}
+	x.call(t, "PATCH", "/api/published-projects/"+id, owner, `{"enabled":false}`)
+	if code, _ := x.call(t, "POST", "/api/public/projects/token", auth(sk), `{"user_id":"cust-2"}`); code != http.StatusForbidden {
+		t.Errorf("token for a disabled project: %d", code)
+	}
+}
+
+func TestPublishedDesk_GuestToken(t *testing.T) {
+	x := newDeskHarness(t)
+	id, sk, pk := x.project(t, `{"enabled":true,"origins":["https://app.client.fr"]}`)
+	guest := func(key, origin string) map[string]string {
+		return map[string]string{"X-Runtime-Key": key, "Origin": origin}
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://app.client.fr"), `{"device_id":"5b2e8a14-7d03-4c91-a6e5-3f18b0c27d49"}`); code != http.StatusForbidden {
+		t.Errorf("guest while guests are off: %d", code)
+	}
+	x.call(t, "PATCH", "/api/published-projects/"+id, map[string]string{"X-User-ID": "user-a"}, `{"settings":{"guests":true}}`)
+
+	if code, body := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://app.client.fr"), `{"device_id":"5b2e8a14-7d03-4c91-a6e5-3f18b0c27d49"}`); code != http.StatusOK || !strings.Contains(body, publicapi.TokenPrefix) {
+		t.Errorf("guest on an allowed origin: %d %s", code, body)
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://evil.example"), `{"device_id":"5b2e8a14-7d03-4c91-a6e5-3f18b0c27d49"}`); code != http.StatusForbidden {
+		t.Errorf("guest from another site: %d", code)
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/guest", guest(sk, "https://app.client.fr"), `{"device_id":"5b2e8a14-7d03-4c91-a6e5-3f18b0c27d49"}`); code != http.StatusUnauthorized {
+		t.Errorf("guest with sk_: %d", code)
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://app.client.fr"), `{}`); code != http.StatusBadRequest {
+		t.Errorf("guest without device id: %d", code)
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://app.client.fr"), `{"device_id":"d1"}`); code != http.StatusBadRequest {
+		t.Errorf("a short, guessable device id: %d", code)
+	}
+	var users []models.PublicEndUser
+	x.d.gdb.Find(&users, "project_id = ?", id)
+	for _, u := range users {
+		if strings.Contains(u.ExternalID, "5b2e8a14") {
+			t.Errorf("the device secret is stored as is: %s", u.ExternalID)
+		}
+	}
+
+	// A guest made before the secret was hashed keeps its account.
+	legacy := "0c9d82f7-a514-4a6f-b3e1-7c1e5b9044d2"
+	x.d.gdb.Create(&models.PublicEndUser{ID: "legacyguest", ProjectID: id, ExternalID: "guest:" + legacy, Kind: publicapi.UserGuest})
+	_, body := x.call(t, "POST", "/api/public/projects/guest", guest(pk, "https://app.client.fr"), `{"device_id":"`+legacy+`"}`)
+	if !strings.Contains(body, `"end_user_id":"legacyguest"`) {
+		t.Errorf("legacy guest not found again: %s", body)
+	}
+	var moved models.PublicEndUser
+	x.d.gdb.First(&moved, "id = ?", "legacyguest")
+	if moved.ExternalID != publicapi.GuestExternalID(legacy) {
+		t.Errorf("legacy guest not moved to the hash: %s", moved.ExternalID)
+	}
+}
+
+func TestPublishedDesk_SignOutEndsTokensAtOnce(t *testing.T) {
+	x := newDeskHarness(t)
+	id, sk, _ := x.project(t, `{"enabled":true}`)
+	x.d.gdb.Model(&models.PublicProject{}).Where("id = ?", id).Update("agents", `["support"]`)
+	auth := map[string]string{"Authorization": "Bearer " + sk}
+	_, body := x.call(t, "POST", "/api/public/projects/token", auth, `{"user_id":"maaq-3a9d6e2c"}`)
+	var out struct {
+		Token     string `json:"token"`
+		EndUserID string `json:"end_user_id"`
+	}
+	_ = json.Unmarshal([]byte(body), &out)
+	if _, err := x.d.exchangeEndUserToken(context.Background(), out.Token); err != nil {
+		t.Fatalf("fresh token refused: %v", err)
+	}
+	owner := map[string]string{"X-User-ID": "user-a"}
+	if code, b := x.call(t, "PATCH", "/api/published-projects/"+id+"/users/"+out.EndUserID, owner, `{"sign_out":true}`); code != http.StatusNoContent {
+		t.Fatalf("sign out: %d %s", code, b)
+	}
+	if _, err := x.d.exchangeEndUserToken(context.Background(), out.Token); err == nil {
+		t.Error("a token given before the sign-out still works")
+	}
+	_, body = x.call(t, "POST", "/api/public/projects/token", auth, `{"user_id":"maaq-3a9d6e2c"}`)
+	_ = json.Unmarshal([]byte(body), &out)
+	if _, err := x.d.exchangeEndUserToken(context.Background(), out.Token); err != nil {
+		t.Errorf("a new token after the sign-out is refused: %v", err)
+	}
+	if code, _ := x.call(t, "POST", "/api/public/projects/token", auth, `{"user_id":"bad id with spaces"}`); code != http.StatusBadRequest {
+		t.Errorf("an invalid user id: %d", code)
+	}
+}

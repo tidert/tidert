@@ -36,7 +36,7 @@ fluxrt chat hello
 Use the copy button on code blocks to paste examples into your
 own files.
 
-**Plug in your product:** [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/examples/connect-your-product),
+**Plug in your product:** [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product),
 then [Plug in your interface](api/api-your-interface.md).
 
 ---

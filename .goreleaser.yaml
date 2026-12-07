@@ -7,13 +7,14 @@ project_name: fluxrt
 
 builds:
   - id: fluxrtd
+    dir: runtime
     main: ./cmd/fluxrtd
     binary: fluxrtd
     flags: [-trimpath]
     ldflags: &ldflags
       - -s -w
-      - -X github.com/fluxrt/fluxrt/internal/version.Version={{ .Version }}
-      - -X github.com/fluxrt/fluxrt/internal/version.BuildDate={{ .Date }}
+      - -X github.com/fluxrt/fluxrt/runtime/internal/version.Version={{ .Version }}
+      - -X github.com/fluxrt/fluxrt/runtime/internal/version.BuildDate={{ .Date }}
     tags: [treesitter]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
@@ -21,6 +22,7 @@ builds:
 
   - id: fluxrt
     dir: ./clients/cli
+    dir: runtime
     main: ./cmd/fluxrt
     binary: fluxrt
     flags: [-trimpath]
@@ -32,6 +34,7 @@ builds:
     env: [CGO_ENABLED=0]
 
   - id: fluxrt-background
+    dir: runtime
     main: ./cmd/fluxrt-background
     binary: fluxrt-background
     flags: [-trimpath]
@@ -42,6 +45,7 @@ builds:
     env: [CGO_ENABLED=1]
 
   - id: fluxrt-voice
+    dir: runtime
     main: ./cmd/fluxrt-voice
     binary: fluxrt-voice
     flags: [-trimpath]
@@ -52,6 +56,7 @@ builds:
     env: [CGO_ENABLED=1]
 
   - id: fluxrt-worker
+    dir: runtime
     main: ./cmd/fluxrt-worker
     binary: fluxrt-worker
     flags: [-trimpath]
@@ -62,6 +67,7 @@ builds:
     env: [CGO_ENABLED=1]
 
   - id: fluxrt-worker-llm
+    dir: runtime
     main: ./cmd/fluxrt-worker-llm
     binary: fluxrt-worker-llm
     flags: [-trimpath]
@@ -72,6 +78,7 @@ builds:
     env: [CGO_ENABLED=1]
 
   - id: fluxrt-worker-embeddings
+    dir: runtime
     main: ./cmd/fluxrt-worker-embeddings
     binary: fluxrt-worker-embeddings
     flags: [-trimpath]
@@ -82,6 +89,7 @@ builds:
     env: [CGO_ENABLED=1]
 
   - id: fluxrt-worker-tokenizer
+    dir: runtime
     main: ./cmd/fluxrt-worker-tokenizer
     binary: fluxrt-worker-tokenizer
     flags: [-trimpath]
@@ -98,8 +106,8 @@ archives:
     files:
       - .fluxrt.yaml.example
       - LICENSE
-      - scripts/install.sh
-      - scripts/install.ps1
+      - runtime/scripts/install.sh
+      - runtime/scripts/install.ps1
       - .goreleaser-tui/{{ .Os }}/{{ .Arch }}/fluxrt-tui{{ .Extension }}
 
 checksum:
@@ -114,5 +122,5 @@ release:
   footer: |
     See the [install guide](https://docs.fluxrt.dev/install) for setup instructions.
   extra_files:
-    - glob: ./scripts/install.sh
-    - glob: ./scripts/install.ps1
+    - glob: ./runtime/scripts/install.sh
+    - glob: ./runtime/scripts/install.ps1

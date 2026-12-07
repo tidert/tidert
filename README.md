@@ -7,7 +7,7 @@ Everything a team builds today around a framework like LangGraph, delivered as o
 Your product exposes its tools over MCP and its users through token exchange; its screens talk to the conversations API. Nothing to build around the engine.
 
 ```bash
-make build && make run
+cd runtime && make build && make run
 ```
 
 ## Why FluxRT
@@ -35,7 +35,7 @@ make build && make run
 | 5. Ask for approval | A sensitive action waits for the user's decision in the product's UI | `/v1/conversations/{id}/approvals` |
 | 6. Go further | WhatsApp, Telegram or voice, knowledge base | Channels, knowledge |
 
-Run the whole path on your machine with [Connect your product](examples/connect-your-product): a shop with its own users, its tools over MCP, an approval card and its own chat page. To start without an identity provider, `fluxrtd key create --agent <app_id>` gives an API key in one command.
+Run the whole path on your machine with [Connect your product](runtime/examples/connect-your-product): a shop with its own users, its tools over MCP, an approval card and its own chat page. To start without an identity provider, `fluxrtd key create --agent <app_id>` gives an API key in one command.
 
 ## A taste of an app
 
@@ -83,12 +83,13 @@ Then open http://127.0.0.1:8080, add a model provider, and talk to your agents
 at http://127.0.0.1:8000. To build and run the runtime alone instead:
 
 ```bash
+cd runtime
 make tidy
 make build
 make run
 ```
 
-Copy `config.example.yaml` to `config.yaml`, then tune ports, database, and workers.
+Copy `runtime/config.example.yaml` to `runtime/config.yaml`, then tune ports, database, and workers.
 
 Environment overrides use the `FLUXRT_` prefix and `__` for nesting:
 
@@ -97,6 +98,18 @@ FLUXRT_SERVER__PORT=9000
 FLUXRT_DATABASE__URL=postgres://user:pass@localhost/fluxrt
 ```
 
+## How the repository is laid out
+
+Three parts, each on its own, each with its own build and tests:
+
+| Directory | What it is | Go module |
+|---|---|---|
+| [`runtime/`](runtime) | The agent runtime: the daemon `fluxrtd`, its workers, the app language, the built-in modules and the SDK (`runtime/pkg`). How it works inside: [runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) | `github.com/fluxrt/fluxrt/runtime` |
+| [`gateway/`](gateway) | The model gateway: providers, keys, quotas, usage and costs | `github.com/fluxrt/fluxrt/gateway` |
+| [`dashboard/`](dashboard) | The gateway's web dashboard | (TypeScript) |
+
+Around them: [`clients/`](clients) (the CLI), [`deploy/`](deploy) (the quickstart that starts all three), [`docs-site/`](docs-site) (the documentation). The runtime and the gateway import nothing from each other: they talk over HTTP.
+
 ## What ships in the runtime
 
 - **fluxrtd**: the daemon that owns apps, sessions, and the HTTP / realtime surface
@@ -104,18 +117,18 @@ FLUXRT_DATABASE__URL=postgres://user:pass@localhost/fluxrt
 - **CLI**: operate the runtime from the terminal
 - **Modules**: filesystem, shell, HTTP, MCP, memory, RAG, cron, workspace, and more
 - **Middleware**: secrets masking, retries, and a composable request pipeline
-- **SDK (`pkg/`)**: write your own modules and middleware in Go
+- **SDK (`runtime/pkg/`)**: write your own modules and middleware in Go
 
 ## Deploy
 
 FluxRT is a multi-process system. The daemon resolves workers beside its own binary, so keep the bundle together.
 
 ```bash
-make dist                          # Linux / macOS / CI  -> dist/fluxrt-<version>/
+make -C runtime dist               # Linux / macOS / CI  -> runtime/dist/fluxrt-<version>/
 ```
 
 ```powershell
-pwsh scripts/package.ps1           # Windows amd64 bundle (+ zip)
+pwsh runtime/scripts/package.ps1   # Windows amd64 bundle (+ zip)
 ```
 
 Install as a service: `deploy/systemd/fluxrtd.service` and

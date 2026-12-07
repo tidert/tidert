@@ -1,0 +1,93 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+
+	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+)
+
+type InvokeRequest struct {
+	ModuleID string `json:"module_id"`
+
+	ToolName string `json:"tool_name"`
+
+	Params json.RawMessage `json:"params,omitempty"`
+
+	RequestID string `json:"request_id,omitempty"`
+
+	DeadlineMs int64 `json:"deadline_ms,omitempty"`
+
+	AppID     string `json:"app_id,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	UserID    string `json:"user_id,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+
+	AppDir string `json:"app_dir,omitempty"`
+
+	Config json.RawMessage `json:"config,omitempty"`
+
+	AuthContext *AuthContext `json:"auth,omitempty"`
+
+	CallID        string         `json:"call_id,omitempty"`
+	ClientContext map[string]any `json:"client_context,omitempty"`
+	ApprovalCard  bool           `json:"approval_card,omitempty"`
+}
+
+type AuthContext struct {
+	Token        string `json:"token,omitempty"`
+	TokenType    string `json:"token_type,omitempty"`
+	EnvTokenVar  string `json:"env_token_var,omitempty"`
+	ExpiresAt    int64  `json:"expires_at,omitempty"`
+	Provider     string `json:"provider,omitempty"`
+	RefreshToken string `json:"refresh_token,omitempty"`
+	Scope        string `json:"scope,omitempty"`
+	ClientID     string `json:"client_id,omitempty"`
+	ClientSecret string `json:"client_secret,omitempty"`
+}
+
+type AuthChallenge struct {
+	Provider string `json:"provider"`
+	ServerID string `json:"server_id"`
+	AuthURL  string `json:"auth_url"`
+	State    string `json:"state"`
+}
+
+type AuthResolver interface {
+	ResolveAuth(ctx context.Context, userID, appID, moduleID, toolName string) (*AuthContext, *AuthChallenge, error)
+}
+
+type InvokeResponse struct {
+	Result tool.Result `json:"result"`
+
+	RequestID string `json:"request_id,omitempty"`
+
+	DurationMs int64 `json:"duration_ms,omitempty"`
+}
+
+type ManifestsRequest struct{}
+
+type ManifestsResponse struct {
+	Modules []domainmodule.Manifest `json:"modules"`
+
+	WorkerID string `json:"worker_id,omitempty"`
+}
+
+type ToolsRequest struct {
+	ModuleID string          `json:"module_id"`
+	AppID    string          `json:"app_id,omitempty"`
+	AgentID  string          `json:"agent_id,omitempty"`
+	UserID   string          `json:"user_id,omitempty"`
+	Config   json.RawMessage `json:"config,omitempty"`
+
+	AuthContext *AuthContext `json:"auth,omitempty"`
+	// ListingAuth is the caller's credential for each of the app's servers.
+	ListingAuth map[string]*AuthContext `json:"listing_auth,omitempty"`
+}
+
+type ToolsResponse struct {
+	ModuleID string      `json:"module_id"`
+	Tools    []tool.Spec `json:"tools"`
+	WorkerID string      `json:"worker_id,omitempty"`
+}

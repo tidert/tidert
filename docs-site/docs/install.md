@@ -34,18 +34,18 @@ the data stays in Docker volumes.
 
 ```bash
 git clone https://github.com/fluxrt/fluxrt.git
-cd fluxrt
+cd fluxrt/runtime
 make build
 ./bin/fluxrtd -config config.example.yaml run
 ```
 
-`make build` puts the runtime, its workers and the `fluxrt` CLI in `bin/`.
+`make build` puts the runtime, its workers and the `fluxrt` CLI in `runtime/bin/`. The gateway builds on its own in `gateway/`, its dashboard in `dashboard/`.
 Every value of the config can come from the environment (`${NAME}`), so the
 same file serves your laptop and your servers.
 
 ## Plug in your product
 
-- [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/examples/connect-your-product):
+- [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product):
   a small shop with its own users, its tools over MCP, an approval card and
   its own chat page, running in a few minutes.
 - [Plug in your interface](/docs/api/api-your-interface): what your screens

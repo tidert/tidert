@@ -1,0 +1,183 @@
+package llm_test
+
+import (
+	"context"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"io"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/health/grpc_health_v1"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+)
+
+var (
+	workerOnce sync.Once
+	workerExe  string
+	workerErr  error
+)
+
+func buildLLMWorker(t *testing.T) string {
+	t.Helper()
+	workerOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "fluxrt-worker-llm-*")
+		if err != nil {
+			workerErr = err
+			return
+		}
+		exe := filepath.Join(dir, "worker-llm")
+		if runtime.GOOS == "windows" {
+			exe += ".exe"
+		}
+		cmd := exec.Command("go", "build", "-o", exe,
+			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-llm")
+		cmd.Stdout = io.Discard
+		cmd.Stderr = io.Discard
+		if err := cmd.Run(); err != nil {
+			workerErr = err
+			return
+		}
+		workerExe = exe
+	})
+	if workerErr != nil {
+		t.Fatalf("build worker-llm: %v", workerErr)
+	}
+	return workerExe
+}
+
+func startLLMWorker(t *testing.T) (*worker.Manager, worker.Conn) {
+	t.Helper()
+	exe := buildLLMWorker(t)
+	m := worker.NewManager(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	_ = m.Start()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = m.Stop(ctx)
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := m.Spawn(ctx, worker.Spec{
+		Kind:         "llm",
+		Binary:       exe,
+		Count:        1,
+		StartTimeout: 15 * time.Second,
+	}); err != nil {
+		t.Fatalf("spawn: %v", err)
+	}
+	c, err := m.Pick(ctx, "llm")
+	if err != nil {
+		t.Fatalf("pick: %v", err)
+	}
+	return m, c
+}
+
+func TestIntegration_WorkerLLM_HealthCheckOK(t *testing.T) {
+	_, c := startLLMWorker(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	st, err := worker.HealthCheck(ctx, c, "")
+	if err != nil {
+		t.Fatalf("health check: %v", err)
+	}
+	if st != grpc_health_v1.HealthCheckResponse_SERVING {
+		t.Fatalf("status: %v", st)
+	}
+}
+
+func TestIntegration_WorkerLLM_ListProvidersViaRPC(t *testing.T) {
+	_, c := startLLMWorker(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	in := &llm.ListProvidersRequest{}
+	out := &llm.ListProvidersResponse{}
+	err := c.GRPC().Invoke(ctx,
+		"/"+llm.ServiceName+"/"+llm.MethodListProviders,
+		in, out,
+		grpc.CallContentSubtype(llm.CodecName),
+	)
+	if err != nil {
+		t.Fatalf("ListProviders: %v", err)
+	}
+	if len(out.Providers) == 0 {
+		t.Fatal("expected at least one provider")
+	}
+	hasAnthropic := false
+	hasGateway := false
+	for _, p := range out.Providers {
+		if p.Name == "anthropic" {
+			hasAnthropic = true
+		}
+		if p.Name == "fluxrt" {
+			hasGateway = true
+		}
+	}
+	if !hasAnthropic {
+		t.Error("missing 'anthropic' provider in worker response")
+	}
+	if !hasGateway {
+		t.Error("missing 'fluxrt' gateway provider")
+	}
+}
+
+func TestIntegration_WorkerLLM_GatewayRoutingDetected(t *testing.T) {
+	_, c := startLLMWorker(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	in := &llm.ChatRequest{
+		Provider: "anthropic",
+		Model:    "claude-sonnet-4.5",
+		UserJWT:  "fake-user-jwt-token",
+		Messages: []llm.ChatMessage{
+			{Role: "user", Content: "ping"},
+		},
+		Timeout: 2 * time.Second,
+	}
+	out := &llm.ChatResponse{}
+	err := c.GRPC().Invoke(ctx,
+		"/"+llm.ServiceName+"/"+llm.MethodChat,
+		in, out,
+		grpc.CallContentSubtype(llm.CodecName),
+	)
+	if err != nil {
+		t.Logf("expected error reached us : %v", err)
+	} else {
+		t.Log("chat returned no error (unexpected with fake key — but acceptable)")
+	}
+}
+
+func TestIntegration_WorkerLLM_CountTokensIsUnimplemented(t *testing.T) {
+	_, c := startLLMWorker(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	in := &llm.CountTokensRequest{
+		Provider: "anthropic",
+		Model:    "claude-sonnet-4.5",
+		Messages: []llm.ChatMessage{
+			{Role: "user", Content: "the quick brown fox jumps over the lazy dog"},
+		},
+	}
+	out := &llm.CountTokensResponse{}
+	err := c.GRPC().Invoke(ctx,
+		"/"+llm.ServiceName+"/"+llm.MethodCountTokens,
+		in, out,
+		grpc.CallContentSubtype(llm.CodecName),
+	)
+	if status.Code(err) != codes.Unimplemented {
+		t.Fatalf("CountTokens must answer Unimplemented so callers use the tokenizer worker, got %v", err)
+	}
+}

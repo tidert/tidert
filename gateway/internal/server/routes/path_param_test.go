@@ -15,11 +15,11 @@ func TestAPathParameterArrivesAsItIsStoredEvenWhenItHoldsAColon(t *testing.T) {
 	var got string
 	r := chi.NewRouter()
 	r.Get("/admin/users/{user_id}/quota-state", func(_ http.ResponseWriter, req *http.Request) { got = pathParam(req, "user_id") })
-	for _, path := range []string{"/admin/users/rellay%3A8d1f/quota-state", "/admin/users/rellay:8d1f/quota-state"} {
+	for _, path := range []string{"/admin/users/shop%3A8d1f/quota-state", "/admin/users/shop:8d1f/quota-state"} {
 		got = ""
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
-		if got != "rellay:8d1f" {
-			t.Fatalf("%s: the handler read %q, want rellay:8d1f", path, got)
+		if got != "shop:8d1f" {
+			t.Fatalf("%s: the handler read %q, want shop:8d1f", path, got)
 		}
 	}
 }

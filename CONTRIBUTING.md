@@ -10,7 +10,7 @@
 
 ```bash
 git clone https://github.com/fluxrt/fluxrt.git
-cd fluxrt
+cd fluxrt/runtime                    # the gateway is in gateway/, its dashboard in dashboard/
 cp config.example.yaml config.yaml   # tune ports + database
 make tidy
 make build
@@ -19,7 +19,7 @@ make run
 
 ## Find your way
 
-[ARCHITECTURE.md](ARCHITECTURE.md) maps the code and the path of a message. Issues labelled `good first issue` are scoped for a first contribution.
+[runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) maps the code and the path of a message. Issues labelled `good first issue` are scoped for a first contribution.
 
 ## Branch & PR workflow
 
@@ -37,7 +37,7 @@ make run
 
 ## Adding a module
 
-A module embeds `module.Base` from `pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `cmd/fluxrtd/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/modules/decide/` is a short reference.
+A module embeds `module.Base` from `runtime/pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `runtime/cmd/fluxrtd/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/modules/decide/` is a short reference.
 
 ## Reporting bugs
 
@@ -47,7 +47,7 @@ Open a [GitHub issue](https://github.com/fluxrt/fluxrt/issues) with steps to rep
 
 ## License and sign-off
 
-Each directory is under the licence of its nearest `LICENSE` file: the runtime and the gateway under FSL-1.1-ALv2, the SDK (`pkg/`), the clients, the dashboard and the examples under Apache-2.0. [LICENSING.md](LICENSING.md) explains what each allows.
+Each directory is under the licence of its nearest `LICENSE` file: the runtime and the gateway under FSL-1.1-ALv2, the SDK (`runtime/pkg/`), the clients, the dashboard and the examples under Apache-2.0. [LICENSING.md](LICENSING.md) explains what each allows.
 
 By contributing you agree that your contribution is licensed under the licence of the directory it changes.
 
