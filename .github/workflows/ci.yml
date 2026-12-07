@@ -26,11 +26,15 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
       FLUXRT_TEST_PG_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: runtime
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: runtime/go.mod
+          cache-dependency-path: runtime/go.sum
       - name: Formatting
         run: |
           unformatted=$(git ls-files '*.go' ':!internal/appmgr/builtins' ':!**/testdata/**' | xargs gofmt -l)
@@ -126,11 +130,15 @@ jobs:
   connect-your-product:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: runtime
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: runtime/go.mod
+          cache-dependency-path: runtime/go.sum
       - run: make build
       - name: The example of the README, end to end, with a mock model
         run: ./examples/connect-your-product/e2e.sh

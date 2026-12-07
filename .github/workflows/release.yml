@@ -13,8 +13,8 @@ permissions:
   contents: write
 
 env:
-  GO_VERSION_FILE: go.mod
-  PKG: github.com/fluxrt/fluxrt
+  GO_VERSION_FILE: runtime/go.mod
+  PKG: github.com/fluxrt/fluxrt/runtime
   CLI_PKG: github.com/fluxrt/fluxrt/clients/cli
 
 jobs:
@@ -74,12 +74,12 @@ jobs:
 
           for target in fluxrtd fluxrt-background fluxrt-voice fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
             echo "▶ ${target}"
-            go build ${GOFLAGS} -ldflags "${LDFLAGS}" -o "bin/${target}${EXT}" "./cmd/${target}"
+            go build -C runtime ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" "./cmd/${target}"
           done
 
           if [[ "${GOOS}" == "linux" ]]; then
             echo "▶ fluxrt-worker-embeddings (onnx)"
-            go build -trimpath -tags "treesitter onnx" -ldflags "${LDFLAGS}" -o "bin/fluxrt-worker-embeddings${EXT}" ./cmd/fluxrt-worker-embeddings
+            go build -C runtime -trimpath -tags "treesitter onnx" -ldflags "${LDFLAGS}" -o "$PWD/bin/fluxrt-worker-embeddings${EXT}" ./cmd/fluxrt-worker-embeddings
           fi
 
           echo "▶ fluxrt (CLI, CGO_ENABLED=0)"
@@ -89,8 +89,8 @@ jobs:
       - name: Copy installer and config
         shell: bash
         run: |
-          cp scripts/install.sh bin/ 2>/dev/null || true
-          cp scripts/install.ps1 bin/ 2>/dev/null || true
+          cp runtime/scripts/install.sh bin/ 2>/dev/null || true
+          cp runtime/scripts/install.ps1 bin/ 2>/dev/null || true
           cp .fluxrt.yaml.example bin/ 2>/dev/null || true
           cp LICENSE bin/ 2>/dev/null || true
 
@@ -147,7 +147,7 @@ jobs:
           gh release create "${VERSION}" \
             dist/*.tar.gz \
             "dist/checksums-${VERSION_DIR}.txt" \
-            scripts/install.sh \
-            scripts/install.ps1 \
+            runtime/scripts/install.sh \
+            runtime/scripts/install.ps1 \
             --title "FluxRT ${VERSION}" \
             --generate-notes

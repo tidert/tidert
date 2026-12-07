@@ -1,0 +1,606 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"gorm.io/gorm/clause"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
+)
+
+// The public API (/v1) is a facade: each call is checked, then run by the same
+// internal routes as the app, under the caller's identity, so every
+// guard, plan, quota and bill applies unchanged. See docs/design/api-v1.md.
+
+const (
+	v1MaxBody       = 1 << 20
+	v1UserHeader    = brand.UserHeader
+	v1InternalToken = 5 * time.Minute
+)
+
+type v1Kind string
+
+const (
+	v1Project v1Kind = "project"
+	v1Account v1Kind = "account"
+)
+
+// v1Principal is who is calling: a project's server (sk_), optionally acting
+// for one of its users, or an account (dk_ key or sign-in token).
+type v1Principal struct {
+	Kind        v1Kind
+	Scope       string
+	Project     *models.PublicProject
+	Account     string
+	User        *models.PublicEndUser
+	UserCreated bool
+	Claims      *VerifierClaims
+	bearer      string
+}
+
+type v1CtxKey int
+
+const (
+	v1PrincipalKey v1CtxKey = iota
+	v1TraceKey
+)
+
+func v1PrincipalOf(ctx context.Context) *v1Principal {
+	p, _ := ctx.Value(v1PrincipalKey).(*v1Principal)
+	return p
+}
+
+func v1TraceOf(ctx context.Context) string {
+	t, _ := ctx.Value(v1TraceKey).(string)
+	return t
+}
+
+// ---------------------------------------------------------------- errors
+
+type v1Problem struct {
+	Status     int
+	Code       string
+	Message    string
+	Retryable  bool
+	RetryAfter int
+	Fields     map[string]string
+	Extra      map[string]any
+}
+
+func v1Fail(w http.ResponseWriter, r *http.Request, p v1Problem) {
+	if p.Status >= 500 && p.Status != http.StatusServiceUnavailable {
+		p.Code, p.Message, p.Retryable = "internal_error", "Something went wrong on our side. Retry later.", true
+	}
+	if p.Status == http.StatusTooManyRequests || p.Status == http.StatusServiceUnavailable {
+		p.Retryable = true
+	}
+	body := map[string]any{"code": p.Code, "message": p.Message, "retryable": p.Retryable, "trace_id": v1TraceOf(r.Context())}
+	if p.RetryAfter > 0 {
+		body["retry_after_seconds"] = p.RetryAfter
+		w.Header().Set("Retry-After", strconv.Itoa(p.RetryAfter))
+	}
+	if len(p.Fields) > 0 {
+		body["fields"] = p.Fields
+	}
+	for k, v := range p.Extra {
+		body[k] = v
+	}
+	writeJSON(w, p.Status, map[string]any{"error": body})
+}
+
+func v1Invalid(w http.ResponseWriter, r *http.Request, field, why string) {
+	v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: field + ": " + why, Fields: map[string]string{field: why}})
+}
+
+// v1Decode reads a JSON body strictly: unknown fields and trailing data are
+// refused, so a typo never silently does nothing.
+func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
+	if r.Body == nil || r.ContentLength == 0 {
+		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "a JSON body is required"})
+		return false
+	}
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(out); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: "the body is larger than 1 MB"})
+			return false
+		}
+		msg := "invalid JSON"
+		if strings.HasPrefix(err.Error(), "json: unknown field ") {
+			msg = "unknown field " + strings.TrimPrefix(err.Error(), "json: unknown field ")
+		} else if errors.As(err, new(*json.UnmarshalTypeError)) {
+			msg = "a field has the wrong type: " + err.Error()
+		}
+		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: msg})
+		return false
+	}
+	if dec.More() {
+		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "the body holds more than one JSON value"})
+		return false
+	}
+	return true
+}
+
+// ---------------------------------------------------------------- mount
+
+func (d *Daemon) mountAPIv1(r chi.Router) {
+	r.Route("/v1", func(r chi.Router) {
+		r.Use(d.v1Entry, d.v1Auth, d.hostUserGuard, d.v1DelegatedScope, d.v1Limit, d.v1Idempotency)
+		r.Get("/me", d.v1Me)
+		r.Get("/agents", d.v1ListAgents)
+		r.Get("/agents/lookup", d.v1LookupAgent)
+		r.Get("/agents/{agent}", d.v1GetAgent)
+		r.Post("/conversations", d.v1CreateConversation)
+		r.Get("/conversations", d.v1ListConversations)
+		r.Get("/conversations/{conversation}", d.v1GetConversation)
+		r.Delete("/conversations/{conversation}", d.v1DeleteConversation)
+		r.Post("/conversations/{conversation}/messages", d.v1SendMessage)
+		r.Get("/conversations/{conversation}/messages", d.v1ListMessages)
+		r.Get("/conversations/{conversation}/events", d.v1ConversationEvents)
+		r.Get("/events", d.v1AllEvents)
+		r.Post("/files", d.v1UploadFile)
+		r.Post("/conversations/{conversation}/cancel", d.v1Cancel)
+		r.Post("/conversations/{conversation}/approvals/{approval}", d.v1Approve)
+		r.Get("/users", d.v1ListUsers)
+		r.Put("/users/{user}", d.v1PutUser)
+		r.Get("/users/{user}", d.v1GetUser)
+		r.Delete("/users/{user}", d.v1DeleteUser)
+		r.Post("/users/{user}/sign-out", d.v1SignOutUser)
+		r.Post("/users/{user}/launch", d.v1LaunchUser)
+		r.Put("/users/{user}/plan", d.v1SetUserPlan)
+		r.Get("/users/{user}/usage", d.v1UserUsage)
+		d.mountAPIv1Knowledge(r)
+		for _, mount := range apiV1Mounts {
+			mount(d, r)
+		}
+		r.Get("/conversations/{conversation}/files", d.v1ConversationFiles)
+		r.Get("/conversations/{conversation}/files/content", d.v1ReadConversationFile)
+		r.Post("/conversations/{conversation}/files/link", d.v1ConversationFileLink)
+		r.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "not_found", Message: "no such endpoint"})
+		})
+		r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			v1Fail(w, r, v1Problem{Status: http.StatusMethodNotAllowed, Code: "method_not_allowed", Message: "this endpoint does not accept " + r.Method})
+		})
+	})
+}
+
+var v1TraceRe = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
+
+func v1NewTrace() string {
+	var b [10]byte
+	_, _ = rand.Read(b[:])
+	return "tr_" + hex.EncodeToString(b[:])
+}
+
+// v1Entry: trace id, no caching, body cap, and a panic never leaks details.
+func (d *Daemon) v1Entry(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		trace := r.Header.Get("X-Trace-Id")
+		if !v1TraceRe.MatchString(trace) {
+			trace = v1NewTrace()
+		}
+		r = r.WithContext(context.WithValue(r.Context(), v1TraceKey, trace))
+		h := w.Header()
+		h.Set("X-Trace-Id", trace)
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		if r.Body != nil {
+			r.Body = http.MaxBytesReader(w, r.Body, v1MaxBody)
+		}
+		defer func() {
+			if rec := recover(); rec != nil {
+				slog.Error("api v1: panic", "trace", trace, "path", r.URL.Path, "panic", rec)
+				v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ---------------------------------------------------------------- identity
+
+func (d *Daemon) v1Auth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := bearerOf(r)
+		if tok == "" {
+			v1Fail(w, r, v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "send your key as Authorization: Bearer <key>"})
+			return
+		}
+		var p *v1Principal
+		var prob *v1Problem
+		switch {
+		case strings.HasPrefix(tok, publicapi.KeySecret+"_"):
+			p, prob = d.v1ProjectPrincipal(r, tok)
+		case strings.HasPrefix(tok, publicapi.KeyPublic+"_"), strings.HasPrefix(tok, publicapi.TokenPrefix):
+			prob = &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "publishable keys and user tokens are for browsers; the API takes a secret key (sk_) or an account key (dk_)"}
+		default:
+			p, prob = d.v1AccountPrincipal(r, tok)
+		}
+		if prob != nil {
+			v1Fail(w, r, *prob)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), v1PrincipalKey, p)))
+	})
+}
+
+func (d *Daemon) v1ProjectPrincipal(r *http.Request, tok string) (*v1Principal, *v1Problem) {
+	if r.Header.Get("Origin") != "" {
+		return nil, &v1Problem{Status: http.StatusForbidden, Code: "server_only", Message: "secret keys are server-side only; never send one from a browser"}
+	}
+	if d.cfg == nil || !d.cfg.PublicAPI.Enabled || d.gdb == nil {
+		return nil, &v1Problem{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "projects are not available on this server", RetryAfter: 30}
+	}
+	st := publicapi.New(d.gdb)
+	proj, kind, err := st.ResolveKey(r.Context(), tok)
+	if errors.Is(err, publicapi.ErrDisabled) {
+		return nil, &v1Problem{Status: http.StatusForbidden, Code: "project_disabled", Message: "this project is disabled"}
+	}
+	if err != nil || kind != publicapi.KeySecret {
+		return nil, &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "invalid or revoked key"}
+	}
+	sum := sha256.Sum256([]byte(tok))
+	p := &v1Principal{Kind: v1Project, Project: proj, Scope: "p:" + proj.ID + ":" + hex.EncodeToString(sum[:6])}
+	ext := strings.TrimSpace(brand.User(r.Header))
+	if ext == "" {
+		return p, nil
+	}
+	if strings.HasPrefix(r.URL.Path, "/v1/users") {
+		return nil, &v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: v1UserHeader + " is not used here: the user is in the path", Fields: map[string]string{v1UserHeader: "not allowed"}}
+	}
+	if !publicapi.ValidExternalID(ext) {
+		return nil, &v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: v1UserHeader + ": 1 to 128 characters among letters, digits and . _ : @ + -", Fields: map[string]string{v1UserHeader: "invalid"}}
+	}
+	u, err := st.FindEndUser(r.Context(), proj.ID, ext)
+	if errors.Is(err, publicapi.ErrNotFound) {
+		if r.Method == http.MethodGet {
+			return nil, &v1Problem{Status: http.StatusNotFound, Code: "user_not_found", Message: "no user with this id in the project"}
+		}
+		u, err = st.EnsureEndUser(r.Context(), proj.ID, ext, publicapi.UserToken, "")
+		p.UserCreated = err == nil
+	}
+	if prob := v1UserErr(err); prob != nil {
+		return nil, prob
+	}
+	if u.Kind != publicapi.UserToken {
+		return nil, &v1Problem{Status: http.StatusConflict, Code: "user_conflict", Message: "this id belongs to a user who signs in by themselves; the API acts only for users it names"}
+	}
+	if u.Disabled {
+		return nil, &v1Problem{Status: http.StatusForbidden, Code: "user_disabled", Message: "this user is disabled"}
+	}
+	exp := time.Now().Add(v1InternalToken)
+	p.User = u
+	p.bearer = publicapi.MintEndUserToken(d.endUserTokenKey(), publicapi.EndUserClaims{ProjectID: proj.ID, EndUserID: u.ID, Exp: exp.Unix(), Gen: u.TokenGen})
+	return p, nil
+}
+
+func v1UserErr(err error) *v1Problem {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, publicapi.ErrDisabled):
+		return &v1Problem{Status: http.StatusForbidden, Code: "user_disabled", Message: "this user is disabled"}
+	case errors.Is(err, publicapi.ErrBadInput):
+		return &v1Problem{Status: http.StatusConflict, Code: "user_conflict", Message: "this id is already used by another kind of user"}
+	case errors.Is(err, publicapi.ErrNotFound):
+		return &v1Problem{Status: http.StatusNotFound, Code: "user_not_found", Message: "no user with this id in the project"}
+	}
+	slog.Error("api v1: user lookup", "err", err)
+	return &v1Problem{Status: http.StatusInternalServerError}
+}
+
+func (d *Daemon) v1AccountPrincipal(r *http.Request, tok string) (*v1Principal, *v1Problem) {
+	if brand.User(r.Header) != "" {
+		return nil, &v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: v1UserHeader + " is only for project keys (sk_)", Fields: map[string]string{v1UserHeader: "not allowed"}}
+	}
+	var claims *VerifierClaims
+	var err error
+	switch {
+	case strings.HasPrefix(tok, apiKeyPrefix):
+		var id *apiKeyIdentity
+		if id, err = d.exchangeAPIKey(r.Context(), tok); err == nil {
+			claims = id.Claims
+		}
+	case d.jwtVerifier != nil:
+		claims, err = d.jwtVerifier.Verify(r.Context(), tok)
+	default:
+		return nil, &v1Problem{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "accounts are not available on this server", RetryAfter: 30}
+	}
+	if err != nil || claims == nil || claims.UserID == "" {
+		return nil, &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "invalid, expired or revoked key"}
+	}
+	if embedUserFromClaims(claims) != nil {
+		return nil, &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "visitor tokens cannot use the API"}
+	}
+	return &v1Principal{Kind: v1Account, Account: claims.UserID, Scope: "a:" + claims.UserID, Claims: claims, bearer: tok}, nil
+}
+
+// ---------------------------------------------------------------- limits
+
+type v1Bucket struct {
+	tokens float64
+	last   time.Time
+}
+
+type v1Limiter struct {
+	mu      sync.Mutex
+	buckets map[string]*v1Bucket
+}
+
+var v1RateLimiter = &v1Limiter{buckets: map[string]*v1Bucket{}}
+
+// take spends one request from key's bucket (perMin per minute, bursts up to
+// perMin). It returns whether the request may go, what is left, and the seconds
+// until the next request is possible.
+func (l *v1Limiter) take(key string, perMin int, now time.Time) (bool, int, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	rate := float64(perMin) / 60
+	b := l.buckets[key]
+	if b == nil {
+		b = &v1Bucket{tokens: float64(perMin), last: now}
+		l.buckets[key] = b
+		if len(l.buckets) > 50000 {
+			for k, x := range l.buckets {
+				if now.Sub(x.last) > 10*time.Minute {
+					delete(l.buckets, k)
+				}
+			}
+		}
+	}
+	b.tokens = math.Min(float64(perMin), b.tokens+now.Sub(b.last).Seconds()*rate)
+	b.last = now
+	if b.tokens < 1 {
+		return false, 0, int(math.Ceil((1 - b.tokens) / rate))
+	}
+	b.tokens--
+	return true, int(b.tokens), 0
+}
+
+func (d *Daemon) v1Limit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := v1PrincipalOf(r.Context())
+		perMin := envLimit("FLUXRT_API_REQUESTS_PER_MIN", 600)
+		ok, left, wait := v1RateLimiter.take(p.Scope, perMin, time.Now())
+		h := w.Header()
+		h.Set("RateLimit-Limit", strconv.Itoa(perMin))
+		h.Set("RateLimit-Remaining", strconv.Itoa(left))
+		if !ok {
+			h.Set("RateLimit-Reset", strconv.Itoa(wait))
+			v1Fail(w, r, v1Problem{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many requests for this key", RetryAfter: wait})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ---------------------------------------------------------------- idempotency
+
+const (
+	v1IdemTTL   = 24 * time.Hour
+	v1IdemStale = 10 * time.Minute
+)
+
+var v1IdemKeyRe = regexp.MustCompile(`^[\x21-\x7e]{1,255}$`)
+
+type v1Capture struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (c *v1Capture) WriteHeader(s int) {
+	if c.status == 0 {
+		c.status = s
+	}
+	c.ResponseWriter.WriteHeader(s)
+}
+
+func (c *v1Capture) Write(b []byte) (int, error) {
+	if c.status == 0 {
+		c.status = http.StatusOK
+	}
+	c.body.Write(b)
+	return c.ResponseWriter.Write(b)
+}
+
+func (d *Daemon) v1Idempotency(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := r.Header.Get("Idempotency-Key")
+		if key == "" || r.Method == http.MethodGet || r.Method == http.MethodHead {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if !v1IdemKeyRe.MatchString(key) {
+			v1Invalid(w, r, "Idempotency-Key", "1 to 255 visible ASCII characters")
+			return
+		}
+		if d.gdb == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: "the body is larger than 1 MB"})
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(raw))
+		r.ContentLength = int64(len(raw))
+		sum := sha256.New()
+		io.WriteString(sum, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery+"\n"+brand.User(r.Header)+"\n")
+		sum.Write(raw)
+		hash := hex.EncodeToString(sum.Sum(nil))
+		scope := v1PrincipalOf(r.Context()).Scope
+
+		row := models.APIIdempotency{Scope: scope, Key: key, RequestHash: hash, CreatedAt: time.Now()}
+		res := d.gdb.WithContext(r.Context()).Clauses(clause.OnConflict{DoNothing: true}).Create(&row)
+		if res.Error != nil {
+			slog.Error("api v1: idempotency", "err", res.Error)
+			v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "try again in a moment", RetryAfter: 2})
+			return
+		}
+		if res.RowsAffected == 0 {
+			var prev models.APIIdempotency
+			if err := d.gdb.WithContext(r.Context()).Where("scope = ? AND key = ?", scope, key).First(&prev).Error; err != nil {
+				v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "idempotency_key_in_use", Message: "a request with this key is still running", RetryAfter: 1})
+				return
+			}
+			switch {
+			case prev.RequestHash != hash:
+				v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "idempotency_key_reused", Message: "this Idempotency-Key was used with a different request"})
+				return
+			case prev.Status == 0 && time.Since(prev.CreatedAt) < v1IdemStale:
+				v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "idempotency_key_in_use", Message: "a request with this key is still running", RetryAfter: 1})
+				return
+			case prev.Status != 0:
+				w.Header().Set("Idempotent-Replayed", "true")
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(prev.Status)
+				_, _ = w.Write(prev.Body)
+				return
+			}
+			d.gdb.Model(&models.APIIdempotency{}).Where("scope = ? AND key = ?", scope, key).Updates(map[string]any{"request_hash": hash, "created_at": time.Now()})
+		}
+		if v1IdemWrites.Add(1)%500 == 0 {
+			go d.gdb.Where("created_at < ?", time.Now().Add(-v1IdemTTL)).Delete(&models.APIIdempotency{})
+		}
+
+		c := &v1Capture{ResponseWriter: w}
+		defer func() {
+			if c.status == 0 || c.status >= 500 || c.status == http.StatusTooManyRequests || c.status == http.StatusConflict {
+				d.gdb.Where("scope = ? AND key = ?", scope, key).Delete(&models.APIIdempotency{})
+				return
+			}
+			d.gdb.Model(&models.APIIdempotency{}).Where("scope = ? AND key = ?", scope, key).
+				Updates(map[string]any{"status": c.status, "body": c.body.Bytes()})
+		}()
+		next.ServeHTTP(c, r)
+	})
+}
+
+var v1IdemWrites atomic.Int64
+
+// ---------------------------------------------------------------- internal calls
+
+type v1Reply struct {
+	Status int
+	Body   []byte
+}
+
+func (x v1Reply) decode(out any) error { return json.Unmarshal(x.Body, out) }
+
+// v1Call runs one internal route under the caller's identity, through the full
+// router: authentication, the visitor guard, rate limits and quotas included.
+func (d *Daemon) v1Call(r *http.Request, method, path string, query url.Values, body any) v1Reply {
+	var rdr io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return v1Reply{Status: http.StatusInternalServerError}
+		}
+		rdr = bytes.NewReader(raw)
+	}
+	target := path
+	if len(query) > 0 {
+		target += "?" + query.Encode()
+	}
+	ctx := context.WithValue(r.Context(), chi.RouteCtxKey, (*chi.Context)(nil))
+	req, err := http.NewRequestWithContext(ctx, method, target, rdr)
+	if err != nil {
+		return v1Reply{Status: http.StatusInternalServerError}
+	}
+	req.RemoteAddr = r.RemoteAddr
+	req.Header.Set("Authorization", "Bearer "+v1PrincipalOf(r.Context()).bearer)
+	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("X-Request-Id", v1TraceOf(r.Context()))
+	rec := httptest.NewRecorder()
+	d.v1Router().ServeHTTP(rec, req)
+	return v1Reply{Status: rec.Code, Body: rec.Body.Bytes()}
+}
+
+func (d *Daemon) v1Router() http.Handler {
+	if d.v1Handler != nil {
+		return d.v1Handler
+	}
+	return d.httpSrv.Router()
+}
+
+// v1Relay turns an internal error answer into the API's error form.
+func v1Relay(w http.ResponseWriter, r *http.Request, x v1Reply) {
+	var e struct {
+		Error   any            `json:"error"`
+		Message string         `json:"message"`
+		Quota   map[string]any `json:"quota"`
+	}
+	_ = json.Unmarshal(x.Body, &e)
+	code, _ := e.Error.(string)
+	if code == "" {
+		code = strings.ReplaceAll(strings.ToLower(http.StatusText(x.Status)), " ", "_")
+	}
+	p := v1Problem{Status: x.Status, Code: code, Message: e.Message}
+	if p.Message == "" {
+		p.Message = http.StatusText(x.Status)
+	}
+	switch x.Status {
+	case http.StatusUnauthorized:
+		p.Code, p.Message = "unauthorized", "invalid, expired or revoked key"
+	case http.StatusForbidden:
+		if code == "forbidden" || code == "" {
+			p.Code, p.Message = "forbidden", "not allowed for this key"
+		}
+	case http.StatusNotFound:
+		if !strings.HasSuffix(code, "_not_found") {
+			p.Code = "not_found"
+		}
+	case http.StatusTooManyRequests:
+		p.RetryAfter = 60
+		if e.Quota != nil {
+			p.Extra = map[string]any{"quota": e.Quota}
+			if at, ok := e.Quota["resets_at"].(string); ok {
+				if t, err := time.Parse(time.RFC3339, at); err == nil {
+					p.RetryAfter = max(1, int(time.Until(t).Seconds()))
+				}
+			}
+		}
+	}
+	if x.Status >= 500 {
+		slog.Warn("api v1: internal route failed", "trace", v1TraceOf(r.Context()), "status", x.Status, "code", code)
+	}
+	v1Fail(w, r, p)
+}
+
+func v1OK(w http.ResponseWriter, status int, body any) { writeJSON(w, status, body) }
+
+func v1Time(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}

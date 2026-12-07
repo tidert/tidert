@@ -6,12 +6,12 @@ FluxRT is free to use, embed and modify in your own products. One thing is reser
 
 | Part | Directory | Licence |
 |---|---|---|
-| Runtime (daemon, engines, built-in modules) | everything not listed below | [FSL-1.1-ALv2](LICENSE) |
+| Runtime (daemon, engines, built-in modules) | `runtime/` (except the two folders below) | [FSL-1.1-ALv2](LICENSE) |
 | Gateway | `gateway/` | [FSL-1.1-ALv2](gateway/LICENSE) |
-| Module and middleware SDK | `pkg/` | [Apache-2.0](pkg/LICENSE) |
+| Module and middleware SDK | `runtime/pkg/` | [Apache-2.0](runtime/pkg/LICENSE) |
 | CLI and clients | `clients/` | [Apache-2.0](clients/LICENSE) |
 | Dashboard | `dashboard/` | [Apache-2.0](dashboard/LICENSE) |
-| Examples | `examples/` | [Apache-2.0](examples/LICENSE) |
+| Examples | `runtime/examples/` | [Apache-2.0](runtime/examples/LICENSE) |
 
 A file is under the licence of the nearest `LICENSE` file above it. Third-party components bundled with FluxRT keep their own licences: see [NOTICE](NOTICE).
 
@@ -29,7 +29,7 @@ The Functional Source License (FSL) is the licence Sentry wrote, used by several
 
 **What is not allowed?** Making FluxRT available to others in a commercial product or service that substitutes for FluxRT, for FluxRT Cloud, or offers the same or substantially similar functionality. For example: selling hosted FluxRT, an "agents as a service" platform built on it, or a managed agent runtime. The exact text is the "Competing Use" definition in [LICENSE](LICENSE).
 
-**Can I write and sell my own modules, connectors or tools?** Yes. The SDK in `pkg/` and the clients are Apache-2.0, with no restriction.
+**Can I write and sell my own modules, connectors or tools?** Yes. The SDK in `runtime/pkg/` and the clients are Apache-2.0, with no restriction.
 
 **What about versions older than two years?** They are Apache-2.0: you may use them for anything, competing use included.
 

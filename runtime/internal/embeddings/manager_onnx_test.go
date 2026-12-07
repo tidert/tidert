@@ -1,0 +1,103 @@
+//go:build onnx
+
+package embeddings_test
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+)
+
+func cosine(a, b []float32) float64 {
+	var dot float64
+	for i := range a {
+		dot += float64(a[i]) * float64(b[i])
+	}
+	return dot
+}
+
+func TestManager_ONNX_Minilm(t *testing.T) {
+	mgr := embeddings.NewManager("", embeddings.ModeONNX, false, nil)
+	defer mgr.Close()
+
+	query := "comment déployer une application sur le serveur"
+	relevant := "guide pas à pas pour le déploiement d'applications en production"
+	irrelevant := "recette traditionnelle de gâteau au chocolat fondant"
+
+	vecs, model, dim, err := mgr.Embed(context.Background(), "minilm-l12",
+		embeddings.RoleQuery, []string{query, relevant, irrelevant}, true)
+	if err != nil {
+		t.Fatalf("embed: %v", err)
+	}
+	if model != "paraphrase-multilingual-MiniLM-L12-v2" {
+		t.Errorf("model = %q, want canonical minilm", model)
+	}
+	if dim != 384 || len(vecs) != 3 || len(vecs[0]) != 384 {
+		t.Fatalf("dim=%d vecs=%d width=%d", dim, len(vecs), len(vecs[0]))
+	}
+	rel := cosine(vecs[0], vecs[1])
+	irr := cosine(vecs[0], vecs[2])
+	t.Logf("cosine relevant=%.3f irrelevant=%.3f", rel, irr)
+	if rel <= irr {
+		t.Errorf("semantic order wrong: relevant %.3f should beat irrelevant %.3f", rel, irr)
+	}
+}
+
+func TestManager_ONNX_WordPiece(t *testing.T) {
+	if os.Getenv("FLUXRT_TEST_WORDPIECE") == "" {
+		t.Skip("set FLUXRT_TEST_WORDPIECE=1 to run (downloads bge-small-en int8)")
+	}
+	mgr := embeddings.NewManager("", embeddings.ModeONNX, true, nil)
+	defer mgr.Close()
+
+	query := "how to deploy an application to the server"
+	relevant := "a guide to deploying applications in production"
+	irrelevant := "a recipe for chocolate cake"
+	vecs, model, dim, err := mgr.Embed(context.Background(), "bge-small",
+		embeddings.RoleQuery, []string{query, relevant, irrelevant}, true)
+	if err != nil {
+		t.Fatalf("embed: %v", err)
+	}
+	if model != "bge-small-en-v1.5" || dim != 384 {
+		t.Fatalf("model=%q dim=%d", model, dim)
+	}
+	rel, irr := cosine(vecs[0], vecs[1]), cosine(vecs[0], vecs[2])
+	t.Logf("wordpiece cosine relevant=%.3f irrelevant=%.3f", rel, irr)
+	if rel <= irr {
+		t.Errorf("WordPiece semantic order wrong: %.3f vs %.3f", rel, irr)
+	}
+}
+
+func TestManager_ONNX_BGEM3(t *testing.T) {
+	if os.Getenv("FLUXRT_TEST_BGE_M3") == "" {
+		t.Skip("set FLUXRT_TEST_BGE_M3=1 to run (downloads bge-m3 ONNX)")
+	}
+
+	quantized := os.Getenv("FLUXRT_TEST_BGE_M3_FP32") == ""
+	mgr := embeddings.NewManager("", embeddings.ModeONNX, quantized, nil)
+	defer mgr.Close()
+
+	query := "how do I deploy an application to the server"
+	relevant := "a step-by-step guide to deploying applications in production"
+	irrelevant := "a traditional recipe for molten chocolate cake"
+
+	vecs, model, dim, err := mgr.Embed(context.Background(), "bge-m3",
+		embeddings.RoleQuery, []string{query, relevant, irrelevant}, true)
+	if err != nil {
+		t.Fatalf("embed bge-m3: %v", err)
+	}
+	if model != "bge-m3" {
+		t.Errorf("model = %q, want bge-m3", model)
+	}
+	if dim != 1024 || len(vecs[0]) != 1024 {
+		t.Fatalf("bge-m3 dim=%d width=%d, want 1024", dim, len(vecs[0]))
+	}
+	rel := cosine(vecs[0], vecs[1])
+	irr := cosine(vecs[0], vecs[2])
+	t.Logf("bge-m3 cosine relevant=%.3f irrelevant=%.3f", rel, irr)
+	if rel <= irr {
+		t.Errorf("bge-m3 semantic order wrong: relevant %.3f vs irrelevant %.3f", rel, irr)
+	}
+}

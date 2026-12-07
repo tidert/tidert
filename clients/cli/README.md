@@ -14,8 +14,8 @@ What this means concretely :
 
 | Allowed | Forbidden |
 |---|---|
-| Importing `github.com/charmbracelet/*` | Importing `github.com/fluxrt/fluxrt/internal/*` |
-| Importing `github.com/spf13/cobra` | Importing `github.com/fluxrt/fluxrt/pkg/*` (when those exist) |
+| Importing `github.com/charmbracelet/*` | Importing `github.com/fluxrt/fluxrt/runtime/internal/*` |
+| Importing `github.com/spf13/cobra` | Importing `github.com/fluxrt/fluxrt/runtime/pkg/*` (when those exist) |
 | Hitting the daemon over REST `/api/*` | Calling daemon Go functions directly |
 | Subscribing to Socket.IO events | Reading daemon DB / sessionstore files directly |
 | Reading JSON event shapes from the wire | Importing daemon event type definitions |

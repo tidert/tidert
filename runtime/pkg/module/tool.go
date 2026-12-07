@@ -1,0 +1,41 @@
+package module
+
+import "github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+
+type Tool struct {
+	Name            string
+	Description     string
+	Params          []tool.ParamSpec
+	Permissions     []string
+	RiskLevel       tool.RiskLevel
+	Irreversible    bool
+	RequireApproval bool
+	ToolPrompt      string
+	Internal        bool
+	CLILabel        string
+	CLIParam        string
+	Tags            []string
+	Aliases         []string
+	Handler         tool.Handler
+	// Output: build with SchemaFromType(&YourResultStruct{}) when the
+	// handler returns a typed Result.Data - same pattern as ConfigSchema.
+	Output map[string]any
+}
+
+func (t Tool) toSpec() tool.Spec {
+	return tool.Spec{
+		Name:         t.Name,
+		Description:  t.Description,
+		Params:       t.Params,
+		Permissions:  t.Permissions,
+		RiskLevel:    t.RiskLevel,
+		Irreversible: t.Irreversible,
+		Tags:         t.Tags,
+		Aliases:      t.Aliases,
+		ToolPrompt:   t.ToolPrompt,
+		Internal:     t.Internal,
+		CLILabel:     t.CLILabel,
+		CLIParam:     t.CLIParam,
+		Output:       t.Output,
+	}
+}

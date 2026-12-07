@@ -1,0 +1,96 @@
+//go:build mcpintegration
+
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+)
+
+func TestMCPToolDescriptions_InjectedVerbatim(t *testing.T) {
+	ctx := module.WithModuleConfig(context.Background(), map[string]any{
+		"servers": map[string]any{"ev": map[string]any{
+			"transport": "stdio", "command": "npx",
+			"args": []any{"-y", "@modelcontextprotocol/server-everything"},
+		}},
+	})
+	m := New()
+	defer m.pool.shutdown(context.Background())
+
+	specs := m.LiveTools(ctx)
+	if len(specs) == 0 {
+		t.Skip("everything server unreachable (npx/network) — skipping")
+	}
+	byName := make(map[string]tool.Spec, len(specs))
+	for _, s := range specs {
+		byName[s.Name] = s
+	}
+
+	checked, withParams := 0, 0
+	for _, srv := range m.pool.live() {
+		for _, raw := range srv.tools {
+			if raw == nil {
+				continue
+			}
+			spec, ok := byName["mcp_"+strings.SplitN(srv.id, specKeySep, 2)[0]+"__"+raw.Name]
+			if !ok {
+				t.Errorf("server tool %q was not materialized as a native spec", raw.Name)
+				continue
+			}
+			if rawDesc := strings.TrimSpace(raw.Description); rawDesc != "" && spec.Description != rawDesc {
+				t.Errorf("%s: description not injected verbatim\n server: %q\n spec:   %q", raw.Name, rawDesc, spec.Description)
+			} else if spec.Description == "" {
+				t.Errorf("%s: empty description reached the agent", raw.Name)
+			}
+			props := schemaPropNames(raw.InputSchema)
+			for _, p := range props {
+				if !hasParam(spec.Params, p) {
+					t.Errorf("%s: declared input property %q not injected as a param", raw.Name, p)
+				}
+			}
+			if len(props) > 0 {
+				withParams++
+			}
+			checked++
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no server tools were checked")
+	}
+	t.Logf("verbatim injection verified for %d real MCP tools (%d with parameter schemas) from `everything`", checked, withParams)
+}
+
+func schemaPropNames(input any) []string {
+	if input == nil {
+		return nil
+	}
+	b, err := json.Marshal(input)
+	if err != nil {
+		return nil
+	}
+	var s struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	if json.Unmarshal(b, &s) != nil {
+		return nil
+	}
+	out := make([]string, 0, len(s.Properties))
+	for k := range s.Properties {
+		out = append(out, k)
+	}
+	return out
+}
+
+func hasParam(ps []tool.ParamSpec, name string) bool {
+	for _, p := range ps {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}

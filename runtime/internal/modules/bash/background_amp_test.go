@@ -1,0 +1,55 @@
+package bash
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/modules/bash/goshell"
+)
+
+func TestBackgroundAmpGuard(t *testing.T) {
+	m := newGoShellModule(t)
+	run := func(cmd string) (success bool, errMsg string) {
+		raw, _ := json.Marshal(map[string]any{"command": cmd})
+		res, err := m.run(context.Background(), raw)
+		if err != nil {
+			t.Fatalf("%q: transport err %v", cmd, err)
+		}
+		return res.Success, res.Error
+	}
+
+	if ok, msg := run(`node server.js &`); ok || !strings.Contains(msg, "background_run") {
+		t.Fatalf("trailing & must be rejected with a background_run hint; success=%v msg=%q", ok, msg)
+	}
+	if ok, _ := run(`npm run dev &`); ok {
+		t.Fatalf("`npm run dev &` must be rejected")
+	}
+
+	if ok, msg := run(`echo a && echo b`); !ok {
+		t.Fatalf("&& chain wrongly rejected: %q", msg)
+	}
+	if ok, msg := run(`echo "a & b"`); !ok {
+		t.Fatalf("quoted & wrongly rejected: %q", msg)
+	}
+	if ok, msg := run(`sleep 0.1 & wait`); !ok {
+		t.Fatalf("`& wait` (reaped) wrongly rejected: %q", msg)
+	}
+}
+
+func TestTrailingBackgroundParse(t *testing.T) {
+	cases := map[string]bool{
+		`node server.js &`: true,
+		`a & b &`:          true,
+		`a && b`:           false,
+		`echo "a & b"`:     false,
+		`a & wait`:         false,
+		`echo hi`:          false,
+	}
+	for script, want := range cases {
+		if got := goshell.TrailingBackground(script); got != want {
+			t.Fatalf("TrailingBackground(%q)=%v want %v", script, got, want)
+		}
+	}
+}
