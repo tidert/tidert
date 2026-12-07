@@ -104,6 +104,11 @@ func (b *Base) Start(ctx context.Context) error {
 }
 
 func (b *Base) Stop(ctx context.Context) error {
+	// a module that never started, or already stopped, has nothing to stop: the daemon stops every module at shutdown,
+	// started or not (production logged « stop mcp: invalid transition LOADED -> STOPPING » at each one)
+	if st := b.state.get(); st == StateLoaded || st == StateDisabled {
+		return nil
+	}
 	if err := b.state.transition(StateStopping); err != nil {
 		return err
 	}
