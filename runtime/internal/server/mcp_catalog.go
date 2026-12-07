@@ -32,11 +32,23 @@ type mcpCatalog struct {
 
 	fetchedAt  map[string]time.Time
 	refreshing map[string]bool
-	now        func() time.Time
-	onChange   func(appID string)
+	// seenAt is when each MCP server (its module id) last listed tools, per cache key: a server that does not answer
+	// a listing keeps its last tools for mcpKeepUnreachable
+	seenAt   map[string]map[string]time.Time
+	now      func() time.Time
+	onChange func(appID string)
 }
 
 const mcpCatalogFresh = 2 * time.Minute
+
+// mcpKeepUnreachable: how long a server that stops answering its listing keeps its last tools. A listing it does not
+// answer drops all of them, and an empty list stored over the good one refused every call to its tools (2026-12-03,
+// 138 calls in one turn: « tool spec unavailable »). Past this, the server is gone and its tools go too.
+const mcpKeepUnreachable = 30 * time.Minute
+
+// mcpRelistAfter: a call to a tool the cache lacks lists the servers again at once, at most this often, instead of
+// being refused until the background refresh.
+const mcpRelistAfter = 15 * time.Second
 
 func newMCPCatalog(reg *module.Registry, apps appmgr.Manager, oauth *mcpoauth.Service, managed *mcpservers.Store) *mcpCatalog {
 	return &mcpCatalog{
@@ -45,6 +57,7 @@ func newMCPCatalog(reg *module.Registry, apps appmgr.Manager, oauth *mcpoauth.Se
 		bySpec:     map[string]map[string]*tool.Spec{},
 		fetchedAt:  map[string]time.Time{},
 		refreshing: map[string]bool{},
+		seenAt:     map[string]map[string]time.Time{},
 		now:        time.Now,
 	}
 }
@@ -120,6 +133,28 @@ func (mc *mcpCatalog) refresh(appID, userID, cacheKey string) {
 }
 
 func (mc *mcpCatalog) store(cacheKey string, actions []policy.AvailableAction) {
+	now := mc.now()
+	mc.mu.Lock()
+	seen := make(map[string]time.Time)
+	for i := range actions {
+		seen[actions[i].Module] = now
+	}
+	before := mc.seenAt[cacheKey]
+	for _, a := range mc.byApp[cacheKey] {
+		if _, listed := seen[a.Module]; listed {
+			continue
+		}
+		if at, ok := before[a.Module]; ok && now.Sub(at) < mcpKeepUnreachable {
+			actions = append(actions, a) // its server did not answer this listing: keep its last tools
+		}
+	}
+	for mod, at := range before {
+		if _, listed := seen[mod]; !listed && now.Sub(at) < mcpKeepUnreachable {
+			seen[mod] = at
+		}
+	}
+	mc.seenAt[cacheKey] = seen
+	mc.mu.Unlock()
 	specs := make(map[string]*tool.Spec, len(actions))
 	for i := range actions {
 		if actions[i].Spec != nil {
@@ -146,9 +181,27 @@ func (mc *mcpCatalog) lookupSpec(appID, userID, moduleID, action string) *tool.S
 		return nil
 	}
 	mc.forApp(appID, userID)
+	key, name := appID+"\x00"+userID, moduleID+"."+action
+	if s := mc.spec(key, name); s != nil {
+		return s
+	}
+	mc.mu.Lock()
+	due := mc.now().Sub(mc.fetchedAt[key]) >= mcpRelistAfter && !mc.refreshing[key]
+	if due {
+		mc.refreshing[key] = true
+	}
+	mc.mu.Unlock()
+	if !due {
+		return nil
+	}
+	mc.refresh(appID, userID, key)
+	return mc.spec(key, name)
+}
+
+func (mc *mcpCatalog) spec(key, name string) *tool.Spec {
 	mc.mu.RLock()
 	defer mc.mu.RUnlock()
-	return mc.bySpec[appID+"\x00"+userID][moduleID+"."+action]
+	return mc.bySpec[key][name]
 }
 
 func (mc *mcpCatalog) invalidate(appID string) {
@@ -161,6 +214,7 @@ func (mc *mcpCatalog) invalidate(appID string) {
 		mc.byApp = map[string][]policy.AvailableAction{}
 		mc.bySpec = map[string]map[string]*tool.Spec{}
 		mc.fetchedAt = map[string]time.Time{}
+		mc.seenAt = map[string]map[string]time.Time{}
 		return
 	}
 	prefix := appID + "\x00"
@@ -169,6 +223,7 @@ func (mc *mcpCatalog) invalidate(appID string) {
 			delete(mc.byApp, k)
 			delete(mc.bySpec, k)
 			delete(mc.fetchedAt, k)
+			delete(mc.seenAt, k)
 		}
 	}
 }
