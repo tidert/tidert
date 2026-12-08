@@ -4,7 +4,6 @@ go 1.27.4
 
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.1
-	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/anthonynsimon/bild v0.14.0
 	github.com/aws/aws-sdk-go-v2 v1.42.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.19.14
@@ -76,7 +75,6 @@ require (
 	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
 	golang.org/x/image v0.46.0
 	golang.org/x/net v0.62.0
-	golang.org/x/oauth2 v0.36.0
 
 	// Concurrency & resilience
 	golang.org/x/sync v0.24.0
@@ -282,6 +280,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/arch v0.23.0 // indirect
 	golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e // indirect
+	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/term v0.47.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
