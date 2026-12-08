@@ -11,9 +11,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
-	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/llm/bifrost"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 )
 
 func main() {

@@ -11,16 +11,16 @@ This distribution bundles the following separately-licensed component. It is an
 independent work, merely aggregated with FluxRT, and is NOT covered by the
 licences above:
 
-  * busybox  (internal/modules/bash/goshell/busybox.exe)
+  * busybox  (internal/infrastructure/modules/bash/goshell/busybox.exe)
     GNU General Public License, version 2 (GPL-2.0).
     Source: https://busybox.net/
 
 It also bundles components under permissive licenses, kept with their own
 license files, among them:
 
-  * frontend-design skill  (internal/appmgr/builtins/fluxrt-research/skills/frontend-design)
+  * frontend-design skill  (internal/application/appmgr/builtins/fluxrt-research/skills/frontend-design)
     Apache License 2.0, Copyright Anthropic, PBC.
 
   * Tokenizer vocabularies of DeepSeek, GLM, Qwen, MiMo and Kimi models
-    (internal/runtime/tokencount/assets/), as published by each model's
+    (internal/application/tokencount/assets/), as published by each model's
     publisher; each keeps its publisher's licence.

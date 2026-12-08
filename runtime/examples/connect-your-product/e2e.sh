@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs this example end to end, as its README does, with a mock model in place
 # of a real one: the shop, the runtime, a customer's question, the shop's tool
-# called with that customer's token. Run from the root of the repository after
-# `make build`. CI runs it on every push.
+# called with that customer's token. Run from runtime/ after `make build`.
+# CI runs it on every push.
 set -euo pipefail
 
 here=examples/connect-your-product

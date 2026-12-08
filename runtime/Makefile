@@ -3,13 +3,15 @@
 # Cross-platform releases: use GoReleaser (goreleaser release).
 
 BINARY_DAEMON := fluxrtd
+# The core, the default harness and the daemon are separate Go modules.
+MODULES := . ../harness cmd/fluxrtd
 BINARY_CLI    := fluxrt
 PKG           := github.com/fluxrt/fluxrt
 VERSION       := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILD_DATE    := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS       := -s -w \
-                 -X $(PKG)/internal/version.Version=$(VERSION) \
-                 -X $(PKG)/internal/version.BuildDate=$(BUILD_DATE)
+                 -X $(PKG)/internal/platform/version.Version=$(VERSION) \
+                 -X $(PKG)/internal/platform/version.BuildDate=$(BUILD_DATE)
 
 GOFLAGS       := -trimpath
 GO            := go
@@ -50,7 +52,7 @@ endif
 
 .PHONY: build-daemon
 build-daemon:
-	$(DAEMON_ENV) $(GO) build $(GOFLAGS) -tags "$(DAEMON_TAGS)" -ldflags "$(LDFLAGS)" -o bin/$(BINARY_DAEMON)$(EXT) ./cmd/fluxrtd
+	$(DAEMON_ENV) $(GO) build -C cmd/fluxrtd $(GOFLAGS) -tags "$(DAEMON_TAGS)" -ldflags "$(LDFLAGS)" -o $(CURDIR)/bin/$(BINARY_DAEMON)$(EXT) .
 
 .PHONY: build-cli
 build-cli:
@@ -98,7 +100,7 @@ run: build-daemon build-workers build-services
 
 .PHONY: test
 test:
-	$(GO) test -race -cover ./...
+	for m in $(MODULES); do $(GO) test -C $$m -race -cover ./... || exit 1; done
 
 .PHONY: test-coverage
 test-coverage:
@@ -107,7 +109,7 @@ test-coverage:
 
 .PHONY: lint
 lint:
-	$(GO) vet ./...
+	for m in $(MODULES); do $(GO) vet -C $$m ./... || exit 1; done
 	@which golangci-lint > /dev/null && golangci-lint run || echo "golangci-lint not installed"
 
 .PHONY: clean
@@ -120,7 +122,7 @@ install-tools:
 
 .PHONY: docker-build
 docker-build:
-	docker build -t fluxrt:$(VERSION) .
+	docker build -f Dockerfile -t fluxrt:$(VERSION) ..
 
 .PHONY: help
 .PHONY: bench

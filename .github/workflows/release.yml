@@ -69,12 +69,16 @@ jobs:
           EXT: ${{ matrix.ext }}
         run: |
           mkdir -p bin
-          LDFLAGS="-s -w -X ${PKG}/internal/version.Version=${VERSION} -X ${PKG}/internal/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          LDFLAGS="-s -w -X ${PKG}/internal/platform/version.Version=${VERSION} -X ${PKG}/internal/platform/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           GOFLAGS="-trimpath -tags treesitter"
 
           for target in fluxrtd fluxrt-background fluxrt-voice fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
             echo "▶ ${target}"
-            go build -C runtime ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" "./cmd/${target}"
+            if [[ -f "runtime/cmd/${target}/go.mod" ]]; then
+              go build -C "runtime/cmd/${target}" ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" .
+            else
+              go build -C runtime ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" "./cmd/${target}"
+            fi
           done
 
           if [[ "${GOOS}" == "linux" ]]; then

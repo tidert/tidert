@@ -6,16 +6,16 @@
 
 # Areas.
 /runtime/                                       @fluxrt/runtime-core @armelCPU
-/runtime/internal/runtime/                      @fluxrt/agent-engine @armelCPU
-/runtime/internal/llm/                          @fluxrt/models-gateway
+/harness/                                       @fluxrt/agent-engine @armelCPU
+/runtime/internal/infrastructure/llm/                          @fluxrt/models-gateway
 /gateway/                                       @fluxrt/models-gateway
 /runtime/internal/modules/                      @fluxrt/tools-integrations
-/runtime/internal/mcphub/                       @fluxrt/tools-integrations
-/runtime/internal/server/channel_*              @fluxrt/tools-integrations
-/runtime/internal/server/whatsapp*              @fluxrt/tools-integrations
-/runtime/internal/server/telegram*              @fluxrt/tools-integrations
-/runtime/internal/server/meta*                  @fluxrt/tools-integrations
-/runtime/internal/server/voice*                 @fluxrt/tools-integrations
+/runtime/internal/infrastructure/mcphub/                       @fluxrt/tools-integrations
+/runtime/internal/transport/server/channel_*              @fluxrt/tools-integrations
+/runtime/internal/transport/server/whatsapp*              @fluxrt/tools-integrations
+/runtime/internal/transport/server/telegram*              @fluxrt/tools-integrations
+/runtime/internal/transport/server/meta*                  @fluxrt/tools-integrations
+/runtime/internal/transport/server/voice*                 @fluxrt/tools-integrations
 /dashboard/                                     @fluxrt/interface
 /clients/                                       @fluxrt/cli-sdk
 /runtime/pkg/                                   @fluxrt/cli-sdk
@@ -23,12 +23,12 @@
 /*.md                                           @fluxrt/docs
 
 # Security: authentication, tokens, the command sandbox, secrets.
-/runtime/internal/server/auth_*                 @fluxrt/runtime-core @fluxrt/security
-/runtime/internal/server/token_exchange*        @fluxrt/runtime-core @fluxrt/security
-/runtime/internal/server/delegated_token*       @fluxrt/runtime-core @fluxrt/security
-/runtime/internal/server/gateway_tokens*        @fluxrt/runtime-core @fluxrt/security
-/runtime/internal/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
-/runtime/internal/cgjail/                       @fluxrt/security
+/runtime/internal/transport/server/auth_*                 @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/transport/server/token_exchange*        @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/transport/server/delegated_token*       @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/transport/server/gateway_tokens*        @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/infrastructure/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
+/runtime/internal/infrastructure/cgjail/                       @fluxrt/security
 /gateway/internal/auth/                         @fluxrt/models-gateway @fluxrt/security
 /SECURITY.md                                    @fluxrt/security
 

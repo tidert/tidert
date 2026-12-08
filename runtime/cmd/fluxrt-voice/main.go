@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/serviceauth"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,12 +18,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
+
 	"github.com/gorilla/websocket"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/background/daemonclient"
-	"github.com/fluxrt/fluxrt/runtime/internal/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/voice/transport/audiosocket"
-	"github.com/fluxrt/fluxrt/runtime/internal/voice/transport/twilio"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/audiosocket"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/twilio"
 )
 
 const voiceContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis."

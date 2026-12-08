@@ -72,7 +72,7 @@ The maintainer on triage duty gives every new issue and pull request a first ans
 
 ## Adding a module
 
-A module embeds `module.Base` from `runtime/pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `runtime/cmd/fluxrtd/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/modules/decide/` is a short reference.
+A module embeds `module.Base` from `runtime/pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `runtime/cmd/fluxrtd/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/infrastructure/modules/decide/` is a short reference.
 
 ## Reporting bugs
 

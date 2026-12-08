@@ -6,9 +6,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 )
 
 func main() {

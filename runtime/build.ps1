@@ -21,7 +21,7 @@ $pkg = 'github.com/fluxrt/fluxrt'
 $version = (git describe --tags --always --dirty 2>$null)
 if (-not $version) { $version = 'dev' }
 $date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-$ldflags = "-s -w -X $pkg/internal/version.Version=$version -X $pkg/internal/version.BuildDate=$date"
+$ldflags = "-s -w -X $pkg/internal/platform/version.Version=$version -X $pkg/internal/platform/version.BuildDate=$date"
 $baseTags = 'treesitter'
 # treesitter (code-intel) and onnx (real embeddings) both use cgo.
 $env:CGO_ENABLED = '1'
@@ -45,7 +45,11 @@ $targets = @(
 )
 foreach ($t in $targets) {
   Write-Host "building $($t.out) (tags: $($t.tags))" -ForegroundColor Cyan
-  & go build -trimpath -tags $t.tags -ldflags $ldflags -o $t.out $t.src
+  if (Test-Path (Join-Path $t.src 'go.mod')) {
+    & go build -C $t.src -trimpath -tags $t.tags -ldflags $ldflags -o ([IO.Path]::GetFullPath($t.out)) .
+  } else {
+    & go build -trimpath -tags $t.tags -ldflags $ldflags -o $t.out $t.src
+  }
   if ($LASTEXITCODE -ne 0) { throw "build failed: $($t.src)" }
 }
 Write-Host "OK - daemon + CLI + workers built (embeddings: +onnx, version: $version)" -ForegroundColor Green

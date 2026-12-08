@@ -21,7 +21,7 @@ The Go modules live in `internal/modules/`; that folder is the list.
 
 System / catalog-only ids include `memory`, `agent_spawn`,
 `context_builder`, `channels` (see
-`internal/compiler/catalog/system_modules.go`).
+`internal/application/compiler/catalog/system_modules.go`).
 
 ## Adding a custom module
 

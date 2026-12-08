@@ -8,7 +8,7 @@ FluxRT runs as a daemon and a few worker processes it starts and supervises itse
 
 | Binary | Source | Role |
 |---|---|---|
-| `fluxrtd` | `cmd/fluxrtd` | The daemon: HTTP API, sessions, the agent loop, apps, approvals, streaming |
+| `fluxrtd` | `cmd/fluxrtd` | The daemon: HTTP API, sessions, apps, approvals, streaming, and the harness it runs |
 | `fluxrt-worker-llm` | `cmd/fluxrt-worker-llm` | Calls the model providers, over a local socket from the daemon |
 | `fluxrt-worker` | `cmd/fluxrt-worker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
 | `fluxrt-worker-embeddings`, `-tokenizer`, `fluxrt-voice`, `fluxrt-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
@@ -16,41 +16,55 @@ FluxRT runs as a daemon and a few worker processes it starts and supervises itse
 
 Workers are found next to the daemon's own binary, so a release is one folder. The gateway (`gateway/`) is a separate Go module: an LLM and MCP gateway that holds provider keys and tracks quotas and costs per customer.
 
+## Layers and modules
+
+The code under `internal/` is split in layers. Each one may import only the layers below it; `internal/archtest` fails on a new import that breaks the rule, and `known_violations.txt` lists the old ones, a list that may only shrink.
+
+| Layer | Directory | Holds | May not import |
+|---|---|---|---|
+| Domain | `internal/domain` | App, agent, tool and module types, the ports | any other layer |
+| Platform | `internal/platform` | Config, version, logging, safe HTTP, path and string helpers | any other layer |
+| Application | `internal/application` | App manager and compiler, sessions, policy, hooks, background jobs | infrastructure, transport |
+| Infrastructure | `internal/infrastructure` | Models, persistence, tool modules, workers, MCP, search | transport |
+| Transport | `internal/transport` | HTTP API, realtime, service auth | |
+
+The agent loop is a harness behind the public contract `pkg/harness` (`Factory`, `Host`, `Harness`). The default one lives outside the runtime, in the Go module `github.com/fluxrt/fluxrt/harness` at the root of the repository; the core module does not require it, and the archtest fails if the core imports it. A harness reaches the runtime only through `pkg/harness`: the packages under it re-export the part of the runtime a harness may use, the ones under `pkg/harness/harnesstest` what its tests may use. `pkg/harness/surface.txt` lists that surface; `go generate ./pkg/harness` rewrites the facades from it. Go's `internal` rule keeps the harness from reaching past it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
+
 ## The path of a message
 
 ```
-POST /v1/conversations/{id}/messages            internal/server/apiv1_conversations.go
-  └─ session message handler                    internal/server/api_sessions.go  (postMessage)
+POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_conversations.go
+  └─ session message handler                    internal/transport/server/api_sessions.go  (postMessage)
        └─ session runner wakes a turn           runtime.TurnInput
-            └─ Engine.Run                       internal/runtime/engine.go
-                 ├─ app definition (compiled)   internal/appmgr → internal/compiler
-                 ├─ session state, event log    internal/runtime/sessionstore
-                 ├─ model call                  internal/llm → fluxrt-worker-llm
-                 ├─ tool call                   internal/runtime/tooldispatcher.go
-                 │    ├─ policy and approval    internal/runtime/policyeval.go, approval_card.go
-                 │    └─ module.Invoke          pkg/module (in process, or a worker via internal/module/proxy)
+            └─ Engine.Run                       ../harness/internal/runtime/engine.go
+                 ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
+                 ├─ session state, event log    internal/application/sessionstore
+                 ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
+                 ├─ tool call                   ../harness/internal/runtime/tooldispatcher.go
+                 │    ├─ policy and approval    ../harness/internal/runtime/policyeval.go, approval_card.go
+                 │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
 
-1. **The API.** `/v1/*` is the public API (`internal/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
+1. **The API.** `/v1/*` is the public API (`internal/transport/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
 2. **The turn.** The engine loads the compiled app, the session state and the agent, then loops: call the model, run the tools it asks for, feed the results back, until the agent answers or stops.
 3. **Tools.** Every tool call goes through one dispatcher: policy, approvals, constraints, middleware, then the module. A tool declared with an approval pauses the turn; the turn resumes when the user decides (`POST /v1/conversations/{id}/approvals/{id}`).
 4. **Events.** Everything the turn does is written to the session's event log and published. Clients follow it over SSE and resume after a reconnection from the last event id they saw.
 
 ## The hot-path rule
 
-A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/server` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
+A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `../harness/integration` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
 
 ## Apps and manifests
 
 An app is a YAML manifest (`schema_version: 2`): agents, their model, the modules and tools they may use, approvals, context, channels. See `examples/` and `docs-site/docs/language/`.
 
-- `internal/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
-- `internal/appmgr`: installs, upgrades and lists apps. `internal/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
+- `internal/application/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
+- `internal/application/appmgr`: installs, upgrades and lists apps. `internal/application/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
 
 ## Modules
 
-A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `mcp`, `rag`, `web`, `browser`, `scheduler` and more, in `internal/modules/`.
+A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `mcp`, `rag`, `web`, `browser`, `scheduler` and more, in `internal/infrastructure/modules/`.
 
 - A module embeds `module.Base` from `pkg/module` (the SDK, Apache-2.0), registers its tools in its constructor and itself in an `init()` function.
 - The daemon includes a module through a blank import in `cmd/fluxrtd/main.go`; a module that may run in a worker is also imported in `cmd/fluxrt-worker/main.go`.
@@ -62,20 +76,21 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 
 | Area | Directories |
 |---|---|
-| HTTP API, auth, token exchange | `internal/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
-| Realtime transport | `internal/adapters/transport` |
-| Agent loop | `internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`) |
-| Sessions and event log | `internal/runtime/sessionstore`, `internal/persistence` |
-| Context building, compaction | `internal/runtime/context`, `internal/runtime/contextcompact` |
-| Models | `internal/llm` (providers in `internal/llm/bifrost`, tool-call parsing in `internal/llm/toolcall`) |
-| Manifests | `internal/compiler`, `internal/appmgr` |
-| Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
-| Workers | `internal/worker` (process supervision), `internal/module/worker`, `internal/module/proxy` |
-| MCP | `internal/modules/mcp`, `internal/mcphub`, `internal/mcpservers` |
-| Knowledge base, search | `internal/kb`, `internal/indexer`, `internal/embeddings`, `internal/csearch` |
-| Sandbox | `internal/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
-| Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
-| Config | `internal/config`, `config.example.yaml` |
+| HTTP API, auth, token exchange | `internal/transport/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
+| Realtime transport | `internal/transport/realtime` |
+| Harness contract | `pkg/harness` (`Host`, `Harness`, `Factory`) |
+| Agent loop (default harness) | `../harness/internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`), assembled by `../harness/hostwire` |
+| Sessions and event log | `internal/application/sessionstore`, `internal/infrastructure/persistence` |
+| Context building, compaction | `../harness/internal/runtime/context`, `internal/application/contextcompact` |
+| Models | `internal/infrastructure/llm` (providers in `internal/infrastructure/llm/bifrost`, tool-call parsing in `internal/infrastructure/llm/toolcall`) |
+| Manifests | `internal/application/compiler`, `internal/application/appmgr` |
+| Modules and SDK | `internal/infrastructure/modules`, `pkg/module`, `pkg/middleware` |
+| Workers | `internal/infrastructure/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
+| MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
+| Knowledge base, search | `internal/application/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
+| Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
+| Background jobs, channels | `internal/application/background`, `cmd/fluxrt-background` |
+| Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs-site/` |
 
@@ -84,8 +99,8 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 The full suite is large. While you work, run the package you change:
 
 ```bash
-go test ./internal/modules/http/...
-go test -short ./internal/runtime/...
+go test ./internal/infrastructure/modules/http/...
+go test -C harness -short ./internal/runtime/...
 ```
 
-Before a pull request, run `go vet ./...` and the packages your change touches. CI runs `go test -short ./...` and the hot-path tests on SQLite and Postgres.
+Before a pull request, run `go vet ./...` and the packages your change touches. CI runs `go test -short ./...` in each of the three modules (`.`, `harness`, `cmd/fluxrtd`) and the hot-path tests on SQLite and Postgres.

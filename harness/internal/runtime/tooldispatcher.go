@@ -1,0 +1,29 @@
+package runtime
+
+import (
+	"context"
+)
+
+type NoopDispatcher struct{}
+
+func (NoopDispatcher) Dispatch(_ context.Context, call ToolInvocation) ToolOutcome {
+	return ToolOutcome{
+		Status: "errored",
+		Error:  "tool dispatcher not wired (tool=" + call.Name + ")",
+	}
+}
+
+type StaticToolDispatcher struct {
+	Outcomes map[string]ToolOutcome
+}
+
+func (s *StaticToolDispatcher) Dispatch(_ context.Context, call ToolInvocation) ToolOutcome {
+	if s.Outcomes == nil {
+		return ToolOutcome{Status: "errored", Error: "no outcome configured for " + call.Name}
+	}
+	out, ok := s.Outcomes[call.Name]
+	if !ok {
+		return ToolOutcome{Status: "errored", Error: "no outcome configured for " + call.Name}
+	}
+	return out
+}

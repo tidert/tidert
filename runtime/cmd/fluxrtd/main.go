@@ -7,36 +7,38 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/fluxrt/fluxrt/harness/hostwire"
+
 	"github.com/kardianos/service"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/singleton"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
 	_ "go.uber.org/automaxprocs"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/memwatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/pathutil"
-	"github.com/fluxrt/fluxrt/runtime/internal/server"
-	"github.com/fluxrt/fluxrt/runtime/internal/version"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/memwatch"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/pathutil"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/connector"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/appdb"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/catalog"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/database"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/decide"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/http"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/imagetool"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/phone"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/preview"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/previewshot"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/rag"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/web"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/workspace"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/decide"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/imagetool"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/phone"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/previewshot"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
 )
 
 type program struct {
@@ -82,7 +84,7 @@ func (p *program) Start(service.Service) error {
 	if err := singleton.WritePortFile(dir, cfg.Server.Port); err != nil {
 		_ = p.logger.Warningf("port file: %v", err)
 	}
-	d, err := server.Build(cfg)
+	d, err := server.Build(cfg, hostwire.Build)
 	if err != nil {
 		return fmt.Errorf("server build: %w", err)
 	}

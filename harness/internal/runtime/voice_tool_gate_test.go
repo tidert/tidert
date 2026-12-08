@@ -1,0 +1,52 @@
+package runtime
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+)
+
+type recordingDispatcher struct {
+	called bool
+	out    ToolOutcome
+}
+
+func (r *recordingDispatcher) Dispatch(_ context.Context, _ ToolInvocation) ToolOutcome {
+	r.called = true
+	return r.out
+}
+
+func TestExecuteToolGated_GateBeforeDispatch(t *testing.T) {
+	rec := &recordingDispatcher{out: ToolOutcome{
+		Status: "completed",
+		Parts:  []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: "ran"}},
+	}}
+	e := &Engine{Dispatcher: rec, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	guard := &modeGuard{
+		allowed:     map[string]struct{}{"filesystem.read": {}},
+		label:       "Ask",
+		allowedList: "filesystem.read",
+	}
+	ctx := withModeGuard(context.Background(), guard)
+
+	out := e.ExecuteToolGated(ctx, ToolInvocation{Name: "filesystem.write", AppID: "a", SessionID: "s"})
+	if out.Status != "errored" || !strings.Contains(out.Error, "blocked in mode") {
+		t.Fatalf("a gate-blocked tool must return the gate's errored outcome, got %+v", out)
+	}
+	if rec.called {
+		t.Fatal("a gate-blocked tool must NOT reach the dispatcher")
+	}
+
+	rec.called = false
+	out = e.ExecuteToolGated(ctx, ToolInvocation{Name: "filesystem.read", AppID: "a", SessionID: "s"})
+	if !rec.called {
+		t.Fatal("an allowed tool must reach the dispatcher")
+	}
+	if out.Status != "completed" || len(out.Parts) != 1 || out.Parts[0].Text != "ran" {
+		t.Fatalf("an allowed tool must return the dispatcher's outcome, got %+v", out)
+	}
+}
