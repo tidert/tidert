@@ -21,14 +21,25 @@ runtime/examples/connect-your-product/
 
 From the `runtime/` folder of the repository, with Go and a model key for any
 OpenAI-compatible API (OpenAI, OpenRouter, Ollama…). Every command below runs
-from there, in both terminals.
+from there. First, once:
 
 ```bash
 cd runtime
 make build
+```
 
-# The secret the shop's server uses to exchange its customers' tokens.
-export SHOP_CLIENT_SECRET=$(openssl rand -hex 32)
+Then, in each of the two terminals:
+
+```bash
+cd runtime
+
+# The secret the shop's server uses to exchange its customers' tokens. The shop
+# and the runtime must share it: it is drawn once, kept in .data, and each
+# terminal reads the same one.
+here=examples/connect-your-product
+mkdir -p $here/.data
+[ -f $here/.data/shop-secret ] || openssl rand -hex 32 > $here/.data/shop-secret
+export SHOP_CLIENT_SECRET=$(cat $here/.data/shop-secret)
 export SHOP_CLIENT_SECRET_SHA256=$(printf %s "$SHOP_CLIENT_SECRET" | sha256sum | cut -d' ' -f1)
 
 # The shop runs on this machine. With auth on, the runtime refuses MCP servers
