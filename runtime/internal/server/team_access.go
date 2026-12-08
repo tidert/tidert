@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func (d *Daemon) isTeamMember(ctx context.Context, teamID, userID string) bool {

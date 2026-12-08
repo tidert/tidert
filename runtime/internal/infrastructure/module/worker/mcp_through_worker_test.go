@@ -19,7 +19,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

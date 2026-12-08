@@ -14,7 +14,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/object"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/gitrepo"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 

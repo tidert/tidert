@@ -12,7 +12,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
 	"github.com/fluxrt/fluxrt/runtime/internal/identity"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestJobSheet_AnswersReachTheAgentBriefing(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"unicode"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )

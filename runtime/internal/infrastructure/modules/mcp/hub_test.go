@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/mcphub"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
 )
 
 func TestResolveInstallHub_SplitsSecrets(t *testing.T) {

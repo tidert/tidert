@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"

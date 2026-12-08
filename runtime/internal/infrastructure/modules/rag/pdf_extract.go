@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/ocr"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
 )
 

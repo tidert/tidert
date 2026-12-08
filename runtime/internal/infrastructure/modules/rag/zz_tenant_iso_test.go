@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

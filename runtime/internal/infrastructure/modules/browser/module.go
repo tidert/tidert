@@ -22,11 +22,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/browserdrv"
 	"github.com/fluxrt/fluxrt/runtime/internal/clientpage"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

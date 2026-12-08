@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"log/slog"
 	"net/http"
 	"os"
@@ -17,7 +17,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/codegen"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func (m *gormManager) List(ctx context.Context, includeDisabled bool) ([]App, error) {

@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 

@@ -3,7 +3,7 @@ package appmgr
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 // Desktop seeded a built-in only when it was missing, so a machine that already

@@ -15,7 +15,7 @@ import (
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 const (

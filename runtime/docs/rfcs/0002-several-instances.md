@@ -33,7 +33,7 @@ Starting a second instance on the same database today would be unsafe, not just 
 | # | State | Where | Effect with two instances |
 |---|---|---|---|
 | 1 | Session log, snapshots, blobs | `internal/runtime/sessionstore` (one `events.jsonl` per session under `sessions.root`) | Each instance sees only the sessions it wrote |
-| 2 | Cache freshness | `internal/persistence/db/versions.go`: table versions are counters bumped by this process's own writes | Caches never see the other instance's writes |
+| 2 | Cache freshness | `internal/infrastructure/persistence/db/versions.go`: table versions are counters bumped by this process's own writes | Caches never see the other instance's writes |
 | 3 | Live sessions, one turn at a time per session | `sessionstore.Bus`, `internal/server/session_queue.go` | Two turns of one session can run at once |
 | 4 | Stream subscribers | `Bus.Subscribe` | A client connected to instance B sees nothing produced on A |
 | 5 | Pending approvals and questions | `internal/runtime/policy/approval` (`Registry`), ask-user registry | The answer reaches an instance with no waiter |

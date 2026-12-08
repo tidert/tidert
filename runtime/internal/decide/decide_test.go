@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 var urgent = map[string]Question{"urgent": {Type: "noul", Instructions: "Is it urgent?"}}

@@ -25,7 +25,7 @@ POST /v1/conversations/{id}/messages            internal/server/apiv1_conversati
             └─ Engine.Run                       internal/runtime/engine.go
                  ├─ app definition (compiled)   internal/appmgr → internal/compiler
                  ├─ session state, event log    internal/runtime/sessionstore
-                 ├─ model call                  internal/llm → fluxrt-worker-llm
+                 ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
                  ├─ tool call                   internal/runtime/tooldispatcher.go
                  │    ├─ policy and approval    internal/runtime/policyeval.go, approval_card.go
                  │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
@@ -65,15 +65,15 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | HTTP API, auth, token exchange | `internal/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
 | Realtime transport | `internal/adapters/transport` |
 | Agent loop | `internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`) |
-| Sessions and event log | `internal/runtime/sessionstore`, `internal/persistence` |
+| Sessions and event log | `internal/runtime/sessionstore`, `internal/infrastructure/persistence` |
 | Context building, compaction | `internal/runtime/context`, `internal/runtime/contextcompact` |
-| Models | `internal/llm` (providers in `internal/llm/bifrost`, tool-call parsing in `internal/llm/toolcall`) |
+| Models | `internal/infrastructure/llm` (providers in `internal/infrastructure/llm/bifrost`, tool-call parsing in `internal/infrastructure/llm/toolcall`) |
 | Manifests | `internal/compiler`, `internal/appmgr` |
 | Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
-| Workers | `internal/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
-| MCP | `internal/infrastructure/modules/mcp`, `internal/mcphub`, `internal/mcpservers` |
-| Knowledge base, search | `internal/kb`, `internal/indexer`, `internal/embeddings`, `internal/csearch` |
-| Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
+| Workers | `internal/infrastructure/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
+| MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
+| Knowledge base, search | `internal/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
+| Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
 | Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |

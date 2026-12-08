@@ -2,7 +2,7 @@ package runtime
 
 import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 type ToolCatalog interface {

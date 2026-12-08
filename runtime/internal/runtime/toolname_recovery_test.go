@@ -3,7 +3,7 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 func TestCanonicalize_BareActionRecovery(t *testing.T) {

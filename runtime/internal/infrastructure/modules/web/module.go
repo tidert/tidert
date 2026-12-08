@@ -13,7 +13,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/browserdrv"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
 )
 
 const (

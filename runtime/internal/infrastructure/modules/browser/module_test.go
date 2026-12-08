@@ -10,7 +10,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/clientpage"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 )
 
 func newModule(t *testing.T, cfg map[string]any) *Module {

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/mcphub"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
 )
 
 func featuredToCatalogEntry(e mcphub.FeaturedEntry) catalogEntry {

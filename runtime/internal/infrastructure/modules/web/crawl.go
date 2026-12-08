@@ -7,10 +7,10 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 	"net/url"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/browserdrv"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
 )
 
 type crawlSpec struct {

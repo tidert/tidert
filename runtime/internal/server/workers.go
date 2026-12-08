@@ -17,16 +17,18 @@ import (
 	"time"
 	"unique"
 
-	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/llm/bifrost"
+	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
 
 	"net/http"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/ocr"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	fluxrtruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
@@ -35,8 +37,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
 )
 
 func (d *Daemon) startWorkers(ctx context.Context) {

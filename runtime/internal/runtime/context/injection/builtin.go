@@ -1,7 +1,7 @@
 package injection
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 func builtinToolSpecs() []llm.ToolSpec {

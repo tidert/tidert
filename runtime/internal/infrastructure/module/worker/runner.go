@@ -11,10 +11,10 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	workerfw "github.com/fluxrt/fluxrt/runtime/internal/worker"
+	workerfw "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

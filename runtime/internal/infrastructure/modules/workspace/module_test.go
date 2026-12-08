@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/gitrepo"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
 )
 
 func mj(v any) json.RawMessage {

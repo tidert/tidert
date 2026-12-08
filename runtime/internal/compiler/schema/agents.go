@@ -186,7 +186,7 @@ type Brain struct {
 	MaxTokens   *int           `yaml:"max_tokens,omitempty" json:"max_tokens,omitempty"`
 	TopP        *float64       `yaml:"top_p,omitempty" json:"top_p,omitempty"`
 	// Forwarded verbatim to the provider as an extra param (see
-	// internal/llm/bifrost/service.go) - no enum lock-in here because the
+	// internal/infrastructure/llm/bifrost/service.go) - no enum lock-in here because the
 	// accepted values are the provider's own ("minimal"/"low"/"medium"/"high"
 	// for OpenAI reasoning models; others vary) and change out from under us.
 	// A session's live reasoning picker overrides this at runtime; this is

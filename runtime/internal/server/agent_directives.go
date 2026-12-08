@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/identity"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"gorm.io/gorm"
 )
 

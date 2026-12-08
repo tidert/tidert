@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 )
 
 func cursorStore() indexer.Cursor {

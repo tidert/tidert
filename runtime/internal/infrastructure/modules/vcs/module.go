@@ -20,7 +20,7 @@ import (
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/gitrepo"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

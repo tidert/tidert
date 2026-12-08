@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 // A built-in ships with the daemon and is shared by every account: one

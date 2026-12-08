@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	csindex "github.com/fluxrt/fluxrt/runtime/internal/csearch/index"
-	csregexp "github.com/fluxrt/fluxrt/runtime/internal/csearch/regexp"
+	csindex "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/index"
+	csregexp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/regexp"
 )
 
 const (

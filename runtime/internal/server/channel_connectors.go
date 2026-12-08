@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )

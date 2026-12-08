@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"

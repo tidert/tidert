@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 )
 
 func TestRAG_WebIndex_E2E(t *testing.T) {

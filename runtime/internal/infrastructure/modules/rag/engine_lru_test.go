@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 )
 
 type closeBackend struct {

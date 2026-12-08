@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/gitrepo"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
 )
 
 func TestLiveGitHubPR(t *testing.T) {

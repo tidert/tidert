@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/llm"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
 )
 

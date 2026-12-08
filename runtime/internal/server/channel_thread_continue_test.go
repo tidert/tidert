@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestThreadOnAMemberMessage_KeepsItsSessionAndRepliesWhereItWasAsked(t *testing.T) {

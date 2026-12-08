@@ -16,7 +16,7 @@ import (
 	"golang.org/x/net/html/atom"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 )
 
 const (

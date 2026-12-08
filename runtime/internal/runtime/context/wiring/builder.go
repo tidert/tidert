@@ -10,7 +10,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"

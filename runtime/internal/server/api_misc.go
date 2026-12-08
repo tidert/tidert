@@ -15,8 +15,8 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )

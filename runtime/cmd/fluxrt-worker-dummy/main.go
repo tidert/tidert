@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 )
 
 func main() {

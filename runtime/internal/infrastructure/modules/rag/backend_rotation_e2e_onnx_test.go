@@ -12,8 +12,8 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 )
 
 func TestRAG_BackendRotation_E2E(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/browserdrv"
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 )
 
 // driver adapts the browser engine to the interface the shared orchestration

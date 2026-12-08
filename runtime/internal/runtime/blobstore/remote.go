@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/objstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 

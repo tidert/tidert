@@ -21,8 +21,8 @@ breaking what users rely on.
 |---|---|---|
 | Runtime core | HTTP API, sessions and their storage, authentication, running several instances | `runtime/` not listed below |
 | Agent engine | The agent loop, context building and compaction, tool calling, sub-agents | `runtime/internal/runtime/` (moving to `runtime/harness/`, issue #11) |
-| Models and gateway | Model providers, routing, quotas, usage and costs | `gateway/`, `runtime/internal/llm/` |
-| Tools and integrations | Modules, MCP, connectors, channels | `runtime/internal/modules/`, `runtime/internal/mcphub/`, `runtime/internal/server/channel_*`, `runtime/internal/server/whatsapp*`, `telegram*`, `meta*`, `voice*` |
+| Models and gateway | Model providers, routing, quotas, usage and costs | `gateway/`, `runtime/internal/infrastructure/llm/` |
+| Tools and integrations | Modules, MCP, connectors, channels | `runtime/internal/modules/`, `runtime/internal/infrastructure/mcphub/`, `runtime/internal/server/channel_*`, `runtime/internal/server/whatsapp*`, `telegram*`, `meta*`, `voice*` |
 | Interface | The gateway's dashboard | `dashboard/` |
 | CLI and SDK | The command-line client and the module SDK | `clients/`, `runtime/pkg/` |
 | Documentation | Guides, reference, tutorials | `docs-site/`, `*.md` at the root |

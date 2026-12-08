@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/dbaccess"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

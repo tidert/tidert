@@ -16,7 +16,7 @@ import (
 	// Same blank imports as cmd/fluxrtd: the fixtures must be judged by the
 	// catalog production actually builds, not by whatever manifests/ happens to
 	// contain. Keep in sync with cmd/fluxrtd/main.go.
-	_ "github.com/fluxrt/fluxrt/runtime/internal/connector"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"

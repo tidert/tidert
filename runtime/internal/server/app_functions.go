@@ -18,8 +18,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/functions"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/functions"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"

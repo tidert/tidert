@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"

@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/credentials"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	catalogmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
 )
 
 // listGatewayModels reads the models the gateway serves for the calling user

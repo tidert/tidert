@@ -15,7 +15,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/mcpservers"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )

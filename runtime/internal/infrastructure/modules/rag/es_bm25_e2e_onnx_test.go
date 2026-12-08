@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 )
 
 func TestRAG_ESBackend_NativeBM25_BoundedMemory(t *testing.T) {

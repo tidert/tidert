@@ -19,7 +19,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
 	// Same blank imports as cmd/fluxrtd (see compiler_fixtures_test.go):

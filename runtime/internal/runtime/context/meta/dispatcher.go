@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/llm/jsonrepair"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/jsonrepair"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"

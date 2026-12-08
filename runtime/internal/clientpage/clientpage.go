@@ -23,7 +23,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 	"github.com/fluxrt/fluxrt/runtime/internal/pending"
 )
 

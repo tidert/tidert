@@ -3,7 +3,7 @@ package web
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
 )
 
 // paginationHints spots the two things a crawler needs to keep going: a link to

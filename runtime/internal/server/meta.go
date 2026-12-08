@@ -15,8 +15,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 

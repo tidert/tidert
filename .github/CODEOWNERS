@@ -7,10 +7,10 @@
 # Areas.
 /runtime/                                       @fluxrt/runtime-core @armelCPU
 /runtime/internal/runtime/                      @fluxrt/agent-engine @armelCPU
-/runtime/internal/llm/                          @fluxrt/models-gateway
+/runtime/internal/infrastructure/llm/                          @fluxrt/models-gateway
 /gateway/                                       @fluxrt/models-gateway
 /runtime/internal/modules/                      @fluxrt/tools-integrations
-/runtime/internal/mcphub/                       @fluxrt/tools-integrations
+/runtime/internal/infrastructure/mcphub/                       @fluxrt/tools-integrations
 /runtime/internal/server/channel_*              @fluxrt/tools-integrations
 /runtime/internal/server/whatsapp*              @fluxrt/tools-integrations
 /runtime/internal/server/telegram*              @fluxrt/tools-integrations
@@ -28,7 +28,7 @@
 /runtime/internal/server/delegated_token*       @fluxrt/runtime-core @fluxrt/security
 /runtime/internal/server/gateway_tokens*        @fluxrt/runtime-core @fluxrt/security
 /runtime/internal/infrastructure/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
-/runtime/internal/cgjail/                       @fluxrt/security
+/runtime/internal/infrastructure/cgjail/                       @fluxrt/security
 /gateway/internal/auth/                         @fluxrt/models-gateway @fluxrt/security
 /SECURITY.md                                    @fluxrt/security
 

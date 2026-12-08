@@ -16,7 +16,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 )
 
 func newTestManagerCloud(t *testing.T) appmgr.Manager {

@@ -19,8 +19,9 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
@@ -29,7 +30,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
 )
 
 func liveProvider(t *testing.T) (provider, model, jwt, gatewayURL string) {

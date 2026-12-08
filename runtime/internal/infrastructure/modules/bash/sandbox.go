@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/cgjail"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/cgjail"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 

@@ -17,10 +17,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/kb"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

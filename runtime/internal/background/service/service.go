@@ -15,7 +15,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/background/runner"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 )
 
 type Inbound interface {

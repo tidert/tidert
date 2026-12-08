@@ -10,7 +10,7 @@ import (
 
 	htmltomd "github.com/JohannesKaufmann/html-to-markdown/v2"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/browserdrv"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
 )
 
 var hrefRe = regexp.MustCompile(`(?i)<a\b[^>]*\bhref\s*=\s*["']([^"'#]+)["']`)

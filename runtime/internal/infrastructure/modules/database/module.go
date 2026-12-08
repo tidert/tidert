@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/dbaccess"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

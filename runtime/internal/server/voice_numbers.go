@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func (d *Daemon) appPhoneNumbers(ctx context.Context, userID, appID string) []string {

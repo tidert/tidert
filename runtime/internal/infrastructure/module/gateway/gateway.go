@@ -11,8 +11,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 )
 
 const EnvGatewayAddr = "FLUXRT_SERVICE_GATEWAY_ADDR"

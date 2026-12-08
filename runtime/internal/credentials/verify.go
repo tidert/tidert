@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/dbaccess"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
 )
 
 const testTimeout = 10 * time.Second

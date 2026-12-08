@@ -18,7 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
 	"github.com/fluxrt/fluxrt/runtime/internal/server"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/connector"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
