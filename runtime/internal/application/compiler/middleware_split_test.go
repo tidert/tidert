@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
 )
 
 func TestMiddlewareNamesSplitCleanly(t *testing.T) {

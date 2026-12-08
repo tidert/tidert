@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/background/userauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
 )
 
 // Soft gateway JWT resolution for background wakes:

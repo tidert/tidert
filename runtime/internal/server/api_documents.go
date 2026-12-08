@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/docstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
 )
 
 func (d *Daemon) seedDocuments(ctx context.Context, appID, wd string) {

@@ -23,8 +23,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
 )
 
 // Sign-in of a project's end users (accounts of the apps built on FluxRT):

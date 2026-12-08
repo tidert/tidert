@@ -20,7 +20,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	coremw "github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
+	coremw "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"

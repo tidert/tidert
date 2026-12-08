@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	runtimecron "github.com/fluxrt/fluxrt/runtime/internal/background/adapter/cron"
+	runtimecron "github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
 	"github.com/robfig/cron/v3"
 )
 

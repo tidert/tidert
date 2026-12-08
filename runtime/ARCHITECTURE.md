@@ -72,9 +72,9 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
 | Workers | `internal/infrastructure/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
 | MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
-| Knowledge base, search | `internal/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
+| Knowledge base, search | `internal/application/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
 | Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
-| Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
+| Background jobs, channels | `internal/application/background`, `cmd/fluxrt-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs-site/` |

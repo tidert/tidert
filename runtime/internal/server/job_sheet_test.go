@@ -11,7 +11,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/identity"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 

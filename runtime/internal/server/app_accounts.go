@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
 )
 
 // endUserProfile: what an app's code may know of the person it runs for, when

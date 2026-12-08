@@ -9,9 +9,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
 )
 
 type agentList []string

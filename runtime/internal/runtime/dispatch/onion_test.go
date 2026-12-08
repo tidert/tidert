@@ -5,10 +5,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/toolmw"
 )
 
 type fakeSource struct{ p dispatch.ToolPipeline }

@@ -10,7 +10,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"

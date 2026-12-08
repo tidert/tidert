@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"

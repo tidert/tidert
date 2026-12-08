@@ -12,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/service"
 )
 
 var perUserConnectionAdapters = map[string]bool{

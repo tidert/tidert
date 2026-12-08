@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/apihttp"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 

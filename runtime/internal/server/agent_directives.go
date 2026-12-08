@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/identity"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"gorm.io/gorm"
 )

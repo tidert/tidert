@@ -6,18 +6,18 @@ import (
 	"strings"
 	"time"
 
-	cron "github.com/fluxrt/fluxrt/runtime/internal/background/adapter/cron"
+	cron "github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
 
 	"gopkg.in/yaml.v3"
 
+	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/parse"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/suggest"
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/background/channels"
-	coremiddleware "github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
+	coremiddleware "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 )
 

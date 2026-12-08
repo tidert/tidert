@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/core/eventbus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/core/eventbus"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 

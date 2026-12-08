@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/background/channels"
+	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
 	"gopkg.in/yaml.v3"
 )
 

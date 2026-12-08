@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	decidesvc "github.com/fluxrt/fluxrt/runtime/internal/decide"
+	decidesvc "github.com/fluxrt/fluxrt/runtime/internal/application/decide"
 )
 
 func TestEvaluate_AFailureNeverBreaksTheAgentsTurn(t *testing.T) {
