@@ -21,12 +21,42 @@ make run
 
 [runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) maps the code and the path of a message. Issues labelled `good first issue` are scoped for a first contribution.
 
-## Branch & PR workflow
+## Before you start
 
-1. Fork the repo and create a branch from `main`.
-2. Make focused, atomic commits.
-3. Open a pull request against `main` with a clear description of what and why.
-4. One approval required to merge.
+For anything beyond a small fix, open an issue first and wait for it to be labelled `triage/accepted`: it saves you
+work on a change that would not be merged. Changes to a public API, a configuration setting, a database table or how
+data is stored need an RFC ([GOVERNANCE.md](GOVERNANCE.md#how-decisions-are-made)).
+
+## Pull requests
+
+1. Fork the repository and branch from `main`.
+2. Keep a pull request to one change. A large change lands as several pull requests, each with green CI.
+3. Title it as a [Conventional Commit](https://www.conventionalcommits.org/): `type(scope): what changes`, for example
+   `fix(runtime): compaction is never stuck at cut 0`. Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`,
+   `build`, `ci`, `chore`, `revert`. Scopes: `runtime`, `engine`, `gateway`, `dashboard`, `cli`, `docs`, `release`,
+   `deps`. A breaking change adds `!` after the scope and explains the migration in the body. Pull requests are
+   squash-merged, so the title becomes the commit on `main` and the line in the changelog.
+4. A behaviour change comes with a test that fails without it.
+5. The reviewers of each area the change touches are requested automatically ([.github/CODEOWNERS](.github/CODEOWNERS)).
+   A pull request is merged once an approver of every area has approved it and CI is green.
+
+## Triage
+
+Every issue carries one `triage/` label and one `kind/` label; pull requests get their `area/` labels automatically.
+
+| Label | Meaning |
+|---|---|
+| `triage/needs-triage` | New, not looked at yet |
+| `triage/accepted` | Confirmed and wanted: ready for a pull request |
+| `triage/needs-info` | Waiting for the reporter; closed after 30 days without an answer |
+| `triage/declined` | Will not be done; the reason is in the issue |
+| `kind/bug`, `kind/feature`, `kind/docs`, `kind/cleanup` | What it is |
+| `area/runtime`, `area/gateway`, `area/dashboard`, `area/cli`, `area/docs`, `area/release` | Where it is |
+| `priority/critical`, `priority/high`, `priority/low` | How urgent, set by a maintainer |
+| `good first issue` | Small and well described: a good start |
+| `help wanted` | Accepted, and no maintainer plans to do it soon |
+
+The maintainer on triage duty gives every new issue and pull request a first answer within three working days.
 
 ## Code style
 

@@ -1,0 +1,38 @@
+name: Bug
+description: Something does not work as documented.
+labels: ["kind/bug", "triage/needs-triage"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps, config and app.yaml that shows it. Remove secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant lines of the daemon's log, with secrets removed.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `fluxrtd version`, or the commit.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Runtime, Gateway, Dashboard, CLI, Documentation, Not sure]
+    validations:
+      required: true
