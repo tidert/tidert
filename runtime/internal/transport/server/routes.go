@@ -132,9 +132,7 @@ func (d *Daemon) MountAPI() {
 	r.Group(func(r chi.Router) {
 		r.Use(d.panicRecoverer)
 		r.Use(apiNoStore)
-		if d.jwtVerifier != nil {
-			r.Use(jwtAuthMiddleware(d.jwtVerifier, d.cfg.Auth.DevMode, d.exchangeCredential))
-		}
+		r.Use(jwtAuthMiddleware(d.jwtVerifier, d.cfg.Auth.DevMode, d.exchangeCredential))
 		r.Use(authMiddleware)
 		r.Use(embedUserGuard)
 		r.Use(d.hostUserGuard)

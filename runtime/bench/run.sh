@@ -105,7 +105,7 @@ EOF
   H=(-H "Content-Type: application/json" -H "X-User-ID: bench")
   curl -fsS "${H[@]}" -X POST "$DG/api/apps/install" -d "{\"source\":\"$WORK/dg/app/bench-agent\"}" >/dev/null
   PROJECT=$(curl -fsS "${H[@]}" -X POST "$DG/api/published-projects" -d '{"name":"bench"}' | jq -r .id)
-  curl -fsS "${H[@]}" -X PATCH "$DG/api/published-projects/$PROJECT" -d '{"agents":["bench-agent"]}' >/dev/null
+  curl -fsS "${H[@]}" -X PATCH "$DG/api/published-projects/$PROJECT" -d '{"enabled":true,"agents":["bench-agent"]}' >/dev/null
   KEY=$(curl -fsS "${H[@]}" -X POST "$DG/api/published-projects/$PROJECT/keys" -d '{"kind":"sk"}' | jq -r '.key // empty')
   [ -n "$KEY" ] || { echo "could not create a project key" >&2; exit 1; }
 
