@@ -1,0 +1,2 @@
+# Built binaries (go build -o bin/fluxrt ./cmd/fluxrt)
+/bin/
