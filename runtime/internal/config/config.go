@@ -18,37 +18,29 @@ import (
 )
 
 type Config struct {
-	Server        Server        `koanf:"server"`
-	SocketIO      SocketIO      `koanf:"socketio"`
-	Database      Database      `koanf:"database"`
-	Sessions      Sessions      `koanf:"sessions"`
-	Apps          Apps          `koanf:"apps"`
-	Auth          Auth          `koanf:"auth"`
-	Quotas        Quotas        `koanf:"quotas"`
-	Modules       Modules       `koanf:"modules"`
-	Runtime       Runtime       `koanf:"runtime"`
-	Workers       Workers       `koanf:"workers"`
-	Logging       Logging       `koanf:"logging"`
-	LLM           LLM           `koanf:"llm"`
-	Observability Observability `koanf:"observability"`
-	Background    Background    `koanf:"background"`
-	Voice         Voice         `koanf:"voice"`
-	OAuth         OAuth         `koanf:"oauth"`
-	Limits        Limits        `koanf:"limits"`
-	Notifications Notifications `koanf:"notifications"`
-	PublicAPI     PublicAPI     `koanf:"public_api"`
+	Server     Server     `koanf:"server"`
+	SocketIO   SocketIO   `koanf:"socketio"`
+	Database   Database   `koanf:"database"`
+	Sessions   Sessions   `koanf:"sessions"`
+	Apps       Apps       `koanf:"apps"`
+	Auth       Auth       `koanf:"auth"`
+	Quotas     Quotas     `koanf:"quotas"`
+	Modules    Modules    `koanf:"modules"`
+	Runtime    Runtime    `koanf:"runtime"`
+	Workers    Workers    `koanf:"workers"`
+	Logging    Logging    `koanf:"logging"`
+	LLM        LLM        `koanf:"llm"`
+	Background Background `koanf:"background"`
+	Voice      Voice      `koanf:"voice"`
+	OAuth      OAuth      `koanf:"oauth"`
+	Limits     Limits     `koanf:"limits"`
+	PublicAPI  PublicAPI  `koanf:"public_api"`
 }
 
 // PublicAPI gates FluxRT-as-a-backend (published projects, end users, pk_/sk_
 // keys). Off by default: with it off, none of its routes or auth paths exist.
 type PublicAPI struct {
 	Enabled bool `koanf:"enabled"`
-}
-
-type Notifications struct {
-	EmailDelay   time.Duration `koanf:"email_delay"`
-	OfflineGrace time.Duration `koanf:"offline_grace"`
-	MaxAge       time.Duration `koanf:"max_age"`
 }
 
 // Limits are the daemon-wide saturation guards. Every value is 0 = DISABLED by
@@ -502,7 +494,6 @@ type Server struct {
 	ShutdownTimeout    time.Duration `koanf:"shutdown_timeout"`
 	TurnDrainTimeout   time.Duration `koanf:"turn_drain_timeout"`
 	CORSOrigins        []string      `koanf:"cors_origins"`
-	AuthEnabled        bool          `koanf:"auth_enabled"`
 }
 
 type SocketIO struct {
@@ -523,7 +514,6 @@ type Database struct {
 }
 
 type Modules struct {
-	Paths    []string `koanf:"paths"`
 	Enabled  []string `koanf:"enabled"`
 	Disabled []string `koanf:"disabled"`
 }
@@ -532,7 +522,6 @@ type Runtime struct {
 	MaxTurns                  int           `koanf:"max_turns"`
 	MaxConsecutiveFailures    int           `koanf:"max_consecutive_failures"`
 	ToolTimeout               time.Duration `koanf:"tool_timeout"`
-	ContextPressureThreshold  float64       `koanf:"context_pressure_threshold"`
 	TurnIdleTimeout           time.Duration `koanf:"turn_idle_timeout"`
 	MaxConcurrentTurnsGlobal  int           `koanf:"max_concurrent_turns_global"`
 	MaxConcurrentTurnsPerApp  int           `koanf:"max_concurrent_turns_per_app"`
@@ -553,13 +542,6 @@ type Logging struct {
 
 type LLM struct {
 	Providers map[string]map[string]any `koanf:"providers"`
-}
-
-type Observability struct {
-	MetricsEnabled bool   `koanf:"metrics_enabled"`
-	MetricsPath    string `koanf:"metrics_path"`
-	TracingEnabled bool   `koanf:"tracing_enabled"`
-	OTLPEndpoint   string `koanf:"otlp_endpoint"`
 }
 
 // DataDirEnv names the data directory explicitly, for the one case where the
@@ -599,7 +581,6 @@ func Defaults() Config {
 				"http://localhost:5173", "http://127.0.0.1:5173",
 				"http://localhost:5174", "http://127.0.0.1:5174",
 			},
-			AuthEnabled: true,
 		},
 		SocketIO: SocketIO{
 			PingInterval:      25 * time.Second,
@@ -635,11 +616,6 @@ func Defaults() Config {
 				TokenTTL: 10 * time.Minute,
 				KeyFile:  filepath.Join(defaultDataDir(), "auth", "exchange-signing-key.pem"),
 			},
-		},
-		Notifications: Notifications{
-			EmailDelay:   3 * time.Minute,
-			OfflineGrace: time.Minute,
-			MaxAge:       24 * time.Hour,
 		},
 		Apps: Apps{
 			Root: defaultAppsRoot(),
@@ -697,15 +673,11 @@ func Defaults() Config {
 				ClientTimeout: 60 * time.Second,
 			},
 		},
-		Modules: Modules{
-			Paths: []string{"internal/modules"},
-		},
 		Runtime: Runtime{
 			MaxTurns:                  200,
 			MaxConsecutiveFailures:    8,
 			ToolTimeout:               60 * time.Minute,
 			TurnIdleTimeout:           75 * time.Minute,
-			ContextPressureThreshold:  0.75,
 			MaxConcurrentTurnsGlobal:  4096,
 			MaxConcurrentTurnsPerApp:  256,
 			MaxConcurrentTurnsPerUser: 32,
@@ -717,10 +689,6 @@ func Defaults() Config {
 		Logging: Logging{
 			Level:  "info",
 			Format: "tint",
-		},
-		Observability: Observability{
-			MetricsEnabled: true,
-			MetricsPath:    "/metrics",
 		},
 	}
 }

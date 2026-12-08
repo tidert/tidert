@@ -1,159 +1,31 @@
-# If you prefer the allow list template instead of the deny list, see community template:
-# https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
-#
-# Binaries for programs and plugins
+# What building and running the runtime leaves in runtime/. The root .gitignore covers the rest (.env, node_modules, …).
+
+# Build output: make build, make dist, goreleaser
+/bin/
+/dist/
+
+# Windows binaries, except busybox: it is embedded in the Windows daemon (go:embed) and must be present at build time
 *.exe
-# Exception: the busybox-w32 binary is //go:embed'd into the Windows daemon
-# build (GNU coreutils for the Windows bash backend) and MUST be present at
-# build time, incl. in CI. GPLv2 — see the sibling NOTICE.
 !internal/modules/bash/goshell/busybox.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.log
-# Test binary, built with `go test -c`
+
+# Test and profiling output
 *.test
-
-# Code coverage profiles and other test artifacts
 *.out
-coverage.*
 *.coverprofile
+coverage.*
 profile.cov
+internal/compiler/zz_scratch*_test.go
 
-# Dependency directories (remove the comment below to include it)
-# vendor/
-
-# Go workspace file
-go.work
-go.work.sum
-
-# env file
-.env
-
-# Google OAuth client secrets — never commit
-client_secret_*.json
-*.apps.googleusercontent.com.json
-
-# SQLite databases (daemon state lives in ~/.fluxrt, never the repo — but a
-# stray relative-path db must never be committed).
+# Local state of a daemon run from this folder (sessions, databases, its git store): it lives in ~/.fluxrt
+.fluxrt/
 *.db
 *.db-shm
 *.db-wal
 *.sqlite
 *.sqlite3
+*.log
 
-# --- bin/ scratch ---------------------------------------------------------
-bin/*.bak*
-bin/config.hubprod.yaml
-bin/*.old*
-bin/*.preVoiceB
-bin/.vite/
-bin/_deleted-configs-bak/
-bin/fluxrt
-bin/fluxrt-ap-bridge
-bin/fluxrt-worker
-bin/fluxrt-worker-embeddings
-bin/fluxrt-worker-llm
-bin/fluxrt-worker-tokenizer
-bin/fluxrtd
-bin/fluxrtd.*
-bin/*.aout*
-# Any stray install / tool cache, wherever it lands.
-node_modules/
-bin/pieces-bridge/node_modules/
-bin/pieces-bridge/dist/
-bin/voice_reply.wav
-
-# Editor/IDE
-# .idea/
-# .vscode/
-
-# --- vendored sub-projects (excluded from code index / repomap) -----------
-vendor-references/
-.fluxrt/
-
-# GoReleaser build artifacts (TUI cross-compiled binaries)
-.goreleaser-tui/
-
-# Large binaries (exceeds GitHub 100 MB limit)
-clients/cli/opencode
-clients/cli/fluxrt
-
-# Linux cross-compiled binaries
-bin-linux/
-
-# Build output
-dist/
-# Craft template previews must ship in fluxrtd via go:embed
-!internal/appmgr/builtins/fluxrt-craft/templates/*/dist/
-!internal/appmgr/builtins/fluxrt-craft/templates/*/dist/**
-!internal/appmgr/builtins/latex/web/dist/
-!internal/appmgr/builtins/latex/web/dist/**
-!internal/appmgr/builtins/fluxrt-sheets/web/dist/
-!internal/appmgr/builtins/fluxrt-sheets/web/dist/**
-!internal/appmgr/builtins/fluxrt-slides/templates/*/dist/
-!internal/appmgr/builtins/fluxrt-slides/templates/*/dist/**
-
-# Misc heavy files
-METADISPATCHER_COMPLETE_REFERENCE.md
-/fluxrt
-/fluxrtd
-/fluxrt-background
-fluxrt-chat.sh
-
-# FluxRT internal bare-repo (git objects/index/refs — never in source control)
-.fluxrt/git/objects/
-.fluxrt/git/refs/
-.fluxrt/git/info/
-.fluxrt/git/HEAD
-.fluxrt/git/index
-.fluxrt/git/packed-refs
-.fluxrt/git/logs/
-.fluxrt/git/config
-.fluxrt/git/description
-
-# All compiled binaries
-bin/fluxrt-background
-bin/fluxrt-voice
-bin/fluxrt-worker-*
-bin/fluxrtd-*
-bin/fluxrt-ap-bridge
-bin/*.cache.*
-bin/*.fix.*
-bin/*.prev.*
-fluxrt-worker-llm.exe
-fluxrt-worker-tokenizer.exe
-fluxrt-background.exe
-fluxrt-voice.exe
-bin/fluxrt-bifrost-smoke
-
-# Compiled artifacts (never source)
-/fluxrt-voice
-*.dgc
-activepieces-main
-
-# Bake-off examples pull their own deps; only the sources belong in git.
-
-# wrangler build cache
-.wrangler/
-internal/appmgr/builtins/*/web/node_modules/
-
-# Sheet-templates working area + scratch tests (not source)
-/sheet-templates-staging/
-internal/compiler/zz_scratch*_test.go
-
-# Python bytecode caches (created when running skill scripts)
-__pycache__/
-*.pyc
-
-# Build leftovers that must never be committed
-*.bak
-.claude/
-.cursor/
-
-# Build output
-/bin/
-
-# Internal product documents, never published
-/design */
+# Secrets a local run may drop here
+.env
+client_secret_*.json
+*.apps.googleusercontent.com.json

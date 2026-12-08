@@ -129,7 +129,7 @@ sessions:
 func TestConfig_EnvVarFormat(t *testing.T) {
 	clearFluxRTEnv(t)
 	t.Setenv("FLUXRT_DATABASE__DSN", "postgres://prod-db:5432/fluxrt")
-	t.Setenv("FLUXRT_OBSERVABILITY__METRICS_PATH", "/_/metrics")
+	t.Setenv("FLUXRT_LOGGING__LEVEL", "debug")
 	t.Setenv("FLUXRT_WORKERS__LLM__COUNT", "8")
 
 	cfg, err := config.Load("")
@@ -139,8 +139,8 @@ func TestConfig_EnvVarFormat(t *testing.T) {
 	if cfg.Database.DSN != "postgres://prod-db:5432/fluxrt" {
 		t.Errorf("DSN = %q", cfg.Database.DSN)
 	}
-	if cfg.Observability.MetricsPath != "/_/metrics" {
-		t.Errorf("MetricsPath = %q", cfg.Observability.MetricsPath)
+	if cfg.Logging.Level != "debug" {
+		t.Errorf("Logging.Level = %q", cfg.Logging.Level)
 	}
 	if cfg.Workers.LLM.Count != 8 {
 		t.Errorf("Workers.LLM.Count = %d, want 8", cfg.Workers.LLM.Count)
@@ -223,9 +223,6 @@ server:
     - https://app.fluxrt.dev
     - https://staging.example.com
 modules:
-  paths:
-    - /opt/fluxrt/modules
-    - /usr/local/share/fluxrt/modules
   enabled:
     - llm_provider
     - filesystem
@@ -241,8 +238,8 @@ modules:
 	if cfg.Server.CORSOrigins[0] != "https://app.fluxrt.dev" {
 		t.Errorf("CORSOrigins[0] = %q", cfg.Server.CORSOrigins[0])
 	}
-	if len(cfg.Modules.Paths) != 2 || len(cfg.Modules.Enabled) != 3 {
-		t.Errorf("Modules slices : paths=%d enabled=%d", len(cfg.Modules.Paths), len(cfg.Modules.Enabled))
+	if len(cfg.Modules.Enabled) != 3 {
+		t.Errorf("Modules.Enabled len = %d", len(cfg.Modules.Enabled))
 	}
 }
 
@@ -285,9 +282,6 @@ auth:
   enabled: true
   dev_mode: false
   jwks_url: https://auth.example.test/.well-known/jwks.json
-observability:
-  metrics_enabled: false
-  tracing_enabled: true
 `)
 		cfg, err := config.Load(path)
 		if err != nil {
@@ -301,12 +295,6 @@ observability:
 		}
 		if cfg.Auth.DevMode {
 			t.Error("Auth.DevMode")
-		}
-		if cfg.Observability.MetricsEnabled {
-			t.Error("MetricsEnabled")
-		}
-		if !cfg.Observability.TracingEnabled {
-			t.Error("TracingEnabled")
 		}
 	})
 
@@ -335,7 +323,6 @@ sessions:
   max_states_in_memory: 1000000
   subscriber_max_slow_drops: 18446744073709551614
 runtime:
-  context_pressure_threshold: 0.95
 `)
 	cfg, err := config.Load(path)
 	if err != nil {
@@ -349,9 +336,6 @@ runtime:
 	}
 	if cfg.Sessions.SubscriberMaxSlowDrops != 18_446_744_073_709_551_614 {
 		t.Errorf("SubscriberMaxSlowDrops = %d", cfg.Sessions.SubscriberMaxSlowDrops)
-	}
-	if cfg.Runtime.ContextPressureThreshold != 0.95 {
-		t.Errorf("ContextPressureThreshold = %v", cfg.Runtime.ContextPressureThreshold)
 	}
 }
 
