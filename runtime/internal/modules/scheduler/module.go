@@ -15,7 +15,7 @@ import (
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/flexjson"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

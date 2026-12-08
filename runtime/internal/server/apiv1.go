@@ -24,8 +24,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
 	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
 )
 

@@ -12,7 +12,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 )
 
 type fakeAppMgrWithAttachmentUploads struct {

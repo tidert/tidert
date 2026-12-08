@@ -75,7 +75,7 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | Knowledge base, search | `internal/kb`, `internal/indexer`, `internal/embeddings`, `internal/csearch` |
 | Sandbox | `internal/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
 | Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
-| Config | `internal/config`, `config.example.yaml` |
+| Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs-site/` |
 

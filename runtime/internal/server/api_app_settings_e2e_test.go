@@ -17,11 +17,11 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

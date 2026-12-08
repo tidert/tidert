@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 )
 
 func hostDaemon() *Daemon {

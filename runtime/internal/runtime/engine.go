@@ -23,6 +23,7 @@ import (
 	coremw "github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/adapter"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/behavior"
@@ -41,7 +42,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

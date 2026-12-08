@@ -5,8 +5,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 )
 
 const discoveryCallbackPath = "/api/oauth/mcp/callback"

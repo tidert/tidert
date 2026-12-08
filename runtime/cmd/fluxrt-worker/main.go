@@ -7,7 +7,7 @@ import (
 	_ "go.uber.org/automaxprocs"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/module/worker"
-	"github.com/fluxrt/fluxrt/runtime/internal/pathutil"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/pathutil"
 
 	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/appdb"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/bash"

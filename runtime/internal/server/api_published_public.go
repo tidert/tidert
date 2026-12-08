@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 
 	"github.com/go-chi/chi/v5"
 

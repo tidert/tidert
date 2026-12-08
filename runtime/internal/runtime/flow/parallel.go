@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const defaultJoinTimeout = 60 * time.Second

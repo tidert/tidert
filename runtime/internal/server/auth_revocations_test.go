@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 	"github.com/golang-jwt/jwt/v5"
 )
 

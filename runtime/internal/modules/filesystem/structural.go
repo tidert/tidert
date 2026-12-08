@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/codeast"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
 )
 
 func (m *Module) astSearch(ctx context.Context, root, pattern string, maxResults int) []astHit {

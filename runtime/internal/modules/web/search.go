@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/flexjson"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
 )
 
 const (

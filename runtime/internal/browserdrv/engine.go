@@ -28,12 +28,13 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/modules/eventemitter"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/safehttp"
 
 	"errors"
-	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
 	"net/url"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
 )
 
 type Engine struct {

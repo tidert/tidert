@@ -19,7 +19,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/background/daemonclient"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/runner"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type TriggerSpec struct {

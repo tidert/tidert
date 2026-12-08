@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 )
 
 // RunGit runs the real git CLI against workdir/.git ONLY, with the workdir as

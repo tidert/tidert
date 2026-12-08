@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"runtime/debug"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/errsink"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/errsink"
 )
 
 func (d *Daemon) panicRecoverer(next http.Handler) http.Handler {

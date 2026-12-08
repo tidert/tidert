@@ -28,7 +28,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/background/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/store"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/userauth"
-	"github.com/fluxrt/fluxrt/runtime/internal/singleton"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
 )
 
 type inbound struct{ mgr *processor.Manager }

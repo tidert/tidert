@@ -1,6 +1,6 @@
 package server
 
-import "github.com/fluxrt/fluxrt/runtime/internal/config"
+import "github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 
 // isolatesAgents says whether agent commands must run in the sandbox and stay
 // off internal addresses. Any server where users sign in is shared, so it is

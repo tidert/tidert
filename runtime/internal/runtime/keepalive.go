@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
 )
 
 var keepaliveTickInterval = 30 * time.Second

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/hostenv"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 )
 
 func compilePrompt(t *testing.T, prompt string) string {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/hostenv"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 )
 
 func TestStrictMode_CatchesMissingEnvVar(t *testing.T) {
