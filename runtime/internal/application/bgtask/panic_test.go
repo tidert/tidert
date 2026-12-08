@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 )
 
 type panicDispatcher struct{}
@@ -17,7 +17,7 @@ func (panicDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocation) ag
 }
 
 func TestManager_DispatcherPanic_NoCrash(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(panicDispatcher{})
 
 	id, err := launch(m, "s", "x.y", nil)

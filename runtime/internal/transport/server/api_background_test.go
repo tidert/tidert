@@ -8,13 +8,13 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	h := newAPIHarness(t)
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bgInstantDispatcher{})
 	mgr.AttachSink(h.bus)
 	h.daemon.background = mgr
@@ -42,7 +42,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	defer cancel()
 	h.flusher.Flush(ctx)
 	h.bus.Drop(sid)
-	freshMgr := background.New()
+	freshMgr := bgtask.New()
 	freshMgr.AttachDispatcher(bgInstantDispatcher{})
 	h.daemon.background = freshMgr
 
@@ -80,7 +80,7 @@ func (d *bgBlockingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvo
 func TestAPI_BackgroundTasks_ListAndCancel(t *testing.T) {
 	h := newAPIHarness(t)
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	release := make(chan struct{})
 	defer close(release)
 	mgr.AttachDispatcher(&bgBlockingDispatcher{release: release})

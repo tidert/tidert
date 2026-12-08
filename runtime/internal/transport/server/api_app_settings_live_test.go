@@ -15,10 +15,10 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
 

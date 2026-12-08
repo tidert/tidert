@@ -1,4 +1,4 @@
-package agent_test
+package subagent_test
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 )
 
 type fakeRunner struct {
@@ -20,8 +20,8 @@ func (f fakeRunner) RunSubAgent(ctx context.Context, spec agentrun.SubAgentSpec)
 	return f.fn(ctx, spec)
 }
 
-func newMgr(fn func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error)) *agent.Manager {
-	m := agent.New(nil)
+func newMgr(fn func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error)) *subagent.Manager {
+	m := subagent.New(nil)
 	m.AttachRunner(fakeRunner{fn: fn})
 	return m
 }
@@ -36,7 +36,7 @@ func TestSpawnWaitAndTelemetry(t *testing.T) {
 		return agentrun.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Content: "answer:" + spec.Task, Status: "completed"}, nil
 	})
 
-	id, err := m.Spawn(context.Background(), agent.SpawnRequest{AppID: "a", RootSession: "root", AgentID: "coding", Task: "build it"})
+	id, err := m.Spawn(context.Background(), subagent.SpawnRequest{AppID: "a", RootSession: "root", AgentID: "coding", Task: "build it"})
 	if err != nil {
 		t.Fatalf("Spawn: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestSpawnThreadsInheritContext(t *testing.T) {
 				close(done)
 				return agentrun.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Status: "completed"}, nil
 			})
-			if _, err := m.Spawn(context.Background(), agent.SpawnRequest{
+			if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{
 				AppID: "a", RootSession: "root", AgentID: "coding", Task: "t", InheritContext: tc.inherit,
 			}); err != nil {
 				t.Fatalf("Spawn: %v", err)
@@ -96,7 +96,7 @@ func TestSpawnIsNonBlocking(t *testing.T) {
 		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	start := time.Now()
-	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "x"}); err != nil {
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if d := time.Since(start); d > 100*time.Millisecond {
@@ -112,8 +112,8 @@ func TestPanicIsIsolated(t *testing.T) {
 		}
 		return agentrun.AgentResult{Content: "fine", Status: "completed"}, nil
 	})
-	bad, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "boom"})
-	good, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "ok"})
+	bad, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "boom"})
+	good, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "ok"})
 
 	bs, _ := m.Wait(context.Background(), "r", bad, time.Second)
 	if bs.Status != "errored" || !strings.Contains(bs.Error, "panic") {
@@ -129,11 +129,11 @@ func TestNestedSpawnIsRefused(t *testing.T) {
 	m := newMgr(func(_ context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		return agentrun.AgentResult{Status: "completed"}, nil
 	})
-	a, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"})
+	a, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "b", ParentRunID: a}); !errors.Is(err, agent.ErrNoNestedSpawn) {
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "b", ParentRunID: a}); !errors.Is(err, subagent.ErrNoNestedSpawn) {
 		t.Errorf("a sub-agent spawning another must be refused with ErrNoNestedSpawn, got %v", err)
 	}
 }
@@ -143,13 +143,13 @@ func TestBudgetGuard(t *testing.T) {
 		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	m.MaxAgentsPerRoot = 2
-	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"}); err != nil {
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "b"}); err != nil {
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "b"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "c"}); !errors.Is(err, agent.ErrBudget) {
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "c"}); !errors.Is(err, subagent.ErrBudget) {
 		t.Errorf("spawn beyond budget must fail with ErrBudget, got %v", err)
 	}
 }
@@ -159,8 +159,8 @@ func TestCancelStopsOnlyThatAgent(t *testing.T) {
 		<-ctx.Done()
 		return agentrun.AgentResult{Status: "cancelled"}, ctx.Err()
 	})
-	target, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "target"})
-	sibling, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "sibling"})
+	target, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "target"})
+	sibling, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "sibling"})
 
 	if err := m.Cancel("r", target); err != nil {
 		t.Fatalf("Cancel: %v", err)
@@ -180,9 +180,9 @@ func TestCancelAll(t *testing.T) {
 		<-ctx.Done()
 		return agentrun.AgentResult{Status: "cancelled"}, ctx.Err()
 	})
-	a, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"})
-	b, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "b"})
-	keep, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "other", AgentID: "keep"})
+	a, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "a"})
+	b, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "b"})
+	keep, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "other", AgentID: "keep"})
 
 	if n := m.CancelAll("r"); n != 2 {
 		t.Fatalf("CancelAll signalled %d agents, want 2", n)
@@ -211,8 +211,8 @@ func TestNoAgentBlocksAnother(t *testing.T) {
 		}
 		return agentrun.AgentResult{Content: spec.AgentID, Status: "completed"}, nil
 	})
-	_, _ = m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "slow"})
-	fast, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "fast"})
+	_, _ = m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "slow"})
+	fast, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "r", AgentID: "fast"})
 
 	start := time.Now()
 	fs, err := m.Wait(context.Background(), "r", fast, time.Second)
@@ -225,15 +225,15 @@ func TestNoAgentBlocksAnother(t *testing.T) {
 }
 
 func TestNestedSpawnAttemptNeverDeadlocks(t *testing.T) {
-	m := agent.New(nil)
+	m := subagent.New(nil)
 	m.AttachRunner(fakeRunner{fn: func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
-		if _, err := m.Spawn(ctx, agent.SpawnRequest{RootSession: "root", AgentID: "c", ParentRunID: spec.RunID}); !errors.Is(err, agent.ErrNoNestedSpawn) {
+		if _, err := m.Spawn(ctx, subagent.SpawnRequest{RootSession: "root", AgentID: "c", ParentRunID: spec.RunID}); !errors.Is(err, subagent.ErrNoNestedSpawn) {
 			return agentrun.AgentResult{}, err
 		}
 		return agentrun.AgentResult{Content: "done alone", Status: "completed"}, nil
 	}})
 
-	id, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "root", AgentID: "root"})
+	id, _ := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "root", AgentID: "root"})
 	s, err := m.Wait(context.Background(), "root", id, 5*time.Second)
 	if err != nil || s.Status != "completed" || s.Content != "done alone" {
 		t.Fatalf("a refused nested spawn returns to the agent, which finishes on its own: %+v %v", s, err)
@@ -250,7 +250,7 @@ func TestStress_ThousandsOfConcurrentAgents(t *testing.T) {
 	const n = 3000
 	ids := make([]string, n)
 	for i := 0; i < n; i++ {
-		id, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "root", AgentID: "w"})
+		id, err := m.Spawn(context.Background(), subagent.SpawnRequest{RootSession: "root", AgentID: "w"})
 		if err != nil {
 			t.Fatalf("spawn %d: %v", i, err)
 		}

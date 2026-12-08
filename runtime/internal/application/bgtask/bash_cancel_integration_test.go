@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -9,10 +9,10 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 type bashDispatcher struct{ m *bash.Module }
@@ -45,7 +45,7 @@ func TestBashBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
 	}
 	defer m.Stop(context.Background())
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 	w := &recordingWaker{}
 	mgr.AttachWaker(w)

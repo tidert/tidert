@@ -18,18 +18,18 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 )
 
 func liveProvider(t *testing.T) (provider, model, jwt, gatewayURL string) {
@@ -263,7 +263,7 @@ type liveEngineFixture struct {
 	caps       *schema.CapabilitiesConfig
 	userJWT    string
 	busAdapter *dispatch.BusAdapter
-	agents     *agent.Manager
+	agents     *subagent.Manager
 }
 
 func liveSetup(t *testing.T) *liveEngineFixture {
@@ -385,7 +385,7 @@ func liveSetup(t *testing.T) *liveEngineFixture {
 	disp.Gate = e
 	disp.Memory = e
 
-	am := agent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	am := subagent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	am.AttachRunner(e)
 	am.AttachSink(sess)
 	disp.Agents = liveAgentAdapter{m: am}

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 )
 
 func TestAgentLifecycle_ReachesParentStream(t *testing.T) {
@@ -18,11 +18,11 @@ func TestAgentLifecycle_ReachesParentStream(t *testing.T) {
 	const root = "sess-root-diag"
 	wantRoom := "session:" + root
 
-	am := agent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	am := subagent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	am.AttachSink(bus)
 	am.AttachRunner(resyncStubRunner{toolCalls: 2, tokensIn: 40, tokensOut: 9})
 
-	runID, err := am.Spawn(context.Background(), agent.SpawnRequest{
+	runID, err := am.Spawn(context.Background(), subagent.SpawnRequest{
 		AppID: "app-1", RootSession: root, UserID: "user-A", AgentID: "researcher", Task: "dig",
 	})
 	if err != nil {

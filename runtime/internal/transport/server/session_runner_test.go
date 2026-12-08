@@ -11,8 +11,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 type bgInstantDispatcher struct{}
@@ -292,7 +292,7 @@ func TestSessionRunner_ProactiveWakeFromBackground(t *testing.T) {
 		return nil
 	}, time.Minute, testLogger())
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bgInstantDispatcher{})
 	mgr.AttachWaker(r)
 

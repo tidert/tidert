@@ -8,24 +8,24 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
-type liveAgentAdapter struct{ m *agent.Manager }
+type liveAgentAdapter struct{ m *subagent.Manager }
 
 func (a liveAgentAdapter) Spawn(ctx context.Context, req meta.AgentSpawnRequest) (string, error) {
 	return a.m.Spawn(ctx, liveSpawnReq(req))
 }
 func (a liveAgentAdapter) SpawnBatch(ctx context.Context, reqs []meta.AgentSpawnRequest) ([]string, error) {
-	out := make([]agent.SpawnRequest, len(reqs))
+	out := make([]subagent.SpawnRequest, len(reqs))
 	for i, r := range reqs {
 		out[i] = liveSpawnReq(r)
 	}
 	return a.m.SpawnBatch(ctx, out)
 }
-func liveSpawnReq(req meta.AgentSpawnRequest) agent.SpawnRequest {
-	return agent.SpawnRequest{
+func liveSpawnReq(req meta.AgentSpawnRequest) subagent.SpawnRequest {
+	return subagent.SpawnRequest{
 		AppID: req.AppID, RootSession: req.RootSession, UserID: req.UserID, UserJWT: req.UserJWT,
 		AgentID: req.AgentID, Task: req.Task, MemorySeed: req.MemorySeed, ParentRunID: req.ParentRunID,
 	}
@@ -58,7 +58,7 @@ func (a liveAgentAdapter) Cancel(root, runID string) error { return a.m.Cancel(r
 
 func (a liveAgentAdapter) CancelTree(root, runID string) int { return a.m.CancelTree(root, runID) }
 
-func liveToMetaSnap(s agent.Snapshot) meta.AgentSnapshot {
+func liveToMetaSnap(s subagent.Snapshot) meta.AgentSnapshot {
 	return meta.AgentSnapshot{
 		RunID: s.RunID, AgentID: s.AgentID, ParentRunID: s.ParentRunID, Status: s.Status,
 		Depth: s.Depth, DurationMs: s.DurationMs, ToolCalls: s.ToolCalls, LLMCalls: s.LLMCalls,

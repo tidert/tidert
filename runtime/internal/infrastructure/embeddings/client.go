@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/embeddings"
+
 	"google.golang.org/grpc"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	ctxembed "github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 )
 
 type Client struct {
@@ -42,11 +43,11 @@ func (c *Client) WithTimeout(d time.Duration) *Client {
 	return c
 }
 
-func (c *Client) Embed(ctx context.Context, texts []string) ([]ctxembed.Vector, error) {
+func (c *Client) Embed(ctx context.Context, texts []string) ([]embeddings.Vector, error) {
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	out := make([]ctxembed.Vector, 0, len(texts))
+	out := make([]embeddings.Vector, 0, len(texts))
 	for start := 0; start < len(texts); start += MaxBatchSize {
 		end := start + MaxBatchSize
 		if end > len(texts) {
@@ -66,11 +67,11 @@ func (c *Client) Embed(ctx context.Context, texts []string) ([]ctxembed.Vector, 
 	return out, nil
 }
 
-func (c *Client) EmbedModel(ctx context.Context, model, role string, texts []string) ([]ctxembed.Vector, int, error) {
+func (c *Client) EmbedModel(ctx context.Context, model, role string, texts []string) ([]embeddings.Vector, int, error) {
 	if len(texts) == 0 {
 		return nil, 0, nil
 	}
-	out := make([]ctxembed.Vector, 0, len(texts))
+	out := make([]embeddings.Vector, 0, len(texts))
 	dim := 0
 	for start := 0; start < len(texts); start += MaxBatchSize {
 		end := start + MaxBatchSize
@@ -88,7 +89,7 @@ func (c *Client) EmbedModel(ctx context.Context, model, role string, texts []str
 		}
 		dim = resp.Dimension
 		for _, v := range resp.Vectors {
-			out = append(out, ctxembed.Vector(v))
+			out = append(out, embeddings.Vector(v))
 		}
 	}
 	return out, dim, nil
@@ -133,7 +134,7 @@ func (c *Client) RerankRaw(ctx context.Context, req *RerankRequest) (*RerankResp
 	return &resp, nil
 }
 
-func (c *Client) embedChunk(ctx context.Context, texts []string) ([]ctxembed.Vector, error) {
+func (c *Client) embedChunk(ctx context.Context, texts []string) ([]embeddings.Vector, error) {
 	resp, err := c.invoke(ctx, &EmbedRequest{Inputs: texts, Normalize: true})
 	if err != nil {
 		return nil, err
@@ -142,13 +143,13 @@ func (c *Client) embedChunk(ctx context.Context, texts []string) ([]ctxembed.Vec
 		return nil, fmt.Errorf("embeddings: worker returned dim=%d, want %d",
 			resp.Dimension, EmbeddingDim)
 	}
-	out := make([]ctxembed.Vector, len(resp.Vectors))
+	out := make([]embeddings.Vector, len(resp.Vectors))
 	for i, v := range resp.Vectors {
 		if len(v) != EmbeddingDim {
 			return nil, fmt.Errorf("embeddings: vector[%d] has %d dims, want %d",
 				i, len(v), EmbeddingDim)
 		}
-		out[i] = ctxembed.Vector(v)
+		out[i] = embeddings.Vector(v)
 	}
 	return out, nil
 }
@@ -177,4 +178,4 @@ func (c *Client) invoke(ctx context.Context, req *EmbedRequest) (*EmbedResponse,
 	return &resp, nil
 }
 
-var _ ctxembed.EmbeddingClient = (*Client)(nil)
+var _ embeddings.EmbeddingClient = (*Client)(nil)

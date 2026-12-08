@@ -9,7 +9,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/skills"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/skills"
 )
 
 type fakeApps struct {

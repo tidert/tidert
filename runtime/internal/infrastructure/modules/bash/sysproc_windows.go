@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 )
 
 var (
-	errSignalINT  = background.ErrSignalINT
-	errSignalTERM = background.ErrSignalTERM
+	errSignalINT  = bgtask.ErrSignalINT
+	errSignalTERM = bgtask.ErrSignalTERM
 )
 
 const (

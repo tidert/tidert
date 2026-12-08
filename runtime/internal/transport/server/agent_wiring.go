@@ -7,13 +7,13 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 )
 
-type agentManagerAdapter struct{ m *agent.Manager }
+type agentManagerAdapter struct{ m *subagent.Manager }
 
 func (a agentManagerAdapter) Spawn(ctx context.Context, req agentrun.AgentSpawnRequest) (string, error) {
-	return a.m.Spawn(ctx, agent.SpawnRequest{
+	return a.m.Spawn(ctx, subagent.SpawnRequest{
 		AppID:          req.AppID,
 		RootSession:    req.RootSession,
 		UserID:         req.UserID,
@@ -56,9 +56,9 @@ func (a agentManagerAdapter) List(root string) []agentrun.AgentSnapshot {
 }
 
 func (a agentManagerAdapter) SpawnBatch(ctx context.Context, reqs []agentrun.AgentSpawnRequest) ([]string, error) {
-	batch := make([]agent.SpawnRequest, len(reqs))
+	batch := make([]subagent.SpawnRequest, len(reqs))
 	for i, r := range reqs {
-		batch[i] = agent.SpawnRequest{
+		batch[i] = subagent.SpawnRequest{
 			AppID: r.AppID, RootSession: r.RootSession, UserID: r.UserID,
 			UserJWT: r.UserJWT, AgentID: r.AgentID, Task: r.Task,
 			MemorySeed: r.MemorySeed, ParentRunID: r.ParentRunID, ParentCallID: r.ParentCallID,
@@ -78,7 +78,7 @@ func secsToDur(s float64) time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
-func toMetaSnap(s agent.Snapshot) agentrun.AgentSnapshot {
+func toMetaSnap(s subagent.Snapshot) agentrun.AgentSnapshot {
 	return agentrun.AgentSnapshot{
 		RunID: s.RunID, AgentID: s.AgentID, ParentRunID: s.ParentRunID, Status: s.Status,
 		Depth: s.Depth, DurationMs: s.DurationMs,

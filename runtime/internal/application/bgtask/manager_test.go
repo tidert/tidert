@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -11,11 +11,11 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
-func launch(m *background.Manager, sid, tool string, args map[string]any) (string, error) {
+func launch(m *bgtask.Manager, sid, tool string, args map[string]any) (string, error) {
 	return m.Launch(context.Background(), agentrun.LaunchRequest{SessionID: sid, Tool: tool, Args: args})
 }
 
@@ -72,7 +72,7 @@ func waitFor(t *testing.T, cond func() bool, msg string) {
 }
 
 func TestManager_LaunchWithoutDispatcher(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	_, err := launch(m, "s", "x.y", nil)
 	if err == nil {
 		t.Error("expected error when dispatcher not attached")
@@ -80,7 +80,7 @@ func TestManager_LaunchWithoutDispatcher(t *testing.T) {
 }
 
 func TestManager_LaunchAndStatus(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	disp := instantDispatcher("hello")
 	m.AttachDispatcher(disp)
 
@@ -121,7 +121,7 @@ func TestManager_TaskError(t *testing.T) {
 			return "", errors.New("boom")
 		},
 	}
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	id, _ := launch(m, "s", "x", nil)
@@ -139,7 +139,7 @@ func TestManager_TaskError(t *testing.T) {
 func TestManager_WaitReturnsCompletion(t *testing.T) {
 	release := make(chan struct{})
 	disp := blockingDispatcher(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	id, _ := launch(m, "s", "x", nil)
@@ -162,7 +162,7 @@ func TestManager_WaitTimeout(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	disp := blockingDispatcher(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	id, _ := launch(m, "s", "x", nil)
@@ -180,7 +180,7 @@ func TestManager_Cancel(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	disp := blockingDispatcher(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	id, _ := launch(m, "s", "x", nil)
@@ -196,7 +196,7 @@ func TestManager_Cancel(t *testing.T) {
 }
 
 func TestManager_CancelUnknownTask(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("x"))
 	err := m.Cancel(context.Background(), "s", "no-such-id")
 	if err == nil {
@@ -207,7 +207,7 @@ func TestManager_CancelUnknownTask(t *testing.T) {
 func TestManager_CancelAllForSession(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(blockingDispatcher(release))
 
 	a, _ := launch(m, "s1", "x", nil)
@@ -235,7 +235,7 @@ func TestManager_CancelAllForSession(t *testing.T) {
 }
 
 func TestManager_ListAllTasks(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 
 	for i := 0; i < 5; i++ {
@@ -255,7 +255,7 @@ func TestManager_ListAllTasks(t *testing.T) {
 }
 
 func TestManager_ReapsOldCompletedTasks(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 	m.RetainCompleted = 10 * time.Millisecond
 
@@ -274,7 +274,7 @@ func TestManager_ReapsOldCompletedTasks(t *testing.T) {
 }
 
 func TestManager_SessionIsolation(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 
 	id1, _ := launch(m, "session-A", "x", nil)
@@ -292,7 +292,7 @@ func TestManager_PerSessionCap(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	disp := blockingDispatcher(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 	m.MaxTasksPerSession = 3
 
@@ -309,7 +309,7 @@ func TestManager_PerSessionCap(t *testing.T) {
 }
 
 func TestManager_ConcurrentLaunches(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 
 	const N = 100
@@ -333,7 +333,7 @@ func TestManager_ConcurrentLaunches(t *testing.T) {
 }
 
 func TestManager_EmitsNotificationOnCompletion(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 
 	_, err := launch(m, "s", "database.sql", nil)
@@ -366,7 +366,7 @@ func TestManager_EmitsFailedNotification(t *testing.T) {
 			return "", errors.New("oops")
 		},
 	}
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	_, err := launch(m, "s", "x.y", nil)
@@ -401,7 +401,7 @@ func TestManager_TaskInheritsLaunchCtxValuesOutlivingTurn(t *testing.T) {
 			}
 		},
 	}
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), key, "/session/wd"))
@@ -421,7 +421,7 @@ func TestManager_TaskInheritsLaunchCtxValuesOutlivingTurn(t *testing.T) {
 }
 
 func TestCompletionNotification_FailureCarriesOutput(t *testing.T) {
-	fail := background.CompletionNotification{
+	fail := bgtask.CompletionNotification{
 		TaskID: "t1", ToolName: "bash.run", ElapsedMs: 2900, Status: "errored",
 		Output: `{"stderr":"Error: listen EADDRINUSE: address already in use :::3000"}`,
 	}
@@ -429,7 +429,7 @@ func TestCompletionNotification_FailureCarriesOutput(t *testing.T) {
 	if !strings.Contains(m, "EADDRINUSE") {
 		t.Errorf("failure notification dropped the output — agent stays blind: %q", m)
 	}
-	done := background.CompletionNotification{
+	done := bgtask.CompletionNotification{
 		TaskID: "t2", ToolName: "bash.run", ElapsedMs: 100, Status: "completed",
 		Output: "noisy success output",
 	}
@@ -439,7 +439,7 @@ func TestCompletionNotification_FailureCarriesOutput(t *testing.T) {
 }
 
 func TestManager_DrainNotificationsClears(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 	_, _ = launch(m, "s", "x", nil)
 	waitFor(t, func() bool { return len(m.DrainNotificationsPeek("s")) > 0 }, "queued")
@@ -450,7 +450,7 @@ func TestManager_DrainNotificationsClears(t *testing.T) {
 }
 
 func TestManager_NotificationsAreSessionScoped(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 	_, _ = launch(m, "sessA", "x", nil)
 	_, _ = launch(m, "sessB", "y", nil)
@@ -468,7 +468,7 @@ func TestManager_NotificationsAreSessionScoped(t *testing.T) {
 }
 
 func TestManager_WaitOnAlreadyFinishedTask(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 
 	id, _ := launch(m, "s", "x", nil)
@@ -511,7 +511,7 @@ func (s *captureSink) byState(state string) []sessionstore.Event {
 }
 
 func TestManager_EmitsRunningAndCompletedEvents(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("done"))
 	sink := &captureSink{}
 	m.AttachSink(sink)
@@ -542,7 +542,7 @@ func TestManager_EmitsRunningAndCompletedEvents(t *testing.T) {
 }
 
 func TestManager_EmitsErroredEvent(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(&simpleDispatcher{body: func(_ context.Context, _ agentrun.ToolInvocation) (string, error) {
 		return "", errors.New("boom")
 	}})
@@ -568,7 +568,7 @@ func (w *recordingWaker) WakeSession(appID, sessionID, userID string) {
 }
 
 func TestManager_WakerCalledOnCompletion(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("ok"))
 	w := &recordingWaker{}
 	m.AttachWaker(w)
@@ -595,7 +595,7 @@ func TestManager_WakerCalledOnCompletion(t *testing.T) {
 func TestManager_EmitsCancelledEvent(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(blockingDispatcher(release))
 	sink := &captureSink{}
 	m.AttachSink(sink)

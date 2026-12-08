@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 func TestPowerShellBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
@@ -29,7 +29,7 @@ func TestPowerShellBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
 	}
 	defer m.Stop(context.Background())
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 	w := &recordingWaker{}
 	mgr.AttachWaker(w)
@@ -108,7 +108,7 @@ func TestBackgroundCancel_WithLiveLog_PreservesEmittedLines(t *testing.T) {
 		cmd = `for i in $(seq 1 50); do printf 'PROOF_LINE_%d\n' "$i"; sleep 0.2; done`
 	}
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 
 	const sid = "s1"

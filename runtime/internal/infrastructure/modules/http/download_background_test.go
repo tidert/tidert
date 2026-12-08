@@ -13,9 +13,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 // moduleDispatcher routes a ToolInvocation straight to this Module's real
@@ -60,9 +60,9 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 
 	m := mustInit(t, true)
 	disp := &moduleDispatcher{m: m}
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
-	pd := background.NewPromotingDispatcher(disp, mgr, 5*time.Second)
+	pd := bgtask.NewPromotingDispatcher(disp, mgr, 5*time.Second)
 
 	wd := t.TempDir()
 	pp := workdir.NewPolicy(workdir.Options{Root: wd, Home: t.TempDir()})
@@ -144,9 +144,9 @@ func TestBackgroundDownload_AutoPromotesWithoutFlag(t *testing.T) {
 
 	m := mustInit(t, true)
 	disp := &moduleDispatcher{m: m}
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
-	pd := background.NewPromotingDispatcher(disp, mgr, 80*time.Millisecond)
+	pd := bgtask.NewPromotingDispatcher(disp, mgr, 80*time.Millisecond)
 
 	wd := t.TempDir()
 	pp := workdir.NewPolicy(workdir.Options{Root: wd, Home: t.TempDir()})

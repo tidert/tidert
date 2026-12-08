@@ -10,6 +10,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
@@ -19,7 +20,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 )
 
 func realDispatchActions() []policy.AvailableAction {

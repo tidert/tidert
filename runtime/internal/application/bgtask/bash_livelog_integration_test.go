@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 func runShellStreamingTask(
@@ -20,7 +20,7 @@ func runShellStreamingTask(
 	wantLines int,
 ) (mid, final agentrun.BackgroundStatus) {
 	t.Helper()
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 
 	const sid = "s1"

@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -8,14 +8,14 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 func TestObservability_SettleWaiterSuppressesAsyncNotification(t *testing.T) {
 	release := make(chan struct{})
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(blockingDispatcher(release))
 
 	id, err := launch(m, "s", "bash.run", nil)
@@ -51,7 +51,7 @@ func TestObservability_LiveLogWhileRunning(t *testing.T) {
 			return "", ctx.Err()
 		}
 	}}
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(disp)
 
 	id, err := launch(m, "s", "bash.run", nil)
@@ -82,7 +82,7 @@ func (d erroringDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocatio
 }
 
 func TestObservability_FinishedTaskOutputIsConsultable(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(instantDispatcher("Server build complete\nListening on :3000"))
 
 	id, err := launch(m, "s", "bash.run", map[string]any{"command": "npm run build"})
@@ -104,7 +104,7 @@ func TestObservability_FinishedTaskOutputIsConsultable(t *testing.T) {
 func TestObservability_AgentKnowsRunningVsStopped(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(blockingDispatcher(release))
 
 	id, err := launch(m, "s", "bash.run", map[string]any{"command": "node server.js"})
@@ -131,7 +131,7 @@ func TestObservability_AgentKnowsRunningVsStopped(t *testing.T) {
 }
 
 func TestObservability_FailureNotificationCarriesRealOutput(t *testing.T) {
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(erroringDispatcher{
 		errMsg: "exit code 1",
 		output: `{"stdout":"","stderr":"Error: listen EADDRINUSE: address already in use :::3000","exit_code":1}`,
@@ -153,7 +153,7 @@ func TestObservability_FailureNotificationCarriesRealOutput(t *testing.T) {
 
 func TestObservability_WaitBlocksUntilServerStops(t *testing.T) {
 	release := make(chan struct{})
-	m := background.New()
+	m := bgtask.New()
 	m.AttachDispatcher(blockingDispatcher(release))
 
 	id, _ := launch(m, "s", "bash.run", map[string]any{"command": "node server.js"})

@@ -1,4 +1,4 @@
-package background_test
+package bgtask_test
 
 import (
 	"context"
@@ -9,9 +9,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 type streamingDispatcher struct {
@@ -56,7 +56,7 @@ func TestLiveLog_E2E_StatusReturnsLiveOutputWhileRunning(t *testing.T) {
 		cadence: 80 * time.Millisecond,
 	}
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
 
 	taskID, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{

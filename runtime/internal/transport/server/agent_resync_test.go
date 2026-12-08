@@ -10,9 +10,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 )
 
 type blockingBGDispatcher struct{}
@@ -24,7 +24,7 @@ func (blockingBGDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocat
 
 func TestAPI_AbortStopsBackgroundTasks(t *testing.T) {
 	h := newAPIHarness(t)
-	bg := background.New()
+	bg := bgtask.New()
 	bg.AttachDispatcher(blockingBGDispatcher{})
 	h.daemon.background = bg
 
@@ -97,7 +97,7 @@ func (b blockingRunner) RunSubAgent(ctx context.Context, spec agentrun.SubAgentS
 func TestAPI_AbortCancelsEveryAgentOfTheSession(t *testing.T) {
 	h := newAPIHarness(t)
 	started := make(chan struct{}, 2)
-	am := agent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	am := subagent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	am.AttachSink(h.daemon.sessionStore)
 	am.AttachRunner(blockingRunner{started: started})
 	h.daemon.agents = am
@@ -107,13 +107,13 @@ func TestAPI_AbortCancelsEveryAgentOfTheSession(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	root, err := am.Spawn(context.Background(), agent.SpawnRequest{
+	root, err := am.Spawn(context.Background(), subagent.SpawnRequest{
 		AppID: "app-1", RootSession: sid, UserID: "user-A", AgentID: "researcher", Task: "long job",
 	})
 	if err != nil {
 		t.Fatalf("spawn: %v", err)
 	}
-	child, err := am.Spawn(context.Background(), agent.SpawnRequest{
+	child, err := am.Spawn(context.Background(), subagent.SpawnRequest{
 		AppID: "app-1", RootSession: sid, UserID: "user-A", AgentID: "writer", Task: "second job",
 	})
 	if err != nil {
@@ -148,7 +148,7 @@ func TestAPI_AbortCancelsEveryAgentOfTheSession(t *testing.T) {
 func TestAPI_MultiAgentResync(t *testing.T) {
 	h := newAPIHarness(t)
 
-	am := agent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	am := subagent.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	am.AttachSink(h.daemon.sessionStore)
 	am.AttachRunner(resyncStubRunner{toolCalls: 3, tokensIn: 100, tokensOut: 20})
 	h.daemon.agents = am
@@ -161,7 +161,7 @@ func TestAPI_MultiAgentResync(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	rResearcher, err := am.Spawn(ctx, agent.SpawnRequest{
+	rResearcher, err := am.Spawn(ctx, subagent.SpawnRequest{
 		AppID: "app-1", RootSession: sid, UserID: "user-A", AgentID: "researcher", Task: "dig",
 	})
 	if err != nil {
@@ -170,7 +170,7 @@ func TestAPI_MultiAgentResync(t *testing.T) {
 	if _, err := am.Wait(ctx, sid, rResearcher, 5*time.Second); err != nil {
 		t.Fatalf("wait researcher: %v", err)
 	}
-	rWriter, err := am.Spawn(ctx, agent.SpawnRequest{
+	rWriter, err := am.Spawn(ctx, subagent.SpawnRequest{
 		AppID: "app-1", RootSession: sid, UserID: "user-A", AgentID: "writer", Task: "write",
 	})
 	if err != nil {
@@ -186,7 +186,7 @@ func TestAPI_MultiAgentResync(t *testing.T) {
 	}
 	var ag struct {
 		Children []sessionstore.ChildAgent `json:"children"`
-		Live     []agent.Snapshot          `json:"live"`
+		Live     []subagent.Snapshot       `json:"live"`
 		Count    int                       `json:"count"`
 	}
 	decodeBody(t, body, &ag)
@@ -263,8 +263,8 @@ func TestAPI_MultiAgentResync(t *testing.T) {
 		t.Fatalf("get agents sid2: %d %s", code, body)
 	}
 	var ag2 struct {
-		Live  []agent.Snapshot `json:"live"`
-		Count int              `json:"count"`
+		Live  []subagent.Snapshot `json:"live"`
+		Count int                 `json:"count"`
 	}
 	decodeBody(t, body, &ag2)
 	if ag2.Count != 0 || len(ag2.Live) != 0 {

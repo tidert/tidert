@@ -1,4 +1,4 @@
-package background
+package bgtask
 
 import (
 	"context"
@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 const DefaultPromoteThreshold = 2 * time.Minute
@@ -38,7 +38,7 @@ func NewPromotingDispatcher(inner agentrun.ToolDispatcher, mgr *Manager, thresho
 }
 
 func (p *PromotingDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
-	name := meta.ResolveAlias(meta.Canonicalize(call.Name))
+	name := toolname.ResolveAlias(toolname.Canonicalize(call.Name))
 	forced := forcedBackground(call.Args)
 	if !p.eligible(ctx, name, forced) {
 		return p.inner.Dispatch(ctx, call)

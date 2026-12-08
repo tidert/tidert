@@ -8,8 +8,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {
@@ -23,7 +23,7 @@ func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {
 		return nil
 	}, time.Minute, testLogger())
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bgInstantDispatcher{})
 	mgr.AttachSink(h.bus)
 	mgr.AttachWaker(runner)

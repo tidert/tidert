@@ -19,6 +19,7 @@ internal/application/credentials -> github.com/fluxrt/fluxrt/runtime/internal/in
 internal/application/credentials -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
 internal/application/credentials -> gorm.io/gorm
 internal/application/decide -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
+internal/application/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service
 internal/application/docextract -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr
 internal/application/identity -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
 internal/application/identity -> gorm.io/gorm
@@ -40,9 +41,6 @@ internal/application/usersnippets -> github.com/fluxrt/fluxrt/runtime/internal/i
 internal/application/usersnippets -> gorm.io/gorm
 internal/application/voice/llmaudio -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/infrastructure/mcpservers -> github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth
-internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
-internal/runtime/context/embeddings -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
-internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta

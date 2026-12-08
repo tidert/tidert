@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
@@ -44,7 +44,7 @@ func (f *mcpRoutingInner) seen(fqn string) int {
 
 func TestMCPToolThroughMetaPaths(t *testing.T) {
 	inner := &mcpRoutingInner{}
-	bg := background.New()
+	bg := bgtask.New()
 	md := &meta.MetaDispatcher{Inner: inner, Background: bg}
 	bg.AttachDispatcher(md)
 

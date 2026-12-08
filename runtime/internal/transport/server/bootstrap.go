@@ -21,6 +21,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
@@ -30,6 +31,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/decide"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/diskguard"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/mediagen"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/modulescope"
@@ -38,6 +40,8 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/provision"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/skills"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/usersnippets"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
@@ -70,13 +74,9 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/skills"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/realtime/socketio"
@@ -141,7 +141,7 @@ type Daemon struct {
 	ctxParts          sync.Map
 	identityVars      sync.Map
 	compactionAttempt sync.Map // sessionID -> time.Time of last proactive compaction attempt
-	agents            *agent.Manager
+	agents            *subagent.Manager
 
 	appCompiler  *compiler.Compiler
 	appMgr       appmgr.Manager
@@ -167,7 +167,7 @@ type Daemon struct {
 	sessionRunner    *sessionRunner
 	lifecycle        lifecycleFirer
 	approvalRegistry *approval.Registry
-	background       *background.Manager
+	background       *bgtask.Manager
 	eventBus         ports.EventBus
 
 	secretsOnce sync.Once
@@ -898,7 +898,7 @@ func (d *Daemon) buildEngine() {
 		}
 	}
 
-	bgMgr := background.New()
+	bgMgr := bgtask.New()
 	bgMgr.AttachDispatcher(busAdapter)
 	bgMgr.AttachSink(d.sessionStore)
 	bgMgr.WorkspaceTouched = func(sessionID string) {
@@ -959,10 +959,10 @@ func (d *Daemon) buildEngine() {
 	bgMgr.AttachWaker(d.sessionRunner)
 	eng.BackgroundNotifications = &bgNotifierAdapter{mgr: bgMgr}
 
-	agentMgr := agent.New(d.logger)
+	agentMgr := subagent.New(d.logger)
 	agentMgr.AttachRunner(eng)
 	agentMgr.AttachSink(d.sessionStore)
-	agentKV := agent.NewKV()
+	agentKV := subagent.NewKV()
 	agentMgr.MaxDepth = d.cfg.Runtime.MaxAgentDepth
 	agentMgr.MaxAgentsPerRoot = d.cfg.Runtime.MaxAgentsPerSession
 	eng.MaxCallAppDepth = d.cfg.Runtime.MaxCallAppDepth
@@ -1068,7 +1068,7 @@ func (d *Daemon) buildEngine() {
 	})
 	eng.Hooks = d.hookSrc
 
-	eng.Dispatcher = background.NewPromotingDispatcher(eng.Dispatcher, bgMgr, background.DefaultPromoteThreshold)
+	eng.Dispatcher = bgtask.NewPromotingDispatcher(eng.Dispatcher, bgMgr, bgtask.DefaultPromoteThreshold)
 
 	d.engine = eng
 	d.grantOnce = eng.GrantOnce
@@ -1083,7 +1083,7 @@ func (d *Daemon) buildEngine() {
 	)
 }
 
-type bgNotifierAdapter struct{ mgr *background.Manager }
+type bgNotifierAdapter struct{ mgr *bgtask.Manager }
 
 func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []agentrun.BackgroundNotification {
 	pending := a.mgr.DrainNotifications(sessionID)
