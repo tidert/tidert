@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/errclass"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/errclass"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"
 )
 

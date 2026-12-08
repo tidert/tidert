@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 )
 
 func TestTokenCount_AModelTheGatewayCannotCountIsNotAskedAgain(t *testing.T) {

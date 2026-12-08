@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 // sendToCustomerReply writes to the customer on their channel; replyTo, when

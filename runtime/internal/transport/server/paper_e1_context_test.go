@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 type e1Mode struct {

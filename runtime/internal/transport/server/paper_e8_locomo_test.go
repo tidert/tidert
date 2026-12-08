@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 type e8Turn struct {

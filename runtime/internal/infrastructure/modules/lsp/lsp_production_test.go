@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 )
 
 func requireGopls(t *testing.T) {

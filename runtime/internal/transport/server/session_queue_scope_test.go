@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func newQueueTestDaemon(t *testing.T) (*Daemon, func()) {

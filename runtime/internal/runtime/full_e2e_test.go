@@ -12,12 +12,12 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 type e2eLogger struct {

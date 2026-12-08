@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func contextHotPathSlide() bool {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 const snapshotCallTimeout = 55 * time.Second

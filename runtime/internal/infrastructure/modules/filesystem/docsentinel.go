@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 )
 
 func docSyncData(ctx context.Context, abs string) map[string]any {

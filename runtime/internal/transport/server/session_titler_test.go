@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 type titleLLM struct {

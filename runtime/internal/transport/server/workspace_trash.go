@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 )
 
 const (

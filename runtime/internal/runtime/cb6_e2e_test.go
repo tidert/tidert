@@ -7,14 +7,14 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 type cb6Actions struct {

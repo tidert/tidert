@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func seedSessionWorkdir(t *testing.T, bus *sessionstore.Bus, sid, app, wd string) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

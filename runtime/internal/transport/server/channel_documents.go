@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
 )
 
 const chanDocRunes = 4000

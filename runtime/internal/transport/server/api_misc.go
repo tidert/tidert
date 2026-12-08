@@ -15,10 +15,10 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func (d *Daemon) listApprovals(w http.ResponseWriter, r *http.Request) {

@@ -1,7 +1,7 @@
 package server
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 // busEventWaiter adapts the session bus to meta.EventWaiter: it lets the wait

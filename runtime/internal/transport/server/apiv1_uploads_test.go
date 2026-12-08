@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/blobstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
 )
 
 func TestAPIv1_AFileUploadedOnceTravelsWithAMessage(t *testing.T) {

@@ -3,7 +3,7 @@ package meta
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 )
 
 func Canonicalize(name string) string { return toolname.Canonicalize(name) }

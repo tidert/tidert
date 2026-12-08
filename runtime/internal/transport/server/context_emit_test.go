@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 // What a client actually receives when it joins a session. Two bugs lived on

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func (d *Daemon) v1AllEvents(w http.ResponseWriter, r *http.Request) {

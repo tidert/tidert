@@ -14,11 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 
 // Inter-agent messaging substrate. An agent asks another agent's session a

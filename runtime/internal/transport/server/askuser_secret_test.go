@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
 )
 
 func TestSecretOutcome_TrustsStoreNeverTheAnswer(t *testing.T) {

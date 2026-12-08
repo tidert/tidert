@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 )
 
 // appPathPrefix lets an `allowed_paths` entry point at ANOTHER installed

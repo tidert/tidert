@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
 )
 
 func TestCTX75_LiveOutputTokenCounterStreams(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func TestV1AllEvents_AnAccountSeesItsOwnConversationsOnly(t *testing.T) {

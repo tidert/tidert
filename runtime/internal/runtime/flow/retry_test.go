@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func TestNodeRetrySucceedsAfterTransientFailures(t *testing.T) {

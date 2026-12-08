@@ -18,7 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/suggest"
 	coremiddleware "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 )
 
 type checker struct {

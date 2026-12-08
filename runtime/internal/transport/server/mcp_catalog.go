@@ -9,11 +9,11 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

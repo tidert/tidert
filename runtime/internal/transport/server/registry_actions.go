@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

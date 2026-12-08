@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 )
 
 func seedDoc(t *testing.T, root string) string {

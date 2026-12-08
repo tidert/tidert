@@ -22,5 +22,5 @@ license files, among them:
     Apache License 2.0, Copyright Anthropic, PBC.
 
   * Tokenizer vocabularies of DeepSeek, GLM, Qwen, MiMo and Kimi models
-    (internal/runtime/tokencount/assets/), as published by each model's
+    (internal/application/tokencount/assets/), as published by each model's
     publisher; each keeps its publisher's licence.

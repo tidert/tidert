@@ -13,11 +13,11 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 type chatLLM interface {

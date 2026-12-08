@@ -8,8 +8,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
 )
 
 type clientToolApps struct {

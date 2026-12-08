@@ -11,9 +11,9 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func TestPrepareAgentSite_OpensProjectAndWritesConfigOnce(t *testing.T) {

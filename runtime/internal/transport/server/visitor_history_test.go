@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func TestVisitorView_AShopPageCustomerReadsTheAnswerNotTheWaitingLine(t *testing.T) {

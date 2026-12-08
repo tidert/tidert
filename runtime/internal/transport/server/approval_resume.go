@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func (d *Daemon) orphanApproval(sid, approvalID string) (tool string, params map[string]any, ok bool) {

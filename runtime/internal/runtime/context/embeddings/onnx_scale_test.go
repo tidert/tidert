@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	bkend "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 
 func largeUniverse(n int) (univ []policy.AvailableAction, anchors map[string]string) {

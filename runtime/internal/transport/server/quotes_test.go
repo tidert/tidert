@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func appendMsg(t *testing.T, d *Daemon, sid, app string, typ sessionstore.EventType, role, content string, extra map[string]any) uint64 {

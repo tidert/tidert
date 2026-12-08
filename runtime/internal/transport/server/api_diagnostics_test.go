@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func TestWorkspaceLive_FeedsDiagnosticsPush(t *testing.T) {

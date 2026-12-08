@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	runtime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
 )
 
 // An app that declares nothing must still be told plainly, and the sentence

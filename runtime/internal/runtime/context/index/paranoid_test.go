@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 
 func tspec(module, action, desc string, risk tool.RiskLevel, tags, aliases []string, params []tool.ParamSpec) policy.AvailableAction {

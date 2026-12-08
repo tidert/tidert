@@ -22,6 +22,11 @@ import (
 	"net/http"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
@@ -32,11 +37,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	fluxrtruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
 )
 
 func (d *Daemon) startWorkers(ctx context.Context) {

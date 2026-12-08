@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 
 func TestFilesystem_UsesCtxPolicyRoot(t *testing.T) {

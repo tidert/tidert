@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 
 type grants map[string]bool

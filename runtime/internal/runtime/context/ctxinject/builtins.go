@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
 )
 
 // sortedKeys returns a map's keys in stable order, so rendered context is

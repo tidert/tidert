@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 const (

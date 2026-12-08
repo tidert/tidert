@@ -16,7 +16,7 @@ export CGO_ENABLED=1
 
 echo "=== Race-detected tests (sessionstore + server) ==="
 go test -race -count=1 -timeout 5m \
-    ./internal/runtime/sessionstore/... \
+    ./internal/application/sessionstore/... \
     ./internal/transport/server/...
 
 echo

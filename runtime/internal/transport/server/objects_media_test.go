@@ -11,9 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore/objstoretest"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/blobstore"
 )
 
 func withURLParams(r *http.Request, kv ...string) *http.Request {

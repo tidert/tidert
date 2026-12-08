@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 )
 
 type Server struct {

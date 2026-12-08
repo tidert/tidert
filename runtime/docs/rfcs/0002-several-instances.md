@@ -32,11 +32,11 @@ Starting a second instance on the same database today would be unsafe, not just 
 
 | # | State | Where | Effect with two instances |
 |---|---|---|---|
-| 1 | Session log, snapshots, blobs | `internal/runtime/sessionstore` (one `events.jsonl` per session under `sessions.root`) | Each instance sees only the sessions it wrote |
+| 1 | Session log, snapshots, blobs | `internal/application/sessionstore` (one `events.jsonl` per session under `sessions.root`) | Each instance sees only the sessions it wrote |
 | 2 | Cache freshness | `internal/infrastructure/persistence/db/versions.go`: table versions are counters bumped by this process's own writes | Caches never see the other instance's writes |
 | 3 | Live sessions, one turn at a time per session | `sessionstore.Bus`, `internal/transport/server/session_queue.go` | Two turns of one session can run at once |
 | 4 | Stream subscribers | `Bus.Subscribe` | A client connected to instance B sees nothing produced on A |
-| 5 | Pending approvals and questions | `internal/runtime/policy/approval` (`Registry`), ask-user registry | The answer reaches an instance with no waiter |
+| 5 | Pending approvals and questions | `internal/application/policy/approval` (`Registry`), ask-user registry | The answer reaches an instance with no waiter |
 | 6 | Installed apps | `apps.root` on local disk | An app installed through A does not exist on B |
 | 7 | Token signing keys | `loadOrCreateSigningKey`: created on first start if the file is missing | Each instance signs with its own key |
 | 8 | Timed work | Tickers in `internal/transport/server`; only `kb-recrawl`, `signin-prune` and `agent-msg-gc` take the `sweep_leases` lease | Unleased work that touches shared data runs twice |

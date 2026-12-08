@@ -3,8 +3,8 @@ package runtime
 import (
 	"strings"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 )
 
 func healToolArgs(spec *tool.Spec, toolName string, args map[string]any) bool {

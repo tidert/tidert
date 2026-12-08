@@ -24,10 +24,10 @@ POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_
        └─ session runner wakes a turn           runtime.TurnInput
             └─ Engine.Run                       internal/runtime/engine.go
                  ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
-                 ├─ session state, event log    internal/runtime/sessionstore
+                 ├─ session state, event log    internal/application/sessionstore
                  ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
                  ├─ tool call                   internal/runtime/tooldispatcher.go
-                 │    ├─ policy and approval    internal/runtime/policyeval.go, approval_card.go
+                 │    ├─ policy and approval    internal/application/policyeval.go, approval_card.go
                  │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
@@ -65,8 +65,8 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | HTTP API, auth, token exchange | `internal/transport/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
 | Realtime transport | `internal/adapters/transport` |
 | Agent loop | `internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`) |
-| Sessions and event log | `internal/runtime/sessionstore`, `internal/infrastructure/persistence` |
-| Context building, compaction | `internal/runtime/context`, `internal/runtime/contextcompact` |
+| Sessions and event log | `internal/application/sessionstore`, `internal/infrastructure/persistence` |
+| Context building, compaction | `internal/runtime/context`, `internal/application/contextcompact` |
 | Models | `internal/infrastructure/llm` (providers in `internal/infrastructure/llm/bifrost`, tool-call parsing in `internal/infrastructure/llm/toolcall`) |
 | Manifests | `internal/application/compiler`, `internal/application/appmgr` |
 | Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |

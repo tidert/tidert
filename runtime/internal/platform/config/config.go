@@ -48,7 +48,7 @@ type PublicAPI struct {
 // default, so the bundled desktop daemon and self-host are never throttled; the
 // shared cloud host opts in via yaml/env. The checks are engineered to add zero
 // I/O on the request hot path (atomic reads only) — see internal/transport/server/httplimit
-// and internal/runtime/diskguard. Tranche 2 will let a user's plan override
+// and internal/application/diskguard. Tranche 2 will let a user's plan override
 // these per-plan through JWT claims; these stay the fallback/default.
 type Limits struct {
 	// HTTPPerIPRPS / HTTPPerIPBurst: per-source-IP request rate on the daemon's

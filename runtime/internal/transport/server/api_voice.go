@@ -16,6 +16,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/kb"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/busbrain"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/enginebrain"
@@ -25,7 +26,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 const voiceSystemContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis. Answer straight away from what you already know; call a tool only when you need information you do not have, and do not announce it."

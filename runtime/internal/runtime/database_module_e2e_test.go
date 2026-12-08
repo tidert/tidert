@@ -9,6 +9,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
@@ -18,7 +19,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 )
 
 const e2eDatabaseTestDSN = "postgres://postgres:postgres@127.0.0.1:5440/postgres?sslmode=disable"

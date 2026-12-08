@@ -6,7 +6,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 )
 
 type swappableApps struct {

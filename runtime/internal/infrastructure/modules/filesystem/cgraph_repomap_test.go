@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
 )
 
 func TestRepoMap_InjectedAndRanked(t *testing.T) {

@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func (d *Daemon) followAppModel(ctx context.Context, userID, appID, sid, bearer string) {

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 )
 
 func TestServer_CountMatchesCounter(t *testing.T) {

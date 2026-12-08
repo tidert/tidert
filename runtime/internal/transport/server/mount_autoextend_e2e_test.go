@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 
 // End-to-end through the REAL server wiring: the exact resolveMounts +

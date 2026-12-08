@@ -10,11 +10,11 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
