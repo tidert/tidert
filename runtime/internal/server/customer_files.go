@@ -121,27 +121,6 @@ func mediaUnder(base, role string, attachments []sessionstore.BlobRef, files []C
 	return out
 }
 
-func hasPhoto(media []map[string]any) bool {
-	for _, m := range media {
-		if m["kind"] == "photo" {
-			return true
-		}
-	}
-	return false
-}
-
-// GET /api/customers/threads/{session_id}/media/{hash} — one thing the customer
-// sent, for the business the conversation belongs to only.
-func (d *Daemon) customerThreadMedia(w http.ResponseWriter, r *http.Request) {
-	userID := userIDOf(r.Context())
-	th, ok := d.ownedThread(r, userID)
-	if !ok || d.blobStore == nil {
-		writeError(w, http.StatusNotFound, "not_found", "no such customer conversation")
-		return
-	}
-	d.serveThreadBlob(w, r, userID, th.SessionID)
-}
-
 // mediaSignedTTL is how long a signed address to a file of the object store works.
 const mediaSignedTTL = 10 * time.Minute
 

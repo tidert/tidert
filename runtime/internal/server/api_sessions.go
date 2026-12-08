@@ -71,7 +71,6 @@ func (d *Daemon) listSessions(w http.ResponseWriter, r *http.Request) {
 	// (multi-tenant safe); this narrows further to the app (draft) in view.
 	summaries = filterByWorkspaceApp(summaries, strings.TrimSpace(r.URL.Query().Get("workspace_app_id")))
 	summaries = d.hideRetiredChannelSessions(r.Context(), summaries)
-	summaries = d.hideCustomerThreads(r.Context(), userID, summaries)
 	summaries = d.filterByIdentity(r.Context(), summaries, appID, userID, r.URL.Query().Get("identity"))
 	d.markSessionOrigins(r.Context(), summaries)
 	if r.URL.Query().Get("direct") == "1" {
@@ -120,7 +119,6 @@ func (d *Daemon) searchSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	summaries = filterByWorkspaceApp(summaries, strings.TrimSpace(r.URL.Query().Get("workspace_app_id")))
 	summaries = d.hideRetiredChannelSessions(r.Context(), summaries)
-	summaries = d.hideCustomerThreads(r.Context(), userID, summaries)
 	summaries = d.filterByIdentity(r.Context(), summaries, appID, userID, r.URL.Query().Get("identity"))
 	d.markSessionOrigins(r.Context(), summaries)
 	if r.URL.Query().Get("direct") == "1" {
@@ -943,13 +941,13 @@ func (d *Daemon) postMessage(w http.ResponseWriter, r *http.Request) {
 		}
 		content = customerWords(content)
 		d.webCustomerMessage(r.Context(), e, sid)
-		if d.threadPaused(r.Context(), sid) {
+		if d.deskPaused(r.Context(), sid) {
 			ownerHasIt = true
-			d.pausedMessage(e.Owner, appID, sid, "", content)
+			d.deskHeld(e.Owner, appID, sid, "", content)
 		}
 	} else if (req.Role == "" || req.Role == "user") && len(req.ToolCallIDs) == 0 && req.TriggerEvent == nil && strings.TrimSpace(content) != "" {
 		if owner := userIDOf(r.Context()); d.customerThreadOwner(r.Context(), sid) == owner && owner != "" {
-			d.ownerWritesToCustomerThread(w, r, owner, sid, strings.TrimSpace(content))
+			d.ownerWritesToContact(w, r, owner, sid, strings.TrimSpace(content))
 			return
 		}
 	}

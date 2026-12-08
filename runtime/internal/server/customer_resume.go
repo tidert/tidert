@@ -40,7 +40,7 @@ func (d *Daemon) resumeUnansweredCustomers(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if d.sessionRunner.IsRunning(w.session) || !d.lastMessageUnanswered(w.session) || d.threadPaused(ctx, w.session) || d.holdsCustomerTurn(ctx, w.owner, w.app, w.session) {
+		if d.sessionRunner.IsRunning(w.session) || !d.lastMessageUnanswered(w.session) || d.deskPaused(ctx, w.session) || d.holdsCustomerTurn(ctx, w.owner, w.app, w.session) {
 			continue
 		}
 		// Without the owner's background key the agent cannot run alone: the customer is answered at the owner's next visit.

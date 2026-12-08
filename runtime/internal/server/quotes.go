@@ -266,20 +266,6 @@ func quotesExtra(quotes []quote) map[string]any {
 	return map[string]any{quotesExtraKey: quotes}
 }
 
-func quotesFromExtra(extra map[string]any) []quote {
-	raw, ok := extra[quotesExtraKey]
-	if !ok {
-		return nil
-	}
-	buf, err := json.Marshal(raw)
-	if err != nil {
-		return nil
-	}
-	var out []quote
-	_ = json.Unmarshal(buf, &out)
-	return out
-}
-
 func (d *Daemon) rememberQuotes(ctx context.Context, sessionID, userID string, quotes []quote) {
 	if d.gdb == nil || len(quotes) == 0 {
 		return

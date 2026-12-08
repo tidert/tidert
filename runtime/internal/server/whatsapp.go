@@ -525,8 +525,8 @@ func (d *Daemon) whatsappDeliver(line models.WhatsAppLine, customer, name string
 	if d.sessionRunner.IsRunning(th.SessionID) {
 		lateArrival(th.SessionID)
 	}
-	if d.threadPaused(ctx, th.SessionID) {
-		d.pausedMessage(line.UserID, line.AppID, th.SessionID, firstNonEmpty(name, th.Name), text)
+	if d.deskPaused(ctx, th.SessionID) {
+		d.deskHeld(line.UserID, line.AppID, th.SessionID, firstNonEmpty(name, th.Name), text)
 	}
 	if !d.customerMayWrite(line.UserID, line.AppID, th.SessionID, "whatsapp", customer, firstNonEmpty(name, th.Name, customer)) {
 		return
@@ -534,10 +534,10 @@ func (d *Daemon) whatsappDeliver(line models.WhatsAppLine, customer, name string
 	if !d.admitsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID, "whatsapp", line.ID) {
 		return
 	}
-	if d.guardBlocks(ctx, line.UserID, line.AppID, th.SessionID, text) {
+	if d.deskRefuses(ctx, line.UserID, line.AppID, th.SessionID, text) {
 		return
 	}
-	if d.sessionRunner.IsRunning(th.SessionID) || d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
+	if d.sessionRunner.IsRunning(th.SessionID) || d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
 		return
 	}
 	inID := in.ID
@@ -547,7 +547,7 @@ func (d *Daemon) whatsappDeliver(line models.WhatsAppLine, customer, name string
 			lateArrival(th.SessionID)
 			return
 		}
-		if d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
+		if d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
 			return
 		}
 		d.waPresence(line, customer, inID)
@@ -572,7 +572,7 @@ func (d *Daemon) whatsappReplyAfterTurn(ctx context.Context, sessionID string) {
 	}
 	texts, upTo := d.assistantTextsSince(sessionID, th.SentUpTo)
 	texts = d.shapeCustomerReplies(ctx, ownerOf(line.UserID), sessionID, texts)
-	if len(texts) == 0 || d.guardBlocked(ctx, sessionID) {
+	if len(texts) == 0 || d.deskBlocked(ctx, sessionID) {
 		d.gdb.WithContext(ctx).Model(&th).Update("sent_up_to", upTo)
 		return
 	}
@@ -611,18 +611,12 @@ func (d *Daemon) whatsappReplyAfterTurn(ctx context.Context, sessionID string) {
 				if d.logger != nil {
 					d.logger.Warn("whatsapp: reply not sent", "line", line.ID, "err", err.Error())
 				}
-				d.customerUnreachable(ctx, line.UserID, line.AppID, sessionID)
+				d.deskNotice(line.UserID, line.AppID, sessionID, NoticeMessageFailed, map[string]string{"contact": d.contactName(ctx, line.UserID, sessionID)})
 				return
 			}
 		}
 	}
 	d.gdb.WithContext(ctx).Model(&th).Update("sent_up_to", upTo)
-}
-
-func waSendText(ctx context.Context, phoneNumberID, token, to, text string) error {
-	body := map[string]any{"messaging_product": "whatsapp", "recipient_type": "individual", "to": strings.TrimPrefix(to, "+"), "type": "text",
-		"text": map[string]any{"preview_url": true, "body": text}}
-	return waGraph(ctx, http.MethodPost, "/"+url.PathEscape(phoneNumberID)+"/messages", token, body, nil)
 }
 
 func waSendTextRef(ctx context.Context, phoneNumberID, token, to, text, quote string) (string, error) {

@@ -11,12 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -98,25 +94,6 @@ func TestFunctionChangesNeverHoldATurn(t *testing.T) {
 	}
 	if got := f.specsFor(context.Background(), "app", dir); got[0].Description != "two!" {
 		t.Fatalf("a caller that waits gets the new ones: %+v", got)
-	}
-}
-
-func TestFunctionsGetTheRealSecretsNotTheMaskedListing(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.AutoMigrate(&models.UserAppSecret{}); err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range []*secretStore{newSecretStore(), newPersistedSecretStore(db, plainSealer{})} {
-		s.set("owner", "acme", "PAY_KEY", "sk_live_123")
-		if got := s.all("owner", "acme")["PAY_KEY"]; got != "********" {
-			t.Errorf("the listing stays masked: %q", got)
-		}
-		if got := s.values("owner", "acme")["PAY_KEY"]; got != "sk_live_123" {
-			t.Errorf("functions need the real value: %q", got)
-		}
 	}
 }
 

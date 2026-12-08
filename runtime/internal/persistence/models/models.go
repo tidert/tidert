@@ -641,29 +641,6 @@ type TelegramThread struct {
 
 func (TelegramThread) TableName() string { return "telegram_threads" }
 
-type CustomerThreadControl struct {
-	SessionID string `gorm:"size:128;primaryKey"`
-	UserID    string `gorm:"size:128;not null;index"`
-	Paused    bool   `gorm:"not null;default:false"`
-	Reason    string `gorm:"size:32;not null;default:''"`
-	UpdatedAt time.Time
-}
-
-type GuardVerdict struct {
-	ID        string    `gorm:"size:64;primaryKey"`
-	UserID    string    `gorm:"size:128;not null;index"`
-	SessionID string    `gorm:"size:128;not null;index"`
-	Message   string    `gorm:"type:text;not null"`
-	Intent    string    `gorm:"size:32;not null;default:''"`
-	Scores    string    `gorm:"type:text;not null"`
-	Action    string    `gorm:"size:16;not null"`
-	Model     string    `gorm:"size:64;not null;default:''"`
-	CreatedAt time.Time `gorm:"not null;index"`
-}
-
-func (GuardVerdict) TableName() string { return "guard_verdicts" }
-
-func (CustomerThreadControl) TableName() string { return "customer_thread_controls" }
 
 type Customer struct {
 	ID            string `gorm:"size:64;primaryKey"`
@@ -679,31 +656,6 @@ type Customer struct {
 }
 
 func (Customer) TableName() string { return "customers" }
-
-type OwnerAlert struct {
-	ID        string `gorm:"size:64;primaryKey"`
-	UserID    string `gorm:"size:128;not null;index"`
-	Kind      string `gorm:"size:32;not null"`
-	Params    string `gorm:"type:text;not null;default:''"`
-	SessionID string `gorm:"size:128;not null;default:''"`
-	Reference string `gorm:"size:64;not null;default:'';index"`
-	CreatedAt time.Time
-	DoneAt    *time.Time `gorm:"index"`
-}
-
-func (OwnerAlert) TableName() string { return "owner_alerts" }
-
-type PushSubscription struct {
-	ID        string `gorm:"size:64;primaryKey"`
-	UserID    string `gorm:"size:128;not null;index"`
-	Endpoint  string `gorm:"size:1024;not null;uniqueIndex"`
-	P256dh    string `gorm:"size:256;not null"`
-	Auth      string `gorm:"size:128;not null"`
-	Templates string `gorm:"type:text;not null;default:''"`
-	CreatedAt time.Time
-}
-
-func (PushSubscription) TableName() string { return "push_subscriptions" }
 
 type OutboundMailDay struct {
 	IdentityID string `gorm:"size:64;primaryKey"`

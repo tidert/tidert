@@ -27,20 +27,6 @@ func (d *Daemon) waText(ctx context.Context, line models.WhatsAppLine, to, text 
 	return err
 }
 
-func (d *Daemon) waImageRef(ctx context.Context, line models.WhatsAppLine, to, link, caption string) (string, error) {
-	token, _ := d.waSecrets(&line)
-	body := map[string]any{"messaging_product": "whatsapp", "recipient_type": "individual", "to": strings.TrimPrefix(to, "+"), "type": "image",
-		"image": map[string]any{"link": link, "caption": caption}}
-	var id sentID
-	err := sentOK(waGraph(ctx, http.MethodPost, "/"+url.PathEscape(line.PhoneNumberID)+"/messages", token, body, &id))
-	return string(id), err
-}
-
-func (d *Daemon) waImage(ctx context.Context, line models.WhatsAppLine, to, link, caption string) error {
-	_, err := d.waImageRef(ctx, line, to, link, caption)
-	return err
-}
-
 func (d *Daemon) waChoicesRef(ctx context.Context, line models.WhatsAppLine, to, text string, opts []string, quote, quoteText string) (string, error) {
 	if text != "" && len([]rune(text)) <= waButtonBody && choicesFit(opts, chanButtonsMax, chanButtonRunes) {
 		buttons := make([]map[string]any, 0, len(opts))
@@ -78,16 +64,6 @@ func (d *Daemon) metaText(ctx context.Context, page models.MetaPage, th models.M
 	return err
 }
 
-func (d *Daemon) metaImage(ctx context.Context, page models.MetaPage, th models.MetaThread, link, caption string) error {
-	token, _ := d.metaSecrets(&page)
-	msg := map[string]any{"attachment": map[string]any{"type": "image", "payload": map[string]any{"url": link, "is_reusable": true}}}
-	if err := metaSend(ctx, page, token, map[string]any{"id": th.Customer}, msg); err != nil {
-		return err
-	}
-	_ = metaSend(ctx, page, token, map[string]any{"id": th.Customer}, map[string]any{"text": caption})
-	return nil
-}
-
 func (d *Daemon) metaChoicesRef(ctx context.Context, page models.MetaPage, th models.MetaThread, text string, opts []string) (string, error) {
 	if len(opts) == 0 {
 		return d.metaTextRef(ctx, page, th, text)
@@ -121,17 +97,6 @@ func (d *Daemon) metaPublicReply(ctx context.Context, page models.MetaPage, th m
 		path = "/" + url.PathEscape(comment) + "/replies"
 	}
 	_ = waGraph(ctx, http.MethodPost, path, token, map[string]any{"message": metaPublicAnswer}, nil)
-}
-
-func (d *Daemon) ownerPauseOver(ctx context.Context, c models.CustomerThreadControl) bool {
-	if c.Reason != ownerPhoneReason {
-		return false
-	}
-	pause := ownerPhonePause
-	if p, set := d.ownerReplyPauseOf(ctx, c.UserID); set {
-		pause = p
-	}
-	return time.Since(c.UpdatedAt) > pause
 }
 
 func (d *Daemon) returnToAllowed(raw string) bool {

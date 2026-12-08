@@ -94,11 +94,3 @@ func choicesFit(opts []string, max, runes int) bool {
 	}
 	return true
 }
-
-func choicesVisible(text string) string {
-	rest, opts := splitChoices(text)
-	if len(opts) == 0 {
-		return text
-	}
-	return strings.TrimSpace(rest + "\n(" + strings.Join(opts, " · ") + ")")
-}

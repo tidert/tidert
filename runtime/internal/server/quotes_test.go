@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
@@ -69,33 +68,6 @@ func TestQuotes_OnlyTheOwnerCanQuoteAndTheTextComesFromTheDaemon(t *testing.T) {
 		if !strings.Contains(ctx, want) {
 			t.Fatalf("the agent's context carries %q, got:\n%s", want, ctx)
 		}
-	}
-}
-
-func TestQuotes_AnAgentReferenceBecomesAQuoteInTheChannel(t *testing.T) {
-	d := quoteDaemon(t)
-	asked := appendMsg(t, d, "chan-sess", "channel-x", sessionstore.EventUserMessage, "user", "Il faut un devis pour Acme", nil)
-	appendMsg(t, d, "member-sess", "fluxrt-code", sessionstore.EventAssistantMessage, "assistant",
-		"@jade tu peux reprendre ceci ? [m:"+itoa(asked)+"]", nil)
-	for i := 0; i < 200; i++ {
-		if _, _, _, ok := d.memberReplySince("member-sess", 0); ok {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	d.channelMirrorMemberReply(context.Background(), "member-sess")
-
-	res, err := sessionstore.ReadJSONL(d.sessionPaths.EventsFile("chan-sess"), sessionstore.JSONLBestEffort, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := res.Events[len(res.Events)-1]
-	if last.Message == nil || strings.Contains(last.Message.Content, "[m:") || !strings.Contains(last.Message.Content, "tu peux reprendre ceci") {
-		t.Fatalf("the reference token is removed from the visible text, got %+v", last.Message)
-	}
-	qs := quotesFromExtra(last.Message.Extra)
-	if len(qs) != 1 || !strings.Contains(qs[0].Text, "devis pour Acme") {
-		t.Fatalf("the referenced message travels as a quote card, got %+v", qs)
 	}
 }
 

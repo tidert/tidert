@@ -95,11 +95,6 @@ func (d *Daemon) leaveApp(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (d *Daemon) teamAgentIDs(ctx context.Context, userID string) ([]string, error) {
-	ids, _, err := d.teamAgents(ctx, userID)
-	return ids, err
-}
-
 func (d *Daemon) teamAgents(ctx context.Context, userID string) ([]string, []string, error) {
 	var rows []models.AppInstall
 	var marked int64

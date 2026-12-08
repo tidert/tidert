@@ -510,13 +510,6 @@ func (d *Daemon) testChannelProviderToken(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func (d *Daemon) resolveConfigSecrets(appID string, v any) any {
-	store := d.ensureSecretStore()
-	return resolveSecretPlaceholders(v, func(key string) (string, bool) {
-		return store.getAny(appID, key)
-	})
-}
-
 // resolveConfigSecretsForUser resolves {{secret.X}} placeholders with THIS user's
 // own secrets only (store keyed by user_id). Building a per-user trigger must never
 // fall back to getAny — that returns the first row for (app,key) regardless of

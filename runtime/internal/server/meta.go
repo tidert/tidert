@@ -394,7 +394,6 @@ func (d *Daemon) metaProfileName(ctx context.Context, page models.MetaPage, plat
 		return ""
 	}
 	if platform == platformInstagram {
-		d.rememberHandle(ctx, page.UserID, platform, id, p.Username)
 	}
 	return strings.TrimSpace(firstNonEmpty(strings.TrimSpace(p.FirstName+" "+p.LastName), p.Name, p.Username))
 }
@@ -411,8 +410,8 @@ func (d *Daemon) metaDeliverIn(ctx context.Context, page models.MetaPage, th mod
 	if err == nil && d.sessionRunner != nil && d.sessionRunner.IsRunning(th.SessionID) {
 		lateArrival(th.SessionID)
 	}
-	if err == nil && d.threadPaused(ctx, th.SessionID) {
-		d.pausedMessage(page.UserID, page.AppID, th.SessionID, th.Name, text)
+	if err == nil && d.deskPaused(ctx, th.SessionID) {
+		d.deskHeld(page.UserID, page.AppID, th.SessionID, th.Name, text)
 	}
 	if err == nil && !d.customerMayWrite(page.UserID, page.AppID, th.SessionID, "meta", th.Customer, firstNonEmpty(th.Name, th.Customer)) {
 		return
@@ -420,10 +419,10 @@ func (d *Daemon) metaDeliverIn(ctx context.Context, page models.MetaPage, th mod
 	if err == nil && !d.admitsCustomerTurn(ctx, page.UserID, page.AppID, th.SessionID, th.Platform, page.ID) {
 		return
 	}
-	if err == nil && d.guardBlocks(ctx, page.UserID, page.AppID, th.SessionID, text) {
+	if err == nil && d.deskRefuses(ctx, page.UserID, page.AppID, th.SessionID, text) {
 		return
 	}
-	if err != nil || d.sessionRunner == nil || d.sessionRunner.IsRunning(th.SessionID) || d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, page.UserID, page.AppID, th.SessionID) {
+	if err != nil || d.sessionRunner == nil || d.sessionRunner.IsRunning(th.SessionID) || d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, page.UserID, page.AppID, th.SessionID) {
 		return
 	}
 	startTurnSettled(th.SessionID, seq, func(seq uint64) {
@@ -432,16 +431,12 @@ func (d *Daemon) metaDeliverIn(ctx context.Context, page models.MetaPage, th mod
 			lateArrival(th.SessionID)
 			return
 		}
-		if d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, page.UserID, page.AppID, th.SessionID) {
+		if d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, page.UserID, page.AppID, th.SessionID) {
 			return
 		}
 		d.metaPresence(page, th)
 		d.runTurnAsyncMsg(th.SessionID, page.AppID, page.UserID, d.wakeJWT(ctx, page.UserID, ""), "", "", "", "", "", seq)
 	})
-}
-
-func (d *Daemon) metaMessage(page models.MetaPage, platform, customer, text, imageURL, audioURL string) {
-	d.metaMessageNamed(page, platform, customer, "", chanIn{}, text, imageURL, audioURL)
 }
 
 func (d *Daemon) metaMessageNamed(page models.MetaPage, platform, customer, name string, in chanIn, text, imageURL, audioURL string, kept ...sessionstore.BlobRef) {
@@ -524,7 +519,7 @@ func (d *Daemon) metaReplyAfterTurn(ctx context.Context, sessionID string) {
 	texts, upTo := d.assistantTextsSince(sessionID, th.SentUpTo)
 	texts = d.shapeCustomerReplies(ctx, ownerOf(page.UserID), sessionID, texts)
 	d.gdb.WithContext(ctx).Model(&th).Update("sent_up_to", upTo)
-	if d.guardBlocked(ctx, sessionID) {
+	if d.deskBlocked(ctx, sessionID) {
 		return
 	}
 	comment := th.PendingComment
@@ -563,7 +558,7 @@ func (d *Daemon) metaReplyAfterTurn(ctx context.Context, sessionID string) {
 				if d.logger != nil {
 					d.logger.Warn("meta: reply not sent", "page", page.ID, "err", err.Error())
 				}
-				d.customerUnreachable(ctx, page.UserID, page.AppID, sessionID)
+				d.deskNotice(page.UserID, page.AppID, sessionID, NoticeMessageFailed, map[string]string{"contact": d.contactName(ctx, page.UserID, sessionID)})
 				return
 			}
 			if comment != "" {

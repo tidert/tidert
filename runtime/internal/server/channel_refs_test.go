@@ -306,18 +306,3 @@ func TestChannelRefs_ADiskThatCannotBeWrittenNeverStopsAMessage(t *testing.T) {
 }
 
 func seqStr(n uint64) string { return strconv.FormatUint(n, 10) }
-
-func TestChannelRefs_TheOwnerNeverSeesNumbersOrMarkers(t *testing.T) {
-	if got := withoutRefNotes("[#12]\n[the customer tapped a product]\n[#13 · replying to your message: \"Robe\"]"); got != "[the customer tapped a product]" {
-		t.Fatalf("only the number notes leave the owner's view: %q", got)
-	}
-	if got := withoutRefNotes("[the customer sent a photo]"); got != "[the customer sent a photo]" {
-		t.Fatalf("other notes stay as they were: %q", got)
-	}
-	if got := chanRefsVisible("↩#12 Oui, en M aussi."); got != "Oui, en M aussi." {
-		t.Fatalf("the reply marker is hidden: %q", got)
-	}
-	if got := chanRefsVisible("Article #12 à 5 000 F"); got != "Article #12 à 5 000 F" {
-		t.Fatalf("a plain number in a reply is never touched: %q", got)
-	}
-}

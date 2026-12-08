@@ -2,7 +2,6 @@ package server
 
 import (
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -76,24 +75,6 @@ func attachmentKind(a map[string]any) string {
 		return "unknown"
 	}
 	return kind
-}
-
-func attachmentFields(a map[string]any) string {
-	keys := make([]string, 0, len(a))
-	for k, v := range a {
-		if inner, ok := v.(map[string]any); ok {
-			sub := make([]string, 0, len(inner))
-			for ik := range inner {
-				sub = append(sub, ik)
-			}
-			sort.Strings(sub)
-			keys = append(keys, k+"{"+strings.Join(sub, ",")+"}")
-			continue
-		}
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return strings.Join(keys, ",")
 }
 
 func attachmentNote(kind string, a map[string]any) string {

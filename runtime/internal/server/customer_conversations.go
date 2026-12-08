@@ -126,8 +126,6 @@ func (d *Daemon) customerRecall(ctx context.Context, userID, key string) string 
 		switch {
 		case m.Role == "assistant":
 			who = "You"
-		case strings.HasPrefix(text, ownerReplyPrefix):
-			who, text = "The owner", strings.TrimPrefix(text, ownerReplyPrefix)
 		case strings.HasPrefix(text, "["):
 			who = "Note"
 		}
@@ -168,19 +166,6 @@ func (d *Daemon) noteCallOnCustomer(ctx context.Context, line *models.VoiceLine,
 		text += " Next step: " + next
 	}
 	_, _, _ = d.appendThreadNote(ctx, line.UserID, sid, text+"]")
-}
-
-func (d *Daemon) voiceCallOfSession(ctx context.Context, userID, sessionID string) (models.VoiceCall, bool) {
-	var call models.VoiceCall
-	if sessionID == "" || d.gdb == nil || !d.gdb.Migrator().HasTable(&models.VoiceCall{}) {
-		return call, false
-	}
-	ok := d.gdb.WithContext(ctx).Where("session_id = ? AND user_id = ?", sessionID, userID).Limit(1).Find(&call).Error == nil && call.ID != "" && phoneCustomerKey(call.From) != ""
-	return call, ok
-}
-
-func (d *Daemon) appendCustomerMessage(ctx context.Context, sessionID, appID, userID, text string, images []sessionstore.BlobRef) (uint64, error) {
-	return d.appendCustomerMessageIn(ctx, sessionID, appID, userID, chanIn{}, text, images)
 }
 
 func (d *Daemon) appendCustomerMessageIn(ctx context.Context, sessionID, appID, userID string, in chanIn, text string, blobs []sessionstore.BlobRef) (uint64, error) {

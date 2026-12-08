@@ -37,23 +37,3 @@ func TestChannelResume_AFinishedTurnIsNoLongerAwaited(t *testing.T) {
 		t.Fatal("a member whose turn ended is not waiting for anything")
 	}
 }
-
-func TestChannelResume_OldOrAlreadyAnsweredWorkIsNotWokenUp(t *testing.T) {
-	d := newChannelConnectorDaemon(t, nil)
-	ctx := context.Background()
-	awaiting(t, d, "old", "old-sess", time.Now().Add(-48*time.Hour))
-	awaiting(t, d, "done", "done-sess", time.Now().Add(-time.Minute))
-	d.markInterruptedChannelMembers(ctx)
-	d.channelMemberDone(ctx, "done-sess")
-
-	d.resumeInterruptedChannelMembers(ctx)
-
-	if awaitingSince(t, d, "old") != nil {
-		t.Fatal("a message older than a day is cleared, not replayed")
-	}
-	count := 0
-	interruptedChannelMembers.Range(func(_, _ any) bool { count++; return true })
-	if count != 0 {
-		t.Fatalf("nothing is left to resume, got %d pending", count)
-	}
-}

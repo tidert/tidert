@@ -227,13 +227,6 @@ func (d *Daemon) chanReplyTo(sid, bubble string) (string, chanRef) {
 	return strings.TrimSpace(chanRefStray.ReplaceAllString(bubble, "")), target
 }
 
-func chanRefsVisible(text string) string {
-	if !strings.Contains(text, "↩") {
-		return text
-	}
-	return strings.TrimSpace(chanRefStray.ReplaceAllString(text, ""))
-}
-
 type sentID string
 
 func (s *sentID) UnmarshalJSON(raw []byte) error {
@@ -296,20 +289,6 @@ func sentOK(err error) error {
 }
 
 var chanRefNoteLine = regexp.MustCompile(`^\[#\d{1,12}( · .*)?\]$`)
-
-func withoutRefNotes(text string) string {
-	if !strings.Contains(text, "[#") {
-		return text
-	}
-	lines := strings.Split(text, "\n")
-	kept := lines[:0]
-	for _, l := range lines {
-		if !chanRefNoteLine.MatchString(strings.TrimSpace(l)) {
-			kept = append(kept, l)
-		}
-	}
-	return strings.TrimSpace(strings.Join(kept, "\n"))
-}
 
 func (d *Daemon) chanRefPending(sid, id string) (chanRef, bool, bool) {
 	if !chanRefsOn() || sid == "" || id == "" {

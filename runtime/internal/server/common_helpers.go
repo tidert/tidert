@@ -135,13 +135,6 @@ func ruleLocation(tz string) *time.Location {
 	return time.Local
 }
 
-func (d *Daemon) canRunInBackground(ctx context.Context, principal string) bool {
-	if d.cfg == nil || !d.cfg.Auth.Enabled {
-		return true
-	}
-	return d.wakeJWT(ctx, principal, "") != ""
-}
-
 func (d *Daemon) emitNotification(owner, kind, title, sessionID, appID string, params map[string]string) {
 	if d.rt == nil || d.envelopeBuilder == nil || owner == "" {
 		return
@@ -160,22 +153,6 @@ func (d *Daemon) emitNotification(owner, kind, title, sessionID, appID string, p
 		},
 	}
 	_ = d.rt.Emit(context.Background(), bridgeNamespace, "user:"+owner, "event", d.envelopeBuilder.Build(&note))
-}
-
-func (d *Daemon) toolSessionWorkdir(sessionID string) string {
-	if d.sessionStore == nil || sessionID == "" {
-		return ""
-	}
-	if root, _, isSub := sessionstore.SubAgentSession(sessionID); isSub {
-		sessionID = root
-	}
-	st, err := d.sessionStore.State(sessionID)
-	if err != nil {
-		return ""
-	}
-	st.RLock()
-	defer st.RUnlock()
-	return st.Workdir
 }
 
 func (d *Daemon) dispatchAuthEvent(eventKey, toUserID string, variables map[string]any) {

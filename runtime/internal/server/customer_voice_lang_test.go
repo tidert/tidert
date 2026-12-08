@@ -3,35 +3,29 @@ package server
 import (
 	"context"
 	"testing"
-	"time"
-
-	"github.com/fluxrt/fluxrt/runtime/internal/identity"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 )
 
-func TestVoiceNote_TheCompanysCountryImposesTheLanguage(t *testing.T) {
-	t.Setenv("FLUXRT_DEFAULT_COUNTRY", "")
-	t.Setenv("FLUXRT_PAY_DEFAULT_COUNTRY", "")
+func TestVoiceNote_TheServersCountryElseTheOwnersLanguageImposesTheLanguage(t *testing.T) {
 	h := voiceHarness(t)
 	d := h.daemon
 	ctx := context.Background()
-	if err := d.gdb.AutoMigrate(&models.CompanyProfile{}); err != nil {
-		t.Fatal(err)
+	userLocales.Store("lagos", "fr")
+	userLocales.Store("nowhere", "es-MX")
+	t.Cleanup(func() { userLocales.Delete("lagos"); userLocales.Delete("nowhere") })
+
+	t.Setenv("FLUXRT_DEFAULT_COUNTRY", "CI")
+	t.Setenv("FLUXRT_PAY_DEFAULT_COUNTRY", "")
+	if got := d.voiceNoteLanguage(ctx, "lagos"); got != "fr" {
+		t.Fatalf("a server in Côte d'Ivoire transcribes in French whatever the owner's app says, got %q", got)
 	}
-	company := func(owner, country, locale string) {
-		d.gdb.Create(&models.CompanyProfile{OwnerScope: identity.UserScope(owner), Answers: `{"country":{"label":"Country","value":"` + country + `"}}`, UpdatedAt: time.Now()})
-		if locale != "" {
-			userLocales.Store(owner, locale)
-			t.Cleanup(func() { userLocales.Delete(owner) })
-		}
+	t.Setenv("FLUXRT_DEFAULT_COUNTRY", "BR")
+	if got := d.voiceNoteLanguage(ctx, "nowhere"); got != "pt" {
+		t.Fatalf("a server in Brazil transcribes in Portuguese, got %q", got)
 	}
-	company("ivoire", "CI", "en")
-	company("lagos", "NG", "fr")
-	company("rio", "BR", "")
-	company("nowhere", "", "es-MX")
-	for owner, want := range map[string]string{"ivoire": "fr", "lagos": "en", "rio": "pt", "nowhere": "es", "unknown": "fr"} {
+	t.Setenv("FLUXRT_DEFAULT_COUNTRY", "")
+	for owner, want := range map[string]string{"nowhere": "es", "unknown": ""} {
 		if got := d.voiceNoteLanguage(ctx, owner); got != want {
-			t.Fatalf("%s: the voice note is transcribed in %q, got %q", owner, want, got)
+			t.Fatalf("%s: without a country the owner's language decides, else none: want %q, got %q", owner, want, got)
 		}
 	}
 }

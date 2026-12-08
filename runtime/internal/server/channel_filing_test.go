@@ -10,26 +10,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
-func TestChannelBrief_CarriesOwnerRulesAndTheFilingPlan(t *testing.T) {
-	def := &schema.AppDefinition{
-		App: schema.AppMeta{AppID: "channel-x", Name: "Ops"},
-		Channel: &schema.ChannelBlock{
-			Rules:   "Always answer in French.",
-			Folders: []schema.ChannelFolder{{Path: "Rapports", Purpose: "final reports"}, {Path: "Projets/<nom>/"}},
-			Members: []schema.ChannelMember{{Handle: "nina", AppID: "chat", Rules: "Never email a client."}, {Handle: "jade", AppID: "chat"}},
-		},
-	}
-	nina := channelBriefing(def, &def.Channel.Members[0])
-	for _, want := range []string{"Always answer in French.", "Never email a client.", "Rapports/ — final reports", "Projets/<nom>/", "Never leave a file at the root"} {
-		if !strings.Contains(nina, want) {
-			t.Fatalf("nina's brief misses %q:\n%s", want, nina)
-		}
-	}
-	if jade := channelBriefing(def, &def.Channel.Members[1]); strings.Contains(jade, "Never email a client.") {
-		t.Fatal("a member's own rules never reach the others")
-	}
-}
-
 func TestChannelFolders_MadeOnceAndNeverRecreatedAfterTheOwnerDeletesThem(t *testing.T) {
 	wd := t.TempDir()
 	ch := &schema.ChannelBlock{Folders: []schema.ChannelFolder{{Path: "Rapports"}, {Path: "Projets/<nom>/"}, {Path: "../escape"}, {Path: ".hidden"}}}
@@ -126,12 +106,5 @@ func TestFilingBrief_CodeGoesInItsOwnSubfolderOfTheProject(t *testing.T) {
 	}
 	if got := channelCodeFolder(&schema.ChannelBlock{CodeFolder: "../x"}); got != "Code" {
 		t.Fatalf("a bad name falls back to Code: %q", got)
-	}
-}
-
-func TestPageExcerpt_ReadsLikeTextNotMarkdown(t *testing.T) {
-	got := pageExcerpt("# **Horaires du Fournil**\n\n| Jour | Horaires |\n| --- | --- |\n| Lundi | Fermé |\n")
-	if got != "Horaires du Fournil — Jour · Horaires — Lundi · Fermé" {
-		t.Fatalf("excerpt = %q", got)
 	}
 }

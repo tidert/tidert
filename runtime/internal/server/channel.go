@@ -67,10 +67,6 @@ func (t channelTeammate) at(handle string) string {
 	return handle
 }
 
-func channelBriefing(def *schema.AppDefinition, self *schema.ChannelMember) string {
-	return channelBriefingWith(def, self, nil)
-}
-
 func clipBrief(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len([]rune(s)) <= n {
