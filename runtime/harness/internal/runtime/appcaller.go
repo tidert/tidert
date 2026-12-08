@@ -3,7 +3,7 @@ package runtime
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 type engineAppCaller struct {

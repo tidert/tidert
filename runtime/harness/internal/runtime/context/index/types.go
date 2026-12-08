@@ -1,7 +1,7 @@
 package index
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 type IndexedTool struct {

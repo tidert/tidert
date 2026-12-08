@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 const RecoveryReason = "daemon_restarted"

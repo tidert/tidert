@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 type MemoryWriter interface {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
 )
 
 type grants map[string]bool

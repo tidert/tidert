@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 var updateSnapshot = flag.Bool("update", false, "rewrite the bifrost tool specs snapshot")

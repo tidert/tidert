@@ -1,7 +1,7 @@
 package injection
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 func builtinToolSpecs() []llm.ToolSpec {

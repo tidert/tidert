@@ -7,9 +7,9 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 type capturingInner struct{ got string }

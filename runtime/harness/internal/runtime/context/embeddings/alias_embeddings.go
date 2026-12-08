@@ -1,6 +1,6 @@
 package embeddings
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/embeddings"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness/embeddings"
 
 // Moved to github.com/fluxrt/fluxrt/runtime/internal/application/embeddings; these names keep the callers compiling unchanged.
 

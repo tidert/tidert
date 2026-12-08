@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 type specLookup map[string]*tool.Spec

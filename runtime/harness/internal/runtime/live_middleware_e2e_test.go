@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func TestLiveMiddleware_ContentFilterBlocks(t *testing.T) {

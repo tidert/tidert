@@ -6,8 +6,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
 )
 
 type agentManagerAdapter struct{ m *subagent.Manager }

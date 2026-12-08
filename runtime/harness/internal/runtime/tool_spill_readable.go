@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
 )
 
 var spillReaders = map[string]bool{"filesystem.read": true, "filesystem.grep": true, "fs.read": true}

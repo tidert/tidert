@@ -3,8 +3,8 @@ package flow
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 // A parallel branch's own cycle must count against the flow's outer

@@ -6,8 +6,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func boolp(b bool) *bool { return &b }

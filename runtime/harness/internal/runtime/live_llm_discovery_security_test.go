@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 func TestLive_DiscoverySearchTools(t *testing.T) {

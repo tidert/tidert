@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 type taskIDFakeSessions struct{}

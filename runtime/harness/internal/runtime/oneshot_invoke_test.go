@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 type fakeOneShotApps struct {

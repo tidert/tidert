@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/connector"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
 )
 
 // connectorModuleID is the single module id every Hub connector tool lives under.

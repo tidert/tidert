@@ -3,7 +3,7 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func TestValidateOneShotOutput_NoSchemaDefAcceptsAnyJSON(t *testing.T) {

@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/attachments"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 func agentCanReadFiles(agent *schema.Agent) bool {

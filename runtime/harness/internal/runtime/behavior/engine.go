@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 type Engine struct {

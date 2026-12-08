@@ -10,9 +10,9 @@ import (
 
 	runtimepkg "github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 type isoResult struct {

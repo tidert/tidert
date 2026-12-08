@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 func TestJSONSchemaType_ValidForProviders(t *testing.T) {

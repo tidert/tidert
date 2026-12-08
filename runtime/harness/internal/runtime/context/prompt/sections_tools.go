@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
 )
 
 type OperatingGuideSection struct{}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 type IdentitySection struct{}

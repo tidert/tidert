@@ -13,11 +13,11 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/injection"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	rtskills "github.com/fluxrt/fluxrt/runtime/internal/application/skills"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	rtskills "github.com/fluxrt/fluxrt/runtime/pkg/harness/skills"
 )
 
 type ModuleActions interface {

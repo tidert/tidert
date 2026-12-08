@@ -18,14 +18,14 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/dispatch"
+	fsmod "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
 )
 
 type multiSession struct {

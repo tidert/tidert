@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func TestCloudWorkspaceBounds_GatedByCloudAndAgent(t *testing.T) {

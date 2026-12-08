@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func flowApp(tool string, params map[string]any) *appmgr.RuntimeApp {

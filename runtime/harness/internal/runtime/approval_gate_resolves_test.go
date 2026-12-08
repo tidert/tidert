@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/approval"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 // Reproduces the h15 hook-stress finding: a gate hook on approval_request

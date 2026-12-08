@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/decide"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/decide"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 var decideClient = decide.Default

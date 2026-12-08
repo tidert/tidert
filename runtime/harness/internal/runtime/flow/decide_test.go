@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/decide"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/decide"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func decideNode() schema.FlowNode {

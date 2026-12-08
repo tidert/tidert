@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/errclass"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/errclass"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 type fakeSink struct {

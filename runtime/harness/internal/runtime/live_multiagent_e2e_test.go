@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
 )
 
 type liveAgentAdapter struct{ m *subagent.Manager }

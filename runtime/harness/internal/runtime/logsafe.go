@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 var (

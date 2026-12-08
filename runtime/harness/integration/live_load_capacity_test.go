@@ -28,9 +28,9 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
 )
 
 const loadAppYAML = `schema_version: 2

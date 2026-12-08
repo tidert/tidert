@@ -7,10 +7,10 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/wiring"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/bgtask"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
 )
 
 var _ harness.Factory = Build

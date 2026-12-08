@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 const DefaultFocusBudget = 10000

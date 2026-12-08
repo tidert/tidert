@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func resolveAgent(def *schema.AppDefinition, agentID string) *schema.Agent {

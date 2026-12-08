@@ -3,8 +3,8 @@ package runtime
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 func (e *Engine) fireHook(ctx context.Context, appID string, agent *schemaAgent, fired schema.HookEvent, payload hooks.Payload) hooks.FireResult {

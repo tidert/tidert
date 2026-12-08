@@ -11,9 +11,9 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/jsonrepair"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/jsonrepair"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
 )
 
 type MetaDispatcher struct {

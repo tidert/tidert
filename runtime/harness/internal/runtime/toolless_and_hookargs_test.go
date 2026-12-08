@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	runtime "github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 // An app that declares nothing must still be told plainly, and the sentence

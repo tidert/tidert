@@ -3,7 +3,7 @@ package runtime
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
 )
 
 const emptyReplyNudge = "Your last reply was empty: you only thought about the answer, so the user saw nothing. Write your answer now as your reply. If you deliberately have nothing to say, reply with an empty message again."

@@ -10,10 +10,10 @@ import (
 	"time"
 
 	dgruntime "github.com/fluxrt/fluxrt/runtime/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/catalog"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/compiler"
+	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

@@ -6,9 +6,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
 )
 
 type PromptContext struct {
