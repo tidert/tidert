@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"

@@ -23,7 +23,7 @@ POST /v1/conversations/{id}/messages            internal/server/apiv1_conversati
   └─ session message handler                    internal/server/api_sessions.go  (postMessage)
        └─ session runner wakes a turn           runtime.TurnInput
             └─ Engine.Run                       internal/runtime/engine.go
-                 ├─ app definition (compiled)   internal/appmgr → internal/compiler
+                 ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
                  ├─ session state, event log    internal/runtime/sessionstore
                  ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
                  ├─ tool call                   internal/runtime/tooldispatcher.go
@@ -45,8 +45,8 @@ A turn, a message or a tool call never queries the database. Everything a turn r
 
 An app is a YAML manifest (`schema_version: 2`): agents, their model, the modules and tools they may use, approvals, context, channels. See `examples/` and `docs-site/docs/language/`.
 
-- `internal/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
-- `internal/appmgr`: installs, upgrades and lists apps. `internal/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
+- `internal/application/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
+- `internal/application/appmgr`: installs, upgrades and lists apps. `internal/application/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
 
 ## Modules
 
@@ -68,13 +68,13 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | Sessions and event log | `internal/runtime/sessionstore`, `internal/infrastructure/persistence` |
 | Context building, compaction | `internal/runtime/context`, `internal/runtime/contextcompact` |
 | Models | `internal/infrastructure/llm` (providers in `internal/infrastructure/llm/bifrost`, tool-call parsing in `internal/infrastructure/llm/toolcall`) |
-| Manifests | `internal/compiler`, `internal/appmgr` |
+| Manifests | `internal/application/compiler`, `internal/application/appmgr` |
 | Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
 | Workers | `internal/infrastructure/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
 | MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
-| Knowledge base, search | `internal/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
+| Knowledge base, search | `internal/application/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
 | Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
-| Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
+| Background jobs, channels | `internal/application/background`, `cmd/fluxrt-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs-site/` |

@@ -6,8 +6,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
 )
 
 const secretSentinel = "••• set"

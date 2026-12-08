@@ -17,8 +17,8 @@ import (
 	"golang.org/x/net/html"
 	yaml "gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 )
 
 type liteBackend struct {

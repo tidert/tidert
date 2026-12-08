@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 func validateOneShotInput(input *schema.InputConfig, raw string) error {

@@ -10,10 +10,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"

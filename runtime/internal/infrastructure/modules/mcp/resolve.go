@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 func (m *Module) resolveServer(ctx context.Context, id string, sc schema.MCPServerConfig, autoInstall bool) (connectSpec, bool) {

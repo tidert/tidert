@@ -9,8 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 )
 
 type v1Agent struct {

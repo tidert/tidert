@@ -14,7 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )

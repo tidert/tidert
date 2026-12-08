@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/voice"
 )
 
 func TestCallTools_KeepOnlyWhatMakesSenseOnACall(t *testing.T) {

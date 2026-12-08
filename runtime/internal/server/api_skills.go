@@ -7,9 +7,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/userskills"
 )
 
 type skillContentAdapter struct{ inner meta.SkillLoader }

@@ -11,7 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 )
 
 type appCopyRequest struct {

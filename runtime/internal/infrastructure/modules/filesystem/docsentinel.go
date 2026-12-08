@@ -5,7 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/docstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 

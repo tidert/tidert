@@ -4,12 +4,12 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/background/adapter/discord"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/adapter/rss"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/adapter/telegram"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/adapter/webhook"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/adapter/whatsapp"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/store"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/discord"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/rss"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/telegram"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/webhook"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/whatsapp"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
 )
 
 func TestDisarmFunc_ReachesWebhookAndWhatsapp(t *testing.T) {

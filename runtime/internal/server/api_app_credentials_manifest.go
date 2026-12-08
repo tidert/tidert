@@ -9,9 +9,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 type credManifestAvailable struct {

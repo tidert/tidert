@@ -14,7 +14,7 @@
 *.coverprofile
 coverage.*
 profile.cov
-internal/compiler/zz_scratch*_test.go
+internal/application/compiler/zz_scratch*_test.go
 
 # Local state of a daemon run from this folder (sessions, databases, its git store): it lives in ~/.fluxrt
 .fluxrt/

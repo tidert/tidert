@@ -15,7 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	lkproto "github.com/livekit/protocol/livekit"
 
-	lktransport "github.com/fluxrt/fluxrt/runtime/internal/voice/transport/livekit"
+	lktransport "github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/livekit"
 )
 
 const voiceRoomTokenTTL = 10 * time.Minute

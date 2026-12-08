@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	compilercatalog "github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
+	compilercatalog "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/identity"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
 )
 
 func TestIdentityVars_AnUploadedFileReachesTheAgentAsItsPathNotItsName(t *testing.T) {

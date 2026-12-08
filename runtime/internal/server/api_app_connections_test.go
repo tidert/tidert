@@ -12,11 +12,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/credentials"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
 )

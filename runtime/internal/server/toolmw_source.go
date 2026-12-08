@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/toolmw"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

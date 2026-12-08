@@ -1,6 +1,6 @@
 package hooks
 
-import "github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 
 const BuiltinTaskCompletionGuardID = "fluxrt.builtin.task_completion_guard"
 

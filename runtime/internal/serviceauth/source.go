@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/background/userauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
 )
 
 const renewBefore = 90 * time.Second

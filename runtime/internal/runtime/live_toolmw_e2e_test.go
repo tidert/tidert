@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/toolmw"
 )
 
 type onionSource struct{ p dispatch.ToolPipeline }

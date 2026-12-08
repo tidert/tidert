@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 )
 
 func TestManifest_NoInstructionOfAnyBuiltinAppReachesSomeoneWhoDoesNotOwnIt(t *testing.T) {
-	files, _ := filepath.Glob("../appmgr/builtins/*/app.yaml")
+	files, _ := filepath.Glob("../application/appmgr/builtins/*/app.yaml")
 	if len(files) == 0 {
 		t.Fatal("no builtin app found")
 	}

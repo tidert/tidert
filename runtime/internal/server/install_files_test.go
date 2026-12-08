@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 )
 
 var installAppIDPattern = regexp.MustCompile(`(?m)^\s*app_id:\s*"?([\w.-]+)"?`)

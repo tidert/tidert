@@ -174,7 +174,7 @@ context:
 
 ## Implementation
 
-- Schema: `internal/compiler/schema/context_inject.go` (`ContextBlock`,
+- Schema: `internal/application/compiler/schema/context_inject.go` (`ContextBlock`,
   `ContextSection`).
 - Renderer: `internal/runtime/context/ctxinject` (pure; data bag, dotted-path
   resolve, `{{}}` interpolation, builtins, `when`, priority, app/agent merge).

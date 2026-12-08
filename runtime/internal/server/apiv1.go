@@ -24,9 +24,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
-	"github.com/fluxrt/fluxrt/runtime/internal/publicapi"
 )
 
 // The public API (/v1) is a facade: each call is checked, then run by the same

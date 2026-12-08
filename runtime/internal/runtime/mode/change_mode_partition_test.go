@@ -3,7 +3,7 @@ package mode
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 // A read-only mode grants no write tools, but change_mode (a meta-tool) must
