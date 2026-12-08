@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -40,7 +40,7 @@ func (f *fakeAppGetter) Get(_ context.Context, appID string) (*appmgr.RuntimeApp
 	}, nil
 }
 
-func partsText(out agentrun.ToolOutcome) string {
+func partsText(out harness.ToolOutcome) string {
 	var b strings.Builder
 	for _, p := range out.Parts {
 		b.WriteString(p.Text)
@@ -92,12 +92,12 @@ func TestModuleConfigInjection_LivePostgres(t *testing.T) {
 		t.Fatalf("register: %v", err)
 	}
 
-	query := func(byok bool, user string) agentrun.ToolOutcome {
+	query := func(byok bool, user string) harness.ToolOutcome {
 		a := &dispatch.BusAdapter{
 			Bus:           bus,
 			ModuleConfigs: appModuleConfigSource{apps: &fakeAppGetter{byok: byok, cfg: yamlCfg}, deltas: store},
 		}
-		return a.Dispatch(context.Background(), agentrun.ToolInvocation{
+		return a.Dispatch(context.Background(), harness.ToolInvocation{
 			Name:   "database.query",
 			AppID:  "db-test",
 			UserID: user,

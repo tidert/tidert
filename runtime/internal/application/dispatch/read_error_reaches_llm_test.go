@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/adapter"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
@@ -19,7 +19,7 @@ func TestReadError_ReachesLLM(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: false, Error: errMsg}}
 	a := dispatch.NewBusAdapter(bus)
 
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{
 		Name: "filesystem.read",
 		Args: map[string]any{"path": `C:\x\buggy.go`},
 	})

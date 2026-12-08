@@ -1,45 +1,45 @@
 package runtime
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/agentrun; these names keep the callers compiling unchanged.
-const DefaultOneShotTimeout = agentrun.DefaultOneShotTimeout
+// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+const DefaultOneShotTimeout = harness.DefaultOneShotTimeout
 
-type AgentResult = agentrun.AgentResult
-type AppSecretLookup = agentrun.AppSecretLookup
-type BackgroundNotification = agentrun.BackgroundNotification
-type BackgroundNotifier = agentrun.BackgroundNotifier
-type CredentialResolver = agentrun.CredentialResolver
-type EmergencyCompactor = agentrun.EmergencyCompactor
-type HookSource = agentrun.HookSource
-type MediaGenerator = agentrun.MediaGenerator
-type OneShotInvokeRequest = agentrun.OneShotInvokeRequest
-type OneShotInvokeResult = agentrun.OneShotInvokeResult
-type OneShotInvoker = agentrun.OneShotInvoker
-type PathPolicySource = agentrun.PathPolicySource
-type Recorder = agentrun.Recorder
-type Runner = agentrun.Runner
-type SkillContent = agentrun.SkillContent
-type SubAgentSpec = agentrun.SubAgentSpec
-type ToolDispatcher = agentrun.ToolDispatcher
-type ToolInvocation = agentrun.ToolInvocation
-type ToolOutcome = agentrun.ToolOutcome
-type ToolSpecLookup = agentrun.ToolSpecLookup
-type TurnInput = agentrun.TurnInput
-type TurnResult = agentrun.TurnResult
+type AgentResult = harness.AgentResult
+type AppSecretLookup = harness.AppSecretLookup
+type BackgroundNotification = harness.BackgroundNotification
+type BackgroundNotifier = harness.BackgroundNotifier
+type CredentialResolver = harness.CredentialResolver
+type EmergencyCompactor = harness.EmergencyCompactor
+type HookSource = harness.HookSource
+type MediaGenerator = harness.MediaGenerator
+type OneShotInvokeRequest = harness.OneShotInvokeRequest
+type OneShotInvokeResult = harness.OneShotInvokeResult
+type OneShotInvoker = harness.OneShotInvoker
+type PathPolicySource = harness.PathPolicySource
+type Recorder = harness.Recorder
+type Runner = harness.Runner
+type SkillContent = harness.SkillContent
+type SubAgentSpec = harness.SubAgentSpec
+type ToolDispatcher = harness.ToolDispatcher
+type ToolInvocation = harness.ToolInvocation
+type ToolOutcome = harness.ToolOutcome
+type ToolSpecLookup = harness.ToolSpecLookup
+type TurnInput = harness.TurnInput
+type TurnResult = harness.TurnResult
 
-var ErrOneShotAppNotFound = agentrun.ErrOneShotAppNotFound
-var ErrOneShotDepthExceeded = agentrun.ErrOneShotDepthExceeded
-var ErrOneShotInputInvalid = agentrun.ErrOneShotInputInvalid
-var ErrOneShotInputRequired = agentrun.ErrOneShotInputRequired
-var ErrOneShotInputUnsupported = agentrun.ErrOneShotInputUnsupported
-var ErrOneShotNotOneShotMode = agentrun.ErrOneShotNotOneShotMode
-var ErrOneShotOutputSchemaMismatch = agentrun.ErrOneShotOutputSchemaMismatch
-var ErrTurnSafetyCutoff = agentrun.ErrTurnSafetyCutoff
-var NewAgentRunID = agentrun.NewAgentRunID
-var PingTurnKeepalive = agentrun.PingTurnKeepalive
-var RecorderFromContext = agentrun.RecorderFromContext
-var WithRecorder = agentrun.WithRecorder
-var WithTurnKeepalive = agentrun.WithTurnKeepalive
+var ErrOneShotAppNotFound = harness.ErrOneShotAppNotFound
+var ErrOneShotDepthExceeded = harness.ErrOneShotDepthExceeded
+var ErrOneShotInputInvalid = harness.ErrOneShotInputInvalid
+var ErrOneShotInputRequired = harness.ErrOneShotInputRequired
+var ErrOneShotInputUnsupported = harness.ErrOneShotInputUnsupported
+var ErrOneShotNotOneShotMode = harness.ErrOneShotNotOneShotMode
+var ErrOneShotOutputSchemaMismatch = harness.ErrOneShotOutputSchemaMismatch
+var ErrTurnSafetyCutoff = harness.ErrTurnSafetyCutoff
+var NewAgentRunID = harness.NewAgentRunID
+var PingTurnKeepalive = harness.PingTurnKeepalive
+var RecorderFromContext = harness.RecorderFromContext
+var WithRecorder = harness.WithRecorder
+var WithTurnKeepalive = harness.WithTurnKeepalive
 
-type BlobLoader = agentrun.BlobLoader
+type BlobLoader = harness.BlobLoader

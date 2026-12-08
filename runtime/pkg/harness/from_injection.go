@@ -1,4 +1,4 @@
-package agentrun
+package harness
 
 type FocusRequest struct {
 	Required  []string `json:"required,omitempty"`

@@ -1,6 +1,6 @@
 package injection
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/agentrun; these names keep the callers compiling unchanged.
-type FocusRequest = agentrun.FocusRequest
+// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+type FocusRequest = harness.FocusRequest

@@ -6,16 +6,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
 func TestAPIv1_FocusSkillsAreCheckedLikeToolNames(t *testing.T) {
 	ok := httptest.NewRecorder()
-	if !v1Focus(ok, httptest.NewRequest(http.MethodPost, "/", nil), &agentrun.FocusRequest{Skills: []string{"prospect-list-builder", "/campaign-planning"}}) {
+	if !v1Focus(ok, httptest.NewRequest(http.MethodPost, "/", nil), &harness.FocusRequest{Skills: []string{"prospect-list-builder", "/campaign-planning"}}) {
 		t.Fatalf("valid skill names refused: %d %s", ok.Code, ok.Body.String())
 	}
 	blank := httptest.NewRecorder()
-	if v1Focus(blank, httptest.NewRequest(http.MethodPost, "/", nil), &agentrun.FocusRequest{Skills: []string{" "}}) || blank.Code != http.StatusUnprocessableEntity || !strings.Contains(blank.Body.String(), "focus.skills") {
+	if v1Focus(blank, httptest.NewRequest(http.MethodPost, "/", nil), &harness.FocusRequest{Skills: []string{" "}}) || blank.Code != http.StatusUnprocessableEntity || !strings.Contains(blank.Body.String(), "focus.skills") {
 		t.Fatalf("a blank skill name was accepted (%d %s)", blank.Code, blank.Body.String())
 	}
 }

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -140,7 +140,7 @@ func filingNudge(ch *schema.ChannelBlock, wd, target string) string {
 	return msg + "Save it again in the right folder, delete the copy at the root, and say where it is now."
 }
 
-func (d *Daemon) channelFilingNudge(ctx context.Context, call agentrun.ToolInvocation, moduleID, action string) string {
+func (d *Daemon) channelFilingNudge(ctx context.Context, call harness.ToolInvocation, moduleID, action string) string {
 	if moduleID != "filesystem" || action != "write" {
 		return ""
 	}
@@ -287,7 +287,7 @@ func attachedFileOf(tc *sessionstore.ToolCallState, resultText string) (attached
 	return f, true
 }
 
-func (d *Daemon) attachmentsSince(sid string, since uint64) ([]attachedFile, []agentrun.ItemRef) {
+func (d *Daemon) attachmentsSince(sid string, since uint64) ([]attachedFile, []harness.ItemRef) {
 	st, err := d.sessionStore.State(sid)
 	if err != nil || st == nil {
 		return nil, nil
@@ -297,9 +297,9 @@ func (d *Daemon) attachmentsSince(sid string, since uint64) ([]attachedFile, []a
 	return attachmentsIn(st, since)
 }
 
-func attachmentsIn(st *sessionstore.SessionState, since uint64) ([]attachedFile, []agentrun.ItemRef) {
+func attachmentsIn(st *sessionstore.SessionState, since uint64) ([]attachedFile, []harness.ItemRef) {
 	var files []attachedFile
-	var items []agentrun.ItemRef
+	var items []harness.ItemRef
 	seen := map[string]bool{}
 	for i := len(st.Messages) - 1; i >= 0; i-- {
 		m := st.Messages[i]
@@ -342,21 +342,21 @@ func attachmentsIn(st *sessionstore.SessionState, since uint64) ([]attachedFile,
 
 const itemExcerptRunes = 180
 
-func (d *Daemon) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (agentrun.ItemRef, error) {
+func (d *Daemon) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (harness.ItemRef, error) {
 	resolve, ok := itemKinds[strings.ToLower(strings.TrimSpace(kind))]
 	if !ok {
-		return agentrun.ItemRef{}, fmt.Errorf("kind must be %s", itemKindList())
+		return harness.ItemRef{}, fmt.Errorf("kind must be %s", itemKindList())
 	}
 	return resolve(d, ctx, callerUser, callerSession, strings.TrimSpace(ref))
 }
 
 const attachedItemsExtraKey = "attached_items"
 
-func attachedItemOf(tc *sessionstore.ToolCallState, resultText string) (agentrun.ItemRef, bool) {
+func attachedItemOf(tc *sessionstore.ToolCallState, resultText string) (harness.ItemRef, bool) {
 	if tc == nil || tc.Status != "completed" || tc.Error != "" || !strings.HasSuffix(strings.ToLower(tc.Name), "attach_item") {
-		return agentrun.ItemRef{}, false
+		return harness.ItemRef{}, false
 	}
-	var item agentrun.ItemRef
+	var item harness.ItemRef
 	if s, ok := tc.Output.(string); ok && s != "" {
 		resultText = s
 	} else if tc.Output != nil {
@@ -365,7 +365,7 @@ func attachedItemOf(tc *sessionstore.ToolCallState, resultText string) (agentrun
 		}
 	}
 	if json.Unmarshal([]byte(resultText), &item) != nil || item.ID == "" || item.Kind == "" {
-		return agentrun.ItemRef{}, false
+		return harness.ItemRef{}, false
 	}
 	return item, true
 }

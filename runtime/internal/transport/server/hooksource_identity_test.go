@@ -4,17 +4,17 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
-type capturingDispatcher struct{ got agentrun.ToolInvocation }
+type capturingDispatcher struct{ got harness.ToolInvocation }
 
-func (c *capturingDispatcher) Dispatch(_ context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (c *capturingDispatcher) Dispatch(_ context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	c.got = call
-	return agentrun.ToolOutcome{Status: "completed"}
+	return harness.ToolOutcome{Status: "completed"}
 }
 
 func TestHookToolCall_RunsAsTheSessionThatFiredIt(t *testing.T) {

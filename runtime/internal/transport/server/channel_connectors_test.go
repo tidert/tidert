@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 
@@ -226,7 +226,7 @@ func installChannelWithModel(t *testing.T, h *appMgrHarness, dir, version, model
 func TestChannelDeliver_RunsMemberInItsModeAndModel(t *testing.T) {
 	h := newTeamsTestHarness(t)
 	modes := make(chan string, 8)
-	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
 		modes <- in.Mode
 		return nil
 	}, turnSafetyCutoff, h.daemon.logger)
@@ -402,7 +402,7 @@ func TestChannelPost_SkillReachesOnlyTheAddressedMembersTurn(t *testing.T) {
 	})
 	type run struct{ app, skill string }
 	runs := make(chan run, 8)
-	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
 		runs <- run{in.AppID, in.Skill}
 		return nil
 	}, turnSafetyCutoff, h.daemon.logger)
@@ -452,7 +452,7 @@ func TestChannelPost_SkillWaitsForABusyMemberInsteadOfBeingDropped(t *testing.T)
 	release := make(chan struct{})
 	skills := make(chan string, 8)
 	var first sync.Once
-	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	h.daemon.sessionRunner = newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
 		skills <- in.Skill
 		first.Do(func() { <-release })
 		return nil

@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
@@ -135,7 +135,7 @@ type Daemon struct {
 	ctxParts          sync.Map
 	identityVars      sync.Map
 	compactionAttempt sync.Map // sessionID -> time.Time of last proactive compaction attempt
-	agents            agentrun.SubAgents
+	agents            harness.SubAgents
 
 	appCompiler  *compiler.Compiler
 	appMgr       appmgr.Manager
@@ -153,12 +153,12 @@ type Daemon struct {
 	moduleSettings *modulesettings.Store
 	mcpHub         *mcphub.Client
 
-	harnessFactory   agentrun.Factory
-	engine           agentrun.Runner
+	harnessFactory   harness.Factory
+	engine           harness.Runner
 	grantOnce        func(sessionID, toolName string, params map[string]any)
-	oneShot          agentrun.OneShotInvoker
+	oneShot          harness.OneShotInvoker
 	hookSrc          *hookSource
-	promptBuilder    agentrun.PromptCache
+	promptBuilder    harness.PromptCache
 	sessionRunner    *sessionRunner
 	lifecycle        lifecycleFirer
 	approvalRegistry *approval.Registry
@@ -196,7 +196,7 @@ type Daemon struct {
 func (d *Daemon) SetConfigPath(path string) { d.cfgPath = path }
 
 // Build assembles the daemon; harness builds the agent engine, nil runs the daemon without one.
-func Build(cfg *config.Config, harness agentrun.Factory) (*Daemon, error) {
+func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	if isolatesAgents(cfg) && os.Getenv(safehttp.EgressGuardEnv) == "" {
 		_ = os.Setenv(safehttp.EgressGuardEnv, "1")
 	}
@@ -462,7 +462,7 @@ func Build(cfg *config.Config, harness agentrun.Factory) (*Daemon, error) {
 
 	d := &Daemon{
 		cfg:                 cfg,
-		harnessFactory:      harness,
+		harnessFactory:      factory,
 		logger:              logger,
 		logFile:             logFile,
 		httpSrv:             httpSrv,
@@ -691,7 +691,7 @@ func (d *Daemon) SocketIOBridge() *SocketIOBridge                { return d.brid
 func (d *Daemon) SessionPaths() sessionstore.Paths               { return d.sessionPaths }
 func (d *Daemon) WorkerManager() *worker.Manager                 { return d.workerMgr }
 func (d *Daemon) LLM() *llm.Client                               { return d.llmClient }
-func (d *Daemon) Engine() agentrun.Runner                        { return d.engine }
+func (d *Daemon) Engine() harness.Runner                         { return d.engine }
 func (d *Daemon) EventBus() ports.EventBus                       { return d.eventBus }
 
 func (d *Daemon) buildEngine() {
@@ -703,7 +703,7 @@ func (d *Daemon) buildEngine() {
 		d.logger.Info("daemon: runtime engine disabled (no harness)")
 		return
 	}
-	host := agentrun.Host{
+	host := harness.Host{
 		Config:            d.cfg,
 		Logger:            d.logger,
 		Apps:              d.appMgr,
@@ -932,12 +932,12 @@ func (d *Daemon) buildEngine() {
 
 	userSkills := d.userSkills
 	skillLoader := skills.NewLayered(
-		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (agentrun.SkillEntry, bool, error) {
+		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (harness.SkillEntry, bool, error) {
 			sk, found, err := userSkills.GetByName(ctx, userID, appID, command)
 			if err != nil || !found {
-				return agentrun.SkillEntry{}, found, err
+				return harness.SkillEntry{}, found, err
 			}
-			return agentrun.SkillEntry{
+			return harness.SkillEntry{
 				Command:     "/" + sk.Name,
 				Description: sk.Description,
 				Content:     sk.Instructions,
@@ -999,7 +999,7 @@ func (d *Daemon) buildEngine() {
 			slog.Int("workers", workers))
 	}
 	host.Compactor = compactor
-	host.Hooks = func(caller agentrun.ToolDispatcher) agentrun.HookSource {
+	host.Hooks = func(caller harness.ToolDispatcher) harness.HookSource {
 		d.hookSrc = newHookSource(d.appMgr, hooks.ActionDeps{
 			Logger:    d.logger,
 			Sink:      d.sessionStore,
@@ -1019,7 +1019,7 @@ func (d *Daemon) buildEngine() {
 		d.promptBuilder = h.Prompts
 		mcpCat.onChange = func(appID string) { h.Prompts.Invalidate(appID, "", "") }
 	}
-	d.sessionRunner = newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
+	d.sessionRunner = newSessionRunner(func(ctx context.Context, in harness.TurnInput) error {
 		_, err := h.Runner.Run(ctx, in)
 		return err
 	}, idleWindow, d.logger)
@@ -1050,12 +1050,12 @@ func (d *Daemon) buildEngine() {
 
 type bgNotifierAdapter struct{ mgr *bgtask.Manager }
 
-func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []agentrun.BackgroundNotification {
+func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []harness.BackgroundNotification {
 	pending := a.mgr.DrainNotifications(sessionID)
 	if len(pending) == 0 {
 		return nil
 	}
-	out := make([]agentrun.BackgroundNotification, len(pending))
+	out := make([]harness.BackgroundNotification, len(pending))
 	for i, p := range pending {
 		out[i] = p
 	}

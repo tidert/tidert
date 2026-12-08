@@ -3,9 +3,9 @@ package server
 import (
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -13,19 +13,19 @@ import (
 
 // NewContextCompactor is the daemon's emergency compactor. nonBlocking makes it apply a
 // prepared summary or truncate instead of summarizing inline.
-func NewContextCompactor(store *sessionstore.Bus, apps appmgr.Manager, client chatLLM, logger *slog.Logger, nonBlocking bool) agentrun.EmergencyCompactor {
+func NewContextCompactor(store *sessionstore.Bus, apps appmgr.Manager, client chatLLM, logger *slog.Logger, nonBlocking bool) harness.EmergencyCompactor {
 	c := newContextCompactor(store, apps, client, logger)
 	c.nonBlocking = nonBlocking
 	return c
 }
 
 // RegistryActions lists the module actions of a registry as the prompt builder sees them.
-func RegistryActions(reg *module.Registry) agentrun.AvailableActions {
+func RegistryActions(reg *module.Registry) harness.AvailableActions {
 	return registryActions{Registry: reg}
 }
 
 // RegistryContributors gathers the prompt sections the registry's modules contribute.
-func RegistryContributors(reg *module.Registry) agentrun.PromptContributors {
+func RegistryContributors(reg *module.Registry) harness.PromptContributors {
 	return registryContributors{Registry: reg}
 }
 

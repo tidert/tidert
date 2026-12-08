@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
-func newTestRunner(exec func(ctx context.Context, in agentrun.TurnInput) error) *sessionRunner {
+func newTestRunner(exec func(ctx context.Context, in harness.TurnInput) error) *sessionRunner {
 	return &sessionRunner{
 		exec:     exec,
 		cutoff:   30 * time.Second,
@@ -27,7 +27,7 @@ func TestSessionRunner_QueuesEveryMessageInOrder(t *testing.T) {
 	first := make(chan struct{})
 	var once sync.Once
 
-	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in harness.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.Skill)
 		mu.Unlock()
@@ -36,7 +36,7 @@ func TestSessionRunner_QueuesEveryMessageInOrder(t *testing.T) {
 		return nil
 	})
 
-	base := agentrun.TurnInput{AppID: "app", SessionID: "s1"}
+	base := harness.TurnInput{AppID: "app", SessionID: "s1"}
 	in := base
 	in.Skill = "one"
 	r.WakeTurn(in)
@@ -84,23 +84,23 @@ func TestSessionRunner_QueueHooksFireOncePerMessage(t *testing.T) {
 	first := make(chan struct{})
 	var once sync.Once
 
-	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ harness.TurnInput) error {
 		once.Do(func() { close(first) })
 		<-release
 		return nil
 	})
-	r.queuedHook = func(_ agentrun.TurnInput, depth int) {
+	r.queuedHook = func(_ harness.TurnInput, depth int) {
 		mu.Lock()
 		depths = append(depths, depth)
 		mu.Unlock()
 	}
-	r.dequeuedHook = func(_ agentrun.TurnInput) {
+	r.dequeuedHook = func(_ harness.TurnInput) {
 		mu.Lock()
 		dequeued++
 		mu.Unlock()
 	}
 
-	in := agentrun.TurnInput{AppID: "app", SessionID: "s1"}
+	in := harness.TurnInput{AppID: "app", SessionID: "s1"}
 	r.WakeTurn(in)
 	<-first
 	r.WakeTurn(in)
@@ -133,14 +133,14 @@ func TestSessionRunner_QueueHooksFireOncePerMessage(t *testing.T) {
 
 func TestSessionRunner_DirectPathWhenIdle(t *testing.T) {
 	done := make(chan struct{}, 1)
-	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ harness.TurnInput) error {
 		done <- struct{}{}
 		return nil
 	})
 	queued := 0
-	r.queuedHook = func(_ agentrun.TurnInput, _ int) { queued++ }
+	r.queuedHook = func(_ harness.TurnInput, _ int) { queued++ }
 
-	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "s1"})
+	r.WakeTurn(harness.TurnInput{AppID: "app", SessionID: "s1"})
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
@@ -157,7 +157,7 @@ func TestSessionRunner_SessionsAreIndependent(t *testing.T) {
 	aStarted := make(chan struct{})
 	var once sync.Once
 
-	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in harness.TurnInput) error {
 		if in.SessionID == "a" {
 			once.Do(func() { close(aStarted) })
 			<-release
@@ -167,9 +167,9 @@ func TestSessionRunner_SessionsAreIndependent(t *testing.T) {
 		return nil
 	})
 
-	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "a"})
+	r.WakeTurn(harness.TurnInput{AppID: "app", SessionID: "a"})
 	<-aStarted
-	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "b"})
+	r.WakeTurn(harness.TurnInput{AppID: "app", SessionID: "b"})
 
 	select {
 	case <-bRan:

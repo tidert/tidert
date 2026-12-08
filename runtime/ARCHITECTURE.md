@@ -24,11 +24,11 @@ The code under `internal/` is split in layers. Each one may import only the laye
 |---|---|---|---|
 | Domain | `internal/domain` | App, agent, tool and module types, the ports | any other layer |
 | Platform | `internal/platform` | Config, version, logging, safe HTTP, path and string helpers | any other layer |
-| Application | `internal/application` | App manager and compiler, sessions, policy, hooks, background jobs, the harness contract | infrastructure, transport |
+| Application | `internal/application` | App manager and compiler, sessions, policy, hooks, background jobs | infrastructure, transport |
 | Infrastructure | `internal/infrastructure` | Models, persistence, tool modules, workers, MCP, search | transport |
 | Transport | `internal/transport` | HTTP API, realtime, service auth | |
 
-The agent loop is a harness behind `agentrun.Harness`. The default one is its own Go module, `harness/` (`github.com/fluxrt/fluxrt/runtime/harness`); the core module does not require it, and the archtest fails if the core imports it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
+The agent loop is a harness behind `pkg/harness` (`harness.Harness`). The default one is its own Go module, `harness/` (`github.com/fluxrt/fluxrt/runtime/harness`); the core module does not require it, and the archtest fails if the core imports it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
 
 ## The path of a message
 
@@ -78,7 +78,7 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 |---|---|
 | HTTP API, auth, token exchange | `internal/transport/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
 | Realtime transport | `internal/transport/realtime` |
-| Harness contract | `internal/application/agentrun` (`Host`, `Harness`, `Factory`) |
+| Harness contract | `pkg/harness` (`Host`, `Harness`, `Factory`) |
 | Agent loop (default harness) | `harness/internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`), assembled by `harness/hostwire` |
 | Sessions and event log | `internal/application/sessionstore`, `internal/infrastructure/persistence` |
 | Context building, compaction | `harness/internal/runtime/context`, `internal/application/contextcompact` |

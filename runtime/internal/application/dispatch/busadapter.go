@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
@@ -54,7 +54,7 @@ type BusAdapter struct {
 	ConnectorAppFor func(ctx context.Context, sessionID, appID, userID, action string) string
 
 	// AfterSuccess may return a note appended to a successful tool result, for the agent to read.
-	AfterSuccess func(ctx context.Context, call agentrun.ToolInvocation, moduleID, action string) string
+	AfterSuccess func(ctx context.Context, call harness.ToolInvocation, moduleID, action string) string
 }
 
 type ModuleConfigSource interface {
@@ -115,7 +115,7 @@ func NewBusAdapter(bus ports.ServiceBus) *BusAdapter {
 	return &BusAdapter{Bus: bus}
 }
 
-func (a *BusAdapter) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (a *BusAdapter) Dispatch(ctx context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	start := a.now()
 
 	moduleID, actionName, ok := splitFQN(call.Name)
@@ -203,7 +203,7 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call agentrun.ToolInvocation)
 		if errMsg == "" {
 			errMsg = "tool reported failure without error message"
 		}
-		return agentrun.ToolOutcome{
+		return harness.ToolOutcome{
 			Status:     "errored",
 			Error:      "tool=" + call.Name + ": " + errMsg,
 			Parts:      a.partsFromResult(ctx, res),
@@ -219,7 +219,7 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call agentrun.ToolInvocation)
 			parts = append(parts, sessionstore.MessagePart{Type: sessionstore.PartTypeText, Text: note})
 		}
 	}
-	return agentrun.ToolOutcome{
+	return harness.ToolOutcome{
 		Status:     "completed",
 		Parts:      parts,
 		DurationMs: end.Sub(start).Milliseconds(),
@@ -236,8 +236,8 @@ func splitFQN(name string) (module, action string, ok bool) {
 	return name[:dot], name[dot+1:], true
 }
 
-func errored(toolName, msg string, start, end time.Time) agentrun.ToolOutcome {
-	return agentrun.ToolOutcome{
+func errored(toolName, msg string, start, end time.Time) harness.ToolOutcome {
+	return harness.ToolOutcome{
 		Status:     "errored",
 		Error:      "tool=" + toolName + ": " + msg,
 		DurationMs: end.Sub(start).Milliseconds(),
@@ -318,4 +318,4 @@ func (a *BusAdapter) now() time.Time {
 	return a.NowFn()
 }
 
-var _ agentrun.ToolDispatcher = (*BusAdapter)(nil)
+var _ harness.ToolDispatcher = (*BusAdapter)(nil)

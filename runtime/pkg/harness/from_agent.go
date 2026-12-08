@@ -1,4 +1,4 @@
-package agentrun
+package harness
 
 type RunSnapshot struct {
 	RunID         string `json:"run_id"`

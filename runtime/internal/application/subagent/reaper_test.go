@@ -6,21 +6,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
 type reaperRunner struct {
 	block <-chan struct{}
 }
 
-func (r reaperRunner) RunSubAgent(ctx context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+func (r reaperRunner) RunSubAgent(ctx context.Context, _ harness.SubAgentSpec) (harness.AgentResult, error) {
 	if r.block != nil {
 		select {
 		case <-r.block:
 		case <-ctx.Done():
 		}
 	}
-	return agentrun.AgentResult{Content: "ok"}, nil
+	return harness.AgentResult{Content: "ok"}, nil
 }
 
 func rootCount(m *Manager) int {

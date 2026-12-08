@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -100,7 +100,7 @@ func (d *Daemon) kbBackendReady(w http.ResponseWriter) bool {
 // It resolves the KBs GRANTED to (userID, appID) server-side — the agent never
 // passes a KB id or scope — then searches each and merges the top hits. Multi-
 // tenant safe: GrantedKBsFull only returns KBs whose scope the caller belongs to.
-func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query string, topK int) ([]agentrun.KnowledgeHit, error) {
+func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query string, topK int) ([]harness.KnowledgeHit, error) {
 	if d.gdb == nil || strings.TrimSpace(userID) == "" || userID == "anonymous" {
 		return nil, nil
 	}
@@ -116,7 +116,7 @@ func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query strin
 	// sequential fan-out would make search slow (and it's on the agent's path)
 	// when an agent has many bases attached.
 	var mu sync.Mutex
-	var groups [][]agentrun.KnowledgeHit
+	var groups [][]harness.KnowledgeHit
 	var wg sync.WaitGroup
 	for _, g := range granted {
 		g := g
@@ -134,9 +134,9 @@ func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query strin
 				}
 				return
 			}
-			group := make([]agentrun.KnowledgeHit, 0, len(hits))
+			group := make([]harness.KnowledgeHit, 0, len(hits))
 			for _, h := range hits {
-				group = append(group, agentrun.KnowledgeHit{Text: h.Text, Source: h.Source, Score: h.Score})
+				group = append(group, harness.KnowledgeHit{Text: h.Text, Source: h.Source, Score: h.Score})
 			}
 			mu.Lock()
 			groups = append(groups, group)
@@ -144,7 +144,7 @@ func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query strin
 		}()
 	}
 	wg.Wait()
-	return agentrun.FairMerge(groups, topK), nil
+	return harness.FairMerge(groups, topK), nil
 }
 
 // kbJobRegister records a running ingest's cancel func so a later delete/cancel

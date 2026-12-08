@@ -1,21 +1,21 @@
 package runtime
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
 var (
-	_ agentrun.Runner               = (*Engine)(nil)
-	_ agentrun.OneShotInvoker       = (*Engine)(nil)
-	_ agentrun.ToolExecutor         = (*Engine)(nil)
-	_ agentrun.VoiceContextProvider = (*Engine)(nil)
-	_ agentrun.SessionPrewarmer     = (*Engine)(nil)
-	_ agentrun.BusinessVarExpander  = (*Engine)(nil)
+	_ harness.Runner               = (*Engine)(nil)
+	_ harness.OneShotInvoker       = (*Engine)(nil)
+	_ harness.ToolExecutor         = (*Engine)(nil)
+	_ harness.VoiceContextProvider = (*Engine)(nil)
+	_ harness.SessionPrewarmer     = (*Engine)(nil)
+	_ harness.BusinessVarExpander  = (*Engine)(nil)
 )
 
 var (
-	_ agentrun.ToolSurfaceDebugger = (*Engine)(nil)
-	_ agentrun.RealtimeToolHost    = (*Engine)(nil)
+	_ harness.ToolSurfaceDebugger = (*Engine)(nil)
+	_ harness.RealtimeToolHost    = (*Engine)(nil)
 )
 
 func (e *Engine) ContextCacheDebug() []string {

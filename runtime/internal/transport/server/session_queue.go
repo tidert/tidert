@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (d *Daemon) onTurnQueued(in agentrun.TurnInput, depth int) {
+func (d *Daemon) onTurnQueued(in harness.TurnInput, depth int) {
 	if d == nil || d.sessionStore == nil || in.SessionID == "" {
 		return
 	}
@@ -85,7 +85,7 @@ func (d *Daemon) enqueueInject(sid, appID, uid, cid, message string, attachmentC
 	return err
 }
 
-func (d *Daemon) onTurnDequeued(in agentrun.TurnInput) {
+func (d *Daemon) onTurnDequeued(in harness.TurnInput) {
 	if d == nil || d.sessionStore == nil || in.SessionID == "" || in.ClientMessageID == "" {
 		return
 	}
@@ -222,7 +222,7 @@ func (d *Daemon) rehydrateQueue(sid, appID, userID, userJWT string) {
 			continue
 		}
 
-		in := agentrun.TurnInput{
+		in := harness.TurnInput{
 			AppID:           appID,
 			SessionID:       sid,
 			UserID:          userID,
@@ -299,7 +299,7 @@ func (d *Daemon) drainMidTurnInject(_ context.Context, sid, appID string) bool {
 			}
 			continue
 		}
-		d.onTurnDequeued(agentrun.TurnInput{
+		d.onTurnDequeued(harness.TurnInput{
 			SessionID: sid, AppID: appID, UserID: uid, ClientMessageID: p.cid,
 		})
 	}

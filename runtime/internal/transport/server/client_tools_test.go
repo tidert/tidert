@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -31,11 +31,11 @@ func TestClientToolBridge(t *testing.T) {
 	}}}
 	ctx := context.Background()
 
-	if _, err := b.RunClientTool(ctx, agentrun.ClientToolRequest{SessionID: "s1", AppID: "a", Name: "wipe_everything"}); err == nil {
+	if _, err := b.RunClientTool(ctx, harness.ClientToolRequest{SessionID: "s1", AppID: "a", Name: "wipe_everything"}); err == nil {
 		t.Fatal("an undeclared tool must be refused")
 	}
 
-	res, err := b.RunClientTool(ctx, agentrun.ClientToolRequest{SessionID: "s1", AppID: "a", Name: "show_products"})
+	res, err := b.RunClientTool(ctx, harness.ClientToolRequest{SessionID: "s1", AppID: "a", Name: "show_products"})
 	if err != nil || !res.Shown {
 		t.Fatalf("display tool must return at once: %+v %v", res, err)
 	}
@@ -68,18 +68,18 @@ func TestClientToolBridge(t *testing.T) {
 	}
 
 	go answer("root-1", true, `{"cart":3}`)
-	res, err = b.RunClientTool(ctx, agentrun.ClientToolRequest{SessionID: "root-1::agent::helper#1", AppID: "a", Name: "add_to_cart", Args: map[string]any{"sku": "X"}})
+	res, err = b.RunClientTool(ctx, harness.ClientToolRequest{SessionID: "root-1::agent::helper#1", AppID: "a", Name: "add_to_cart", Args: map[string]any{"sku": "X"}})
 	if err != nil || res.Failed || res.Output != `{"cart":3}` {
 		t.Fatalf("approved result: %+v %v", res, err)
 	}
 
 	go answer("s2", false, "out of stock")
-	res, err = b.RunClientTool(ctx, agentrun.ClientToolRequest{SessionID: "s2", AppID: "a", Name: "add_to_cart"})
+	res, err = b.RunClientTool(ctx, harness.ClientToolRequest{SessionID: "s2", AppID: "a", Name: "add_to_cart"})
 	if err != nil || !res.Failed || res.Output != "out of stock" {
 		t.Fatalf("denied result: %+v %v", res, err)
 	}
 
-	res, err = b.RunClientTool(ctx, agentrun.ClientToolRequest{SessionID: "s3", AppID: "a", Name: "add_to_cart"})
+	res, err = b.RunClientTool(ctx, harness.ClientToolRequest{SessionID: "s3", AppID: "a", Name: "add_to_cart"})
 	if err != nil || !res.Failed || !strings.Contains(res.Output, "did not answer") {
 		t.Fatalf("timeout result: %+v %v", res, err)
 	}

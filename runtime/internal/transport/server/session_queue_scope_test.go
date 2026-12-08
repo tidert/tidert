@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -63,11 +63,11 @@ func TestQueueHooks_RowLandsInItsOwnSessionOnly(t *testing.T) {
 	d, done := newQueueTestDaemon(t)
 	defer done()
 
-	d.onTurnQueued(agentrun.TurnInput{
+	d.onTurnQueued(harness.TurnInput{
 		AppID: "app", SessionID: "session-a", UserID: "u",
 		ClientMessageID: "cid-a", Message: "bonjour",
 	}, 1)
-	d.onTurnQueued(agentrun.TurnInput{
+	d.onTurnQueued(harness.TurnInput{
 		AppID: "app", SessionID: "session-b", UserID: "u",
 		ClientMessageID: "cid-b", Message: "salut",
 	}, 1)
@@ -89,7 +89,7 @@ func TestQueueHooks_DequeueRemovesTheRow(t *testing.T) {
 	d, done := newQueueTestDaemon(t)
 	defer done()
 
-	in := agentrun.TurnInput{
+	in := harness.TurnInput{
 		AppID: "app", SessionID: "s1", UserID: "u",
 		ClientMessageID: "cid-1", Message: "un",
 	}
@@ -108,7 +108,7 @@ func TestQueueHooks_NoOpWithoutCorrelation(t *testing.T) {
 	d, done := newQueueTestDaemon(t)
 	defer done()
 
-	d.onTurnDequeued(agentrun.TurnInput{AppID: "app", SessionID: "s1"})
+	d.onTurnDequeued(harness.TurnInput{AppID: "app", SessionID: "s1"})
 	if q := queueOf(t, d, "s1"); len(q) != 0 {
 		t.Errorf("a wake with no correlation created a row: %+v", q)
 	}

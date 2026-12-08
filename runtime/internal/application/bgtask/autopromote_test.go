@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
@@ -16,11 +16,11 @@ import (
 type fakeDispatcher struct {
 	mu     sync.Mutex
 	names  []string
-	bashFn func(ctx context.Context) agentrun.ToolOutcome
-	anyFn  func(ctx context.Context) agentrun.ToolOutcome
+	bashFn func(ctx context.Context) harness.ToolOutcome
+	anyFn  func(ctx context.Context) harness.ToolOutcome
 }
 
-func (f *fakeDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (f *fakeDispatcher) Dispatch(ctx context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	f.mu.Lock()
 	f.names = append(f.names, call.Name)
 	f.mu.Unlock()
@@ -33,11 +33,11 @@ func (f *fakeDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocat
 	return okOutcome("PASSTHROUGH:" + call.Name)
 }
 
-func okOutcome(text string) agentrun.ToolOutcome {
-	return agentrun.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: text}}}
+func okOutcome(text string) harness.ToolOutcome {
+	return harness.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: text}}}
 }
 
-func partsText(o agentrun.ToolOutcome) string {
+func partsText(o harness.ToolOutcome) string {
 	var b strings.Builder
 	for _, p := range o.Parts {
 		b.WriteString(p.Text)
@@ -45,18 +45,18 @@ func partsText(o agentrun.ToolOutcome) string {
 	return b.String()
 }
 
-func newTestManager(d agentrun.ToolDispatcher) *Manager {
+func newTestManager(d harness.ToolDispatcher) *Manager {
 	m := New()
 	m.AttachDispatcher(d)
 	return m
 }
 
 func TestPromote_FastIsTransparent(t *testing.T) {
-	fd := &fakeDispatcher{bashFn: func(ctx context.Context) agentrun.ToolOutcome { return okOutcome("BUILD DONE") }}
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome { return okOutcome("BUILD DONE") }}
 	mgr := newTestManager(fd)
 	pd := NewPromotingDispatcher(fd, mgr, 500*time.Millisecond)
 
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "bash.run", SessionID: "s1"})
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run", SessionID: "s1"})
 	if out.Status != "completed" {
 		t.Fatalf("status = %q", out.Status)
 	}
@@ -69,7 +69,7 @@ func TestPromote_FastIsTransparent(t *testing.T) {
 }
 
 func TestPromote_SlowMovesToBackground(t *testing.T) {
-	fd := &fakeDispatcher{bashFn: func(ctx context.Context) agentrun.ToolOutcome {
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome {
 		select {
 		case <-time.After(300 * time.Millisecond):
 		case <-ctx.Done():
@@ -80,7 +80,7 @@ func TestPromote_SlowMovesToBackground(t *testing.T) {
 	pd := NewPromotingDispatcher(fd, mgr, 60*time.Millisecond)
 
 	start := time.Now()
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "bash.run", SessionID: "s2"})
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run", SessionID: "s2"})
 	if elapsed := time.Since(start); elapsed > 250*time.Millisecond {
 		t.Fatalf("Dispatch blocked %s — should return at the ~60ms threshold", elapsed)
 	}
@@ -108,32 +108,32 @@ func TestPromote_SlowMovesToBackground(t *testing.T) {
 func TestPromote_NonBashPassthrough(t *testing.T) {
 	fd := &fakeDispatcher{}
 	pd := NewPromotingDispatcher(fd, newTestManager(fd), 50*time.Millisecond)
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "filesystem.read", SessionID: "s3"})
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "filesystem.read", SessionID: "s3"})
 	if txt := partsText(out); txt != "PASSTHROUGH:filesystem.read" {
 		t.Fatalf("not passthrough, got %q", txt)
 	}
 }
 
 func TestPromote_AlreadyBackgroundPassthrough(t *testing.T) {
-	fd := &fakeDispatcher{bashFn: func(ctx context.Context) agentrun.ToolOutcome { return okOutcome("DIRECT") }}
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome { return okOutcome("DIRECT") }}
 	pd := NewPromotingDispatcher(fd, newTestManager(fd), 50*time.Millisecond)
-	out := pd.Dispatch(tool.WithBackground(context.Background()), agentrun.ToolInvocation{Name: "bash.run", SessionID: "s4"})
+	out := pd.Dispatch(tool.WithBackground(context.Background()), harness.ToolInvocation{Name: "bash.run", SessionID: "s4"})
 	if txt := partsText(out); txt != "DIRECT" {
 		t.Fatalf("expected direct passthrough, got %q", txt)
 	}
 }
 
 func TestPromote_NilManagerPassthrough(t *testing.T) {
-	fd := &fakeDispatcher{bashFn: func(ctx context.Context) agentrun.ToolOutcome { return okOutcome("PLAIN") }}
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome { return okOutcome("PLAIN") }}
 	pd := NewPromotingDispatcher(fd, nil, 50*time.Millisecond)
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "bash.run", SessionID: "s5"})
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run", SessionID: "s5"})
 	if txt := partsText(out); txt != "PLAIN" {
 		t.Fatalf("expected passthrough with nil mgr, got %q", txt)
 	}
 }
 
 func TestPromote_ForcedBackgroundDetachesImmediately(t *testing.T) {
-	fd := &fakeDispatcher{bashFn: func(ctx context.Context) agentrun.ToolOutcome {
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome {
 		select {
 		case <-time.After(300 * time.Millisecond):
 		case <-ctx.Done():
@@ -149,7 +149,7 @@ func TestPromote_ForcedBackgroundDetachesImmediately(t *testing.T) {
 	pd := NewPromotingDispatcher(fd, mgr, 5*time.Second)
 
 	start := time.Now()
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{
 		Name: "bash.run", SessionID: "s6", Args: map[string]any{"background": true},
 	})
 	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
@@ -173,7 +173,7 @@ func TestPromote_ForcedBackgroundDetachesImmediately(t *testing.T) {
 }
 
 func TestPromote_ForcedBackgroundBypassesAllowlist(t *testing.T) {
-	fd := &fakeDispatcher{anyFn: func(ctx context.Context) agentrun.ToolOutcome {
+	fd := &fakeDispatcher{anyFn: func(ctx context.Context) harness.ToolOutcome {
 		select {
 		case <-time.After(150 * time.Millisecond):
 		case <-ctx.Done():
@@ -186,7 +186,7 @@ func TestPromote_ForcedBackgroundBypassesAllowlist(t *testing.T) {
 	// "filesystem.read" is not in promotableTools - only the explicit
 	// background=true flag should be able to detach it.
 	start := time.Now()
-	out := pd.Dispatch(context.Background(), agentrun.ToolInvocation{
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{
 		Name: "filesystem.read", SessionID: "s7", Args: map[string]any{"background": true},
 	})
 	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {

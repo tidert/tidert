@@ -7,20 +7,20 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/context/wiring"
 	"github.com/fluxrt/fluxrt/runtime/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
-var _ agentrun.Factory = Build
+var _ harness.Factory = Build
 
 // Build is the default harness factory.
-func Build(h agentrun.Host) (agentrun.Harness, error) {
+func Build(h harness.Host) (harness.Harness, error) {
 	rc := h.Config.Runtime
 	eng, err := runtime.New(h.Apps, h.Sessions, h.LLM, h.Logger)
 	if err != nil {
-		return agentrun.Harness{}, err
+		return harness.Harness{}, err
 	}
 	eng.Pool = turn.NewPool(turn.PoolConfig{
 		GlobalCap:  rc.MaxConcurrentTurnsGlobal,
@@ -142,7 +142,7 @@ func Build(h agentrun.Host) (agentrun.Harness, error) {
 		eng.Dispatcher = bgtask.NewPromotingDispatcher(eng.Dispatcher, bg, bgtask.DefaultPromoteThreshold)
 	}
 
-	return agentrun.Harness{
+	return harness.Harness{
 		Runner:    eng,
 		OneShot:   eng,
 		Lifecycle: eng,

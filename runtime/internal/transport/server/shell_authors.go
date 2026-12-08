@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -21,15 +21,15 @@ var shellScanSkip = map[string]bool{
 	".next": true, ".vite": true, ".cache": true, "__pycache__": true, ".venv": true, "venv": true,
 }
 
-func (d *Daemon) afterToolSuccess(ctx context.Context, call agentrun.ToolInvocation, moduleID, action string) string {
+func (d *Daemon) afterToolSuccess(ctx context.Context, call harness.ToolInvocation, moduleID, action string) string {
 	if moduleID == "bash" {
 		return d.shellAuthorship(ctx, call)
 	}
 	return d.channelFilingNudge(ctx, call, moduleID, action)
 }
 
-func (d *Daemon) shellAuthorship(ctx context.Context, call agentrun.ToolInvocation) string {
-	start, ok := agentrun.CallStart(ctx)
+func (d *Daemon) shellAuthorship(ctx context.Context, call harness.ToolInvocation) string {
+	start, ok := harness.CallStart(ctx)
 	if !ok || d.sessionStore == nil || !d.isBackgroundSession("", call.SessionID) {
 		return ""
 	}

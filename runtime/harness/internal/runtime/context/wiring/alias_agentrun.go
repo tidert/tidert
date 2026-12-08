@@ -1,9 +1,9 @@
 package wiring
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/agentrun; these names keep the callers compiling unchanged.
-type AvailableActions = agentrun.AvailableActions
-type ConnectorResolver = agentrun.ConnectorResolver
-type KnowledgeGrants = agentrun.KnowledgeGrants
-type PromptContributors = agentrun.PromptContributors
+// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+type AvailableActions = harness.AvailableActions
+type ConnectorResolver = harness.ConnectorResolver
+type KnowledgeGrants = harness.KnowledgeGrants
+type PromptContributors = harness.PromptContributors

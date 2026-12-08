@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -99,7 +99,7 @@ func TestInject_PersistsUserThenDirective(t *testing.T) {
 func TestInject_LoopRefiresThenStops(t *testing.T) {
 	var mu sync.Mutex
 	var runs int
-	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ harness.TurnInput) error {
 		mu.Lock()
 		runs++
 		mu.Unlock()
@@ -113,7 +113,7 @@ func TestInject_LoopRefiresThenStops(t *testing.T) {
 		return calls == 1
 	}
 
-	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "c1"},
+	r.SubmitUserTurn(harness.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "c1"},
 		func() (uint64, error) { return 1, nil })
 
 	deadline := time.After(5 * time.Second)
@@ -143,7 +143,7 @@ func TestInject_LoopRefiresThenStops(t *testing.T) {
 func TestInject_NoRefireOnTurnError(t *testing.T) {
 	var mu sync.Mutex
 	var runs int
-	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ harness.TurnInput) error {
 		mu.Lock()
 		runs++
 		mu.Unlock()
@@ -151,7 +151,7 @@ func TestInject_NoRefireOnTurnError(t *testing.T) {
 	})
 	r.midTurnRefire = func(_ string) bool { return true }
 
-	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1"},
+	r.SubmitUserTurn(harness.TurnInput{AppID: "a", SessionID: "s1"},
 		func() (uint64, error) { return 1, nil })
 	time.Sleep(200 * time.Millisecond)
 	mu.Lock()
@@ -164,13 +164,13 @@ func TestInject_NoRefireOnTurnError(t *testing.T) {
 func TestInject_NilRefireIsInert(t *testing.T) {
 	var runs int
 	var mu sync.Mutex
-	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ harness.TurnInput) error {
 		mu.Lock()
 		runs++
 		mu.Unlock()
 		return nil
 	})
-	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1"},
+	r.SubmitUserTurn(harness.TurnInput{AppID: "a", SessionID: "s1"},
 		func() (uint64, error) { return 1, nil })
 	time.Sleep(200 * time.Millisecond)
 	mu.Lock()

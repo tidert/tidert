@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -106,7 +106,7 @@ const (
 	v1MaxFocusName = 128
 )
 
-func v1Focus(w http.ResponseWriter, r *http.Request, f *agentrun.FocusRequest) bool {
+func v1Focus(w http.ResponseWriter, r *http.Request, f *harness.FocusRequest) bool {
 	if f == nil {
 		return true
 	}
@@ -333,14 +333,14 @@ func (d *Daemon) v1Watch(sid string) (<-chan struct{}, func()) {
 }
 
 type v1CreateConversationReq struct {
-	Agent   string                 `json:"agent"`
-	Model   string                 `json:"model"`
-	Title   string                 `json:"title"`
-	Message string                 `json:"message"`
-	Context map[string]any         `json:"context"`
-	Focus   *agentrun.FocusRequest `json:"focus"`
-	Wait    int                    `json:"wait"`
-	Stream  bool                   `json:"stream"`
+	Agent   string                `json:"agent"`
+	Model   string                `json:"model"`
+	Title   string                `json:"title"`
+	Message string                `json:"message"`
+	Context map[string]any        `json:"context"`
+	Focus   *harness.FocusRequest `json:"focus"`
+	Wait    int                   `json:"wait"`
+	Stream  bool                  `json:"stream"`
 
 	Attachments []v1Attachment `json:"attachments"`
 }
@@ -553,16 +553,16 @@ func (d *Daemon) v1DeleteConversation(w http.ResponseWriter, r *http.Request) {
 }
 
 type v1SendReq struct {
-	Content     string                 `json:"content"`
-	Context     map[string]any         `json:"context"`
-	Focus       *agentrun.FocusRequest `json:"focus"`
-	Wait        int                    `json:"wait"`
-	Attachments []v1Attachment         `json:"attachments"`
+	Content     string                `json:"content"`
+	Context     map[string]any        `json:"context"`
+	Focus       *harness.FocusRequest `json:"focus"`
+	Wait        int                   `json:"wait"`
+	Attachments []v1Attachment        `json:"attachments"`
 }
 
 // v1Post sends one user message through the app's own route (plans, quotas and
 // visitor limits apply), then waits for the answer if asked.
-func (d *Daemon) v1Post(r *http.Request, sid, agent, content string, ctx map[string]any, focus *agentrun.FocusRequest, wait int, files []sessionstore.BlobRef) (map[string]any, map[string]any) {
+func (d *Daemon) v1Post(r *http.Request, sid, agent, content string, ctx map[string]any, focus *harness.FocusRequest, wait int, files []sessionstore.BlobRef) (map[string]any, map[string]any) {
 	body := map[string]any{"content": content, "client_message_id": uuid.NewString()}
 	if len(files) > 0 {
 		body["attachments"] = files

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -39,7 +39,7 @@ func TestObservability_LiveLogWhileRunning(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	wrote := make(chan struct{})
-	disp := &simpleDispatcher{body: func(ctx context.Context, _ agentrun.ToolInvocation) (string, error) {
+	disp := &simpleDispatcher{body: func(ctx context.Context, _ harness.ToolInvocation) (string, error) {
 		if sink := tool.LiveSinkFromContext(ctx); sink != nil {
 			_, _ = sink.Write([]byte("Listening on :3000\n"))
 		}
@@ -73,8 +73,8 @@ type erroringDispatcher struct {
 	output string
 }
 
-func (d erroringDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
-	return agentrun.ToolOutcome{
+func (d erroringDispatcher) Dispatch(_ context.Context, _ harness.ToolInvocation) harness.ToolOutcome {
+	return harness.ToolOutcome{
 		Status: "errored",
 		Error:  d.errMsg,
 		Parts:  []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: d.output}},

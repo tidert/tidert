@@ -1,33 +1,33 @@
 package meta
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/agentrun; these names keep the callers compiling unchanged.
-type AgentDirectoryEntry = agentrun.AgentDirectoryEntry
-type AgentManager = agentrun.AgentManager
-type AgentMessenger = agentrun.AgentMessenger
-type AgentSessionInfo = agentrun.AgentSessionInfo
-type AgentSnapshot = agentrun.AgentSnapshot
-type AgentSpawnRequest = agentrun.AgentSpawnRequest
-type AskUserBridge = agentrun.AskUserBridge
-type AskUserRequest = agentrun.AskUserRequest
-type BackgroundManager = agentrun.BackgroundManager
-type BackgroundStatus = agentrun.BackgroundStatus
-type ClientToolBridge = agentrun.ClientToolBridge
-type ClientToolRequest = agentrun.ClientToolRequest
-type ClientToolResult = agentrun.ClientToolResult
-type EventWaiter = agentrun.EventWaiter
-type FileRef = agentrun.FileRef
-type FunctionBridge = agentrun.FunctionBridge
-type FunctionRequest = agentrun.FunctionRequest
-type FunctionResult = agentrun.FunctionResult
-type ItemRef = agentrun.ItemRef
-type KnowledgeHit = agentrun.KnowledgeHit
-type KnowledgeSearcher = agentrun.KnowledgeSearcher
-type LaunchRequest = agentrun.LaunchRequest
-type ModeSwitcher = agentrun.ModeSwitcher
-type SkillEntry = agentrun.SkillEntry
-type SkillLoader = agentrun.SkillLoader
-type SwitchedMode = agentrun.SwitchedMode
+// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+type AgentDirectoryEntry = harness.AgentDirectoryEntry
+type AgentManager = harness.AgentManager
+type AgentMessenger = harness.AgentMessenger
+type AgentSessionInfo = harness.AgentSessionInfo
+type AgentSnapshot = harness.AgentSnapshot
+type AgentSpawnRequest = harness.AgentSpawnRequest
+type AskUserBridge = harness.AskUserBridge
+type AskUserRequest = harness.AskUserRequest
+type BackgroundManager = harness.BackgroundManager
+type BackgroundStatus = harness.BackgroundStatus
+type ClientToolBridge = harness.ClientToolBridge
+type ClientToolRequest = harness.ClientToolRequest
+type ClientToolResult = harness.ClientToolResult
+type EventWaiter = harness.EventWaiter
+type FileRef = harness.FileRef
+type FunctionBridge = harness.FunctionBridge
+type FunctionRequest = harness.FunctionRequest
+type FunctionResult = harness.FunctionResult
+type ItemRef = harness.ItemRef
+type KnowledgeHit = harness.KnowledgeHit
+type KnowledgeSearcher = harness.KnowledgeSearcher
+type LaunchRequest = harness.LaunchRequest
+type ModeSwitcher = harness.ModeSwitcher
+type SkillEntry = harness.SkillEntry
+type SkillLoader = harness.SkillLoader
+type SwitchedMode = harness.SwitchedMode
 
-var FairMerge = agentrun.FairMerge
+var FairMerge = harness.FairMerge

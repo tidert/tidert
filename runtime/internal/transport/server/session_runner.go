@@ -9,13 +9,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
 var errTurnAborted = errors.New("turn aborted by client")
 
 type sessionRunner struct {
-	exec   func(ctx context.Context, in agentrun.TurnInput) error
+	exec   func(ctx context.Context, in harness.TurnInput) error
 	cutoff time.Duration
 	logger *slog.Logger
 
@@ -24,8 +24,8 @@ type sessionRunner struct {
 	cancelMu sync.Mutex
 	inflight map[string]context.CancelCauseFunc
 
-	queuedHook   func(in agentrun.TurnInput, depth int)
-	dequeuedHook func(in agentrun.TurnInput)
+	queuedHook   func(in harness.TurnInput, depth int)
+	dequeuedHook func(in harness.TurnInput)
 	// turnEndedHook fires once each time a session's turn finishes (the session
 	// is going idle), with the turn's error (nil on success). Used to notify a
 	// waiting agent when a launched/asked session errors out. Never blocks the
@@ -40,14 +40,14 @@ type sessionRunner struct {
 	turnsEnded atomic.Uint64
 }
 
-func (r *sessionRunner) onQueued(in agentrun.TurnInput, depth int) {
+func (r *sessionRunner) onQueued(in harness.TurnInput, depth int) {
 	if r == nil || r.queuedHook == nil {
 		return
 	}
 	r.queuedHook(in, depth)
 }
 
-func (r *sessionRunner) onDequeued(in agentrun.TurnInput) {
+func (r *sessionRunner) onDequeued(in harness.TurnInput) {
 	if r == nil || r.dequeuedHook == nil {
 		return
 	}
@@ -59,23 +59,23 @@ type sessionRunState struct {
 	running     bool
 	queue       []queuedTurn
 	wakePending bool
-	wakeInput   agentrun.TurnInput
+	wakeInput   harness.TurnInput
 	lastJWT     string
 	rehydrated  bool
 	// clientContext: the latest host-app context for this session (visitor/page/
 	// app-state), set per interaction and stamped onto every turn. Transient, in
 	// memory, bounded by this session's lifecycle. Nil for non-embed sessions.
 	clientContext map[string]any
-	focus         agentrun.FocusRequest
+	focus         harness.FocusRequest
 }
 
 type queuedTurn struct {
-	in      agentrun.TurnInput
+	in      harness.TurnInput
 	persist func() (uint64, error)
 }
 
 func newSessionRunner(
-	exec func(ctx context.Context, in agentrun.TurnInput) error,
+	exec func(ctx context.Context, in harness.TurnInput) error,
 	cutoff time.Duration,
 	logger *slog.Logger,
 ) *sessionRunner {
@@ -96,7 +96,7 @@ func (r *sessionRunner) Abort(sessionID string) bool {
 		st := v.(*sessionRunState)
 		st.mu.Lock()
 		st.wakePending = false
-		st.wakeInput = agentrun.TurnInput{}
+		st.wakeInput = harness.TurnInput{}
 		st.mu.Unlock()
 	}
 	r.cancelMu.Lock()
@@ -252,7 +252,7 @@ func (r *sessionRunner) OnIdle(sessionID string, f func()) (stop func()) {
 	}
 }
 
-func (r *sessionRunner) WakeTurn(in agentrun.TurnInput) {
+func (r *sessionRunner) WakeTurn(in harness.TurnInput) {
 	if r == nil || in.SessionID == "" || in.AppID == "" {
 		return
 	}
@@ -278,7 +278,7 @@ func (r *sessionRunner) WakeTurn(in agentrun.TurnInput) {
 	go r.loop(st, in)
 }
 
-func (r *sessionRunner) SubmitUserTurn(in agentrun.TurnInput, persist func() (uint64, error)) (queued bool, depth int, seq uint64, err error) {
+func (r *sessionRunner) SubmitUserTurn(in harness.TurnInput, persist func() (uint64, error)) (queued bool, depth int, seq uint64, err error) {
 	if r == nil || in.SessionID == "" || in.AppID == "" || persist == nil {
 		return false, 0, 0, errors.New("submit: missing runner, ids, or persist")
 	}
@@ -330,7 +330,7 @@ func (r *sessionRunner) SetClientContext(sessionID string, cc map[string]any) {
 	st.mu.Unlock()
 }
 
-func (r *sessionRunner) SetFocus(sessionID string, focus *agentrun.FocusRequest) {
+func (r *sessionRunner) SetFocus(sessionID string, focus *harness.FocusRequest) {
 	if r == nil || sessionID == "" || focus == nil {
 		return
 	}
@@ -342,7 +342,7 @@ func (r *sessionRunner) SetFocus(sessionID string, focus *agentrun.FocusRequest)
 }
 
 func (r *sessionRunner) WakeSession(appID, sessionID, userID string) {
-	in := agentrun.TurnInput{AppID: appID, SessionID: sessionID, UserID: userID}
+	in := harness.TurnInput{AppID: appID, SessionID: sessionID, UserID: userID}
 	if r == nil || in.SessionID == "" || in.AppID == "" {
 		return
 	}
@@ -384,7 +384,7 @@ func (r *sessionRunner) Forget(sessionID string) {
 	}
 }
 
-func (r *sessionRunner) loop(st *sessionRunState, in agentrun.TurnInput) {
+func (r *sessionRunner) loop(st *sessionRunState, in harness.TurnInput) {
 	for {
 		// Stamp the session's current host-app context onto this turn (covers the
 		// initial, queued, woken and refired turns alike). Nil for non-embed
@@ -420,7 +420,7 @@ func (r *sessionRunner) loop(st *sessionRunState, in agentrun.TurnInput) {
 		if st.wakePending {
 			st.wakePending = false
 			in = st.wakeInput
-			st.wakeInput = agentrun.TurnInput{}
+			st.wakeInput = harness.TurnInput{}
 			st.mu.Unlock()
 			r.chained(in.SessionID, turnErr)
 			continue
@@ -438,7 +438,7 @@ func (r *sessionRunner) loop(st *sessionRunState, in agentrun.TurnInput) {
 			jwt := st.lastJWT
 			st.mu.Unlock()
 			r.chained(in.SessionID, turnErr)
-			in = agentrun.TurnInput{
+			in = harness.TurnInput{
 				AppID: in.AppID, SessionID: in.SessionID,
 				UserID: in.UserID, UserJWT: jwt,
 			}
@@ -470,7 +470,7 @@ func (r *sessionRunner) chained(sessionID string, turnErr error) {
 	r.turnChainedHook(sessionID, turnErr)
 }
 
-func (r *sessionRunner) runOnce(in agentrun.TurnInput) (turnErr error) {
+func (r *sessionRunner) runOnce(in harness.TurnInput) (turnErr error) {
 	defer func() {
 		if rec := recover(); rec != nil {
 			r.logger.Error("session_runner: turn panicked",
@@ -482,9 +482,9 @@ func (r *sessionRunner) runOnce(in agentrun.TurnInput) (turnErr error) {
 	}()
 	base, abort := context.WithCancelCause(context.Background())
 	defer abort(nil)
-	watchdog := time.AfterFunc(r.cutoff, func() { abort(agentrun.ErrTurnSafetyCutoff) })
+	watchdog := time.AfterFunc(r.cutoff, func() { abort(harness.ErrTurnSafetyCutoff) })
 	defer watchdog.Stop()
-	ctx := agentrun.WithTurnKeepalive(base, func() { watchdog.Reset(r.cutoff) })
+	ctx := harness.WithTurnKeepalive(base, func() { watchdog.Reset(r.cutoff) })
 	r.registerCancel(in.SessionID, abort)
 	defer r.clearCancel(in.SessionID)
 	err := r.exec(ctx, in)

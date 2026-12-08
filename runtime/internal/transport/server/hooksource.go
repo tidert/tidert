@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -101,14 +101,14 @@ func (s *hookSource) ForAgent(appID, agentID string) []schema.Hook {
 }
 
 type dispatchCaller struct {
-	d agentrun.ToolDispatcher
+	d harness.ToolDispatcher
 }
 
 func (c dispatchCaller) Call(ctx context.Context, name string, args map[string]any) (string, error) {
 	if c.d == nil {
 		return "", errors.New("hooks: dispatcher not wired")
 	}
-	inv := agentrun.ToolInvocation{
+	inv := harness.ToolInvocation{
 		Name:   name,
 		Args:   args,
 		CallID: "hook:" + name,

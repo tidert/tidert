@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -17,7 +17,7 @@ func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {
 
 	var woke atomic.Int32
 	var wokeSession atomic.Value
-	runner := newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	runner := newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
 		wokeSession.Store(in.SessionID)
 		woke.Add(1)
 		return nil
@@ -36,7 +36,7 @@ func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	tid, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
+	tid, err := mgr.Launch(context.Background(), harness.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {

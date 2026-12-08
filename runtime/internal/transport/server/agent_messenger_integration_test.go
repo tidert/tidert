@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -65,7 +65,7 @@ func newAgentMsgTestDaemon(t *testing.T) *Daemon {
 	return &Daemon{
 		sessionStore:  bus,
 		sessionPaths:  paths,
-		sessionRunner: newSessionRunner(func(context.Context, agentrun.TurnInput) error { return nil }, 0, slog.Default()),
+		sessionRunner: newSessionRunner(func(context.Context, harness.TurnInput) error { return nil }, 0, slog.Default()),
 		gdb:           gdb,
 		logger:        slog.Default(),
 	}

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -165,7 +165,7 @@ type createSessionRequest struct {
 	// current visitor/page/app-state. Stamped onto turns via the runner; never
 	// persisted. See ctxinject "client_context".
 	ClientContext map[string]any         `json:"client_context,omitempty"`
-	Focus         *agentrun.FocusRequest `json:"focus,omitempty"`
+	Focus         *harness.FocusRequest  `json:"focus,omitempty"`
 	Model         string                 `json:"model,omitempty"`
 	Attachments   []sessionstore.BlobRef `json:"attachments,omitempty"`
 	TriggerEvent  map[string]any         `json:"trigger_event,omitempty"`
@@ -894,10 +894,10 @@ type postMessageRequest struct {
 	// to answer (a guided setup, for instance).
 	MidTurnMode string `json:"mid_turn_mode,omitempty"`
 	// ClientContext: latest host-app context for this session (visitor/page/state).
-	ClientContext map[string]any         `json:"client_context,omitempty"`
-	Focus         *agentrun.FocusRequest `json:"focus,omitempty"`
-	TriggerEvent  map[string]any         `json:"trigger_event,omitempty"`
-	Quotes        []quoteRef             `json:"quotes,omitempty"`
+	ClientContext map[string]any        `json:"client_context,omitempty"`
+	Focus         *harness.FocusRequest `json:"focus,omitempty"`
+	TriggerEvent  map[string]any        `json:"trigger_event,omitempty"`
+	Quotes        []quoteRef            `json:"quotes,omitempty"`
 }
 
 func (d *Daemon) postMessage(w http.ResponseWriter, r *http.Request) {
@@ -1065,7 +1065,7 @@ func (d *Daemon) postMessage(w http.ResponseWriter, r *http.Request) {
 		defer cancelA()
 		return d.sessionStore.AppendDurable(ctxA, ev)
 	}
-	in := agentrun.TurnInput{
+	in := harness.TurnInput{
 		AppID:           appID,
 		SessionID:       sid,
 		UserID:          userIDOf(r.Context()),
@@ -1120,7 +1120,7 @@ func (d *Daemon) runTurnAsyncMsg(sid, appID, userID, userJWT, mode, skill, templ
 	// see a cold gateway catalog and fall through to a fabricated 32k.
 	d.followAppModel(context.Background(), userID, appID, sid, userJWT)
 	d.ensureSessionModelWindow(context.Background(), userID, appID, sid, userJWT)
-	d.sessionRunner.WakeTurn(agentrun.TurnInput{
+	d.sessionRunner.WakeTurn(harness.TurnInput{
 		AppID:           appID,
 		SessionID:       sid,
 		UserID:          userID,

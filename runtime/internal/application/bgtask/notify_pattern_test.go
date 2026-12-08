@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
@@ -32,19 +32,19 @@ type patternDispatcher struct {
 	output     string
 }
 
-func (d *patternDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (d *patternDispatcher) Dispatch(ctx context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	if d.writeDelay > 0 {
 		select {
 		case <-time.After(d.writeDelay):
 		case <-ctx.Done():
-			return agentrun.ToolOutcome{Status: "errored", Error: "cancelled"}
+			return harness.ToolOutcome{Status: "errored", Error: "cancelled"}
 		}
 	}
 	if sink := tool.LiveSinkFromContext(ctx); sink != nil {
 		_, _ = sink.Write([]byte(d.output + "\n"))
 	}
 	<-ctx.Done()
-	return agentrun.ToolOutcome{
+	return harness.ToolOutcome{
 		Status: "errored",
 		Error:  "cancelled",
 		Parts:  []sessionstore.MessagePart{{Type: "text", Text: d.output}},
@@ -63,7 +63,7 @@ func TestWatchPattern_NotifiesAgent(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	tid, err := mgr.Launch(ctx, agentrun.LaunchRequest{
+	tid, err := mgr.Launch(ctx, harness.LaunchRequest{
 		SessionID:  "sess-notify-1",
 		AppID:      "app1",
 		UserID:     "user1",
@@ -130,7 +130,7 @@ func TestWatchPattern_FiresExactlyOnce(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	_, err := mgr.Launch(ctx, agentrun.LaunchRequest{
+	_, err := mgr.Launch(ctx, harness.LaunchRequest{
 		SessionID:  "sess-once",
 		AppID:      "app1",
 		UserID:     "user1",
@@ -160,7 +160,7 @@ func TestWatchPattern_NoFalsePositive(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	_, err := mgr.Launch(ctx, agentrun.LaunchRequest{
+	_, err := mgr.Launch(ctx, harness.LaunchRequest{
 		SessionID:  "sess-nopattern",
 		AppID:      "app1",
 		UserID:     "user1",
