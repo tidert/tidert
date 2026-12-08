@@ -13,8 +13,8 @@ builds:
     flags: [-trimpath]
     ldflags: &ldflags
       - -s -w
-      - -X github.com/fluxrt/fluxrt/runtime/internal/version.Version={{ .Version }}
-      - -X github.com/fluxrt/fluxrt/runtime/internal/version.BuildDate={{ .Date }}
+      - -X github.com/fluxrt/fluxrt/runtime/internal/platform/version.Version={{ .Version }}
+      - -X github.com/fluxrt/fluxrt/runtime/internal/platform/version.BuildDate={{ .Date }}
     tags: [treesitter]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]

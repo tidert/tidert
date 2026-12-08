@@ -17,7 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 )
 
 const (

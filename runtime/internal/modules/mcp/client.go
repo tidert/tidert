@@ -13,7 +13,7 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/safehttp"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

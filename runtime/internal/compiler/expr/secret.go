@@ -3,7 +3,7 @@ package expr
 import (
 	"fmt"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/hostenv"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 )
 
 func SecretResolver(table map[string]string) Resolver {

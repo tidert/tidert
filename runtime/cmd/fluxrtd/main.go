@@ -9,14 +9,14 @@ import (
 
 	"github.com/kardianos/service"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/singleton"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
 	_ "go.uber.org/automaxprocs"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/memwatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/pathutil"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/memwatch"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/pathutil"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
 	"github.com/fluxrt/fluxrt/runtime/internal/server"
-	"github.com/fluxrt/fluxrt/runtime/internal/version"
 
 	_ "github.com/fluxrt/fluxrt/runtime/internal/connector"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/appdb"

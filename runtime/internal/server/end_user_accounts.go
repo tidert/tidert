@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 var hubCloseAccount = func(ctx context.Context, uid string) error {

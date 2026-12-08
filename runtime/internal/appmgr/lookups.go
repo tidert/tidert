@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 

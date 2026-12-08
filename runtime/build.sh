@@ -28,7 +28,7 @@ PKG='github.com/fluxrt/fluxrt'
 VERSION=$(git describe --tags --always --dirty 2>/dev/null || true)
 [ -z "$VERSION" ] && VERSION='dev'
 DATE=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-LDFLAGS="-s -w -X ${PKG}/internal/version.Version=${VERSION} -X ${PKG}/internal/version.BuildDate=${DATE}"
+LDFLAGS="-s -w -X ${PKG}/internal/platform/version.Version=${VERSION} -X ${PKG}/internal/platform/version.BuildDate=${DATE}"
 BASE_TAGS='treesitter'
 
 # treesitter (code-intel) and onnx (real embeddings) both use cgo.

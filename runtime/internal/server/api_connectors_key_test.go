@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 )
 
 func TestConnectKey_RelaysTheSignedInUsersKeyToTheHub(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/codeast"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
 )
 
 func astChunks(path string, src []byte) []sChunk {

@@ -27,7 +27,7 @@ import (
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/pageview"
-	"github.com/fluxrt/fluxrt/runtime/internal/safehttp"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

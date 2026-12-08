@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type encodeBuf struct {

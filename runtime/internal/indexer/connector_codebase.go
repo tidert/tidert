@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/codeast"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
 )
 
 func init() { Register(&codebaseConnector{}) }

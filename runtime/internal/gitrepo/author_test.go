@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 )
 
 func TestCommitsAreSignedWithTheOperatorsBrand(t *testing.T) {

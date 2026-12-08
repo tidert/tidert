@@ -11,9 +11,9 @@ import (
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/contextcompact"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/safego"
 )
 
 func contextBGSummaryDisabled() bool {

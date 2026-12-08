@@ -3,7 +3,7 @@ package server
 import (
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 )
 
 // trustedIssuers turns the auth config into the issuers the daemon trusts and

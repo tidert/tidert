@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/safehttp"
 )
 
 func mustInit(t *testing.T, allowPrivate bool) *Module {

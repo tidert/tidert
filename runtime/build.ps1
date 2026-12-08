@@ -21,7 +21,7 @@ $pkg = 'github.com/fluxrt/fluxrt'
 $version = (git describe --tags --always --dirty 2>$null)
 if (-not $version) { $version = 'dev' }
 $date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-$ldflags = "-s -w -X $pkg/internal/version.Version=$version -X $pkg/internal/version.BuildDate=$date"
+$ldflags = "-s -w -X $pkg/internal/platform/version.Version=$version -X $pkg/internal/platform/version.BuildDate=$date"
 $baseTags = 'treesitter'
 # treesitter (code-intel) and onnx (real embeddings) both use cgo.
 $env:CGO_ENABLED = '1'

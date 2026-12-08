@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/codeast"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
 )
 

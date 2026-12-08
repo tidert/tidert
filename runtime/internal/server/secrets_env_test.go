@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/hostenv"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 )
 
 func TestResolveSecretPlaceholders_TheDaemonsEnvironmentOnlyWhenAllowed(t *testing.T) {
