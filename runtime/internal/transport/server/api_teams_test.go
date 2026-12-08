@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 func newTeamsTestHarness(t *testing.T) *appMgrHarness {
@@ -58,7 +59,7 @@ func newTeamsTestHarness(t *testing.T) *appMgrHarness {
 	h.daemon.sessionPaths = paths
 	h.daemon.envelopeBuilder = builder
 	h.daemon.bridge = bridge
-	h.daemon.sessionRunner = newSessionRunner(func(ctx context.Context, in runtime.TurnInput) error {
+	h.daemon.sessionRunner = newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
 		return nil
 	}, turnSafetyCutoff, h.daemon.logger)
 

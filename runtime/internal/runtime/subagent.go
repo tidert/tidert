@@ -9,38 +9,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
-type SubAgentSpec struct {
-	AppID         string
-	ParentSession string
-	UserID        string
-
-	UserJWT string
-
-	AgentID string
-	RunID   string
-
-	Task       string
-	MemorySeed string
-
-	Depth int
-
-	InheritContext bool
-
-	SkipFlowEntry bool
-}
-
-type AgentResult struct {
-	RunID      string `json:"run_id"`
-	AgentID    string `json:"agent_id"`
-	Session    string `json:"session"`
-	Status     string `json:"status"`
-	Content    string `json:"content"`
-	Error      string `json:"error,omitempty"`
-	TokensIn   int64  `json:"tokens_in"`
-	TokensOut  int64  `json:"tokens_out"`
-	DurationMs int64  `json:"duration_ms"`
-}
-
 func (e *Engine) RunSubAgent(ctx context.Context, spec SubAgentSpec) (AgentResult, error) {
 	runID := spec.RunID
 	if runID == "" {

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -32,8 +33,6 @@ func agentCanReadFiles(agent *schema.Agent) bool {
 	return false
 }
 
-const attachmentsDir = "attachments"
-
 func latestUserAttachments(snap sessionstore.SessionSnapshot) []sessionstore.BlobRef {
 	for i := len(snap.Messages) - 1; i >= 0; i-- {
 		if snap.Messages[i].Role == "user" {
@@ -57,7 +56,7 @@ func attachmentDescriptions(snap sessionstore.SessionSnapshot) []string {
 		return nil
 	}
 	seen := map[string]struct{}{}
-	names := attachmentNames(snap)
+	names := attachments.Names(snap)
 	var out []string
 	for _, msg := range snap.Messages {
 		if msg.Role != "user" {
@@ -68,12 +67,12 @@ func attachmentDescriptions(snap sessionstore.SessionSnapshot) []string {
 			if _, dup := seen[name]; dup {
 				continue
 			}
-			fi, err := os.Stat(filepath.Join(wd, attachmentsDir, name))
+			fi, err := os.Stat(filepath.Join(wd, attachments.Dir, name))
 			if err != nil || fi.IsDir() {
 				continue
 			}
 			seen[name] = struct{}{}
-			rel := filepath.ToSlash(filepath.Join(attachmentsDir, name))
+			rel := filepath.ToSlash(filepath.Join(attachments.Dir, name))
 			var meta []string
 			if a.Mime != "" {
 				meta = append(meta, a.Mime)
@@ -84,9 +83,9 @@ func attachmentDescriptions(snap sessionstore.SessionSnapshot) []string {
 			if len(meta) > 0 {
 				rel += " (" + strings.Join(meta, ", ") + ")"
 			}
-			if sub := unzipDirFor(filepath.Join(wd, attachmentsDir, name)); sub != "" {
-				if st, err := os.Stat(filepath.Join(wd, attachmentsDir, sub)); err == nil && st.IsDir() {
-					rel += " — already unpacked into " + filepath.ToSlash(filepath.Join(attachmentsDir, sub)) + "/, read the files there"
+			if sub := attachments.UnzipDirFor(filepath.Join(wd, attachments.Dir, name)); sub != "" {
+				if st, err := os.Stat(filepath.Join(wd, attachments.Dir, sub)); err == nil && st.IsDir() {
+					rel += " — already unpacked into " + filepath.ToSlash(filepath.Join(attachments.Dir, sub)) + "/, read the files there"
 				}
 			}
 			out = append(out, rel)
@@ -108,57 +107,7 @@ func humanSize(n int64) string {
 }
 
 func (e *Engine) materializeAttachments(ctx context.Context, snap sessionstore.SessionSnapshot) {
-	MaterializeAttachments(ctx, e.Blobs, snap)
-}
-
-// MaterializeAttachments writes EVERY file the user attached anywhere in the
-// conversation into the session's attachments/ folder — always, with no gate
-// beyond having a workdir and a blob store. A file the user sends must land in
-// attachments/ no matter what, and stay there for later turns. Idempotent: a
-// file already on disk is skipped, so this stays cheap even on long sessions.
-func MaterializeAttachments(ctx context.Context, blobs BlobLoader, snap sessionstore.SessionSnapshot) {
-	wd := strings.TrimSpace(snap.Workdir)
-	if wd == "" || blobs == nil {
-		return
-	}
-	dir := filepath.Join(wd, attachmentsDir)
-	seen := map[string]struct{}{}
-	names := attachmentNames(snap)
-	dirReady := false
-	for _, msg := range snap.Messages {
-		if msg.Role != "user" {
-			continue
-		}
-		for _, a := range msg.Attachments {
-			name := names[a.Hash]
-			if _, dup := seen[name]; dup {
-				continue
-			}
-			seen[name] = struct{}{}
-			dest := filepath.Join(dir, name)
-			if fi, err := os.Stat(dest); err == nil && !fi.IsDir() && fi.Size() > 0 {
-				if sub := unzipDirFor(dest); sub != "" {
-					_ = unpackAttachmentZip(dest, filepath.Join(dir, sub))
-				}
-				continue
-			}
-			data, err := blobs.LoadBlob(ctx, a.Hash)
-			if err != nil || len(data) == 0 {
-				continue
-			}
-			if !dirReady {
-				if err := os.MkdirAll(dir, 0o755); err != nil {
-					return
-				}
-				dirReady = true
-			}
-			if os.WriteFile(dest, data, 0o644) == nil {
-				if sub := unzipDirFor(dest); sub != "" {
-					_ = unpackAttachmentZip(dest, filepath.Join(dir, sub))
-				}
-			}
-		}
-	}
+	attachments.Materialize(ctx, e.Blobs, snap)
 }
 
 // keepRecentImages leaves the max most recent photos the user sent; an older
@@ -173,9 +122,9 @@ func keepRecentImages(msgs []sessionstore.Message, max int, names map[string]str
 	where := func(a sessionstore.BlobRef) string {
 		name := names[a.Hash]
 		if name == "" {
-			name = safeAttachmentName(a)
+			name = attachments.SafeName(a)
 		}
-		return filepath.ToSlash(filepath.Join(attachmentsDir, name))
+		return filepath.ToSlash(filepath.Join(attachments.Dir, name))
 	}
 	out := msgs
 	copied := false
@@ -227,39 +176,4 @@ func keepRecentImages(msgs []sessionstore.Message, max int, names map[string]str
 		out[i] = m
 	}
 	return out
-}
-
-func attachmentNames(snap sessionstore.SessionSnapshot) map[string]string {
-	byHash := map[string]string{}
-	owner := map[string]string{}
-	for _, msg := range snap.Messages {
-		if msg.Role != "user" {
-			continue
-		}
-		for _, a := range msg.Attachments {
-			if _, done := byHash[a.Hash]; done {
-				continue
-			}
-			name := safeAttachmentName(a)
-			if h, taken := owner[name]; taken && h != a.Hash {
-				ext := filepath.Ext(name)
-				short := a.Hash
-				if len(short) > 8 {
-					short = short[:8]
-				}
-				name = strings.TrimSuffix(name, ext) + "-" + short + ext
-			}
-			owner[name] = a.Hash
-			byHash[a.Hash] = name
-		}
-	}
-	return byHash
-}
-
-func safeAttachmentName(a sessionstore.BlobRef) string {
-	name := filepath.Base(strings.TrimSpace(a.Name))
-	if name == "" || name == "." || name == ".." || strings.HasPrefix(name, "/") {
-		return a.Hash
-	}
-	return name
 }

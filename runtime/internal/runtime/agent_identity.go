@@ -1,10 +1,6 @@
 package runtime
 
 import (
-	"crypto/rand"
-	"encoding/hex"
-	"strings"
-
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
@@ -45,17 +41,4 @@ func agentRunID(runID, logicalID string) string {
 		return runID
 	}
 	return logicalID
-}
-
-func NewAgentRunID(logicalID string) string {
-	var b [5]byte
-	_, _ = rand.Read(b[:])
-	suffix := hex.EncodeToString(b[:])
-	if logicalID == "" {
-		return "agent#" + suffix
-	}
-	if i := strings.IndexByte(logicalID, '#'); i >= 0 {
-		logicalID = logicalID[:i]
-	}
-	return logicalID + "#" + suffix
 }

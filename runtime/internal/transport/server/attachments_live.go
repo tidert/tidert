@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 // mirrorAttachments writes each file a user sends into the session's
@@ -26,7 +26,7 @@ func (d *Daemon) mirrorAttachments() {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		runtime.MaterializeAttachments(ctx, d.blobStore, st.Snapshot())
+		attachments.Materialize(ctx, d.blobStore, st.Snapshot())
 	}); err != nil && d.logger != nil {
 		d.logger.Warn("attachments: live mirror not started", "err", err.Error())
 	}

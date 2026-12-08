@@ -5,15 +5,16 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 )
 
-type fakeSource struct{ p dispatch.ToolPipeline }
+type fakeSource struct{ p agentrun.ToolPipeline }
 
-func (s fakeSource) PipelineFor(_, _ string) dispatch.ToolPipeline { return s.p }
+func (s fakeSource) PipelineFor(_, _ string) agentrun.ToolPipeline { return s.p }
 
 func TestBusAdapter_OnionRunsAndIsolatesBySession(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: "ok"}}
@@ -23,7 +24,7 @@ func TestBusAdapter_OnionRunsAndIsolatesBySession(t *testing.T) {
 	}
 	a := &dispatch.BusAdapter{Bus: bus, Pipelines: fakeSource{p: pipe}}
 
-	call := runtime.ToolInvocation{
+	call := agentrun.ToolInvocation{
 		Name: "mod.do", Args: map[string]any{"x": 1},
 		AppID: "app", SessionID: "sessA", UserID: "u", AgentID: "main",
 	}
@@ -52,7 +53,7 @@ func TestBusAdapter_NoPipelineFastPath(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: "ok"}}
 	a := &dispatch.BusAdapter{Bus: bus, Pipelines: fakeSource{p: nil}}
 
-	out := a.Dispatch(context.Background(), runtime.ToolInvocation{
+	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{
 		Name: "mod.do", Args: map[string]any{"x": 1}, AppID: "app", SessionID: "s", UserID: "u",
 	})
 	if out.Status != "completed" {

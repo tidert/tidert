@@ -7,20 +7,21 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/skills"
 )
 
 type userLayer struct {
-	entry meta.SkillEntry
+	entry agentrun.SkillEntry
 	found bool
 	err   error
 	calls int
 }
 
-func (u *userLayer) Load(_ context.Context, _, _, _ string) (meta.SkillEntry, bool, error) {
+func (u *userLayer) Load(_ context.Context, _, _, _ string) (agentrun.SkillEntry, bool, error) {
 	u.calls++
 	return u.entry, u.found, u.err
 }
@@ -42,7 +43,7 @@ func bundleWith(t *testing.T) *skills.BundleLoader {
 }
 
 func TestLayered_UserWinsOverApp(t *testing.T) {
-	user := &userLayer{entry: meta.SkillEntry{Command: "/commit", Content: "USER COMMIT"}, found: true}
+	user := &userLayer{entry: agentrun.SkillEntry{Command: "/commit", Content: "USER COMMIT"}, found: true}
 	l := skills.NewLayered(user, bundleWith(t))
 
 	got, err := l.Load(context.Background(), "app1", "user-A", "/commit")
@@ -81,7 +82,7 @@ func TestLayered_UserErrorFallsThrough(t *testing.T) {
 }
 
 func TestLayered_AnonymousSkipsUserLayer(t *testing.T) {
-	user := &userLayer{entry: meta.SkillEntry{Content: "USER"}, found: true}
+	user := &userLayer{entry: agentrun.SkillEntry{Content: "USER"}, found: true}
 	l := skills.NewLayered(user, bundleWith(t))
 
 	got, _ := l.Load(context.Background(), "app1", "", "/commit")

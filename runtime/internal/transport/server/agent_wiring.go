@@ -4,14 +4,15 @@ import (
 	"context"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type agentManagerAdapter struct{ m *agent.Manager }
 
-func (a agentManagerAdapter) Spawn(ctx context.Context, req meta.AgentSpawnRequest) (string, error) {
+func (a agentManagerAdapter) Spawn(ctx context.Context, req agentrun.AgentSpawnRequest) (string, error) {
 	return a.m.Spawn(ctx, agent.SpawnRequest{
 		AppID:          req.AppID,
 		RootSession:    req.RootSession,
@@ -26,35 +27,35 @@ func (a agentManagerAdapter) Spawn(ctx context.Context, req meta.AgentSpawnReque
 	})
 }
 
-func (a agentManagerAdapter) Wait(ctx context.Context, root, runID string, secs float64) (meta.AgentSnapshot, error) {
+func (a agentManagerAdapter) Wait(ctx context.Context, root, runID string, secs float64) (agentrun.AgentSnapshot, error) {
 	s, err := a.m.Wait(ctx, root, runID, secsToDur(secs))
 	return toMetaSnap(s), err
 }
 
-func (a agentManagerAdapter) WaitAll(ctx context.Context, root string, ids []string, secs float64) ([]meta.AgentSnapshot, error) {
+func (a agentManagerAdapter) WaitAll(ctx context.Context, root string, ids []string, secs float64) ([]agentrun.AgentSnapshot, error) {
 	snaps, err := a.m.WaitAll(ctx, root, ids, secsToDur(secs))
-	out := make([]meta.AgentSnapshot, len(snaps))
+	out := make([]agentrun.AgentSnapshot, len(snaps))
 	for i, s := range snaps {
 		out[i] = toMetaSnap(s)
 	}
 	return out, err
 }
 
-func (a agentManagerAdapter) Status(root, runID string) (meta.AgentSnapshot, error) {
+func (a agentManagerAdapter) Status(root, runID string) (agentrun.AgentSnapshot, error) {
 	s, err := a.m.Status(root, runID)
 	return toMetaSnap(s), err
 }
 
-func (a agentManagerAdapter) List(root string) []meta.AgentSnapshot {
+func (a agentManagerAdapter) List(root string) []agentrun.AgentSnapshot {
 	snaps := a.m.List(root)
-	out := make([]meta.AgentSnapshot, len(snaps))
+	out := make([]agentrun.AgentSnapshot, len(snaps))
 	for i, s := range snaps {
 		out[i] = toMetaSnap(s)
 	}
 	return out
 }
 
-func (a agentManagerAdapter) SpawnBatch(ctx context.Context, reqs []meta.AgentSpawnRequest) ([]string, error) {
+func (a agentManagerAdapter) SpawnBatch(ctx context.Context, reqs []agentrun.AgentSpawnRequest) ([]string, error) {
 	batch := make([]agent.SpawnRequest, len(reqs))
 	for i, r := range reqs {
 		batch[i] = agent.SpawnRequest{
@@ -77,8 +78,8 @@ func secsToDur(s float64) time.Duration {
 	return time.Duration(s * float64(time.Second))
 }
 
-func toMetaSnap(s agent.Snapshot) meta.AgentSnapshot {
-	return meta.AgentSnapshot{
+func toMetaSnap(s agent.Snapshot) agentrun.AgentSnapshot {
+	return agentrun.AgentSnapshot{
 		RunID: s.RunID, AgentID: s.AgentID, ParentRunID: s.ParentRunID, Status: s.Status,
 		Depth: s.Depth, DurationMs: s.DurationMs,
 		ToolCalls: s.ToolCalls, LLMCalls: s.LLMCalls, TokensIn: s.TokensIn, TokensOut: s.TokensOut,
@@ -122,4 +123,4 @@ func newDelegateAllowedLookup(apps appmgr.Manager) func(appID, callerID, targetI
 	}
 }
 
-var _ meta.AgentManager = agentManagerAdapter{}
+var _ agentrun.AgentManager = agentManagerAdapter{}

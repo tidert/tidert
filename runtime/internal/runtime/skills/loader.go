@@ -9,29 +9,30 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type BundleLoader struct {
 	Apps appmgr.Manager
 
 	mu    sync.RWMutex
-	cache map[string]meta.SkillEntry
+	cache map[string]agentrun.SkillEntry
 }
 
 func New(apps appmgr.Manager) *BundleLoader {
 	return &BundleLoader{
 		Apps:  apps,
-		cache: map[string]meta.SkillEntry{},
+		cache: map[string]agentrun.SkillEntry{},
 	}
 }
 
-func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string) (meta.SkillEntry, error) {
+func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string) (agentrun.SkillEntry, error) {
 	cmd := normalizeCommand(command)
 	if cmd == "" {
-		return meta.SkillEntry{}, errors.New("skills: command required")
+		return agentrun.SkillEntry{}, errors.New("skills: command required")
 	}
 
 	key := appID + "|" + cmd
@@ -44,7 +45,7 @@ func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string
 
 	entry, err := l.resolve(ctx, appID, cmd)
 	if err != nil {
-		return meta.SkillEntry{}, err
+		return agentrun.SkillEntry{}, err
 	}
 
 	l.mu.Lock()
@@ -53,13 +54,13 @@ func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string
 	return entry, nil
 }
 
-func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (meta.SkillEntry, error) {
+func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (agentrun.SkillEntry, error) {
 	if l.Apps == nil || appID == "" {
-		return meta.SkillEntry{}, fmt.Errorf("skills: no app manager")
+		return agentrun.SkillEntry{}, fmt.Errorf("skills: no app manager")
 	}
 	rt, err := l.Apps.Get(ctx, appID)
 	if err != nil || rt == nil || rt.Definition == nil || rt.Definition.Dev == nil {
-		return meta.SkillEntry{}, fmt.Errorf("skills: app %q has no dev.skills", appID)
+		return agentrun.SkillEntry{}, fmt.Errorf("skills: app %q has no dev.skills", appID)
 	}
 	for _, entry := range rt.Definition.Dev.Skills {
 		if normalizeCommand(entry.Command) != command {
@@ -67,16 +68,16 @@ func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (meta
 		}
 		content, absPath, err := readSkillContent(rt.BundleDir, entry.Path)
 		if err != nil {
-			return meta.SkillEntry{}, fmt.Errorf("skills: %q: %w", entry.Command, err)
+			return agentrun.SkillEntry{}, fmt.Errorf("skills: %q: %w", entry.Command, err)
 		}
-		return meta.SkillEntry{
+		return agentrun.SkillEntry{
 			Command:     prefixSlash(entry.Command),
 			Description: entry.Description,
 			Content:     content,
 			Dir:         filepath.Dir(absPath),
 		}, nil
 	}
-	return meta.SkillEntry{}, fmt.Errorf("skills: %q not found in dev.skills", command)
+	return agentrun.SkillEntry{}, fmt.Errorf("skills: %q not found in dev.skills", command)
 }
 
 func readSkillContent(bundleDir, path string) (string, string, error) {
@@ -157,4 +158,4 @@ func prefixSlash(s string) string {
 	return s
 }
 
-var _ meta.SkillLoader = (*BundleLoader)(nil)
+var _ agentrun.SkillLoader = (*BundleLoader)(nil)

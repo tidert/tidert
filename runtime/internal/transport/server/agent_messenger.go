@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 // Inter-agent messaging substrate. An agent asks another agent's session a
@@ -725,32 +726,32 @@ func (d *Daemon) lastAssistantText(sid string) string {
 // belong to the SAME workspace (owner == caller) — that is the isolation bound.
 // The path is workdir-scoped (traversal is rejected), so a reference can never
 // point outside the workspace's own working directory.
-func (d *Daemon) AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (meta.FileRef, error) {
+func (d *Daemon) AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (agentrun.FileRef, error) {
 	if callerUser == "" {
-		return meta.FileRef{}, fmt.Errorf("caller identity required")
+		return agentrun.FileRef{}, fmt.Errorf("caller identity required")
 	}
 	if targetSession == "" {
 		targetSession, targetApp = callerSession, callerApp
 	}
 	if targetSession == "" {
-		return meta.FileRef{}, fmt.Errorf("no session to attach from")
+		return agentrun.FileRef{}, fmt.Errorf("no session to attach from")
 	}
 	// Owner + workdir of the target session; enforce same-workspace.
 	st, err := d.sessionStore.State(targetSession)
 	if err != nil {
-		return meta.FileRef{}, fmt.Errorf("load session: %w", err)
+		return agentrun.FileRef{}, fmt.Errorf("load session: %w", err)
 	}
 	st.RLock()
 	owner, app, wd, first := st.UserID, st.AppID, st.Workdir, st.FirstSeq
 	st.RUnlock()
 	if first == 0 {
-		return meta.FileRef{}, fmt.Errorf("session %q not found", targetSession)
+		return agentrun.FileRef{}, fmt.Errorf("session %q not found", targetSession)
 	}
 	if !agentMsgIsolationOK(callerUser, owner) {
-		return meta.FileRef{}, fmt.Errorf("that session belongs to a different workspace")
+		return agentrun.FileRef{}, fmt.Errorf("that session belongs to a different workspace")
 	}
 	if wd == "" {
-		return meta.FileRef{}, fmt.Errorf("session has no workspace")
+		return agentrun.FileRef{}, fmt.Errorf("session has no workspace")
 	}
 	if app != "" {
 		targetApp = app
@@ -758,28 +759,28 @@ func (d *Daemon) AttachFile(ctx context.Context, callerUser, callerApp, callerSe
 	// Workdir-scoped: reject traversal / daemon-internal paths, resolve to abs.
 	rel := strings.TrimSpace(path)
 	if isShadowRel(rel) {
-		return meta.FileRef{}, fmt.Errorf("path is daemon-internal")
+		return agentrun.FileRef{}, fmt.Errorf("path is daemon-internal")
 	}
 	abs, err := workdir.NewPolicy(workdir.Options{Root: wd}).Enforce(rel)
 	if err != nil {
-		return meta.FileRef{}, fmt.Errorf("path not allowed: %w", err)
+		return agentrun.FileRef{}, fmt.Errorf("path not allowed: %w", err)
 	}
 	fi, err := os.Stat(abs)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return meta.FileRef{}, fmt.Errorf("no such file in the workspace: %s", rel)
+			return agentrun.FileRef{}, fmt.Errorf("no such file in the workspace: %s", rel)
 		}
-		return meta.FileRef{}, err
+		return agentrun.FileRef{}, err
 	}
 	if fi.IsDir() {
-		return meta.FileRef{}, fmt.Errorf("path is a directory, not a file")
+		return agentrun.FileRef{}, fmt.Errorf("path is a directory, not a file")
 	}
 	nm := strings.TrimSpace(name)
 	if nm == "" {
 		nm = filepath.Base(abs)
 	}
 	mt := mime.TypeByExtension(filepath.Ext(abs))
-	return meta.FileRef{
+	return agentrun.FileRef{
 		AppID: targetApp, SessionID: targetSession, Path: rel,
 		Name: nm, Size: fi.Size(), Mime: mt,
 	}, nil
@@ -928,7 +929,7 @@ func (d *Daemon) onSessionTurnEnded(sessionID, appID, userID, userJWT string, tu
 }
 
 // agentMessengerBridge adapts the Daemon's AskAgent/ReplyToAgent to the
-// meta.AgentMessenger interface the tool dispatcher calls.
+// agentrun.AgentMessenger interface the tool dispatcher calls.
 type agentMessengerBridge struct{ d *Daemon }
 
 func (b agentMessengerBridge) Ask(ctx context.Context, callerUser, callerApp, callerAgent, callerSession, callerJWT, targetApp, targetAgent, targetSession, question string, hops int, newSession bool) (string, string, string, error) {
@@ -944,14 +945,14 @@ func (b agentMessengerBridge) Check(ctx context.Context, callerUser, messageID s
 	return b.d.CheckAgent(ctx, callerUser, messageID)
 }
 
-func (b agentMessengerBridge) ListSessions(ctx context.Context, callerUser, callerSession, targetApp string) ([]meta.AgentSessionInfo, error) {
+func (b agentMessengerBridge) ListSessions(ctx context.Context, callerUser, callerSession, targetApp string) ([]agentrun.AgentSessionInfo, error) {
 	rows, err := b.d.ListAgentSessions(ctx, callerUser, callerSession, targetApp)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]meta.AgentSessionInfo, len(rows))
+	out := make([]agentrun.AgentSessionInfo, len(rows))
 	for i, r := range rows {
-		out[i] = meta.AgentSessionInfo{SessionID: r.SessionID, Title: r.Title, Running: r.Running, UpdatedAt: r.UpdatedAt}
+		out[i] = agentrun.AgentSessionInfo{SessionID: r.SessionID, Title: r.Title, Running: r.Running, UpdatedAt: r.UpdatedAt}
 	}
 	return out, nil
 }
@@ -960,22 +961,22 @@ func (b agentMessengerBridge) Cancel(ctx context.Context, callerUser, messageID 
 	return b.d.CancelAgent(ctx, callerUser, messageID)
 }
 
-func (b agentMessengerBridge) AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (meta.FileRef, error) {
+func (b agentMessengerBridge) AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (agentrun.FileRef, error) {
 	return b.d.AttachFile(ctx, callerUser, callerApp, callerSession, targetApp, targetSession, path, name)
 }
 
-func (b agentMessengerBridge) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (meta.ItemRef, error) {
+func (b agentMessengerBridge) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (agentrun.ItemRef, error) {
 	return b.d.AttachItem(ctx, callerUser, callerApp, callerSession, kind, ref)
 }
 
-func (b agentMessengerBridge) ListAgents(ctx context.Context, callerUser, callerApp string) ([]meta.AgentDirectoryEntry, error) {
+func (b agentMessengerBridge) ListAgents(ctx context.Context, callerUser, callerApp string) ([]agentrun.AgentDirectoryEntry, error) {
 	rows, err := b.d.ListAgents(ctx, callerUser, callerApp)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]meta.AgentDirectoryEntry, len(rows))
+	out := make([]agentrun.AgentDirectoryEntry, len(rows))
 	for i, r := range rows {
-		out[i] = meta.AgentDirectoryEntry{AppID: r.AppID, Name: r.Name, Description: r.Description}
+		out[i] = agentrun.AgentDirectoryEntry{AppID: r.AppID, Name: r.Name, Description: r.Description}
 	}
 	return out, nil
 }

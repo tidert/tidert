@@ -7,32 +7,33 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
 )
 
 type fakeRunner struct {
-	fn func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error)
+	fn func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error)
 }
 
-func (f fakeRunner) RunSubAgent(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+func (f fakeRunner) RunSubAgent(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 	return f.fn(ctx, spec)
 }
 
-func newMgr(fn func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error)) *agent.Manager {
+func newMgr(fn func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error)) *agent.Manager {
 	m := agent.New(nil)
 	m.AttachRunner(fakeRunner{fn: fn})
 	return m
 }
 
 func TestSpawnWaitAndTelemetry(t *testing.T) {
-	m := newMgr(func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
-		if r := dgruntime.RecorderFromContext(ctx); r != nil {
+	m := newMgr(func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+		if r := agentrun.RecorderFromContext(ctx); r != nil {
 			r.AddLLMCall(10, 5)
 			r.AddToolCall("")
 			r.AddToolCall("")
 		}
-		return dgruntime.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Content: "answer:" + spec.Task, Status: "completed"}, nil
+		return agentrun.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Content: "answer:" + spec.Task, Status: "completed"}, nil
 	})
 
 	id, err := m.Spawn(context.Background(), agent.SpawnRequest{AppID: "a", RootSession: "root", AgentID: "coding", Task: "build it"})
@@ -64,12 +65,12 @@ func TestSpawnThreadsInheritContext(t *testing.T) {
 		inherit bool
 	}{{"fork", true}, {"isolated", false}} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got dgruntime.SubAgentSpec
+			var got agentrun.SubAgentSpec
 			done := make(chan struct{})
-			m := newMgr(func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+			m := newMgr(func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 				got = spec
 				close(done)
-				return dgruntime.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Status: "completed"}, nil
+				return agentrun.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Status: "completed"}, nil
 			})
 			if _, err := m.Spawn(context.Background(), agent.SpawnRequest{
 				AppID: "a", RootSession: "root", AgentID: "coding", Task: "t", InheritContext: tc.inherit,
@@ -90,9 +91,9 @@ func TestSpawnThreadsInheritContext(t *testing.T) {
 
 func TestSpawnIsNonBlocking(t *testing.T) {
 	release := make(chan struct{})
-	m := newMgr(func(ctx context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m := newMgr(func(ctx context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		<-release
-		return dgruntime.AgentResult{Status: "completed"}, nil
+		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	start := time.Now()
 	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "x"}); err != nil {
@@ -105,11 +106,11 @@ func TestSpawnIsNonBlocking(t *testing.T) {
 }
 
 func TestPanicIsIsolated(t *testing.T) {
-	m := newMgr(func(_ context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m := newMgr(func(_ context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		if spec.AgentID == "boom" {
 			panic("kaboom")
 		}
-		return dgruntime.AgentResult{Content: "fine", Status: "completed"}, nil
+		return agentrun.AgentResult{Content: "fine", Status: "completed"}, nil
 	})
 	bad, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "boom"})
 	good, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "ok"})
@@ -125,8 +126,8 @@ func TestPanicIsIsolated(t *testing.T) {
 }
 
 func TestNestedSpawnIsRefused(t *testing.T) {
-	m := newMgr(func(_ context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
-		return dgruntime.AgentResult{Status: "completed"}, nil
+	m := newMgr(func(_ context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	a, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"})
 	if err != nil {
@@ -138,8 +139,8 @@ func TestNestedSpawnIsRefused(t *testing.T) {
 }
 
 func TestBudgetGuard(t *testing.T) {
-	m := newMgr(func(_ context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
-		return dgruntime.AgentResult{Status: "completed"}, nil
+	m := newMgr(func(_ context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	m.MaxAgentsPerRoot = 2
 	if _, err := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"}); err != nil {
@@ -154,9 +155,9 @@ func TestBudgetGuard(t *testing.T) {
 }
 
 func TestCancelStopsOnlyThatAgent(t *testing.T) {
-	m := newMgr(func(ctx context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m := newMgr(func(ctx context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		<-ctx.Done()
-		return dgruntime.AgentResult{Status: "cancelled"}, ctx.Err()
+		return agentrun.AgentResult{Status: "cancelled"}, ctx.Err()
 	})
 	target, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "target"})
 	sibling, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "sibling"})
@@ -175,9 +176,9 @@ func TestCancelStopsOnlyThatAgent(t *testing.T) {
 }
 
 func TestCancelAll(t *testing.T) {
-	m := newMgr(func(ctx context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m := newMgr(func(ctx context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		<-ctx.Done()
-		return dgruntime.AgentResult{Status: "cancelled"}, ctx.Err()
+		return agentrun.AgentResult{Status: "cancelled"}, ctx.Err()
 	})
 	a, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "a"})
 	b, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "b"})
@@ -204,11 +205,11 @@ func TestCancelAll(t *testing.T) {
 }
 
 func TestNoAgentBlocksAnother(t *testing.T) {
-	m := newMgr(func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m := newMgr(func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		if spec.AgentID == "slow" {
 			time.Sleep(500 * time.Millisecond)
 		}
-		return dgruntime.AgentResult{Content: spec.AgentID, Status: "completed"}, nil
+		return agentrun.AgentResult{Content: spec.AgentID, Status: "completed"}, nil
 	})
 	_, _ = m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "slow"})
 	fast, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "r", AgentID: "fast"})
@@ -225,11 +226,11 @@ func TestNoAgentBlocksAnother(t *testing.T) {
 
 func TestNestedSpawnAttemptNeverDeadlocks(t *testing.T) {
 	m := agent.New(nil)
-	m.AttachRunner(fakeRunner{fn: func(ctx context.Context, spec dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
+	m.AttachRunner(fakeRunner{fn: func(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 		if _, err := m.Spawn(ctx, agent.SpawnRequest{RootSession: "root", AgentID: "c", ParentRunID: spec.RunID}); !errors.Is(err, agent.ErrNoNestedSpawn) {
-			return dgruntime.AgentResult{}, err
+			return agentrun.AgentResult{}, err
 		}
-		return dgruntime.AgentResult{Content: "done alone", Status: "completed"}, nil
+		return agentrun.AgentResult{Content: "done alone", Status: "completed"}, nil
 	}})
 
 	id, _ := m.Spawn(context.Background(), agent.SpawnRequest{RootSession: "root", AgentID: "root"})
@@ -240,11 +241,11 @@ func TestNestedSpawnAttemptNeverDeadlocks(t *testing.T) {
 }
 
 func TestStress_ThousandsOfConcurrentAgents(t *testing.T) {
-	m := newMgr(func(ctx context.Context, _ dgruntime.SubAgentSpec) (dgruntime.AgentResult, error) {
-		if r := dgruntime.RecorderFromContext(ctx); r != nil {
+	m := newMgr(func(ctx context.Context, _ agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+		if r := agentrun.RecorderFromContext(ctx); r != nil {
 			r.AddLLMCall(1, 1)
 		}
-		return dgruntime.AgentResult{Status: "completed"}, nil
+		return agentrun.AgentResult{Status: "completed"}, nil
 	})
 	const n = 3000
 	ids := make([]string, n)

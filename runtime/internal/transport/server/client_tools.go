@@ -5,13 +5,14 @@ import (
 	"errors"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 const (
@@ -45,16 +46,16 @@ func (b *clientToolBridge) declared(ctx context.Context, appID, name string) (sc
 	return schema.ClientTool{}, false
 }
 
-func (b *clientToolBridge) RunClientTool(ctx context.Context, req meta.ClientToolRequest) (meta.ClientToolResult, error) {
+func (b *clientToolBridge) RunClientTool(ctx context.Context, req agentrun.ClientToolRequest) (agentrun.ClientToolResult, error) {
 	if b == nil || b.store == nil || b.reg == nil {
-		return meta.ClientToolResult{}, errors.New("app tools are not wired")
+		return agentrun.ClientToolResult{}, errors.New("app tools are not wired")
 	}
 	def, ok := b.declared(ctx, req.AppID, req.Name)
 	if !ok {
-		return meta.ClientToolResult{}, errors.New("no such app tool (declare it in ui.client_tools)")
+		return agentrun.ClientToolResult{}, errors.New("no such app tool (declare it in ui.client_tools)")
 	}
 	if def.Display {
-		return meta.ClientToolResult{Shown: true}, nil
+		return agentrun.ClientToolResult{Shown: true}, nil
 	}
 	// A sub-agent's call is answered by the interface of the conversation the
 	// person has open: the root session.
@@ -63,7 +64,7 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req meta.ClientToo
 		sid = root
 	}
 	if sid == "" {
-		return meta.ClientToolResult{}, errors.New("no conversation to run it in")
+		return agentrun.ClientToolResult{}, errors.New("no conversation to run it in")
 	}
 
 	id := uuid.NewString()
@@ -84,7 +85,7 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req meta.ClientToo
 			},
 		},
 	}); err != nil {
-		return meta.ClientToolResult{}, err
+		return agentrun.ClientToolResult{}, err
 	}
 
 	timeout := defaultClientToolTimeout
@@ -101,23 +102,23 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req meta.ClientToo
 		if out == "" {
 			out = "Done."
 		}
-		return meta.ClientToolResult{Output: out}, nil
+		return agentrun.ClientToolResult{Output: out}, nil
 	case approval.ResultDenied:
 		if out == "" {
 			out = "the app could not do it"
 		}
-		return meta.ClientToolResult{Output: out, Failed: true}, nil
+		return agentrun.ClientToolResult{Output: out, Failed: true}, nil
 	case approval.ResultTimeout:
 		// Close the request so no interface runs it late.
 		_, _ = b.store.AppendDurable(context.WithoutCancel(ctx), sessionstore.Event{
 			Type: sessionstore.EventApprovalDenied, SessionID: sid, AppID: req.AppID, UserID: req.UserID,
 			Approval: &sessionstore.ApprovalPayload{ID: id, Status: "expired", Reason: "timeout"},
 		})
-		return meta.ClientToolResult{Failed: true,
+		return agentrun.ClientToolResult{Failed: true,
 			Output: "the app did not answer (it may be closed, or not support this action). Go on without it, or tell the user."}, nil
 	default:
-		return meta.ClientToolResult{}, errors.New("cancelled")
+		return agentrun.ClientToolResult{}, errors.New("cancelled")
 	}
 }
 
-var _ meta.ClientToolBridge = (*clientToolBridge)(nil)
+var _ agentrun.ClientToolBridge = (*clientToolBridge)(nil)

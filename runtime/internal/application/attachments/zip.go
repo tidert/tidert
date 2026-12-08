@@ -1,4 +1,4 @@
-package runtime
+package attachments
 
 import (
 	"archive/zip"
@@ -21,7 +21,7 @@ var zipBasedDocuments = map[string]bool{
 	".odt": true, ".ods": true, ".odp": true, ".epub": true,
 }
 
-func unzipDirFor(path string) string {
+func UnzipDirFor(path string) string {
 	name := filepath.Base(path)
 	ext := strings.ToLower(filepath.Ext(name))
 	if zipBasedDocuments[ext] || !isZipFile(path) {
@@ -50,7 +50,7 @@ func isZipFile(path string) bool {
 	return string(head) == "PK\x03\x04"
 }
 
-func unpackAttachmentZip(zipPath, destDir string) error {
+func unpackZip(zipPath, destDir string) error {
 	if _, err := os.Stat(destDir); err == nil {
 		return nil
 	}

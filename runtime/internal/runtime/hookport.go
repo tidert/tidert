@@ -7,11 +7,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 )
 
-type HookSource interface {
-	ForApp(appID string) *hooks.Engine
-	ForAgent(appID, agentID string) []schema.Hook
-}
-
 func (e *Engine) fireHook(ctx context.Context, appID string, agent *schemaAgent, fired schema.HookEvent, payload hooks.Payload) hooks.FireResult {
 	if e.Hooks == nil {
 		return hooks.FireResult{}

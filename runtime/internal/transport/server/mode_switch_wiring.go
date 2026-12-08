@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 	"github.com/google/uuid"
 )
 
@@ -23,7 +23,7 @@ import (
 // in one place.
 const modeSwitchConfirmWindow = 10 * time.Second
 
-// modeSwitchBridge implements meta.ModeSwitcher: an agent's change_mode tool.
+// modeSwitchBridge implements agentrun.ModeSwitcher: an agent's change_mode tool.
 // It validates the target mode, then gives the user modeSwitchConfirmWindow to
 // cancel before applying the switch (via the same mode_switch event the manual
 // switch uses, so the projection sets ActiveMode exactly as always). Cancelled
@@ -34,24 +34,24 @@ type modeSwitchBridge struct {
 	reg   *approval.Registry
 }
 
-func (b *modeSwitchBridge) SwitchMode(ctx context.Context, call runtime.ToolInvocation, targetMode, reason string) (meta.SwitchedMode, error) {
+func (b *modeSwitchBridge) SwitchMode(ctx context.Context, call agentrun.ToolInvocation, targetMode, reason string) (agentrun.SwitchedMode, error) {
 	def, err := b.apps.GetManifest(ctx, call.AppID)
 	if err != nil || def == nil || def.Runtime == nil {
-		return meta.SwitchedMode{}, fmt.Errorf("this app has no modes to switch to")
+		return agentrun.SwitchedMode{}, fmt.Errorf("this app has no modes to switch to")
 	}
 	modes := def.Runtime.Modes
 	if len(modes) == 0 {
-		return meta.SwitchedMode{}, fmt.Errorf("this app has no modes to switch to")
+		return agentrun.SwitchedMode{}, fmt.Errorf("this app has no modes to switch to")
 	}
 	md, ok := modes[targetMode]
 	if !ok {
-		return meta.SwitchedMode{}, fmt.Errorf("unknown mode %q; available modes: %s", targetMode, sortedModeIDs(modes))
+		return agentrun.SwitchedMode{}, fmt.Errorf("unknown mode %q; available modes: %s", targetMode, sortedModeIDs(modes))
 	}
 
 	fromMode := b.currentMode(call.SessionID, def.Runtime.DefaultMode)
 	if fromMode == targetMode {
 		// Already there - nothing to confirm, nothing to change.
-		return meta.SwitchedMode{ID: targetMode, Label: md.Label, Description: md.Description, Instructions: md.SystemPrompt}, nil
+		return agentrun.SwitchedMode{ID: targetMode, Label: md.Label, Description: md.Description, Instructions: md.SystemPrompt}, nil
 	}
 
 	// Ask for confirmation with an opt-out window: emit a pending event the
@@ -73,15 +73,15 @@ func (b *modeSwitchBridge) SwitchMode(ctx context.Context, call runtime.ToolInvo
 			// cancelled. Tell the client to drop the bar and the agent it was
 			// refused. The mode is unchanged.
 			b.emitModeResolved(ctx, call, requestID, "cancelled")
-			return meta.SwitchedMode{}, fmt.Errorf("the user cancelled the switch to mode %q; you are still in mode %q", targetMode, fromMode)
+			return agentrun.SwitchedMode{}, fmt.Errorf("the user cancelled the switch to mode %q; you are still in mode %q", targetMode, fromMode)
 		}
 		b.emitModeResolved(ctx, call, requestID, "applied")
 	}
 
 	if err := b.applySwitch(ctx, call, targetMode, reason); err != nil {
-		return meta.SwitchedMode{}, err
+		return agentrun.SwitchedMode{}, err
 	}
-	return meta.SwitchedMode{
+	return agentrun.SwitchedMode{
 		ID:           targetMode,
 		Label:        md.Label,
 		Description:  md.Description,
@@ -103,7 +103,7 @@ func (b *modeSwitchBridge) currentMode(sessionID, defaultMode string) string {
 
 // applySwitch appends the mode_switch system event - the exact same one the
 // manual (user-driven) switch uses - so the projection sets ActiveMode.
-func (b *modeSwitchBridge) applySwitch(ctx context.Context, call runtime.ToolInvocation, targetMode, reason string) error {
+func (b *modeSwitchBridge) applySwitch(ctx context.Context, call agentrun.ToolInvocation, targetMode, reason string) error {
 	content := "Mode switched to: " + targetMode
 	if reason != "" {
 		content += " (" + reason + ")"
@@ -132,7 +132,7 @@ func (b *modeSwitchBridge) applySwitch(ctx context.Context, call runtime.ToolInv
 // emitModePending emits the approval-shaped event the client renders as the
 // "agent is switching from X to Y" bar above the composer. Kind "mode_switch"
 // tells the client to draw the draining bar rather than the normal approval UI.
-func (b *modeSwitchBridge) emitModePending(ctx context.Context, call runtime.ToolInvocation, requestID, from, to, fromLabel, toLabel, reason string) {
+func (b *modeSwitchBridge) emitModePending(ctx context.Context, call agentrun.ToolInvocation, requestID, from, to, fromLabel, toLabel, reason string) {
 	_, _ = b.store.AppendDurable(ctx, sessionstore.Event{
 		Type:      sessionstore.EventApprovalRequest,
 		SessionID: call.SessionID,
@@ -158,7 +158,7 @@ func (b *modeSwitchBridge) emitModePending(ctx context.Context, call runtime.Too
 
 // emitModeResolved closes out the pending bar: "applied" (window elapsed / went
 // through) or "cancelled" (the user cancelled).
-func (b *modeSwitchBridge) emitModeResolved(ctx context.Context, call runtime.ToolInvocation, requestID, outcome string) {
+func (b *modeSwitchBridge) emitModeResolved(ctx context.Context, call agentrun.ToolInvocation, requestID, outcome string) {
 	evType := sessionstore.EventApprovalGranted
 	if outcome == "cancelled" {
 		evType = sessionstore.EventApprovalDenied

@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type blockingBGDispatcher struct{}
 
-func (blockingBGDispatcher) Dispatch(ctx context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
+func (blockingBGDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
 	<-ctx.Done()
-	return runtime.ToolOutcome{Status: "errored", Error: ctx.Err().Error()}
+	return agentrun.ToolOutcome{Status: "errored", Error: ctx.Err().Error()}
 }
 
 func TestAPI_AbortStopsBackgroundTasks(t *testing.T) {
@@ -33,7 +33,7 @@ func TestAPI_AbortStopsBackgroundTasks(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	taskID, err := bg.Launch(context.Background(), meta.LaunchRequest{
+	taskID, err := bg.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {
@@ -67,14 +67,14 @@ type resyncStubRunner struct {
 	tokensOut int
 }
 
-func (r resyncStubRunner) RunSubAgent(ctx context.Context, spec runtime.SubAgentSpec) (runtime.AgentResult, error) {
-	if rec := runtime.RecorderFromContext(ctx); rec != nil {
+func (r resyncStubRunner) RunSubAgent(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
+	if rec := agentrun.RecorderFromContext(ctx); rec != nil {
 		for i := 0; i < r.toolCalls; i++ {
 			rec.AddToolCall("filesystem.read")
 		}
 		rec.AddLLMCall(r.tokensIn, r.tokensOut)
 	}
-	return runtime.AgentResult{
+	return agentrun.AgentResult{
 		RunID:   spec.RunID,
 		AgentID: spec.AgentID,
 		Session: spec.ParentSession + "::agent::" + spec.RunID,
@@ -85,13 +85,13 @@ func (r resyncStubRunner) RunSubAgent(ctx context.Context, spec runtime.SubAgent
 
 type blockingRunner struct{ started chan struct{} }
 
-func (b blockingRunner) RunSubAgent(ctx context.Context, spec runtime.SubAgentSpec) (runtime.AgentResult, error) {
+func (b blockingRunner) RunSubAgent(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error) {
 	select {
 	case b.started <- struct{}{}:
 	default:
 	}
 	<-ctx.Done()
-	return runtime.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Status: "cancelled"}, ctx.Err()
+	return agentrun.AgentResult{RunID: spec.RunID, AgentID: spec.AgentID, Status: "cancelled"}, ctx.Err()
 }
 
 func TestAPI_AbortCancelsEveryAgentOfTheSession(t *testing.T) {

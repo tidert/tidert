@@ -25,15 +25,6 @@ const (
 	DirectiveOther            SystemDirectiveSource = "other"
 )
 
-type SkillContent struct {
-	Command     string
-	Description string
-	Content     string
-	// Absolute directory the skill's files live in (scripts, templates, assets),
-	// so the agent can reference them by full path from the document workdir.
-	Dir string
-}
-
 type SkillLoader interface {
 	Load(ctx context.Context, appID, userID, command string) (SkillContent, error)
 }

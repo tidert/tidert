@@ -7,22 +7,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type bashDispatcher struct{ m *bash.Module }
 
-func (d bashDispatcher) Dispatch(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (d bashDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	ctx = tool.WithIdentity(ctx, tool.Identity{AppID: call.AppID, SessionID: call.SessionID, UserID: call.UserID, AgentID: call.AgentID})
 	action := strings.TrimPrefix(call.Name, "bash.")
 	args, _ := json.Marshal(call.Args)
 	res, err := d.m.Invoke(ctx, action, args)
-	out := runtime.ToolOutcome{Status: "completed"}
+	out := agentrun.ToolOutcome{Status: "completed"}
 	if err != nil || !res.Success {
 		out.Status = "errored"
 		out.Error = res.Error
@@ -51,7 +51,7 @@ func TestBashBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
 	mgr.AttachWaker(w)
 
 	const sid = "s1"
-	id, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	id, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app", UserID: "u", AgentID: "main",
 		Tool: "bash.run", Args: map[string]any{"command": "sleep 30"},
 	})

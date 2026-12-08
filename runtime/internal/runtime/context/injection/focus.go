@@ -11,12 +11,6 @@ import (
 
 const DefaultFocusBudget = 10000
 
-type FocusRequest struct {
-	Required  []string `json:"required,omitempty"`
-	Preferred []string `json:"preferred,omitempty"`
-	Skills    []string `json:"skills,omitempty"`
-}
-
 type Candidate struct {
 	Spec llm.ToolSpec
 	FQN  string

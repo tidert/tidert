@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -18,7 +19,7 @@ type toolExecRequest struct {
 }
 
 func (d *Daemon) devToolExecute(w http.ResponseWriter, r *http.Request) {
-	eng, ok := d.engine.(*runtime.Engine)
+	eng, ok := d.engine.(agentrun.ToolExecutor)
 	if !ok {
 		writeError(w, http.StatusServiceUnavailable, "no_engine", "runtime engine not wired")
 		return
@@ -40,7 +41,7 @@ func (d *Daemon) devToolExecute(w http.ResponseWriter, r *http.Request) {
 	jwt := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	ctx := tool.WithEventBus(r.Context(), d.eventBus)
 
-	out := eng.ExecuteToolGated(ctx, runtime.ToolInvocation{
+	out := eng.ExecuteToolGated(ctx, agentrun.ToolInvocation{
 		CallID:    fmt.Sprintf("ext-%d", time.Now().UnixNano()),
 		Name:      req.Tool,
 		Args:      req.Params,
@@ -70,7 +71,7 @@ func (d *Daemon) devToolExecute(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Daemon) devToolSurface(w http.ResponseWriter, r *http.Request) {
-	eng, ok := d.engine.(*runtime.Engine)
+	eng, ok := d.engine.(agentrun.ToolSurfaceDebugger)
 	if !ok {
 		writeError(w, http.StatusServiceUnavailable, "no_engine", "runtime engine not wired")
 		return
@@ -98,8 +99,8 @@ func (d *Daemon) devToolSurface(w http.ResponseWriter, r *http.Request) {
 		"system_prompt_len": len(sysPrompt),
 		"index_fqns":        eng.ToolIndexFQNs(r.Context(), appID, r.URL.Query().Get("agent")),
 	}
-	if cb, ok := eng.Context.(interface{ CacheDebug() []string }); ok {
-		resp["index_cache"] = cb.CacheDebug()
+	if c := eng.ContextCacheDebug(); c != nil {
+		resp["index_cache"] = c
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

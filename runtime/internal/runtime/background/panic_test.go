@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
 type panicDispatcher struct{}
 
-func (panicDispatcher) Dispatch(_ context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
+func (panicDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
 	panic("boom in module handler")
 }
 

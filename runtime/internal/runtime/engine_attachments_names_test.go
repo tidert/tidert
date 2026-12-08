@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
@@ -26,10 +27,10 @@ func TestAttachments_TwoScreenshotsWithTheSameNameAreBothKept(t *testing.T) {
 		{Role: "user", Content: "encore", Attachments: []sessionstore.BlobRef{{Hash: first, Name: "image.png", Mime: "image/png", Size: 9}}},
 	}}
 	e.materializeAttachments(context.Background(), snap)
-	if b, _ := os.ReadFile(filepath.Join(wd, attachmentsDir, "image.png")); string(b) != "old shelf" {
+	if b, _ := os.ReadFile(filepath.Join(wd, attachments.Dir, "image.png")); string(b) != "old shelf" {
 		t.Fatalf("the first screenshot keeps its name: %q", b)
 	}
-	if b, _ := os.ReadFile(filepath.Join(wd, attachmentsDir, "image-80f6a61b.png")); string(b) != "id card" {
+	if b, _ := os.ReadFile(filepath.Join(wd, attachments.Dir, "image-80f6a61b.png")); string(b) != "id card" {
 		t.Fatalf("the second screenshot is written under its own name: %q", b)
 	}
 	descs := strings.Join(attachmentDescriptions(snap), "\n")

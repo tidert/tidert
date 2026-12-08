@@ -20,6 +20,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/adapter"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
@@ -37,17 +38,12 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/behavior"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/prompt"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/flow"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/projectsettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
-
-type PathPolicySource interface {
-	PathPolicyFor(appID, sessionID string) (workdir.PathPolicy, bool)
-}
 
 type AppLookup interface {
 	Get(ctx context.Context, appID string) (*appmgr.RuntimeApp, error)
@@ -69,30 +65,6 @@ type LLMStream interface {
 
 type BlobLoader interface {
 	LoadBlob(ctx context.Context, hash string) ([]byte, error)
-}
-
-type Runner interface {
-	Run(ctx context.Context, in TurnInput) (*TurnResult, error)
-}
-
-type OneShotInvoker interface {
-	InvokeOneShot(ctx context.Context, req OneShotInvokeRequest) (*OneShotInvokeResult, error)
-}
-
-type EmergencyCompactor interface {
-	CompactSession(ctx context.Context, sessionID, strategy string, keepLast int) error
-}
-
-type CredentialResolver interface {
-	Lookup(ctx context.Context, userID, provider string) (apiKey, baseURL string, ok bool)
-}
-
-type AppSecretLookup interface {
-	Get(appID, key string) (string, bool)
-	// GetForUser resolves a secret scoped to THIS user — the running turn's
-	// {{secret.X}} must use the turn's own user, never an app-level lookup that
-	// could return another user's credential.
-	GetForUser(userID, appID, key string) (string, bool)
 }
 
 type Engine struct {
@@ -415,11 +387,6 @@ func (e *Engine) buildAssistantParts(ctx context.Context, resp *llm.ChatResponse
 	return parts
 }
 
-type MediaGenerator interface {
-	GenerateImage(ctx context.Context, model, prompt, bearer string) ([]llm.ContentPart, error)
-	GenerateVideo(ctx context.Context, model, prompt, bearer string) ([]llm.ContentPart, error)
-}
-
 // VideoGenerator is the BYOK video path - satisfied by *llm.Client, which
 // forwards to bifrost.Service.GenerateVideo running in the LLM worker. Kept
 // separate from MediaGenerator/LLMChat rather than widening either: BYOK
@@ -620,41 +587,6 @@ func New(apps AppLookup, sessions SessionAccess, llmClient LLMChat, logger *slog
 	}, nil
 }
 
-type TurnInput struct {
-	AppID     string
-	SessionID string
-	UserJWT   string
-	UserID    string
-	Mode      string
-
-	Skill string
-
-	Template string
-
-	AgentID string
-
-	AgentRunID string
-
-	SubAgent bool
-
-	SkipFlowEntry bool
-
-	ClientMessageID string
-	Message         string
-
-	AttachmentCount int
-
-	MessageSeq uint64
-
-	// ClientContext is what the HOST APP that embeds this agent declared about the
-	// current visitor/page/app-state (see ctxinject "client_context"). Per-turn,
-	// transient, never persisted. Nil for every non-embed turn, so it costs
-	// nothing there.
-	ClientContext map[string]any
-
-	Focus injection.FocusRequest
-}
-
 func (e *Engine) injectTemplateDirective(ctx context.Context, in TurnInput, correlationID string, app *appmgr.RuntimeApp, snap *sessionstore.SessionSnapshot) {
 	if app == nil || app.Definition == nil {
 		return
@@ -786,12 +718,6 @@ func copyTreeNoClobber(src, dst string) error {
 		}
 		return out.Close()
 	})
-}
-
-type TurnResult struct {
-	Seq     uint64
-	Content string
-	TurnID  string
 }
 
 var errModeTimeout = errors.New("turn mode timeout exceeded")
@@ -1745,7 +1671,7 @@ func (e *Engine) buildLLMMessages(ctx context.Context, conv *adapter.Converter, 
 		kr, mc, hc, tc = obsUnderPressure(kr, mc, hc, tc, pressure)
 		viewMsgs = contextcompact.MicroCompact(viewMsgs, kr, mc, hc, tc)
 	}
-	viewMsgs = keepRecentImages(viewMsgs, brain.MaxImagesPerTurn, attachmentNames(snap))
+	viewMsgs = keepRecentImages(viewMsgs, brain.MaxImagesPerTurn, attachments.Names(snap))
 	msgs := conv.Convert(ctx, viewMsgs)
 	applyImagePolicy(msgs, brain)
 	snipOversizedMessages(msgs, e.msgByteCap(sessionID, snap, brain))

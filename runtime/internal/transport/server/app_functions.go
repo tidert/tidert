@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
@@ -23,7 +25,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/functions"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 const (
@@ -280,29 +281,29 @@ func (h functionsHost) DB(ctx context.Context, stmt string, params []any) (any, 
 // functionBridge runs the agent's calls to its app's functions.
 type functionBridge struct{ d *Daemon }
 
-func (b functionBridge) RunFunction(ctx context.Context, req meta.FunctionRequest) (meta.FunctionResult, error) {
+func (b functionBridge) RunFunction(ctx context.Context, req agentrun.FunctionRequest) (agentrun.FunctionResult, error) {
 	d := b.d
 	if d.functions == nil || d.appMgr == nil {
-		return meta.FunctionResult{}, errors.New("app functions are not wired")
+		return agentrun.FunctionResult{}, errors.New("app functions are not wired")
 	}
 	app, err := d.appMgr.Get(ctx, req.AppID)
 	if err != nil || app == nil || app.BundleDir == "" || app.Meta == nil {
-		return meta.FunctionResult{}, errors.New("this app has no functions")
+		return agentrun.FunctionResult{}, errors.New("this app has no functions")
 	}
 	spec, ok := d.functions.spec(ctx, req.AppID, app.BundleDir, req.Name)
 	if !ok || spec.NotAgent {
-		return meta.FunctionResult{}, fmt.Errorf("no working function %q in this app", req.Name)
+		return agentrun.FunctionResult{}, fmt.Errorf("no working function %q in this app", req.Name)
 	}
 	if spec.Confirm {
 		approved, reason, err := d.confirmFunction(ctx, req, spec)
 		if err != nil {
-			return meta.FunctionResult{}, err
+			return agentrun.FunctionResult{}, err
 		}
 		if !approved {
 			if reason == "" {
 				reason = "the user declined"
 			}
-			return meta.FunctionResult{Failed: true, Reason: reason}, nil
+			return agentrun.FunctionResult{Failed: true, Reason: reason}, nil
 		}
 	}
 	owner := app.Meta.OwnerUserID
@@ -313,16 +314,16 @@ func (b functionBridge) RunFunction(ctx context.Context, req meta.FunctionReques
 	res := d.functions.run(ctx, d, req.AppID, app.BundleDir, req.Name, req.Args, call, spec.Timeout)
 	d.functions.record(req.AppID, functionRun{At: time.Now(), Name: req.Name, Args: req.Args, Output: res.Output, Error: res.Error, Logs: res.Logs, Duration: res.Duration})
 	if res.Error != "" {
-		return meta.FunctionResult{Failed: true, Reason: res.Error}, nil
+		return agentrun.FunctionResult{Failed: true, Reason: res.Error}, nil
 	}
 	if b, err := json.Marshal(res.Output); err == nil && len(b) > maxFunctionOutput {
-		return meta.FunctionResult{Output: string(b[:maxFunctionOutput]) + "\n[truncated]"}, nil
+		return agentrun.FunctionResult{Output: string(b[:maxFunctionOutput]) + "\n[truncated]"}, nil
 	}
-	return meta.FunctionResult{Output: res.Output}, nil
+	return agentrun.FunctionResult{Output: res.Output}, nil
 }
 
 // confirmFunction asks the person in the conversation to approve the call.
-func (d *Daemon) confirmFunction(ctx context.Context, req meta.FunctionRequest, spec functions.Spec) (bool, string, error) {
+func (d *Daemon) confirmFunction(ctx context.Context, req agentrun.FunctionRequest, spec functions.Spec) (bool, string, error) {
 	if d.approvalRegistry == nil || d.sessionStore == nil {
 		return false, "", errors.New("approvals are not available here")
 	}
@@ -365,7 +366,7 @@ func (d *Daemon) confirmFunction(ctx context.Context, req meta.FunctionRequest, 
 	}
 }
 
-var _ meta.FunctionBridge = functionBridge{}
+var _ agentrun.FunctionBridge = functionBridge{}
 
 // GET /api/apps/{app_id}/functions — the app's functions and their state (owner).
 func (d *Daemon) listAppFunctions(w http.ResponseWriter, r *http.Request) {

@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 )
 
@@ -38,7 +39,7 @@ func TestObservability_LiveLogWhileRunning(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	wrote := make(chan struct{})
-	disp := &simpleDispatcher{body: func(ctx context.Context, _ runtime.ToolInvocation) (string, error) {
+	disp := &simpleDispatcher{body: func(ctx context.Context, _ agentrun.ToolInvocation) (string, error) {
 		if sink := tool.LiveSinkFromContext(ctx); sink != nil {
 			_, _ = sink.Write([]byte("Listening on :3000\n"))
 		}
@@ -72,8 +73,8 @@ type erroringDispatcher struct {
 	output string
 }
 
-func (d erroringDispatcher) Dispatch(_ context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
-	return runtime.ToolOutcome{
+func (d erroringDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
+	return agentrun.ToolOutcome{
 		Status: "errored",
 		Error:  d.errMsg,
 		Parts:  []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: d.output}},

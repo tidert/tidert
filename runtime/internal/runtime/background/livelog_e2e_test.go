@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type streamingDispatcher struct {
@@ -20,12 +20,12 @@ type streamingDispatcher struct {
 	released atomic.Bool
 }
 
-func (s *streamingDispatcher) Dispatch(ctx context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
+func (s *streamingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
 	sink := tool.LiveSinkFromContext(ctx)
 	for i, line := range s.lines {
 		select {
 		case <-ctx.Done():
-			return runtime.ToolOutcome{Status: "cancelled", Error: ctx.Err().Error()}
+			return agentrun.ToolOutcome{Status: "cancelled", Error: ctx.Err().Error()}
 		default:
 		}
 		if sink != nil {
@@ -36,7 +36,7 @@ func (s *streamingDispatcher) Dispatch(ctx context.Context, _ runtime.ToolInvoca
 		}
 	}
 	s.released.Store(true)
-	return runtime.ToolOutcome{
+	return agentrun.ToolOutcome{
 		Status: "completed",
 		Parts: []sessionstore.MessagePart{
 			{Type: sessionstore.PartTypeText, Text: "done"},
@@ -59,7 +59,7 @@ func TestLiveLog_E2E_StatusReturnsLiveOutputWhileRunning(t *testing.T) {
 	mgr := background.New()
 	mgr.AttachDispatcher(disp)
 
-	taskID, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	taskID, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: "s1",
 		Tool:      "bash.run",
 		Args:      map[string]any{"command": "fake"},
@@ -68,7 +68,7 @@ func TestLiveLog_E2E_StatusReturnsLiveOutputWhileRunning(t *testing.T) {
 		t.Fatalf("launch: %v", err)
 	}
 
-	var st meta.BackgroundStatus
+	var st agentrun.BackgroundStatus
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		st, err = mgr.Status(context.Background(), "s1", taskID)

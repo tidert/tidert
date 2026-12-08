@@ -39,11 +39,6 @@ type EvaluateInput struct {
 	ProjectCaps *schema.CapabilitiesConfig
 }
 
-type ToolSpecLookup interface {
-	// LookupToolSpec returns the spec of a tool as this app sees it for this user.
-	LookupToolSpec(appID, userID, module, action string) *tool.Spec
-}
-
 type DefaultPolicyEvaluator struct {
 	Lookup ToolSpecLookup
 

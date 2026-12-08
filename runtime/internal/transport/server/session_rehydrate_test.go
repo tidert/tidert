@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 )
 
-func attachRunner(d *Daemon, exec func(context.Context, runtime.TurnInput) error) *sessionRunner {
+func attachRunner(d *Daemon, exec func(context.Context, agentrun.TurnInput) error) *sessionRunner {
 	r := newSessionRunner(exec, time.Minute, d.logger)
 	r.queuedHook = d.onTurnQueued
 	r.dequeuedHook = d.onTurnDequeued
@@ -18,7 +18,7 @@ func attachRunner(d *Daemon, exec func(context.Context, runtime.TurnInput) error
 }
 
 func seedOrphan(d *Daemon, sid, cid, msg string, attachments int) {
-	d.onTurnQueued(runtime.TurnInput{
+	d.onTurnQueued(agentrun.TurnInput{
 		AppID: "a", SessionID: sid, UserID: "u",
 		ClientMessageID: cid, Message: msg, AttachmentCount: attachments,
 	}, 1)
@@ -49,7 +49,7 @@ func TestRehydrate_ReExecutesOrphanTextInOrder(t *testing.T) {
 	defer done()
 	var mu sync.Mutex
 	var ran []string
-	attachRunner(d, func(_ context.Context, in runtime.TurnInput) error {
+	attachRunner(d, func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -77,7 +77,7 @@ func TestRehydrate_IsOneShot(t *testing.T) {
 	defer done()
 	var mu sync.Mutex
 	var ran []string
-	attachRunner(d, func(_ context.Context, in runtime.TurnInput) error {
+	attachRunner(d, func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -104,7 +104,7 @@ func TestRehydrate_DropsOrphanWithAttachments(t *testing.T) {
 	defer done()
 	var mu sync.Mutex
 	var ran []string
-	attachRunner(d, func(_ context.Context, in runtime.TurnInput) error {
+	attachRunner(d, func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -133,7 +133,7 @@ func TestRehydrate_SkipsWhenTurnRunning(t *testing.T) {
 	release := make(chan struct{})
 	running := make(chan struct{})
 	var once sync.Once
-	r := attachRunner(d, func(_ context.Context, in runtime.TurnInput) error {
+	r := attachRunner(d, func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -144,7 +144,7 @@ func TestRehydrate_SkipsWhenTurnRunning(t *testing.T) {
 		return nil
 	})
 
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "live"},
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "live"},
 		func() (uint64, error) { return 1, nil })
 	<-running
 

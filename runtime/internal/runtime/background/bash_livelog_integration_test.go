@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 func runShellStreamingTask(
@@ -17,13 +18,13 @@ func runShellStreamingTask(
 	m *bash.Module,
 	command string,
 	wantLines int,
-) (mid, final meta.BackgroundStatus) {
+) (mid, final agentrun.BackgroundStatus) {
 	t.Helper()
 	mgr := background.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 
 	const sid = "s1"
-	id, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	id, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app", UserID: "u", AgentID: "main",
 		Tool: "bash.run", Args: map[string]any{"command": command, "timeout_seconds": 30},
 	})

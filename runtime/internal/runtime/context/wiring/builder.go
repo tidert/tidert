@@ -20,25 +20,8 @@ import (
 	rtskills "github.com/fluxrt/fluxrt/runtime/internal/runtime/skills"
 )
 
-type AvailableActions interface {
-	ForApp(appID, userID string) []policy.AvailableAction
-}
-
 type ModuleActions interface {
 	ForModules(moduleIDs []string) []policy.AvailableAction
-}
-
-// ConnectorResolver returns the connector tools usable by (userID, appID),
-// already gated by the Connector Hub (associated∩connected). It is the single
-// source of connector tools at runtime, resolved live per turn per user — never
-// baked into the per-app context cache, which is keyed without the user and
-// would otherwise leak one user's connectors to another and never refresh.
-type ConnectorResolver interface {
-	ForUserApp(ctx context.Context, appID, userID string) []policy.AvailableAction
-}
-
-type PromptContributors interface {
-	Gather(scope domainmodule.PromptScope, authorizedModules []string) ([]domainmodule.PromptSection, map[string]string)
 }
 
 type Builder struct {
@@ -87,10 +70,6 @@ func (b *Builder) WithEmbeddings(client embeddings.EmbeddingClient) *Builder {
 func (b *Builder) WithContributors(c PromptContributors) *Builder {
 	b.Contributors = c
 	return b
-}
-
-type KnowledgeGrants interface {
-	HasKnowledge(ctx context.Context, userID, appID string) bool
 }
 
 func (b *Builder) WithKnowledge(k KnowledgeGrants) *Builder {

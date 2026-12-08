@@ -2,27 +2,14 @@ package runtime
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 const defaultMaxCallAppDepth = 4
-const DefaultOneShotTimeout = 15 * time.Minute
-
-var (
-	ErrOneShotAppNotFound          = errors.New("one_shot: target app not found")
-	ErrOneShotNotOneShotMode       = errors.New("one_shot: target app is not runtime.mode: one_shot")
-	ErrOneShotInputRequired        = errors.New("one_shot: input is required")
-	ErrOneShotInputInvalid         = errors.New("one_shot: input does not match runtime.input contract")
-	ErrOneShotInputUnsupported     = errors.New("one_shot: runtime.input.type is not carryable over this string-only transport")
-	ErrOneShotOutputSchemaMismatch = errors.New("one_shot: output does not match runtime.output.schema_def")
-	ErrOneShotDepthExceeded        = errors.New("one_shot: max chain depth exceeded")
-)
 
 type oneShotDepthKey struct{}
 
@@ -42,20 +29,6 @@ func (e *Engine) maxCallAppDepth() int {
 		return e.MaxCallAppDepth
 	}
 	return defaultMaxCallAppDepth
-}
-
-type OneShotInvokeRequest struct {
-	CallerAppID string
-	TargetAppID string
-	UserID      string
-	UserJWT     string
-	Input       string
-	Timeout     time.Duration
-}
-
-type OneShotInvokeResult struct {
-	Content string
-	JSON    any
 }
 
 func (e *Engine) InvokeOneShot(ctx context.Context, req OneShotInvokeRequest) (*OneShotInvokeResult, error) {

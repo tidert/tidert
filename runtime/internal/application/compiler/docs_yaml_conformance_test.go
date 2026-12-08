@@ -1,13 +1,14 @@
 package compiler_test
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"

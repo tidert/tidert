@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -79,7 +81,7 @@ func TestCTX8_E2E_GuardSummarizesInline(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, err := e.Run(ctx, runtime.TurnInput{AppID: "ctx8app", SessionID: sid, UserID: "u"}); err != nil {
+	if _, err := e.Run(ctx, agentrun.TurnInput{AppID: "ctx8app", SessionID: sid, UserID: "u"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	snap := mustSnap(t, bus, sid)
@@ -108,7 +110,7 @@ func TestCTX8_E2E_AppliesPreparedSummary(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	if _, err := e.Run(ctx, runtime.TurnInput{AppID: "ctx8app", SessionID: sid, UserID: "u"}); err != nil {
+	if _, err := e.Run(ctx, agentrun.TurnInput{AppID: "ctx8app", SessionID: sid, UserID: "u"}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if n := summary.callCount(); n != 0 {

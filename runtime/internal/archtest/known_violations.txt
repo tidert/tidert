@@ -1,4 +1,5 @@
 internal/application/adapter -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
+internal/application/agentrun -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
@@ -39,16 +40,11 @@ internal/application/usersnippets -> github.com/fluxrt/fluxrt/runtime/internal/i
 internal/application/usersnippets -> gorm.io/gorm
 internal/application/voice/llmaudio -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/infrastructure/mcpservers -> github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth
-internal/runtime/agent -> github.com/fluxrt/fluxrt/runtime/internal/runtime
-internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
 internal/runtime/context/embeddings -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
 internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service
-internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/runtime
-internal/runtime/skills -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring
 internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/turn

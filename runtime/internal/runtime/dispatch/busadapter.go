@@ -10,11 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -53,19 +54,11 @@ type BusAdapter struct {
 	ConnectorAppFor func(ctx context.Context, sessionID, appID, userID, action string) string
 
 	// AfterSuccess may return a note appended to a successful tool result, for the agent to read.
-	AfterSuccess func(ctx context.Context, call runtime.ToolInvocation, moduleID, action string) string
+	AfterSuccess func(ctx context.Context, call agentrun.ToolInvocation, moduleID, action string) string
 }
 
 type ModuleConfigSource interface {
 	ModuleConfig(appID, userID, moduleID string) map[string]any
-}
-
-type ToolPipeline interface {
-	Run(ctx context.Context, params []byte, terminal func(context.Context) (tool.Result, error)) (tool.Result, error)
-}
-
-type PipelineSource interface {
-	PipelineFor(appID, moduleID string) ToolPipeline
 }
 
 var legacyWorkspaceFileTools = map[string]bool{
@@ -122,7 +115,7 @@ func NewBusAdapter(bus ports.ServiceBus) *BusAdapter {
 	return &BusAdapter{Bus: bus}
 }
 
-func (a *BusAdapter) Dispatch(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (a *BusAdapter) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	start := a.now()
 
 	moduleID, actionName, ok := splitFQN(call.Name)
@@ -210,7 +203,7 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call runtime.ToolInvocation) 
 		if errMsg == "" {
 			errMsg = "tool reported failure without error message"
 		}
-		return runtime.ToolOutcome{
+		return agentrun.ToolOutcome{
 			Status:     "errored",
 			Error:      "tool=" + call.Name + ": " + errMsg,
 			Parts:      a.partsFromResult(ctx, res),
@@ -226,7 +219,7 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call runtime.ToolInvocation) 
 			parts = append(parts, sessionstore.MessagePart{Type: sessionstore.PartTypeText, Text: note})
 		}
 	}
-	return runtime.ToolOutcome{
+	return agentrun.ToolOutcome{
 		Status:     "completed",
 		Parts:      parts,
 		DurationMs: end.Sub(start).Milliseconds(),
@@ -243,8 +236,8 @@ func splitFQN(name string) (module, action string, ok bool) {
 	return name[:dot], name[dot+1:], true
 }
 
-func errored(toolName, msg string, start, end time.Time) runtime.ToolOutcome {
-	return runtime.ToolOutcome{
+func errored(toolName, msg string, start, end time.Time) agentrun.ToolOutcome {
+	return agentrun.ToolOutcome{
 		Status:     "errored",
 		Error:      "tool=" + toolName + ": " + msg,
 		DurationMs: end.Sub(start).Milliseconds(),
@@ -325,15 +318,4 @@ func (a *BusAdapter) now() time.Time {
 	return a.NowFn()
 }
 
-var _ runtime.ToolDispatcher = (*BusAdapter)(nil)
-
-type callStartKey struct{}
-
-func WithCallStart(ctx context.Context, t time.Time) context.Context {
-	return context.WithValue(ctx, callStartKey{}, t)
-}
-
-func CallStart(ctx context.Context) (time.Time, bool) {
-	t, ok := ctx.Value(callStartKey{}).(time.Time)
-	return t, ok
-}
+var _ agentrun.ToolDispatcher = (*BusAdapter)(nil)

@@ -1,4 +1,4 @@
-package runtime
+package attachments
 
 import (
 	"archive/zip"
@@ -37,8 +37,8 @@ func TestUnpackAttachmentZip_ExtractsSafelyOnce(t *testing.T) {
 		"../evil.txt":            []byte("nope"),
 		"__MACOSX/._factures":    []byte("junk"),
 	})
-	dest := filepath.Join(dir, unzipDirFor(zp))
-	if err := unpackAttachmentZip(zp, dest); err != nil {
+	dest := filepath.Join(dir, UnzipDirFor(zp))
+	if err := unpackZip(zp, dest); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"aout/COMPTECOURANT.pdf", "factures.xlsx"} {
@@ -53,7 +53,7 @@ func TestUnpackAttachmentZip_ExtractsSafelyOnce(t *testing.T) {
 		t.Fatal("macOS metadata folders are skipped")
 	}
 	_ = os.WriteFile(filepath.Join(dest, "factures.xlsx"), []byte("edited by the agent"), 0o644)
-	if err := unpackAttachmentZip(zp, dest); err != nil {
+	if err := unpackZip(zp, dest); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dest, "factures.xlsx")); string(b) != "edited by the agent" {
@@ -66,7 +66,7 @@ func TestUnpackAttachmentZip_RefusesABomb(t *testing.T) {
 	zp := filepath.Join(dir, "bomb.zip")
 	writeZip(t, zp, map[string][]byte{"big.txt": bytes.Repeat([]byte("a"), int(maxUnzipBytes)+1)})
 	dest := filepath.Join(dir, "bomb")
-	if err := unpackAttachmentZip(zp, dest); !errors.Is(err, errUnzipTooLarge) {
+	if err := unpackZip(zp, dest); !errors.Is(err, errUnzipTooLarge) {
 		t.Fatalf("an archive past the budget is refused, got %v", err)
 	}
 	if _, err := os.Stat(dest); err == nil {
@@ -87,7 +87,7 @@ func TestUnzipDirFor_RecognisesArchivesByContentNotByName(t *testing.T) {
 	_ = os.WriteFile(notes, []byte("not really a zip"), 0o644)
 	cases := map[string]string{sketch: "Avatar Library_unpacked", upper: "A", docx: "", notes: ""}
 	for path, want := range cases {
-		if got := unzipDirFor(path); got != want {
+		if got := UnzipDirFor(path); got != want {
 			t.Errorf("%s: unpack into %q, want %q", filepath.Base(path), got, want)
 		}
 	}

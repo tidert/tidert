@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
@@ -157,9 +159,9 @@ type Daemon struct {
 	moduleSettings *modulesettings.Store
 	mcpHub         *mcphub.Client
 
-	engine           runtime.Runner
+	engine           agentrun.Runner
 	grantOnce        func(sessionID, toolName string, params map[string]any)
-	oneShot          runtime.OneShotInvoker
+	oneShot          agentrun.OneShotInvoker
 	hookSrc          *hookSource
 	promptBuilder    *wiring.Builder
 	sessionRunner    *sessionRunner
@@ -692,7 +694,7 @@ func (d *Daemon) SocketIOBridge() *SocketIOBridge                { return d.brid
 func (d *Daemon) SessionPaths() sessionstore.Paths               { return d.sessionPaths }
 func (d *Daemon) WorkerManager() *worker.Manager                 { return d.workerMgr }
 func (d *Daemon) LLM() *llm.Client                               { return d.llmClient }
-func (d *Daemon) Engine() runtime.Runner                         { return d.engine }
+func (d *Daemon) Engine() agentrun.Runner                        { return d.engine }
 func (d *Daemon) EventBus() ports.EventBus                       { return d.eventBus }
 
 func (d *Daemon) buildEngine() {
@@ -945,7 +947,7 @@ func (d *Daemon) buildEngine() {
 			slog.Duration("tool_timeout", tt),
 			slog.Duration("turn_idle_timeout", idleWindow))
 	}
-	d.sessionRunner = newSessionRunner(func(ctx context.Context, in runtime.TurnInput) error {
+	d.sessionRunner = newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
 		_, err := eng.Run(ctx, in)
 		return err
 	}, idleWindow, d.logger)
@@ -971,12 +973,12 @@ func (d *Daemon) buildEngine() {
 
 	userSkills := d.userSkills
 	skillLoader := skills.NewLayered(
-		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (meta.SkillEntry, bool, error) {
+		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (agentrun.SkillEntry, bool, error) {
 			sk, found, err := userSkills.GetByName(ctx, userID, appID, command)
 			if err != nil || !found {
-				return meta.SkillEntry{}, found, err
+				return agentrun.SkillEntry{}, found, err
 			}
-			return meta.SkillEntry{
+			return agentrun.SkillEntry{
 				Command:     "/" + sk.Name,
 				Description: sk.Description,
 				Content:     sk.Instructions,
@@ -1083,12 +1085,12 @@ func (d *Daemon) buildEngine() {
 
 type bgNotifierAdapter struct{ mgr *background.Manager }
 
-func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []runtime.BackgroundNotification {
+func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []agentrun.BackgroundNotification {
 	pending := a.mgr.DrainNotifications(sessionID)
 	if len(pending) == 0 {
 		return nil
 	}
-	out := make([]runtime.BackgroundNotification, len(pending))
+	out := make([]agentrun.BackgroundNotification, len(pending))
 	for i, p := range pending {
 		out[i] = p
 	}

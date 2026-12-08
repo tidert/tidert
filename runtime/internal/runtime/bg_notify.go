@@ -4,14 +4,6 @@ import (
 	"context"
 )
 
-type BackgroundNotifier interface {
-	DrainNotifications(sessionID string) []BackgroundNotification
-}
-
-type BackgroundNotification interface {
-	Message() string
-}
-
 func (e *Engine) injectBackgroundNotifications(ctx context.Context, in TurnInput, turnID string) {
 	if e == nil || e.BackgroundNotifications == nil {
 		return

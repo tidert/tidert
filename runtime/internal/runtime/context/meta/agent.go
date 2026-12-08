@@ -8,52 +8,11 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-type AgentManager interface {
-	Spawn(ctx context.Context, req AgentSpawnRequest) (runID string, err error)
-	SpawnBatch(ctx context.Context, reqs []AgentSpawnRequest) ([]string, error)
-	Wait(ctx context.Context, rootSession, runID string, timeoutSecs float64) (AgentSnapshot, error)
-	WaitAll(ctx context.Context, rootSession string, runIDs []string, timeoutSecs float64) ([]AgentSnapshot, error)
-	Status(rootSession, runID string) (AgentSnapshot, error)
-	List(rootSession string) []AgentSnapshot
-	Cancel(rootSession, runID string) error
-	CancelTree(rootSession, runID string) int
-}
-
 type AgentKVStore interface {
 	Set(root, key, value string)
 	Get(root, key string) (string, bool)
 	Delete(root, key string)
 	All(root string) map[string]string
-}
-
-type AgentSpawnRequest struct {
-	AppID        string
-	RootSession  string
-	UserID       string
-	UserJWT      string
-	AgentID      string
-	Task         string
-	MemorySeed   string
-	ParentRunID  string
-	ParentCallID string
-
-	InheritContext bool
-}
-
-type AgentSnapshot struct {
-	RunID       string `json:"run_id"`
-	AgentID     string `json:"agent_id"`
-	ParentRunID string `json:"parent_run_id,omitempty"`
-	Status      string `json:"status"`
-	Depth       int    `json:"depth"`
-	DurationMs  int64  `json:"duration_ms"`
-	ToolCalls   int64  `json:"tool_calls"`
-	LLMCalls    int64  `json:"llm_calls"`
-	TokensIn    int64  `json:"tokens_in"`
-	TokensOut   int64  `json:"tokens_out"`
-	Children    int64  `json:"children"`
-	Content     string `json:"content,omitempty"`
-	Error       string `json:"error,omitempty"`
 }
 
 func (m *MetaDispatcher) handleAgent(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {

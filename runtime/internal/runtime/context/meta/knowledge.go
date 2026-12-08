@@ -8,19 +8,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-// KnowledgeHit is one retrieved passage returned to the agent.
-type KnowledgeHit struct {
-	Text   string  `json:"text"`
-	Source string  `json:"source"`
-	Score  float32 `json:"score"`
-}
-
-// KnowledgeSearcher resolves and searches the knowledge bases GRANTED to this
-// (userID, appID) — resolved server-side from the authenticated caller, never
-// from the agent's arguments. This is the multi-tenant guarantee: an agent can
-// only ever reach knowledge in a workspace the caller belongs to.
-type KnowledgeSearcher func(ctx context.Context, userID, appID, query string, topK int) ([]KnowledgeHit, error)
-
 func IsKnowledgeTool(canonical string) bool {
 	return canonical == "knowledge.search" || canonical == "knowledge_search"
 }

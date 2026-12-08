@@ -9,9 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 const (
@@ -35,7 +36,7 @@ var (
 )
 
 type SubAgentRunner interface {
-	RunSubAgent(ctx context.Context, spec runtime.SubAgentSpec) (runtime.AgentResult, error)
+	RunSubAgent(ctx context.Context, spec agentrun.SubAgentSpec) (agentrun.AgentResult, error)
 }
 
 type EventSink interface {
@@ -194,7 +195,7 @@ func (a *agentState) snapshot() Snapshot {
 	if v, ok := a.errMsg.Load().(string); ok {
 		s.Error = v
 	}
-	if v, ok := a.result.Load().(runtime.AgentResult); ok {
+	if v, ok := a.result.Load().(agentrun.AgentResult); ok {
 		s.Content = v.Content
 	}
 	end := a.endedNano.Load()
@@ -319,7 +320,7 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 			rt.mu.Unlock()
 			return nil, fmt.Errorf("%w (%d)", ErrDepth, m.maxDepth())
 		}
-		runID := runtime.NewAgentRunID(req.AgentID)
+		runID := agentrun.NewAgentRunID(req.AgentID)
 		actx, cancel := context.WithCancel(parentCtx)
 		a := &agentState{
 			runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
@@ -372,7 +373,7 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 		return "", fmt.Errorf("%w (%d)", ErrBudget, m.maxAgents())
 	}
 
-	runID := runtime.NewAgentRunID(req.AgentID)
+	runID := agentrun.NewAgentRunID(req.AgentID)
 	actx, cancel := context.WithCancel(parentCtx)
 	a := &agentState{
 		runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
@@ -425,8 +426,8 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest) {
 		}
 	}()
 
-	ctx := runtime.WithRecorder(a.ctx, a)
-	res, err := m.runner.RunSubAgent(ctx, runtime.SubAgentSpec{
+	ctx := agentrun.WithRecorder(a.ctx, a)
+	res, err := m.runner.RunSubAgent(ctx, agentrun.SubAgentSpec{
 		AppID: req.AppID, ParentSession: req.RootSession, UserID: req.UserID, UserJWT: req.UserJWT,
 		AgentID: req.AgentID, RunID: a.runID, Task: req.Task, MemorySeed: req.MemorySeed, Depth: a.depth,
 		InheritContext: req.InheritContext,
@@ -685,7 +686,7 @@ func (m *Manager) emit(a *agentState, status string) {
 	evType := sessionstore.EventAgentSpawn
 	if status != "running" {
 		evType = sessionstore.EventAgentResult
-		if v, ok := a.result.Load().(runtime.AgentResult); ok {
+		if v, ok := a.result.Load().(agentrun.AgentResult); ok {
 			payload.ResultSummary = truncate(v.Content, 500)
 		}
 

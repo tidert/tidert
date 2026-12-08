@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
@@ -16,7 +18,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
@@ -39,7 +40,7 @@ func (f *fakeAppGetter) Get(_ context.Context, appID string) (*appmgr.RuntimeApp
 	}, nil
 }
 
-func partsText(out runtime.ToolOutcome) string {
+func partsText(out agentrun.ToolOutcome) string {
 	var b strings.Builder
 	for _, p := range out.Parts {
 		b.WriteString(p.Text)
@@ -91,12 +92,12 @@ func TestModuleConfigInjection_LivePostgres(t *testing.T) {
 		t.Fatalf("register: %v", err)
 	}
 
-	query := func(byok bool, user string) runtime.ToolOutcome {
+	query := func(byok bool, user string) agentrun.ToolOutcome {
 		a := &dispatch.BusAdapter{
 			Bus:           bus,
 			ModuleConfigs: appModuleConfigSource{apps: &fakeAppGetter{byok: byok, cfg: yamlCfg}, deltas: store},
 		}
-		return a.Dispatch(context.Background(), runtime.ToolInvocation{
+		return a.Dispatch(context.Background(), agentrun.ToolInvocation{
 			Name:   "database.query",
 			AppID:  "db-test",
 			UserID: user,

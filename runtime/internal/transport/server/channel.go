@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -15,8 +17,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type channelPostRequest struct {
@@ -657,7 +657,7 @@ func (d *Daemon) channelDeliverToMember(ctx context.Context, channelSession, han
 			return d.enqueueMidTurnInject(sid, memberApp, owner, uuid.NewString(), text, 0)
 		}
 		d.ensureSessionModelWindow(context.Background(), owner, memberApp, sid, tok)
-		_, _, _, err := d.sessionRunner.SubmitUserTurn(runtime.TurnInput{
+		_, _, _, err := d.sessionRunner.SubmitUserTurn(agentrun.TurnInput{
 			AppID: memberApp, SessionID: sid, UserID: owner, UserJWT: tok,
 			Mode: mode, Skill: skill, ClientMessageID: uuid.NewString(),
 		}, appendText)
@@ -824,7 +824,7 @@ func (d *Daemon) channelMirrorRow(ctx context.Context, row models.ChannelMemberS
 	})
 }
 
-func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMemberSession, text string, media []sessionstore.MessagePart, files []attachedFile, items []meta.ItemRef, hops int, reroute bool, handedOff map[string]bool, onPosted func()) bool {
+func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMemberSession, text string, media []sessionstore.MessagePart, files []attachedFile, items []agentrun.ItemRef, hops int, reroute bool, handedOff map[string]bool, onPosted func()) bool {
 	chanOwner, chanApp, cerr := d.sessionOwnerApp(row.ChannelSession)
 	if cerr != nil {
 		return false

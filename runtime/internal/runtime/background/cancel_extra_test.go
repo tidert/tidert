@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 func TestPowerShellBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
@@ -34,7 +35,7 @@ func TestPowerShellBackgroundCancel_KillsProcessAndWakesAgent(t *testing.T) {
 	mgr.AttachWaker(w)
 
 	const sid = "s1"
-	id, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	id, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app", UserID: "u", AgentID: "main",
 		Tool: "bash.run", Args: map[string]any{"command": "Start-Sleep 30"},
 	})
@@ -111,7 +112,7 @@ func TestBackgroundCancel_WithLiveLog_PreservesEmittedLines(t *testing.T) {
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 
 	const sid = "s1"
-	id, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	id, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app", UserID: "u", AgentID: "main",
 		Tool: "bash.run", Args: map[string]any{"command": cmd, "timeout_seconds": 60},
 	})
@@ -133,7 +134,7 @@ func TestBackgroundCancel_WithLiveLog_PreservesEmittedLines(t *testing.T) {
 	}
 
 	deadline = time.Now().Add(8 * time.Second)
-	var final meta.BackgroundStatus
+	var final agentrun.BackgroundStatus
 	for time.Now().Before(deadline) {
 		st, _ := mgr.Status(context.Background(), sid, id)
 		final = st

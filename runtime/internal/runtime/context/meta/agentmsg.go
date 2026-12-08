@@ -7,66 +7,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-// AgentMessenger is the inter-agent messaging backend (implemented server-side).
-// Ask delivers a question from the caller agent into a target agent's session
-// (same workspace) and returns a message_id the target answers with reply;
-// Reply routes an answer back to the asker, correlated by message_id. The
-// implementation enforces workspace isolation — these calls can never cross a
-// workspace boundary. Nil means the feature is unavailable for this daemon.
-type AgentMessenger interface {
-	Ask(ctx context.Context, callerUser, callerApp, callerAgent, callerSession, callerJWT, targetApp, targetAgent, targetSession, question string, hops int, newSession bool) (messageID, status, sessionID string, err error)
-	Reply(ctx context.Context, replierUser, replierApp, replierAgent, inReplyTo, answer string) (status string, err error)
-	Check(ctx context.Context, callerUser, messageID string) (status, targetSession string, err error)
-	ListSessions(ctx context.Context, callerUser, callerSession, targetApp string) ([]AgentSessionInfo, error)
-	Cancel(ctx context.Context, callerUser, messageID string) (status string, err error)
-	ListAgents(ctx context.Context, callerUser, callerApp string) ([]AgentDirectoryEntry, error)
-	AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (FileRef, error)
-	AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (ItemRef, error)
-}
-
-// ItemRef is a workspace item (a page, or a row of a board such as a task or a
-// client record) an agent hands to the human; clients render it as a card.
-type ItemRef struct {
-	Kind      string `json:"kind"`
-	ID        string `json:"id"`
-	Ref       string `json:"ref,omitempty"`
-	Title     string `json:"title"`
-	Status    string `json:"status,omitempty"`
-	BoardID   string `json:"board_id,omitempty"`
-	BoardName string `json:"board_name,omitempty"`
-	Assignee  string `json:"assignee,omitempty"`
-	Excerpt   string `json:"excerpt,omitempty"`
-}
-
-// FileRef is a durable, downloadable reference to a file in a session's workdir,
-// self-contained (app + session + path) so it renders as a download anywhere —
-// the same chat, another agent's relay, or a channel — always workspace-isolated
-// and workdir-scoped by the server that serves it.
-type FileRef struct {
-	AppID     string `json:"app_id"`
-	SessionID string `json:"session_id"`
-	Path      string `json:"path"`
-	Name      string `json:"name"`
-	Size      int64  `json:"size,omitempty"`
-	Mime      string `json:"mime,omitempty"`
-}
-
-// AgentSessionInfo is a compact view of one session of a target app, so an
-// asking agent can pick which session to address.
-type AgentSessionInfo struct {
-	SessionID string `json:"session_id"`
-	Title     string `json:"title,omitempty"`
-	Running   bool   `json:"running"`
-	UpdatedAt string `json:"updated_at,omitempty"`
-}
-
-// AgentDirectoryEntry is one addressable agent (app) in the workspace roster.
-type AgentDirectoryEntry struct {
-	AppID       string `json:"app_id"`
-	Name        string `json:"name,omitempty"`
-	Description string `json:"description,omitempty"`
-}
-
 func (m *MetaDispatcher) AgentMsgWired() bool { return m != nil && m.AgentMessenger != nil }
 
 func (m *MetaDispatcher) handleAskAgent(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {

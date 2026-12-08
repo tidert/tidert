@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -46,21 +45,4 @@ func isLongRunningTool(name string) bool {
 		return true
 	}
 	return false
-}
-
-var ErrTurnSafetyCutoff = errors.New("turn safety cutoff exceeded (no progress)")
-
-type turnKeepaliveKey struct{}
-
-func WithTurnKeepalive(ctx context.Context, fn func()) context.Context {
-	if fn == nil {
-		return ctx
-	}
-	return context.WithValue(ctx, turnKeepaliveKey{}, fn)
-}
-
-func PingTurnKeepalive(ctx context.Context) {
-	if fn, ok := ctx.Value(turnKeepaliveKey{}).(func()); ok && fn != nil {
-		fn()
-	}
 }

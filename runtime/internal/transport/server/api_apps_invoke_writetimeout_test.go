@@ -9,18 +9,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 type slowOneShotInvoker struct {
 	sleep time.Duration
-	res   *runtime.OneShotInvokeResult
+	res   *agentrun.OneShotInvokeResult
 }
 
-func (f *slowOneShotInvoker) InvokeOneShot(ctx context.Context, _ runtime.OneShotInvokeRequest) (*runtime.OneShotInvokeResult, error) {
+func (f *slowOneShotInvoker) InvokeOneShot(ctx context.Context, _ agentrun.OneShotInvokeRequest) (*agentrun.OneShotInvokeResult, error) {
 	select {
 	case <-time.After(f.sleep):
 	case <-ctx.Done():
@@ -33,7 +34,7 @@ func TestInvokeOneShotApp_SurvivesServerWriteTimeout(t *testing.T) {
 	d := &Daemon{
 		oneShot: &slowOneShotInvoker{
 			sleep: 3 * time.Second,
-			res:   &runtime.OneShotInvokeResult{Content: "still here"},
+			res:   &agentrun.OneShotInvokeResult{Content: "still here"},
 		},
 		appMgr: &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{
 			"slow": {Meta: &appmgr.App{AppID: "slow", Enabled: true, OwnerUserID: "u1"}},

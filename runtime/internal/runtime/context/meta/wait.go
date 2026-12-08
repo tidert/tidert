@@ -9,15 +9,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-// EventWaiter lets the wait tool block until a meaningful event lands on the
-// session (a sub-agent finished, a background task ended, the user sent a
-// message mid-turn), or a timeout. Injected by the daemon, which owns the event
-// bus - this package stays decoupled from it. cancel unsubscribes; it is always
-// safe to call.
-type EventWaiter interface {
-	Subscribe(sessionID string, cb func(sessionstore.Event)) (cancel func(), err error)
-}
-
 const (
 	waitDefaultSeconds = 30
 	waitMaxSeconds     = 600

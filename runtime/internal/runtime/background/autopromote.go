@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
@@ -24,25 +25,25 @@ const (
 )
 
 type PromotingDispatcher struct {
-	inner     runtime.ToolDispatcher
+	inner     agentrun.ToolDispatcher
 	mgr       *Manager
 	threshold time.Duration
 }
 
-func NewPromotingDispatcher(inner runtime.ToolDispatcher, mgr *Manager, threshold time.Duration) *PromotingDispatcher {
+func NewPromotingDispatcher(inner agentrun.ToolDispatcher, mgr *Manager, threshold time.Duration) *PromotingDispatcher {
 	if threshold <= 0 {
 		threshold = DefaultPromoteThreshold
 	}
 	return &PromotingDispatcher{inner: inner, mgr: mgr, threshold: threshold}
 }
 
-func (p *PromotingDispatcher) Dispatch(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (p *PromotingDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	name := meta.ResolveAlias(meta.Canonicalize(call.Name))
 	forced := forcedBackground(call.Args)
 	if !p.eligible(ctx, name, forced) {
 		return p.inner.Dispatch(ctx, call)
 	}
-	taskID, err := p.mgr.Launch(ctx, meta.LaunchRequest{
+	taskID, err := p.mgr.Launch(ctx, agentrun.LaunchRequest{
 		SessionID: call.SessionID,
 		AppID:     call.AppID,
 		UserID:    call.UserID,
@@ -90,7 +91,7 @@ func forcedBackground(args map[string]any) bool {
 	return b
 }
 
-func outcomeFromStatus(st meta.BackgroundStatus) runtime.ToolOutcome {
+func outcomeFromStatus(st agentrun.BackgroundStatus) agentrun.ToolOutcome {
 	status := stateCompleted
 	if st.State == stateErrored || st.State == stateCancelled {
 		status = stateErrored
@@ -99,14 +100,14 @@ func outcomeFromStatus(st meta.BackgroundStatus) runtime.ToolOutcome {
 	if text == "" {
 		text = st.Log
 	}
-	return runtime.ToolOutcome{
+	return agentrun.ToolOutcome{
 		Status: status,
 		Error:  st.Error,
 		Parts:  []sessionstore.MessagePart{{Type: "text", Text: text}},
 	}
 }
 
-func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) runtime.ToolOutcome {
+func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) agentrun.ToolOutcome {
 	var lead string
 	if forced {
 		lead = fmt.Sprintf("Started in the background as task_id=%q, as requested.", taskID)
@@ -124,7 +125,7 @@ func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) runtim
 			"  - cancel it if needed: background_run(task_id=%q, cancel:true)\n"+
 			"Get on with other work meanwhile; the result will arrive as a system notification.",
 		lead, taskID, taskID)
-	return runtime.ToolOutcome{
+	return agentrun.ToolOutcome{
 		Status:   stateCompleted,
 		Parts:    []sessionstore.MessagePart{{Type: "text", Text: msg}},
 		Metadata: map[string]any{"promoted": true, "promoted_task_id": taskID},

@@ -7,26 +7,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-// FunctionRequest is one call of a function of the app (functions/<name>.ts).
-type FunctionRequest struct {
-	SessionID string
-	AppID     string
-	UserID    string
-	Name      string
-	Args      map[string]any
-}
-
-// FunctionResult: Output (any JSON value) or Failed with the reason.
-type FunctionResult struct {
-	Output any
-	Failed bool
-	Reason string
-}
-
-type FunctionBridge interface {
-	RunFunction(ctx context.Context, req FunctionRequest) (FunctionResult, error)
-}
-
 func (m *MetaDispatcher) handleFunction(ctx context.Context, name string, call runtime.ToolInvocation) runtime.ToolOutcome {
 	if m.Functions == nil {
 		return errored("app functions are not available here")

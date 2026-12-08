@@ -9,28 +9,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 func launch(m *background.Manager, sid, tool string, args map[string]any) (string, error) {
-	return m.Launch(context.Background(), meta.LaunchRequest{SessionID: sid, Tool: tool, Args: args})
+	return m.Launch(context.Background(), agentrun.LaunchRequest{SessionID: sid, Tool: tool, Args: args})
 }
 
 type simpleDispatcher struct {
-	body       func(ctx context.Context, c runtime.ToolInvocation) (string, error)
+	body       func(ctx context.Context, c agentrun.ToolInvocation) (string, error)
 	dispatched atomic.Int64
 }
 
-func (s *simpleDispatcher) Dispatch(ctx context.Context, c runtime.ToolInvocation) runtime.ToolOutcome {
+func (s *simpleDispatcher) Dispatch(ctx context.Context, c agentrun.ToolInvocation) agentrun.ToolOutcome {
 	s.dispatched.Add(1)
 	out, err := s.body(ctx, c)
 	if err != nil {
-		return runtime.ToolOutcome{Status: "errored", Error: err.Error()}
+		return agentrun.ToolOutcome{Status: "errored", Error: err.Error()}
 	}
-	return runtime.ToolOutcome{
+	return agentrun.ToolOutcome{
 		Status: "completed",
 		Parts: []sessionstore.MessagePart{
 			{Type: sessionstore.PartTypeText, Text: out},
@@ -40,7 +40,7 @@ func (s *simpleDispatcher) Dispatch(ctx context.Context, c runtime.ToolInvocatio
 
 func instantDispatcher(text string) *simpleDispatcher {
 	return &simpleDispatcher{
-		body: func(_ context.Context, _ runtime.ToolInvocation) (string, error) {
+		body: func(_ context.Context, _ agentrun.ToolInvocation) (string, error) {
 			return text, nil
 		},
 	}
@@ -48,7 +48,7 @@ func instantDispatcher(text string) *simpleDispatcher {
 
 func blockingDispatcher(release <-chan struct{}) *simpleDispatcher {
 	return &simpleDispatcher{
-		body: func(ctx context.Context, _ runtime.ToolInvocation) (string, error) {
+		body: func(ctx context.Context, _ agentrun.ToolInvocation) (string, error) {
 			select {
 			case <-release:
 				return "released", nil
@@ -117,7 +117,7 @@ func TestManager_LaunchAndStatus(t *testing.T) {
 
 func TestManager_TaskError(t *testing.T) {
 	disp := &simpleDispatcher{
-		body: func(_ context.Context, _ runtime.ToolInvocation) (string, error) {
+		body: func(_ context.Context, _ agentrun.ToolInvocation) (string, error) {
 			return "", errors.New("boom")
 		},
 	}
@@ -362,7 +362,7 @@ func TestManager_EmitsNotificationOnCompletion(t *testing.T) {
 
 func TestManager_EmitsFailedNotification(t *testing.T) {
 	disp := &simpleDispatcher{
-		body: func(_ context.Context, _ runtime.ToolInvocation) (string, error) {
+		body: func(_ context.Context, _ agentrun.ToolInvocation) (string, error) {
 			return "", errors.New("oops")
 		},
 	}
@@ -390,7 +390,7 @@ func TestManager_TaskInheritsLaunchCtxValuesOutlivingTurn(t *testing.T) {
 	gotVal := make(chan string, 1)
 	release := make(chan struct{})
 	disp := &simpleDispatcher{
-		body: func(ctx context.Context, _ runtime.ToolInvocation) (string, error) {
+		body: func(ctx context.Context, _ agentrun.ToolInvocation) (string, error) {
 			v, _ := ctx.Value(key).(string)
 			gotVal <- v
 			select {
@@ -405,7 +405,7 @@ func TestManager_TaskInheritsLaunchCtxValuesOutlivingTurn(t *testing.T) {
 	m.AttachDispatcher(disp)
 
 	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), key, "/session/wd"))
-	if _, err := m.Launch(ctx, meta.LaunchRequest{SessionID: "s", Tool: "bash.run"}); err != nil {
+	if _, err := m.Launch(ctx, agentrun.LaunchRequest{SessionID: "s", Tool: "bash.run"}); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -516,7 +516,7 @@ func TestManager_EmitsRunningAndCompletedEvents(t *testing.T) {
 	sink := &captureSink{}
 	m.AttachSink(sink)
 
-	id, err := m.Launch(context.Background(), meta.LaunchRequest{
+	id, err := m.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: "sess-x", AppID: "app-x", UserID: "u1", Tool: "database.sql",
 	})
 	if err != nil {
@@ -543,13 +543,13 @@ func TestManager_EmitsRunningAndCompletedEvents(t *testing.T) {
 
 func TestManager_EmitsErroredEvent(t *testing.T) {
 	m := background.New()
-	m.AttachDispatcher(&simpleDispatcher{body: func(_ context.Context, _ runtime.ToolInvocation) (string, error) {
+	m.AttachDispatcher(&simpleDispatcher{body: func(_ context.Context, _ agentrun.ToolInvocation) (string, error) {
 		return "", errors.New("boom")
 	}})
 	sink := &captureSink{}
 	m.AttachSink(sink)
 
-	_, _ = m.Launch(context.Background(), meta.LaunchRequest{SessionID: "s", Tool: "x"})
+	_, _ = m.Launch(context.Background(), agentrun.LaunchRequest{SessionID: "s", Tool: "x"})
 	waitFor(t, func() bool { return len(sink.byState("errored")) == 1 }, "errored event")
 	if ev := sink.byState("errored")[0]; ev.Background.Error == "" {
 		t.Error("errored event should carry the failure reason")
@@ -573,7 +573,7 @@ func TestManager_WakerCalledOnCompletion(t *testing.T) {
 	w := &recordingWaker{}
 	m.AttachWaker(w)
 
-	_, err := m.Launch(context.Background(), meta.LaunchRequest{
+	_, err := m.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: "s", AppID: "a", UserID: "u", Tool: "x",
 	})
 	if err != nil {
@@ -600,7 +600,7 @@ func TestManager_EmitsCancelledEvent(t *testing.T) {
 	sink := &captureSink{}
 	m.AttachSink(sink)
 
-	id, _ := m.Launch(context.Background(), meta.LaunchRequest{SessionID: "s", Tool: "x"})
+	id, _ := m.Launch(context.Background(), agentrun.LaunchRequest{SessionID: "s", Tool: "x"})
 	if err := m.Cancel(context.Background(), "s", id); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
