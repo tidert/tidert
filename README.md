@@ -98,6 +98,46 @@ FLUXRT_SERVER__PORT=9000
 FLUXRT_DATABASE__URL=postgres://user:pass@localhost/fluxrt
 ```
 
+## The CLI
+
+`fluxrt` is the terminal client: it installs apps, manages their secrets and
+chats with them, talking to the daemon over its HTTP API. It is its own Go
+module in [`clients/cli`](clients/cli), and `make build` in `runtime/` does
+**not** build it.
+
+> `runtime/bin/fluxrt` is a different binary with the same name: the app
+> developer tool (`lint`, `compile`, `inspect`). Use it to check a manifest:
+> `runtime/bin/fluxrt lint my-app/app.yaml`.
+
+Build it and put it on your `PATH`:
+
+```bash
+cd clients/cli
+go build -o bin/fluxrt ./cmd/fluxrt
+export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
+fluxrt --help
+```
+
+With the daemon running (`make run` in `runtime/`, in another terminal):
+
+```bash
+fluxrt status                              # is the daemon reachable?
+fluxrt install ./my-app                    # a folder with app.yaml, or an archive
+fluxrt secret set my-app OPENAI_API_KEY    # read in the manifest as {{secret.OPENAI_API_KEY}}
+fluxrt chat my-app                         # chat in the terminal
+```
+
+Run `fluxrt install` again after raising `version` in the manifest to upgrade
+an app. Other commands: `list`, `app-info`, `app-reload`, `enable`, `disable`,
+`uninstall [--purge]`, `sessions`, `doctor`.
+
+**Signing in.** A local daemon starts with authentication off (`auth.enabled:
+false`): no login is needed, and any caller may install from a path on the
+daemon's machine. When the daemon has authentication on, run `fluxrt login
+--auth-url <your identity server>` (or set `FLUXRT_AUTH_URL`) first; installing
+from a path is then reserved to administrators. The CLI finds the daemon on its
+own; set `FLUXRT_URL` to point it at another one.
+
 ## How the repository is laid out
 
 Three parts, each on its own, each with its own build and tests:
