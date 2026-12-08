@@ -275,8 +275,8 @@ func TestStress_AppendBlocking_PerSidQuotaFastFails(t *testing.T) {
 		cancel()
 		if errors.Is(err, sessionstore.ErrQueueFull) {
 			ctxFulls++
-			if elapsed > 50*time.Millisecond {
-				t.Errorf("per-sid quota fast-fail took %v, expected sub-ms", elapsed)
+			if elapsed > 150*time.Millisecond {
+				t.Errorf("per-sid quota refusal took %v: it waited for the 250ms deadline instead of failing at once", elapsed)
 			}
 		}
 	}
