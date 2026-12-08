@@ -15,6 +15,7 @@ to the team.
 | Name | GitHub |
 |---|---|
 | Paul Mbathé | [@mbathe](https://github.com/mbathe) |
+| Edwin Polycarpe | [@3dw1np](https://github.com/3dw1np) |
 
 ## Areas
 
@@ -44,7 +45,7 @@ A group needs at least two members; until it has them, the lead maintainer holds
 
 | Working group | Goal and exit criterion | Lead |
 |---|---|---|
-| Runtime layout | The layering of issue #3 in place, enforced by the architecture test | Armel Fotsoh |
+| Runtime layout | The layering of issue #11 in place, enforced by the architecture test | Armel Fotsoh |
 
 ## Emeritus
 
