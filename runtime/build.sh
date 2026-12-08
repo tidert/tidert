@@ -56,7 +56,11 @@ TARGETS=(
 for entry in "${TARGETS[@]}"; do
   IFS='|' read -r out src tags <<< "$entry"
   echo -e "\033[36mbuilding ${out} (tags: ${tags})\033[0m"
-  go build -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$out" "$src"
+  if [ -f "$src/go.mod" ]; then
+    go build -C "$src" -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$PWD/$out" .
+  else
+    go build -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$out" "$src"
+  fi
 done
 
 echo -e "\033[32mOK - daemon + CLI + workers built (embeddings: +onnx, version: ${VERSION})\033[0m"

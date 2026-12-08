@@ -5,10 +5,11 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 type stubApps struct {
@@ -198,17 +199,17 @@ func TestHookSource_ForAgent_NilSafe(t *testing.T) {
 }
 
 type stubDispatcher struct {
-	out runtime.ToolOutcome
-	got runtime.ToolInvocation
+	out agentrun.ToolOutcome
+	got agentrun.ToolInvocation
 }
 
-func (s *stubDispatcher) Dispatch(_ context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (s *stubDispatcher) Dispatch(_ context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	s.got = call
 	return s.out
 }
 
 func TestDispatchCaller_HappyPath(t *testing.T) {
-	disp := &stubDispatcher{out: runtime.ToolOutcome{Status: "completed"}}
+	disp := &stubDispatcher{out: agentrun.ToolOutcome{Status: "completed"}}
 	c := dispatchCaller{d: disp}
 	if _, err := c.Call(context.Background(), "filesystem.read",
 		map[string]any{"path": "/x"}); err != nil {
@@ -226,7 +227,7 @@ func TestDispatchCaller_HappyPath(t *testing.T) {
 }
 
 func TestDispatchCaller_ErroredOutcomeBecomesError(t *testing.T) {
-	disp := &stubDispatcher{out: runtime.ToolOutcome{
+	disp := &stubDispatcher{out: agentrun.ToolOutcome{
 		Status: "errored", Error: "denied by policy",
 	}}
 	c := dispatchCaller{d: disp}

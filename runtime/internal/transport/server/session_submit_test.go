@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 )
 
 func TestSubmit_IdlePersistsImmediatelyAndRuns(t *testing.T) {
 	ran := make(chan struct{}, 1)
-	r := newTestRunner(func(_ context.Context, _ runtime.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error {
 		ran <- struct{}{}
 		return nil
 	})
@@ -27,7 +27,7 @@ func TestSubmit_IdlePersistsImmediatelyAndRuns(t *testing.T) {
 	}
 
 	queued, _, seq, err := r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1", UserID: "u"}, persist)
+		agentrun.TurnInput{AppID: "a", SessionID: "s1", UserID: "u"}, persist)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestSubmit_QueuedDefersPersistUntilItsTurn(t *testing.T) {
 	release := make(chan struct{})
 	firstRunning := make(chan struct{})
 	var once sync.Once
-	r := newTestRunner(func(_ context.Context, in runtime.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
 		if in.Skill == "first" {
 			once.Do(func() { close(firstRunning) })
 			<-release
@@ -62,14 +62,14 @@ func TestSubmit_QueuedDefersPersistUntilItsTurn(t *testing.T) {
 	})
 
 	_, _, _, _ = r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1", Skill: "first"},
+		agentrun.TurnInput{AppID: "a", SessionID: "s1", Skill: "first"},
 		func() (uint64, error) { return 1, nil })
 	<-firstRunning
 
 	var secondPersisted int32
 	var mu sync.Mutex
 	queued, depth, _, err := r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1", Skill: "second"},
+		agentrun.TurnInput{AppID: "a", SessionID: "s1", Skill: "second"},
 		func() (uint64, error) {
 			mu.Lock()
 			secondPersisted++
@@ -107,10 +107,10 @@ func TestSubmit_QueuedDefersPersistUntilItsTurn(t *testing.T) {
 }
 
 func TestSubmit_PersistFailureIdleReleasesLane(t *testing.T) {
-	r := newTestRunner(func(_ context.Context, _ runtime.TurnInput) error { return nil })
+	r := newTestRunner(func(_ context.Context, _ agentrun.TurnInput) error { return nil })
 
 	queued, _, _, err := r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1"},
+		agentrun.TurnInput{AppID: "a", SessionID: "s1"},
 		func() (uint64, error) { return 0, errors.New("disk full") })
 	if err == nil {
 		t.Fatal("expected the persist error to surface")
@@ -121,12 +121,12 @@ func TestSubmit_PersistFailureIdleReleasesLane(t *testing.T) {
 	ran := make(chan struct{}, 1)
 	r2 := r
 	_ = r2
-	r.exec = func(_ context.Context, _ runtime.TurnInput) error {
+	r.exec = func(_ context.Context, _ agentrun.TurnInput) error {
 		ran <- struct{}{}
 		return nil
 	}
 	_, _, _, err = r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1"},
+		agentrun.TurnInput{AppID: "a", SessionID: "s1"},
 		func() (uint64, error) { return 7, nil })
 	if err != nil {
 		t.Fatalf("second submit err: %v", err)
@@ -142,7 +142,7 @@ func TestSubmit_QueuedPersistOrderIsFIFO(t *testing.T) {
 	release := make(chan struct{})
 	firstRunning := make(chan struct{})
 	var once sync.Once
-	r := newTestRunner(func(_ context.Context, in runtime.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
 		if in.Skill == "first" {
 			once.Do(func() { close(firstRunning) })
 			<-release
@@ -162,10 +162,10 @@ func TestSubmit_QueuedPersistOrderIsFIFO(t *testing.T) {
 	}
 
 	_, _, _, _ = r.SubmitUserTurn(
-		runtime.TurnInput{AppID: "a", SessionID: "s1", Skill: "first"}, mkPersist("first"))
+		agentrun.TurnInput{AppID: "a", SessionID: "s1", Skill: "first"}, mkPersist("first"))
 	<-firstRunning
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", Skill: "b"}, mkPersist("b"))
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", Skill: "c"}, mkPersist("c"))
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", Skill: "b"}, mkPersist("b"))
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", Skill: "c"}, mkPersist("c"))
 	close(release)
 
 	deadline := time.After(5 * time.Second)
@@ -198,7 +198,7 @@ func TestSubmit_CancelQueuedRemovesWaitingMessage(t *testing.T) {
 	release := make(chan struct{})
 	firstRunning := make(chan struct{})
 	var once sync.Once
-	r := newTestRunner(func(_ context.Context, in runtime.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -210,10 +210,10 @@ func TestSubmit_CancelQueuedRemovesWaitingMessage(t *testing.T) {
 	})
 	P := func() (uint64, error) { return 1, nil }
 
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "first"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "first"}, P)
 	<-firstRunning
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "a"}, P)
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "b"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "a"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "b"}, P)
 
 	if !r.CancelQueued("s1", "a") {
 		t.Fatal("CancelQueued(a) returned false, want true")
@@ -254,7 +254,7 @@ func TestSubmit_ClearQueuedDropsAllWaiting(t *testing.T) {
 	release := make(chan struct{})
 	firstRunning := make(chan struct{})
 	var once sync.Once
-	r := newTestRunner(func(_ context.Context, in runtime.TurnInput) error {
+	r := newTestRunner(func(_ context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.ClientMessageID)
 		mu.Unlock()
@@ -266,10 +266,10 @@ func TestSubmit_ClearQueuedDropsAllWaiting(t *testing.T) {
 	})
 	P := func() (uint64, error) { return 1, nil }
 
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "first"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "first"}, P)
 	<-firstRunning
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "a"}, P)
-	r.SubmitUserTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "b"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "a"}, P)
+	r.SubmitUserTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "b"}, P)
 
 	ids := r.ClearQueued("s1")
 	if len(ids) != 2 {

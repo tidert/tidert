@@ -4,16 +4,17 @@ import (
 	"context"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
-type capturingDispatcher struct{ got runtime.ToolInvocation }
+type capturingDispatcher struct{ got agentrun.ToolInvocation }
 
-func (c *capturingDispatcher) Dispatch(_ context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (c *capturingDispatcher) Dispatch(_ context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	c.got = call
-	return runtime.ToolOutcome{Status: "completed"}
+	return agentrun.ToolOutcome{Status: "completed"}
 }
 
 func TestHookToolCall_RunsAsTheSessionThatFiredIt(t *testing.T) {

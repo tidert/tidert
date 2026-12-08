@@ -8,10 +8,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 )
 
-type itemResolver func(d *Daemon, ctx context.Context, callerUser, callerSession, ref string) (meta.ItemRef, error)
+type itemResolver func(d *Daemon, ctx context.Context, callerUser, callerSession, ref string) (agentrun.ItemRef, error)
 
 var (
 	itemKinds     = map[string]itemResolver{}
@@ -40,20 +40,20 @@ func itemKindList() string {
 }
 
 func init() {
-	registerItemKind(func(d *Daemon, ctx context.Context, callerUser, callerSession, ref string) (meta.ItemRef, error) {
+	registerItemKind(func(d *Daemon, ctx context.Context, callerUser, callerSession, ref string) (agentrun.ItemRef, error) {
 		wd := d.previewWorkdir(callerSession)
 		if wd == "" {
-			return meta.ItemRef{}, fmt.Errorf("this session has no workspace to preview")
+			return agentrun.ItemRef{}, fmt.Errorf("this session has no workspace to preview")
 		}
 		root := strings.Trim(filepath.ToSlash(ref), "/")
 		entry := resolvePreviewEntryAt(wd, root)
 		if entry == "" {
-			return meta.ItemRef{}, fmt.Errorf("no built site in %q: build it first (e.g. npm run build) so it has an index.html", ref)
+			return agentrun.ItemRef{}, fmt.Errorf("no built site in %q: build it first (e.g. npm run build) so it has an index.html", ref)
 		}
 		title := path.Base(root)
 		if root == "" || title == "." {
 			title = path.Base(path.Dir(entry))
 		}
-		return meta.ItemRef{Kind: "preview", ID: root, Title: title, Excerpt: entry}, nil
+		return agentrun.ItemRef{Kind: "preview", ID: root, Title: title, Excerpt: entry}, nil
 	}, "preview")
 }

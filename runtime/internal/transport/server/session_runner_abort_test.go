@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 )
 
 func TestSessionRunner_AStoppedTurnSaysSoEvenWhenTheEngineEndsCleanly(t *testing.T) {
 	started := make(chan struct{})
-	r := newSessionRunner(func(ctx context.Context, in runtime.TurnInput) error {
+	r := newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
 		close(started)
 		<-ctx.Done()
 		return nil
@@ -19,7 +19,7 @@ func TestSessionRunner_AStoppedTurnSaysSoEvenWhenTheEngineEndsCleanly(t *testing
 	ended := make(chan error, 1)
 	r.turnEndedHook = func(_, _, _, _ string, turnErr error) { ended <- turnErr }
 
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: "s1", UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: "s1", UserID: "u"})
 	<-started
 	if !r.Abort("s1") {
 		t.Fatal("the running turn must be abortable")
@@ -35,10 +35,10 @@ func TestSessionRunner_AStoppedTurnSaysSoEvenWhenTheEngineEndsCleanly(t *testing
 }
 
 func TestSessionRunner_ACleanTurnIsNotAStop(t *testing.T) {
-	r := newSessionRunner(func(ctx context.Context, in runtime.TurnInput) error { return nil }, time.Minute, discardLog())
+	r := newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error { return nil }, time.Minute, discardLog())
 	ended := make(chan error, 1)
 	r.turnEndedHook = func(_, _, _, _ string, turnErr error) { ended <- turnErr }
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: "s2", UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: "s2", UserID: "u"})
 	select {
 	case err := <-ended:
 		if err != nil {

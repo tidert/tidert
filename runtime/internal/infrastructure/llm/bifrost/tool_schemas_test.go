@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -14,17 +15,18 @@ import (
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
 )
 
+// harness_tool_specs.json is a snapshot of the default harness's built-in tools, a
+// realistic set of schemas; the harness cannot be imported from here.
 func shippedToolSpecs() []llm.ToolSpec {
+	raw, err := os.ReadFile("testdata/harness_tool_specs.json")
+	if err != nil {
+		panic(err)
+	}
 	var specs []llm.ToolSpec
-	for _, group := range [][]llm.ToolSpec{
-		injection.CallAppSpec(), injection.AskAgentSpec(), injection.ReplySpec(), injection.AskUserSpec(),
-		injection.RequestConnectionSpec(), injection.RequestSecretSpec(), injection.UseSkillSpec(),
-		injection.MemoryToolSpecs(), injection.AgentToolSpec(), {injection.KnowledgeSearchTool()},
-	} {
-		specs = append(specs, group...)
+	if err := json.Unmarshal(raw, &specs); err != nil {
+		panic(err)
 	}
 	return append(specs,
 		llm.ToolSpec{Name: "no_parameters", Description: "takes nothing"},

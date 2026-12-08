@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
 
 	kservice "github.com/kardianos/service"
 

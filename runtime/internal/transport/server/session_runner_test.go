@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type bgInstantDispatcher struct{}
 
-func (bgInstantDispatcher) Dispatch(_ context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
-	return runtime.ToolOutcome{
+func (bgInstantDispatcher) Dispatch(_ context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
+	return agentrun.ToolOutcome{
 		Status: "completed",
 		Parts:  []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: "ok"}},
 	}
@@ -53,14 +53,14 @@ func runnerIdle(r *sessionRunner, sid string) bool {
 
 func TestSessionRunner_ProactiveWakeReusesCachedJWT(t *testing.T) {
 	seen := make(chan string, 4)
-	exec := func(_ context.Context, in runtime.TurnInput) error {
+	exec := func(_ context.Context, in agentrun.TurnInput) error {
 		seen <- in.UserJWT
 		return nil
 	}
 	r := newSessionRunner(exec, time.Minute, testLogger())
 	const sid = "s1"
 
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: sid, UserID: "u", UserJWT: "JWT-123"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: sid, UserID: "u", UserJWT: "JWT-123"})
 	waitUntil(t, func() bool { return runnerIdle(r, sid) }, "user turn done")
 	r.WakeSession("a", sid, "u")
 	waitUntil(t, func() bool { return runnerIdle(r, sid) }, "wake turn done")
@@ -77,14 +77,14 @@ func TestSessionRunner_ProactiveWakeReusesCachedJWT(t *testing.T) {
 func TestSessionRunner_AbortCancelsInFlightTurn(t *testing.T) {
 	started := make(chan struct{})
 	var ctxErr atomic.Value
-	exec := func(ctx context.Context, _ runtime.TurnInput) error {
+	exec := func(ctx context.Context, _ agentrun.TurnInput) error {
 		close(started)
 		<-ctx.Done()
 		ctxErr.Store(ctx.Err())
 		return ctx.Err()
 	}
 	r := newSessionRunner(exec, time.Minute, testLogger())
-	r.WakeTurn(runtime.TurnInput{AppID: "app", SessionID: "s1", UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "s1", UserID: "u"})
 
 	<-started
 	if !r.Abort("s1") {
@@ -104,7 +104,7 @@ func TestSessionRunner_AbortCancelsInFlightTurn(t *testing.T) {
 func TestSessionRunner_AbortDropsQueuedFollowup(t *testing.T) {
 	var execCount atomic.Int32
 	started := make(chan struct{}, 1)
-	exec := func(ctx context.Context, _ runtime.TurnInput) error {
+	exec := func(ctx context.Context, _ agentrun.TurnInput) error {
 		if execCount.Add(1) == 1 {
 			select {
 			case started <- struct{}{}:
@@ -118,7 +118,7 @@ func TestSessionRunner_AbortDropsQueuedFollowup(t *testing.T) {
 	r := newSessionRunner(exec, time.Minute, testLogger())
 	const sid = "s1"
 
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: sid, UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: sid, UserID: "u"})
 	<-started
 	r.WakeSession("a", sid, "u")
 	if !r.Abort(sid) {
@@ -137,7 +137,7 @@ func TestSessionRunner_AbortKeepsQueuedUserMessages(t *testing.T) {
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
 
-	exec := func(ctx context.Context, in runtime.TurnInput) error {
+	exec := func(ctx context.Context, in agentrun.TurnInput) error {
 		mu.Lock()
 		ran = append(ran, in.Skill)
 		mu.Unlock()
@@ -155,10 +155,10 @@ func TestSessionRunner_AbortKeepsQueuedUserMessages(t *testing.T) {
 	r := newSessionRunner(exec, time.Minute, testLogger())
 	const sid = "s1"
 
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "first"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "first"})
 	<-started
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "second"})
-	r.WakeTurn(runtime.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "third"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "second"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "a", SessionID: sid, UserID: "u", Skill: "third"})
 
 	if !r.Abort(sid) {
 		t.Fatal("Abort returned false while a turn was in flight")
@@ -185,7 +185,7 @@ func TestSessionRunner_SerializesAndCoalesces(t *testing.T) {
 	var execCount atomic.Int32
 	release := make(chan struct{})
 
-	exec := func(_ context.Context, _ runtime.TurnInput) error {
+	exec := func(_ context.Context, _ agentrun.TurnInput) error {
 		n := concurrent.Add(1)
 		for {
 			m := maxConcurrent.Load()
@@ -200,7 +200,7 @@ func TestSessionRunner_SerializesAndCoalesces(t *testing.T) {
 	}
 
 	r := newSessionRunner(exec, time.Minute, testLogger())
-	in := runtime.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
+	in := agentrun.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
 
 	const wakes = 20
 	for i := 0; i < wakes; i++ {
@@ -228,7 +228,7 @@ func TestSessionRunner_DistinctSessionsRunInParallel(t *testing.T) {
 	var maxConcurrent atomic.Int32
 	release := make(chan struct{})
 
-	exec := func(_ context.Context, _ runtime.TurnInput) error {
+	exec := func(_ context.Context, _ agentrun.TurnInput) error {
 		n := concurrent.Add(1)
 		for {
 			m := maxConcurrent.Load()
@@ -244,7 +244,7 @@ func TestSessionRunner_DistinctSessionsRunInParallel(t *testing.T) {
 	r := newSessionRunner(exec, time.Minute, testLogger())
 	const sessions = 8
 	for i := 0; i < sessions; i++ {
-		r.WakeTurn(runtime.TurnInput{AppID: "app", SessionID: string(rune('A' + i)), UserID: "u"})
+		r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: string(rune('A' + i)), UserID: "u"})
 	}
 
 	waitUntil(t, func() bool { return concurrent.Load() == sessions }, "all sessions running")
@@ -256,14 +256,14 @@ func TestSessionRunner_DistinctSessionsRunInParallel(t *testing.T) {
 
 func TestSessionRunner_PanicIsolated(t *testing.T) {
 	var calls atomic.Int32
-	exec := func(_ context.Context, _ runtime.TurnInput) error {
+	exec := func(_ context.Context, _ agentrun.TurnInput) error {
 		if calls.Add(1) == 1 {
 			panic("boom in turn")
 		}
 		return nil
 	}
 	r := newSessionRunner(exec, time.Minute, testLogger())
-	in := runtime.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
+	in := agentrun.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
 
 	r.WakeTurn(in)
 	waitUntil(t, func() bool { return runnerIdle(r, "sess") }, "first (panicking) turn settled")
@@ -273,8 +273,8 @@ func TestSessionRunner_PanicIsolated(t *testing.T) {
 }
 
 func TestSessionRunner_Forget(t *testing.T) {
-	r := newSessionRunner(func(_ context.Context, _ runtime.TurnInput) error { return nil }, time.Minute, testLogger())
-	in := runtime.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
+	r := newSessionRunner(func(_ context.Context, _ agentrun.TurnInput) error { return nil }, time.Minute, testLogger())
+	in := agentrun.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"}
 	r.WakeTurn(in)
 	waitUntil(t, func() bool { return runnerIdle(r, "sess") }, "turn settled")
 	r.Forget("sess")
@@ -286,17 +286,17 @@ func TestSessionRunner_Forget(t *testing.T) {
 func TestSessionRunner_ProactiveWakeFromBackground(t *testing.T) {
 	var ran atomic.Int32
 	var lastSession atomic.Value
-	r := newSessionRunner(func(_ context.Context, in runtime.TurnInput) error {
+	r := newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
 		lastSession.Store(in.SessionID)
 		ran.Add(1)
 		return nil
 	}, time.Minute, testLogger())
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bgInstantDispatcher{})
 	mgr.AttachWaker(r)
 
-	_, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	_, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: "sess-x", AppID: "app-x", UserID: "u", Tool: "database.sql",
 	})
 	if err != nil {
@@ -312,10 +312,10 @@ func TestSessionRunner_ProactiveWakeFromBackground(t *testing.T) {
 func TestSessionRunner_IdleWatchdogResetsOnProgress(t *testing.T) {
 	const window = 80 * time.Millisecond
 	var cancelled atomic.Bool
-	exec := func(ctx context.Context, _ runtime.TurnInput) error {
+	exec := func(ctx context.Context, _ agentrun.TurnInput) error {
 		deadline := time.Now().Add(5 * window)
 		for time.Now().Before(deadline) {
-			runtime.PingTurnKeepalive(ctx)
+			agentrun.PingTurnKeepalive(ctx)
 			select {
 			case <-ctx.Done():
 				cancelled.Store(true)
@@ -326,7 +326,7 @@ func TestSessionRunner_IdleWatchdogResetsOnProgress(t *testing.T) {
 		return nil
 	}
 	r := newSessionRunner(exec, window, testLogger())
-	r.WakeTurn(runtime.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"})
 	waitUntil(t, func() bool { return runnerIdle(r, "sess") }, "progressing turn settled")
 	if cancelled.Load() {
 		t.Fatal("a turn that keeps making progress was killed by the idle watchdog")
@@ -336,18 +336,18 @@ func TestSessionRunner_IdleWatchdogResetsOnProgress(t *testing.T) {
 func TestSessionRunner_IdleWatchdogKillsStall(t *testing.T) {
 	const window = 60 * time.Millisecond
 	gotCause := make(chan error, 1)
-	exec := func(ctx context.Context, _ runtime.TurnInput) error {
+	exec := func(ctx context.Context, _ agentrun.TurnInput) error {
 		<-ctx.Done()
 		gotCause <- context.Cause(ctx)
 		return ctx.Err()
 	}
 	r := newSessionRunner(exec, window, testLogger())
 	start := time.Now()
-	r.WakeTurn(runtime.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "app", SessionID: "sess", UserID: "u"})
 
 	select {
 	case cause := <-gotCause:
-		if cause != runtime.ErrTurnSafetyCutoff {
+		if cause != agentrun.ErrTurnSafetyCutoff {
 			t.Fatalf("stall cancelled with cause %v, want ErrTurnSafetyCutoff", cause)
 		}
 		if elapsed := time.Since(start); elapsed > window*8 {
@@ -360,12 +360,12 @@ func TestSessionRunner_IdleWatchdogKillsStall(t *testing.T) {
 
 func TestSessionRunner_IgnoresIncompleteInput(t *testing.T) {
 	var calls atomic.Int32
-	r := newSessionRunner(func(_ context.Context, _ runtime.TurnInput) error {
+	r := newSessionRunner(func(_ context.Context, _ agentrun.TurnInput) error {
 		calls.Add(1)
 		return nil
 	}, time.Minute, testLogger())
-	r.WakeTurn(runtime.TurnInput{SessionID: "sess"})
-	r.WakeTurn(runtime.TurnInput{AppID: "app"})
+	r.WakeTurn(agentrun.TurnInput{SessionID: "sess"})
+	r.WakeTurn(agentrun.TurnInput{AppID: "app"})
 	time.Sleep(20 * time.Millisecond)
 	if calls.Load() != 0 {
 		t.Errorf("incomplete wakes triggered %d turns, want 0", calls.Load())

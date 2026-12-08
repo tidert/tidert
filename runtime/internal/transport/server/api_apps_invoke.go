@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/go-chi/chi/v5"
 )
 
 type invokeOneShotRequest struct {
@@ -40,14 +40,14 @@ func (d *Daemon) invokeOneShotApp(w http.ResponseWriter, r *http.Request) {
 	timeout := time.Duration(req.TimeoutSeconds * float64(time.Second))
 	effectiveTimeout := timeout
 	if effectiveTimeout <= 0 {
-		effectiveTimeout = runtime.DefaultOneShotTimeout
+		effectiveTimeout = agentrun.DefaultOneShotTimeout
 	}
 	if rc := http.NewResponseController(w); rc != nil {
 		_ = rc.SetWriteDeadline(time.Now().Add(effectiveTimeout + 10*time.Second))
 	}
 
 	start := time.Now()
-	res, err := d.oneShot.InvokeOneShot(r.Context(), runtime.OneShotInvokeRequest{
+	res, err := d.oneShot.InvokeOneShot(r.Context(), agentrun.OneShotInvokeRequest{
 		TargetAppID: appID,
 		UserID:      userID,
 		UserJWT:     d.resolveGatewayJWT(r),
@@ -56,13 +56,13 @@ func (d *Daemon) invokeOneShotApp(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		switch {
-		case errors.Is(err, runtime.ErrOneShotAppNotFound):
+		case errors.Is(err, agentrun.ErrOneShotAppNotFound):
 			writeError(w, http.StatusNotFound, "app_not_found", err.Error())
-		case errors.Is(err, runtime.ErrOneShotNotOneShotMode):
+		case errors.Is(err, agentrun.ErrOneShotNotOneShotMode):
 			writeError(w, http.StatusUnprocessableEntity, "not_one_shot", err.Error())
-		case errors.Is(err, runtime.ErrOneShotInputRequired):
+		case errors.Is(err, agentrun.ErrOneShotInputRequired):
 			writeError(w, http.StatusBadRequest, "input_required", err.Error())
-		case errors.Is(err, runtime.ErrOneShotDepthExceeded):
+		case errors.Is(err, agentrun.ErrOneShotDepthExceeded):
 			writeError(w, http.StatusUnprocessableEntity, "call_depth_exceeded", err.Error())
 		case errors.Is(err, context.DeadlineExceeded):
 			writeError(w, http.StatusGatewayTimeout, "invoke_timeout", err.Error())

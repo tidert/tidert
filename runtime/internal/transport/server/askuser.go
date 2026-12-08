@@ -6,11 +6,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/google/uuid"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 type askUserBridge struct {
@@ -24,7 +25,7 @@ type askUserBridge struct {
 
 // connectTarget is the agent a "connect" card links the connector to: the app
 // the session is building (its workspace app), else the session's own app.
-func (b *askUserBridge) connectTarget(req meta.AskUserRequest) string {
+func (b *askUserBridge) connectTarget(req agentrun.AskUserRequest) string {
 	if ws := workspaceAppOf(b.store, b.paths, req.SessionID); ws != "" {
 		return ws
 	}
@@ -61,7 +62,7 @@ const pendingAnswer = "The user has not answered yet. Your question stays pendin
 // skippedAnswer is what an agent reads when the user taps « Passer ».
 const skippedAnswer = "The user skipped the question: they do not want to answer it now. Do not ask it again, even in other words, unless your instructions say when you may; go on with what you can do without it."
 
-func (b *askUserBridge) Ask(ctx context.Context, req meta.AskUserRequest) (string, error) {
+func (b *askUserBridge) Ask(ctx context.Context, req agentrun.AskUserRequest) (string, error) {
 	if b == nil || b.store == nil || b.reg == nil {
 		return "", errors.New("ask_user bridge not wired")
 	}
@@ -205,11 +206,11 @@ func (b *askUserBridge) Ask(ctx context.Context, req meta.AskUserRequest) (strin
 	}
 }
 
-var _ meta.AskUserBridge = (*askUserBridge)(nil)
+var _ agentrun.AskUserBridge = (*askUserBridge)(nil)
 
 // secretOutcome never echoes what the person typed: the value went straight to
 // the secret store, so the only truth is whether the store now holds it.
-func (b *askUserBridge) secretOutcome(req meta.AskUserRequest, target string, result approval.Result) string {
+func (b *askUserBridge) secretOutcome(req agentrun.AskUserRequest, target string, result approval.Result) string {
 	saved := b.hasSecret != nil && b.hasSecret(req.UserID, target, req.SecretKey)
 	switch {
 	case saved:

@@ -18,7 +18,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
@@ -28,6 +31,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/decide"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/diskguard"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/mediagen"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/modulescope"
@@ -36,6 +40,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/provision"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/skills"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/usersnippets"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
@@ -67,15 +72,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/skills"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/turn"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/realtime/socketio"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/httplimit"
@@ -139,7 +135,7 @@ type Daemon struct {
 	ctxParts          sync.Map
 	identityVars      sync.Map
 	compactionAttempt sync.Map // sessionID -> time.Time of last proactive compaction attempt
-	agents            *agent.Manager
+	agents            agentrun.SubAgents
 
 	appCompiler  *compiler.Compiler
 	appMgr       appmgr.Manager
@@ -157,15 +153,16 @@ type Daemon struct {
 	moduleSettings *modulesettings.Store
 	mcpHub         *mcphub.Client
 
-	engine           runtime.Runner
+	harnessFactory   agentrun.Factory
+	engine           agentrun.Runner
 	grantOnce        func(sessionID, toolName string, params map[string]any)
-	oneShot          runtime.OneShotInvoker
+	oneShot          agentrun.OneShotInvoker
 	hookSrc          *hookSource
-	promptBuilder    *wiring.Builder
+	promptBuilder    agentrun.PromptCache
 	sessionRunner    *sessionRunner
 	lifecycle        lifecycleFirer
 	approvalRegistry *approval.Registry
-	background       *background.Manager
+	background       *bgtask.Manager
 	eventBus         ports.EventBus
 
 	secretsOnce sync.Once
@@ -198,7 +195,8 @@ type Daemon struct {
 
 func (d *Daemon) SetConfigPath(path string) { d.cfgPath = path }
 
-func Build(cfg *config.Config) (*Daemon, error) {
+// Build assembles the daemon; harness builds the agent engine, nil runs the daemon without one.
+func Build(cfg *config.Config, harness agentrun.Factory) (*Daemon, error) {
 	if isolatesAgents(cfg) && os.Getenv(safehttp.EgressGuardEnv) == "" {
 		_ = os.Setenv(safehttp.EgressGuardEnv, "1")
 	}
@@ -464,6 +462,7 @@ func Build(cfg *config.Config) (*Daemon, error) {
 
 	d := &Daemon{
 		cfg:                 cfg,
+		harnessFactory:      harness,
 		logger:              logger,
 		logFile:             logFile,
 		httpSrv:             httpSrv,
@@ -692,7 +691,7 @@ func (d *Daemon) SocketIOBridge() *SocketIOBridge                { return d.brid
 func (d *Daemon) SessionPaths() sessionstore.Paths               { return d.sessionPaths }
 func (d *Daemon) WorkerManager() *worker.Manager                 { return d.workerMgr }
 func (d *Daemon) LLM() *llm.Client                               { return d.llmClient }
-func (d *Daemon) Engine() runtime.Runner                         { return d.engine }
+func (d *Daemon) Engine() agentrun.Runner                        { return d.engine }
 func (d *Daemon) EventBus() ports.EventBus                       { return d.eventBus }
 
 func (d *Daemon) buildEngine() {
@@ -700,56 +699,54 @@ func (d *Daemon) buildEngine() {
 		d.logger.Info("daemon: runtime engine disabled (no LLM client)")
 		return
 	}
-	eng, err := runtime.New(d.appMgr, d.sessionStore, d.llmClient, d.logger)
-	if err != nil {
-		d.logger.Error("daemon: runtime engine build failed",
-			slog.String("err", err.Error()))
+	if d.harnessFactory == nil {
+		d.logger.Info("daemon: runtime engine disabled (no harness)")
 		return
 	}
-	eng.Pool = turn.NewPool(turn.PoolConfig{
-		GlobalCap:  d.cfg.Runtime.MaxConcurrentTurnsGlobal,
-		PerAppCap:  d.cfg.Runtime.MaxConcurrentTurnsPerApp,
-		PerUserCap: d.cfg.Runtime.MaxConcurrentTurnsPerUser,
-		AppCap:     d.appConcurrencyCap,
-	})
-
-	eng.Streaming = d.cfg.Runtime.Streaming
-	eng.ContextTouch = d.touchContext
-	eng.DrainMidTurnInject = d.drainMidTurnInject
-	eng.ApprovalSummary = func(userID, toolName string, params map[string]any) string {
+	host := agentrun.Host{
+		Config:            d.cfg,
+		Logger:            d.logger,
+		Apps:              d.appMgr,
+		Sessions:          d.sessionStore,
+		LLM:               d.llmClient,
+		AppConcurrencyCap: d.appConcurrencyCap,
+	}
+	host.ContextTouch = d.touchContext
+	host.DrainMidTurnInject = d.drainMidTurnInject
+	host.ApprovalSummary = func(userID, toolName string, params map[string]any) string {
 		summary, _ := humanApproval(toolName, params, UserLocale(userID))
 		return summary
 	}
-	eng.ContextRecordParts = d.recordContextParts
+	host.ContextRecordParts = d.recordContextParts
 	if d.contextTracker == nil {
 		d.contextTracker = contextsvc.NewTracker()
 	}
-	eng.ContextLookup = d.contextTracker.Get
-	eng.ConnectorScopes = d.connectorScopesForSession
+	host.ContextLookup = d.contextTracker.Get
+	host.ConnectorScopes = d.connectorScopesForSession
 	if f := sessionHooks.TaskContext; f != nil {
-		eng.TaskContext = func(sessionID string) map[string]any { return f(d, sessionID) }
+		host.TaskContext = func(sessionID string) map[string]any { return f(d, sessionID) }
 	}
 	if f := sessionHooks.Modules; f != nil {
-		eng.SessionModules = func(sessionID string) []string { return f(d, sessionID) }
+		host.SessionModules = func(sessionID string) []string { return f(d, sessionID) }
 	}
 	if f := sessionHooks.ToolGuard; f != nil {
-		eng.SessionToolGuard = func(sessionID, toolName string) string { return f(d, sessionID, toolName) }
+		host.SessionToolGuard = func(sessionID, toolName string) string { return f(d, sessionID, toolName) }
 	}
-	eng.IdentityGuard = d.identityGuard
-	eng.ChannelBriefing = d.channelBriefingForSession
-	eng.IdentityVars = d.identityVarsForSession
-	eng.AccountProfile = func(userID string) map[string]any {
+	host.IdentityGuard = d.identityGuard
+	host.ChannelBriefing = d.channelBriefingForSession
+	host.IdentityVars = d.identityVarsForSession
+	host.AccountProfile = func(userID string) map[string]any {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		return d.endUserProfile(ctx, userID)
 	}
 	if f := sessionHooks.LocalizeNames; f != nil {
-		eng.LocalizeNames = func(sessionID, text string) string { return f(d, sessionID, text) }
+		host.LocalizeNames = func(sessionID, text string) string { return f(d, sessionID, text) }
 	}
 	if f := sessionHooks.LanguageNote; f != nil {
-		eng.LanguageNote = func(sessionID string) string { return f(d, sessionID) }
+		host.LanguageNote = func(sessionID string) string { return f(d, sessionID) }
 	}
-	eng.UserTimezone = func(userID string) string {
+	host.UserTimezone = func(userID string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		return d.userTimezone(ctx, userID)
@@ -762,12 +759,10 @@ func (d *Daemon) buildEngine() {
 		defer cancel()
 		return d.cachedUserTZ(ctx, userID).tz
 	}
-	eng.ModelWindowLookup = d.gatewayModelWindow
-	eng.ModelWindowWarm = d.warmModelWindow
-	eng.ToolTimeout = d.cfg.Runtime.ToolTimeout
-	eng.ResponseNormalizer = llm.NormalizeTextToolCalls
+	host.ModelWindow = d.gatewayModelWindow
+	host.ModelWindowWarm = d.warmModelWindow
 	d.approvalRegistry = approval.NewRegistry()
-	eng.ApprovalRegistry = d.approvalRegistry
+	host.ApprovalRegistry = d.approvalRegistry
 
 	mcpCat := newMCPCatalog(d.modules, d.appMgr, d.mcpOAuth, d.managedMCP)
 	d.mcpCatalog = mcpCat
@@ -782,17 +777,11 @@ func (d *Daemon) buildEngine() {
 		d.mcpOAuth.SetRedirectBase(d.previewBaseURL())
 		d.mcpOAuth.SetPieceRedirectURL(d.cfg.OAuth.PieceRedirectURL)
 	}
-	eng.PolicyEvaluator = &runtime.DefaultPolicyEvaluator{
-		Lookup: registryToolSpecs{Registry: d.modules, MCP: mcpCat, Connector: connectorCat},
-		// Per-user connector authorization: the gate resolves through the exact
-		// same effectiveAllowed the tool catalog uses, so what the agent can CALL
-		// always matches what it can SEE.
-		SessionModules: eng.SessionModules,
-	}
+	host.ToolSpecs = registryToolSpecs{Registry: d.modules, MCP: mcpCat, Connector: connectorCat}
 
-	eng.PathPolicies = sessionPathPolicies{store: d.sessionStore, apps: d.appMgr}
+	host.PathPolicies = sessionPathPolicies{store: d.sessionStore, apps: d.appMgr}
 
-	eng.MiddlewareCustomFactory = func(name string, cfg map[string]any) (ports.AppMiddleware, error) {
+	host.Middleware = func(name string, cfg map[string]any) (ports.AppMiddleware, error) {
 		moduleID, _ := cfg["module"].(string)
 		kind, _ := cfg["kind"].(string)
 		if moduleID == "" || kind == "" {
@@ -822,25 +811,17 @@ func (d *Daemon) buildEngine() {
 		})
 	}
 
-	actions := registryActions{Registry: d.modules, Apps: d.appMgr, MCP: mcpCat, Connector: connectorCat}
-	contextBuilder := wiring.New(actions)
+	host.Actions = registryActions{Registry: d.modules, Apps: d.appMgr, MCP: mcpCat, Connector: connectorCat}
 	if d.embeddingsClient != nil {
-		contextBuilder = contextBuilder.WithEmbeddings(d.embeddingsClient)
+		host.Embeddings = d.embeddingsClient
 	}
-	contextBuilder = contextBuilder.WithCloud(d.cfg.Server.Cloud)
-	contextBuilder = contextBuilder.WithKnowledge(knowledgeGrants{d: d})
-	contextBuilder = contextBuilder.WithContributors(registryContributors{Registry: d.modules})
-	// Single runtime source of connector tools: the Connector Hub, resolved live
-	// per (user, app). When wired, the context builder merges connector tools and
-	// emits the connectors prompt section from it.
+	host.Knowledge = knowledgeGrants{d: d}
+	host.Contributors = registryContributors{Registry: d.modules}
 	if connectorCat != nil {
-		contextBuilder = contextBuilder.WithConnectors(connectorCat)
+		host.Connectors = connectorCat
 	}
 	d.functions = newAppFunctions()
-	contextBuilder.AppFunctions = d.appFunctionTools
-	eng.Context = contextBuilder
-	d.promptBuilder = contextBuilder
-	mcpCat.onChange = func(appID string) { contextBuilder.Invalidate(appID, "", "") }
+	host.AppFunctions = d.appFunctionTools
 
 	busAdapter := dispatch.NewBusAdapter(d.bus)
 	if d.mcpOAuth != nil {
@@ -873,18 +854,18 @@ func (d *Daemon) buildEngine() {
 	if busAdapter != nil {
 		busAdapter.Blobs = blobStore
 	}
-	eng.Blobs = blobStore
+	host.Blobs = blobStore
 	d.blobStore = blobStore
 
 	d.officeConverter = newOfficeConverter(filepath.Join(d.cfg.Sessions.Root, "pdfcache"), d.logger)
 
 	if d.credResolver != nil {
-		eng.CredResolver = d.credResolver
+		host.Credentials = d.credResolver
 	}
-	eng.AppSecrets = daemonAppSecrets{store: d.ensureSecretStore()}
+	host.AppSecrets = daemonAppSecrets{store: d.ensureSecretStore()}
 
 	if gw := strings.TrimSpace(d.cfg.Workers.LLM.GatewayURL); gw != "" {
-		eng.MediaGen = mediagen.New(gw)
+		host.MediaGen = mediagen.New(gw)
 	}
 	decide.Configure(d.cfg.Workers.LLM.GatewayURL, d.cfg.Workers.LLM.DecisionModel, d.cfg.Workers.LLM.DecisionTimeout)
 
@@ -896,7 +877,7 @@ func (d *Daemon) buildEngine() {
 		}
 	}
 
-	bgMgr := background.New()
+	bgMgr := bgtask.New()
 	bgMgr.AttachDispatcher(busAdapter)
 	bgMgr.AttachSink(d.sessionStore)
 	bgMgr.WorkspaceTouched = func(sessionID string) {
@@ -945,38 +926,18 @@ func (d *Daemon) buildEngine() {
 			slog.Duration("tool_timeout", tt),
 			slog.Duration("turn_idle_timeout", idleWindow))
 	}
-	d.sessionRunner = newSessionRunner(func(ctx context.Context, in runtime.TurnInput) error {
-		_, err := eng.Run(ctx, in)
-		return err
-	}, idleWindow, d.logger)
-	d.sessionRunner.queuedHook = d.onTurnQueued
-	d.sessionRunner.dequeuedHook = d.onTurnDequeued
-	d.sessionRunner.midTurnRefire = d.midTurnRefire
-	d.sessionRunner.turnEndedHook = d.onSessionTurnEnded
-	d.sessionRunner.turnChainedHook = d.onSessionTurnChained
-	bgMgr.AttachWaker(d.sessionRunner)
-	eng.BackgroundNotifications = &bgNotifierAdapter{mgr: bgMgr}
-
-	agentMgr := agent.New(d.logger)
-	agentMgr.AttachRunner(eng)
-	agentMgr.AttachSink(d.sessionStore)
-	agentKV := agent.NewKV()
-	agentMgr.MaxDepth = d.cfg.Runtime.MaxAgentDepth
-	agentMgr.MaxAgentsPerRoot = d.cfg.Runtime.MaxAgentsPerSession
-	eng.MaxCallAppDepth = d.cfg.Runtime.MaxCallAppDepth
-	d.agents = agentMgr
-	if n := d.cfg.Runtime.MaxConcurrentLLMCalls; n > 0 {
-		eng.LLMSem = runtime.NewPrioritySemaphore(n)
-	}
+	host.Notifications = &bgNotifierAdapter{mgr: bgMgr}
+	host.Tools = busAdapter
+	host.Background = bgMgr
 
 	userSkills := d.userSkills
 	skillLoader := skills.NewLayered(
-		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (meta.SkillEntry, bool, error) {
+		skills.UserLoaderFunc(func(ctx context.Context, appID, userID, command string) (agentrun.SkillEntry, bool, error) {
 			sk, found, err := userSkills.GetByName(ctx, userID, appID, command)
 			if err != nil || !found {
-				return meta.SkillEntry{}, found, err
+				return agentrun.SkillEntry{}, found, err
 			}
-			return meta.SkillEntry{
+			return agentrun.SkillEntry{
 				Command:     "/" + sk.Name,
 				Description: sk.Description,
 				Content:     sk.Instructions,
@@ -985,42 +946,22 @@ func (d *Daemon) buildEngine() {
 		skills.New(d.appMgr),
 	)
 
-	eng.SkillLoader = skillContentAdapter{inner: skillLoader}
-
-	eng.Dispatcher = &meta.MetaDispatcher{
-		LocalizeNames: eng.LocalizeNames,
-		IndexLookup: func(appID, agentID string) *index.ToolIndex {
-			return contextBuilder.IndexFor(appID, agentID)
-		},
-		Inner:                 busAdapter,
-		Background:            bgMgr,
-		SkillLoader:           skillLoader,
-		Agents:                agentManagerAdapter{m: agentMgr},
-		KV:                    agentKV,
-		CoordinatorLookup:     newCoordinatorLookup(d.appMgr),
-		DelegateAllowedLookup: newDelegateAllowedLookup(d.appMgr),
-		Memory:                eng,
-		Progress: func(ctx context.Context, ev sessionstore.Event) {
-			_, _ = d.sessionStore.AppendDurable(ctx, ev)
-		},
-		Gate:   eng,
-		Logger: d.logger,
-		AskUser: &askUserBridge{store: d.sessionStore, reg: d.approvalRegistry, logger: d.logger, paths: d.sessionPaths,
-			hasSecret: func(user, app, key string) bool {
-				v, ok := d.ensureSecretStore().get(user, app, key)
-				return ok && v != ""
-			}},
-		ClientTools:      &clientToolBridge{store: d.sessionStore, reg: d.approvalRegistry, apps: d.appMgr},
-		Functions:        functionBridge{d: d},
-		ModeSwitch:       &modeSwitchBridge{apps: d.appMgr, store: d.sessionStore, reg: d.approvalRegistry},
-		SessionEvents:    busEventWaiter{store: d.sessionStore},
-		AppCaller:        runtime.NewAppCaller(eng),
-		AgentMessenger:   agentMessengerBridge{d: d},
-		WebBaseURL:       d.cfg.Server.WebBaseURL,
-		KnowledgeSearch:  d.knowledgeSearch,
-		KnowledgeScopes:  d.connectorScopesForSession,
-		IdentityResolver: d.resolveIdentityTarget,
+	host.SkillLoader = skillLoader
+	host.Progress = func(ctx context.Context, ev sessionstore.Event) {
+		_, _ = d.sessionStore.AppendDurable(ctx, ev)
 	}
+	host.AskUser = &askUserBridge{store: d.sessionStore, reg: d.approvalRegistry, logger: d.logger, paths: d.sessionPaths,
+		hasSecret: func(user, app, key string) bool {
+			v, ok := d.ensureSecretStore().get(user, app, key)
+			return ok && v != ""
+		}}
+	host.ClientTools = &clientToolBridge{store: d.sessionStore, reg: d.approvalRegistry, apps: d.appMgr}
+	host.Functions = functionBridge{d: d}
+	host.ModeSwitch = &modeSwitchBridge{apps: d.appMgr, store: d.sessionStore, reg: d.approvalRegistry}
+	host.SessionEvents = busEventWaiter{store: d.sessionStore}
+	host.AgentMessenger = agentMessengerBridge{d: d}
+	host.KnowledgeSearch = d.knowledgeSearch
+	host.IdentityResolver = d.resolveIdentityTarget
 
 	compactor := newContextCompactor(d.sessionStore, d.appMgr, d.llmClient, d.logger)
 	compactor.pin = contextPinInstruction()
@@ -1044,51 +985,77 @@ func (d *Daemon) buildEngine() {
 		compactor.nonBlocking = true
 		compactor.hotPathTruncate = contextHotPathTruncate()
 		compactor.prepare = sm.Touch
-		eng.PrepareSummary = sm.Touch
-		eng.MicroCompactView = true
+		host.PrepareSummary = sm.Touch
+		host.MicroCompactView = true
 		if contextHotPathSlide() {
 			slider := newSummarySlider(d.sessionStore, compactor, d.llmClient, d.logger, workers)
 			d.summarySlider = slider
 			compactor.slide = true
 			compactor.slideKeep = envFloat("FLUXRT_CONTEXT_SLIDE_KEEP", 0.75)
 			compactor.prepare = slider.Touch
-			eng.PrepareSummary = slider.Touch
+			host.PrepareSummary = slider.Touch
 		}
 		d.logger.Info("context: background summary maintainer started",
 			slog.Int("workers", workers))
 	}
-	eng.Compactor = compactor
-	d.hookSrc = newHookSource(d.appMgr, hooks.ActionDeps{
-		Logger:    d.logger,
-		Sink:      d.sessionStore,
-		Caller:    dispatchCaller{d: eng.Dispatcher},
-		Compactor: compactor,
-	})
-	eng.Hooks = d.hookSrc
+	host.Compactor = compactor
+	host.Hooks = func(caller agentrun.ToolDispatcher) agentrun.HookSource {
+		d.hookSrc = newHookSource(d.appMgr, hooks.ActionDeps{
+			Logger:    d.logger,
+			Sink:      d.sessionStore,
+			Caller:    dispatchCaller{d: caller},
+			Compactor: compactor,
+		})
+		return d.hookSrc
+	}
 
-	eng.Dispatcher = background.NewPromotingDispatcher(eng.Dispatcher, bgMgr, background.DefaultPromoteThreshold)
+	h, err := d.harnessFactory(host)
+	if err != nil {
+		d.logger.Error("daemon: runtime engine build failed",
+			slog.String("err", err.Error()))
+		return
+	}
+	if h.Prompts != nil {
+		d.promptBuilder = h.Prompts
+		mcpCat.onChange = func(appID string) { h.Prompts.Invalidate(appID, "", "") }
+	}
+	d.sessionRunner = newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
+		_, err := h.Runner.Run(ctx, in)
+		return err
+	}, idleWindow, d.logger)
+	d.sessionRunner.queuedHook = d.onTurnQueued
+	d.sessionRunner.dequeuedHook = d.onTurnDequeued
+	d.sessionRunner.midTurnRefire = d.midTurnRefire
+	d.sessionRunner.turnEndedHook = d.onSessionTurnEnded
+	d.sessionRunner.turnChainedHook = d.onSessionTurnChained
+	bgMgr.AttachWaker(d.sessionRunner)
+	if h.Agents != nil {
+		d.agents = h.Agents
+	}
 
-	d.engine = eng
-	d.grantOnce = eng.GrantOnce
-	d.oneShot = eng
-	d.lifecycle = eng
+	d.engine = h.Runner
+	d.grantOnce = h.GrantOnce
+	d.oneShot = h.OneShot
+	if h.Lifecycle != nil {
+		d.lifecycle = h.Lifecycle
+	}
 	d.logger.Info("daemon: runtime engine ready",
 		slog.Int("turn_pool_global", d.cfg.Runtime.MaxConcurrentTurnsGlobal),
 		slog.Int("turn_pool_per_app", d.cfg.Runtime.MaxConcurrentTurnsPerApp),
 		slog.Int("turn_pool_per_user", d.cfg.Runtime.MaxConcurrentTurnsPerUser),
 		slog.Bool("dispatcher_wired", busAdapter != nil),
-		slog.Bool("hooks_wired", eng.Hooks != nil),
+		slog.Bool("hooks_wired", d.hookSrc != nil),
 	)
 }
 
-type bgNotifierAdapter struct{ mgr *background.Manager }
+type bgNotifierAdapter struct{ mgr *bgtask.Manager }
 
-func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []runtime.BackgroundNotification {
+func (a *bgNotifierAdapter) DrainNotifications(sessionID string) []agentrun.BackgroundNotification {
 	pending := a.mgr.DrainNotifications(sessionID)
 	if len(pending) == 0 {
 		return nil
 	}
-	out := make([]runtime.BackgroundNotification, len(pending))
+	out := make([]agentrun.BackgroundNotification, len(pending))
 	for i, p := range pending {
 		out[i] = p
 	}

@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	h := newAPIHarness(t)
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(bgInstantDispatcher{})
 	mgr.AttachSink(h.bus)
 	h.daemon.background = mgr
@@ -27,7 +27,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	tid, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	tid, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {
@@ -42,7 +42,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	defer cancel()
 	h.flusher.Flush(ctx)
 	h.bus.Drop(sid)
-	freshMgr := background.New()
+	freshMgr := bgtask.New()
 	freshMgr.AttachDispatcher(bgInstantDispatcher{})
 	h.daemon.background = freshMgr
 
@@ -52,7 +52,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	}
 	var resp struct {
 		Tasks []sessionstore.BackgroundTaskState `json:"tasks"`
-		Live  []meta.BackgroundStatus            `json:"live"`
+		Live  []agentrun.BackgroundStatus        `json:"live"`
 		Count int                                `json:"count"`
 	}
 	decodeBody(t, body, &resp)
@@ -69,18 +69,18 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 
 type bgBlockingDispatcher struct{ release chan struct{} }
 
-func (d *bgBlockingDispatcher) Dispatch(ctx context.Context, _ runtime.ToolInvocation) runtime.ToolOutcome {
+func (d *bgBlockingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
 	select {
 	case <-d.release:
 	case <-ctx.Done():
 	}
-	return runtime.ToolOutcome{Status: "completed"}
+	return agentrun.ToolOutcome{Status: "completed"}
 }
 
 func TestAPI_BackgroundTasks_ListAndCancel(t *testing.T) {
 	h := newAPIHarness(t)
 
-	mgr := background.New()
+	mgr := bgtask.New()
 	release := make(chan struct{})
 	defer close(release)
 	mgr.AttachDispatcher(&bgBlockingDispatcher{release: release})
@@ -95,7 +95,7 @@ func TestAPI_BackgroundTasks_ListAndCancel(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	tid, err := mgr.Launch(context.Background(), meta.LaunchRequest{
+	tid, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {

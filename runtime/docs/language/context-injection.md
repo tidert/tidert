@@ -176,8 +176,8 @@ context:
 
 - Schema: `internal/application/compiler/schema/context_inject.go` (`ContextBlock`,
   `ContextSection`).
-- Renderer: `internal/runtime/context/ctxinject` (pure; data bag, dotted-path
+- Renderer: `harness/internal/runtime/context/ctxinject` (pure; data bag, dotted-path
   resolve, `{{}}` interpolation, builtins, `when`, priority, app/agent merge).
-- Wiring: `internal/runtime/engine_context.go` decodes the caller's JWT into
+- Wiring: `harness/internal/runtime/engine_context.go` decodes the caller's JWT into
   `user.*` and renders per turn; injected in `engine.go` next to the
   working-directory / channel-context blocks.

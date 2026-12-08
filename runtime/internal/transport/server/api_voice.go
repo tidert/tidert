@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -25,7 +27,6 @@ import (
 	wstransport "github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/ws"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 const voiceSystemContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis. Answer straight away from what you already know; call a tool only when you need information you do not have, and do not announce it."
@@ -95,7 +96,7 @@ func (d *Daemon) prepareVoiceCall(r *http.Request, appID, sid, uid, jwt string) 
 		},
 		Trigger: func() {
 			d.followAppModel(context.Background(), uid, appID, sid, jwt)
-			d.sessionRunner.WakeTurn(runtime.TurnInput{AppID: appID, SessionID: sid, UserID: uid, UserJWT: jwt})
+			d.sessionRunner.WakeTurn(agentrun.TurnInput{AppID: appID, SessionID: sid, UserID: uid, UserJWT: jwt})
 		},
 		Abort: func() { d.sessionRunner.Abort(sid) },
 	}
@@ -158,7 +159,7 @@ func (d *Daemon) prepareRealtimeCall(r *http.Request, appID, sid, uid, jwt strin
 		instructions += "\n\n" + resumedCallNote + "\n" + historyTranscript(history)
 		slog.Info("voice realtime: resuming conversation", "session", sid, "messages", len(history))
 	}
-	if eng, ok := d.engine.(*runtime.Engine); ok {
+	if eng, ok := d.engine.(agentrun.BusinessVarExpander); ok {
 		instructions = eng.ExpandBusinessVars(sid, instructions)
 	}
 	opts := voice.SessionOpts{SampleRate: callRate, Context: instructions, Opening: q.Get("opening"), Personal: q.Get("greeting") == "personal", Notices: notices}
@@ -192,7 +193,7 @@ type realtimeBinding struct {
 }
 
 func (d *Daemon) buildRealtimeOrchestrator(ctx context.Context, b realtimeBinding) (*voice.Orchestrator, string, error) {
-	eng, ok := d.engine.(*runtime.Engine)
+	eng, ok := d.engine.(agentrun.RealtimeToolHost)
 	if !ok {
 		return nil, "", errors.New("realtime voice requires the runtime engine")
 	}
@@ -215,7 +216,7 @@ func (d *Daemon) buildRealtimeOrchestrator(ctx context.Context, b realtimeBindin
 			turnID := realtime.TurnIDFrom(ctx)
 			d.persistCallTool(b, turnID, sessionstore.EventToolCall, &sessionstore.ToolPayload{CallID: callID, Name: name, Arguments: args, Status: "pending"})
 			started := time.Now()
-			out := eng.ExecuteToolGated(ctx, runtime.ToolInvocation{
+			out := eng.ExecuteToolGated(ctx, agentrun.ToolInvocation{
 				CallID:    callID,
 				Name:      name,
 				Args:      args,
@@ -535,7 +536,7 @@ func toRealtimeSpecs(tools []llm.ToolSpec) []realtime.ToolSpec {
 	return out
 }
 
-func outcomeJSON(o runtime.ToolOutcome) string {
+func outcomeJSON(o agentrun.ToolOutcome) string {
 	var text strings.Builder
 	for _, p := range o.Parts {
 		text.WriteString(p.Text)

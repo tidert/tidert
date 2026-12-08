@@ -10,15 +10,16 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -76,7 +77,7 @@ func TestToolPipelineSource_RealStackOnion(t *testing.T) {
 	src := newToolPipelineSource(fakeGetter{app: app}, nil, nil, logger)
 	a := &dispatch.BusAdapter{Bus: bus, Pipelines: src}
 
-	call := runtime.ToolInvocation{
+	call := agentrun.ToolInvocation{
 		Name: "filesystem.read", Args: map[string]any{"path": "f.txt"},
 		AppID: "app1", SessionID: "sessA", UserID: "u",
 	}

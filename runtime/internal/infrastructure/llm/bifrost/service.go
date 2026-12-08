@@ -245,7 +245,7 @@ const videoPollTimeout = 10 * time.Minute
 // error, not a FluxRT-side restriction). Gateway-mode video generation is
 // unchanged and still goes through mediagen.Client, which the gateway
 // service (the gateway) fronts on its own - this function is BYOK-only, called
-// from internal/runtime/engine.go's generateMedia only when req.BYOK.
+// from harness/internal/runtime/engine.go's generateMedia only when req.BYOK.
 func (s *Service) GenerateVideo(ctx context.Context, req *llm.VideoRequest) (*llm.VideoResponse, error) {
 	if err := s.admit(ctx); err != nil {
 		return nil, err

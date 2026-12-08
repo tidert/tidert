@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
@@ -14,7 +16,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 // End-to-end-ish tests of the inter-agent messaging router against a REAL
@@ -64,7 +65,7 @@ func newAgentMsgTestDaemon(t *testing.T) *Daemon {
 	return &Daemon{
 		sessionStore:  bus,
 		sessionPaths:  paths,
-		sessionRunner: newSessionRunner(func(context.Context, runtime.TurnInput) error { return nil }, 0, slog.Default()),
+		sessionRunner: newSessionRunner(func(context.Context, agentrun.TurnInput) error { return nil }, 0, slog.Default()),
 		gdb:           gdb,
 		logger:        slog.Default(),
 	}

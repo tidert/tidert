@@ -8,19 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
-
-type skillContentAdapter struct{ inner meta.SkillLoader }
-
-func (a skillContentAdapter) Load(ctx context.Context, appID, userID, command string) (runtime.SkillContent, error) {
-	e, err := a.inner.Load(ctx, appID, userID, command)
-	if err != nil {
-		return runtime.SkillContent{}, err
-	}
-	return runtime.SkillContent{Command: e.Command, Description: e.Description, Content: e.Content, Dir: e.Dir}, nil
-}
 
 func (d *Daemon) appDevSkills(ctx context.Context, appID string) (bool, []map[string]string) {
 	if d.appMgr == nil {

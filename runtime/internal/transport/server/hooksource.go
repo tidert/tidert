@@ -6,11 +6,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 )
 
 type lifecycleFirer interface {
@@ -100,14 +101,14 @@ func (s *hookSource) ForAgent(appID, agentID string) []schema.Hook {
 }
 
 type dispatchCaller struct {
-	d runtime.ToolDispatcher
+	d agentrun.ToolDispatcher
 }
 
 func (c dispatchCaller) Call(ctx context.Context, name string, args map[string]any) (string, error) {
 	if c.d == nil {
 		return "", errors.New("hooks: dispatcher not wired")
 	}
-	inv := runtime.ToolInvocation{
+	inv := agentrun.ToolInvocation{
 		Name:   name,
 		Args:   args,
 		CallID: "hook:" + name,

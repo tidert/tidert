@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 // moduleDispatcher routes a ToolInvocation straight to this Module's real
@@ -24,10 +24,10 @@ import (
 // instead of a stand-in.
 type moduleDispatcher struct{ m *Module }
 
-func (d *moduleDispatcher) Dispatch(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
+func (d *moduleDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
 	raw, err := json.Marshal(call.Args)
 	if err != nil {
-		return runtime.ToolOutcome{Status: "errored", Error: err.Error()}
+		return agentrun.ToolOutcome{Status: "errored", Error: err.Error()}
 	}
 	r, derr := d.m.download(ctx, raw)
 	if derr != nil || !r.Success {
@@ -35,13 +35,13 @@ func (d *moduleDispatcher) Dispatch(ctx context.Context, call runtime.ToolInvoca
 		if errMsg == "" && derr != nil {
 			errMsg = derr.Error()
 		}
-		return runtime.ToolOutcome{Status: "errored", Error: errMsg}
+		return agentrun.ToolOutcome{Status: "errored", Error: errMsg}
 	}
 	note := ""
 	if data, ok := r.Data.(map[string]any); ok {
 		note, _ = data["note"].(string)
 	}
-	return runtime.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: note}}}
+	return agentrun.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: note}}}
 }
 
 // TestBackgroundDownload_ForcedDetachesAndNotifies wires the REAL Module,
@@ -60,9 +60,9 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 
 	m := mustInit(t, true)
 	disp := &moduleDispatcher{m: m}
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
-	pd := background.NewPromotingDispatcher(disp, mgr, 5*time.Second)
+	pd := bgtask.NewPromotingDispatcher(disp, mgr, 5*time.Second)
 
 	wd := t.TempDir()
 	pp := workdir.NewPolicy(workdir.Options{Root: wd, Home: t.TempDir()})
@@ -70,7 +70,7 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 
 	const sessionID = "bg-download-session"
 	start := time.Now()
-	out := pd.Dispatch(ctx, runtime.ToolInvocation{
+	out := pd.Dispatch(ctx, agentrun.ToolInvocation{
 		Name:      "http.download",
 		SessionID: sessionID,
 		Args:      map[string]any{"url": srv.URL + "/asset.bin", "background": true},
@@ -90,7 +90,7 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 	// Waiting here would legitimately suppress the very notification this
 	// test is trying to observe.
 	deadline := time.Now().Add(3 * time.Second)
-	var st meta.BackgroundStatus
+	var st agentrun.BackgroundStatus
 	for {
 		var err error
 		st, err = mgr.Status(context.Background(), sessionID, taskID)
@@ -144,16 +144,16 @@ func TestBackgroundDownload_AutoPromotesWithoutFlag(t *testing.T) {
 
 	m := mustInit(t, true)
 	disp := &moduleDispatcher{m: m}
-	mgr := background.New()
+	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
-	pd := background.NewPromotingDispatcher(disp, mgr, 80*time.Millisecond)
+	pd := bgtask.NewPromotingDispatcher(disp, mgr, 80*time.Millisecond)
 
 	wd := t.TempDir()
 	pp := workdir.NewPolicy(workdir.Options{Root: wd, Home: t.TempDir()})
 	ctx := workdir.WithPathPolicy(context.Background(), pp)
 
 	start := time.Now()
-	out := pd.Dispatch(ctx, runtime.ToolInvocation{
+	out := pd.Dispatch(ctx, agentrun.ToolInvocation{
 		Name:      "http.download",
 		SessionID: "bg-download-auto",
 		Args:      map[string]any{"url": srv.URL + "/never-flagged.bin"},

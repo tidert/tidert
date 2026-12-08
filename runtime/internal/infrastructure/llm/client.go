@@ -129,7 +129,7 @@ func (c *Client) Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, err
 }
 
 // GenerateVideo is BYOK-only (see internal/infrastructure/llm/bifrost.Service.GenerateVideo
-// and internal/runtime/engine.go's generateMedia). Video
+// and harness/internal/runtime/engine.go's generateMedia). Video
 // generation polls the provider for minutes, not seconds - a request-level
 // timeout override is expected here, matching bifrost's own
 // videoPollTimeout, rather than the short default tuned for chat calls.

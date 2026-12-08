@@ -4,14 +4,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+
 	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )
 
 func TestSecretOutcome_TrustsStoreNeverTheAnswer(t *testing.T) {
 	stored := map[string]bool{}
 	b := &askUserBridge{hasSecret: func(u, a, k string) bool { return stored[u+"/"+a+"/"+k] }}
-	req := meta.AskUserRequest{UserID: "u1", SecretKey: "STRIPE_API_KEY"}
+	req := agentrun.AskUserRequest{UserID: "u1", SecretKey: "STRIPE_API_KEY"}
 
 	if got := b.secretOutcome(req, "my-agent", approval.ResultApproved); !strings.HasPrefix(got, "NOT SAVED") {
 		t.Fatalf("approved without a stored value must read NOT SAVED, got %q", got)

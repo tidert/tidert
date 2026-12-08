@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 
+	ctxembed "github.com/fluxrt/fluxrt/runtime/internal/application/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	ctxembed "github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 )
 
 // kbEmbedder hands the daemon's embeddings client to the knowledge base

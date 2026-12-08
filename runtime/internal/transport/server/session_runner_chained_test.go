@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 )
 
 func TestSessionRunner_ChainedHookPublishesBetweenTurns(t *testing.T) {
@@ -19,7 +19,7 @@ func TestSessionRunner_ChainedHookPublishesBetweenTurns(t *testing.T) {
 	}
 	release := make(chan struct{})
 	turns := 0
-	exec := func(_ context.Context, _ runtime.TurnInput) error {
+	exec := func(_ context.Context, _ agentrun.TurnInput) error {
 		mu.Lock()
 		turns++
 		n := turns
@@ -58,7 +58,7 @@ func TestSessionRunner_ChainedHookPublishesBetweenTurns(t *testing.T) {
 }
 
 func TestSessionRunner_SingleTurnSkipsChainedHook(t *testing.T) {
-	r := newSessionRunner(func(context.Context, runtime.TurnInput) error { return nil }, time.Minute, testLogger())
+	r := newSessionRunner(func(context.Context, agentrun.TurnInput) error { return nil }, time.Minute, testLogger())
 	chained := make(chan struct{}, 1)
 	r.turnChainedHook = func(string, error) { chained <- struct{}{} }
 	ended := make(chan struct{}, 1)
