@@ -149,6 +149,13 @@ fluxrtd run    # foreground (dev)
 
 The software is the same for everyone. The team that writes it offers support with a service commitment, assisted deployment, training, security and compliance audits, and custom development contributed back to this repository. Certified partner programme for integrators and sovereign clouds.
 
+## Community
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and propose a change.
+- [GOVERNANCE.md](GOVERNANCE.md): areas, roles, how decisions are made. [MAINTAINERS.md](MAINTAINERS.md) lists who holds them.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies everywhere in the project.
+- Vulnerabilities are reported privately: [SECURITY.md](SECURITY.md).
+
 ## License
 
 Free to use, embed and modify in your own products, commercial ones included. The runtime and the gateway are under the [Functional Source License (FSL-1.1-ALv2)](LICENSE): the one thing it reserves is offering FluxRT as a competing agent runtime or hosted service, and each version becomes Apache-2.0 two years after release. The module SDK, the clients, the dashboard and the examples are [Apache-2.0](pkg/LICENSE). [LICENSING.md](LICENSING.md) answers the usual questions; [NOTICE](NOTICE) lists third-party components.

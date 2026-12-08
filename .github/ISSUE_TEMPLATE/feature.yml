@@ -1,0 +1,27 @@
+name: Feature request
+description: Something FluxRT should do and does not.
+labels: ["kind/feature", "triage/needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and why the current behaviour stops you.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The behaviour you would like. Changes to a public API, a setting or storage need an RFC (see GOVERNANCE.md).
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Runtime, Gateway, Dashboard, CLI, Documentation, Not sure]
+    validations:
+      required: true
