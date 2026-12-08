@@ -28,7 +28,7 @@ POST /v1/conversations/{id}/messages            internal/server/apiv1_conversati
                  ├─ model call                  internal/llm → fluxrt-worker-llm
                  ├─ tool call                   internal/runtime/tooldispatcher.go
                  │    ├─ policy and approval    internal/runtime/policyeval.go, approval_card.go
-                 │    └─ module.Invoke          pkg/module (in process, or a worker via internal/module/proxy)
+                 │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
 
@@ -70,10 +70,10 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | Models | `internal/llm` (providers in `internal/llm/bifrost`, tool-call parsing in `internal/llm/toolcall`) |
 | Manifests | `internal/compiler`, `internal/appmgr` |
 | Modules and SDK | `internal/modules`, `pkg/module`, `pkg/middleware` |
-| Workers | `internal/worker` (process supervision), `internal/module/worker`, `internal/module/proxy` |
-| MCP | `internal/modules/mcp`, `internal/mcphub`, `internal/mcpservers` |
+| Workers | `internal/worker` (process supervision), `internal/infrastructure/module/worker`, `internal/infrastructure/module/proxy` |
+| MCP | `internal/infrastructure/modules/mcp`, `internal/mcphub`, `internal/mcpservers` |
 | Knowledge base, search | `internal/kb`, `internal/indexer`, `internal/embeddings`, `internal/csearch` |
-| Sandbox | `internal/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
+| Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/cgjail` (cgroups v2 limits) |
 | Background jobs, channels | `internal/background`, `cmd/fluxrt-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
@@ -84,7 +84,7 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 The full suite is large. While you work, run the package you change:
 
 ```bash
-go test ./internal/modules/http/...
+go test ./internal/infrastructure/modules/http/...
 go test -short ./internal/runtime/...
 ```
 

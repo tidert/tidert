@@ -66,7 +66,7 @@ func jsonFieldNames(t reflect.Type) map[string]bool {
 // AppDefinition through encoding/json (internal/compiler/codegen), and
 // json:"-" means that round-trip silently drops every field this struct
 // doesn't know about by name. Extra is exactly where MCP server auth tokens
-// and shorthand env/header substitutions live (internal/modules/mcp/
+// and shorthand env/header substitutions live (internal/infrastructure/modules/mcp/
 // registry.go's tokenishValue, envVarToShorthands lookups, substituteHeaders'
 // {key} templating) - a real installed app would lose them on every restart
 // once loaded from its cached .frc, not just at compile time. Same fix

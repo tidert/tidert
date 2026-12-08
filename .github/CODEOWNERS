@@ -27,7 +27,7 @@
 /runtime/internal/server/token_exchange*        @fluxrt/runtime-core @fluxrt/security
 /runtime/internal/server/delegated_token*       @fluxrt/runtime-core @fluxrt/security
 /runtime/internal/server/gateway_tokens*        @fluxrt/runtime-core @fluxrt/security
-/runtime/internal/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
+/runtime/internal/infrastructure/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
 /runtime/internal/cgjail/                       @fluxrt/security
 /gateway/internal/auth/                         @fluxrt/models-gateway @fluxrt/security
 /SECURITY.md                                    @fluxrt/security

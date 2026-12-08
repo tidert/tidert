@@ -116,7 +116,7 @@ func (s sessionPathPolicies) appConstraints(appID string) (allowed []string, ali
 
 // filesystemModuleID is the module key `mounts:` config lives under -
 // tools.modules.filesystem.config.mounts, per the Mount schema declared on
-// filesystem.Config (internal/modules/filesystem/module.go).
+// filesystem.Config (internal/infrastructure/modules/filesystem/module.go).
 const filesystemModuleID = "filesystem"
 
 type resolvedMount struct {
@@ -165,7 +165,7 @@ func (s sessionPathPolicies) resolveMounts(ctx context.Context, appID, bundleDir
 		path, _ := m["path"].(string)
 		// mode isn't consulted: read_write isn't implemented yet (the
 		// compiler's schema enum only accepts "read_only" - see Mount.Mode,
-		// internal/modules/filesystem/module.go), so every mount is
+		// internal/infrastructure/modules/filesystem/module.go), so every mount is
 		// read-only here regardless, as defense in depth against a bundle
 		// compiled before that enum existed.
 		name = strings.TrimSpace(name)

@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/worker"
 )
 

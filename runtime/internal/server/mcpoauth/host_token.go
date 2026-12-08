@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
 )
 
 // ErrHostTokenNeeded: the host application has not deposited a token for this

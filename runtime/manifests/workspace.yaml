@@ -5,7 +5,7 @@ version: 1.0.0
 # approval / revert UI. Every tool is internal:true and is NOT part of an agent's
 # tool surface - a builder agent never grants or calls these. File read/write/
 # edit is the `filesystem` module, not this one. Runtime-verified against
-# internal/modules/workspace/module.go.
+# internal/infrastructure/modules/workspace/module.go.
 description: Git-backed change tracking for a session workspace (status / diff / commit).
 supported_platforms: [linux, darwin, windows]
 tools:

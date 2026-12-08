@@ -13,7 +13,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 )
 
 type effectKind int

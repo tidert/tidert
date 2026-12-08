@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/bash"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 )
 
 //go:embed runner.js

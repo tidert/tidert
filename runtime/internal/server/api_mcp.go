@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/mcpservers"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
 )
 

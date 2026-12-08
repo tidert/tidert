@@ -18,7 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/database"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"

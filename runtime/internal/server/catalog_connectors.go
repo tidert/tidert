@@ -14,8 +14,8 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/connector"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/credentials"
+	catalogmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/llm"
-	catalogmod "github.com/fluxrt/fluxrt/runtime/internal/modules/catalog"
 )
 
 // listGatewayModels reads the models the gateway serves for the calling user

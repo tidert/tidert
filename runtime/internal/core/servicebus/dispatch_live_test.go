@@ -16,7 +16,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

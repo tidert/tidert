@@ -8,7 +8,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/database"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

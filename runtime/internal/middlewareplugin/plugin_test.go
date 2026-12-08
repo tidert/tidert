@@ -12,8 +12,8 @@ import (
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
 	mwp "github.com/fluxrt/fluxrt/runtime/internal/middlewareplugin"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
 	"github.com/fluxrt/fluxrt/runtime/internal/worker"
 )
 

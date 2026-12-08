@@ -10,7 +10,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 )
 
 const notRoutedApp = `schema_version: 2

@@ -13,7 +13,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/database"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"

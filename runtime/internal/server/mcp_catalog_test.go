@@ -28,7 +28,7 @@ func (f *fakeMCPModule) LiveTools(context.Context) []tool.Spec { return f.live }
 // spyMCPModule records exactly what fetch() handed the real "mcp" module -
 // the config it merged and the identity it stamped - so a test can assert on
 // the glue itself without re-testing resolveFromManaged (already covered by
-// internal/modules/mcp/resolve_managed_test.go).
+// internal/infrastructure/modules/mcp/resolve_managed_test.go).
 type spyMCPModule struct {
 	*fakeModule
 	gotConfig   map[string]any

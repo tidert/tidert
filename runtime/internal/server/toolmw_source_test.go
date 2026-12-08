@@ -16,7 +16,7 @@ import (
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	fsmod "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"

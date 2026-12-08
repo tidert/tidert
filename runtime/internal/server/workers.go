@@ -23,9 +23,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
 	"github.com/fluxrt/fluxrt/runtime/internal/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/gateway"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/proxy"
 	"github.com/fluxrt/fluxrt/runtime/internal/ocr"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"

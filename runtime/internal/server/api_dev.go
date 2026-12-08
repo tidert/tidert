@@ -7,7 +7,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/proxy"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
 )
 
 type devInvokeRequest struct {

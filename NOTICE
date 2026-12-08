@@ -11,7 +11,7 @@ This distribution bundles the following separately-licensed component. It is an
 independent work, merely aggregated with FluxRT, and is NOT covered by the
 licences above:
 
-  * busybox  (internal/modules/bash/goshell/busybox.exe)
+  * busybox  (internal/infrastructure/modules/bash/goshell/busybox.exe)
     GNU General Public License, version 2 (GPL-2.0).
     Source: https://busybox.net/
 

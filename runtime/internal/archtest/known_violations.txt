@@ -36,7 +36,7 @@ internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
 internal/runtime/blobstore -> github.com/fluxrt/fluxrt/runtime/internal/objstore
 internal/runtime/context/embeddings -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
-internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/module/service
+internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service
 internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/runtime/docextract -> github.com/fluxrt/fluxrt/runtime/internal/ocr
 internal/runtime/mediagen -> github.com/fluxrt/fluxrt/runtime/internal/llm
