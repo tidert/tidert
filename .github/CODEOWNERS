@@ -1,13 +1,47 @@
-# Who reviews what: see GOVERNANCE.md. The last matching line wins.
-*                   @mbathe
-/runtime/           @mbathe @armelCPU
-/gateway/           @mbathe
-/dashboard/         @mbathe
-/clients/           @mbathe
-/docs-site/         @mbathe
-/deploy/            @mbathe
-/.github/           @mbathe
-/GOVERNANCE.md      @mbathe
-/MAINTAINERS.md     @mbathe
-/LICENSE            @mbathe
-/LICENSING.md       @mbathe
+# Who must approve a change to each path: see GOVERNANCE.md. The last matching line wins, so the most specific lines
+# come last. Groups (security, releases, ai-frontier) are listed with the area on the paths they must approve.
+
+# Fallback: the maintainers.
+*                                               @fluxrt/maintainers
+
+# Areas.
+/runtime/                                       @fluxrt/runtime-core @armelCPU
+/runtime/internal/runtime/                      @fluxrt/agent-engine @armelCPU
+/runtime/internal/llm/                          @fluxrt/models-gateway
+/gateway/                                       @fluxrt/models-gateway
+/runtime/internal/modules/                      @fluxrt/tools-integrations
+/runtime/internal/mcphub/                       @fluxrt/tools-integrations
+/runtime/internal/server/channel_*              @fluxrt/tools-integrations
+/runtime/internal/server/whatsapp*              @fluxrt/tools-integrations
+/runtime/internal/server/telegram*              @fluxrt/tools-integrations
+/runtime/internal/server/meta*                  @fluxrt/tools-integrations
+/runtime/internal/server/voice*                 @fluxrt/tools-integrations
+/dashboard/                                     @fluxrt/interface
+/clients/                                       @fluxrt/cli-sdk
+/runtime/pkg/                                   @fluxrt/cli-sdk
+/docs-site/                                     @fluxrt/docs
+/*.md                                           @fluxrt/docs
+
+# Security: authentication, tokens, the command sandbox, secrets.
+/runtime/internal/server/auth_*                 @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/server/token_exchange*        @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/server/delegated_token*       @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/server/gateway_tokens*        @fluxrt/runtime-core @fluxrt/security
+/runtime/internal/modules/bash/sandbox*         @fluxrt/tools-integrations @fluxrt/security
+/runtime/internal/cgjail/                       @fluxrt/security
+/gateway/internal/auth/                         @fluxrt/models-gateway @fluxrt/security
+/SECURITY.md                                    @fluxrt/security
+
+# Releases and infrastructure.
+/.github/                                       @fluxrt/releases
+/deploy/                                        @fluxrt/releases
+/.goreleaser.yaml                               @fluxrt/releases
+/runtime/Makefile                               @fluxrt/releases
+/runtime/Dockerfile                             @fluxrt/releases
+
+# Governance and licences: the lead maintainer.
+/GOVERNANCE.md                                  @mbathe
+/MAINTAINERS.md                                 @mbathe
+/LICENSE                                        @mbathe
+/LICENSING.md                                   @mbathe
+/**/LICENSE                                     @mbathe

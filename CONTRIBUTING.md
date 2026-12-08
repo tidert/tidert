@@ -23,9 +23,10 @@ make run
 
 ## Before you start
 
-For anything beyond a small fix, open an issue first and wait for it to be labelled `triage/accepted`: it saves you
-work on a change that would not be merged. Changes to a public API, a configuration setting, a database table or how
-data is stored need an RFC ([GOVERNANCE.md](GOVERNANCE.md#how-decisions-are-made)).
+For anything beyond a small fix, open an issue first and wait for it to be labelled `triage/accepted` and assigned to
+you: it saves you work on a change that would not be merged, and two people never build the same thing. Changes to a stable public API or setting, a database table or how data is stored need an RFC
+([GOVERNANCE.md](GOVERNANCE.md#6-how-decisions-are-made)); a new experimental feature needs only an approver of its area
+([maturity levels](GOVERNANCE.md#4-maturity-levels)).
 
 ## Pull requests
 
@@ -37,8 +38,10 @@ data is stored need an RFC ([GOVERNANCE.md](GOVERNANCE.md#how-decisions-are-made
    `deps`. A breaking change adds `!` after the scope and explains the migration in the body. Pull requests are
    squash-merged, so the title becomes the commit on `main` and the line in the changelog.
 4. A behaviour change comes with a test that fails without it.
-5. The reviewers of each area the change touches are requested automatically ([.github/CODEOWNERS](.github/CODEOWNERS)).
-   A pull request is merged once an approver of every area has approved it and CI is green.
+5. The reviewers of each area and group the change touches are requested automatically
+   ([.github/CODEOWNERS](.github/CODEOWNERS)). A pull request is merged once each of them has approved it and CI is green.
+6. A change to the agent engine, context building or tool calling shows its results on the evaluation suite
+   ([GOVERNANCE.md](GOVERNANCE.md#5-evaluations)).
 
 ## Triage
 
@@ -53,6 +56,8 @@ Every issue carries one `triage/` label and one `kind/` label; pull requests get
 | `kind/bug`, `kind/feature`, `kind/docs`, `kind/cleanup` | What it is |
 | `area/runtime`, `area/gateway`, `area/dashboard`, `area/cli`, `area/docs`, `area/release` | Where it is |
 | `priority/critical`, `priority/high`, `priority/low` | How urgent, set by a maintainer |
+| `group/ai-frontier`, `group/security`, `group/performance`, `group/developer-experience`, `group/releases` | A group whose subject it touches ([GOVERNANCE.md](GOVERNANCE.md#2-groups)) |
+| `maturity/experimental`, `maturity/beta`, `maturity/stable` | For a feature: its level ([GOVERNANCE.md](GOVERNANCE.md#4-maturity-levels)) |
 | `good first issue` | Small and well described: a good start |
 | `help wanted` | Accepted, and no maintainer plans to do it soon |
 
