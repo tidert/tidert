@@ -21,6 +21,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 )
 
 const libraryApp = `schema_version: 2
@@ -171,7 +172,7 @@ func TestToolFocus_TheHostChoosesWhatTheModelSees(t *testing.T) {
 	cfg.Background.Manage, cfg.Voice.Manage = false, false
 	cfg.Logging.Level = "error"
 	cfg.Workers.Embeddings.Count, cfg.Workers.Tokenizer.Count = 0, 0
-	d, err := Build(&cfg)
+	d, err := Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatal(err)
 	}

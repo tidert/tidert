@@ -1,4 +1,4 @@
-package server
+package hostwire
 
 import (
 	"context"
@@ -124,3 +124,13 @@ func newDelegateAllowedLookup(apps appmgr.Manager) func(appID, callerID, targetI
 }
 
 var _ agentrun.AgentManager = agentManagerAdapter{}
+
+type skillContentAdapter struct{ inner agentrun.SkillLoader }
+
+func (a skillContentAdapter) Load(ctx context.Context, appID, userID, command string) (agentrun.SkillContent, error) {
+	e, err := a.inner.Load(ctx, appID, userID, command)
+	if err != nil {
+		return agentrun.SkillContent{}, err
+	}
+	return agentrun.SkillContent{Command: e.Command, Description: e.Description, Content: e.Content, Dir: e.Dir}, nil
+}

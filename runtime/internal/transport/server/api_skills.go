@@ -5,22 +5,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
-
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
 )
-
-type skillContentAdapter struct{ inner agentrun.SkillLoader }
-
-func (a skillContentAdapter) Load(ctx context.Context, appID, userID, command string) (agentrun.SkillContent, error) {
-	e, err := a.inner.Load(ctx, appID, userID, command)
-	if err != nil {
-		return agentrun.SkillContent{}, err
-	}
-	return agentrun.SkillContent{Command: e.Command, Description: e.Description, Content: e.Content, Dir: e.Dir}, nil
-}
 
 func (d *Daemon) appDevSkills(ctx context.Context, appID string) (bool, []map[string]string) {
 	if d.appMgr == nil {

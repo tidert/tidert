@@ -41,8 +41,3 @@ internal/application/usersnippets -> github.com/fluxrt/fluxrt/runtime/internal/i
 internal/application/usersnippets -> gorm.io/gorm
 internal/application/voice/llmaudio -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/infrastructure/mcpservers -> github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring
-internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/turn

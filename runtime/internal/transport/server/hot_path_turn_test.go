@@ -24,6 +24,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 )
 
 const hotPathSettle = 3 * time.Second
@@ -80,7 +81,7 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 	cfg.Workers.LLM.BinaryPath = worker
 	cfg.Workers.LLM.GatewayURL = llm.URL + "/v1"
 	cfg.Workers.LLM.StartTimeout = 30 * time.Second
-	d, err := Build(&cfg)
+	d, err := Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatal(err)
 	}

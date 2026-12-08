@@ -15,6 +15,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
@@ -126,7 +127,7 @@ func TestLive_FlowHTTPe2e(t *testing.T) {
 		Env:          map[string]string{"FLUXRT_MODULE_FILESYSTEM_CONFIG": string(fsConfig)},
 	}}
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("server.Build: %v", err)
 	}

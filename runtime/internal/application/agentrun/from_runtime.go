@@ -250,3 +250,7 @@ type ToolOutcome struct {
 	Diff       *tool.DiffView
 	Metadata   map[string]any
 }
+
+type BlobLoader interface {
+	LoadBlob(ctx context.Context, hash string) ([]byte, error)
+}

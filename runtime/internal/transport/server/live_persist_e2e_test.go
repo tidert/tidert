@@ -14,6 +14,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
@@ -53,7 +54,7 @@ func startPersistDaemon(t *testing.T, port int, jwt, dbPath, sessionsRoot, appsR
 		},
 	}}
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("server.Build(port=%d): %v", port, err)
 	}

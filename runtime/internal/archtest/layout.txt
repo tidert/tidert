@@ -1,4 +1,3 @@
-internal/runtime harness/internal/runtime
 internal/runtime/behavior harness/internal/runtime/behavior
 internal/runtime/context/ctxinject harness/internal/runtime/context/ctxinject
 internal/runtime/context/embeddings harness/internal/runtime/context/embeddings
@@ -7,7 +6,9 @@ internal/runtime/context/injection harness/internal/runtime/context/injection
 internal/runtime/context/meta harness/internal/runtime/context/meta
 internal/runtime/context/prompt harness/internal/runtime/context/prompt
 internal/runtime/context/wiring harness/internal/runtime/context/wiring
-internal/runtime/flow harness/internal/runtime/flow
 internal/runtime/flow/flowexpr harness/internal/runtime/flow/flowexpr
+internal/runtime/flow harness/internal/runtime/flow
+internal/runtime harness/internal/runtime
+internal/runtime/hostwire harness/hostwire
 internal/runtime/projectsettings harness/internal/runtime/projectsettings
 internal/runtime/turn harness/internal/runtime/turn

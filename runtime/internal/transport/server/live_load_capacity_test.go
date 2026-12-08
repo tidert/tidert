@@ -29,6 +29,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
@@ -450,7 +451,7 @@ func TestLive_LoadCapacity(t *testing.T) {
 	cfg.Workers.LLM.GatewayURL = llmSrv.URL + "/v1"
 	cfg.Workers.LLM.StartTimeout = 30 * time.Second
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("server.Build: %v", err)
 	}

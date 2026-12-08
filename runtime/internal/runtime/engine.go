@@ -63,10 +63,6 @@ type LLMStream interface {
 	ChatStream(ctx context.Context, req *llm.ChatRequest) (<-chan *llm.ChatChunk, error)
 }
 
-type BlobLoader interface {
-	LoadBlob(ctx context.Context, hash string) ([]byte, error)
-}
-
 type Engine struct {
 	Apps         AppLookup
 	Sessions     SessionAccess

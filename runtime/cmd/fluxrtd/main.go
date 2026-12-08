@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
+
 	"github.com/kardianos/service"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
@@ -82,7 +84,7 @@ func (p *program) Start(service.Service) error {
 	if err := singleton.WritePortFile(dir, cfg.Server.Port); err != nil {
 		_ = p.logger.Warningf("port file: %v", err)
 	}
-	d, err := server.Build(cfg)
+	d, err := server.Build(cfg, hostwire.Build)
 	if err != nil {
 		return fmt.Errorf("server build: %w", err)
 	}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
@@ -93,7 +94,7 @@ func TestLive_WorkerPool_DispatchesViaProxy(t *testing.T) {
 	}
 	cfg.Logging.Level = "warn"
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -158,7 +159,7 @@ func TestLive_WorkerPool_FallsBackToInProc_IfPoolSpawnFails(t *testing.T) {
 	}
 	cfg.Logging.Level = "error"
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}

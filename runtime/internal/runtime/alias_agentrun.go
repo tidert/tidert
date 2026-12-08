@@ -41,3 +41,5 @@ var PingTurnKeepalive = agentrun.PingTurnKeepalive
 var RecorderFromContext = agentrun.RecorderFromContext
 var WithRecorder = agentrun.WithRecorder
 var WithTurnKeepalive = agentrun.WithTurnKeepalive
+
+type BlobLoader = agentrun.BlobLoader

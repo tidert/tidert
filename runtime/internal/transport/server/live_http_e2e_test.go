@@ -21,6 +21,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
+	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
@@ -266,7 +267,7 @@ func TestLive_HTTPe2e_PostMessageDrivesRealLLMTurn(t *testing.T) {
 		},
 	}}
 
-	d, err := server.Build(&cfg)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatalf("server.Build: %v", err)
 	}
