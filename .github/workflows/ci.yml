@@ -78,6 +78,26 @@ jobs:
       - name: Tests on Postgres
         run: GATEWAY_TEST_PG_ADMIN_DSN=postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable go test -p 2 -count=1 -tags integration ./...
 
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: clients/cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: clients/cli/go.mod
+          cache-dependency-path: clients/cli/go.sum
+      - name: Formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -short ./...
+
   dashboard:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -30,14 +30,15 @@ server:
   host: "127.0.0.1"          # listen locally behind the proxy
   port: 8000
   public_base_url: "https://api.example.com"
-  auth_enabled: true
   cors_origins:
     - "https://app.example.com"
+auth:
+  enabled: true
 ```
 
 ## Auth
 
-Keep `server.auth_enabled: true` in production. Configure JWT /
+Keep `auth.enabled: true` in production. Configure JWT /
 JWKS under `auth:` (see `config.example.yaml`). Do not expose an
 unauthenticated daemon on `0.0.0.0`.
 
@@ -71,7 +72,7 @@ the preview pane. See
 ## Hardening checklist
 
 - [ ] TLS at the reverse proxy (or equivalent edge)
-- [ ] `server.auth_enabled: true`
+- [ ] `auth.enabled: true`
 - [ ] Explicit `server.cors_origins` (no accidental wide open)
 - [ ] `server.public_base_url` set to the external HTTPS origin
 - [ ] Secrets only via the vault / env, never in app YAML

@@ -18,7 +18,6 @@ server:
   cors_origins:
     - "http://localhost:3000"
     - "http://localhost:5173"
-  auth_enabled: true
 
 socketio:
   ping_interval: "25s"
@@ -43,19 +42,15 @@ database:
   log_level: "warn"  # silent, error, warn, info
 
 modules:
-  # Discovery: scan these directories for modules
-  paths:
-    - "internal/modules"
-  # Whitelist (empty = load all discovered)
+  # The modules are built into the daemon. Keep only these (empty = all of them)…
   enabled: []
-  # Blacklist
+  # …and never these, e.g. [bash] on a host where the command sandbox cannot start.
   disabled: []
 
 runtime:
   max_turns: 200
   max_consecutive_failures: 8
   tool_timeout: "4m"
-  context_pressure_threshold: 0.95
   streaming: true
 
   # Safety watchdog: resets on every LLM round or tool batch completion.
@@ -115,8 +110,3 @@ llm:
     ollama:
       base_url: "http://localhost:11434"
 
-observability:
-  metrics_enabled: true
-  metrics_path: "/metrics"
-  tracing_enabled: false
-  otlp_endpoint: ""

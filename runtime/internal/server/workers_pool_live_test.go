@@ -73,7 +73,6 @@ func TestLive_WorkerPool_DispatchesViaProxy(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Server.Port = pickEphemeralPort(t)
 	cfg.Server.Host = "127.0.0.1"
-	cfg.Server.AuthEnabled = false
 	cfg.Auth.Enabled = false
 	cfg.Auth.DevMode = true
 	cfg.Database.DSN = filepath.Join(t.TempDir(), "d5.db")
