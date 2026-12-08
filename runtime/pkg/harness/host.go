@@ -1,5 +1,7 @@
 package harness
 
+//go:generate go run facades_gen.go
+
 import (
 	"context"
 	"log/slog"
