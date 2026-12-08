@@ -1,4 +1,4 @@
-package server
+package integration_test
 
 import (
 	"bytes"
@@ -25,6 +25,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
 const hotPathSettle = 3 * time.Second
@@ -81,12 +82,12 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 	cfg.Workers.LLM.BinaryPath = worker
 	cfg.Workers.LLM.GatewayURL = llm.URL + "/v1"
 	cfg.Workers.LLM.StartTimeout = 30 * time.Second
-	d, err := Build(&cfg, hostwire.Build)
+	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatal(err)
 	}
 	recorder := &sqlRecorder{Interface: logger.Discard}
-	d.gdb.Config.Logger = recorder
+	d.DB().Config.Logger = recorder
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan error, 1)
 	go func() { stopped <- d.Start(ctx) }()
@@ -146,7 +147,7 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 		ended := make(chan struct{}, 1)
 		var seen []string
 		var seenMu sync.Mutex
-		sub, err := d.sessionStore.Subscribe(made.SessionID, func(ev sessionstore.Event) {
+		sub, err := d.SessionStore().Subscribe(made.SessionID, func(ev sessionstore.Event) {
 			seenMu.Lock()
 			seen = append(seen, string(ev.Type))
 			seenMu.Unlock()
@@ -173,10 +174,10 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 	for range 3 {
 		turn()
 	}
-	if err := d.gdb.Model(&models.App{}).Where("app_id = ?", "hot-path").Update("legacy_public", true).Error; err != nil {
+	if err := d.DB().Model(&models.App{}).Where("app_id = ?", "hot-path").Update("legacy_public", true).Error; err != nil {
 		t.Fatal(err)
 	}
-	d.forgetApp("hot-path")
+	d.ForgetApp("hot-path")
 	for i := range 5 {
 		user = fmt.Sprintf("newcomer-%d", i)
 		post("/api/apps/hot-path/join", nil, nil)

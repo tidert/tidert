@@ -1,4 +1,4 @@
-package server
+package integration_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -57,14 +58,13 @@ func seedOverPressure(t *testing.T, bus *sessionstore.Bus, sid string) {
 	}
 }
 
-func newCtx8Engine(t *testing.T, bus *sessionstore.Bus, apps *fakeApps, summaryLLM chatLLM) *runtime.Engine {
+func newCtx8Engine(t *testing.T, bus *sessionstore.Bus, apps *fakeApps, summaryLLM *fakeSummaryLLM) *runtime.Engine {
 	t.Helper()
 	e, err := runtime.New(apps, bus, &captureLLM{}, discardLog())
 	if err != nil {
 		t.Fatalf("runtime.New: %v", err)
 	}
-	comp := newContextCompactor(bus, apps, summaryLLM, discardLog())
-	comp.nonBlocking = true
+	comp := server.NewContextCompactor(bus, apps, summaryLLM, discardLog(), true)
 	e.Compactor = comp
 	e.MicroCompactView = true
 	return e
@@ -76,7 +76,7 @@ func TestCTX8_E2E_GuardSummarizesInline(t *testing.T) {
 	apps := ctx8App()
 	seedOverPressure(t, bus, sid)
 
-	summary := &fakeLLM{reply: "E2E-INLINE-SUMMARY"}
+	summary := &fakeSummaryLLM{reply: "E2E-INLINE-SUMMARY"}
 	e := newCtx8Engine(t, bus, apps, summary)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -105,7 +105,7 @@ func TestCTX8_E2E_AppliesPreparedSummary(t *testing.T) {
 	seedOverPressure(t, bus, sid)
 	injectPrepared(t, bus, sid, "E2E-PREPARED-SUMMARY", 5)
 
-	summary := &fakeLLM{panicOnCall: true}
+	summary := &fakeSummaryLLM{panicOnCall: true}
 	e := newCtx8Engine(t, bus, apps, summary)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

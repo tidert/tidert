@@ -1,6 +1,6 @@
 //go:build live
 
-package server_test
+package integration_test
 
 import (
 	"bytes"

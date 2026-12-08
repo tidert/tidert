@@ -1,6 +1,6 @@
 //go:build mcpintegration
 
-package mcp
+package integration_test
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
@@ -60,8 +61,8 @@ func TestAdvanced_MultiServer_FullPipeline(t *testing.T) {
 		"seqthink":   stdioServer("@modelcontextprotocol/server-sequential-thinking"),
 	}}
 	ctx = module.WithModuleConfig(ctx, cfg)
-	m := New()
-	defer m.pool.shutdown(context.Background())
+	m := mcp.New()
+	defer m.Stop(context.Background())
 
 	specs := m.LiveTools(ctx)
 	if len(specs) == 0 {
@@ -245,7 +246,7 @@ func hasTool(specs []tool.Spec, name string) bool {
 	return false
 }
 
-func assertInvoke(t *testing.T, m *Module, ctx context.Context, name, args, want string) {
+func assertInvoke(t *testing.T, m *mcp.Module, ctx context.Context, name, args, want string) {
 	t.Helper()
 	res, err := m.Invoke(ctx, name, []byte(args))
 	if err != nil {
@@ -258,7 +259,7 @@ func assertInvoke(t *testing.T, m *Module, ctx context.Context, name, args, want
 	}
 	b, _ := json.Marshal(res.Data)
 	if !strings.Contains(string(b), want) {
-		t.Errorf("%s result missing %q: %s", name, want, truncate(string(b), 200))
+		t.Errorf("%s result missing %q: %s", name, want, clip(string(b), 200))
 	}
 }
 
@@ -269,7 +270,7 @@ func withSpec(pc policy.PolicyContext, idx *index.ToolIndex, fqn string) policy.
 	return pc
 }
 
-func truncate(s string, n int) string {
+func clip(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}

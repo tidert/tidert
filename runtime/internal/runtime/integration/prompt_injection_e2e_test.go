@@ -1,4 +1,4 @@
-package server
+package integration_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/prompt"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -56,8 +57,8 @@ func TestPromptInjection_E2E_ContributorToPrompt(t *testing.T) {
 	}
 	reg := buildRegistryWith(t, pm)
 
-	actions := registryActions{Registry: reg}
-	contributors := registryContributors{Registry: reg}
+	actions := server.RegistryActions(reg)
+	contributors := server.RegistryContributors(reg)
 	universe := actions.ForApp("", "")
 
 	caps := &schema.CapabilitiesConfig{DefaultPolicy: schema.CapAuto, MaxRiskLevel: schema.RiskLevel(tool.RiskHigh)}

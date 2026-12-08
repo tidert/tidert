@@ -44,8 +44,8 @@ jobs:
       - run: go test -short -timeout 100m ./...
       - name: No statement on the hot path, SQLite then Postgres
         run: |
-          go test -run 'TestHotPath_' -count=1 ./internal/transport/server/
-          FLUXRT_HOT_PATH_PG_DSN="$FLUXRT_TEST_PG_DSN" go test -run 'TestHotPath_' -count=1 ./internal/transport/server/
+          go test -run 'TestHotPath_' -count=1 ./internal/runtime/integration/
+          FLUXRT_HOT_PATH_PG_DSN="$FLUXRT_TEST_PG_DSN" go test -run 'TestHotPath_' -count=1 ./internal/runtime/integration/
 
   gateway:
     runs-on: ubuntu-latest

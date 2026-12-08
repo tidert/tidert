@@ -39,7 +39,7 @@ POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_
 
 ## The hot-path rule
 
-A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/transport/server` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
+A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/runtime/integration` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
 
 ## Apps and manifests
 
