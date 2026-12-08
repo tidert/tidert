@@ -50,7 +50,7 @@ func TestInboundOnce_MemoryStaysFlat(t *testing.T) {
 func TestWhatsAppDeliver_TheSameMessageTwiceEntersOnce(t *testing.T) {
 	h := voiceHarness(t)
 	d := h.daemon
-	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}, &models.CustomerThreadControl{}); err != nil {
+	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}); err != nil {
 		t.Fatal(err)
 	}
 	line := models.WhatsAppLine{ID: "once-line", UserID: "alice", AppID: "chat", PhoneNumberID: "P1", VerifyToken: "v", Enabled: true}
@@ -78,7 +78,7 @@ func TestWhatsAppDeliver_ACustomerOnANewLineNeverGetsTheConversationsOldReplies(
 	h := voiceHarness(t)
 	d := h.daemon
 	ctx := context.Background()
-	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}, &models.CustomerThreadControl{}); err != nil {
+	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}); err != nil {
 		t.Fatal(err)
 	}
 	first := models.WhatsAppLine{ID: "old-line", UserID: "alice", AppID: "chat", PhoneNumberID: "PO", VerifyToken: "v", Enabled: true}

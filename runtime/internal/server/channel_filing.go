@@ -287,21 +287,6 @@ func attachedFileOf(tc *sessionstore.ToolCallState, resultText string) (attached
 	return f, true
 }
 
-func (d *Daemon) attachedFilesSince(sid string, since uint64) []attachedFile {
-	st, err := d.sessionStore.State(sid)
-	if err != nil || st == nil {
-		return nil
-	}
-	st.RLock()
-	defer st.RUnlock()
-	return attachedFilesIn(st, since)
-}
-
-func attachedFilesIn(st *sessionstore.SessionState, since uint64) []attachedFile {
-	files, _ := attachmentsIn(st, since)
-	return files
-}
-
 func (d *Daemon) attachmentsSince(sid string, since uint64) ([]attachedFile, []meta.ItemRef) {
 	st, err := d.sessionStore.State(sid)
 	if err != nil || st == nil {
@@ -383,22 +368,4 @@ func attachedItemOf(tc *sessionstore.ToolCallState, resultText string) (meta.Ite
 		return meta.ItemRef{}, false
 	}
 	return item, true
-}
-
-func pageExcerpt(md string) string {
-	var parts []string
-	for _, line := range strings.Split(md, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.Trim(line, "|-: ") == "" {
-			continue
-		}
-		line = strings.NewReplacer("**", "", "__", "", "`", "").Replace(line)
-		line = strings.TrimLeft(line, "#>*-+ ")
-		line = strings.Trim(line, "| ")
-		line = strings.Join(strings.Fields(strings.ReplaceAll(line, "|", " · ")), " ")
-		if line != "" {
-			parts = append(parts, line)
-		}
-	}
-	return strings.Join(parts, " — ")
 }

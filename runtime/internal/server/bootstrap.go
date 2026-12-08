@@ -86,6 +86,9 @@ import (
 )
 
 type Daemon struct {
+	// desk is the ContactDesk a build registered with UseContactDesk; nil without one.
+	desk ContactDesk
+
 	appState sync.Map
 
 	cfg                 *config.Config
@@ -495,6 +498,9 @@ func Build(cfg *config.Config) (*Daemon, error) {
 		secrets:             appSecrets,
 		modelDefaults:       newModelDefaultsStore(gdb),
 		mcpHub:              mcphub.NewClient(cfg.Apps.Hub.URL, cfg.Apps.Hub.Timeout, cfg.Apps.Hub.VerifySSL),
+	}
+	if newContactDesk != nil {
+		d.desk = newContactDesk(d)
 	}
 	connector.Guard = d.connectorGuard
 	sessionstore.WorkHidden = d.appHidesWork

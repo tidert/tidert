@@ -45,35 +45,6 @@ func (d *Daemon) chanEditApply(ctx context.Context, userID, sid, key, text strin
 	_, _, _ = d.appendThreadNote(ctx, userID, sid, note)
 }
 
-func (d *Daemon) waEdit(line models.WhatsAppLine, customer, name, key, text string, deleted bool) {
-	customer = strings.TrimPrefix(customer, "+")
-	if !chanEditsOn() || customer == "" || !line.Enabled {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	var th models.WhatsAppThread
-	if d.gdb.WithContext(ctx).Where("line_id = ? AND customer = ?", line.ID, customer).Order("created_at desc").Limit(1).Find(&th).Error != nil || th.ID == "" {
-		return
-	}
-	d.chanEditApply(ctx, line.UserID, th.SessionID, key, text, deleted, func(note string) { d.whatsappDeliver(line, customer, name, chanIn{}, note) })
-}
-
-func (d *Daemon) metaEdit(page models.MetaPage, platform, customer, name, key, text string, deleted bool) {
-	if !chanEditsOn() || customer == "" || !page.Enabled {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	th, ok := d.metaThread(ctx, page, platform, customer, name)
-	if !ok {
-		return
-	}
-	d.chanEditApply(ctx, page.UserID, th.SessionID, key, text, deleted, func(note string) {
-		d.metaMessageNamed(page, platform, customer, name, chanIn{}, note, "", "")
-	})
-}
-
 func (d *Daemon) telegramEdit(line models.TelegramLine, chatID, name, key, text string) {
 	if !chanEditsOn() || chatID == "" || !line.Enabled {
 		return
@@ -85,8 +56,4 @@ func (d *Daemon) telegramEdit(line models.TelegramLine, chatID, name, key, text 
 		return
 	}
 	d.chanEditApply(ctx, line.UserID, th.SessionID, key, text, false, func(note string) { d.telegramDeliver(line, chatID, name, chanIn{}, note) })
-}
-
-func chanStoriesOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_STORIES")), "on")
 }

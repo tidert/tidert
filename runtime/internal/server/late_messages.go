@@ -60,7 +60,7 @@ func (d *Daemon) answerLateMessages(ctx context.Context, sessionID, appID, userI
 		return
 	}
 	_, arrivedDuringTurn := lateArrivals.LoadAndDelete(sessionID)
-	if !(arrivedDuringTurn || d.lastMessageUnanswered(sessionID)) || d.threadPaused(ctx, sessionID) {
+	if !(arrivedDuringTurn || d.lastMessageUnanswered(sessionID)) || d.deskPaused(ctx, sessionID) {
 		lateMessageRuns.Delete(sessionID)
 		return
 	}

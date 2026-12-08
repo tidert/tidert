@@ -1,12 +1,9 @@
 package server
 
 import (
-	"context"
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
 )
 
 var leadModules = []string{"tasks", "scheduler"}
@@ -25,28 +22,6 @@ func channelLeadPlaybook(ch *schema.ChannelBlock) string {
 	b.WriteString("- Keep the shared folder tidy: when a file lands in the wrong place, move it or ask its author to.\n")
 	b.WriteString("- When the human gives an instruction meant to last (\"from now on\", \"always\", \"never\", a standing preference), follow it, then end your reply with one line: " + channelRuleMarker + " followed by that instruction rewritten as one short rule in the human's language. The human can then add it to the channel's rules in one click. Never do it for a one-off request.\n")
 	return b.String()
-}
-
-func (d *Daemon) isChannelLeadSession(memberSession string) bool {
-	if d.gdb == nil || d.appMgr == nil {
-		return false
-	}
-	if persistdb.Absent(d.gdb, "channel_member_sessions", "member_session", memberSession) {
-		return false
-	}
-	var row models.ChannelMemberSession
-	if err := d.gdb.Where("member_session = ?", memberSession).Take(&row).Error; err != nil {
-		return false
-	}
-	_, chanApp, err := d.sessionOwnerApp(row.ChannelSession)
-	if err != nil {
-		return false
-	}
-	def, err := d.appMgr.GetManifest(context.Background(), chanApp)
-	if err != nil || def == nil || def.Channel == nil {
-		return false
-	}
-	return channelEntry(def.Channel) == row.Handle
 }
 
 func isScheduledWake(ev map[string]any) bool {

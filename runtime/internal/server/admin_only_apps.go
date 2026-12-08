@@ -46,24 +46,3 @@ func (d *Daemon) hiddenFromCaller(ctx context.Context, userID, appID string) boo
 	}
 	return !d.userAlreadyHas(ctx, userID, appID)
 }
-
-func (d *Daemon) withoutHiddenAnswers(ctx context.Context, answers map[string]any) map[string]any {
-	if d.seesEverything(ctx) || answers == nil {
-		return answers
-	}
-	hidden := d.adminOnlySet()
-	for k, v := range answers {
-		list, ok := v.([]any)
-		if !ok {
-			continue
-		}
-		keep := []any{}
-		for _, x := range list {
-			if s, isStr := x.(string); !isStr || !hidden[s] {
-				keep = append(keep, x)
-			}
-		}
-		answers[k] = keep
-	}
-	return answers
-}

@@ -36,7 +36,7 @@ func (d *Daemon) customerMayWrite(owner, appID, sessionID, channel, key, custome
 	if d.logger != nil {
 		d.logger.Warn("customer: too many messages, the agent pauses for this customer", "channel", channel, "session", sessionID)
 	}
-	d.ownerAlert(owner, appID, sessionID, "flood:"+sessionID, alertCustomerFlood, map[string]string{"customer": customer})
+	d.deskNotice(owner, appID, sessionID, NoticeContactFlood, map[string]string{"contact": customer})
 	return false
 }
 

@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"net/http"
 	"sort"
 
@@ -146,21 +145,6 @@ func restoreSecrets(submitted any, schema map[string]any, prev any) {
 			restoreSecrets(item, items, pv)
 		}
 	}
-}
-
-func deepCopyJSON(v map[string]any) any {
-	if v == nil {
-		return map[string]any{}
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return map[string]any{}
-	}
-	var out any
-	if err := json.Unmarshal(b, &out); err != nil {
-		return map[string]any{}
-	}
-	return out
 }
 
 func redactSecrets(v any, schema map[string]any) any {

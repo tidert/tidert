@@ -149,10 +149,6 @@ func (d *Daemon) githubTokenFor(ctx context.Context, userID string) string {
 	return ""
 }
 
-func (d *Daemon) githubOAuthCreds(r *http.Request) (clientID, clientSecret string) {
-	return d.githubOAuthCredsCtx(r.Context())
-}
-
 func (d *Daemon) githubOAuthCredsCtx(ctx context.Context) (clientID, clientSecret string) {
 	if d.mcpHub != nil {
 		if sys, err := d.mcpHub.PiecesSystemConfig(ctx, githubProviderKey); err == nil && sys != nil {

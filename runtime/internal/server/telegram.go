@@ -287,7 +287,6 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	name := customerWords(strings.TrimSpace(u.Message.From.FirstName + " " + u.Message.From.LastName))
 	chatID := strconv.FormatInt(u.Message.Chat.ID, 10)
-	d.rememberHandle(r.Context(), line.UserID, "telegram", chatID, u.Message.From.Username)
 	in := chanIn{ID: chanKey("tg", tgID(u.Message.MessageID))}
 	if q := u.Message.ReplyToMessage; q != nil {
 		in.Quoted, in.QuotedText = chanKey("tg", tgID(q.MessageID)), customerWords(firstNonEmpty(q.Text, q.Caption))
@@ -383,16 +382,16 @@ func (d *Daemon) telegramDeliver(line models.TelegramLine, chatID, name string, 
 	if err == nil && d.sessionRunner != nil && d.sessionRunner.IsRunning(th.SessionID) {
 		lateArrival(th.SessionID)
 	}
-	if err == nil && d.threadPaused(ctx, th.SessionID) {
-		d.pausedMessage(line.UserID, line.AppID, th.SessionID, firstNonEmpty(name, th.Name), text)
+	if err == nil && d.deskPaused(ctx, th.SessionID) {
+		d.deskHeld(line.UserID, line.AppID, th.SessionID, firstNonEmpty(name, th.Name), text)
 	}
 	if err == nil && !d.customerMayWrite(line.UserID, line.AppID, th.SessionID, "telegram", th.ChatID, firstNonEmpty(name, th.Name, th.ChatID)) {
 		return
 	}
-	if err == nil && d.guardBlocks(ctx, line.UserID, line.AppID, th.SessionID, text) {
+	if err == nil && d.deskRefuses(ctx, line.UserID, line.AppID, th.SessionID, text) {
 		return
 	}
-	if err != nil || d.sessionRunner == nil || d.sessionRunner.IsRunning(th.SessionID) || d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
+	if err != nil || d.sessionRunner == nil || d.sessionRunner.IsRunning(th.SessionID) || d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
 		return
 	}
 	startTurnSettled(th.SessionID, seq, func(seq uint64) {
@@ -401,7 +400,7 @@ func (d *Daemon) telegramDeliver(line models.TelegramLine, chatID, name string, 
 			lateArrival(th.SessionID)
 			return
 		}
-		if d.threadPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
+		if d.deskPaused(ctx, th.SessionID) || d.holdsCustomerTurn(ctx, line.UserID, line.AppID, th.SessionID) {
 			return
 		}
 		d.runTurnAsyncMsg(th.SessionID, line.AppID, line.UserID, d.wakeJWT(ctx, line.UserID, ""), "", "", "", "", "", seq)
@@ -425,7 +424,7 @@ func (d *Daemon) telegramReplyAfterTurn(ctx context.Context, sessionID string) {
 	}
 	texts, upTo := d.assistantTextsSince(sessionID, th.SentUpTo)
 	texts = d.shapeCustomerReplies(ctx, ownerOf(line.UserID), sessionID, texts)
-	if d.guardBlocked(ctx, sessionID) {
+	if d.deskBlocked(ctx, sessionID) {
 		d.gdb.WithContext(ctx).Model(&th).Update("sent_up_to", upTo)
 		return
 	}
@@ -463,7 +462,7 @@ func (d *Daemon) telegramReplyAfterTurn(ctx context.Context, sessionID string) {
 				if d.logger != nil {
 					d.logger.Warn("telegram: reply not sent", "line", line.ID, "err", err.Error())
 				}
-				d.customerUnreachable(ctx, line.UserID, line.AppID, sessionID)
+				d.deskNotice(line.UserID, line.AppID, sessionID, NoticeMessageFailed, map[string]string{"contact": d.contactName(ctx, line.UserID, sessionID)})
 				return
 			}
 		}

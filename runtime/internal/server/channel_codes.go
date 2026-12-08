@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"fmt"
 	"math/big"
-	"strings"
 	"time"
 )
 
@@ -21,12 +20,4 @@ func newLocalCode() (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%0*d", localCodeLen, n.Int64()), nil
-}
-
-func templatesLocale(userID string) string {
-	l := strings.ToLower(UserLocale(userID))
-	if len(l) >= 2 {
-		return l[:2]
-	}
-	return "fr"
 }

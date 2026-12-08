@@ -85,13 +85,6 @@ func (d *Daemon) userTimezone(ctx context.Context, userID string) string {
 	return d.cachedUserTZ(ctx, userID).tz
 }
 
-func (d *Daemon) ruleLocationFor(ctx context.Context, ruleTZ, ownerID string) *time.Location {
-	if strings.TrimSpace(ruleTZ) != "" {
-		return ruleLocation(ruleTZ)
-	}
-	return ruleLocation(d.userTimezone(ctx, ownerID))
-}
-
 // GET /api/me/timezone
 func (d *Daemon) getMyTimezone(w http.ResponseWriter, r *http.Request) {
 	userID := userIDOf(r.Context())

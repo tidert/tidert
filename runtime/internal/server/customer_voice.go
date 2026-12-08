@@ -55,16 +55,13 @@ var countryVoiceLanguage = map[string]string{
 	"ES": "es", "MX": "es", "CO": "es", "AR": "es", "PE": "es", "CL": "es", "GQ": "es",
 }
 
-// voiceNoteLanguage is the language imposed on a customer's voice note: the business's country decides (a business in
-// Côte d'Ivoire is French whatever the owner's app is set to), the owner's language only when the country is
-// unknown. Left to guess on a short note in Ivorian French, the transcription wrote German or Turkish (« Jetzt,
-// was du hast? », « Evet, sizi zorla… ») and the agent got nonsense (27/10).
+// voiceNoteLanguage is the language imposed on a contact's voice note: the server's country decides
+// (FLUXRT_DEFAULT_COUNTRY: a server in Côte d'Ivoire gets French whatever the owner's app is set to), else the owner's
+// language, else none and the transcription detects it. Left to guess on a short note in Ivorian French, it wrote
+// German or Turkish and the agent got nonsense.
 func (d *Daemon) voiceNoteLanguage(ctx context.Context, userID string) string {
 	owner := ownerOf(userID)
 	country := strings.ToUpper(strings.TrimSpace(d.ownerCountry(ctx, owner)))
-	if country == "" {
-		country = strings.ToUpper(strings.TrimSpace(d.companyAnswer(ctx, owner, "country")))
-	}
 	if l, ok := countryVoiceLanguage[country]; ok {
 		return l
 	}
@@ -73,7 +70,7 @@ func (d *Daemon) voiceNoteLanguage(ctx context.Context, userID string) string {
 		l = l[:i]
 	}
 	if len(l) != 2 {
-		return "fr"
+		return "" // no country, no locale: the transcription detects the language itself
 	}
 	return l
 }
@@ -121,11 +118,6 @@ func fetchLimited(ctx context.Context, rawURL, bearer string) ([]byte, error) {
 	return data, nil
 }
 
-func (d *Daemon) whatsappVoiceText(ctx context.Context, userID, appID, token, mediaID string) string {
-	text, _ := d.whatsappVoice(ctx, userID, appID, token, mediaID)
-	return text
-}
-
 // whatsappVoice gives the voice message's words for the agent and keeps the
 // recording for the business.
 func (d *Daemon) whatsappVoice(ctx context.Context, userID, appID, token, mediaID string) (string, []sessionstore.BlobRef) {
@@ -150,11 +142,6 @@ func (d *Daemon) keptVoice(ctx context.Context, audio []byte, mime string) []ses
 		return []sessionstore.BlobRef{*ref}
 	}
 	return nil
-}
-
-func (d *Daemon) telegramVoiceText(ctx context.Context, userID, appID, token, fileID string) string {
-	text, _ := d.telegramVoice(ctx, userID, appID, token, fileID)
-	return text
 }
 
 func (d *Daemon) telegramVoice(ctx context.Context, userID, appID, token, fileID string) (string, []sessionstore.BlobRef) {
