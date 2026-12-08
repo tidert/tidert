@@ -2,10 +2,10 @@ package index
 
 import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 )
 
 type Builder struct {

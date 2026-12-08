@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 // fakeWaiter lets a test push events to the wait subscription.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 )
 
 func TestGrep_BoundsAndSanitizesMatchLines(t *testing.T) {

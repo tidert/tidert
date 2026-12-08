@@ -103,7 +103,7 @@ func TestCheckMode_Conversation_AllowsComposerFields(t *testing.T) {
 	}
 }
 
-// pushTriggersAs (internal/server/api_apps_bg.go) arms every enabled provider
+// pushTriggersAs (internal/transport/server/api_apps_bg.go) arms every enabled provider
 // under tools.modules.channels on install/publish regardless of runtime.mode -
 // left behind after switching away from background, it would arm real
 // triggers against an app that no longer claims to be background at all.

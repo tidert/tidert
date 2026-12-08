@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
 )
 
 func buildTokenizerWorker(t *testing.T) string {

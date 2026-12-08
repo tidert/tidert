@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 // EventWaiter lets the wait tool block until a meaningful event lands on the

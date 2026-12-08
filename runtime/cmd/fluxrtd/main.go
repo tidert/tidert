@@ -16,7 +16,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/memwatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/pathutil"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
-	"github.com/fluxrt/fluxrt/runtime/internal/server"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"

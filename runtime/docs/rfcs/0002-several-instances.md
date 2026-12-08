@@ -32,19 +32,19 @@ Starting a second instance on the same database today would be unsafe, not just 
 
 | # | State | Where | Effect with two instances |
 |---|---|---|---|
-| 1 | Session log, snapshots, blobs | `internal/runtime/sessionstore` (one `events.jsonl` per session under `sessions.root`) | Each instance sees only the sessions it wrote |
+| 1 | Session log, snapshots, blobs | `internal/application/sessionstore` (one `events.jsonl` per session under `sessions.root`) | Each instance sees only the sessions it wrote |
 | 2 | Cache freshness | `internal/infrastructure/persistence/db/versions.go`: table versions are counters bumped by this process's own writes | Caches never see the other instance's writes |
-| 3 | Live sessions, one turn at a time per session | `sessionstore.Bus`, `internal/server/session_queue.go` | Two turns of one session can run at once |
+| 3 | Live sessions, one turn at a time per session | `sessionstore.Bus`, `internal/transport/server/session_queue.go` | Two turns of one session can run at once |
 | 4 | Stream subscribers | `Bus.Subscribe` | A client connected to instance B sees nothing produced on A |
-| 5 | Pending approvals and questions | `internal/runtime/policy/approval` (`Registry`), ask-user registry | The answer reaches an instance with no waiter |
+| 5 | Pending approvals and questions | `internal/application/policy/approval` (`Registry`), ask-user registry | The answer reaches an instance with no waiter |
 | 6 | Installed apps | `apps.root` on local disk | An app installed through A does not exist on B |
 | 7 | Token signing keys | `loadOrCreateSigningKey`: created on first start if the file is missing | Each instance signs with its own key |
-| 8 | Timed work | Tickers in `internal/server`; only `kb-recrawl`, `signin-prune` and `agent-msg-gc` take the `sweep_leases` lease | Unleased work that touches shared data runs twice |
+| 8 | Timed work | Tickers in `internal/transport/server`; only `kb-recrawl`, `signin-prune` and `agent-msg-gc` take the `sweep_leases` lease | Unleased work that touches shared data runs twice |
 | 9 | Concurrency caps, HTTP rate limits | `runtime.max_concurrent_turns_*`, `httplimit` | Limits apply per instance |
 
 Two pieces already help:
 
-- **`sweep_leases`** (`internal/server/sweep_lease.go`) runs a named job on one instance at a time.
+- **`sweep_leases`** (`internal/transport/server/sweep_lease.go`) runs a named job on one instance at a time.
 - **Streams resume from a sequence number** (`since` on the events endpoints). A client that reconnects elsewhere
   loses nothing.
 
@@ -169,7 +169,7 @@ the listener a direct connection: `database.listen_dsn`, which defaults to `data
 | 5 | Approvals and questions | Answers are forwarded to the owner, where the waiter is. If the owner died, the new owner resumes through `resumeOrphanApproval`, which now finds the session's log |
 | 6 | Installed apps | The bundle is stored once (Postgres for the manifest and small files, `BlobStore` for the rest), keyed by content hash. Each instance materialises it under `apps.root` as a cache |
 | 7 | Signing keys | In multi-instance mode the keys come from configuration (a file or a secret mounted on every instance). An instance refuses to start if it would generate one. JWKS publishes the current and the previous key, for rotation |
-| 8 | Timed work | Every ticker in `internal/server` is classified as local (memory release, watchdog, heartbeats) or shared. Every shared one goes through `leads`. A test fails when a new ticker is added without a classification |
+| 8 | Timed work | Every ticker in `internal/transport/server` is classified as local (memory release, watchdog, heartbeats) or shared. Every shared one goes through `leads`. A test fails when a new ticker is added without a classification |
 | 9 | Caps and rate limits | They stay per instance and protect that process. The docs say so; deployments that need a global HTTP limit set it at the load balancer |
 
 Multi-instance mode is explicit: `server.instances: multi` requires Postgres, the `postgres` session log,

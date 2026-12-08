@@ -16,13 +16,13 @@ export CGO_ENABLED=1
 
 echo "=== Race-detected tests (sessionstore + server) ==="
 go test -race -count=1 -timeout 5m \
-    ./internal/runtime/sessionstore/... \
-    ./internal/server/...
+    ./internal/application/sessionstore/... \
+    ./internal/transport/server/...
 
 echo
 echo "=== Race-detected tests with stress suite (longer) ==="
 go test -race -count=1 -timeout 10m -run "TestStress" \
-    ./internal/server/...
+    ./internal/transport/server/...
 
 echo
 echo "=== All-package smoke under race ==="

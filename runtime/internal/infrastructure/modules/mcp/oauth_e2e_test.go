@@ -24,7 +24,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	mcp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

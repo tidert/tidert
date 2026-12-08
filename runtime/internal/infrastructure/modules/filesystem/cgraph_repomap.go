@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
 )
 
 const repoMapMaxBytes = 1 << 20

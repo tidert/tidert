@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
 )
 
 func init() {

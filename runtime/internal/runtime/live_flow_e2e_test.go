@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func flowBrain(f *liveEngineFixture) schema.Brain {

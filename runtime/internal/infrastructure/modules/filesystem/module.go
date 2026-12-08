@@ -17,13 +17,13 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -38,7 +38,7 @@ type Config struct {
 // Mount is one entry of Config.Mounts: a named, independently-sandboxed
 // folder reachable via read/glob(mount=name)/grep(mount=name) as
 // "mount:<name>/<rel>", regardless of the session's own workdir. Path is
-// resolved by the daemon at session-creation time (internal/server/
+// resolved by the daemon at session-creation time (internal/transport/server/
 // workdir_source.go resolveMounts), never by this module directly - only
 // the daemon knows the install-specific real directory a bundle-relative or
 // cross-app path resolves to.

@@ -38,9 +38,9 @@ import (
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 
 func repoManifestsDirForRuntime(t *testing.T) string {

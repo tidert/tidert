@@ -7,13 +7,13 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 
 // mountCtx builds a session context with a primary read-write root plus one
 // named, read-only mount - the shape a real session gets once
-// internal/server/workdir_source.go resolves tools.modules.filesystem.
+// internal/transport/server/workdir_source.go resolves tools.modules.filesystem.
 // config.mounts (see resolveMounts).
 func mountCtx(root, mountDir, mountName, home string) context.Context {
 	pp := workdir.NewPolicy(workdir.Options{

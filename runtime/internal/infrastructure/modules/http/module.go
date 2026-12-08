@@ -15,13 +15,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/diskguard"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/eventemitter"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/diskguard"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

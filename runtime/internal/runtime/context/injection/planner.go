@@ -9,11 +9,11 @@ import (
 	"sync"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
 )
 
 func sanitizeToolName(name string) string {

@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/cgjail"
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 
 const (

@@ -1,0 +1,326 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+)
+
+const (
+	v1EventsHeartbeat = 15 * time.Second
+	v1EventsMaxLife   = 30 * time.Minute
+)
+
+func v1PartsText(parts []sessionstore.MessagePart) string {
+	var b strings.Builder
+	for _, p := range parts {
+		if p.Type == "text" {
+			b.WriteString(p.Text)
+		}
+	}
+	return b.String()
+}
+
+func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
+	view, ok := ev.ClientView()
+	if !ok {
+		return "", nil, false
+	}
+	switch view.Type {
+	case sessionstore.EventUserMessage, sessionstore.EventAssistantMessage:
+		m := view.Message
+		if m == nil {
+			return "", nil, false
+		}
+		content := m.Content
+		if content == "" {
+			content = v1PartsText(m.Parts)
+		}
+		if strings.TrimSpace(content) == "" {
+			return "", nil, false
+		}
+		return "message", map[string]any{"role": m.Role, "content": content}, true
+	case sessionstore.EventAssistantDelta:
+		if view.Message == nil {
+			return "", nil, false
+		}
+		text := view.Message.Content + v1PartsText(view.Message.Parts)
+		if text == "" {
+			return "", nil, false
+		}
+		return "text.delta", map[string]any{"text": text}, true
+	case sessionstore.EventToolCall:
+		t := view.Tool
+		if t == nil || t.Status != "pending" {
+			return "", nil, false
+		}
+		name, args := v1ShownTool(t.Name, t.Arguments)
+		return "tool.call", map[string]any{"id": t.CallID, "name": name, "arguments": nonNilMap(args)}, true
+	case sessionstore.EventToolResult:
+		t := view.Tool
+		if t == nil {
+			return "", nil, false
+		}
+		name, _ := v1ShownTool(t.Name, t.Arguments)
+		out := map[string]any{"id": t.CallID, "name": name, "status": t.Status}
+		if text := v1PartsText(t.Parts); text != "" {
+			out["output"] = text
+		}
+		if t.Error != "" {
+			out["error"] = t.Error
+		}
+		return "tool.result", out, true
+	case sessionstore.EventApprovalRequest:
+		a := view.Approval
+		if a == nil {
+			return "", nil, false
+		}
+		out := map[string]any{"id": a.ID, "kind": a.Kind, "action": a.ToolName, "params": nonNilMap(a.ToolParams)}
+		if a.RiskLevel != "" {
+			out["risk"] = a.RiskLevel
+		}
+		if a.CallID != "" {
+			out["call_id"] = a.CallID
+		}
+		if card, ok := a.Payload["card"].(string); ok && card != "" {
+			out["card"] = card
+		}
+		if a.Kind == "question" {
+			out["question"] = a.Reason
+			for _, k := range []string{"choices", "allow_custom", "default", "placeholder", "multiline"} {
+				if v, ok := a.Payload[k]; ok {
+					out[k] = v
+				}
+			}
+		}
+		return "approval.requested", out, true
+	case sessionstore.EventApprovalGranted, sessionstore.EventApprovalDenied:
+		if view.Approval == nil {
+			return "", nil, false
+		}
+		decision := "approved"
+		if view.Type == sessionstore.EventApprovalDenied {
+			decision = "denied"
+		}
+		out := map[string]any{"id": view.Approval.ID, "decision": decision}
+		if view.Approval.Reason != "" {
+			out["reason"] = view.Approval.Reason
+		}
+		return "approval.resolved", out, true
+	case sessionstore.EventTurnStarted:
+		return "turn.started", map[string]any{}, true
+	case sessionstore.EventTurnEnded:
+		out := map[string]any{}
+		if view.Turn != nil && view.Turn.Status != "" {
+			out["status"] = view.Turn.Status
+		}
+		return "turn.ended", out, true
+	case sessionstore.EventError:
+		e := view.Error
+		if e == nil {
+			return "", nil, false
+		}
+		code := e.Code
+		if code == "" {
+			code = "agent_error"
+		}
+		return "error", map[string]any{"code": code, "message": e.Message, "retryable": v1RetryableErrors[code]}, true
+	}
+	return "", nil, false
+}
+
+// v1ShownTool names the tool a call runs. An agent that finds its tools by
+// search runs them through context_builder.execute_tool; a client wants the
+// tool it ran (arguments.name) with its own parameters (arguments.params, an
+// object or the JSON text of one), not the runtime's means of running it.
+func v1ShownTool(name string, args map[string]any) (string, map[string]any) {
+	if toolname.Canonicalize(name) != "context_builder.execute_tool" {
+		return name, args
+	}
+	inner, _ := args["name"].(string)
+	if inner == "" {
+		return name, args
+	}
+	params := map[string]any{}
+	switch p := args["params"].(type) {
+	case map[string]any:
+		params = p
+	case string:
+		_ = json.Unmarshal([]byte(p), &params)
+	}
+	return inner, params
+}
+
+func nonNilMap(m map[string]any) map[string]any {
+	if m == nil {
+		return map[string]any{}
+	}
+	return m
+}
+
+func (d *Daemon) v1ConversationEvents(w http.ResponseWriter, r *http.Request) {
+	sid, _, ok := d.v1Conversation(w, r)
+	if !ok {
+		return
+	}
+	d.v1StreamEvents(w, r, sid, parseUint64Query(r, "since", 0), r.URL.Query().Get("until") == "settled")
+}
+
+type v1Live struct {
+	mu   sync.Mutex
+	evs  []sessionstore.Event
+	wake chan struct{}
+	stop func()
+}
+
+func (d *Daemon) v1Listen(sid string) (*v1Live, error) {
+	l := &v1Live{wake: make(chan struct{}, 1)}
+	sub, err := d.sessionStore.Subscribe(sid, func(ev sessionstore.Event) {
+		l.mu.Lock()
+		l.evs = append(l.evs, ev)
+		l.mu.Unlock()
+		select {
+		case l.wake <- struct{}{}:
+		default:
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	l.stop = sub.Cancel
+	return l, nil
+}
+
+func (l *v1Live) take() []sessionstore.Event {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	batch := l.evs
+	l.evs = nil
+	return batch
+}
+
+func v1OpenStream(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(v1EventsMaxLife))
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+}
+
+func v1EventSender(w io.Writer, sid string, since uint64, settled bool) func(sessionstore.Event) bool {
+	last := since
+	return func(ev sessionstore.Event) bool {
+		if ev.Seq <= last || ev.SessionID != sid {
+			return false
+		}
+		last = ev.Seq
+		kind, data, ok := v1PublicEvent(ev)
+		if !ok {
+			return false
+		}
+		data["seq"] = ev.Seq
+		if ev.TsUnixNano > 0 {
+			data["at"] = ev.Time().Format(time.RFC3339Nano)
+		}
+		raw, err := json.Marshal(data)
+		if err != nil {
+			return false
+		}
+		fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, kind, raw)
+		return settled && (kind == "turn.ended" || kind == "approval.requested")
+	}
+}
+
+func v1Pump(w http.ResponseWriter, r *http.Request, flusher http.Flusher, l *v1Live, send func(sessionstore.Event) bool) {
+	heartbeat := time.NewTicker(v1EventsHeartbeat)
+	defer heartbeat.Stop()
+	deadline := time.NewTimer(v1EventsMaxLife)
+	defer deadline.Stop()
+	for {
+		stop := false
+		for _, ev := range l.take() {
+			if send(ev) {
+				stop = true
+				break
+			}
+		}
+		flusher.Flush()
+		if stop {
+			return
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-deadline.C:
+			return
+		case <-heartbeat.C:
+			fmt.Fprint(w, ": ping\n\n")
+		case <-l.wake:
+		}
+	}
+}
+
+func (d *Daemon) v1StreamEvents(w http.ResponseWriter, r *http.Request, sid string, since uint64, settled bool) {
+	flusher, ok := w.(http.Flusher)
+	if !ok || d.sessionStore == nil {
+		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
+		return
+	}
+	l, err := d.v1Listen(sid)
+	if err != nil {
+		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable})
+		return
+	}
+	defer l.stop()
+	v1OpenStream(w)
+	send := v1EventSender(w, sid, since, settled)
+	if err := d.sessionStore.FlushPending(r.Context()); err == nil && d.sessionPaths.Root != "" {
+		if res, err := sessionstore.ReadJSONL(d.sessionPaths.EventsFile(sid), sessionstore.JSONLBestEffort, ""); err == nil {
+			for _, ev := range res.Events {
+				if send(ev) {
+					flusher.Flush()
+					return
+				}
+			}
+		}
+	}
+	flusher.Flush()
+	if r.URL.Query().Get("until") == "now" {
+		return
+	}
+	v1Pump(w, r, flusher, l, send)
+}
+
+func (d *Daemon) v1StreamFromStart(w http.ResponseWriter, r *http.Request, sid string, conversation map[string]any, start func() map[string]any) {
+	flusher, ok := w.(http.Flusher)
+	if !ok || d.sessionStore == nil {
+		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
+		return
+	}
+	l, err := d.v1Listen(sid)
+	if err != nil {
+		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable})
+		return
+	}
+	defer l.stop()
+	v1OpenStream(w)
+	if raw, err := json.Marshal(conversation); err == nil {
+		fmt.Fprintf(w, "event: conversation\ndata: %s\n\n", raw)
+	}
+	flusher.Flush()
+	if fail := start(); fail != nil {
+		raw, _ := json.Marshal(fail)
+		fmt.Fprintf(w, "event: error\ndata: %s\n\n", raw)
+		flusher.Flush()
+		return
+	}
+	v1Pump(w, r, flusher, l, v1EventSender(w, sid, 0, true))
+}
