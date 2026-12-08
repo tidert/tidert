@@ -14,9 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"

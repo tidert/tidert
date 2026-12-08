@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	coremw "github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"

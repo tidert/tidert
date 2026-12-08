@@ -1,8 +1,8 @@
-internal/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo
-internal/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db
-internal/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
-internal/appmgr -> gorm.io/gorm
-internal/appmgr -> gorm.io/gorm/clause
+internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo
+internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db
+internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
+internal/application/appmgr -> gorm.io/gorm
+internal/application/appmgr -> gorm.io/gorm/clause
 internal/background/service -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db
 internal/background/service -> gorm.io/driver/postgres
 internal/background/service -> gorm.io/gorm

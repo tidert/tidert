@@ -20,7 +20,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	mcp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"

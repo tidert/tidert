@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/decide"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )

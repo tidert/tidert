@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
 	"github.com/fluxrt/fluxrt/runtime/internal/identity"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )

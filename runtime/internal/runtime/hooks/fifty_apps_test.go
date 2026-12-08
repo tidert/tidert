@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hooks"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 

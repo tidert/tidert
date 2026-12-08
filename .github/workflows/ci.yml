@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: runtime/go.sum
       - name: Formatting
         run: |
-          unformatted=$(git ls-files '*.go' ':!internal/appmgr/builtins' ':!**/testdata/**' | xargs gofmt -l)
+          unformatted=$(git ls-files '*.go' ':!internal/application/appmgr/builtins' ':!**/testdata/**' | xargs gofmt -l)
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go build ./...
       - run: go vet ./...

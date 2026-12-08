@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	bkend "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"

@@ -1,7 +1,6 @@
 internal/adapters/transport/http internal/transport/http
 internal/adapters/transport/realtime/socketio internal/transport/realtime/socketio
 internal/apihttp internal/transport/apihttp
-internal/appmgr internal/application/appmgr
 internal/background/adapter internal/application/background/adapter
 internal/background/adapter/connector internal/application/background/adapter/connector
 internal/background/adapter/cron internal/application/background/adapter/cron
@@ -21,18 +20,6 @@ internal/background/service internal/application/background/service
 internal/background/store internal/application/background/store
 internal/background/userauth internal/application/background/userauth
 internal/clientpage internal/application/clientpage
-internal/compiler internal/application/compiler
-internal/compiler/bundle internal/application/compiler/bundle
-internal/compiler/catalog internal/application/compiler/catalog
-internal/compiler/codegen internal/application/compiler/codegen
-internal/compiler/diagnostic internal/application/compiler/diagnostic
-internal/compiler/expr internal/application/compiler/expr
-internal/compiler/parse internal/application/compiler/parse
-internal/compiler/position internal/application/compiler/position
-internal/compiler/refs internal/application/compiler/refs
-internal/compiler/schema internal/application/compiler/schema
-internal/compiler/suggest internal/application/compiler/suggest
-internal/compiler/validate internal/application/compiler/validate
 internal/core/eventbus internal/application/core/eventbus
 internal/core/middleware internal/application/core/middleware
 internal/core/servicebus internal/application/core/servicebus

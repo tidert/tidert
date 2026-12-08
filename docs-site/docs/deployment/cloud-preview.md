@@ -14,7 +14,7 @@ contract.
 ## 1. Turn the Preview view on (in app YAML)
 
 The Preview view is opt-in. Enable it in `ui.workspace` — this is the real block
-from Craft (`internal/appmgr/builtins/fluxrt-craft/app.yaml`), trimmed:
+from Craft (`internal/application/appmgr/builtins/fluxrt-craft/app.yaml`), trimmed:
 
 ```yaml title="app.yaml"
 ui:

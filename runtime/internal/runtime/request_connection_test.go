@@ -3,8 +3,8 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 )
 
 func appWithGrants(grants ...schema.CapabilityGrant) *appmgr.RuntimeApp {

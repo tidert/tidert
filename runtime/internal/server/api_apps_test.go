@@ -18,9 +18,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
@@ -369,7 +369,7 @@ func TestAppsAPI_StubbedDroppedRoutes(t *testing.T) {
 }
 
 func TestAppsAPI_BearerForwardedToHub_DocOnly(t *testing.T) {
-	t.Skip("covered by internal/appmgr/TestHub_InstallFromTarGz")
+	t.Skip("covered by internal/application/appmgr/TestHub_InstallFromTarGz")
 }
 
 func TestAppsAPI_InstallMakesAppImmediatelyUsable(t *testing.T) {

@@ -20,9 +20,9 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/adapters/transport/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/adapters/transport/realtime/socketio"
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/core/eventbus"
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/credentials"

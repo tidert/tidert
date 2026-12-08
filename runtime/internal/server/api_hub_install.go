@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 )
 
 // hubInstallRequest mirrors the web client's `InstallRequest`

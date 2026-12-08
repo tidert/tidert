@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 )
 
 func newPublicAppsHarness(t *testing.T) *appMgrHarness {

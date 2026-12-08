@@ -14,9 +14,9 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
-	compilercatalog "github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	compilercatalog "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

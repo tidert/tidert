@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"

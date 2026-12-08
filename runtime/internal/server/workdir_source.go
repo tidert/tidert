@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
@@ -126,7 +126,7 @@ type resolvedMount struct {
 }
 
 // reservedBundleNames mirrors the compiler's own CheckFilesystemMounts guard
-// (internal/compiler/validate/filesystem_mounts.go) - a mount can never BE
+// (internal/application/compiler/validate/filesystem_mounts.go) - a mount can never BE
 // one of FluxRT's own bundle-internal paths. Checked again here, at
 // resolution time, as defense in depth for a bundle that predates that
 // compiler check (an old app.frc compiled before this validation existed).

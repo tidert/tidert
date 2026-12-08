@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/agent"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"
 )

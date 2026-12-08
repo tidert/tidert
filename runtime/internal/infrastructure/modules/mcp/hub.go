@@ -3,7 +3,7 @@ package mcp
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
 )
 

@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/core/servicebus"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"

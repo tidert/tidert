@@ -14,10 +14,10 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/background/userauth"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/background/channels"
 	"github.com/fluxrt/fluxrt/runtime/internal/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 )
 
