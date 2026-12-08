@@ -20,7 +20,7 @@ breaking what users rely on.
 | Area | Covers | Paths |
 |---|---|---|
 | Runtime core | HTTP API, sessions and their storage, authentication, running several instances | `runtime/` not listed below |
-| Agent engine | The agent loop, context building and compaction, tool calling, sub-agents | `runtime/internal/runtime/` (moving to `runtime/harness/`, issue #3) |
+| Agent engine | The agent loop, context building and compaction, tool calling, sub-agents | `runtime/internal/runtime/` (moving to `runtime/harness/`, issue #11) |
 | Models and gateway | Model providers, routing, quotas, usage and costs | `gateway/`, `runtime/internal/llm/` |
 | Tools and integrations | Modules, MCP, connectors, channels | `runtime/internal/modules/`, `runtime/internal/mcphub/`, `runtime/internal/server/channel_*`, `runtime/internal/server/whatsapp*`, `telegram*`, `meta*`, `voice*` |
 | Interface | The gateway's dashboard | `dashboard/` |
@@ -99,7 +99,7 @@ needs an explicit justification accepted by the group.
 - **One owner per path.** Every path has one area; a change that spans areas is approved by each of them.
 - **Claim before you build.** Work starts from an issue labelled `triage/accepted` and assigned to the person doing it.
   An assignment without activity for two weeks is released.
-- **Boundaries are checked by tests.** The layering of the runtime is enforced by an architecture test (issue #3);
+- **Boundaries are checked by tests.** The layering of the runtime is enforced by an architecture test (issue #11);
   areas talk through interfaces, never through each other's internals.
 - **Extension without the core.** New model providers, tools and connectors are added as modules through the SDK, so
   they do not wait on the core's reviewers.
