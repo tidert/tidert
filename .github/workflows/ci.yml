@@ -34,18 +34,22 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: runtime/go.mod
-          cache-dependency-path: runtime/go.sum
+          cache-dependency-path: |
+            runtime/go.sum
+            runtime/harness/go.sum
+            runtime/cmd/fluxrtd/go.sum
       - name: Formatting
         run: |
           unformatted=$(git ls-files '*.go' ':!internal/application/appmgr/builtins' ':!**/testdata/**' | xargs gofmt -l)
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test -short -timeout 100m ./...
+      # The core, the default harness and the daemon that joins them are three modules.
+      - run: for m in . harness cmd/fluxrtd; do go build -C $m ./... || exit 1; done
+      - run: for m in . harness cmd/fluxrtd; do go vet -C $m ./... || exit 1; done
+      - run: for m in . harness cmd/fluxrtd; do go test -C $m -short -timeout 100m ./... || exit 1; done
       - name: No statement on the hot path, SQLite then Postgres
         run: |
-          go test -run 'TestHotPath_' -count=1 ./internal/runtime/integration/
-          FLUXRT_HOT_PATH_PG_DSN="$FLUXRT_TEST_PG_DSN" go test -run 'TestHotPath_' -count=1 ./internal/runtime/integration/
+          go test -C harness -run 'TestHotPath_' -count=1 ./integration/
+          FLUXRT_HOT_PATH_PG_DSN="$FLUXRT_TEST_PG_DSN" go test -C harness -run 'TestHotPath_' -count=1 ./integration/
 
   gateway:
     runs-on: ubuntu-latest
@@ -158,7 +162,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: runtime/go.mod
-          cache-dependency-path: runtime/go.sum
+          cache-dependency-path: |
+            runtime/go.sum
+            runtime/harness/go.sum
+            runtime/cmd/fluxrtd/go.sum
       - run: make build
       - name: The example of the README, end to end, with a mock model
         run: ./examples/connect-your-product/e2e.sh

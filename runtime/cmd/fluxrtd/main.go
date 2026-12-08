@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/runtime/hostwire"
+	"github.com/fluxrt/fluxrt/runtime/harness/hostwire"
 
 	"github.com/kardianos/service"
 

@@ -40,7 +40,11 @@ $cmds = [ordered]@{
 foreach ($name in $cmds.Keys) {
     $out = Join-Path $bundle "$name$ext"
     Write-Host "building $name ..."
-    & go build -trimpath -ldflags $ldflags -o $out $cmds[$name]
+    if (Test-Path (Join-Path $cmds[$name] 'go.mod')) {
+        & go build -C $cmds[$name] -trimpath -ldflags $ldflags -o ([IO.Path]::GetFullPath($out)) .
+    } else {
+        & go build -trimpath -ldflags $ldflags -o $out $cmds[$name]
+    }
     if ($LASTEXITCODE -ne 0) { throw "build failed: $name" }
 }
 

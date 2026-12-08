@@ -7,7 +7,8 @@ COPY . .
 ENV CGO_ENABLED=1
 ARG BUILD_JOBS=4
 RUN set -e; for c in fluxrtd fluxrt fluxrt-worker fluxrt-worker-llm fluxrt-worker-embeddings fluxrt-worker-tokenizer fluxrt-background; do \
-      go build -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/$c ./cmd/$c; \
+      if [ -f cmd/$c/go.mod ]; then go build -C cmd/$c -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/$c .; \
+      else go build -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/$c ./cmd/$c; fi; \
     done
 
 FROM debian:bookworm-slim

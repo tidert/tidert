@@ -3,6 +3,8 @@
 # Build output: make build, make dist, goreleaser
 /bin/
 /dist/
+# A plain go build in a module folder leaves its binary there
+/cmd/fluxrtd/fluxrtd
 
 # Windows binaries, except busybox: it is embedded in the Windows daemon (go:embed) and must be present at build time
 *.exe

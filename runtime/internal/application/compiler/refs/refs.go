@@ -88,7 +88,7 @@ func runtimeToolModule(id string) bool {
 	return id == "mcp" || strings.HasPrefix(id, "mcp_") || id == "connector"
 }
 
-// appHasAgentSpawn mirrors runtime's appAgentSpawnEnabled (internal/runtime/memory.go):
+// appHasAgentSpawn mirrors runtime's appAgentSpawnEnabled (harness/internal/runtime/memory.go):
 // the tool that actually lets an agent invoke a delegate_to target is gated
 // app-wide on agent_spawn being declared or granted, never per-agent.
 func appHasAgentSpawn(def *schema.AppDefinition) bool {
@@ -412,7 +412,7 @@ func (c *checker) checkFlow() {
 	c.checkFlowTemplateFieldRefs()
 }
 
-// Mirrors isCatchAll in internal/runtime/flow/runner.go - the runtime's own
+// Mirrors isCatchAll in harness/internal/runtime/flow/runner.go - the runtime's own
 // definition of "this route matches whatever didn't match anything else".
 func hasCatchAllRoute(routes []schema.FlowRoute) bool {
 	for _, rt := range routes {
@@ -489,7 +489,7 @@ func (c *checker) checkFlowTemplateFieldRefs() {
 	}
 }
 
-// runnableFlowTypes are the node types internal/runtime/flow executes. A node of
+// runnableFlowTypes are the node types harness/internal/runtime/flow executes. A node of
 // any other type reaches the runtime and errors there, so it is refused here.
 var runnableFlowTypes = []string{"agent", "tool", "transform", "parallel", "decision", "decide", "approval", "terminal"}
 
