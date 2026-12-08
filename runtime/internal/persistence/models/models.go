@@ -641,7 +641,6 @@ type TelegramThread struct {
 
 func (TelegramThread) TableName() string { return "telegram_threads" }
 
-
 type Customer struct {
 	ID            string `gorm:"size:64;primaryKey"`
 	UserID        string `gorm:"size:128;not null;uniqueIndex:idx_customer_key"`
