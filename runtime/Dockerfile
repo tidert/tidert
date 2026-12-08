@@ -1,9 +1,11 @@
 FROM golang:1.27-bookworm AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ && rm -rf /var/lib/apt/lists/*
-WORKDIR /src
-COPY go.mod go.sum ./
+# Built from the repository root: the daemon also needs the harness module beside the runtime.
+WORKDIR /src/runtime
+COPY runtime/go.mod runtime/go.sum ./
 RUN go mod download
-COPY . .
+COPY runtime/ ./
+COPY harness/ ../harness/
 ENV CGO_ENABLED=1
 ARG BUILD_JOBS=4
 RUN set -e; for c in fluxrtd fluxrt fluxrt-worker fluxrt-worker-llm fluxrt-worker-embeddings fluxrt-worker-tokenizer fluxrt-background; do \

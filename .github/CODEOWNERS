@@ -6,7 +6,7 @@
 
 # Areas.
 /runtime/                                       @fluxrt/runtime-core @armelCPU
-/runtime/harness/                                 @fluxrt/agent-engine @armelCPU
+/harness/                                       @fluxrt/agent-engine @armelCPU
 /runtime/internal/infrastructure/llm/                          @fluxrt/models-gateway
 /gateway/                                       @fluxrt/models-gateway
 /runtime/internal/modules/                      @fluxrt/tools-integrations

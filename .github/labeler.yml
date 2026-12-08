@@ -1,6 +1,6 @@
 area/runtime:
   - changed-files:
-      - any-glob-to-any-file: "runtime/**"
+      - any-glob-to-any-file: ["runtime/**", "harness/**"]
 area/gateway:
   - changed-files:
       - any-glob-to-any-file: "gateway/**"
@@ -15,4 +15,4 @@ area/docs:
       - any-glob-to-any-file: ["docs-site/**", "*.md", "runtime/docs/**"]
 area/release:
   - changed-files:
-      - any-glob-to-any-file: [".github/**", "deploy/**", ".goreleaser.yaml", "runtime/Makefile", "runtime/Dockerfile"]
+      - any-glob-to-any-file: [".github/**", "deploy/**", ".goreleaser.yaml", "runtime/Makefile", "runtime/Dockerfile", "runtime/Dockerfile.dockerignore"]

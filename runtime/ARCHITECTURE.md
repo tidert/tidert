@@ -28,7 +28,7 @@ The code under `internal/` is split in layers. Each one may import only the laye
 | Infrastructure | `internal/infrastructure` | Models, persistence, tool modules, workers, MCP, search | transport |
 | Transport | `internal/transport` | HTTP API, realtime, service auth | |
 
-The agent loop is a harness behind `pkg/harness` (`harness.Harness`). The default one is its own Go module, `harness/` (`github.com/fluxrt/fluxrt/runtime/harness`); the core module does not require it, and the archtest fails if the core imports it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
+The agent loop is a harness behind the public contract `pkg/harness` (`Factory`, `Host`, `Harness`). The default one lives outside the runtime, in the Go module `github.com/fluxrt/fluxrt/harness` at the root of the repository; the core module does not require it, and the archtest fails if the core imports it. A harness reaches the runtime only through `pkg/harness`: the packages under it re-export the part of the runtime a harness may use, the ones under `pkg/harness/harnesstest` what its tests may use. `pkg/harness/surface.txt` lists that surface; `go generate ./pkg/harness` rewrites the facades from it. Go's `internal` rule keeps the harness from reaching past it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
 
 ## The path of a message
 
@@ -36,12 +36,12 @@ The agent loop is a harness behind `pkg/harness` (`harness.Harness`). The defaul
 POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_conversations.go
   └─ session message handler                    internal/transport/server/api_sessions.go  (postMessage)
        └─ session runner wakes a turn           runtime.TurnInput
-            └─ Engine.Run                       harness/internal/runtime/engine.go
+            └─ Engine.Run                       ../harness/internal/runtime/engine.go
                  ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
                  ├─ session state, event log    internal/application/sessionstore
                  ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
-                 ├─ tool call                   harness/internal/runtime/tooldispatcher.go
-                 │    ├─ policy and approval    harness/internal/runtime/policyeval.go, approval_card.go
+                 ├─ tool call                   ../harness/internal/runtime/tooldispatcher.go
+                 │    ├─ policy and approval    ../harness/internal/runtime/policyeval.go, approval_card.go
                  │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
@@ -53,7 +53,7 @@ POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_
 
 ## The hot-path rule
 
-A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `harness/integration` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
+A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `../harness/integration` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
 
 ## Apps and manifests
 
@@ -79,9 +79,9 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | HTTP API, auth, token exchange | `internal/transport/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
 | Realtime transport | `internal/transport/realtime` |
 | Harness contract | `pkg/harness` (`Host`, `Harness`, `Factory`) |
-| Agent loop (default harness) | `harness/internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`), assembled by `harness/hostwire` |
+| Agent loop (default harness) | `../harness/internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`), assembled by `../harness/hostwire` |
 | Sessions and event log | `internal/application/sessionstore`, `internal/infrastructure/persistence` |
-| Context building, compaction | `harness/internal/runtime/context`, `internal/application/contextcompact` |
+| Context building, compaction | `../harness/internal/runtime/context`, `internal/application/contextcompact` |
 | Models | `internal/infrastructure/llm` (providers in `internal/infrastructure/llm/bifrost`, tool-call parsing in `internal/infrastructure/llm/toolcall`) |
 | Manifests | `internal/application/compiler`, `internal/application/appmgr` |
 | Modules and SDK | `internal/infrastructure/modules`, `pkg/module`, `pkg/middleware` |

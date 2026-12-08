@@ -1,0 +1,11 @@
+*
+!runtime/
+!harness/
+**/.git
+runtime/bin
+runtime/dist
+**/node_modules
+**/*.db
+**/*.test
+runtime/design */
+**/.env
