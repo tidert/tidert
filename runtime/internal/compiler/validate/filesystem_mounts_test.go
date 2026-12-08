@@ -46,7 +46,7 @@ func TestCheckFilesystemMountsErrors(t *testing.T) {
 		{"whole install dir", []any{map[string]any{"name": "a", "path": "."}}},
 		{"reserved .fluxrt", []any{map[string]any{"name": "a", "path": ".fluxrt"}}},
 		{"reserved app.yaml", []any{map[string]any{"name": "a", "path": "app.yaml"}}},
-		{"reserved app.dgc", []any{map[string]any{"name": "a", "path": "app.dgc"}}},
+		{"reserved app.frc", []any{map[string]any{"name": "a", "path": "app.frc"}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

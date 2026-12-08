@@ -174,7 +174,7 @@ func (m *gormManager) Bootstrap(ctx context.Context) error {
 		ra, err := m.loadFromDisk(row)
 		if err != nil && errors.Is(err, os.ErrNotExist) && m.hasSource(row.AppID) {
 			if rerr := m.Reload(ctx, row.AppID); rerr == nil {
-				m.cfg.Logger.Info("appmgr: rebuilt a missing app.dgc from its source", slog.String("app_id", row.AppID))
+				m.cfg.Logger.Info("appmgr: rebuilt a missing app.frc from its source", slog.String("app_id", row.AppID))
 				ra, err = m.loadFromDisk(row)
 			} else {
 				err = fmt.Errorf("%w (rebuild from source failed: %v)", err, rerr)
@@ -235,7 +235,7 @@ func (m *gormManager) reconcileDiskApps(ctx context.Context, next *snapshot) int
 			continue
 		}
 
-		f, err := os.Open(m.dgcPath(appID))
+		f, err := os.Open(m.artifactPath(appID))
 		if err != nil {
 			continue
 		}
@@ -311,21 +311,21 @@ func (m *gormManager) loadFromDisk(row *models.App) (*RuntimeApp, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return nil, fmt.Errorf("install dir missing: %w", err)
 	}
-	dgc := m.dgcPath(row.AppID)
-	f, err := os.Open(dgc)
+	artifactFile := m.artifactPath(row.AppID)
+	f, err := os.Open(artifactFile)
 	if err != nil {
-		return nil, fmt.Errorf("open app.dgc: %w", err)
+		return nil, fmt.Errorf("open app.frc: %w", err)
 	}
 	defer f.Close()
 	art, err := codegen.Decode(f)
 	if err != nil {
-		return nil, fmt.Errorf("decode app.dgc: %w", err)
+		return nil, fmt.Errorf("decode app.frc: %w", err)
 	}
 	if art.Definition == nil {
-		return nil, fmt.Errorf("app.dgc has nil Definition")
+		return nil, fmt.Errorf("app.frc has nil Definition")
 	}
 	if art.Definition.App.AppID != row.AppID {
-		return nil, fmt.Errorf("app.dgc app_id %q != row %q", art.Definition.App.AppID, row.AppID)
+		return nil, fmt.Errorf("app.frc app_id %q != row %q", art.Definition.App.AppID, row.AppID)
 	}
 	return &RuntimeApp{
 		Meta:       metaFromRow(row),

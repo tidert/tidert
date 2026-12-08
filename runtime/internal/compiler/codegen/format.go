@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	FileMagic       = "DGTC"
+	FileMagic       = "FRTC"
 	FormatVersion   = uint8(2)
 	CompilerVersion = "0.1.0"
 )

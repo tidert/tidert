@@ -5,14 +5,14 @@ import (
 	"testing"
 )
 
-// The .dgc compiled-artifact cache round-trips the whole AppDefinition
+// The .frc compiled-artifact cache round-trips the whole AppDefinition
 // through encoding/json (see internal/compiler/codegen.Encode/Decode).
 // HookCondition.Params and HookAction.Params carry json:"-" (mirroring
 // yaml:",inline") so json.Marshal on the plain struct silently drops every
 // condition/action parameter - a hook with `condition: {type: tool_name,
 // name: "web.search"}` decodes back as just `{type: tool_name}`. Compile-time
 // validation never catches this because it reads the freshly YAML-parsed
-// struct directly, never the .dgc round-trip. Live-confirmed on
+// struct directly, never the .frc round-trip. Live-confirmed on
 // hook-stress-h20: install → real turn → "module_action: 'action' required"
 // even though the installed app.yaml clearly had action: web.search.
 func TestHookCondition_JSONRoundTrip_PreservesParams(t *testing.T) {

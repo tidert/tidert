@@ -756,7 +756,7 @@ func (d *Daemon) putWorkspaceFile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "workspace_error", err.Error())
 			return
 		}
-		tmp := abs + ".dgt-upload"
+		tmp := abs + ".fluxrt-upload"
 		if err := os.WriteFile(tmp, raw, 0o644); err != nil {
 			writeError(w, http.StatusInternalServerError, "workspace_error", err.Error())
 			return

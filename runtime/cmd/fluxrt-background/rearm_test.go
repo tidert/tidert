@@ -164,7 +164,7 @@ func TestRearm_APIKeySavedForOwner(t *testing.T) {
 	if _, err := rearm(context.Background(), service.CreateTriggerRequest{
 		AppID: "demo", Provider: "morning-scan", Adapter: "cron",
 		Schedule: "0 9 * * *", Message: "go",
-		Owner: "alice", APIKey: "dgt-key-abc",
+		Owner: "alice", APIKey: "test-key-abc",
 	}); err != nil {
 		t.Fatalf("rearm: %v", err)
 	}
@@ -173,8 +173,8 @@ func TestRearm_APIKeySavedForOwner(t *testing.T) {
 	if !ok {
 		t.Fatal("owner's api key was never stored")
 	}
-	if row.APIKey != "dgt-key-abc" {
-		t.Fatalf("api key = %q, want dgt-key-abc", row.APIKey)
+	if row.APIKey != "test-key-abc" {
+		t.Fatalf("api key = %q, want test-key-abc", row.APIKey)
 	}
 }
 

@@ -952,10 +952,10 @@ func errorDetail(stderr, stdout string) string {
 	return d
 }
 
-// withSkillsEnv appends FLUXRT_WORKDIR (workdir anchor) and DGT_SKILLS (the
+// withSkillsEnv appends FLUXRT_WORKDIR (workdir anchor) and FLUXRT_SKILLS (the
 // app's skills directory) to a bash environment, so scripts can reference both
 // reliably. The docx/pdf/pptx skills load their vendored libraries by
-// `process.env.DGT_SKILLS + "/docx/vendor/docx.cjs"`; without this the agent had
+// `process.env.FLUXRT_SKILLS + "/docx/vendor/docx.cjs"`; without this the agent had
 // to guess the path and the require failed on the first try.
 func withSkillsEnv(env []string, dir, appDir string) []string {
 	if dir != "" {
@@ -964,7 +964,7 @@ func withSkillsEnv(env []string, dir, appDir string) []string {
 	if appDir != "" {
 		skills := filepath.Join(appDir, "skills")
 		if st, err := os.Stat(skills); err == nil && st.IsDir() {
-			env = append(env, "DGT_SKILLS="+skills)
+			env = append(env, "FLUXRT_SKILLS="+skills)
 		}
 	}
 	return env
@@ -979,7 +979,7 @@ func (m *Module) getShell(key, dir, appDir string, j *jail) (*shell, error) {
 	// Always-available absolute anchors to the session workdir and the app's
 	// skills dir, so scripts and skills can reference files reliably regardless
 	// of the current cwd (e.g. python "$FLUXRT_WORKDIR/document.docx", or
-	// node "$DGT_SKILLS/docx/vendor/docx.cjs").
+	// node "$FLUXRT_SKILLS/docx/vendor/docx.cjs").
 	env := withSkillsEnv(buildEnv(m.cfg.EnvAllow), dir, appDir)
 	sh, err := newShellResilient(m.kind, m.path, dir, env, m.cfg.MaxOutput, j)
 	if err != nil {

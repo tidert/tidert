@@ -137,9 +137,9 @@ func TestInstall_Local_RoundTrip(t *testing.T) {
 	if app.AppID != "chat" || app.Version != "0.1.0" || !app.Enabled {
 		t.Fatalf("unexpected app: %+v", app)
 	}
-	dgcPath := filepath.Join(root, "chat", "app.dgc")
-	if _, err := os.Stat(dgcPath); err != nil {
-		t.Fatalf("app.dgc not written: %v", err)
+	artifactPath := filepath.Join(root, "chat", "app.frc")
+	if _, err := os.Stat(artifactPath); err != nil {
+		t.Fatalf("app.frc not written: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "chat", "app.yaml")); err != nil {
 		t.Fatalf("app.yaml not copied: %v", err)
@@ -738,8 +738,8 @@ func TestBrokenApp_FlaggedNotBlocking(t *testing.T) {
 	if _, err := m.Install(context.Background(), src, ""); err != nil {
 		t.Fatal(err)
 	}
-	dgc := filepath.Join(root, "gamma", "app.dgc")
-	if err := os.WriteFile(dgc, []byte("DGTC-corrupt-\x00\x00"), 0o644); err != nil {
+	artifactFile := filepath.Join(root, "gamma", "app.frc")
+	if err := os.WriteFile(artifactFile, []byte("FRTC-corrupt-\x00\x00"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -803,7 +803,7 @@ func TestBootstrap_RebuildsAMissingCompiledFileFromTheAppSource(t *testing.T) {
 	if _, err := m.Install(context.Background(), src, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(root, "delta--draft", "app.dgc")); err != nil {
+	if err := os.Remove(filepath.Join(root, "delta--draft", "app.frc")); err != nil {
 		t.Fatal(err)
 	}
 	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
@@ -820,7 +820,7 @@ func TestBootstrap_RebuildsAMissingCompiledFileFromTheAppSource(t *testing.T) {
 	if _, err := m2.Get(context.Background(), "delta--draft"); err != nil {
 		t.Fatalf("an app whose compiled file vanished is rebuilt from its app.yaml, not skipped: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "delta--draft", "app.dgc")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "delta--draft", "app.frc")); err != nil {
 		t.Fatal("the compiled file is written back")
 	}
 }

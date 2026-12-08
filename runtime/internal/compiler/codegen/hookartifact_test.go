@@ -7,7 +7,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 )
 
-// Reproduces the real .dgc write/read path (Encode/Decode, not just plain
+// Reproduces the real .frc write/read path (Encode/Decode, not just plain
 // json.Marshal) that install.go and lookups.go.loadFromDisk use for every
 // installed app. Built manually rather than via Build() to avoid an
 // unrelated nil-catalog panic in VersionHash - irrelevant to what this test
@@ -61,7 +61,7 @@ func TestEncodeDecode_HookActionParamsSurvive(t *testing.T) {
 	}
 	action := got.Definition.Runtime.Hooks[0].Action
 	if action.Params["action"] != "web.search" {
-		t.Errorf("Action.Params[action] = %v, want %q (.dgc round-trip dropped the param)",
+		t.Errorf("Action.Params[action] = %v, want %q (.frc round-trip dropped the param)",
 			action.Params["action"], "web.search")
 	}
 }

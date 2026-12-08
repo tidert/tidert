@@ -56,7 +56,7 @@ func TestResolveInstallHub_Hosted(t *testing.T) {
 	e := mcphub.FeaturedEntry{
 		ServerID: "slack", DisplayName: "Slack", Transport: "stdio", Command: "npx",
 		HostedURL:      &hosted,
-		FluxRTProvided: map[string]string{"Authorization": "Bearer dgtn-managed"},
+		FluxRTProvided: map[string]string{"Authorization": "Bearer managed-token"},
 	}
 	res, ok := ResolveInstallHub(context.Background(), e, nil)
 	if !ok {
@@ -68,7 +68,7 @@ func TestResolveInstallHub_Hosted(t *testing.T) {
 	if res.AuthType != "hosted" {
 		t.Fatalf("auth_type=%q want hosted", res.AuthType)
 	}
-	if res.Secrets["Authorization"] != "Bearer dgtn-managed" {
+	if res.Secrets["Authorization"] != "Bearer managed-token" {
 		t.Fatalf("fluxrt_provided not carried: %#v", res.Secrets)
 	}
 }

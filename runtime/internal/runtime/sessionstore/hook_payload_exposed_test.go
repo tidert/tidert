@@ -6,7 +6,7 @@ import "testing"
 // so hook_fired events always serialized with payload: null - the hook_id,
 // action, and error fields were durably written but never visible through
 // the events/history API (or anything downstream of it). Caught while
-// live-verifying the .dgc hook-params fix on hook-stress-h20: the probe
+// live-verifying the .frc hook-params fix on hook-stress-h20: the probe
 // script needed to read a hook_fired event's error field and found it
 // always empty, even before the action itself was confirmed working.
 func TestBuildEvents_HookFiredPayloadIsExposed(t *testing.T) {

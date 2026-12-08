@@ -62,14 +62,14 @@ func jsonFieldNames(t reflect.Type) map[string]bool {
 }
 
 // MCPServerConfig.Extra/MCPServerSandbox.Extra carry the SAME json:"-" bug
-// HookCondition/HookAction had: the .dgc compiled-artifact cache round-trips
+// HookCondition/HookAction had: the .frc compiled-artifact cache round-trips
 // AppDefinition through encoding/json (internal/compiler/codegen), and
 // json:"-" means that round-trip silently drops every field this struct
 // doesn't know about by name. Extra is exactly where MCP server auth tokens
 // and shorthand env/header substitutions live (internal/modules/mcp/
 // registry.go's tokenishValue, envVarToShorthands lookups, substituteHeaders'
 // {key} templating) - a real installed app would lose them on every restart
-// once loaded from its cached .dgc, not just at compile time. Same fix
+// once loaded from its cached .frc, not just at compile time. Same fix
 // shape: merge Extra into the same JSON object as the typed fields on
 // marshal, split it back out (whatever the typed fields' own tags don't
 // claim) on unmarshal.

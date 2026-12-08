@@ -129,11 +129,11 @@ type resolvedMount struct {
 // (internal/compiler/validate/filesystem_mounts.go) - a mount can never BE
 // one of FluxRT's own bundle-internal paths. Checked again here, at
 // resolution time, as defense in depth for a bundle that predates that
-// compiler check (an old app.dgc compiled before this validation existed).
+// compiler check (an old app.frc compiled before this validation existed).
 var reservedBundleNames = map[string]bool{
 	".fluxrt":  true,
 	"app.yaml": true,
-	"app.dgc":  true,
+	"app.frc":  true,
 	"":         true,
 	".":        true,
 }

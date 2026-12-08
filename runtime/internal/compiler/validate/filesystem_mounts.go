@@ -18,7 +18,7 @@ import (
 var reservedMountNames = map[string]bool{
 	".fluxrt":  true,
 	"app.yaml": true,
-	"app.dgc":  true,
+	"app.frc":  true,
 }
 
 // CheckFilesystemMounts validates tools.modules.filesystem.config.mounts:

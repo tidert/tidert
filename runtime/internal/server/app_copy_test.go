@@ -19,7 +19,7 @@ func TestCopyAppTree_CarriesEverything(t *testing.T) {
 		"web/dist/fonts/Xiaolai.woff2": {0x77, 0x4f, 0x46, 0x32, 0x00, 0x01, 0xff, 0xfe},
 		"seeds/app/main.py":            []byte("print('hi')\n"),
 		".hidden/keepme":               []byte("hidden but shipped\n"),
-		"app.dgc":                      {0x01, 0x02, 0x03},
+		"app.frc":                      {0x01, 0x02, 0x03},
 	}
 	for rel, body := range files {
 		full := filepath.Join(src, filepath.FromSlash(rel))

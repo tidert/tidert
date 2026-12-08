@@ -654,7 +654,7 @@ func (d *Daemon) putPreviewFile(w http.ResponseWriter, r *http.Request) {
 		raw = []byte(body.Content)
 	}
 
-	tmp := abs + ".dgt-upload"
+	tmp := abs + ".fluxrt-upload"
 	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
 		http.Error(w, "write error", http.StatusInternalServerError)
 		return

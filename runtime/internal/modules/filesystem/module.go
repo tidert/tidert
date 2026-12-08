@@ -44,7 +44,7 @@ type Config struct {
 // cross-app path resolves to.
 type Mount struct {
 	Name string `json:"name" yaml:"name" jsonschema:"title=Name,description=Referenced as mount:<name>/... in read/glob/grep calls. Must be unique among this app's mounts."`
-	Path string `json:"path" yaml:"path" jsonschema:"title=Path,description=A folder relative to this app's own install directory (e.g. \"knowledge\") - never .fluxrt/app.yaml/app.dgc, never an absolute path or one escaping the bundle. Or app:<app_id>/<rel> to reach another installed app's bundle folder instead."`
+	Path string `json:"path" yaml:"path" jsonschema:"title=Path,description=A folder relative to this app's own install directory (e.g. \"knowledge\") - never .fluxrt/app.yaml/app.frc, never an absolute path or one escaping the bundle. Or app:<app_id>/<rel> to reach another installed app's bundle folder instead."`
 	Mode string `json:"mode" yaml:"mode" jsonschema:"title=Mode,enum=read_only,default=read_only,description=read_only is the only supported mode today - read/glob/grep work, write/edit/multi_edit/delete are rejected for any path under this mount."`
 }
 

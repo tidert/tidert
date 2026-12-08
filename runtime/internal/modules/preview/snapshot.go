@@ -366,7 +366,7 @@ func (m *Module) snapshot(ctx context.Context, raw json.RawMessage) (tool.Result
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 			return tool.Result{Success: false, Error: "mkdir: " + err.Error()}, nil
 		}
-		tmp := abs + ".dgt-snap"
+		tmp := abs + ".fluxrt-snap"
 		if err := os.WriteFile(tmp, s.Bytes, 0o644); err != nil {
 			return tool.Result{Success: false, Error: "write snapshot: " + err.Error()}, nil
 		}

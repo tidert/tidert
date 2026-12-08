@@ -89,6 +89,6 @@ func TestHooks_NotRoutedEventWarnsButCompiles(t *testing.T) {
 		}
 	}
 	if routedWarns != 1 {
-		t.Errorf("expected exactly 1 DGT-W0006 (agent_spawn) warning, got %d", routedWarns)
+		t.Errorf("expected exactly 1 FRT-W0006 (agent_spawn) warning, got %d", routedWarns)
 	}
 }

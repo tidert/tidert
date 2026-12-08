@@ -84,7 +84,7 @@ func TestToken_PrefersAPIKeyExchangeOverRefreshToken(t *testing.T) {
 	}))
 	defer auth.Close()
 
-	if err := s.Upsert(ctx, UserToken{UserID: "u1", APIKey: "dgt-key-1", RefreshToken: "RT-1"}); err != nil {
+	if err := s.Upsert(ctx, UserToken{UserID: "u1", APIKey: "test-key-1", RefreshToken: "RT-1"}); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
@@ -137,7 +137,7 @@ func TestSaveAPIKeyDoesNotBlankAccessToken(t *testing.T) {
 	}
 
 	mgr := NewManager(s, nil)
-	if err := mgr.SaveAPIKey(ctx, "u1", "dgt-key-new"); err != nil {
+	if err := mgr.SaveAPIKey(ctx, "u1", "test-key-new"); err != nil {
 		t.Fatalf("save: %v", err)
 	}
 
@@ -148,8 +148,8 @@ func TestSaveAPIKeyDoesNotBlankAccessToken(t *testing.T) {
 	if row.AccessToken != "AT-good" {
 		t.Errorf("access token = %q, want AT-good (SaveAPIKey must preserve it)", row.AccessToken)
 	}
-	if row.APIKey != "dgt-key-new" {
-		t.Errorf("api key = %q, want dgt-key-new", row.APIKey)
+	if row.APIKey != "test-key-new" {
+		t.Errorf("api key = %q, want test-key-new", row.APIKey)
 	}
 }
 

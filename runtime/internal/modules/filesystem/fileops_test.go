@@ -218,7 +218,7 @@ func TestWrite_AtomicCreateAndOverwrite(t *testing.T) {
 
 	entries, _ := os.ReadDir(filepath.Join(ws, "sub"))
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".dgt-") {
+		if strings.HasPrefix(e.Name(), ".fluxrt-") {
 			t.Errorf("atomic write leaked a temp file: %s", e.Name())
 		}
 	}

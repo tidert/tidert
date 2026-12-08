@@ -109,7 +109,7 @@ with a clear error - there is no way to make a mount writable today.
 
 `path` is always relative to this app's own install directory (never
 the whole install directory itself, and never `.fluxrt`, `app.yaml`
-or `app.dgc` - the compiler rejects all of those at build time). Use
+or `app.frc` - the compiler rejects all of those at build time). Use
 the same `app:<app_id>/<rel>` form as `allowed_paths` to mount a
 folder from a **different** installed app's bundle instead - the real
 use case being an app that wants read access to another app's shipped
