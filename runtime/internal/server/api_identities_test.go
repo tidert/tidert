@@ -26,7 +26,7 @@ func newIdentitiesHarness(t *testing.T) *appMgrHarness {
 		r.Post("/api/identities/{identity_id}/unarchive", h.daemon.unarchiveIdentity)
 		r.Put("/api/apps/{app_id}/sessions/{session_id}/identity", h.daemon.setSessionIdentity)
 	})
-	if err := h.daemon.gdb.AutoMigrate(&models.AgentIdentity{}, &models.TeamMember{}, &models.ChannelMemberSession{}, &models.SessionIdentity{}, &models.EvalResult{}); err != nil {
+	if err := h.daemon.gdb.AutoMigrate(&models.AgentIdentity{}, &models.TeamMember{}, &models.ChannelMemberSession{}, &models.SessionIdentity{}); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := h.do(t, "POST", "/api/apps/install", "alice", map[string]any{"source": h.srcDir}); code != http.StatusOK {

@@ -116,16 +116,7 @@ clean:
 
 .PHONY: install-tools
 install-tools:
-	$(GO) install github.com/pressly/goose/v3/cmd/goose@latest
 	$(GO) install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
-
-.PHONY: migrate-up
-migrate-up:
-	goose -dir migrations postgres "$(DATABASE_URL)" up
-
-.PHONY: migrate-down
-migrate-down:
-	goose -dir migrations postgres "$(DATABASE_URL)" down
 
 .PHONY: docker-build
 docker-build:
@@ -150,7 +141,4 @@ help:
 	@echo "  bench          - FluxRT vs LangGraph, same agent and mock model (bench/README.md)"
 	@echo "  lint           - Run vet + golangci-lint"
 	@echo "  clean          - Remove build artifacts"
-	@echo "  migrate-up     - Apply DB migrations"
-	@echo "  migrate-down   - Rollback last migration"
-
 

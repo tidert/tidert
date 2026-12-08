@@ -401,17 +401,6 @@ type SessionIdentity struct {
 
 func (SessionIdentity) TableName() string { return "session_identities" }
 
-type EvalResult struct {
-	ID         uint      `gorm:"primaryKey;autoIncrement"`
-	UserID     string    `gorm:"size:128;not null;index:idx_eval_user_scenario,priority:1"`
-	ScenarioID string    `gorm:"size:128;not null;index:idx_eval_user_scenario,priority:2"`
-	Status     string    `gorm:"size:24;not null"`
-	Outcome    string    `gorm:"type:text"`
-	CreatedAt  time.Time `gorm:"index"`
-}
-
-func (EvalResult) TableName() string { return "eval_results" }
-
 type MessageQuote struct {
 	ID        uint      `gorm:"primaryKey;autoIncrement"`
 	SessionID string    `gorm:"size:128;not null;index"`
@@ -813,16 +802,6 @@ type ChannelMemberSession struct {
 }
 
 func (ChannelMemberSession) TableName() string { return "channel_member_sessions" }
-
-type AccountClosure struct {
-	UserID     string    `gorm:"size:128;primaryKey"`
-	ClosedAt   time.Time `gorm:"not null"`
-	PurgeAfter time.Time `gorm:"not null;index"`
-	PurgedAt   *time.Time
-	Report     string `gorm:"type:text"`
-}
-
-func (AccountClosure) TableName() string { return "account_closures" }
 
 // PublicProject is a project published to end users: FluxRT as the backend of
 // the creator's own interface. End users never become FluxRT accounts.
