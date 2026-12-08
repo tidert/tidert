@@ -1207,6 +1207,7 @@ func (e *Engine) runPhases(
 	}
 	compactPol := resolveAutoCompact(app.Definition.Runtime, mainCompactCtx, agent.Brain.Context)
 	guardKeep := compactPol.keep
+	pressure := 0
 	injCount := 0
 	promoted := 0 // tools found by search this turn and now offered directly (promoteFound)
 	for iter := 0; iter < maxIter; iter++ {
@@ -1228,9 +1229,9 @@ func (e *Engine) runPhases(
 			tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
 		}
 
-		e.guardContextPressure(ctx, in, agent, &snap, compactPol, &guardKeep, usage.PromptTokens)
+		e.guardContextPressure(ctx, in, agent, &snap, compactPol, &guardKeep, &pressure, usage.PromptTokens)
 
-		msgs := e.buildLLMMessages(ctx, conv, snap, systemPrompt, in.SessionID, agent.Brain)
+		msgs := e.buildLLMMessages(ctx, conv, snap, systemPrompt, in.SessionID, agent.Brain, pressure)
 
 		req := &llm.ChatRequest{
 			BYOK:        app.Meta != nil && app.Meta.BYOK,
@@ -1707,7 +1708,30 @@ func obsParamsFromBrain(brain schema.Brain) (keepRecent, minChars, headChars, ta
 // models this default applies to.
 const defaultMaxOutputTokens = 64000
 
-func (e *Engine) buildLLMMessages(ctx context.Context, conv *adapter.Converter, snap sessionstore.SessionSnapshot, systemPrompt, sessionID string, brain schema.Brain) []llm.ChatMessage {
+func compactionCutoff(snap sessionstore.SessionSnapshot) uint64 {
+	if snap.ContextCompaction == nil {
+		return 0
+	}
+	return snap.ContextCompaction.CutoffSeq
+}
+
+const maxContextPressure = 3
+
+func obsUnderPressure(keepRecent, minChars, headChars, tailChars, pressure int) (int, int, int, int) {
+	if pressure <= 0 {
+		return keepRecent, minChars, headChars, tailChars
+	}
+	if pressure > maxContextPressure {
+		pressure = maxContextPressure
+	}
+	keepRecent = min(keepRecent, maxContextPressure-pressure)
+	minChars = min(minChars, 1000)
+	headChars = min(headChars, 800>>(pressure-1))
+	tailChars = min(tailChars, 300>>(pressure-1))
+	return keepRecent, minChars, headChars, tailChars
+}
+
+func (e *Engine) buildLLMMessages(ctx context.Context, conv *adapter.Converter, snap sessionstore.SessionSnapshot, systemPrompt, sessionID string, brain schema.Brain, pressure int) []llm.ChatMessage {
 	viewMsgs := snap.Messages
 	if cc := snap.ContextCompaction; cc != nil && cc.CutoffSeq > 0 {
 		recap, _ := contextcompact.EffectiveSummary(snap)
@@ -1718,6 +1742,7 @@ func (e *Engine) buildLLMMessages(ctx context.Context, conv *adapter.Converter, 
 	}
 	if e.MicroCompactView {
 		kr, mc, hc, tc := obsParamsFromBrain(brain)
+		kr, mc, hc, tc = obsUnderPressure(kr, mc, hc, tc, pressure)
 		viewMsgs = contextcompact.MicroCompact(viewMsgs, kr, mc, hc, tc)
 	}
 	viewMsgs = keepRecentImages(viewMsgs, brain.MaxImagesPerTurn, attachmentNames(snap))
@@ -1832,7 +1857,7 @@ func (e *Engine) warnCompactionOff(appID, model, reason string) {
 
 func (e *Engine) guardContextPressure(
 	ctx context.Context, in TurnInput, agent *schema.Agent,
-	snap *sessionstore.SessionSnapshot, pol autoCompactPolicy, keep *int, lastPromptTokens int,
+	snap *sessionstore.SessionSnapshot, pol autoCompactPolicy, keep *int, pressure *int, lastPromptTokens int,
 ) bool {
 	if !pol.on || pol.threshold <= 0 {
 		return false
@@ -1859,13 +1884,26 @@ func (e *Engine) guardContextPressure(
 	// only thing the client sees is the compaction metadata marker, never a
 	// spurious empty user bubble.
 	k := contextcompact.KeepRecentOrDefault(*keep)
+	cutoffBefore := compactionCutoff(*snap)
 	if cerr := e.Compactor.CompactSession(contextcompact.WithHotPath(ctx), in.SessionID, pol.strategy, k); cerr != nil {
 		e.Logger.Warn("runtime: per-round context guard compaction failed (non-fatal)",
 			slog.String("session_id", in.SessionID), slog.String("err", cerr.Error()))
 		return false
 	}
-	if st, serr := e.Sessions.State(in.SessionID); serr == nil && st != nil {
-		*snap = st.Snapshot()
+	if e.Sessions != nil {
+		if st, serr := e.Sessions.State(in.SessionID); serr == nil && st != nil {
+			*snap = st.Snapshot()
+		}
+	}
+	if compactionCutoff(*snap) == cutoffBefore {
+		if *pressure < maxContextPressure {
+			*pressure++
+		}
+		e.Logger.Info("runtime: per-round context guard found nothing to compact; tool results of this turn are condensed harder",
+			slog.String("session_id", in.SessionID),
+			slog.Int("used", used), slog.Int("limit", cv.Limit),
+			slog.Int("pressure", *pressure))
+		return true
 	}
 
 	if nk := k / 2; nk >= 2 {
