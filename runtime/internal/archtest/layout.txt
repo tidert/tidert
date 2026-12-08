@@ -1,6 +1,3 @@
-internal/adapters/transport/http internal/transport/http
-internal/adapters/transport/realtime/socketio internal/transport/realtime/socketio
-internal/apihttp internal/transport/apihttp
 internal/runtime harness/internal/runtime
 internal/runtime/adapter internal/application/adapter
 internal/runtime/agent internal/application/subagent
@@ -35,7 +32,3 @@ internal/runtime/tokencount internal/application/tokencount
 internal/runtime/toolname internal/application/toolname
 internal/runtime/turn harness/internal/runtime/turn
 internal/runtime/workdir internal/application/workdir
-internal/server internal/transport/server
-internal/server/httplimit internal/transport/server/httplimit
-internal/server/mcpoauth internal/transport/server/mcpoauth
-internal/serviceauth internal/transport/serviceauth

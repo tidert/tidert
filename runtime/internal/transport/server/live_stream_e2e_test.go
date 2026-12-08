@@ -14,7 +14,7 @@ import (
 
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/server"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
 func startStreamDaemon(t *testing.T, jwt, binDir string, ws string) *persistDaemon {

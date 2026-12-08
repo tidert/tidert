@@ -9,7 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
 
 func (d *Daemon) mcpServers(appID string) map[string]schema.MCPServerConfig {

@@ -19,8 +19,8 @@ Workers are found next to the daemon's own binary, so a release is one folder. T
 ## The path of a message
 
 ```
-POST /v1/conversations/{id}/messages            internal/server/apiv1_conversations.go
-  └─ session message handler                    internal/server/api_sessions.go  (postMessage)
+POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_conversations.go
+  └─ session message handler                    internal/transport/server/api_sessions.go  (postMessage)
        └─ session runner wakes a turn           runtime.TurnInput
             └─ Engine.Run                       internal/runtime/engine.go
                  ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
@@ -32,14 +32,14 @@ POST /v1/conversations/{id}/messages            internal/server/apiv1_conversati
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
 
-1. **The API.** `/v1/*` is the public API (`internal/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
+1. **The API.** `/v1/*` is the public API (`internal/transport/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
 2. **The turn.** The engine loads the compiled app, the session state and the agent, then loops: call the model, run the tools it asks for, feed the results back, until the agent answers or stops.
 3. **Tools.** Every tool call goes through one dispatcher: policy, approvals, constraints, middleware, then the module. A tool declared with an approval pauses the turn; the turn resumes when the user decides (`POST /v1/conversations/{id}/approvals/{id}`).
 4. **Events.** Everything the turn does is written to the session's event log and published. Clients follow it over SSE and resume after a reconnection from the last event id they saw.
 
 ## The hot-path rule
 
-A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/server` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
+A turn, a message or a tool call never queries the database. Everything a turn reads comes from memory, kept fresh by table versions; the database is written in the background. Tests named `TestHotPath_` in `internal/transport/server` fail as soon as a query appears on that path. CI runs them on SQLite and Postgres. Keep this rule when you touch the engine or the API.
 
 ## Apps and manifests
 
@@ -62,7 +62,7 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 
 | Area | Directories |
 |---|---|
-| HTTP API, auth, token exchange | `internal/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
+| HTTP API, auth, token exchange | `internal/transport/server` (`apiv1_*`, `token_exchange.go`, `host_user.go`) |
 | Realtime transport | `internal/adapters/transport` |
 | Agent loop | `internal/runtime` (`engine.go`, `tooldispatcher.go`, `subagent.go`, `streaming.go`) |
 | Sessions and event log | `internal/runtime/sessionstore`, `internal/infrastructure/persistence` |

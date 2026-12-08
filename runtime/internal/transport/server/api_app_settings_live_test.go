@@ -18,7 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
 
 type fakeAppGetter struct {

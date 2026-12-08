@@ -34,7 +34,7 @@ internal/application/userskills -> gorm.io/gorm
 internal/application/usersnippets -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models
 internal/application/usersnippets -> gorm.io/gorm
 internal/application/voice/llmaudio -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
-internal/infrastructure/mcpservers -> github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth
+internal/infrastructure/mcpservers -> github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth
 internal/runtime/adapter -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/runtime/agent -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/runtime/background -> github.com/fluxrt/fluxrt/runtime/internal/runtime
@@ -46,9 +46,9 @@ internal/runtime/dispatch -> github.com/fluxrt/fluxrt/runtime/internal/runtime
 internal/runtime/docextract -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr
 internal/runtime/mediagen -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/runtime/skills -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring
-internal/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/turn
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/injection
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/context/wiring
+internal/transport/server -> github.com/fluxrt/fluxrt/runtime/internal/runtime/turn

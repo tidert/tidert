@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/apihttp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/apihttp"
 )
 
 func init() { connector.AccountsFor = connectorAccounts }

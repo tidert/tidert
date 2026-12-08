@@ -14,7 +14,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
 
 func TestBuilderDeploy_PerAppSharedCredential_ResolvesToPublisher(t *testing.T) {

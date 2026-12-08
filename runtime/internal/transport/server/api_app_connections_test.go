@@ -18,7 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 )
 
 type fakeOpsServer struct {

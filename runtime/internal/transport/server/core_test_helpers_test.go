@@ -91,7 +91,7 @@ func channelMessages(t *testing.T, d *Daemon, sid string) []sessionstore.Event {
 
 func appsCatalogDir(t *testing.T) string {
 	t.Helper()
-	dir, err := filepath.Abs(filepath.Join("..", "..", "apps"))
+	dir, err := filepath.Abs(filepath.Join("..", "..", "..", "apps"))
 	if err != nil {
 		t.Fatal(err)
 	}

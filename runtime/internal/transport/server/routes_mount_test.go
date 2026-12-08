@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	transport "github.com/fluxrt/fluxrt/runtime/internal/adapters/transport/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	transport "github.com/fluxrt/fluxrt/runtime/internal/transport/http"
 )
 
 func TestMountAPI_MountsAppRoutesBehindTheAuthenticatedGroup(t *testing.T) {

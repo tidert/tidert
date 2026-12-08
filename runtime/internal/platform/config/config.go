@@ -47,7 +47,7 @@ type PublicAPI struct {
 // Limits are the daemon-wide saturation guards. Every value is 0 = DISABLED by
 // default, so the bundled desktop daemon and self-host are never throttled; the
 // shared cloud host opts in via yaml/env. The checks are engineered to add zero
-// I/O on the request hot path (atomic reads only) — see internal/server/httplimit
+// I/O on the request hot path (atomic reads only) — see internal/transport/server/httplimit
 // and internal/runtime/diskguard. Tranche 2 will let a user's plan override
 // these per-plan through JWT claims; these stay the fallback/default.
 type Limits struct {

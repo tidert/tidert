@@ -22,7 +22,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

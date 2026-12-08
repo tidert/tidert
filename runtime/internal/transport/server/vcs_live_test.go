@@ -8,7 +8,7 @@
 // the token never appears in code and is never seen by anyone but your shell:
 //
 //	FLUXRT_GH_TOKEN=ghp_xxx FLUXRT_GH_REPO=you/throwaway \
-//	  go test -tags livegithub ./internal/server/ -run TestLiveGitHubPR -v
+//	  go test -tags livegithub ./internal/transport/server/ -run TestLiveGitHubPR -v
 //
 // It cleans up after itself: it closes the PR it opened and deletes the branch.
 package server

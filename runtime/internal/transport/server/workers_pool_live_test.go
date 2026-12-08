@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/server"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
 )
 
 var (

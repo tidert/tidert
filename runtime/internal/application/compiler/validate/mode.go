@@ -69,7 +69,7 @@ func (v *validator) checkMode() {
 		v.errf(diagnostic.CodeMissingTrigger, "runtime",
 			"mode: background requires at least one armed channel provider (cron, webhook, rss, telegram, whatsapp, discord, or connector)")
 	}
-	// pushTriggersAs (internal/server/api_apps_bg.go) arms every enabled
+	// pushTriggersAs (internal/transport/server/api_apps_bg.go) arms every enabled
 	// provider it finds under tools.modules.channels on install/publish -
 	// it never checks runtime.mode. Left behind after switching a background
 	// app back to conversation/one_shot (the builder didn't strip it either,

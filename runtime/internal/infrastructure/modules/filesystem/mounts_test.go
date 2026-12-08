@@ -13,7 +13,7 @@ import (
 
 // mountCtx builds a session context with a primary read-write root plus one
 // named, read-only mount - the shape a real session gets once
-// internal/server/workdir_source.go resolves tools.modules.filesystem.
+// internal/transport/server/workdir_source.go resolves tools.modules.filesystem.
 // config.mounts (see resolveMounts).
 func mountCtx(root, mountDir, mountName, home string) context.Context {
 	pp := workdir.NewPolicy(workdir.Options{

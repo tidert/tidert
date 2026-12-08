@@ -14,7 +14,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 

@@ -11,7 +11,7 @@ import (
 
 // reservedMountNames are bundle-internal paths a mount can never be pointed
 // at, however it's spelled - FluxRT's own config/state, never app content.
-// Mirrors the runtime-side guard in internal/server/workdir_source.go
+// Mirrors the runtime-side guard in internal/transport/server/workdir_source.go
 // (resolveMounts' reservedBundleNames), kept as defense in depth: this is
 // the check that actually stops a bad mount before it ever compiles, the
 // runtime one only protects a bundle compiled before this existed.

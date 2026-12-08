@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
-	"github.com/fluxrt/fluxrt/runtime/internal/server/mcpoauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	"github.com/go-chi/chi/v5"
 )
 

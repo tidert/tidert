@@ -38,7 +38,7 @@ type Config struct {
 // Mount is one entry of Config.Mounts: a named, independently-sandboxed
 // folder reachable via read/glob(mount=name)/grep(mount=name) as
 // "mount:<name>/<rel>", regardless of the session's own workdir. Path is
-// resolved by the daemon at session-creation time (internal/server/
+// resolved by the daemon at session-creation time (internal/transport/server/
 // workdir_source.go resolveMounts), never by this module directly - only
 // the daemon knows the install-specific real directory a bundle-relative or
 // cross-app path resolves to.

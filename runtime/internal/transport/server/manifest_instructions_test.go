@@ -10,7 +10,7 @@ import (
 )
 
 func TestManifest_NoInstructionOfAnyBuiltinAppReachesSomeoneWhoDoesNotOwnIt(t *testing.T) {
-	files, _ := filepath.Glob("../application/appmgr/builtins/*/app.yaml")
+	files, _ := filepath.Glob("../../application/appmgr/builtins/*/app.yaml")
 	if len(files) == 0 {
 		t.Fatal("no builtin app found")
 	}

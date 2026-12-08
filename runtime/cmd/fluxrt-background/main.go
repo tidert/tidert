@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/serviceauth"
+	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
 	"log/slog"
 	"net/http"
 	"os"
