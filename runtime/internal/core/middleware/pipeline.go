@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 

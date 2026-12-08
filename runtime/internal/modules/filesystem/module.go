@@ -18,9 +18,9 @@ import (
 	"unicode"
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/repomap"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/docextract"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"

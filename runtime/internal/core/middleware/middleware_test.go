@@ -8,7 +8,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 
 func mctxWithUser(text string) *ports.MiddlewareContext {

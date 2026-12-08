@@ -4,7 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 
 type constructor func(cfg map[string]any, deps Deps) (ports.AppMiddleware, error)

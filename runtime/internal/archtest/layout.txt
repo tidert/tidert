@@ -97,7 +97,6 @@ internal/pageview internal/infrastructure/pageview
 internal/pending internal/application/pending
 internal/persistence/db internal/infrastructure/persistence/db
 internal/persistence/models internal/infrastructure/persistence/models
-internal/ports internal/domain/ports
 internal/provision internal/application/provision
 internal/publicapi internal/application/publicapi
 internal/runtime harness/internal/runtime

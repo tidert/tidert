@@ -6,8 +6,8 @@ import (
 	"sync"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
 )
 
 type Bus struct {
