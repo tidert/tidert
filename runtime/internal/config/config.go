@@ -18,23 +18,24 @@ import (
 )
 
 type Config struct {
-	Server     Server     `koanf:"server"`
-	SocketIO   SocketIO   `koanf:"socketio"`
-	Database   Database   `koanf:"database"`
-	Sessions   Sessions   `koanf:"sessions"`
-	Apps       Apps       `koanf:"apps"`
-	Auth       Auth       `koanf:"auth"`
-	Quotas     Quotas     `koanf:"quotas"`
-	Modules    Modules    `koanf:"modules"`
-	Runtime    Runtime    `koanf:"runtime"`
-	Workers    Workers    `koanf:"workers"`
-	Logging    Logging    `koanf:"logging"`
-	LLM        LLM        `koanf:"llm"`
-	Background Background `koanf:"background"`
-	Voice      Voice      `koanf:"voice"`
-	OAuth      OAuth      `koanf:"oauth"`
-	Limits     Limits     `koanf:"limits"`
-	PublicAPI  PublicAPI  `koanf:"public_api"`
+	Server     Server          `koanf:"server"`
+	SocketIO   SocketIO        `koanf:"socketio"`
+	Database   Database        `koanf:"database"`
+	Sessions   Sessions        `koanf:"sessions"`
+	Apps       Apps            `koanf:"apps"`
+	Auth       Auth            `koanf:"auth"`
+	Quotas     Quotas          `koanf:"quotas"`
+	Modules    Modules         `koanf:"modules"`
+	Runtime    Runtime         `koanf:"runtime"`
+	Workers    Workers         `koanf:"workers"`
+	Logging    Logging         `koanf:"logging"`
+	LLM        LLM             `koanf:"llm"`
+	Background Background      `koanf:"background"`
+	Voice      Voice           `koanf:"voice"`
+	OAuth      OAuth           `koanf:"oauth"`
+	Limits     Limits          `koanf:"limits"`
+	PublicAPI  PublicAPI       `koanf:"public_api"`
+	Features   map[string]bool `koanf:"features"`
 }
 
 // PublicAPI gates FluxRT-as-a-backend (published projects, end users, pk_/sk_

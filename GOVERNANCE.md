@@ -71,7 +71,7 @@ Every new feature, setting or public API is created at a maturity level and move
 
 An experimental feature needs an approver of its area, not an RFC: this is how a technique published on Monday can be
 tried by users on Friday. Promotion to beta needs the RFC. The rules for feature gates, their names and their settings
-are set by an RFC of the AI frontier and Releases groups.
+are set by [RFC 0003](runtime/docs/rfcs/0003-feature-gates.md).
 
 ## 5. Evaluations
 

@@ -227,6 +227,9 @@ func Build(cfg *config.Config) (*Daemon, error) {
 		_ = os.Setenv(bashmod.SandboxNetAppsEnv, strings.Join(cfg.Server.SandboxNetworkApps, ","))
 	}
 	logger, logFile := newLogger(cfg)
+	if err := configureFeatures(cfg.Features, logger); err != nil {
+		return nil, err
+	}
 	// a server whose operator turned agent commands off (modules.disabled: [bash]) needs neither their limits nor their
 	// sandbox: neither is checked, and their absence is not reported at every start
 	runsCommands := !slices.Contains(cfg.Modules.Disabled, "bash") && (len(cfg.Modules.Enabled) == 0 || slices.Contains(cfg.Modules.Enabled, "bash"))

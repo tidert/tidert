@@ -81,6 +81,40 @@ flat top-level key (an old `execution:`, `channels:`, `behavior:`,
 [App Configuration → Top-level blocks](language/02-app-config.md#top-level-blocks-appdefinition)
 for the two real aliases in full.
 
+## Feature gates
+
+A feature that is not stable yet sits behind a gate. Its level sets the default:
+
+| Level | Default | Promise |
+|---|---|---|
+| Experimental | off | None: it may change or disappear in any release |
+| Beta | on | Behaviour may still change; each change is in the release notes |
+| Stable | on, cannot be turned off | No breaking change outside a major version |
+| Deprecated | off | Removed in the next release |
+
+Turn a gate on or off in the daemon's configuration file:
+
+```yaml
+features:
+  parallel_planning: true
+```
+
+or with an environment variable, which wins over the file:
+
+```
+FLUXRT_FEATURES__PARALLEL_PLANNING=true
+```
+
+A name the daemon does not know stops it at start, with the list of the gates it has. At start the daemon logs every
+gate that is on and not stable.
+
+### Gates in this release
+
+| Gate | Level | Since | Owner | What it does |
+|---|---|---|---|---|
+
+This release has no gate.
+
 ## Module API
 
 Each module exposes a name, a description, and a set of actions
