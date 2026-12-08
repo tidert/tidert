@@ -83,7 +83,7 @@ func (m *gormManager) InstallWithOpts(ctx context.Context, source, userJWT strin
 	if err != nil {
 		return nil, fmt.Errorf("appmgr: build artifact: %w", err)
 	}
-	dgcBytes, err := codegen.EncodeBytes(artifact)
+	artifactBytes, err := codegen.EncodeBytes(artifact)
 	if err != nil {
 		return nil, fmt.Errorf("appmgr: encode bytecode: %w", err)
 	}
@@ -117,9 +117,9 @@ func (m *gormManager) InstallWithOpts(ctx context.Context, source, userJWT strin
 		return nil, fmt.Errorf("appmgr: write required secrets: %w", err)
 	}
 
-	if err := writeFileAtomic(m.dgcPath(appID), dgcBytes, 0o644); err != nil {
+	if err := writeFileAtomic(m.artifactPath(appID), artifactBytes, 0o644); err != nil {
 		_ = os.RemoveAll(dest)
-		return nil, fmt.Errorf("appmgr: write dgc: %w", err)
+		return nil, fmt.Errorf("appmgr: write artifact: %w", err)
 	}
 
 	now := time.Now().UTC()

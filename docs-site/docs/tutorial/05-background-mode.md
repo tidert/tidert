@@ -77,7 +77,7 @@ What arms the app is the **channel provider**, not `runtime.mode`
 alone: `fluxrt-background` reads
 `tools.modules.channels.config.providers` and arms one listener per
 entry. A background app without a provider compiles but never
-fires - the daemon says so (`DGT-E0407`).
+fires - the daemon says so (`FRT-E0407`).
 
 Two new things vs the previous tutorials:
 

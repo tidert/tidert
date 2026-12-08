@@ -214,12 +214,12 @@ func (m *gormManager) Reload(ctx context.Context, appID string) error {
 	if err != nil {
 		return fmt.Errorf("appmgr: build artifact: %w", err)
 	}
-	dgcBytes, err := codegen.EncodeBytes(artifact)
+	artifactBytes, err := codegen.EncodeBytes(artifact)
 	if err != nil {
-		return fmt.Errorf("appmgr: encode dgc: %w", err)
+		return fmt.Errorf("appmgr: encode artifact: %w", err)
 	}
-	if err := writeFileAtomic(m.dgcPath(appID), dgcBytes, 0o644); err != nil {
-		return fmt.Errorf("appmgr: write dgc: %w", err)
+	if err := writeFileAtomic(m.artifactPath(appID), artifactBytes, 0o644); err != nil {
+		return fmt.Errorf("appmgr: write artifact: %w", err)
 	}
 
 	row.Name = firstNonEmpty(result.Definition.App.Name, appID)

@@ -5066,7 +5066,7 @@ typo gets a "did you mean" suggestion), and the delegation graph must
 be acyclic - a cycle (`a` delegates to `b`, `b` delegates back to `a`)
 is a compile error. A `delegate_to` on an agent while `agent_spawn` is
 never declared/granted anywhere in the app is also a compile error
-(`DGT-E0409`): it would describe specialists the agent has no tool to
+(`FRT-E0409`): it would describe specialists the agent has no tool to
 actually call.
 
 **At runtime**, an agent can only actually spawn an id from its *own*
@@ -7045,7 +7045,7 @@ misbehaving at runtime.
 | `approval_request` | — | An approval is being requested — can auto-allow/deny. |
 
 **Declared but NOT fired in this build** — a hook on one of these compiles with a
-warning (`DGT-W0006 … the hook will not fire`) and does nothing. Do not build on them:
+warning (`FRT-W0006 … the hook will not fire`) and does nothing. Do not build on them:
 
 | Event | Why |
 |-------|-----|
@@ -10299,7 +10299,7 @@ schema from `AgentToolSpec()` is authoritative for the LLM.
 and/or a `tools.capabilities.grant` entry), plus a `role: coordinator`
 agent with a non-empty `delegate_to: [id, ...]`. Both are required:
 a `delegate_to` on an agent while `agent_spawn` is never
-declared/granted anywhere in the app is a compile error (`DGT-E0409`),
+declared/granted anywhere in the app is a compile error (`FRT-E0409`),
 and every spawn call is rejected at runtime for a target that isn't
 in the caller's own `delegate_to` - it's the actual authorization
 list, not just a prompt hint. See
@@ -11892,7 +11892,7 @@ Events that fire: `turn_start` (`user_prompt`), `turn_end`, `stop`
 `session_start`, `session_end`, `pre_compact`, `error`, `approval_request`.
 
 Declared but **not emitted in this build** (a hook on them compiles with warning
-`DGT-W0006` and never fires): `agent_spawn`, `agent_complete` (multi-agent not
+`FRT-W0006` and never fires): `agent_spawn`, `agent_complete` (multi-agent not
 implemented), `activation` (declared-only, unrouted).
 
 ```yaml
@@ -12829,7 +12829,7 @@ with a clear error - there is no way to make a mount writable today.
 
 `path` is always relative to this app's own install directory (never
 the whole install directory itself, and never `.fluxrt`, `app.yaml`
-or `app.dgc` - the compiler rejects all of those at build time). Use
+or `app.frc` - the compiler rejects all of those at build time). Use
 the same `app:<app_id>/<rel>` form as `allowed_paths` to mount a
 folder from a **different** installed app's bundle instead - the real
 use case being an app that wants read access to another app's shipped
@@ -13913,7 +13913,7 @@ directly: *"Background mode needs at least one trigger to actually run -
 add a Schedule (Cron), Webhook, RSS, or chat trigger from the canvas. Until
 you do, this node shows 'unarmed' and nothing happens."* This isn't just a
 hint text either - a background app with no trigger fails to compile
-(`DGT-E0407: mode: background requires at least one armed channel
+(`FRT-E0407: mode: background requires at least one armed channel
 provider`), and the Runtime node itself gets a red error badge on the
 canvas:
 
@@ -15393,7 +15393,7 @@ What arms the app is the **channel provider**, not `runtime.mode`
 alone: `fluxrt-background` reads
 `tools.modules.channels.config.providers` and arms one listener per
 entry. A background app without a provider compiles but never
-fires - the daemon says so (`DGT-E0407`).
+fires - the daemon says so (`FRT-E0407`).
 
 Two new things vs the previous tutorials:
 
@@ -18791,7 +18791,7 @@ CLI, or at `fluxrt install` time either way) if a `block` rule
 leans on `param_contains`:
 
 ```text
-warning[DGT-W0010]: rule "no_rm_rf" blocks on param_contains, a plain
+warning[FRT-W0010]: rule "no_rm_rf" blocks on param_contains, a plain
 case-insensitive substring check — a reordered or split variant of
 the blocked text slips through undetected. Prefer param_matches
 with a regex for anything meant to actually stop a dangerous

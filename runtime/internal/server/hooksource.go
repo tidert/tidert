@@ -34,7 +34,7 @@ func newHookSource(apps appmgr.Manager, deps hooks.ActionDeps) *hookSource {
 // running the OLD hook definitions for the rest of the daemon's life,
 // discovered while live-testing a hook condition edit that kept evaluating
 // against the version from before the edit despite the installed app.yaml
-// and .dgc being unmistakably current.
+// and .frc being unmistakably current.
 func (s *hookSource) invalidate(appID string) {
 	if s == nil || appID == "" {
 		return

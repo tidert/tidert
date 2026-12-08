@@ -122,11 +122,11 @@ type HookCondition struct {
 
 // MarshalJSON/UnmarshalJSON inline Params into the same object as Type,
 // mirroring the yaml:",inline" tag above. Without this, `json:"-"` on Params
-// means the .dgc compiled-artifact cache (internal/compiler/codegen, which
+// means the .frc compiled-artifact cache (internal/compiler/codegen, which
 // round-trips AppDefinition through json.Marshal/Unmarshal) silently drops
 // every condition's parameters - a hook compiles and validates fine (that
 // path reads the freshly-parsed YAML struct directly) but at real runtime,
-// once the app is loaded from its cached .dgc, every condition with
+// once the app is loaded from its cached .frc, every condition with
 // parameters (all of them except always/never/tool_failed) evaluates against
 // an empty Params map. Confirmed live: a real turn on a real installed app
 // showed a hook firing with a required action param reported missing, even

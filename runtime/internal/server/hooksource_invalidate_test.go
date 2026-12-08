@@ -37,7 +37,7 @@ func appWithHook(hookID string) *appmgr.RuntimeApp {
 // (install/upgrade) kept the daemon running the ORIGINAL hook set for the
 // rest of its life. Live-confirmed: three consecutive edits to the same
 // hook's condition, each reinstalled, each verified present in the compiled
-// app.yaml/.dgc, all evaluated against the FIRST version until the daemon
+// app.yaml/.frc, all evaluated against the FIRST version until the daemon
 // was restarted. forgetApp (already called by install/upgrade) now also
 // clears this cache.
 func TestHookSource_InvalidateDropsStaleCachedEngine(t *testing.T) {

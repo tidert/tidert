@@ -19,7 +19,7 @@ func (f toolCallerFunc) Call(ctx context.Context, name string, args map[string]a
 // turn's context the instant Engine.Run returns, without waiting for
 // fire-and-forget async hook actions. Before the fix, an async action slower
 // than that tiny window died with "context canceled" on every real run - the
-// h20 hook-stress live test caught this once the .dgc param-loss bug (a
+// h20 hook-stress live test caught this once the .frc param-loss bug (a
 // separate issue) stopped masking it. Deps.Caller here simulates a slow
 // module action (like a real web.search call) racing the parent cancel.
 func TestFire_AsyncActionSurvivesParentCancelAfterFireReturns(t *testing.T) {

@@ -90,7 +90,7 @@ func compileCmd() *cobra.Command {
 	var output string
 	cmd := &cobra.Command{
 		Use:   "compile <bundle>",
-		Short: "Compile an app bundle to a .dgc artifact",
+		Short: "Compile an app bundle to a .frc artifact",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c := newCompiler()
@@ -107,7 +107,7 @@ func compileCmd() *cobra.Command {
 				return err
 			}
 			if output == "" {
-				output = res.Definition.App.AppID + ".dgc"
+				output = res.Definition.App.AppID + ".frc"
 			}
 			if err := codegen.WriteFile(output, art); err != nil {
 				return err
@@ -121,14 +121,14 @@ func compileCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVarP(&output, "output", "o", "", "output .dgc path (default: <app_id>.dgc)")
+	cmd.Flags().StringVarP(&output, "output", "o", "", "output .frc path (default: <app_id>.frc)")
 	return cmd
 }
 
 func inspectCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "inspect <file.dgc>",
-		Short: "Inspect a compiled .dgc artifact",
+		Use:   "inspect <file.frc>",
+		Short: "Inspect a compiled .frc artifact",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			art, err := codegen.ReadFile(args[0])

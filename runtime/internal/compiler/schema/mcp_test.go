@@ -70,7 +70,7 @@ func TestNormalizeServersMalformed(t *testing.T) {
 // this - it doesn't touch encoding/json at all). Defensive, not a confirmed
 // live bug: traced the real path and MCPServerConfig is always freshly
 // decoded from a plain map[string]any via YAML, never itself round-tripped
-// through the .dgc's JSON encoder.
+// through the .frc's JSON encoder.
 func TestMCPServerConfig_JSONRoundTrip_PreservesExtra(t *testing.T) {
 	c := MCPServerConfig{
 		Command: "npx",

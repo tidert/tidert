@@ -137,8 +137,8 @@ func (m *gormManager) bundleDir(appID string) string {
 	return filepath.Join(m.cfg.Root, appID)
 }
 
-func (m *gormManager) dgcPath(appID string) string {
-	return filepath.Join(m.bundleDir(appID), "app.dgc")
+func (m *gormManager) artifactPath(appID string) string {
+	return filepath.Join(m.bundleDir(appID), "app.frc")
 }
 
 func validateAppID(id string) error {

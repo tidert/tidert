@@ -26,7 +26,7 @@ func TestEnsureBackgroundAPIKey_MintsOnceThenReuses(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"key":    map[string]any{"id": "k1"},
-			"secret": "dgt-secret-abc",
+			"secret": "test-secret-abc",
 		})
 	}))
 	defer auth.Close()
@@ -34,7 +34,7 @@ func TestEnsureBackgroundAPIKey_MintsOnceThenReuses(t *testing.T) {
 	d := &Daemon{cfg: &config.Config{Background: config.Background{AuthURL: auth.URL}}}
 
 	first := d.ensureBackgroundAPIKey("alice", "alice-access-token")
-	if first != "dgt-secret-abc" {
+	if first != "test-secret-abc" {
 		t.Fatalf("first call must mint and return the secret, got %q", first)
 	}
 	if calls != 1 {

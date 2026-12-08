@@ -56,7 +56,7 @@ func TestAppMiddleware_UnknownNameIsError(t *testing.T) {
     - mask_secret
 `)
 	if !hasCode(bag.Errors(), diagnostic.CodeUnknownMiddleware) {
-		t.Fatalf("unknown app middleware must be DGT error, got:\n%s", formatDiags(bag))
+		t.Fatalf("unknown app middleware must be an error diagnostic, got:\n%s", formatDiags(bag))
 	}
 }
 
@@ -112,7 +112,7 @@ func TestAppMiddleware_PromptInjectRequiresSystem(t *testing.T) {
     - name: prompt_inject
 `)
 	if !hasCode(bag.Errors(), diagnostic.CodeMissingRequired) {
-		t.Fatalf("prompt_inject with no system must be DGT error, got:\n%s", formatDiags(bag))
+		t.Fatalf("prompt_inject with no system must be an error diagnostic, got:\n%s", formatDiags(bag))
 	}
 }
 
@@ -135,7 +135,7 @@ func TestAppMiddleware_BadEnumValueIsError(t *testing.T) {
         position: sideways
 `)
 	if !hasCode(bag.Errors(), diagnostic.CodeBadEnum) {
-		t.Fatalf("position: sideways must be DGT-E0104, got:\n%s", formatDiags(bag))
+		t.Fatalf("position: sideways must be FRT-E0104, got:\n%s", formatDiags(bag))
 	}
 }
 
