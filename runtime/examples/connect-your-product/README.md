@@ -11,7 +11,7 @@ built around the runtime:
 | Keeps its own chat page | Serves the conversation and its live events (`/v1/conversations`, `/events`) |
 
 ```
-examples/connect-your-product/
+runtime/examples/connect-your-product/
 ├── runtime.yaml            the runtime's config (secrets come from the environment)
 ├── shop-assistant/app.yaml the agent: model, instructions, the shop's tools, what needs approval
 └── shop/                   the product: users, tools over MCP, its page and server
@@ -19,10 +19,12 @@ examples/connect-your-product/
 
 ## Run it
 
-From the root of the repository, with Go and a model key for any
-OpenAI-compatible API (OpenAI, OpenRouter, Ollama…).
+From the `runtime/` folder of the repository, with Go and a model key for any
+OpenAI-compatible API (OpenAI, OpenRouter, Ollama…). Every command below runs
+from there, in both terminals.
 
 ```bash
+cd runtime
 make build
 
 # The secret the shop's server uses to exchange its customers' tokens.
@@ -69,6 +71,6 @@ Sign in as Bob: he sees his own orders, and the agent cannot touch Alice's.
 - `shop/main.go`, `refund_order`: the card the customer approves
   (`_meta.phase = "approval_card"`), then the refund.
 - `shop/index.html`, `show`: each event of the runtime and how the page shows it.
-  The guide: [Plug in your interface](../../docs-site/docs/api/api-your-interface.md).
+  The guide: [Plug in your interface](../../../docs-site/docs/api/api-your-interface.md).
 - `runtime.yaml`: an identity provider on this machine may serve its keys over
   plain http; anywhere else they must be served over https.
