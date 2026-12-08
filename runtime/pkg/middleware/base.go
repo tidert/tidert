@@ -3,7 +3,7 @@ package middleware
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 
 type Base struct {

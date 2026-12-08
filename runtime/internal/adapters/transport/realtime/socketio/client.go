@@ -6,7 +6,7 @@ import (
 
 	socket "github.com/zishang520/socket.io/servers/socket/v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 
 type client struct {

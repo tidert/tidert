@@ -11,9 +11,9 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	mwp "github.com/fluxrt/fluxrt/runtime/internal/middlewareplugin"
 	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/worker"
 )
 

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/ports"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
