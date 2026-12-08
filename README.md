@@ -1,14 +1,98 @@
-# FluxRT
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fluxrt-logo-dark.svg">
+    <img alt="FluxRT" src="docs/assets/fluxrt-logo-light.svg" width="360">
+  </picture>
+</p>
 
-**The complete agent backend, ready to plug into your product.**
+<p align="center"><b>The complete agent backend, ready to plug into your product.</b></p>
+
+<p align="center">
+  <a href="LICENSING.md"><img alt="License: FSL-1.1-ALv2" src="https://img.shields.io/badge/license-FSL--1.1--ALv2-4F46E5"></a>
+  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-0D1117?logo=linux&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="https://docs.fluxrt.dev">Documentation</a> ·
+  <a href="runtime/examples">Examples</a> ·
+  <a href="runtime/ARCHITECTURE.md">Architecture</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
 
 Everything a team builds today around a framework like LangGraph, delivered as one Go runtime on a plain Linux VM: agents, API and live event stream, durable sessions, end users, MCP tools, human approvals, knowledge base and channels. No Kubernetes, no KVM, no license key in production. Your models, your infra.
 
 Your product exposes its tools over MCP and its users through token exchange; its screens talk to the conversations API. Nothing to build around the engine.
 
+## Quick start
+
+From a clone to a conversation with your own agent in five minutes. You need Go 1.27+, `make`, and a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
+
 ```bash
-cd runtime && make build && make run
+git clone https://github.com/fluxrt/fluxrt.git && cd fluxrt
 ```
+
+**1. Start the runtime.** It listens on `127.0.0.1:8000`; leave it running.
+
+```bash
+make -C runtime build run
+```
+
+**2. Build the CLI** in a second terminal. It is its own module and step 1 does not build it.
+
+```bash
+cd clients/cli && go build -o bin/fluxrt ./cmd/fluxrt
+export PATH="$PWD/bin:$PATH" && cd ../..
+fluxrt status
+```
+
+**3. Describe an agent.** Save this as `my-app/app.yaml`:
+
+```yaml
+schema_version: 2
+
+app:
+  app_id: my-app
+  name: My App
+  version: "0.1.0"
+
+runtime:
+  mode: conversation
+
+agents:
+  - id: main
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: gpt-4.1
+      config:
+        api_key: "{{secret.OPENAI_API_KEY}}"
+        base_url: https://api.openai.com/v1
+    system_prompt: You are a helpful assistant. Be concise.
+```
+
+**4. Install it, give it its key, talk to it.**
+
+```bash
+runtime/bin/fluxrt lint my-app/app.yaml    # optional: check the manifest
+fluxrt install ./my-app
+fluxrt secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
+fluxrt chat my-app
+```
+
+Next: give the agent tools ([a taste of an app](#a-taste-of-an-app)), connect your own product ([Connect your product](runtime/examples/connect-your-product)), or browse [`runtime/examples`](runtime/examples).
+
+**Prefer Docker?** Runtime, gateway and dashboard in one command:
+
+```bash
+./deploy/quickstart/up.sh
+```
+
+Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk to your agents at http://127.0.0.1:8000.
 
 ## Why FluxRT
 
@@ -63,31 +147,15 @@ agents:
       model: gpt-4.1
       temperature: 0.3
       config:
-        api_key: sk-your-key
+        api_key: "{{secret.OPENAI_API_KEY}}"
         base_url: https://api.openai.com/v1
     system_prompt: |
       You are a helpful assistant with filesystem, shell, and HTTP tools.
 ```
 
-Drop the manifest in, start the daemon, talk to your app. Extend with modules, skills, cron, RAG, channels, and more as you grow.
+Install it with `fluxrt install`, set its key with `fluxrt secret set`, and talk to it. Extend with modules, skills, cron, RAG, channels, and more as you grow.
 
-## Quick start
-
-Runtime, gateway and dashboard on this machine, in one command (Docker):
-
-```bash
-./deploy/quickstart/up.sh
-```
-
-Then open http://127.0.0.1:8080, add a model provider, and talk to your agents
-at http://127.0.0.1:8000. To build and run the runtime alone instead:
-
-```bash
-cd runtime
-make tidy
-make build
-make run
-```
+## Configuration
 
 Copy `runtime/config.example.yaml` to `runtime/config.yaml`, then tune ports, database, and workers.
 
@@ -97,6 +165,28 @@ Environment overrides use the `FLUXRT_` prefix and `__` for nesting:
 FLUXRT_SERVER__PORT=9000
 FLUXRT_DATABASE__URL=postgres://user:pass@localhost/fluxrt
 ```
+
+## The CLI
+
+`fluxrt` is the terminal client: it installs apps, manages their secrets and chats with them over the daemon's HTTP API. It lives in [`clients/cli`](clients/cli), its own Go module; `make build` in `runtime/` does not build it.
+
+> `runtime/bin/fluxrt` is a different binary with the same name: the app developer tool (`lint`, `compile`, `inspect`).
+
+```bash
+cd clients/cli && go build -o bin/fluxrt ./cmd/fluxrt
+export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
+```
+
+| Command | What it does |
+|---|---|
+| `fluxrt status`, `fluxrt doctor` | Is the daemon reachable; are the prerequisites there |
+| `fluxrt install <path\|hub://…\|builtin://…>` | Install an app, or upgrade it after raising its `version` |
+| `fluxrt secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
+| `fluxrt chat <app>` | Chat with an app in the terminal |
+| `fluxrt list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |
+| `fluxrt enable`, `disable`, `uninstall [--purge]` | Manage an app's lifecycle |
+
+**Signing in.** A local daemon starts with authentication off (`auth.enabled: false`): no login is needed, and any caller may install from a path on the daemon's machine. When the daemon has authentication on, run `fluxrt login --auth-url <your identity server>` (or set `FLUXRT_AUTH_URL`) first; installing from a path is then reserved to administrators. The CLI finds the daemon on its own; set `FLUXRT_URL` to point it at another one.
 
 ## How the repository is laid out
 
@@ -158,4 +248,11 @@ The software is the same for everyone. The team that writes it offers support wi
 
 ## License
 
-Free to use, embed and modify in your own products, commercial ones included. The runtime and the gateway are under the [Functional Source License (FSL-1.1-ALv2)](LICENSE): the one thing it reserves is offering FluxRT as a competing agent runtime or hosted service, and each version becomes Apache-2.0 two years after release. The module SDK, the clients, the dashboard and the examples are [Apache-2.0](pkg/LICENSE). [LICENSING.md](LICENSING.md) answers the usual questions; [NOTICE](NOTICE) lists third-party components.
+Free to use, embed and modify in your own products, commercial ones included.
+
+| Part | Licence |
+|---|---|
+| Runtime (`runtime/`) and gateway (`gateway/`) | [FSL-1.1-ALv2](LICENSE): everything is allowed except offering FluxRT as a competing agent runtime or hosted service. Each version becomes Apache-2.0 two years after its release. |
+| Module and middleware SDK (`runtime/pkg/`), CLI and clients (`clients/`), dashboard (`dashboard/`), examples (`runtime/examples/`) | [Apache-2.0](runtime/pkg/LICENSE) |
+
+[LICENSING.md](LICENSING.md) answers the usual questions; [NOTICE](NOTICE) lists third-party components.
