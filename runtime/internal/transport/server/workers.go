@@ -21,7 +21,6 @@ import (
 
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
@@ -37,6 +36,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 )
 
 func (d *Daemon) startWorkers(ctx context.Context) {
@@ -264,7 +264,7 @@ func (d *Daemon) touchContextSync(sessionID string) {
 }
 
 func (d *Daemon) preWarmContext(sessionID, appID string) {
-	if eng, ok := d.engine.(agentrun.SessionPrewarmer); ok {
+	if eng, ok := d.engine.(harness.SessionPrewarmer); ok {
 		eng.PreWarmSession(sessionID, appID)
 	}
 	d.touchContext(sessionID)

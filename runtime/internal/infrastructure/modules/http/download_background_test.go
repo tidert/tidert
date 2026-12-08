@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -24,10 +24,10 @@ import (
 // instead of a stand-in.
 type moduleDispatcher struct{ m *Module }
 
-func (d *moduleDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (d *moduleDispatcher) Dispatch(ctx context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	raw, err := json.Marshal(call.Args)
 	if err != nil {
-		return agentrun.ToolOutcome{Status: "errored", Error: err.Error()}
+		return harness.ToolOutcome{Status: "errored", Error: err.Error()}
 	}
 	r, derr := d.m.download(ctx, raw)
 	if derr != nil || !r.Success {
@@ -35,13 +35,13 @@ func (d *moduleDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvoc
 		if errMsg == "" && derr != nil {
 			errMsg = derr.Error()
 		}
-		return agentrun.ToolOutcome{Status: "errored", Error: errMsg}
+		return harness.ToolOutcome{Status: "errored", Error: errMsg}
 	}
 	note := ""
 	if data, ok := r.Data.(map[string]any); ok {
 		note, _ = data["note"].(string)
 	}
-	return agentrun.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: note}}}
+	return harness.ToolOutcome{Status: "completed", Parts: []sessionstore.MessagePart{{Type: "text", Text: note}}}
 }
 
 // TestBackgroundDownload_ForcedDetachesAndNotifies wires the REAL Module,
@@ -70,7 +70,7 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 
 	const sessionID = "bg-download-session"
 	start := time.Now()
-	out := pd.Dispatch(ctx, agentrun.ToolInvocation{
+	out := pd.Dispatch(ctx, harness.ToolInvocation{
 		Name:      "http.download",
 		SessionID: sessionID,
 		Args:      map[string]any{"url": srv.URL + "/asset.bin", "background": true},
@@ -90,7 +90,7 @@ func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
 	// Waiting here would legitimately suppress the very notification this
 	// test is trying to observe.
 	deadline := time.Now().Add(3 * time.Second)
-	var st agentrun.BackgroundStatus
+	var st harness.BackgroundStatus
 	for {
 		var err error
 		st, err = mgr.Status(context.Background(), sessionID, taskID)
@@ -153,7 +153,7 @@ func TestBackgroundDownload_AutoPromotesWithoutFlag(t *testing.T) {
 	ctx := workdir.WithPathPolicy(context.Background(), pp)
 
 	start := time.Now()
-	out := pd.Dispatch(ctx, agentrun.ToolInvocation{
+	out := pd.Dispatch(ctx, harness.ToolInvocation{
 		Name:      "http.download",
 		SessionID: "bg-download-auto",
 		Args:      map[string]any{"url": srv.URL + "/never-flagged.bin"},

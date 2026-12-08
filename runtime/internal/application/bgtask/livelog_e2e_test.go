@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -20,12 +20,12 @@ type streamingDispatcher struct {
 	released atomic.Bool
 }
 
-func (s *streamingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (s *streamingDispatcher) Dispatch(ctx context.Context, _ harness.ToolInvocation) harness.ToolOutcome {
 	sink := tool.LiveSinkFromContext(ctx)
 	for i, line := range s.lines {
 		select {
 		case <-ctx.Done():
-			return agentrun.ToolOutcome{Status: "cancelled", Error: ctx.Err().Error()}
+			return harness.ToolOutcome{Status: "cancelled", Error: ctx.Err().Error()}
 		default:
 		}
 		if sink != nil {
@@ -36,7 +36,7 @@ func (s *streamingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvoc
 		}
 	}
 	s.released.Store(true)
-	return agentrun.ToolOutcome{
+	return harness.ToolOutcome{
 		Status: "completed",
 		Parts: []sessionstore.MessagePart{
 			{Type: sessionstore.PartTypeText, Text: "done"},
@@ -59,7 +59,7 @@ func TestLiveLog_E2E_StatusReturnsLiveOutputWhileRunning(t *testing.T) {
 	mgr := bgtask.New()
 	mgr.AttachDispatcher(disp)
 
-	taskID, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
+	taskID, err := mgr.Launch(context.Background(), harness.LaunchRequest{
 		SessionID: "s1",
 		Tool:      "bash.run",
 		Args:      map[string]any{"command": "fake"},
@@ -68,7 +68,7 @@ func TestLiveLog_E2E_StatusReturnsLiveOutputWhileRunning(t *testing.T) {
 		t.Fatalf("launch: %v", err)
 	}
 
-	var st agentrun.BackgroundStatus
+	var st harness.BackgroundStatus
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		st, err = mgr.Status(context.Background(), "s1", taskID)

@@ -8,7 +8,8 @@ services:
   runtime:
     <<: *local
     build:
-      context: ../../runtime
+      context: ../..
+      dockerfile: runtime/Dockerfile
     environment:
       FLUXRT_SERVER__HOST: 127.0.0.1
       FLUXRT_SERVER__PORT: "8000"

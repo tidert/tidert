@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -98,7 +98,7 @@ func TestDispatch_RejectsNameWithoutDot(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true}}
 	a := dispatch.NewBusAdapter(bus)
 
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "noDot"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "noDot"})
 	if out.Status != "errored" {
 		t.Errorf("status = %q, want errored", out.Status)
 	}
@@ -114,7 +114,7 @@ func TestDispatch_RejectsTrailingDot(t *testing.T) {
 	bus := &fakeBus{}
 	a := dispatch.NewBusAdapter(bus)
 	for _, name := range []string{"filesystem.", ".read", "", "."} {
-		out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: name})
+		out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: name})
 		if out.Status != "errored" {
 			t.Errorf("name=%q : status = %q, want errored", name, out.Status)
 		}
@@ -127,7 +127,7 @@ func TestDispatch_RejectsTrailingDot(t *testing.T) {
 func TestDispatch_SplitsOnFirstDotOnly(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: "ok"}}
 	a := dispatch.NewBusAdapter(bus)
-	_ = a.Dispatch(context.Background(), agentrun.ToolInvocation{
+	_ = a.Dispatch(context.Background(), harness.ToolInvocation{
 		Name: "ns.sub.action",
 		Args: map[string]any{"k": "v"},
 	})
@@ -143,7 +143,7 @@ func TestDispatch_SplitsOnFirstDotOnly(t *testing.T) {
 func TestDispatch_NilArgsEncodesAsNull(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true}}
 	a := dispatch.NewBusAdapter(bus)
-	a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a", Args: nil})
+	a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a", Args: nil})
 	if len(bus.calls) != 1 {
 		t.Fatalf("calls = %d", len(bus.calls))
 	}
@@ -155,7 +155,7 @@ func TestDispatch_NilArgsEncodesAsNull(t *testing.T) {
 func TestDispatch_EmptyArgsEncodesAsEmptyObject(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true}}
 	a := dispatch.NewBusAdapter(bus)
-	a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a", Args: map[string]any{}})
+	a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a", Args: map[string]any{}})
 	if string(bus.calls[0].Params) != "{}" {
 		t.Errorf("empty args → params = %q, want {}", bus.calls[0].Params)
 	}
@@ -171,7 +171,7 @@ func TestDispatch_RoundtripsComplexArgs(t *testing.T) {
 		"nested":  map[string]any{"x": "y"},
 		"unicode": "café 日本語 🦀",
 	}
-	a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a", Args: args})
+	a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a", Args: args})
 	if len(bus.calls) != 1 {
 		t.Fatalf("calls = %d", len(bus.calls))
 	}
@@ -190,7 +190,7 @@ func TestDispatch_RoundtripsComplexArgs(t *testing.T) {
 func TestDispatch_RejectsUnmarshallableArgs(t *testing.T) {
 	bus := &fakeBus{}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{
 		Name: "m.a", Args: map[string]any{"x": math.NaN()},
 	})
 	if out.Status != "errored" {
@@ -207,7 +207,7 @@ func TestDispatch_RejectsUnmarshallableArgs(t *testing.T) {
 func TestDispatch_BusErrorBecomesErrored(t *testing.T) {
 	bus := &fakeBus{defaultErr: errors.New("module not found")}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Status != "errored" {
 		t.Errorf("status = %q, want errored", out.Status)
 	}
@@ -219,7 +219,7 @@ func TestDispatch_BusErrorBecomesErrored(t *testing.T) {
 func TestDispatch_NonSuccessResultBecomesErrored(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: false, Error: "permission denied"}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Status != "errored" {
 		t.Errorf("status = %q", out.Status)
 	}
@@ -231,7 +231,7 @@ func TestDispatch_NonSuccessResultBecomesErrored(t *testing.T) {
 func TestDispatch_NonSuccessNoMessageGetsSentinel(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: false}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Status != "errored" || out.Error == "" {
 		t.Errorf("want errored with non-empty msg, got status=%q err=%q", out.Status, out.Error)
 	}
@@ -244,7 +244,7 @@ func TestDispatch_FailedResultIncludesOutputParts(t *testing.T) {
 		Data:    map[string]any{"stderr": "npm ERR! missing package.json", "exit_code": 1},
 	}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "bash.run"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run"})
 	if out.Status != "errored" {
 		t.Fatalf("status = %q", out.Status)
 	}
@@ -259,7 +259,7 @@ func TestDispatch_FailedResultIncludesOutputParts(t *testing.T) {
 func TestDispatch_StringDataPassesThrough(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: "hello world"}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Status != "completed" {
 		t.Fatalf("status = %q", out.Status)
 	}
@@ -286,7 +286,7 @@ func TestDispatch_DiffAndMetadataAreClientOnly(t *testing.T) {
 		},
 	}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "filesystem.edit"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "filesystem.edit"})
 
 	if out.Diff == nil || out.Diff.Unified == "" {
 		t.Fatal("diff view must reach the outcome (client channel)")
@@ -307,7 +307,7 @@ func TestDispatch_DiffAndMetadataAreClientOnly(t *testing.T) {
 func TestDispatch_BytesDataDecodedAsUTF8(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: []byte("byte payload")}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Parts[0].Text != "byte payload" {
 		t.Errorf("bytes → text = %q", out.Parts[0].Text)
 	}
@@ -320,7 +320,7 @@ func TestDispatch_StructDataJSONIndented(t *testing.T) {
 	}
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: []entry{{"a", 1}, {"b", 2}}}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if !strings.Contains(out.Parts[0].Text, `"name": "a"`) {
 		t.Errorf("expected indented JSON, got %q", out.Parts[0].Text)
 	}
@@ -332,7 +332,7 @@ func TestDispatch_StructDataJSONIndented(t *testing.T) {
 func TestDispatch_NilDataIsEmptyString(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: nil}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Parts[0].Text != "" {
 		t.Errorf("nil data → text = %q, want empty", out.Parts[0].Text)
 	}
@@ -344,7 +344,7 @@ func TestDispatch_PassesContextToBus(t *testing.T) {
 	type ctxKey string
 	const k ctxKey = "sentinel"
 	parent := context.WithValue(context.Background(), k, "marker")
-	a.Dispatch(parent, agentrun.ToolInvocation{Name: "m.a"})
+	a.Dispatch(parent, harness.ToolInvocation{Name: "m.a"})
 	got := bus.calls[0].Ctx.Value(k)
 	if got != "marker" {
 		t.Errorf("ctx not propagated : value = %v", got)
@@ -362,9 +362,9 @@ func TestDispatch_CancellationStopsBlockedCall(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	done := make(chan agentrun.ToolOutcome, 1)
+	done := make(chan harness.ToolOutcome, 1)
 	go func() {
-		done <- a.Dispatch(ctx, agentrun.ToolInvocation{Name: "m.a"})
+		done <- a.Dispatch(ctx, harness.ToolInvocation{Name: "m.a"})
 	}()
 
 	time.Sleep(20 * time.Millisecond)
@@ -384,21 +384,21 @@ func TestDispatch_CancellationStopsBlockedCall(t *testing.T) {
 func TestDispatch_DurationAlwaysPopulated(t *testing.T) {
 	bus := &fakeBus{defaultResult: tool.Result{Success: true}}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.DurationMs < 0 {
 		t.Errorf("success duration = %d (negative)", out.DurationMs)
 	}
 
 	bus2 := &fakeBus{defaultErr: errors.New("boom")}
 	a2 := dispatch.NewBusAdapter(bus2)
-	out2 := a2.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out2 := a2.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out2.DurationMs < 0 {
 		t.Errorf("error duration = %d (negative)", out2.DurationMs)
 	}
 
 	bus3 := &fakeBus{}
 	a3 := dispatch.NewBusAdapter(bus3)
-	out3 := a3.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "bad"})
+	out3 := a3.Dispatch(context.Background(), harness.ToolInvocation{Name: "bad"})
 	if out3.DurationMs < 0 {
 		t.Errorf("bad-name duration = %d (negative)", out3.DurationMs)
 	}
@@ -414,7 +414,7 @@ func TestDispatch_NowFnPinsDuration(t *testing.T) {
 			return time.Unix(0, (n-1)*42*int64(time.Millisecond))
 		},
 	}
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.DurationMs != 42 {
 		t.Errorf("DurationMs = %d, want 42", out.DurationMs)
 	}
@@ -434,7 +434,7 @@ func TestDispatch_ConcurrentCallsAllReachBus(t *testing.T) {
 	for i := 0; i < N; i++ {
 		go func(i int) {
 			defer wg.Done()
-			out := a.Dispatch(context.Background(), agentrun.ToolInvocation{
+			out := a.Dispatch(context.Background(), harness.ToolInvocation{
 				Name: "m.a",
 				Args: map[string]any{"i": i},
 			})
@@ -464,7 +464,7 @@ func TestDispatch_ConcurrentCallsCarryOwnArgs(t *testing.T) {
 	for i := 0; i < N; i++ {
 		go func(i int) {
 			defer wg.Done()
-			out := a.Dispatch(context.Background(), agentrun.ToolInvocation{
+			out := a.Dispatch(context.Background(), harness.ToolInvocation{
 				Name: "m.a",
 				Args: map[string]any{"i": i},
 			})
@@ -480,7 +480,7 @@ func TestDispatch_ConcurrentCallsCarryOwnArgs(t *testing.T) {
 func TestDispatch_ErrorMessagesIncludeToolName(t *testing.T) {
 	bus := &fakeBus{defaultErr: errors.New("boom")}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "filesystem.read"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "filesystem.read"})
 	if !strings.Contains(out.Error, "filesystem.read") {
 		t.Errorf("error %q must include tool name for diagnosability", out.Error)
 	}
@@ -492,7 +492,7 @@ func TestDispatch_BusErrAndResultErrBothIncluded(t *testing.T) {
 		defaultResult: tool.Result{Success: false, Error: "wrapped detail"},
 	}
 	a := dispatch.NewBusAdapter(bus)
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if !strings.Contains(out.Error, "module not found") {
 		t.Errorf("missing bus err: %q", out.Error)
 	}
@@ -503,7 +503,7 @@ func TestDispatch_BusErrAndResultErrBothIncluded(t *testing.T) {
 
 func TestDispatch_NilBusField(t *testing.T) {
 	a := &dispatch.BusAdapter{Bus: nil}
-	out := a.Dispatch(context.Background(), agentrun.ToolInvocation{Name: "m.a"})
+	out := a.Dispatch(context.Background(), harness.ToolInvocation{Name: "m.a"})
 	if out.Status != "errored" || !strings.Contains(out.Error, "bus is nil") {
 		t.Errorf("nil-bus dispatch: status=%q err=%q", out.Status, out.Error)
 	}
@@ -511,7 +511,7 @@ func TestDispatch_NilBusField(t *testing.T) {
 
 func connectorIdentityApp(t *testing.T, a *dispatch.BusAdapter, bus *fakeBus, name string) string {
 	t.Helper()
-	a.Dispatch(context.Background(), agentrun.ToolInvocation{
+	a.Dispatch(context.Background(), harness.ToolInvocation{
 		CallID: "c1", Name: name, AppID: "member-app", UserID: "u1", SessionID: "s1",
 	})
 	bus.mu.Lock()

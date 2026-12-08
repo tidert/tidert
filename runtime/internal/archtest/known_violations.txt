@@ -1,5 +1,4 @@
 internal/application/adapter -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
-internal/application/agentrun -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db
 internal/application/appmgr -> github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models

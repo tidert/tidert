@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
@@ -18,13 +18,13 @@ func runShellStreamingTask(
 	m *bash.Module,
 	command string,
 	wantLines int,
-) (mid, final agentrun.BackgroundStatus) {
+) (mid, final harness.BackgroundStatus) {
 	t.Helper()
 	mgr := bgtask.New()
 	mgr.AttachDispatcher(bashDispatcher{m: m})
 
 	const sid = "s1"
-	id, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
+	id, err := mgr.Launch(context.Background(), harness.LaunchRequest{
 		SessionID: sid, AppID: "app", UserID: "u", AgentID: "main",
 		Tool: "bash.run", Args: map[string]any{"command": command, "timeout_seconds": 30},
 	})

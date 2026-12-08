@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -33,8 +33,8 @@ func TestShellAuthorship_FilesACommandWritesAreSignedByTheAgent(t *testing.T) {
 	mustWrite(t, filepath.Join(wd, "Rapport.md"), "by someone else")
 	recordAuthors(wd, userAuthor("alice"), "Rapport.md")
 
-	ctx := agentrun.WithCallStart(context.Background(), start)
-	d.afterToolSuccess(ctx, agentrun.ToolInvocation{SessionID: "member-sess"}, "bash", "run")
+	ctx := harness.WithCallStart(context.Background(), start)
+	d.afterToolSuccess(ctx, harness.ToolInvocation{SessionID: "member-sess"}, "bash", "run")
 
 	recs := readAuthors(wd)
 	if a := recs["Projets/Site/Code/index.html"].CreatedBy; a == nil || a.Type != "agent" || a.Handle != "code" {

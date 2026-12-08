@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/google/uuid"
 
@@ -33,7 +33,7 @@ type Waker interface {
 }
 
 type Manager struct {
-	dispatcher agentrun.ToolDispatcher
+	dispatcher harness.ToolDispatcher
 
 	sink EventSink
 
@@ -211,7 +211,7 @@ func New() *Manager {
 	}
 }
 
-func (m *Manager) AttachDispatcher(d agentrun.ToolDispatcher) {
+func (m *Manager) AttachDispatcher(d harness.ToolDispatcher) {
 	m.dispatcher = d
 }
 
@@ -253,8 +253,8 @@ type task struct {
 	devServerOnce sync.Once
 }
 
-func (t *task) snapshot() agentrun.BackgroundStatus {
-	s := agentrun.BackgroundStatus{
+func (t *task) snapshot() harness.BackgroundStatus {
+	s := harness.BackgroundStatus{
 		TaskID:    t.id,
 		Name:      t.name,
 		StartedAt: t.startedAt,
@@ -274,7 +274,7 @@ func (t *task) snapshot() agentrun.BackgroundStatus {
 	return s
 }
 
-func (m *Manager) Launch(ctx context.Context, req agentrun.LaunchRequest) (string, error) {
+func (m *Manager) Launch(ctx context.Context, req harness.LaunchRequest) (string, error) {
 	if m.dispatcher == nil {
 		return "", errors.New("background: dispatcher not attached")
 	}
@@ -358,7 +358,7 @@ func (m *Manager) runTask(ctx context.Context, t *task) {
 	}()
 
 	dispatchCtx := tool.WithStdinPipe(tool.WithLiveSink(tool.WithBackground(ctx), t.live), stdinR)
-	out := m.dispatcher.Dispatch(dispatchCtx, agentrun.ToolInvocation{
+	out := m.dispatcher.Dispatch(dispatchCtx, harness.ToolInvocation{
 		CallID:    t.id,
 		Name:      t.name,
 		Args:      t.args,
@@ -517,24 +517,24 @@ func (m *Manager) DrainNotificationsPeek(sessionID string) []CompletionNotificat
 	return out
 }
 
-func (m *Manager) Status(_ context.Context, sessionID, taskID string) (agentrun.BackgroundStatus, error) {
+func (m *Manager) Status(_ context.Context, sessionID, taskID string) (harness.BackgroundStatus, error) {
 	tbl := m.tableFor(sessionID)
 	tbl.mu.Lock()
 	defer tbl.mu.Unlock()
 	t, ok := tbl.tasks[taskID]
 	if !ok {
-		return agentrun.BackgroundStatus{}, fmt.Errorf("background: task %q not found", taskID)
+		return harness.BackgroundStatus{}, fmt.Errorf("background: task %q not found", taskID)
 	}
 	return t.snapshot(), nil
 }
 
-func (m *Manager) Wait(ctx context.Context, sessionID, taskID string, timeoutSecs float64) (agentrun.BackgroundStatus, error) {
+func (m *Manager) Wait(ctx context.Context, sessionID, taskID string, timeoutSecs float64) (harness.BackgroundStatus, error) {
 	tbl := m.tableFor(sessionID)
 	tbl.mu.Lock()
 	t, ok := tbl.tasks[taskID]
 	tbl.mu.Unlock()
 	if !ok {
-		return agentrun.BackgroundStatus{}, fmt.Errorf("background: task %q not found", taskID)
+		return harness.BackgroundStatus{}, fmt.Errorf("background: task %q not found", taskID)
 	}
 
 	if timeoutSecs > 0 {
@@ -616,12 +616,12 @@ func (m *Manager) CancelAllForSession(sessionID string) int {
 	return len(cancels)
 }
 
-func (m *Manager) List(_ context.Context, sessionID string) ([]agentrun.BackgroundStatus, error) {
+func (m *Manager) List(_ context.Context, sessionID string) ([]harness.BackgroundStatus, error) {
 	tbl := m.tableFor(sessionID)
 	tbl.mu.Lock()
 	defer tbl.mu.Unlock()
 	m.reapLocked(tbl)
-	out := make([]agentrun.BackgroundStatus, 0, len(tbl.tasks))
+	out := make([]harness.BackgroundStatus, 0, len(tbl.tasks))
 	for _, t := range tbl.tasks {
 		out = append(out, t.snapshot())
 	}
@@ -664,4 +664,4 @@ func (m *Manager) now() time.Time {
 	return time.Now()
 }
 
-var _ agentrun.BackgroundManager = (*Manager)(nil)
+var _ harness.BackgroundManager = (*Manager)(nil)

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -199,17 +199,17 @@ func TestHookSource_ForAgent_NilSafe(t *testing.T) {
 }
 
 type stubDispatcher struct {
-	out agentrun.ToolOutcome
-	got agentrun.ToolInvocation
+	out harness.ToolOutcome
+	got harness.ToolInvocation
 }
 
-func (s *stubDispatcher) Dispatch(_ context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (s *stubDispatcher) Dispatch(_ context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	s.got = call
 	return s.out
 }
 
 func TestDispatchCaller_HappyPath(t *testing.T) {
-	disp := &stubDispatcher{out: agentrun.ToolOutcome{Status: "completed"}}
+	disp := &stubDispatcher{out: harness.ToolOutcome{Status: "completed"}}
 	c := dispatchCaller{d: disp}
 	if _, err := c.Call(context.Background(), "filesystem.read",
 		map[string]any{"path": "/x"}); err != nil {
@@ -227,7 +227,7 @@ func TestDispatchCaller_HappyPath(t *testing.T) {
 }
 
 func TestDispatchCaller_ErroredOutcomeBecomesError(t *testing.T) {
-	disp := &stubDispatcher{out: agentrun.ToolOutcome{
+	disp := &stubDispatcher{out: harness.ToolOutcome{
 		Status: "errored", Error: "denied by policy",
 	}}
 	c := dispatchCaller{d: disp}

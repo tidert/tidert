@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
@@ -18,7 +18,7 @@ func TestQueueIntegration_DequeueDrainsTheRow(t *testing.T) {
 	release := make(chan struct{})
 	firstRunning := make(chan struct{})
 	var once sync.Once
-	runner := newSessionRunner(func(_ context.Context, in agentrun.TurnInput) error {
+	runner := newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
 		if in.ClientMessageID == "first" {
 			once.Do(func() { close(firstRunning) })
 			<-release
@@ -44,7 +44,7 @@ func TestQueueIntegration_DequeueDrainsTheRow(t *testing.T) {
 	}
 
 	_, _, _, err := runner.SubmitUserTurn(
-		agentrun.TurnInput{AppID: "app", SessionID: sid, ClientMessageID: "first", Message: "un"},
+		harness.TurnInput{AppID: "app", SessionID: sid, ClientMessageID: "first", Message: "un"},
 		appendUser("first", "un"))
 	if err != nil {
 		t.Fatalf("first submit: %v", err)
@@ -52,7 +52,7 @@ func TestQueueIntegration_DequeueDrainsTheRow(t *testing.T) {
 	<-firstRunning
 
 	queued, _, _, err := runner.SubmitUserTurn(
-		agentrun.TurnInput{AppID: "app", SessionID: sid, ClientMessageID: "second", Message: "deux"},
+		harness.TurnInput{AppID: "app", SessionID: sid, ClientMessageID: "second", Message: "deux"},
 		appendUser("second", "deux"))
 	if err != nil || !queued {
 		t.Fatalf("second submit: queued=%v err=%v", queued, err)

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
@@ -26,7 +26,7 @@ func TestChannelBusy_AnotherConversationIsAnsweredWithoutStoppingTheWork(t *test
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
-	d.sessionRunner = newSessionRunner(func(context.Context, agentrun.TurnInput) error { return nil }, 0, slog.Default())
+	d.sessionRunner = newSessionRunner(func(context.Context, harness.TurnInput) error { return nil }, 0, slog.Default())
 	d.sessionRunner.registerCancel("member-sess", func(error) {})
 
 	if err := d.channelDeliverToMember(ctx, "thread-sess", "code", "Tu peux me dire où est le logo ?", "", 2, ""); err != nil {

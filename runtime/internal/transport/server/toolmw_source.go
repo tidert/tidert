@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
@@ -107,7 +107,7 @@ type toolPipelineSource struct {
 	logger *slog.Logger
 
 	mu    sync.RWMutex
-	cache map[string]agentrun.ToolPipeline
+	cache map[string]harness.ToolPipeline
 }
 
 func newToolPipelineSource(apps appGetter, emb *embeddings.Client, resolver toolmw.ToolResolver, logger *slog.Logger) *toolPipelineSource {
@@ -122,7 +122,7 @@ func newToolPipelineSource(apps appGetter, emb *embeddings.Client, resolver tool
 		apps:   apps,
 		deps:   deps,
 		logger: logger,
-		cache:  map[string]agentrun.ToolPipeline{},
+		cache:  map[string]harness.ToolPipeline{},
 	}
 }
 
@@ -150,7 +150,7 @@ func newToolResolver(reg *module.Registry) toolmw.ToolResolver {
 	}
 }
 
-func (s *toolPipelineSource) PipelineFor(appID, moduleID string) agentrun.ToolPipeline {
+func (s *toolPipelineSource) PipelineFor(appID, moduleID string) harness.ToolPipeline {
 	key := appID + "\x00" + moduleID
 	s.mu.RLock()
 	p, ok := s.cache[key]
@@ -161,14 +161,14 @@ func (s *toolPipelineSource) PipelineFor(appID, moduleID string) agentrun.ToolPi
 	return s.resolve(key, appID, moduleID)
 }
 
-func (s *toolPipelineSource) resolve(key, appID, moduleID string) agentrun.ToolPipeline {
+func (s *toolPipelineSource) resolve(key, appID, moduleID string) harness.ToolPipeline {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if p, ok := s.cache[key]; ok {
 		return p
 	}
 
-	var result agentrun.ToolPipeline
+	var result harness.ToolPipeline
 	if ra, err := s.apps.Get(context.Background(), appID); err == nil &&
 		ra != nil && ra.Definition != nil && ra.Definition.Tools != nil {
 		if mb, ok := ra.Definition.Tools.Modules[moduleID]; ok && len(mb.Middleware) > 0 {
@@ -191,4 +191,4 @@ func (e embedderAdapter) Embed(ctx context.Context, text string) ([]float32, err
 	return []float32(vecs[0]), nil
 }
 
-var _ agentrun.PipelineSource = (*toolPipelineSource)(nil)
+var _ harness.PipelineSource = (*toolPipelineSource)(nil)

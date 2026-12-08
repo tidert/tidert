@@ -1,10 +1,10 @@
 package dispatch
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/agentrun; these names keep the callers compiling unchanged.
-type PipelineSource = agentrun.PipelineSource
-type ToolPipeline = agentrun.ToolPipeline
+// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+type PipelineSource = harness.PipelineSource
+type ToolPipeline = harness.ToolPipeline
 
-var CallStart = agentrun.CallStart
-var WithCallStart = agentrun.WithCallStart
+var CallStart = harness.CallStart
+var WithCallStart = harness.WithCallStart

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
@@ -25,25 +25,25 @@ const (
 )
 
 type PromotingDispatcher struct {
-	inner     agentrun.ToolDispatcher
+	inner     harness.ToolDispatcher
 	mgr       *Manager
 	threshold time.Duration
 }
 
-func NewPromotingDispatcher(inner agentrun.ToolDispatcher, mgr *Manager, threshold time.Duration) *PromotingDispatcher {
+func NewPromotingDispatcher(inner harness.ToolDispatcher, mgr *Manager, threshold time.Duration) *PromotingDispatcher {
 	if threshold <= 0 {
 		threshold = DefaultPromoteThreshold
 	}
 	return &PromotingDispatcher{inner: inner, mgr: mgr, threshold: threshold}
 }
 
-func (p *PromotingDispatcher) Dispatch(ctx context.Context, call agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (p *PromotingDispatcher) Dispatch(ctx context.Context, call harness.ToolInvocation) harness.ToolOutcome {
 	name := toolname.ResolveAlias(toolname.Canonicalize(call.Name))
 	forced := forcedBackground(call.Args)
 	if !p.eligible(ctx, name, forced) {
 		return p.inner.Dispatch(ctx, call)
 	}
-	taskID, err := p.mgr.Launch(ctx, agentrun.LaunchRequest{
+	taskID, err := p.mgr.Launch(ctx, harness.LaunchRequest{
 		SessionID: call.SessionID,
 		AppID:     call.AppID,
 		UserID:    call.UserID,
@@ -91,7 +91,7 @@ func forcedBackground(args map[string]any) bool {
 	return b
 }
 
-func outcomeFromStatus(st agentrun.BackgroundStatus) agentrun.ToolOutcome {
+func outcomeFromStatus(st harness.BackgroundStatus) harness.ToolOutcome {
 	status := stateCompleted
 	if st.State == stateErrored || st.State == stateCancelled {
 		status = stateErrored
@@ -100,14 +100,14 @@ func outcomeFromStatus(st agentrun.BackgroundStatus) agentrun.ToolOutcome {
 	if text == "" {
 		text = st.Log
 	}
-	return agentrun.ToolOutcome{
+	return harness.ToolOutcome{
 		Status: status,
 		Error:  st.Error,
 		Parts:  []sessionstore.MessagePart{{Type: "text", Text: text}},
 	}
 }
 
-func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) agentrun.ToolOutcome {
+func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) harness.ToolOutcome {
 	var lead string
 	if forced {
 		lead = fmt.Sprintf("Started in the background as task_id=%q, as requested.", taskID)
@@ -125,7 +125,7 @@ func (p *PromotingDispatcher) promotedOutcome(taskID string, forced bool) agentr
 			"  - cancel it if needed: background_run(task_id=%q, cancel:true)\n"+
 			"Get on with other work meanwhile; the result will arrive as a system notification.",
 		lead, taskID, taskID)
-	return agentrun.ToolOutcome{
+	return harness.ToolOutcome{
 		Status:   stateCompleted,
 		Parts:    []sessionstore.MessagePart{{Type: "text", Text: msg}},
 		Metadata: map[string]any{"promoted": true, "promoted_task_id": taskID},

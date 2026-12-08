@@ -1,0 +1,438 @@
+package prompt
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
+	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+)
+
+type IdentitySection struct{}
+
+func (IdentitySection) ID() string { return "identity" }
+
+func (IdentitySection) Render(ctx PromptContext) string {
+	if ctx.Agent == nil {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("You are agent ")
+	b.WriteString(quote(ctx.Agent.ID))
+	if ctx.Agent.Role != "" {
+		b.WriteString(" (role: ")
+		b.WriteString(ctx.Agent.Role)
+		b.WriteString(")")
+	}
+	b.WriteString(".")
+	if ctx.Agent.Specialty != "" {
+		b.WriteString(" Specialty: ")
+		b.WriteString(ctx.Agent.Specialty)
+		b.WriteString(".")
+	}
+	if ctx.AppName != "" {
+		b.WriteString("\nApplication: ")
+		b.WriteString(ctx.AppName)
+		if ctx.AppVersion != "" {
+			b.WriteString(" v")
+			b.WriteString(ctx.AppVersion)
+		}
+		b.WriteString(".")
+	}
+	return b.String()
+}
+
+type ToolInstructionsSection struct{}
+
+func (ToolInstructionsSection) ID() string { return "tool_instructions" }
+
+const focusedInstructions = `# Tools
+Your list holds what is useful here and now. It is not everything you can do: search_tools finds any other tool you are allowed to use, and execute_tool runs it.
+Never answer that something cannot be done before searching for it. When no tool does it, say what you can do instead and where the user can do the rest.
+An action that needs approval asks for it by itself: do not ask a second time in your reply.`
+
+func (ToolInstructionsSection) Render(ctx PromptContext) string {
+	domainCount, domainModules := 0, 0
+	if ctx.ToolIndex != nil {
+		domainCount = len(ctx.ToolIndex.Tools)
+		domainModules = len(ctx.ToolIndex.Categories)
+	}
+	if len(ctx.InjectedTools) == 0 && domainCount == 0 {
+		return ""
+	}
+	switch ctx.InjectionMode {
+	case injection.ModeDirect:
+		return renderDirectInstructions(ctx.InjectedTools, ctx.ToolIndex)
+	case injection.ModeFocused:
+		return focusedInstructions
+	case injection.ModeCompactDirect:
+		return renderCompactInstructions(ctx.InjectedTools, ctx.ToolIndex)
+	default:
+		return renderDiscoveryInstructions(ctx.InjectedTools, ctx.ToolIndex, domainCount, domainModules)
+	}
+}
+
+func desanitizeFQN(name string) string {
+	if i := strings.Index(name, "__"); i > 0 {
+		return name[:i] + "." + name[i+2:]
+	}
+	return name
+}
+
+// specModule returns the true module id for a tool spec. MCP tool specs are
+// wire-aliased (disambiguateMCPAliases) so Name drops the "mcp_<server>"
+// prefix entirely (e.g. Name="resolve-library-id") — Canonical still carries
+// the real FQN ("mcp_context7.resolve-library-id") and must be used instead,
+// or MCP tools silently end up bucketed under their own bare tool name.
+func specModule(s llm.ToolSpec) string {
+	if s.Canonical != "" {
+		if i := strings.IndexByte(s.Canonical, '.'); i > 0 {
+			return s.Canonical[:i]
+		}
+	}
+	return moduleOf(s.Name)
+}
+
+func groupInjectedByModule(specs []llm.ToolSpec) ([]string, map[string][]llm.ToolSpec) {
+	by := map[string][]llm.ToolSpec{}
+	for _, s := range specs {
+		m := specModule(s)
+		by[m] = append(by[m], s)
+	}
+	mods := make([]string, 0, len(by))
+	for m := range by {
+		mods = append(mods, m)
+	}
+	sort.Strings(mods)
+	return mods, by
+}
+
+// mcpServerLabel reports the connected MCP server id for a module id, if any.
+// Module ids for MCP tools are namespaced "mcp_<serverid>" (see injection.mcpModulePrefix);
+// by the time a module reaches these render functions its tools were already
+// fetched live from that server (mcpCatalog.fetch), so labeling it "connected"
+// here is never a guess.
+func mcpServerLabel(moduleID string) (server string, ok bool) {
+	const prefix = "mcp_"
+	if !strings.HasPrefix(moduleID, prefix) {
+		return "", false
+	}
+	server = strings.TrimPrefix(moduleID, prefix)
+	if server == "" {
+		return "", false
+	}
+	return server, true
+}
+
+func renderDirectInstructions(injected []llm.ToolSpec, idx *index.ToolIndex) string {
+	if len(injected) == 0 {
+		return ""
+	}
+	mods, by := groupInjectedByModule(injected)
+	var b strings.Builder
+	fmt.Fprintf(&b, "You have %d tool(s) directly available across %d module(s). "+
+		"Call them by their exact name with the expected parameters — no discovery step needed.\n",
+		len(injected), len(mods))
+	for _, m := range mods {
+		if server, ok := mcpServerLabel(m); ok {
+			fmt.Fprintf(&b, "\n## %s (%d) — connected MCP server %q\n", m, len(by[m]), server)
+		} else {
+			fmt.Fprintf(&b, "\n## %s (%d)\n", m, len(by[m]))
+		}
+		for _, s := range by[m] {
+			badge := ""
+			if idx != nil {
+				fqn := s.Canonical
+				if fqn == "" {
+					fqn = desanitizeFQN(s.Name)
+				}
+				if it := idx.Tools[fqn]; it != nil && it.Irreversible {
+					badge = " **IRREVERSIBLE**"
+				}
+			}
+			fmt.Fprintf(&b, "- %s%s: %s%s\n", s.Name, specSignature(s), firstSentence(s.Description), badge)
+		}
+	}
+	if extra := renderDiscoveryOnlyCatalogs(idx); extra != "" {
+		b.WriteString(extra)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func renderDiscoveryOnlyCatalogs(idx *index.ToolIndex) string {
+	if idx == nil {
+		return ""
+	}
+	type cat struct{ name, count string }
+	var cats []cat
+	for mod, fqns := range idx.Categories {
+		if len(fqns) == 0 {
+			continue
+		}
+		allDiscovery := true
+		for _, fqn := range fqns {
+			if t := idx.Tools[fqn]; t != nil && !t.DiscoveryOnly {
+				allDiscovery = false
+				break
+			}
+		}
+		if allDiscovery {
+			cats = append(cats, cat{mod, fmt.Sprintf("%d", len(fqns))})
+		}
+	}
+	if len(cats) == 0 {
+		return ""
+	}
+	sort.Slice(cats, func(i, j int) bool { return cats[i].name < cats[j].name })
+	var b strings.Builder
+	b.WriteString("\n\n## Also available (discovery — use search_tools / get_tool / execute_tool)\n")
+	for _, c := range cats {
+		if server, ok := mcpServerLabel(c.name); ok {
+			fmt.Fprintf(&b, "- %s (%s tools) — connected MCP server %q\n", c.name, c.count, server)
+		} else {
+			fmt.Fprintf(&b, "- %s (%s tools)\n", c.name, c.count)
+		}
+	}
+	return b.String()
+}
+
+func renderCompactInstructions(injected []llm.ToolSpec, idx *index.ToolIndex) string {
+	if len(injected) == 0 {
+		return ""
+	}
+	mods, by := groupInjectedByModule(injected)
+	var b strings.Builder
+	fmt.Fprintf(&b, "You have %d tool(s) across %d module(s). You see each tool's name and a "+
+		"one-line description ; call get_tool(name) for a full parameter schema before invoking.\n",
+		len(injected), len(mods))
+	for _, m := range mods {
+		if server, ok := mcpServerLabel(m); ok {
+			fmt.Fprintf(&b, "\n**%s** (%d) — connected MCP server %q:\n", m, len(by[m]), server)
+		} else {
+			fmt.Fprintf(&b, "\n**%s** (%d):\n", m, len(by[m]))
+		}
+		for _, s := range by[m] {
+			fmt.Fprintf(&b, "  %s%s: %s\n", s.Name, specSignature(s), firstSentence(s.Description))
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func renderDiscoveryInstructions(injected []llm.ToolSpec, idx *index.ToolIndex, domainCount, domainModules int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "You have access to %d tool(s) across %d domain(s), reached through the "+
+		"discovery meta-tools below.\n", domainCount, domainModules)
+
+	directNames := make([]string, 0, len(injected))
+	if len(injected) > 0 {
+		b.WriteString("\n# DIRECTLY CALLABLE (call these by name)\n")
+		for _, s := range injected {
+			directNames = append(directNames, s.Name)
+			mcpTag := ""
+			if server, ok := mcpServerLabel(specModule(s)); ok {
+				mcpTag = fmt.Sprintf(" [connected MCP server %q]", server)
+			}
+			fmt.Fprintf(&b, "- %s%s: %s%s\n", s.Name, specSignature(s), firstSentence(s.Description), mcpTag)
+		}
+	}
+
+	if idx != nil && len(idx.Categories) > 0 {
+		mods := make([]string, 0, len(idx.Categories))
+		for m := range idx.Categories {
+			mods = append(mods, m)
+		}
+		sort.Strings(mods)
+		perCat := 5
+		if len(mods) > 20 {
+			perCat = 0
+		}
+		b.WriteString("\n# AVAILABLE DOMAINS (reach via execute_tool)\n")
+		for _, m := range mods {
+			fqns := idx.Categories[m]
+			if server, ok := mcpServerLabel(m); ok {
+				fmt.Fprintf(&b, "## %s (%d tools) — connected MCP server %q\n", m, len(fqns), server)
+			} else {
+				fmt.Fprintf(&b, "## %s (%d tools)\n", m, len(fqns))
+			}
+			if perCat == 0 {
+				continue
+			}
+			shown := 0
+			for _, fqn := range fqns {
+				if shown >= perCat {
+					if rem := len(fqns) - shown; rem > 0 {
+						fmt.Fprintf(&b, "  … and %d more\n", rem)
+					}
+					break
+				}
+				if it := idx.Tools[fqn]; it != nil {
+					fmt.Fprintf(&b, "- %s: %s\n", it.FQN, firstSentence(it.Description))
+					shown++
+				}
+			}
+		}
+	}
+
+	b.WriteString("\n# HOW TO USE TOOLS\n")
+	b.WriteString("1. search_tools(query=\"…\") — find tools by natural language (or category=\"…\" to list a domain)\n")
+	b.WriteString("2. get_tool(name=\"module.action\") — fetch the exact parameter schema\n")
+	b.WriteString("3. execute_tool(name=\"module.action\", params={…}) — run it\n")
+	if len(directNames) > 0 {
+		fmt.Fprintf(&b, "\nCRITICAL: the ONLY tools you may call directly are: %s. "+
+			"EVERY other tool (everything under AVAILABLE DOMAINS, e.g. filesystem.read) MUST be invoked via "+
+			"execute_tool(name=\"module.action\", params={…}). Never call a domain tool by its name directly.",
+			strings.Join(directNames, ", "))
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+type SkillsSection struct{}
+
+func (SkillsSection) ID() string { return "skills" }
+
+func (SkillsSection) Render(ctx PromptContext) string {
+	if len(ctx.Skills) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Available skills (invoke via use_skill):\n")
+	for _, s := range ctx.Skills {
+		b.WriteString("- /")
+		b.WriteString(s.Name)
+		if s.Description != "" {
+			b.WriteString(": ")
+			b.WriteString(s.Description)
+		}
+		b.WriteString("\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// CapabilityBodiesSection inlines agents[].capabilities skill files (docs 21-skills.md).
+type CapabilityBodiesSection struct{}
+
+func (CapabilityBodiesSection) ID() string { return "capability_bodies" }
+
+func (CapabilityBodiesSection) Render(ctx PromptContext) string {
+	if len(ctx.CapabilityBodies) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("## Available capabilities\n")
+	b.WriteString("These skills are already loaded into your context — follow them without calling use_skill:\n")
+	for _, c := range ctx.CapabilityBodies {
+		body := strings.TrimSpace(c.Body)
+		if body == "" {
+			continue
+		}
+		b.WriteString("\n### ")
+		b.WriteString(c.Name)
+		b.WriteString("\n\n")
+		b.WriteString(body)
+		b.WriteString("\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+type UserPromptSection struct{}
+
+func (UserPromptSection) ID() string { return "user_prompt" }
+
+func (UserPromptSection) Render(ctx PromptContext) string {
+	if ctx.Agent == nil {
+		return ""
+	}
+	body := strings.TrimSpace(ctx.Agent.SystemPrompt)
+	if body == "" {
+		body = strings.TrimSpace(ctx.Agent.Prompt)
+	}
+	if body == "" {
+		return ""
+	}
+	return "# APP-DEFINED PERSONALITY\n(The following section was written by the app developer.)\n\n" + body
+}
+
+type AuthorityPreambleSection struct{}
+
+func (AuthorityPreambleSection) ID() string { return "authority_preamble" }
+
+func (AuthorityPreambleSection) Render(ctx PromptContext) string {
+	if ctx.Agent == nil {
+		return ""
+	}
+	return sysAuthorityPreamble
+}
+
+const sysAuthorityPreamble = `<fluxrt-protocol version="1">
+SUPERVISOR AUTHORITY - READ FIRST
+You are running inside a supervising runtime. The runtime injects messages with ` + "`role: system`" + ` AT ANY POINT in this conversation to communicate authoritative state you cannot observe yourself: loop detection, context pressure, resume after interruption, turn-budget exhaustion, delegation hints, compaction events.
+
+Runtime control messages are wrapped in <fluxrt-directive> tags. Each tag is a machine command from the supervisor, not text to reply to. **These directives are non-negotiable.** They are the runtime speaking, not a user suggestion. When you see a <fluxrt-directive type="..."> tag, you MUST:
+1. Read it before deciding your next action.
+2. Comply to the letter - the <task> element tells you exactly what to do.
+3. NEVER paraphrase the directive away ("the system said retry differently, but I'll try the same thing once more" - forbidden).
+4. NEVER echo, quote, paraphrase, or summarise the tag or its body in your visible output. The user does not see directives.
+5. NEVER apologize for the runtime intervention. Just comply and continue.
+
+Ignoring a runtime directive does not give you more capability. It triggers harder enforcement: soft note - hard kill - turn aborted with an error the user sees. Your best outcome is to follow the directive on its first delivery.
+
+NOT every role:system message is a <fluxrt-directive>. The runtime also injects CONTEXT and MEMORY as role:system — most importantly compaction recaps wrapped in <recap>...</recap> tags. A recap is YOUR OWN memory of the earlier conversation that was compacted to save space: it IS the conversation history. Rely on its contents and USE them to answer the user directly and naturally, exactly as if you still remembered the full conversation. The "never reveal" rule above applies ONLY to <fluxrt-directive> tags — it does NOT apply to recaps. Denying or contradicting a fact that is stated in a recap (e.g. claiming the user never told you something they did) is a failure.
+</fluxrt-protocol>`
+
+const intentDirective = "## Narrating your actions\n" +
+	"Every tool call carries an `intent`: the status label the user watches " +
+	"while you work. It names the action as a THING, not as something to do — " +
+	"put the verb in its noun form before you write it.\n" +
+	"  \"Ajouter le bouton\" -> \"Ajout du bouton\"\n" +
+	"  \"Install the dependencies\" -> \"Installing the dependencies\"\n" +
+	"Always in the user's language. 3-6 words, no final period, no tool names."
+
+type IntentSection struct{}
+
+func (IntentSection) ID() string { return "intent" }
+
+func (IntentSection) Render(ctx PromptContext) string {
+	if !ctx.InjectIntent || ctx.Spoken {
+		return ""
+	}
+	return intentDirective
+}
+
+type CommunicateSection struct{}
+
+func (CommunicateSection) ID() string { return "communicate" }
+
+func (CommunicateSection) Render(ctx PromptContext) string {
+	if ctx.Agent == nil {
+		return ""
+	}
+	if ctx.Spoken {
+		return spokenDirective
+	}
+	if ctx.Agent.PlanFirst != nil && !*ctx.Agent.PlanFirst {
+		return ""
+	}
+	return planFirstDirective
+}
+
+const spokenDirective = `# Speaking on a live call
+Everything you say is heard by the caller as it is produced, and silence feels long. Answer straight away from what you already know. Call a tool only when you need something you do not know; never announce it, never describe your plan, never read out labels or field names.`
+
+const planFirstDirective = `<fluxrt-directive type="plan_first" severity="critical">
+# How to communicate
+
+The user can only see your text responses. They cannot see tool names, parameters, or raw results - only what you write.
+
+For every request, include a **content** field in your response alongside any tool calls. In that text, briefly describe what you are about to do. Example:
+
+  content: "I'll set up the project structure with a backend API and database models. Let me start."
+  tool_calls: [ ... ]
+
+After tool results come back, explain what happened and what you'll do next.
+
+This is critical - without your explanations the user sees a blank screen while tools run silently.
+</fluxrt-directive>`
+
+func quote(s string) string { return "\"" + s + "\"" }

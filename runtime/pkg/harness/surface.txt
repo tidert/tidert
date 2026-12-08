@@ -1,0 +1,475 @@
+# The runtime surface a harness may use. Each block is a facade package: its directory under
+# pkg/harness, the runtime package behind it, then the names it re-exports. A block with no
+# names only links the package in for its side effects. Regenerate with: go generate ./pkg/harness
+
+adapter internal/application/adapter
+	Converter
+	NewConverter
+	Options
+
+appmgr internal/application/appmgr
+	App
+	ErrAppNotFound
+	Manager
+	RunnableByCaller
+	RuntimeApp
+	VisibilityDebug
+	VisibilityProduction
+
+attachments internal/application/attachments
+	Dir
+	Materialize
+	Names
+	SafeName
+	UnzipDirFor
+
+bgtask internal/application/bgtask
+	DefaultPromoteThreshold
+	Manager
+	New
+	NewPromotingDispatcher
+
+schema internal/application/compiler/schema
+	ActionCompactContext
+	ActionGate
+	ActionLog
+	ActionNotify
+	Agent
+	AgentModules
+	AppDefinition
+	AppMeta
+	BehaviorConfig
+	BehaviorRuleDefinition
+	Brain
+	CapAuto
+	CapBlock
+	CapabilitiesConfig
+	CapabilityGrant
+	ClassifierConfig
+	ClientTool
+	CondAllOf
+	CondContextPressure
+	CondToolName
+	ContextBlock
+	ContextConfig
+	ContextSection
+	DevBlock
+	FlowBranch
+	FlowConfig
+	FlowErrorRoute
+	FlowJoinConfig
+	FlowNode
+	FlowRetry
+	FlowRoute
+	Hook
+	HookAction
+	HookCondition
+	HookEvent
+	HookEventApprovalRequest
+	HookEventError
+	HookEventPreCompact
+	HookEventPreToolUse
+	HookEventSessionEnd
+	HookEventSessionStart
+	HookEventStop
+	HookEventToolEnd
+	HookEventToolStart
+	HookEventTurnEnd
+	HookEventTurnStart
+	InputAny
+	InputConfig
+	InputImage
+	InputJSON
+	InputText
+	MiddlewareEntry
+	ModeBackground
+	ModeConversation
+	ModeDef
+	ModeOneShot
+	ModuleBlock
+	NormalizeServers
+	OutputConfig
+	OutputJSON
+	RiskLevel
+	RuleActionBlock
+	RuleActionWarn
+	RuleWhenPreTool
+	RuntimeBlock
+	SecurityBlock
+	SkillEntry
+	StateTrackingConfig
+	StateTrackingCounterConfig
+	TemplateBlock
+	ToolInjection
+	ToolInjectionCompactDirect
+	ToolInjectionDirect
+	ToolInjectionDiscovery
+	ToolInjectionFocused
+	ToolsBlock
+
+contextcompact internal/application/contextcompact
+	ApplyView
+	ApplyViewPinned
+	EffectiveSummary
+	EmergencyKeepRecent
+	IsContextOverflow
+	KeepRecentOrDefault
+	MicroCompact
+	ResolveObsParams
+	StrategySummarize
+	StrategyTruncate
+	StripKeyFactsSection
+	Truncate
+	WithHotPath
+
+contextsvc internal/application/contextsvc
+	CompactionTriggerPoint
+	ContextView
+	DefaultCompactionThreshold
+	PickWindow
+	Resolve
+	Snapshot
+	ViewFromSnapshotWithRuntimeAndGateway
+
+middleware internal/application/core/middleware
+	Build
+	Deps
+	Pipeline
+	Retriever
+
+decide internal/application/decide
+	Answer
+	Configure
+	Default
+	Question
+
+docextract internal/application/docextract
+	ExtractNow
+
+embeddings internal/application/embeddings
+	Cosine
+	CosineNormalized
+	EmbeddingClient
+	EmbeddingDim
+	MockClient
+	NewSemanticIndex
+	Normalize
+	SemanticHit
+	SemanticIndex
+	Vector
+
+errclass internal/application/errclass
+	Classify
+	ForAudience
+	Info
+
+hooks internal/application/hooks
+	ActionDeps
+	BuiltinHooks
+	BuiltinTaskCompletionGuardID
+	Engine
+	FireResult
+	GateDecision
+	MessageInjection
+	New
+	Payload
+	TaskCompletionGuard
+
+mode internal/application/mode
+	AppDefaults
+	BlockedToolErrorFor
+	BuildModeSwitchMessageFor
+	ComputeToolPartition
+	Resolve
+
+policy internal/application/policy
+	AgentModuleAccess
+	AvailableAction
+	BuildAgentToolset
+	CallerLLM
+	Decision
+	DecisionAllow
+	DecisionDeny
+	DecisionNeedsApproval
+	GateInactive
+	GatePolicy
+	GateRisk
+	Invocation
+	IsSystemModule
+	NewRateLimiter
+	PolicyContext
+	RateLimiter
+	RedactParams
+	RedactedPlaceholder
+	ResolveAgentModules
+	RunGates
+
+approval internal/application/policy/approval
+	NewRegistry
+	Registry
+	Resolution
+	Result
+	ResultApproved
+	ResultApprovedAlways
+	ResultCancelled
+	ResultDenied
+	ResultTimeout
+
+repomap internal/application/repomap
+	Get
+
+sessionstore internal/application/sessionstore
+	AgentPayload
+	AllowedToolPayload
+	Apply
+	ApprovalPayload
+	ApprovalState
+	BackgroundTaskPayload
+	BlobRef
+	Bus
+	BusConfig
+	ContextCompactPayload
+	ContextSummaryPayload
+	CostPayload
+	DiskFlusherConfig
+	ErrorPayload
+	Event
+	EventAgentProgress
+	EventAgentResult
+	EventApprovalDenied
+	EventApprovalGranted
+	EventApprovalRequest
+	EventAssistantDelta
+	EventAssistantMessage
+	EventAssistantReasoningDelta
+	EventAssistantReasoningEnd
+	EventBackgroundTask
+	EventContextCompacted
+	EventContextSummaryPrepared
+	EventError
+	EventFlowEnded
+	EventFlowNodeEnd
+	EventFlowNodeStart
+	EventFlowStarted
+	EventGoalSet
+	EventHookFired
+	EventMemoryFactAdded
+	EventMessageTokens
+	EventModelChanged
+	EventSecurityDecision
+	EventSessionEnded
+	EventSessionStarted
+	EventSystemMessage
+	EventTodoAdded
+	EventTodoUpdated
+	EventTokenUsage
+	EventToolAllowed
+	EventToolCall
+	EventToolProgress
+	EventToolResult
+	EventTurnEnded
+	EventTurnPhaseChanged
+	EventTurnRetry
+	EventTurnStarted
+	EventType
+	EventUserMessage
+	FlowPayload
+	HookPayload
+	MemoryPayload
+	Message
+	MessagePart
+	MessagePayload
+	MessageTokensPayload
+	MetaPayload
+	NewBus
+	NewDiskFlusher
+	NewEnvelopeBuilder
+	NewPaths
+	NewSessionState
+	PartTypeImage
+	PartTypeText
+	PartTypeToolCall
+	PartTypeToolResult
+	PartTypeVideo
+	RetryPayload
+	SecurityDecisionPayload
+	SessionSnapshot
+	SessionState
+	Todo
+	TodoPayload
+	ToolCallSpec
+	ToolPayload
+	ToolResultSpec
+	TranscriptFromParts
+	TurnPayload
+
+skills internal/application/skills
+	ResolveNamed
+
+subagent internal/application/subagent
+	Manager
+	New
+	NewKV
+	Snapshot
+	SpawnRequest
+
+tokencount internal/application/tokencount
+	OfflineExactCount
+
+toolname internal/application/toolname
+	Canonicalize
+	ClientToolName
+	ClientToolPrefix
+	FunctionToolName
+	QualifyBareName
+	ResolveAlias
+	ResolveMangled
+	Sanitize
+	SplitFQN
+
+workdir internal/application/workdir
+	EnforceArgs
+	EnsureVitePreviewConfig
+	NewPolicy
+	Options
+	PathPolicyFromContext
+	WithPathPolicy
+
+module internal/domain/module
+	Manifest
+	Module
+	Platform
+	PlatformLinux
+	PlatformMacOS
+	PlatformWindows
+	PromptScope
+	PromptSection
+
+ports internal/domain/ports
+	AppMiddleware
+	LLMMessage
+	LLMToolCall
+	MiddlewareContext
+
+tool internal/domain/tool
+	ParamSpec
+	Result
+	RiskHigh
+	RiskLevel
+	RiskLow
+	RiskMedium
+	Spec
+
+connector internal/infrastructure/connector
+	ModuleID
+
+llm internal/infrastructure/llm
+	ArgsArrayKey
+	ChatChunk
+	ChatMessage
+	ChatRequest
+	ChatResponse
+	ChatToolCall
+	ChatToolCallDelta
+	Client
+	ClientConfig
+	ContentPart
+	ContentTypeImage
+	ContentTypeText
+	ContentTypeVideo
+	NewClient
+	NormalizeTextToolCalls
+	ToolSpec
+	Usage
+	UserJWTFromContext
+	VideoRequest
+	VideoResponse
+	WithUserJWT
+
+jsonrepair internal/infrastructure/llm/jsonrepair
+	Strings
+
+safego internal/platform/safego
+	Recover
+	Report
+	Run
+
+harnesstest/compiler internal/application/compiler
+	Compiler
+	New
+
+harnesstest/catalog internal/application/compiler/catalog
+	DirSource
+	ManifestSource
+	RegistrySource
+
+harnesstest/servicebus internal/application/core/servicebus
+	New
+
+harnesstest/dispatch internal/application/dispatch
+	BusAdapter
+	NewBusAdapter
+	ToolPipeline
+
+harnesstest/toolmw internal/application/toolmw
+	Build
+	Deps
+
+harnesstest/dbaccess internal/infrastructure/dbaccess
+	ConnConfig
+	Open
+
+harnesstest/backend internal/infrastructure/embeddings/backend
+	Backend
+	NewONNX
+
+harnesstest/bash internal/infrastructure/modules/bash
+
+harnesstest/browser internal/infrastructure/modules/browser
+
+harnesstest/database internal/infrastructure/modules/database
+	New
+
+harnesstest/filesystem internal/infrastructure/modules/filesystem
+	New
+
+harnesstest/http internal/infrastructure/modules/http
+
+harnesstest/lsp internal/infrastructure/modules/lsp
+
+harnesstest/mcp internal/infrastructure/modules/mcp
+	Module
+	New
+
+harnesstest/preview internal/infrastructure/modules/preview
+
+harnesstest/previewshot internal/infrastructure/modules/previewshot
+
+harnesstest/rag internal/infrastructure/modules/rag
+
+harnesstest/scheduler internal/infrastructure/modules/scheduler
+
+harnesstest/web internal/infrastructure/modules/web
+
+harnesstest/workspace internal/infrastructure/modules/workspace
+
+harnesstest/db internal/infrastructure/persistence/db
+	IsBackground
+
+harnesstest/models internal/infrastructure/persistence/models
+	App
+
+harnesstest/worker internal/infrastructure/worker
+	NewManager
+	Spec
+
+harnesstest/config internal/platform/config
+	Defaults
+	WorkerPool
+
+harnesstest/server internal/transport/server
+	Build
+	Daemon
+	NewContextCompactor
+	RegistryActions
+	RegistryContributors

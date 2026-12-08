@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 
@@ -16,15 +16,15 @@ import (
 )
 
 type fakeOneShotInvoker struct {
-	res *agentrun.OneShotInvokeResult
+	res *harness.OneShotInvokeResult
 	err error
 }
 
-func (f *fakeOneShotInvoker) InvokeOneShot(_ context.Context, _ agentrun.OneShotInvokeRequest) (*agentrun.OneShotInvokeResult, error) {
+func (f *fakeOneShotInvoker) InvokeOneShot(_ context.Context, _ harness.OneShotInvokeRequest) (*harness.OneShotInvokeResult, error) {
 	return f.res, f.err
 }
 
-func newInvokeTestMux(oneShot agentrun.OneShotInvoker) *chi.Mux {
+func newInvokeTestMux(oneShot harness.OneShotInvoker) *chi.Mux {
 	// "u1" matches the X-User-ID header doInvoke always sends, so every
 	// registered app is owned-and-visible to the caller these tests use -
 	// the authorization gate itself is covered separately by
@@ -55,7 +55,7 @@ func doInvoke(mux *chi.Mux, appID string, body map[string]any) *httptest.Respons
 }
 
 func TestInvokeOneShotApp_Success(t *testing.T) {
-	mux := newInvokeTestMux(&fakeOneShotInvoker{res: &agentrun.OneShotInvokeResult{Content: "hello back"}})
+	mux := newInvokeTestMux(&fakeOneShotInvoker{res: &harness.OneShotInvokeResult{Content: "hello back"}})
 	rec := doInvoke(mux, "translator", map[string]any{"input": "hi"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
@@ -70,7 +70,7 @@ func TestInvokeOneShotApp_Success(t *testing.T) {
 }
 
 func TestInvokeOneShotApp_NotFound(t *testing.T) {
-	mux := newInvokeTestMux(&fakeOneShotInvoker{err: agentrun.ErrOneShotAppNotFound})
+	mux := newInvokeTestMux(&fakeOneShotInvoker{err: harness.ErrOneShotAppNotFound})
 	rec := doInvoke(mux, "missing", map[string]any{"input": "hi"})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
@@ -78,7 +78,7 @@ func TestInvokeOneShotApp_NotFound(t *testing.T) {
 }
 
 func TestInvokeOneShotApp_NotOneShot(t *testing.T) {
-	mux := newInvokeTestMux(&fakeOneShotInvoker{err: agentrun.ErrOneShotNotOneShotMode})
+	mux := newInvokeTestMux(&fakeOneShotInvoker{err: harness.ErrOneShotNotOneShotMode})
 	rec := doInvoke(mux, "chatty", map[string]any{"input": "hi"})
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
@@ -86,7 +86,7 @@ func TestInvokeOneShotApp_NotOneShot(t *testing.T) {
 }
 
 func TestInvokeOneShotApp_InputRequired(t *testing.T) {
-	mux := newInvokeTestMux(&fakeOneShotInvoker{err: agentrun.ErrOneShotInputRequired})
+	mux := newInvokeTestMux(&fakeOneShotInvoker{err: harness.ErrOneShotInputRequired})
 	rec := doInvoke(mux, "translator", map[string]any{})
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)
@@ -105,7 +105,7 @@ func TestInvokeOneShotApp_Timeout(t *testing.T) {
 // owner, no team share) - the HTTP handler must gate this itself, since the
 // runtime layer has no notion of the caller's identity beyond what it's told.
 func TestInvokeOneShotApp_NotVisibleToOtherUser(t *testing.T) {
-	mux := newInvokeTestMux(&fakeOneShotInvoker{res: &agentrun.OneShotInvokeResult{Content: "should not run"}})
+	mux := newInvokeTestMux(&fakeOneShotInvoker{res: &harness.OneShotInvokeResult{Content: "should not run"}})
 	rec := doInvoke(mux, "private", map[string]any{"input": "hi"})
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status: %d %s", rec.Code, rec.Body)

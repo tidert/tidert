@@ -4,7 +4,7 @@
 
 BINARY_DAEMON := fluxrtd
 # The core, the default harness and the daemon are separate Go modules.
-MODULES := . harness cmd/fluxrtd
+MODULES := . ../harness cmd/fluxrtd
 BINARY_CLI    := fluxrt
 PKG           := github.com/fluxrt/fluxrt
 VERSION       := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -122,7 +122,7 @@ install-tools:
 
 .PHONY: docker-build
 docker-build:
-	docker build -t fluxrt:$(VERSION) .
+	docker build -f Dockerfile -t fluxrt:$(VERSION) ..
 
 .PHONY: help
 .PHONY: bench

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/google/uuid"
 
@@ -46,16 +46,16 @@ func (b *clientToolBridge) declared(ctx context.Context, appID, name string) (sc
 	return schema.ClientTool{}, false
 }
 
-func (b *clientToolBridge) RunClientTool(ctx context.Context, req agentrun.ClientToolRequest) (agentrun.ClientToolResult, error) {
+func (b *clientToolBridge) RunClientTool(ctx context.Context, req harness.ClientToolRequest) (harness.ClientToolResult, error) {
 	if b == nil || b.store == nil || b.reg == nil {
-		return agentrun.ClientToolResult{}, errors.New("app tools are not wired")
+		return harness.ClientToolResult{}, errors.New("app tools are not wired")
 	}
 	def, ok := b.declared(ctx, req.AppID, req.Name)
 	if !ok {
-		return agentrun.ClientToolResult{}, errors.New("no such app tool (declare it in ui.client_tools)")
+		return harness.ClientToolResult{}, errors.New("no such app tool (declare it in ui.client_tools)")
 	}
 	if def.Display {
-		return agentrun.ClientToolResult{Shown: true}, nil
+		return harness.ClientToolResult{Shown: true}, nil
 	}
 	// A sub-agent's call is answered by the interface of the conversation the
 	// person has open: the root session.
@@ -64,7 +64,7 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req agentrun.Clien
 		sid = root
 	}
 	if sid == "" {
-		return agentrun.ClientToolResult{}, errors.New("no conversation to run it in")
+		return harness.ClientToolResult{}, errors.New("no conversation to run it in")
 	}
 
 	id := uuid.NewString()
@@ -85,7 +85,7 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req agentrun.Clien
 			},
 		},
 	}); err != nil {
-		return agentrun.ClientToolResult{}, err
+		return harness.ClientToolResult{}, err
 	}
 
 	timeout := defaultClientToolTimeout
@@ -102,23 +102,23 @@ func (b *clientToolBridge) RunClientTool(ctx context.Context, req agentrun.Clien
 		if out == "" {
 			out = "Done."
 		}
-		return agentrun.ClientToolResult{Output: out}, nil
+		return harness.ClientToolResult{Output: out}, nil
 	case approval.ResultDenied:
 		if out == "" {
 			out = "the app could not do it"
 		}
-		return agentrun.ClientToolResult{Output: out, Failed: true}, nil
+		return harness.ClientToolResult{Output: out, Failed: true}, nil
 	case approval.ResultTimeout:
 		// Close the request so no interface runs it late.
 		_, _ = b.store.AppendDurable(context.WithoutCancel(ctx), sessionstore.Event{
 			Type: sessionstore.EventApprovalDenied, SessionID: sid, AppID: req.AppID, UserID: req.UserID,
 			Approval: &sessionstore.ApprovalPayload{ID: id, Status: "expired", Reason: "timeout"},
 		})
-		return agentrun.ClientToolResult{Failed: true,
+		return harness.ClientToolResult{Failed: true,
 			Output: "the app did not answer (it may be closed, or not support this action). Go on without it, or tell the user."}, nil
 	default:
-		return agentrun.ClientToolResult{}, errors.New("cancelled")
+		return harness.ClientToolResult{}, errors.New("cancelled")
 	}
 }
 
-var _ agentrun.ClientToolBridge = (*clientToolBridge)(nil)
+var _ harness.ClientToolBridge = (*clientToolBridge)(nil)

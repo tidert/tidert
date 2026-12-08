@@ -17,7 +17,7 @@ import (
 
 const (
 	modulePath    = "github.com/fluxrt/fluxrt/runtime/"
-	harnessModule = modulePath + "harness"
+	harnessModule = "github.com/fluxrt/fluxrt/harness"
 )
 
 // forbidden lists, per layer, the layers and libraries its packages must not import.
@@ -64,9 +64,6 @@ func layerOf(pkg string, layout map[string]string) string {
 	if to, ok := layout[pkg]; ok {
 		pkg = to
 	}
-	if pkg == "harness" || strings.HasPrefix(pkg, "harness/") {
-		return "harness"
-	}
 	parts := strings.SplitN(pkg, "/", 3)
 	if len(parts) >= 2 && parts[0] == "internal" {
 		if _, ok := forbidden[parts[1]]; ok {
@@ -92,7 +89,7 @@ func TestLayerRules(t *testing.T) {
 		}
 		pkg := "internal/" + filepath.ToSlash(filepath.Dir(strings.TrimPrefix(path, "../")))
 		layer := layerOf(pkg, layout)
-		if layer == "" || layer == "harness" {
+		if layer == "" {
 			return nil
 		}
 		f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)

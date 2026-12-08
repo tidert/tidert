@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
@@ -27,7 +27,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	tid, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
+	tid, err := mgr.Launch(context.Background(), harness.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {
@@ -52,7 +52,7 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 	}
 	var resp struct {
 		Tasks []sessionstore.BackgroundTaskState `json:"tasks"`
-		Live  []agentrun.BackgroundStatus        `json:"live"`
+		Live  []harness.BackgroundStatus         `json:"live"`
 		Count int                                `json:"count"`
 	}
 	decodeBody(t, body, &resp)
@@ -69,12 +69,12 @@ func TestAPI_BackgroundTasks_DurableAcrossRestart(t *testing.T) {
 
 type bgBlockingDispatcher struct{ release chan struct{} }
 
-func (d *bgBlockingDispatcher) Dispatch(ctx context.Context, _ agentrun.ToolInvocation) agentrun.ToolOutcome {
+func (d *bgBlockingDispatcher) Dispatch(ctx context.Context, _ harness.ToolInvocation) harness.ToolOutcome {
 	select {
 	case <-d.release:
 	case <-ctx.Done():
 	}
-	return agentrun.ToolOutcome{Status: "completed"}
+	return harness.ToolOutcome{Status: "completed"}
 }
 
 func TestAPI_BackgroundTasks_ListAndCancel(t *testing.T) {
@@ -95,7 +95,7 @@ func TestAPI_BackgroundTasks_ListAndCancel(t *testing.T) {
 	decodeBody(t, body, &created)
 	sid := created["session_id"].(string)
 
-	tid, err := mgr.Launch(context.Background(), agentrun.LaunchRequest{
+	tid, err := mgr.Launch(context.Background(), harness.LaunchRequest{
 		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
 	})
 	if err != nil {

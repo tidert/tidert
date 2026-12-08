@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 
@@ -27,9 +27,9 @@ import (
 
 type fakeRunner struct {
 	mu      sync.Mutex
-	got     agentrun.TurnInput
+	got     harness.TurnInput
 	called  int
-	respond *agentrun.TurnResult
+	respond *harness.TurnResult
 	err     error
 	done    chan struct{}
 }
@@ -37,11 +37,11 @@ type fakeRunner struct {
 func newFakeRunner() *fakeRunner {
 	return &fakeRunner{
 		done:    make(chan struct{}, 1),
-		respond: &agentrun.TurnResult{Seq: 99, Content: "fake"},
+		respond: &harness.TurnResult{Seq: 99, Content: "fake"},
 	}
 }
 
-func (f *fakeRunner) Run(_ context.Context, in agentrun.TurnInput) (*agentrun.TurnResult, error) {
+func (f *fakeRunner) Run(_ context.Context, in harness.TurnInput) (*harness.TurnResult, error) {
 	f.mu.Lock()
 	f.got = in
 	f.called++
@@ -62,7 +62,7 @@ func (f *fakeRunner) waitCalled(t *testing.T, d time.Duration) {
 	}
 }
 
-func (f *fakeRunner) snapshot() (agentrun.TurnInput, int) {
+func (f *fakeRunner) snapshot() (harness.TurnInput, int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.got, f.called
@@ -128,7 +128,7 @@ func newAPIHarness(t *testing.T) *apiHarness {
 		}},
 	}
 
-	d.sessionRunner = newSessionRunner(func(ctx context.Context, in agentrun.TurnInput) error {
+	d.sessionRunner = newSessionRunner(func(ctx context.Context, in harness.TurnInput) error {
 		if d.engine == nil {
 			return nil
 		}

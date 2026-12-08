@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/agentrun"
+	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
@@ -19,20 +19,20 @@ type BundleLoader struct {
 	Apps appmgr.Manager
 
 	mu    sync.RWMutex
-	cache map[string]agentrun.SkillEntry
+	cache map[string]harness.SkillEntry
 }
 
 func New(apps appmgr.Manager) *BundleLoader {
 	return &BundleLoader{
 		Apps:  apps,
-		cache: map[string]agentrun.SkillEntry{},
+		cache: map[string]harness.SkillEntry{},
 	}
 }
 
-func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string) (agentrun.SkillEntry, error) {
+func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string) (harness.SkillEntry, error) {
 	cmd := normalizeCommand(command)
 	if cmd == "" {
-		return agentrun.SkillEntry{}, errors.New("skills: command required")
+		return harness.SkillEntry{}, errors.New("skills: command required")
 	}
 
 	key := appID + "|" + cmd
@@ -45,7 +45,7 @@ func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string
 
 	entry, err := l.resolve(ctx, appID, cmd)
 	if err != nil {
-		return agentrun.SkillEntry{}, err
+		return harness.SkillEntry{}, err
 	}
 
 	l.mu.Lock()
@@ -54,13 +54,13 @@ func (l *BundleLoader) Load(ctx context.Context, appID, _ string, command string
 	return entry, nil
 }
 
-func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (agentrun.SkillEntry, error) {
+func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (harness.SkillEntry, error) {
 	if l.Apps == nil || appID == "" {
-		return agentrun.SkillEntry{}, fmt.Errorf("skills: no app manager")
+		return harness.SkillEntry{}, fmt.Errorf("skills: no app manager")
 	}
 	rt, err := l.Apps.Get(ctx, appID)
 	if err != nil || rt == nil || rt.Definition == nil || rt.Definition.Dev == nil {
-		return agentrun.SkillEntry{}, fmt.Errorf("skills: app %q has no dev.skills", appID)
+		return harness.SkillEntry{}, fmt.Errorf("skills: app %q has no dev.skills", appID)
 	}
 	for _, entry := range rt.Definition.Dev.Skills {
 		if normalizeCommand(entry.Command) != command {
@@ -68,16 +68,16 @@ func (l *BundleLoader) resolve(ctx context.Context, appID, command string) (agen
 		}
 		content, absPath, err := readSkillContent(rt.BundleDir, entry.Path)
 		if err != nil {
-			return agentrun.SkillEntry{}, fmt.Errorf("skills: %q: %w", entry.Command, err)
+			return harness.SkillEntry{}, fmt.Errorf("skills: %q: %w", entry.Command, err)
 		}
-		return agentrun.SkillEntry{
+		return harness.SkillEntry{
 			Command:     prefixSlash(entry.Command),
 			Description: entry.Description,
 			Content:     content,
 			Dir:         filepath.Dir(absPath),
 		}, nil
 	}
-	return agentrun.SkillEntry{}, fmt.Errorf("skills: %q not found in dev.skills", command)
+	return harness.SkillEntry{}, fmt.Errorf("skills: %q not found in dev.skills", command)
 }
 
 func readSkillContent(bundleDir, path string) (string, string, error) {
@@ -158,4 +158,4 @@ func prefixSlash(s string) string {
 	return s
 }
 
-var _ agentrun.SkillLoader = (*BundleLoader)(nil)
+var _ harness.SkillLoader = (*BundleLoader)(nil)
