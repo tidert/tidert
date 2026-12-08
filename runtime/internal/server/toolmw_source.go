@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/modulesettings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/dispatch"
 	"github.com/fluxrt/fluxrt/runtime/internal/toolmw"

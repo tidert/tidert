@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestAPI_JoinApp_GrantsCanBindOwnConnection(t *testing.T) {

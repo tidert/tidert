@@ -24,7 +24,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/docstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )

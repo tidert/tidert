@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/preview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )
 

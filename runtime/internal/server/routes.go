@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	bashmod "github.com/fluxrt/fluxrt/runtime/internal/modules/bash"
+	bashmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 
 	"github.com/go-chi/chi/v5"
 )

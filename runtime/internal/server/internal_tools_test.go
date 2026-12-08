@@ -6,8 +6,8 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/workspace"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
 )
 
 func TestWorkspaceToolsAreAllInternal(t *testing.T) {

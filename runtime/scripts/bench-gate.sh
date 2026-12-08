@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-PKG="./internal/llm/bifrost/"
+PKG="./internal/infrastructure/llm/bifrost/"
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 

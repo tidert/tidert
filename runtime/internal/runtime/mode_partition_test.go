@@ -5,7 +5,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 func modeTestApp() *appmgr.RuntimeApp {

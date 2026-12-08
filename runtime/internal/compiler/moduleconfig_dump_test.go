@@ -9,14 +9,14 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/http"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/web"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
 )
 
 func TestDumpModuleConfigSchemas(t *testing.T) {

@@ -23,7 +23,7 @@ import (
 	coremw "github.com/fluxrt/fluxrt/runtime/internal/core/middleware"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/adapter"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/behavior"
@@ -1762,7 +1762,7 @@ func (e *Engine) buildLLMMessages(ctx context.Context, conv *adapter.Converter, 
 // function doesn't have, but the common case of 0-1 new images per turn
 // makes the two equivalent in practice), and image_detail (OpenAI's
 // low/high/auto fidelity hint, forwarded per-image - see
-// internal/llm/bifrost/content_blocks.go). Vision defaults to true when
+// internal/infrastructure/llm/bifrost/content_blocks.go). Vision defaults to true when
 // unset: this ran as "always send images" for every app until now, and an
 // untouched checkbox must not silently start stripping them.
 func applyImagePolicy(msgs []llm.ChatMessage, brain schema.Brain) {

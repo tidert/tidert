@@ -10,7 +10,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/tokencount"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/toolname"

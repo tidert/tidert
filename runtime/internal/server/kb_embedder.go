@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
 	ctxembed "github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 )
 

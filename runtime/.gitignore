@@ -6,7 +6,7 @@
 
 # Windows binaries, except busybox: it is embedded in the Windows daemon (go:embed) and must be present at build time
 *.exe
-!internal/modules/bash/goshell/busybox.exe
+!internal/infrastructure/modules/bash/goshell/busybox.exe
 
 # Test and profiling output
 *.test

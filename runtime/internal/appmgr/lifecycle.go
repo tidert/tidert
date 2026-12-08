@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func (m *gormManager) Enable(ctx context.Context, appID string) error {

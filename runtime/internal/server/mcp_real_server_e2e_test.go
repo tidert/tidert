@@ -11,9 +11,9 @@ import (
 	"gorm.io/gorm"
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/mcpservers"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/mcp"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

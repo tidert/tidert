@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/preview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
 )
 
 type previewRuntimeRequest struct {

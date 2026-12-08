@@ -9,7 +9,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 )
 
 const docHooksApp = `schema_version: 2

@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/objstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/objstore/objstoretest"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore/objstoretest"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/blobstore"
 )
 

@@ -16,7 +16,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/codegen"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func incompatibleFeatures(errs []diagnostic.Diagnostic) []string {

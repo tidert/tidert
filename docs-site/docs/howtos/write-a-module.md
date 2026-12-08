@@ -16,7 +16,7 @@ If the tools you want already live in your own product, you do not need a module
 - Tools registered in the constructor. Each tool has a name, a description the model reads, typed parameters, a risk level and a handler.
 - An `init()` function that registers the module, and a blank import that compiles it into the daemon.
 
-`internal/modules/decide` is a short, complete module to read alongside this guide.
+`internal/infrastructure/modules/decide` is a short, complete module to read alongside this guide.
 
 ## 1. Write the module
 

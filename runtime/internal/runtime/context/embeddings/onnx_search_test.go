@@ -10,7 +10,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	bkend "github.com/fluxrt/fluxrt/runtime/internal/embeddings/backend"
+	bkend "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/embeddings"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/index"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/policy"

@@ -23,7 +23,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/server"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 )
 
 var (

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/bash"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/background"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/context/meta"

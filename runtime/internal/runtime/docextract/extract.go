@@ -9,7 +9,7 @@ import (
 
 	"github.com/ledongthuc/pdf"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/ocr"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr"
 )
 
 func Supported(mime string) bool { return kind(mime) != "" }

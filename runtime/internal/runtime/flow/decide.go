@@ -7,7 +7,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/decide"
-	"github.com/fluxrt/fluxrt/runtime/internal/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
 )
 
 var decideClient = decide.Default

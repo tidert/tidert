@@ -16,7 +16,7 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/preview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
 )
 
 func TestPreviewRealBrowser(t *testing.T) {

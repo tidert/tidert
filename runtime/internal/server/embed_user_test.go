@@ -11,7 +11,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/apihttp"
 	"github.com/fluxrt/fluxrt/runtime/internal/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 )
 
 func visitorClaims(user, owner, app, connectors string) *VerifierClaims {

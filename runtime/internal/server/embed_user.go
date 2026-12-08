@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/apihttp"
-	"github.com/fluxrt/fluxrt/runtime/internal/connector"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
 )
 
 func init() { connector.AccountsFor = connectorAccounts }

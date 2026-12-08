@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/gorm/logger"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 )
 
 type sqlRecorder struct {

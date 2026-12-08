@@ -12,7 +12,7 @@ import (
 
 	_ "github.com/glebarez/go-sqlite"
 
-	appdbmod "github.com/fluxrt/fluxrt/runtime/internal/modules/appdb"
+	appdbmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
 )
 
 const appDBFile = ".appdb/app.sqlite"

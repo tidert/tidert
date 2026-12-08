@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	fsmod "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/workdir"
 )
 

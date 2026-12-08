@@ -12,7 +12,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/catalog"
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	dgruntime "github.com/fluxrt/fluxrt/runtime/internal/runtime"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/gitrepo"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
 )
 
 func copyDirVerbatim(src, dst string) error {

@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/module/service"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
 )
 
 type ServerAuthLookup func(appID, serverID string) *schema.MCPAuthConfig

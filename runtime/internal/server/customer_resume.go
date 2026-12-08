@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/persistence/db"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 // After a restart (a deploy, a crash), every customer who wrote on a messaging app in the last hours and is

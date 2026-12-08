@@ -10,8 +10,8 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/worker"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
 )
 
 func main() {

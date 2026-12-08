@@ -11,7 +11,7 @@ import (
 
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/preview"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/runtime/sessionstore"
 )

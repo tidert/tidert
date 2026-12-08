@@ -13,7 +13,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/modules/filesystem"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 )
 
 const workspaceFindMax = 200

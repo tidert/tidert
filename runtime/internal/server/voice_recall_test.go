@@ -8,7 +8,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/compiler/schema"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestCallerKeys_OnlyWhenTheCallerIsKnown(t *testing.T) {
