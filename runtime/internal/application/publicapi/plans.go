@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
@@ -124,6 +123,12 @@ func planOf(r models.PublicPlan) Plan {
 
 // PlansOf lists a project's plans (system use, no owner check).
 func (s *Store) PlansOf(ctx context.Context, projectID string) ([]Plan, error) {
+	l, version, mem := rememberList(s.db, tablePlans)
+	if mem {
+		if plans, hit := l.plans.get(projectID, version); hit {
+			return clonePlans(plans), nil
+		}
+	}
 	var rows []models.PublicPlan
 	if err := s.db.WithContext(ctx).Where("project_id = ?", projectID).Order("position, created_at").Find(&rows).Error; err != nil {
 		return nil, err
@@ -131,6 +136,9 @@ func (s *Store) PlansOf(ctx context.Context, projectID string) ([]Plan, error) {
 	out := make([]Plan, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, planOf(r))
+	}
+	if mem {
+		l.plans.put(projectID, version, clonePlans(out))
 	}
 	return out, nil
 }
@@ -412,41 +420,31 @@ func (s *Store) Consume(ctx context.Context, p *models.PublicProject, u *models.
 	}
 	sort.SliceStable(buckets, func(i, j int) bool { return buckets[i].limit >= 0 && buckets[j].limit < 0 })
 
-	var block *Block
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, b := range buckets {
-			row := models.PublicUsage{ProjectID: p.ID, EndUserID: b.user, Counter: counter, Bucket: b.window, UpdatedAt: now}
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
-				return err
-			}
-			q := tx.Model(&models.PublicUsage{}).
-				Where("project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, b.user, counter, b.window)
-			if b.limit >= 0 {
-				q = q.Where("used + ? <= ?", amount, b.limit)
-			}
-			res := q.Updates(map[string]any{"used": gorm.Expr("used + ?", amount), "updated_at": now})
-			if res.Error != nil {
-				return res.Error
-			}
-			if res.RowsAffected == 0 {
-				var cur models.PublicUsage
-				tx.First(&cur, "project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, b.user, counter, b.window)
-				block = &Block{Scope: "user", Counter: counter, Limit: b.limit, Used: cur.Used, Period: b.period, ResetsAt: b.resets, Plan: plan.Key}
-				if b.user == "" {
-					block.Scope, block.Plan = "project", ""
-				}
-				return errBlocked
-			}
+	// In memory, all or nothing under one lock: on this node concurrent uses can
+	// never go over a limit. The counts reach the database in the background.
+	m := meterOf(s.db)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, b := range buckets {
+		if b.limit < 0 {
+			continue
 		}
-		return nil
-	})
-	if errors.Is(err, errBlocked) {
-		return block, nil
+		c := m.count(usageKey{project: p.ID, user: b.user, counter: counter, window: b.window})
+		if used := c.stored + c.pending; used+amount > b.limit {
+			block := &Block{Scope: "user", Counter: counter, Limit: b.limit, Used: used, Period: b.period, ResetsAt: b.resets, Plan: plan.Key}
+			if b.user == "" {
+				block.Scope, block.Plan = "project", ""
+			}
+			return block, nil
+		}
 	}
-	return nil, err
+	for _, b := range buckets {
+		c := m.count(usageKey{project: p.ID, user: b.user, counter: counter, window: b.window})
+		c.pending += amount
+		c.resets, c.touched = b.resets, now
+	}
+	return nil, nil
 }
-
-var errBlocked = errors.New("publicapi: limit reached")
 
 // UsageLine is one counter of an end user (or of the project) in one window.
 type UsageLine struct {
@@ -493,9 +491,13 @@ func (s *Store) UserPlan(ctx context.Context, p *models.PublicProject, u *models
 			return
 		}
 		win, resets := Window(period, now, loc)
-		var cur models.PublicUsage
-		s.db.WithContext(ctx).Where("project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, u.ID, counter, win).Limit(1).Find(&cur)
-		line := &UsageLine{Counter: counter, Period: period, Used: cur.Used, Limit: limit}
+		used, known := meterOf(s.db).used(usageKey{project: p.ID, user: u.ID, counter: counter, window: win})
+		if !known {
+			var cur models.PublicUsage
+			s.db.WithContext(ctx).Where("project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, u.ID, counter, win).Limit(1).Find(&cur)
+			used = cur.Used
+		}
+		line := &UsageLine{Counter: counter, Period: period, Used: used, Limit: limit}
 		if !resets.IsZero() {
 			line.ResetsAt = &resets
 		}

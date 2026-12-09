@@ -200,29 +200,40 @@ func (s *Store) ResolveKey(ctx context.Context, raw string) (*models.PublicProje
 	if !strings.HasPrefix(raw, KeyPublic+"_") && !strings.HasPrefix(raw, KeySecret+"_") {
 		return nil, "", ErrNotFound
 	}
-	var k models.PublicProjectKey
-	err := s.db.WithContext(ctx).First(&k, "hash = ? AND revoked_at IS NULL", hashKey(raw)).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", ErrNotFound
+	hash := hashKey(raw)
+	l, version, mem := remember(s.db, tableKeys)
+	k, hit := keyEntry{}, false
+	if mem {
+		k, hit = l.keys.get(hash, version)
 	}
+	if !hit {
+		var row models.PublicProjectKey
+		err := s.db.WithContext(ctx).First(&row, "hash = ? AND revoked_at IS NULL", hash).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, "", ErrNotFound
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		k = keyEntry{projectID: row.ProjectID, kind: row.Kind}
+		if mem {
+			l.keys.put(hash, version, k)
+		}
+	}
+	p, err := s.projectRow(ctx, k.projectID)
 	if err != nil {
-		return nil, "", err
-	}
-	var p models.PublicProject
-	if err := s.db.WithContext(ctx).First(&p, "id = ?", k.ProjectID).Error; err != nil {
 		return nil, "", ErrNotFound
 	}
 	if !p.Enabled {
 		return nil, "", ErrDisabled
 	}
-	return &p, k.Kind, nil
+	return p, k.kind, nil
 }
 
 // ProjectByID loads a project without an owner check (system use: an end-user
 // token already names its project). A disabled project is ErrDisabled.
 func (s *Store) ProjectByID(ctx context.Context, id string) (*models.PublicProject, error) {
-	var p models.PublicProject
-	err := s.db.WithContext(ctx).First(&p, "id = ?", id).Error
+	p, err := s.projectRow(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
@@ -232,14 +243,13 @@ func (s *Store) ProjectByID(ctx context.Context, id string) (*models.PublicProje
 	if !p.Enabled {
 		return nil, ErrDisabled
 	}
-	return &p, nil
+	return p, nil
 }
 
 // EndUserByID loads one end user of a project (system use). Blocked is ErrDisabled.
 func (s *Store) EndUserByID(ctx context.Context, projectID, id string) (*models.PublicEndUser, error) {
-	var u models.PublicEndUser
-	err := s.db.WithContext(ctx).First(&u, "id = ? AND project_id = ?", id, projectID).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	u, err := s.endUserRow(ctx, id)
+	if errors.Is(err, gorm.ErrRecordNotFound) || err == nil && u.ProjectID != projectID {
 		return nil, ErrNotFound
 	}
 	if err != nil {
@@ -248,7 +258,7 @@ func (s *Store) EndUserByID(ctx context.Context, projectID, id string) (*models.
 	if u.Disabled {
 		return nil, ErrDisabled
 	}
-	return &u, nil
+	return u, nil
 }
 
 // AgentsOf lists the apps a project exposes to its end users.
@@ -276,12 +286,28 @@ func GuestExternalID(deviceSecret string) string {
 
 // FindEndUser looks an end user up by its external id, without creating it.
 func (s *Store) FindEndUser(ctx context.Context, projectID, externalID string) (*models.PublicEndUser, error) {
+	l, version, mem := remember(s.db, tableEndUsers)
+	ext := endUserExtKey(projectID, externalID)
+	if mem {
+		if id, hit := l.endUsersByExt.get(ext, version); hit {
+			if u, hit := l.endUsers.get(id, version); hit {
+				return &u, nil
+			}
+		}
+	}
 	var u models.PublicEndUser
 	err := s.db.WithContext(ctx).First(&u, "project_id = ? AND external_id = ?", projectID, externalID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
-	return &u, err
+	if err != nil {
+		return nil, err
+	}
+	if mem {
+		l.endUsers.put(u.ID, version, u)
+		l.endUsersByExt.put(ext, version, u.ID)
+	}
+	return &u, nil
 }
 
 // RenameEndUser moves an end user to a new external id (legacy guest ids).
@@ -312,8 +338,15 @@ func (s *Store) EnsureEndUser(ctx context.Context, projectID, externalID, kind, 
 			ID: strings.ReplaceAll(uuid.NewString(), "-", ""), ProjectID: projectID, ExternalID: externalID,
 			Kind: kind, Email: email, CreatedAt: now, LastSeenAt: &now,
 		}
+		// Read before the insert: a change to the row after it moves the version,
+		// so the copy kept here is never served stale.
+		l, version, mem := remember(s.db, tableEndUsers)
 		if err := s.db.WithContext(ctx).Create(&u).Error; err != nil {
 			return nil, err
+		}
+		if mem {
+			l.endUsers.put(u.ID, version, u)
+			l.endUsersByExt.put(endUserExtKey(projectID, externalID), version, u.ID)
 		}
 		return &u, nil
 	}

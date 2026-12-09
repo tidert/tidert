@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
@@ -203,5 +207,120 @@ func TestQuotaSettingsAreChecked(t *testing.T) {
 	}
 	if !validSettings(json.RawMessage(`{"quota":{"timezone":"Africa/Douala","project_limits":[{"counter":"messages","amount":5000,"period":"day"}]}}`)) {
 		t.Error("a valid quota was refused")
+	}
+}
+
+// Two nodes on one database: each opens it on its own, so each has its own
+// memory of the counts, as two daemons do.
+func twoNodes(t *testing.T) (a, b *Store, p *models.PublicProject) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "usage.db")
+	open := func() *Store {
+		db, err := gorm.Open(sqlite.Open(path+"?_pragma=busy_timeout(5000)"), &gorm.Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.AutoMigrate(&models.PublicProject{}, &models.PublicProjectKey{}, &models.PublicEndUser{}, &models.PublicEndUserSession{}, &models.PublicUsage{}, &models.PublicPlan{}); err != nil {
+			t.Fatal(err)
+		}
+		return New(db)
+	}
+	a, b = open(), open()
+	return a, b, enabledProject(t, a, "user:a")
+}
+
+// A message is counted in memory; the counts reach the database in the
+// background and a daemon that starts again goes on from them.
+func TestUsageReachesTheDatabaseAndSurvivesARestart(t *testing.T) {
+	a, b, p := twoNodes(t)
+	ctx := context.Background()
+	_, _ = a.SavePlan(ctx, "user:a", p.ID, Plan{Key: "free", Name: "Free", Limits: []Limit{{CounterMessages, 5, PeriodDay}}})
+	u, _ := a.EnsureEndUser(ctx, p.ID, "awa", UserToken, "")
+	now := time.Now()
+	for i := range 3 {
+		if blk, err := a.Consume(ctx, p, u, CounterMessages, 1, now); err != nil || blk != nil {
+			t.Fatalf("message %d: %+v %v", i, blk, err)
+		}
+	}
+	if err := FlushUsage(ctx, a.db); err != nil {
+		t.Fatal(err)
+	}
+	win, _ := Window(PeriodDay, now, ProjectLocation(p))
+	var row models.PublicUsage
+	a.db.First(&row, "project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, u.ID, CounterMessages, win)
+	if row.Used != 3 {
+		t.Fatalf("written: %v, want 3", row.Used)
+	}
+	if err := FlushUsage(ctx, a.db); err != nil {
+		t.Fatal(err)
+	}
+	a.db.First(&row, "project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, u.ID, CounterMessages, win)
+	if row.Used != 3 {
+		t.Fatalf("a second flush wrote the same counts again: %v", row.Used)
+	}
+
+	// The other daemon starts: it reads the counts of the current windows.
+	stop, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if err := StartUsage(stop, b.db); err != nil {
+		t.Fatal(err)
+	}
+	ok := 0
+	for range 5 {
+		if blk, _ := b.Consume(ctx, p, u, CounterMessages, 1, now); blk == nil {
+			ok++
+		}
+	}
+	if ok != 2 {
+		t.Fatalf("after a restart %d more messages passed a limit of 5 with 3 used, want 2", ok)
+	}
+	view, _ := b.UserPlan(ctx, p, u, now)
+	if view.Usage[0].Used != 5 {
+		t.Fatalf("usage shown after the restart: %+v", view.Usage)
+	}
+
+	// Stopping writes what was counted and not written yet.
+	cancel()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b.db.First(&row, "project_id = ? AND end_user_id = ? AND counter = ? AND bucket = ?", p.ID, u.ID, CounterMessages, win)
+		if row.Used == 5 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the counts were not written at stop: %v, want 5", row.Used)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// What one node counted reaches the other at its next read, so a limit holds
+// across nodes up to what they counted in the last moments.
+func TestANodeReadsBackWhatAnotherCounted(t *testing.T) {
+	a, b, p := twoNodes(t)
+	ctx := context.Background()
+	_, _ = a.SavePlan(ctx, "user:a", p.ID, Plan{Key: "free", Name: "Free", Limits: []Limit{{CounterMessages, 4, PeriodDay}}})
+	u, _ := a.EnsureEndUser(ctx, p.ID, "ben", UserToken, "")
+	now := time.Now()
+	for range 3 {
+		if blk, _ := a.Consume(ctx, p, u, CounterMessages, 1, now); blk != nil {
+			t.Fatalf("refused: %+v", blk)
+		}
+	}
+	if err := FlushUsage(ctx, a.db); err != nil {
+		t.Fatal(err)
+	}
+	m := meterOf(b.db)
+	m.writing.Lock()
+	err := m.refresh(ctx, b.db, now.Add(-time.Minute))
+	m.writing.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if blk, _ := b.Consume(ctx, p, u, CounterMessages, 1, now); blk != nil {
+		t.Fatalf("the fourth message was refused: %+v", blk)
+	}
+	if blk, _ := b.Consume(ctx, p, u, CounterMessages, 1, now); blk == nil || blk.Used != 4 {
+		t.Fatalf("the fifth message passed a limit of 4 counted on two nodes: %+v", blk)
 	}
 }

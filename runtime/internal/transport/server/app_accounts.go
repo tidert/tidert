@@ -17,11 +17,11 @@ func (d *Daemon) endUserProfile(ctx context.Context, userID string) map[string]a
 	if !ok || d.gdb == nil {
 		return nil
 	}
-	var u models.PublicEndUser
-	if err := d.gdb.WithContext(ctx).First(&u, "id = ?", id).Error; err != nil {
+	u, err := publicapi.New(d.gdb).EndUserRecord(ctx, id)
+	if err != nil {
 		return nil
 	}
-	p := map[string]any{"claims": publicapi.ClaimsOf(&u)}
+	p := map[string]any{"claims": publicapi.ClaimsOf(u)}
 	for k, v := range map[string]string{"email": u.Email, "name": u.Name, "picture": u.Picture, "provider": u.Provider} {
 		if v != "" {
 			p[k] = v
@@ -41,7 +41,7 @@ func (d *Daemon) endUserProfile(ctx context.Context, userID string) map[string]a
 		p["email_verified"] = u.Kind == publicapi.UserManaged
 	}
 	if plans, err := publicapi.New(d.gdb).PlansOf(ctx, u.ProjectID); err == nil {
-		if plan, ok := publicapi.EffectivePlan(plans, &u, time.Now()); ok {
+		if plan, ok := publicapi.EffectivePlan(plans, u, time.Now()); ok {
 			p["plan"] = plan.Key
 			p["features"] = plan.Features
 		}

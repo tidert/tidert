@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
+	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 )
@@ -33,6 +34,12 @@ func newDeskHarness(t *testing.T) *deskHarness {
 	if err := db.AutoMigrate(&models.PublicProject{}, &models.PublicProjectKey{}, &models.PublicEndUser{}, &models.PublicEndUserSession{}, &models.PublicUsage{}); err != nil {
 		t.Fatal(err)
 	}
+	// As the daemon runs: lookups answer from memory until a write moves their
+	// table, so every refusal below is also checked against a warm cache.
+	if err := persistdb.TrackVersions(db); err != nil {
+		t.Fatal(err)
+	}
+	publicapi.UseVersions(tableVersions{})
 	d := &Daemon{gdb: db, cfg: &config.Config{PublicAPI: config.PublicAPI{Enabled: true}}}
 	r := chi.NewRouter()
 	d.mountPublishedPublic(r)

@@ -247,6 +247,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}()
 	}
 
+	db.WatchTables(publicapi.CachedTables()...)
 	gdb, err := db.Open(db.Options{
 		Driver:          cfg.Database.Driver,
 		DSN:             cfg.Database.DSN,
@@ -258,6 +259,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: db: %w", err)
 	}
+	publicapi.UseVersions(tableVersions{})
 	if err := db.AutoMigrate(gdb); err != nil {
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
@@ -1111,6 +1113,13 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	if err := d.sessionStore.Start(ctx); err != nil {
 		return fmt.Errorf("daemon: session bus: %w", err)
+	}
+	// Before any request: messages are counted against their limits in memory,
+	// from the counts of the current windows read here.
+	if d.gdb != nil && d.cfg.PublicAPI.Enabled {
+		if err := publicapi.StartUsage(persistdb.Background(ctx), d.gdb); err != nil {
+			return fmt.Errorf("daemon: usage: %w", err)
+		}
 	}
 	d.mirrorAttachments()
 	for _, keys := range d.keySets {
