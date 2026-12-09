@@ -46,6 +46,7 @@ type changeFeed struct {
 
 type change struct {
 	Table  string         `json:"t"`
+	Op     string         `json:"o"`
 	Values map[string]any `json:"v"`
 }
 
@@ -105,7 +106,7 @@ BEGIN
 			vals := vals || jsonb_build_object(TG_ARGV[i], r -> TG_ARGV[i]);
 		END LOOP;
 	END IF;
-	PERFORM pg_notify('` + changesChannel + `', jsonb_build_object('t', TG_TABLE_NAME, 'v', vals)::text);
+	PERFORM pg_notify('` + changesChannel + `', jsonb_build_object('t', TG_TABLE_NAME, 'o', TG_OP, 'v', vals)::text);
 	RETURN NULL;
 END
 $$`).Error; err != nil {
@@ -188,7 +189,8 @@ func (c *changeFeed) apply(payload string) {
 		untrackedWrite.Add(1)
 		return
 	}
-	bumpTable(ch.Table)
+	// A notification from a trigger older than the operation field counts as an update.
+	bumpTableOp(ch.Table, ch.Op == "INSERT")
 	cols := c.filter.columns[ch.Table]
 	for name, value := range ch.Values {
 		if column := cols[name]; column != nil {
@@ -221,8 +223,14 @@ func (f *absenceFilter) blindTable(table string) {
 	}
 }
 
+// VersionsTrusted says whether the table versions of conn follow every write to
+// it: its writes are counted (Open, TrackVersions) and, on Postgres, the other
+// nodes' writes reach this one.
 func VersionsTrusted(conn *gorm.DB) bool {
 	if conn == nil || conn.Config == nil || conn.Dialector == nil {
+		return false
+	}
+	if _, ok := trackedConfigs.Load(conn.Config); !ok {
 		return false
 	}
 	if conn.Dialector.Name() == "sqlite" {

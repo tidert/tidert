@@ -5,6 +5,7 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type versionedRow struct {
@@ -55,5 +56,61 @@ func TestTableVersion_MovesOnEveryWriteToThatTableOnly(t *testing.T) {
 	}
 	if TableVersion(rows) != before {
 		t.Error("a read moved the version")
+	}
+}
+
+// A cache of rows found stays right when rows are added, so an insert moves the
+// table's version but not the version of the rows already there.
+func TestRowsVersion_MovesWhenARowThereMayHaveChangedNotOnAnInsert(t *testing.T) {
+	g, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if VersionsTrusted(g) {
+		t.Fatal("a database whose writes are not counted was trusted")
+	}
+	if err := TrackVersions(g); err != nil {
+		t.Fatal(err)
+	}
+	if !VersionsTrusted(g) {
+		t.Fatal("a counted sqlite database was not trusted")
+	}
+	if err := g.AutoMigrate(&versionedRow{}); err != nil {
+		t.Fatal(err)
+	}
+	rows := "versioned_rows"
+	step := func(what string, write func() error, rowsMove bool) {
+		t.Helper()
+		table, existing := TableVersion(rows), RowsVersion(rows)
+		if err := write(); err != nil {
+			t.Fatal(err)
+		}
+		if TableVersion(rows) == table {
+			t.Errorf("%s did not move the table's version", what)
+		}
+		if moved := RowsVersion(rows) != existing; moved != rowsMove {
+			t.Errorf("%s: rows version moved = %v, want %v", what, moved, rowsMove)
+		}
+	}
+	step("insert", func() error { return g.Create(&versionedRow{ID: "a", Name: "x"}).Error }, false)
+	step("upsert", func() error {
+		return g.Clauses(clause.OnConflict{UpdateAll: true}).Create(&versionedRow{ID: "a", Name: "y"}).Error
+	}, true)
+	step("update", func() error { return g.Model(&versionedRow{ID: "a"}).Update("name", "z").Error }, true)
+	step("delete", func() error { return g.Delete(&versionedRow{ID: "a"}).Error }, true)
+	step("raw write", func() error { return g.Exec("DELETE FROM versioned_rows").Error }, true)
+
+	feed := &changeFeed{filter: &absenceFilter{columns: map[string]map[string]*absenceColumn{}}}
+	table, existing := TableVersion(rows), RowsVersion(rows)
+	feed.apply(`{"t":"versioned_rows","o":"INSERT","v":{}}`)
+	if TableVersion(rows) == table || RowsVersion(rows) != existing {
+		t.Error("another node's insert: the table's version must move, the rows' must not")
+	}
+	for _, payload := range []string{`{"t":"versioned_rows","o":"UPDATE","v":{}}`, `{"t":"versioned_rows","v":{}}`} {
+		existing = RowsVersion(rows)
+		feed.apply(payload)
+		if RowsVersion(rows) == existing {
+			t.Errorf("another node's change %s did not move the rows' version", payload)
+		}
 	}
 }

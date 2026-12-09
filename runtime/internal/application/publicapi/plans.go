@@ -124,6 +124,12 @@ func planOf(r models.PublicPlan) Plan {
 
 // PlansOf lists a project's plans (system use, no owner check).
 func (s *Store) PlansOf(ctx context.Context, projectID string) ([]Plan, error) {
+	l, version, mem := rememberList(s.db, tablePlans)
+	if mem {
+		if plans, hit := l.plans.get(projectID, version); hit {
+			return clonePlans(plans), nil
+		}
+	}
 	var rows []models.PublicPlan
 	if err := s.db.WithContext(ctx).Where("project_id = ?", projectID).Order("position, created_at").Find(&rows).Error; err != nil {
 		return nil, err
@@ -131,6 +137,9 @@ func (s *Store) PlansOf(ctx context.Context, projectID string) ([]Plan, error) {
 	out := make([]Plan, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, planOf(r))
+	}
+	if mem {
+		l.plans.put(projectID, version, clonePlans(out))
 	}
 	return out, nil
 }

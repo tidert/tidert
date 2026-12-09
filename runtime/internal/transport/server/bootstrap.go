@@ -247,6 +247,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}()
 	}
 
+	db.WatchTables(publicapi.CachedTables()...)
 	gdb, err := db.Open(db.Options{
 		Driver:          cfg.Database.Driver,
 		DSN:             cfg.Database.DSN,
@@ -258,6 +259,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: db: %w", err)
 	}
+	publicapi.UseVersions(tableVersions{})
 	if err := db.AutoMigrate(gdb); err != nil {
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}

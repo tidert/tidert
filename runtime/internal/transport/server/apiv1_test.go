@@ -531,3 +531,74 @@ func TestV1_AConversationRunsOnTheModelItAsksFor(t *testing.T) {
 		t.Fatalf("a malformed model id was accepted: %d %v %v", rec.Code, out, sent)
 	}
 }
+
+// The public API answers keys, projects and users from memory: every change an
+// owner makes must still take effect on the very next call, cache warm or not.
+func TestV1_AWarmCacheFollowsEveryChange(t *testing.T) {
+	x := newV1Harness(t)
+	id, sk, _ := x.project(t, `{"enabled":true}`)
+	owner := map[string]string{"X-User-ID": "user-a"}
+	_, body := x.call(t, "POST", "/api/published-projects/"+id+"/keys", owner, `{"kind":"sk"}`)
+	var second struct{ Key string }
+	_ = json.Unmarshal([]byte(body), &second)
+	project := map[string]string{"Authorization": "Bearer " + sk}
+	customer := map[string]string{"Authorization": "Bearer " + sk, v1UserHeader: "cust-1"}
+	if rec, out := x.do(t, "PUT", "/v1/users/cust-1", project, `{}`); rec.Code != http.StatusCreated {
+		t.Fatalf("create the user: %d %v", rec.Code, out)
+	}
+	for range 3 {
+		if rec, out := x.do(t, "GET", "/v1/me", customer, ""); rec.Code != http.StatusOK {
+			t.Fatalf("warm: %d %v", rec.Code, out)
+		}
+	}
+	var u models.PublicEndUser
+	x.d.gdb.First(&u, "project_id = ? AND external_id = ?", id, "cust-1")
+
+	if code, body := x.call(t, "PATCH", "/api/published-projects/"+id+"/users/"+u.ID, owner, `{"disabled":true}`); code >= 300 {
+		t.Fatalf("disable the user: %d %s", code, body)
+	}
+	if rec, out := x.do(t, "GET", "/v1/me", customer, ""); rec.Code != http.StatusForbidden || errCodeOf(out) != "user_disabled" {
+		t.Fatalf("a disabled user still acted: %d %v", rec.Code, out)
+	}
+	if code, body := x.call(t, "PATCH", "/api/published-projects/"+id+"/users/"+u.ID, owner, `{"disabled":false}`); code >= 300 {
+		t.Fatalf("enable the user: %d %s", code, body)
+	}
+	if rec, out := x.do(t, "GET", "/v1/me", customer, ""); rec.Code != http.StatusOK {
+		t.Fatalf("an enabled user was still refused: %d %v", rec.Code, out)
+	}
+
+	var keys struct {
+		Keys []struct {
+			ID     string `json:"id"`
+			Prefix string `json:"prefix"`
+		} `json:"keys"`
+	}
+	_, body = x.call(t, "GET", "/api/published-projects/"+id+"/keys", owner, "")
+	_ = json.Unmarshal([]byte(body), &keys)
+	revoked := 0
+	for _, k := range keys.Keys {
+		if k.Prefix != "" && strings.HasPrefix(sk, k.Prefix) {
+			if code, body := x.call(t, "DELETE", "/api/published-projects/"+id+"/keys/"+k.ID, owner, ""); code >= 300 {
+				t.Fatalf("revoke: %d %s", code, body)
+			}
+			revoked++
+		}
+	}
+	if revoked != 1 {
+		t.Fatalf("the key to revoke was not found among %s", body)
+	}
+	if rec, out := x.do(t, "GET", "/v1/me", project, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("a revoked key still worked: %d %v", rec.Code, out)
+	}
+
+	other := map[string]string{"Authorization": "Bearer " + second.Key}
+	if rec, out := x.do(t, "GET", "/v1/me", other, ""); rec.Code != http.StatusOK {
+		t.Fatalf("the project's other key: %d %v", rec.Code, out)
+	}
+	if code, body := x.call(t, "PATCH", "/api/published-projects/"+id, owner, `{"enabled":false}`); code != http.StatusOK {
+		t.Fatalf("disable the project: %d %s", code, body)
+	}
+	if rec, out := x.do(t, "GET", "/v1/me", other, ""); rec.Code != http.StatusForbidden || errCodeOf(out) != "project_disabled" {
+		t.Fatalf("a disabled project still answered: %d %v", rec.Code, out)
+	}
+}

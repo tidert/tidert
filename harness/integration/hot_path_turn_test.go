@@ -249,6 +249,39 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 	}
 }
 
+// The public API is the path products use: a project key, an end user named by
+// Runtime-User, POST /v1/conversations with wait. A turn there must not reach the
+// database either: the key, its project, the end user and the conversation's owner
+// are known before the turn starts.
+func TestHotPath_APublicAPITurnSendsNothingToTheDatabase(t *testing.T) {
+	g := newHotPathRig(t, true)
+	key := g.publishedKey(t)
+	converse := func(user string) {
+		t.Helper()
+		var out struct {
+			Status string `json:"status"`
+		}
+		g.call(t, http.MethodPost, "/v1/conversations", map[string]string{"Authorization": "Bearer " + key, "Runtime-User": user},
+			map[string]any{"agent": "hot-path", "message": "hi", "wait": 30}, &out)
+		if out.Status != "completed" {
+			t.Fatalf("the turn for %s ended %q", user, out.Status)
+		}
+	}
+	// Each end user is seen once before the measure: their first sight may write them down.
+	for i := range 5 {
+		converse(fmt.Sprintf("customer-%d", i))
+	}
+	time.Sleep(hotPathSettle + 2*time.Second)
+	g.recorder.record(true)
+	for i := range 5 {
+		converse(fmt.Sprintf("customer-%d", i))
+	}
+	time.Sleep(hotPathSettle + time.Second)
+	if sent := g.recorder.record(false); len(sent) > 0 {
+		t.Fatalf("5 public API turns sent %d statements to the database:\n%s", len(sent), strings.Join(sent, "\n"))
+	}
+}
+
 func hotPathPostgres(t *testing.T, admin string) string {
 	t.Helper()
 	conn, err := sql.Open("pgx", admin)
