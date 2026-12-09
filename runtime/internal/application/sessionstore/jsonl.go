@@ -166,7 +166,7 @@ func (w *JSONLWriter) Flush() error {
 		return fmt.Errorf("jsonl flush: %w", err)
 	}
 	if w.fsync {
-		if err := fdatasyncFile(w.f); err != nil {
+		if err := syncData(w.f); err != nil {
 			return fmt.Errorf("jsonl sync: %w", err)
 		}
 	}
@@ -183,7 +183,7 @@ func (w *JSONLWriter) Close() error {
 		return fmt.Errorf("jsonl close flush: %w", err)
 	}
 	if w.fsync {
-		_ = fdatasyncFile(w.f)
+		_ = syncData(w.f)
 	}
 	return w.f.Close()
 }

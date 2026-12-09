@@ -145,7 +145,7 @@ func WriteSnapshotAtomic(dir string, snap SessionSnapshot, format SnapshotFormat
 		return nil, fmt.Errorf("snapshot write: %w", err)
 	}
 	if fsync {
-		if err := tmp.Sync(); err != nil {
+		if err := syncFile(tmp); err != nil {
 			tmp.Close()
 			return nil, fmt.Errorf("snapshot fsync: %w", err)
 		}
@@ -157,6 +157,13 @@ func WriteSnapshotAtomic(dir string, snap SessionSnapshot, format SnapshotFormat
 		return nil, fmt.Errorf("snapshot rename: %w", err)
 	}
 	cleanup = false
+	// The snapshot's name must be durable before compaction drops the events it
+	// holds from the events file.
+	if fsync {
+		if err := syncDir(dir); err != nil {
+			return nil, fmt.Errorf("snapshot sync dir: %w", err)
+		}
+	}
 
 	if _, err := os.Stat(alt); err == nil {
 		_ = os.Remove(alt)

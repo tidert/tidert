@@ -81,7 +81,7 @@ func WriteMetaAtomic(dir string, m *Meta, fsync bool) error {
 		return fmt.Errorf("meta write: %w", err)
 	}
 	if fsync {
-		if err := tmp.Sync(); err != nil {
+		if err := syncFile(tmp); err != nil {
 			tmp.Close()
 			return fmt.Errorf("meta sync: %w", err)
 		}
