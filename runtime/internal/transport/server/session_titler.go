@@ -74,6 +74,9 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		defer sessionTitling.Delete(sessionID)
 		ctx, cancel := context.WithTimeout(llm.WithUserJWT(context.Background(), userJWT), sessionTitleTimeout)
 		defer cancel()
+		if !d.appTitlesSessions(ctx, in.appID) {
+			return
+		}
 		title := d.generateSessionTitle(ctx, sessionID, in)
 		if title == "" {
 			n, _ := sessionTitleFailures.LoadOrStore(sessionID, new(int))
@@ -87,6 +90,17 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		sessionTitleFailures.Delete(sessionID)
 		d.applySessionTitle(ctx, sessionID, in, title)
 	})
+}
+
+func (d *Daemon) appTitlesSessions(ctx context.Context, appID string) bool {
+	if d.compactor == nil || d.compactor.apps == nil || appID == "" {
+		return true
+	}
+	app, err := d.compactor.apps.Get(ctx, appID)
+	if err != nil || app == nil || app.Definition == nil || app.Definition.Runtime == nil || app.Definition.Runtime.SessionTitles == nil {
+		return true
+	}
+	return *app.Definition.Runtime.SessionTitles
 }
 
 func (d *Daemon) sessionTitleInput(sessionID string) (sessionTitleInput, bool) {

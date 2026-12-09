@@ -187,3 +187,41 @@ func TestCleanSessionTitle(t *testing.T) {
 		t.Errorf("title must be cut at %d runes, got %d", sessionTitleRunes, n)
 	}
 }
+
+func titlerDaemonWithTitles(bus *sessionstore.Bus, model chatLLM, titles *bool) *Daemon {
+	apps := appsWithBrain()
+	apps.app.Definition.Runtime = &schema.RuntimeBlock{SessionTitles: titles}
+	return &Daemon{cfg: &config.Config{}, sessionStore: bus, compactor: newContextCompactor(bus, apps, model, discardLog()), logger: discardLog()}
+}
+
+func TestSessionTitle_AnAppThatTurnsTitlesOffCostsNoCallAndGetsNoTitle(t *testing.T) {
+	bus := newCompactorTestBus(t)
+	model := &titleLLM{reply: "Devis cuisine"}
+	off := false
+	d := titlerDaemonWithTitles(bus, model, &off)
+	seedExchange(t, bus, "s1", "", "Prépare un devis pour la cuisine", "Voici le devis.")
+
+	for range sessionTitleAttempts + 1 {
+		if got := runTitler(t, d, "s1"); got != "" {
+			t.Fatalf("titles are off for this app, got title %q", got)
+		}
+	}
+	if calls := model.calls(); len(calls) != 0 {
+		t.Fatalf("titles are off for this app, got %d model calls", len(calls))
+	}
+}
+
+func TestSessionTitle_AnAppThatSaysNothingOrTurnsTitlesOnKeepsThem(t *testing.T) {
+	on := true
+	for name, titles := range map[string]*bool{"unset": nil, "on": &on} {
+		t.Run(name, func(t *testing.T) {
+			bus := newCompactorTestBus(t)
+			model := &titleLLM{reply: "Devis cuisine"}
+			d := titlerDaemonWithTitles(bus, model, titles)
+			seedExchange(t, bus, "s1", "", "Prépare un devis pour la cuisine", "Voici le devis.")
+			if got := runTitler(t, d, "s1"); got != "Devis cuisine" {
+				t.Fatalf("title = %q", got)
+			}
+		})
+	}
+}

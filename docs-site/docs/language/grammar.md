@@ -79,6 +79,7 @@ RuntimeBlock ::= {
                    [ timeout: float > 0 ],                    # default unset (no per-turn context timeout applied)
                    [ session_mode: ("mono" | "multi") ],      # default "mono"
                    [ max_sessions_per_user: int >= 0 ],       # default 0 (unlimited)
+                   [ session_titles: bool ],                  # default true (one model call titles each conversation)
                    [ max_concurrent_activations: int >= 1 ],  # default 0 (unlimited)
                    [ workdir: string ],                       # default ""
                    [ workdir_mode: ("none" | "required"

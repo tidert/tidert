@@ -25,6 +25,7 @@ type RuntimeBlock struct {
 	Watchers                 bool                 `yaml:"watchers,omitempty" json:"watchers,omitempty"`
 	DefaultChannel           string               `yaml:"default_channel,omitempty" json:"default_channel,omitempty"`
 	ModelFollowsApp          bool                 `yaml:"model_follows_app,omitempty" json:"model_follows_app,omitempty"`
+	SessionTitles            *bool                `yaml:"session_titles,omitempty" json:"session_titles,omitempty"`
 	Middleware               []MiddlewareEntry    `yaml:"middleware,omitempty" json:"middleware,omitempty"`
 	Workbench                *bool                `yaml:"workbench,omitempty" json:"workbench,omitempty"`
 	WorkbenchMaxChars        int                  `yaml:"workbench_max_chars,omitempty" json:"workbench_max_chars,omitempty"`

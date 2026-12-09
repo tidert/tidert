@@ -63,6 +63,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 | `workbench*` | Workbench / reflection flags |
 | `flow` | Accepted by the schema, but not read anywhere - the flow engine only looks at the top-level `flow:` block. Declare flows there, not here. |
 | `mid_turn_messages` | Mid-turn message policy |
+| `session_titles` | `false` turns off the automatic title of this app's conversations, which costs one model call per conversation. Default `true`. With it off, the client names its conversations itself |
 | `locked` | Publisher-fixed settings applied on every install (`byok` today) - see [Locked settings](../reference/runtime/locked.md) |
 
 ### What wakes a background app
