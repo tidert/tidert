@@ -203,8 +203,12 @@ func (c *changeFeed) apply(payload string) {
 	}
 }
 
+// forget drops what the feed taught, when it stops. Every version moves once,
+// as it stops: what was cached may have changed meanwhile. While it is down the
+// versions are not trusted, so nothing is cached; a failed reconnection does
+// not move them again, which would empty the caches of the other databases.
 func (f *absenceFilter) forget() {
-	f.armed.Store(false)
+	wasArmed := f.armed.Swap(false)
 	for _, cols := range f.columns {
 		for _, c := range cols {
 			c.mu.Lock()
@@ -212,7 +216,9 @@ func (f *absenceFilter) forget() {
 			c.mu.Unlock()
 		}
 	}
-	untrackedWrite.Add(1)
+	if wasArmed {
+		untrackedWrite.Add(1)
+	}
 }
 
 func (f *absenceFilter) blindTable(table string) {

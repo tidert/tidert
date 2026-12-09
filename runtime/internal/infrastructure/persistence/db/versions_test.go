@@ -158,3 +158,22 @@ func TestRawWrites_MoveOnlyTheirTable(t *testing.T) {
 		t.Error("a raw update of one table moved another table")
 	}
 }
+
+// A change feed that stops moves every version once; its failed reconnections
+// do not move them again.
+func TestChangeFeedStop_MovesEveryVersionOnce(t *testing.T) {
+	f := &absenceFilter{columns: map[string]map[string]*absenceColumn{}}
+	f.armed.Store(true)
+	before := RowsVersion("any_table")
+	f.forget()
+	if RowsVersion("any_table") == before {
+		t.Fatal("a stopped feed did not move the versions")
+	}
+	stopped := RowsVersion("any_table")
+	for range 3 {
+		f.forget()
+	}
+	if RowsVersion("any_table") != stopped {
+		t.Fatal("failed reconnections moved the versions again")
+	}
+}
