@@ -16,7 +16,12 @@ if [ ! -f .env ]; then
   } >> .env
   echo "Created $(pwd)/.env with this installation's keys and brand. Keep it; edit BRAND_* there to rebrand."
 fi
-docker compose --env-file .env up -d --build "$@"
+if [ -z "${FLUXRT_BUILD:-}" ] && docker compose --env-file .env pull --quiet 2>/dev/null; then
+  docker compose --env-file .env up -d "$@"
+else
+  echo "Building the images from this checkout (set FLUXRT_BUILD=1 to always build)."
+  docker compose --env-file .env up -d --build "$@"
+fi
 cat <<MSG
 
 FluxRT is starting on this machine only:
