@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -67,6 +68,8 @@ type shard struct {
 
 	workerGrouped map[string]*sidBuf
 	workerScratch []byte
+	// unnamed: files this shard created whose directories are not synced yet.
+	unnamed map[string]struct{}
 
 	written  atomic.Uint64
 	dropped  atomic.Uint64
@@ -101,6 +104,7 @@ func newShard(cfg shardConfig) *shard {
 		cache:         newFDCache(cfg.fdCacheCap),
 		sidPending:    make(map[string]int),
 		workerGrouped: make(map[string]*sidBuf, 16),
+		unnamed:       map[string]struct{}{},
 		workerScratch: make([]byte, 0, 64*1024),
 	}
 	s.perSidQuota = max(1, cfg.queueCap*cfg.perSidQuotaPct/100)
@@ -496,24 +500,36 @@ func signalAcks(acks []chan error, err error) {
 
 func (s *shard) writeSession(sid string, payload []byte) error {
 	path := s.cfg.paths.EventsFile(sid)
-	f, err := s.cache.Get(path)
+	f, created, err := s.cache.Get(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		dir := s.cfg.paths.SessionDir(sid)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("mkdir %s: %w", dir, err)
 		}
-		f, err = s.cache.Get(path)
+		f, created, err = s.cache.Get(path)
 	}
 	if err != nil {
 		return err
+	}
+	if created {
+		s.unnamed[path] = struct{}{}
 	}
 	if _, err := f.Write(payload); err != nil {
 		s.cache.Drop(path)
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if s.cfg.fsync {
-		if err := fdatasyncFile(f); err != nil {
+		if err := syncData(f); err != nil {
 			return fmt.Errorf("fsync %s: %w", path, err)
+		}
+		// A new session's file is found after a power cut only once the
+		// directories up to the root name it: synced before anyone is told the
+		// events are durable, and again until that succeeds.
+		if _, ok := s.unnamed[path]; ok {
+			if err := syncDirsUp(filepath.Dir(path), s.cfg.paths.Root); err != nil {
+				return fmt.Errorf("fsync %s: %w", filepath.Dir(path), err)
+			}
+			delete(s.unnamed, path)
 		}
 	}
 	return nil

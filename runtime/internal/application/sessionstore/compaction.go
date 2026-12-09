@@ -378,6 +378,13 @@ func truncateJSONLBeforeCutoff(path string, cutoff uint64, fsync bool) (time.Dur
 		return time.Since(start), 0, fmt.Errorf("truncate rename: %w", err)
 	}
 	cleanup = false
+	// Until its directory is synced a power cut can bring back the old file, and
+	// lose what is appended to the new one after this.
+	if fsync {
+		if err := syncDir(dir); err != nil {
+			return time.Since(start), 0, fmt.Errorf("truncate sync dir: %w", err)
+		}
+	}
 	afterSize := fileSizeOrZero(path)
 	return time.Since(start), afterSize, nil
 }

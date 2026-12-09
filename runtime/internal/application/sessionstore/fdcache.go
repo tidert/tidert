@@ -2,7 +2,9 @@ package sessionstore
 
 import (
 	"container/list"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"sync"
 )
@@ -31,18 +33,27 @@ func newFDCache(max int) *fdCache {
 	}
 }
 
-func (c *fdCache) Get(path string) (*os.File, error) {
+// Get returns the open file for path, opening it if needed; created says this
+// call made the file, whose name is not durable until its directory is synced.
+func (c *fdCache) Get(path string) (f *os.File, created bool, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if e, ok := c.entries[path]; ok {
 		c.order.MoveToFront(e.elem)
-		return e.f, nil
+		return e.f, false, nil
 	}
 
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	f, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o644)
+	if errors.Is(err, fs.ErrNotExist) {
+		f, err = os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY|os.O_APPEND, 0o644)
+		created = err == nil
+		if errors.Is(err, fs.ErrExist) {
+			f, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o644)
+		}
+	}
 	if err != nil {
-		return nil, fmt.Errorf("fd open %s: %w", path, err)
+		return nil, false, fmt.Errorf("fd open %s: %w", path, err)
 	}
 
 	for len(c.entries) >= c.max {
@@ -60,7 +71,7 @@ func (c *fdCache) Get(path string) (*os.File, error) {
 
 	elem := c.order.PushFront(path)
 	c.entries[path] = &fdEntry{path: path, f: f, elem: elem}
-	return f, nil
+	return f, created, nil
 }
 
 func (c *fdCache) Drop(path string) {
