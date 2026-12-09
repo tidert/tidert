@@ -96,7 +96,9 @@ logging:
   level: warn
 EOF
   T0=$(date +%s%N)
-  "$ROOT/bin/fluxrtd" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/fluxrtd.log" 2>&1 &
+  # The API limits each key (FLUXRT_API_REQUESTS_PER_MIN, 600 by default): lifted, or it is what
+  # gets measured. LangGraph has no such limit.
+  FLUXRT_API_REQUESTS_PER_MIN=100000000 "$ROOT/bin/fluxrtd" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/fluxrtd.log" 2>&1 &
   DG_PID=$!
   PIDS+=($DG_PID)
   wait_http "$DG/ready" 60
