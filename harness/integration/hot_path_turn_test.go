@@ -30,7 +30,17 @@ import (
 
 const hotPathSettle = 3 * time.Second
 
-func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
+// hotPathRig is a daemon with one LLM worker, the hot-path app and a recorder of
+// every SQL statement the request path sends.
+type hotPathRig struct {
+	d        *server.Daemon
+	base     string
+	recorder *sqlRecorder
+	source   string
+}
+
+func newHotPathRig(t *testing.T, publicAPI bool) *hotPathRig {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("builds and starts a worker")
 	}
@@ -77,11 +87,15 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 	cfg.Apps.Root = filepath.Join(home, "apps")
 	cfg.Background.Manage = false
 	cfg.Logging.Level = "error"
+	if lvl := os.Getenv("FLUXRT_HOT_PATH_LOG"); lvl != "" {
+		cfg.Logging.Level = lvl
+	}
 	cfg.Workers.Embeddings.Count, cfg.Workers.Tokenizer.Count = 0, 0
 	cfg.Workers.LLM.Count = 1
 	cfg.Workers.LLM.BinaryPath = worker
 	cfg.Workers.LLM.GatewayURL = llm.URL + "/v1"
 	cfg.Workers.LLM.StartTimeout = 30 * time.Second
+	cfg.PublicAPI.Enabled = publicAPI
 	d, err := server.Build(&cfg, hostwire.Build)
 	if err != nil {
 		t.Fatal(err)
@@ -99,29 +113,6 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 		}
 	})
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
-	user := "anna"
-	send := func(method, path string, body any, out any) {
-		t.Helper()
-		raw, _ := json.Marshal(body)
-		req, _ := http.NewRequest(method, base+path, bytes.NewReader(raw))
-		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("X-User-ID", user)
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		if res.StatusCode >= 300 {
-			t.Fatalf("%s: %d", path, res.StatusCode)
-		}
-		if out != nil {
-			_ = json.NewDecoder(res.Body).Decode(out)
-		}
-	}
-	post := func(path string, body any, out any) {
-		t.Helper()
-		send(http.MethodPost, path, body, out)
-	}
 	ready := time.Now().Add(60 * time.Second)
 	for {
 		if res, err := http.Get(base + "/ready"); err == nil {
@@ -135,7 +126,71 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	post("/api/apps/install", map[string]any{"source": source}, nil)
+	return &hotPathRig{d: d, base: base, recorder: recorder, source: source}
+}
+
+// call sends one JSON request with the given headers and decodes the answer into out.
+func (g *hotPathRig) call(t *testing.T, method, path string, headers map[string]string, body any, out any) {
+	t.Helper()
+	var rdr *bytes.Reader
+	if body != nil {
+		raw, _ := json.Marshal(body)
+		rdr = bytes.NewReader(raw)
+	} else {
+		rdr = bytes.NewReader(nil)
+	}
+	req, _ := http.NewRequest(method, g.base+path, rdr)
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		var problem bytes.Buffer
+		_, _ = problem.ReadFrom(res.Body)
+		t.Fatalf("%s %s: %d %s", method, path, res.StatusCode, problem.String())
+	}
+	if out != nil {
+		_ = json.NewDecoder(res.Body).Decode(out)
+	}
+}
+
+// publishedKey installs the hot-path agent as its owner, publishes it in a project
+// and returns a secret key of that project: what a product does before its first call.
+func (g *hotPathRig) publishedKey(t *testing.T) string {
+	t.Helper()
+	owner := map[string]string{"X-User-ID": "anna"}
+	g.call(t, http.MethodPost, "/api/apps/install", owner, map[string]any{"source": g.source}, nil)
+	g.call(t, http.MethodPut, "/api/apps/hot-path/byok", owner, map[string]any{"enabled": true}, nil)
+	var project struct {
+		ID string `json:"id"`
+	}
+	g.call(t, http.MethodPost, "/api/published-projects", owner, map[string]any{"name": "shop"}, &project)
+	g.call(t, http.MethodPatch, "/api/published-projects/"+project.ID, owner, map[string]any{"enabled": true, "agents": []string{"hot-path"}}, nil)
+	var key struct {
+		Key string `json:"key"`
+	}
+	g.call(t, http.MethodPost, "/api/published-projects/"+project.ID+"/keys", owner, map[string]any{"kind": "sk"}, &key)
+	return key.Key
+}
+
+func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
+	g := newHotPathRig(t, false)
+	d := g.d
+	user := "anna"
+	send := func(method, path string, body any, out any) {
+		t.Helper()
+		g.call(t, method, path, map[string]string{"X-User-ID": user}, body, out)
+	}
+	post := func(path string, body any, out any) {
+		t.Helper()
+		send(http.MethodPost, path, body, out)
+	}
+	post("/api/apps/install", map[string]any{"source": g.source}, nil)
 	send(http.MethodPut, "/api/apps/hot-path/byok", map[string]any{"enabled": true}, nil)
 
 	turn := func() {
@@ -183,16 +238,15 @@ func TestHotPath_ATurnSendsNothingToTheDatabase(t *testing.T) {
 		post("/api/apps/hot-path/join", nil, nil)
 	}
 	time.Sleep(hotPathSettle + 2*time.Second)
-	recorder.record(true)
+	g.recorder.record(true)
 	for i := range 5 {
 		user = fmt.Sprintf("newcomer-%d", i)
 		turn()
 	}
 	time.Sleep(hotPathSettle + time.Second)
-	if sent := recorder.record(false); len(sent) > 0 {
+	if sent := g.recorder.record(false); len(sent) > 0 {
 		t.Fatalf("the first turns of 5 new users sent %d statements to the database:\n%s", len(sent), strings.Join(sent, "\n"))
 	}
-
 }
 
 func hotPathPostgres(t *testing.T, admin string) string {

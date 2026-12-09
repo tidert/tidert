@@ -21,8 +21,16 @@ func (d *Daemon) visitorMayWrite(r *http.Request) bool {
 	if e == nil || !e.valid() {
 		return true
 	}
-	return publicFormLimiter.allow("vmsg:"+e.User, envLimit("FLUXRT_VISITOR_MESSAGES_PER_10MIN", 30), 10*time.Minute) &&
-		publicFormLimiter.allow("vmsg-ip:"+clientIP(r), envLimit("FLUXRT_VISITOR_MESSAGES_PER_IP_HOUR", 200), time.Hour)
+	if !publicFormLimiter.allow("vmsg:"+e.User, envLimit("FLUXRT_VISITOR_MESSAGES_PER_10MIN", 30), 10*time.Minute) {
+		return false
+	}
+	// A secret key acts from the product's server, so all its customers share one
+	// address: it is limited per key by the public API, not per address. Only this
+	// daemon's own public API puts the principal in the context.
+	if p := v1PrincipalOf(r.Context()); p != nil && p.Kind == v1Project && p.User != nil {
+		return true
+	}
+	return publicFormLimiter.allow("vmsg-ip:"+clientIP(r), envLimit("FLUXRT_VISITOR_MESSAGES_PER_IP_HOUR", 200), time.Hour)
 }
 
 func (d *Daemon) customerMayWrite(owner, appID, sessionID, channel, key, customer string) bool {

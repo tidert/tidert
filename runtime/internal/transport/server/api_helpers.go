@@ -71,11 +71,15 @@ type apiKeyExchangeFunc func(ctx context.Context, rawKey string) (*apiKeyIdentit
 func jwtAuthMiddleware(verifier *JWTVerifier, devMode bool, exchangeAPIKey apiKeyExchangeFunc) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if verifier == nil {
+			tok := extractBearer(r)
+			// Without an identity provider the caller is named by X-User-ID, except
+			// for the end-user tokens this daemon signs itself: the public API acts
+			// with one for each of its users, and losing it ran their turns as
+			// "anonymous", where they could not see their agent nor their conversation.
+			if verifier == nil && (exchangeAPIKey == nil || !strings.HasPrefix(tok, publicapi.TokenPrefix)) {
 				next.ServeHTTP(w, r)
 				return
 			}
-			tok := extractBearer(r)
 			if tok == "" {
 				if devMode {
 					next.ServeHTTP(w, r)
