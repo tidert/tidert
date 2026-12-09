@@ -17,6 +17,18 @@ type sqlRecorder struct {
 	mu  sync.Mutex
 	on  bool
 	sql []string
+	// writes: every write, background ones included, while watching: what may
+	// have emptied a cache when a measure fails.
+	watching bool
+	writes   []string
+}
+
+func (r *sqlRecorder) watchWrites(on bool) []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := r.writes
+	r.watching, r.writes = on, nil
+	return out
 }
 
 func (r *sqlRecorder) LogMode(logger.LogLevel) logger.Interface { return r }
@@ -24,6 +36,11 @@ func (r *sqlRecorder) LogMode(logger.LogLevel) logger.Interface { return r }
 func (r *sqlRecorder) Trace(ctx context.Context, _ time.Time, statement func() (string, int64), _ error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.watching {
+		if sql, _ := statement(); !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(sql)), "SELECT") {
+			r.writes = append(r.writes, sql)
+		}
+	}
 	if !r.on || db.IsBackground(ctx) {
 		return
 	}

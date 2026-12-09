@@ -271,14 +271,17 @@ func TestHotPath_APublicAPITurnSendsNothingToTheDatabase(t *testing.T) {
 	for i := range 5 {
 		converse(fmt.Sprintf("customer-%d", i))
 	}
+	g.recorder.watchWrites(true)
 	time.Sleep(hotPathSettle + 2*time.Second)
 	g.recorder.record(true)
 	for i := range 5 {
 		converse(fmt.Sprintf("customer-%d", i))
 	}
 	time.Sleep(hotPathSettle + time.Second)
+	writes := g.recorder.watchWrites(false)
 	if sent := g.recorder.record(false); len(sent) > 0 {
-		t.Fatalf("5 public API turns sent %d statements to the database:\n%s", len(sent), strings.Join(sent, "\n"))
+		t.Fatalf("5 public API turns sent %d statements to the database:\n%s\n\nwrites since the first turns (any of them may have emptied a cache):\n%s",
+			len(sent), strings.Join(sent, "\n"), strings.Join(writes, "\n"))
 	}
 }
 

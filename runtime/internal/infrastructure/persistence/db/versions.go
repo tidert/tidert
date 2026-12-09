@@ -72,7 +72,47 @@ func bumpRaw(db *gorm.DB) {
 	if strings.HasPrefix(sql, "SELECT") || strings.HasPrefix(sql, "PRAGMA") || strings.HasPrefix(sql, "WITH") && !strings.Contains(sql, "INSERT") && !strings.Contains(sql, "UPDATE") && !strings.Contains(sql, "DELETE") {
 		return
 	}
+	if table, insert, ok := rawTarget(sql); ok {
+		bumpTableOp(table, insert)
+		return
+	}
 	untrackedWrite.Add(1)
+}
+
+// rawTarget names the one table a raw INSERT, UPDATE or DELETE writes, so it
+// moves that table's versions alone; anything else (several statements, DDL)
+// is not told apart and moves every table's.
+func rawTarget(upper string) (table string, insert, ok bool) {
+	if strings.Contains(strings.TrimSuffix(upper, ";"), ";") {
+		return "", false, false
+	}
+	fields := strings.Fields(upper)
+	var at int
+	switch {
+	case len(fields) >= 3 && fields[0] == "INSERT" && fields[1] == "INTO":
+		at, insert = 2, !strings.Contains(upper, "ON CONFLICT") && !strings.Contains(upper, "ON DUPLICATE")
+	case len(fields) >= 2 && fields[0] == "UPDATE":
+		at = 1
+	case len(fields) >= 3 && fields[0] == "DELETE" && fields[1] == "FROM":
+		at = 2
+	default:
+		return "", false, false
+	}
+	if fields[at] == "ONLY" && len(fields) > at+1 {
+		at++
+	}
+	name := fields[at]
+	if i := strings.IndexByte(name, '('); i >= 0 {
+		name = name[:i]
+	}
+	name = strings.Trim(name, "`\"")
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		name = strings.Trim(name[i+1:], "`\"")
+	}
+	if name == "" || !identPattern.MatchString(strings.ToLower(name)) {
+		return "", false, false
+	}
+	return strings.ToLower(name), insert, true
 }
 
 var trackedConfigs sync.Map // *gorm.Config whose writes move the versions

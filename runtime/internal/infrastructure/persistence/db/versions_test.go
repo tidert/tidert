@@ -1,6 +1,7 @@
 package db
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -45,7 +46,7 @@ func TestTableVersion_MovesOnEveryWriteToThatTableOnly(t *testing.T) {
 	step("create", func() error { return g.Create(&versionedRow{ID: "a", Name: "x"}).Error }, rows, others)
 	step("update", func() error { return g.Model(&versionedRow{ID: "a"}).Update("name", "y").Error }, rows, others)
 	step("delete", func() error { return g.Delete(&versionedRow{ID: "a"}).Error }, rows, others)
-	step("raw write", func() error { return g.Exec("UPDATE other_rows SET id = id").Error }, rows, "")
+	step("raw write", func() error { return g.Exec("UPDATE other_rows SET id = id").Error }, others, rows)
 	before := TableVersion(rows)
 	var n int64
 	if err := g.Raw("SELECT count(*) FROM versioned_rows").Scan(&n).Error; err != nil {
@@ -112,5 +113,48 @@ func TestRowsVersion_MovesWhenARowThereMayHaveChangedNotOnAnInsert(t *testing.T)
 		if RowsVersion(rows) == existing {
 			t.Errorf("another node's change %s did not move the rows' version", payload)
 		}
+	}
+}
+
+// A raw write moves the versions of the table it writes, not every table's: a
+// background UPDATE of one table must not empty the caches of the others.
+func TestRawWrites_MoveOnlyTheirTable(t *testing.T) {
+	for sql, want := range map[string]struct {
+		table  string
+		insert bool
+		ok     bool
+	}{
+		"INSERT INTO public_usage (a) VALUES (1)":                          {"public_usage", true, true},
+		"INSERT INTO `public_usage` (a) VALUES (1) ON CONFLICT DO NOTHING": {"public_usage", false, true},
+		`UPDATE "sessions" SET a = 1 WHERE id = 2`:                         {"sessions", false, true},
+		"UPDATE public.sessions SET a = 1":                                 {"sessions", false, true},
+		"DELETE FROM ONLY jobs WHERE id = 1":                               {"jobs", false, true},
+		"UPDATE a SET x = 1; DELETE FROM b":                                {"", false, false},
+		"CREATE TABLE x (a int)":                                           {"", false, false},
+	} {
+		table, insert, ok := rawTarget(strings.ToUpper(sql))
+		if ok != want.ok || ok && (table != want.table || insert != want.insert) {
+			t.Errorf("%s: got %q insert=%v ok=%v, want %+v", sql, table, insert, ok, want)
+		}
+	}
+	g, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := TrackVersions(g); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AutoMigrate(&versionedRow{}, &otherRow{}); err != nil {
+		t.Fatal(err)
+	}
+	before, beforeOther := RowsVersion("versioned_rows"), RowsVersion("other_rows")
+	if err := g.Exec("UPDATE versioned_rows SET name = 'x'").Error; err != nil {
+		t.Fatal(err)
+	}
+	if RowsVersion("versioned_rows") == before {
+		t.Error("a raw update did not move its table")
+	}
+	if RowsVersion("other_rows") != beforeOther {
+		t.Error("a raw update of one table moved another table")
 	}
 }
