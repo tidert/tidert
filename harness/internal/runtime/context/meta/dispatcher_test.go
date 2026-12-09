@@ -515,6 +515,40 @@ func TestExecuteTool_ParamsStringWithRawNewlineRepaired(t *testing.T) {
 	}
 }
 
+func TestExecuteTool_ParamsStringWithExtraClosingBracesRepaired(t *testing.T) {
+	inner := &fakeInner{}
+	d := &meta.MetaDispatcher{IndexLookup: lookupOf(buildTestIndex(t)), Inner: inner}
+	raw := `{"path":"a.txt","content":{"steps":{"a":{"kind":"info"}}}}}}` + "\n"
+	d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.execute_tool",
+		Args: map[string]any{
+			"name":   "filesystem.write",
+			"params": raw,
+		},
+	})
+	if len(inner.calls) != 1 {
+		t.Fatalf("params with extra closing braces not repaired : calls=%d", len(inner.calls))
+	}
+	if got := inner.calls[0].Args["path"]; got != "a.txt" {
+		t.Fatalf("path mismatch after repair : got %v", got)
+	}
+}
+
+func TestExecuteTool_ParamsStringWithTrailingContentStillErrors(t *testing.T) {
+	inner := &fakeInner{}
+	d := &meta.MetaDispatcher{IndexLookup: lookupOf(buildTestIndex(t)), Inner: inner}
+	out := d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.execute_tool",
+		Args: map[string]any{
+			"name":   "filesystem.write",
+			"params": `{"path":"a.txt"} {"path":"b.txt"}`,
+		},
+	})
+	if len(inner.calls) != 0 || out.Status != "errored" {
+		t.Fatalf("a second value after the params must not be dropped silently : calls=%v status=%q", inner.calls, out.Status)
+	}
+}
+
 func TestExecuteTool_MalformedParamsErrorsNotEmpty(t *testing.T) {
 	inner := &fakeInner{}
 	d := &meta.MetaDispatcher{IndexLookup: lookupOf(buildTestIndex(t)), Inner: inner}

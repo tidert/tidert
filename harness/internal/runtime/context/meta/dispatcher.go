@@ -591,9 +591,25 @@ func coerceParams(v any) (map[string]any, error) {
 				return rm, nil
 			}
 		}
+		if rm, ok := withoutExtraClosers(s); ok {
+			return rm, nil
+		}
 		return nil, &paramParseError{detail: describeJSONError(s, err)}
 	}
 	return nil, nil
+}
+
+func withoutExtraClosers(s string) (map[string]any, bool) {
+	dec := json.NewDecoder(strings.NewReader(s))
+	var m map[string]any
+	if dec.Decode(&m) != nil || m == nil {
+		return nil, false
+	}
+	rest := strings.TrimSpace(s[dec.InputOffset():])
+	if rest == "" || strings.Trim(rest, "}] \t\r\n") != "" {
+		return nil, false
+	}
+	return m, true
 }
 
 func coerceParamMap(v any) map[string]any {
