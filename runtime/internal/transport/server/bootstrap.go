@@ -1114,6 +1114,13 @@ func (d *Daemon) Start(ctx context.Context) error {
 	if err := d.sessionStore.Start(ctx); err != nil {
 		return fmt.Errorf("daemon: session bus: %w", err)
 	}
+	// Before any request: messages are counted against their limits in memory,
+	// from the counts of the current windows read here.
+	if d.gdb != nil && d.cfg.PublicAPI.Enabled {
+		if err := publicapi.StartUsage(persistdb.Background(ctx), d.gdb); err != nil {
+			return fmt.Errorf("daemon: usage: %w", err)
+		}
+	}
 	d.mirrorAttachments()
 	for _, keys := range d.keySets {
 		if err := keys.Start(ctx); err != nil {
