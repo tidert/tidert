@@ -12,14 +12,6 @@ import (
 	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
 )
 
-type Screen int
-
-const (
-	ScreenChat Screen = iota
-	ScreenSessions
-	ScreenApps
-)
-
 type Model struct {
 	client *client.Client
 	theme  *theme.Theme
@@ -30,7 +22,6 @@ type Model struct {
 	width  int
 	height int
 
-	screen    Screen
 	statusBar *StatusBar
 	chat      *ChatScreen
 
@@ -69,7 +60,6 @@ func New(opts Options) *Model {
 		keymap:    DefaultKeymap(),
 		appID:     opts.AppID,
 		creds:     opts.Credentials,
-		screen:    ScreenChat,
 		statusBar: statusBar,
 	}
 	m.chat = NewChatScreen(opts.Client, opts.AppID, m)
@@ -104,21 +94,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 
-		if key.Matches(msg, m.keymap.Commands) && m.screen == ScreenChat {
+		if key.Matches(msg, m.keymap.Commands) {
 			if cmd := m.chat.OpenCommandPalette(); cmd != nil {
 				return m, cmd
 			}
 		}
-		if m.screen == ScreenChat {
-			switch {
-			case key.Matches(msg, m.keymap.Sessions):
-				if cmd := m.chat.OpenPicker("sessions"); cmd != nil {
-					return m, cmd
-				}
-			case key.Matches(msg, m.keymap.Apps):
-				if cmd := m.chat.OpenPicker("apps"); cmd != nil {
-					return m, cmd
-				}
+		switch {
+		case key.Matches(msg, m.keymap.Sessions):
+			if cmd := m.chat.OpenPicker("sessions"); cmd != nil {
+				return m, cmd
+			}
+		case key.Matches(msg, m.keymap.Apps):
+			if cmd := m.chat.OpenPicker("apps"); cmd != nil {
+				return m, cmd
 			}
 		}
 
@@ -130,25 +118,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	var cmd tea.Cmd
-	switch m.screen {
-	case ScreenChat:
-		cmd = m.chat.Update(msg)
+	cmd := m.chat.Update(msg)
 
-		m.statusBar.AppName = m.chat.AppName()
-		m.statusBar.Session = m.chat.SessionID()
-		m.statusBar.Model = m.chat.Model()
+	m.statusBar.AppName = m.chat.AppName()
+	m.statusBar.Session = m.chat.SessionID()
+	m.statusBar.Model = m.chat.Model()
 
-		switch m.chat.ConnState() {
-		case client.ConnStateConnected:
-			m.statusBar.Conn = ConnConnected
-		case client.ConnStateReconnecting:
-			m.statusBar.Conn = ConnReconnecting
-		case client.ConnStateDisconnected:
-			m.statusBar.Conn = ConnDisconnected
-		default:
-			m.statusBar.Conn = ConnConnecting
-		}
+	switch m.chat.ConnState() {
+	case client.ConnStateConnected:
+		m.statusBar.Conn = ConnConnected
+	case client.ConnStateReconnecting:
+		m.statusBar.Conn = ConnReconnecting
+	case client.ConnStateDisconnected:
+		m.statusBar.Conn = ConnDisconnected
+	default:
+		m.statusBar.Conn = ConnConnecting
 	}
 	return m, cmd
 }
@@ -169,13 +153,7 @@ func (m *Model) View() tea.View {
 		bodyHeight = 1
 	}
 
-	var body string
-	switch m.screen {
-	case ScreenChat:
-		body = m.chat.View()
-	default:
-		body = m.placeholderBody()
-	}
+	body := m.chat.View()
 
 	framed := lipgloss.NewStyle().
 		Width(m.width).
@@ -201,12 +179,4 @@ func (m *Model) probeConn() tea.Cmd {
 		}
 		return connStatusMsg{state: ConnConnected}
 	}
-}
-
-func (m *Model) placeholderBody() string {
-	hint := lipgloss.NewStyle().
-		Foreground(lipgloss.Color(m.theme.TextMuted)).
-		Padding(2, 4).
-		Render("(screen not yet implemented — press Ctrl+Q to quit)")
-	return hint
 }
