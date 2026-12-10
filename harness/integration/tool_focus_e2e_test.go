@@ -170,7 +170,7 @@ func TestToolFocus_TheHostChoosesWhatTheModelSees(t *testing.T) {
 	cfg.Database.DSN = filepath.Join(home, "d.db")
 	cfg.Sessions.Root = filepath.Join(home, "sessions")
 	cfg.Apps.Root, cfg.Apps.Install, cfg.Apps.Builtins = filepath.Join(home, "apps"), []string{source}, &[]string{}
-	cfg.Background.Manage, cfg.Voice.Manage = false, false
+	cfg.Background.Manage = false
 	cfg.Logging.Level = "error"
 	cfg.Workers.Embeddings.Count, cfg.Workers.Tokenizer.Count = 0, 0
 	d, err := server.Build(&cfg, hostwire.Build)
