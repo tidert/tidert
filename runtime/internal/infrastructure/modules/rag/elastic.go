@@ -237,6 +237,21 @@ func (b *esBackend) DeleteBySource(ctx context.Context, kb, source string) error
 	return nil
 }
 
+func (b *esBackend) DeleteByIDs(ctx context.Context, kb string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	q := map[string]any{"query": map[string]any{"ids": map[string]any{"values": ids}}}
+	st, body, err := b.json(ctx, http.MethodPost, "/"+esIndex(kb)+"/_delete_by_query?refresh=true&conflicts=proceed", q)
+	if err != nil {
+		return err
+	}
+	if st >= 300 && st != 404 {
+		return fmt.Errorf("rag/elastic: delete by ids: %s", body)
+	}
+	return nil
+}
+
 func (b *esBackend) Search(ctx context.Context, kb string, vector []float32, topK int, filter Filter) ([]SearchHit, error) {
 	if len(vector) == 0 {
 		return nil, fmt.Errorf("rag/elastic: empty query vector")

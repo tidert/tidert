@@ -54,7 +54,7 @@ func (v *validator) checkMode() {
 	// mistake. The author (or the building agent) must pick one on purpose.
 	if rt.Mode == "" {
 		v.warnf(diagnostic.CodeModeNotSet, "runtime.mode",
-			"runtime.mode is not set — defaulting to conversation. Set it explicitly: conversation (someone chats with it), background (runs on its own via a channel — cron/webhook/…), one_shot (one input in, one output out), or voice (answers phone calls).")
+			"runtime.mode is not set — defaulting to conversation. Set it explicitly: conversation (someone chats with it), background (runs on its own via a channel — cron/webhook/…), one_shot (one input in, one output out), or voice (someone talks with it).")
 	}
 
 	if len(rt.Triggers) > 0 {

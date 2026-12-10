@@ -44,7 +44,6 @@ mkdir -p bin
 
 TARGETS=(
   "bin/fluxrtd|./cmd/fluxrtd|${BASE_TAGS}"
-  "bin/fluxrt|./cmd/fluxrt|${BASE_TAGS}"
   "bin/fluxrt-worker|./cmd/fluxrt-worker|${BASE_TAGS}"
   "bin/fluxrt-worker-llm|./cmd/fluxrt-worker-llm|${BASE_TAGS}"
   "bin/fluxrt-worker-embeddings|./cmd/fluxrt-worker-embeddings|${BASE_TAGS} onnx"
@@ -61,6 +60,9 @@ for entry in "${TARGETS[@]}"; do
     go build -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$out" "$src"
   fi
 done
+
+echo -e "\033[36mbuilding bin/fluxrt (the CLI, from clients/cli)\033[0m"
+go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/fluxrt" ./cmd/fluxrt
 
 echo -e "\033[32mOK - daemon + CLI + workers built (embeddings: +onnx, version: ${VERSION})\033[0m"
 
