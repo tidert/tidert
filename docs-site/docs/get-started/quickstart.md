@@ -59,14 +59,17 @@ agents:
       config:
         api_key: "{{env.OPENAI_API_KEY}}"
         base_url: https://api.openai.com/v1
+      context:
+        max_tokens: 1000000
     system_prompt: You are a helpful assistant. Be concise.
 ```
 
 `{{env.OPENAI_API_KEY}}` reads the key the runtime was given: the file holds no
 secret, and every user of the agent runs on it. For another provider, change
 `base_url` and `model` (Ollama: `http://localhost:11434/v1` and a model you
-have pulled). To route models through the gateway instead, see
-[Models](../build/models.md).
+have pulled). `context.max_tokens` is the model's context window: the runtime
+needs it to keep long conversations inside it. To route models through the
+gateway instead, see [Models](../build/models.md).
 
 ## 3. Install it
 

@@ -24,7 +24,7 @@ tools:
       - module: mcp
     approve:
       - module: filesystem
-        tools: [write, edit, delete]
+        tools: [write, edit]
         reason: Changing a file needs the user's agreement
       - module: mcp
         tools: [refund_order]

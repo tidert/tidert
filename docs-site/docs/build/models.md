@@ -80,7 +80,7 @@ says so with `runtime.locked.byok: true` ("bring your own key").
 | `reasoning_effort` | Sent to the provider as is (`minimal`, `low`, `medium`, `high` for OpenAI's reasoning models; other providers have their own values). |
 | `timeout` | Seconds one call may take. |
 | `vision`, `image_detail` (`auto`, `low`, `high`), `max_images_per_turn` | Images in the conversation: whether the model receives them, at which detail, how many per turn. |
-| `context` | The context window and how it is compacted: [Context and memory](context.md). |
+| `context` | The context window (`max_tokens`: declare it for a direct call) and how it is compacted: [Context and memory](context.md). |
 | `fallback` | A second brain, see below. |
 | `attribution` | Send the app, session and agent ids with a direct call too (they are always sent to the gateway). |
 
