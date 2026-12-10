@@ -16,6 +16,7 @@ import (
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -293,6 +294,7 @@ func callWithDeadline[T any](ctx context.Context, timeout time.Duration, fn func
 	}
 	ch := make(chan outcome, 1)
 	go func() {
+		defer safego.Recover("mcp.callWithDeadline")
 		v, err := fn(callCtx)
 		ch <- outcome{v, err}
 	}()
@@ -461,6 +463,7 @@ func (m *Module) startHealth() {
 	m.mu.Unlock()
 
 	go func() {
+		defer safego.Recover("mcp.startHealth")
 		t := time.NewTicker(healthInterval)
 		defer t.Stop()
 		for {

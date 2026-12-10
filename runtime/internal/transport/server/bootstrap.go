@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/telemetry/turntrace"
 	"io"
 	"log/slog"
 	"net"
@@ -84,6 +85,8 @@ import (
 type Daemon struct {
 	// desk is the ContactDesk a build registered with UseContactDesk; nil without one.
 	desk ContactDesk
+
+	stopTurnTraces func(context.Context) error
 
 	appState sync.Map
 
@@ -234,6 +237,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Info("agent commands capped", "jails", jails, "memory_mb", cgroupEnvelope.MemoryBytes>>20, "cpus", cgroupEnvelope.CPUs, "pids", cgroupEnvelope.Pids)
 		}
 		go func() {
+			defer safego.Recover("server.Build")
 			time.Sleep(15 * time.Second)
 			if err := bashmod.SandboxHealth(); err != nil {
 				logger.Error("agent commands are refused: their protection does not start", "err", err.Error())
@@ -271,12 +275,17 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Error("module scope: observer not registered", "err", err.Error())
 			scope = nil
 		} else {
-			go obs.Report(context.Background(), 5*time.Minute, logger)
+			safego.Go("server.Report", func() { obs.Report(context.Background(), 5*time.Minute, logger) })
 			logger.Info("module scope: observing, nothing is hidden")
 		}
 	}
 
-	flusher, store, paths, err := buildSessionStore(cfg, logger)
+	var built atomic.Pointer[Daemon]
+	flusher, store, paths, err := buildSessionStore(cfg, logger, func(sid string) {
+		if d := built.Load(); d != nil {
+			d.forgetSessionCaches(sid)
+		}
+	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: session store: %w", err)
 	}
@@ -491,6 +500,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		modelDefaults:       newModelDefaultsStore(gdb),
 		mcpHub:              mcphub.NewClient(cfg.Apps.Hub.URL, cfg.Apps.Hub.Timeout, cfg.Apps.Hub.VerifySSL),
 	}
+	built.Store(d)
 	if newContactDesk != nil {
 		d.desk = newContactDesk(d)
 	}
@@ -601,7 +611,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	return d, nil
 }
 
-func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
+func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(sessionID string)) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
 	root := cfg.Sessions.Root
 	if root == "" {
 		home, err := os.UserHomeDir()
@@ -642,6 +652,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.D
 		MaxStatesInMemory:      cfg.Sessions.MaxStatesInMemory,
 		StateIdleEvictAfter:    cfg.Sessions.StateIdleEvictAfter,
 		EvictionInterval:       cfg.Sessions.EvictionInterval,
+		OnEvict:                onEvict,
 	})
 	if err != nil {
 		return nil, nil, sessionstore.Paths{}, err
@@ -1073,6 +1084,11 @@ func (d *Daemon) Start(ctx context.Context) error {
 	if err := d.sessionStore.Start(ctx); err != nil {
 		return fmt.Errorf("daemon: session bus: %w", err)
 	}
+	if stop, err := turntrace.Start(ctx, d.sessionStore, d.logger); err != nil {
+		d.logger.Warn("daemon: agent turn traces are off", slog.String("err", err.Error()))
+	} else {
+		d.stopTurnTraces = stop
+	}
 	// Before any request: messages are counted against their limits in memory,
 	// from the counts of the current windows read here.
 	if d.gdb != nil && d.cfg.PublicAPI.Enabled {
@@ -1091,7 +1107,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startWorkers(ctx)
 	d.buildEngine()
-	go d.runSignInPrune(ctx)
+	safego.Go("server.runSignInPrune", func() { d.runSignInPrune(ctx) })
 	d.subscribeToEventBus()
 	d.subscribeBrowserFrames()
 	if d.agents != nil {
@@ -1122,6 +1138,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	d.startMemoryRelease(ctx)
 	if d.appMgr != nil {
 		go func() {
+			defer safego.Recover("server.Start")
 			select {
 			case <-time.After(requirementsSettleDelay):
 			case <-ctx.Done():
@@ -1139,6 +1156,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	httpErr := make(chan error, 1)
 	go func() {
+		defer safego.Recover("server.Start")
 		if err := d.httpSrv.Start(); err != nil {
 			httpErr <- err
 		}
@@ -1229,6 +1247,12 @@ func (d *Daemon) Shutdown() error {
 			d.logger.Warn("daemon: session flusher stop error", slog.String("err", err.Error()))
 		}
 		step("sessions")
+		if d.stopTurnTraces != nil {
+			if err := d.stopTurnTraces(flushCtx); err != nil {
+				d.logger.Warn("daemon: agent turn traces flush error", slog.String("err", err.Error()))
+			}
+		}
+		step("traces")
 		if sqlDB, err := d.gdb.DB(); err == nil {
 			_ = sqlDB.Close()
 		}

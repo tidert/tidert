@@ -20,6 +20,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 // Inter-agent messaging substrate. An agent asks another agent's session a
@@ -47,6 +48,7 @@ func (d *Daemon) startAgentMsgGC(ctx context.Context) {
 		return
 	}
 	go func() {
+		defer safego.Recover("server.startAgentMsgGC")
 		ticker := time.NewTicker(10 * time.Minute)
 		defer ticker.Stop()
 		for {

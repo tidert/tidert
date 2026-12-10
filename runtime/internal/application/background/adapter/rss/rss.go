@@ -13,6 +13,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/poll"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -71,7 +72,7 @@ func (a *Adapter) Start(ctx context.Context, sink adapter.Sink) error {
 		if _, ok := a.armed[p.Name]; !ok {
 			pctx, cancel := context.WithCancel(ctx)
 			a.armed[p.Name] = cancel
-			go poll.RunOne(pctx, p, a.cursors, sink, a.log)
+			safego.Go("rss.RunOne", func() { poll.RunOne(pctx, p, a.cursors, sink, a.log) })
 		}
 	}
 	a.mu.Unlock()
@@ -116,7 +117,7 @@ func (a *Adapter) Arm(p Provider) error {
 	}
 	a.mu.Unlock()
 	if spawn {
-		go poll.RunOne(pctx, pp, a.cursors, sink, a.log)
+		safego.Go("rss.RunOne", func() { poll.RunOne(pctx, pp, a.cursors, sink, a.log) })
 	}
 	return nil
 }

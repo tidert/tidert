@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type Adapter struct {
@@ -81,6 +82,7 @@ type eventPayload struct {
 }
 
 func (a *Adapter) poll(ctx context.Context) {
+	defer safego.Recover("primitives.poll")
 	url := fmt.Sprintf("%s/api/events/recent?since=%s", a.daemonURL, a.lastCheck.UTC().Format(time.RFC3339))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)

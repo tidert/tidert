@@ -14,6 +14,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 )
@@ -89,6 +90,7 @@ func (e *budgetEngine) start(ctx context.Context) {
 			}
 		}
 		go func() {
+			defer safego.Recover("server.start")
 			e.loadTracked(ctx)
 			e.loop(ctx)
 		}()

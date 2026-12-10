@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/strutil"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/apihttp"
 )
@@ -172,6 +173,7 @@ func (d *Daemon) dispatchAuthEvent(eventKey, toUserID string, variables map[stri
 	}
 	body, _ := json.Marshal(payload)
 	go func() {
+		defer safego.Recover("server.dispatchAuthEvent")
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, authURL+"/internal/events/dispatch", bytes.NewReader(body))

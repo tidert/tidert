@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/gorilla/websocket"
 )
 
@@ -43,8 +44,8 @@ func Handler(onCall func(ctx context.Context, c voice.Call)) http.Handler {
 		if c.id == "" {
 			c.id = conn.RemoteAddr().String()
 		}
-		go c.readLoop(ctx)
-		go c.writeLoop(ctx)
+		safego.Go("ws.readLoop", func() { c.readLoop(ctx) })
+		safego.Go("ws.writeLoop", func() { c.writeLoop(ctx) })
 		onCall(ctx, c)
 		_ = c.Close()
 	})

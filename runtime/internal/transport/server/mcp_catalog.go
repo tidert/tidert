@@ -14,6 +14,7 @@ import (
 	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
@@ -107,7 +108,7 @@ func (mc *mcpCatalog) forApp(appID, userID string) []policy.AvailableAction {
 	}
 	mc.mu.Unlock()
 	if stale {
-		go mc.refresh(appID, userID, cacheKey)
+		safego.Go("server.refresh", func() { mc.refresh(appID, userID, cacheKey) })
 	}
 	if ok {
 		return cached

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"io"
 	"log/slog"
 	"os"
@@ -59,7 +60,7 @@ func (s *supervisor) Start(ctx context.Context) error {
 		return nil
 	}
 	s.status.Store(int32(StatusStarting))
-	go s.runLoop(ctx)
+	safego.Go("worker.runLoop", func() { s.runLoop(ctx) })
 	return s.waitReady(ctx)
 }
 
@@ -185,8 +186,8 @@ func (s *supervisor) spawnAndWait(ctx context.Context) error {
 	s.startAt.Store(&now)
 	s.status.Store(int32(StatusRunning))
 
-	go s.pumpLines(stdout, s.stdoutRing, true)
-	go s.pumpLines(stderr, s.stderrRing, false)
+	safego.Go("worker.pumpLines", func() { s.pumpLines(stdout, s.stdoutRing, true) })
+	safego.Go("worker.pumpLines", func() { s.pumpLines(stderr, s.stderrRing, false) })
 
 	exitErr := cmd.Wait()
 	if exitErr == nil {
@@ -249,6 +250,7 @@ func (s *supervisor) Stop(ctx context.Context) error {
 	if cmd != nil && cmd.Process != nil {
 		_ = sendStopSignal(cmd.Process)
 		go func() {
+			defer safego.Recover("worker.Stop")
 			deadline := time.Now().Add(s.spec.StopTimeout)
 			tick := time.NewTicker(50 * time.Millisecond)
 			defer tick.Stop()

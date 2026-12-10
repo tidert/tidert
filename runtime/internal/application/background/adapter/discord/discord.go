@@ -20,6 +20,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -156,7 +157,7 @@ func (a *Adapter) Start(ctx context.Context, sink adapter.Sink) error {
 		if _, ok := a.armed[p.Name]; !ok {
 			pctx, cancel := context.WithCancel(ctx)
 			a.armed[p.Name] = cancel
-			go a.runProvider(pctx, p, sink)
+			safego.Go("discord.runProvider", func() { a.runProvider(pctx, p, sink) })
 		}
 	}
 	a.mu.Unlock()
@@ -214,7 +215,7 @@ func (a *Adapter) Arm(p Provider) error {
 	}
 	a.mu.Unlock()
 	if spawn {
-		go a.runProvider(pctx, p, sink)
+		safego.Go("discord.runProvider", func() { a.runProvider(pctx, p, sink) })
 	}
 	return nil
 }
@@ -291,7 +292,8 @@ func permanentClose(err error) bool {
 	return false
 }
 
-func (a *Adapter) session(ctx context.Context, p Provider, sink adapter.Sink) error {
+func (a *Adapter) session(ctx context.Context, p Provider, sink adapter.Sink) (err error) {
+	defer safego.RecoverErr("discord.session", &err)
 	conn, _, err := websocket.DefaultDialer.DialContext(ctx, p.GatewayURL, nil)
 	if err != nil {
 		return fmt.Errorf("dial: %w", err)
@@ -340,6 +342,7 @@ func (a *Adapter) session(ctx context.Context, p Provider, sink adapter.Sink) er
 	hbCtx, cancelHB := context.WithCancel(ctx)
 	defer cancelHB()
 	go func() {
+		defer safego.Recover("discord.session")
 		t := time.NewTicker(time.Duration(hello.D.HeartbeatInterval) * time.Millisecond)
 		defer t.Stop()
 		for {

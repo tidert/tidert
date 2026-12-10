@@ -14,6 +14,7 @@ import (
 
 	csindex "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/index"
 	csregexp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/regexp"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -163,7 +164,7 @@ func (t *tindex) maybeBuild() {
 	}
 	t.building = true
 	t.mu.Unlock()
-	go t.build()
+	safego.Go("filesystem.build", func() { t.build() })
 }
 
 func (t *tindex) staleLocked() bool {

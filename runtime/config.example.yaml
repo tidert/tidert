@@ -57,16 +57,20 @@ runtime:
   # Increase for agents that run long tasks (builds, scans, deep research).
   turn_idle_timeout: "10m"
 
-  # --- Turn pool (3 tiers) ---
-  # Zero on any tier = unbounded (acceptable for dev/test, never for production).
+  # --- Turns running at the same time ---
+  # A turn waiting for the model costs a goroutine and a connection, not a
+  # thread: thousands run side by side. A turn over a cap waits for a free slot.
+  # Zero on a tier = no cap.
   max_concurrent_turns_global: 4096
-  max_concurrent_turns_per_app: 1024  # raised from default 256
-  max_concurrent_turns_per_user: 128  # raised from default 32
+  # Lower it only when several apps share this runtime and one must not take
+  # every slot.
+  max_concurrent_turns_per_app: 4096
+  # Per end user: one person cannot start more turns than this at once.
+  max_concurrent_turns_per_user: 32
 
-  # --- Multi-agent parallelism ---
-  # 0 = unbounded: every sub-agent calls the LLM concurrently.
-  # Set a positive value only to cap provider costs / rate-limit exposure.
-  max_concurrent_llm_calls: 128
+  # Model calls in flight across the whole runtime. 0 = no cap. Set a value
+  # only to stay under a provider's rate limit or to cap spend.
+  max_concurrent_llm_calls: 0
 
   # Delegation tree caps (anti fork-bomb).
   max_agent_depth: 8
@@ -77,16 +81,13 @@ workers:
     # count=1 is sufficient: the worker multiplexes all gRPC streams over HTTP/2.
     # Raise to 2-3 only if you observe CPU saturation inside the worker process.
     count: 1
-    concurrency: 512     # max concurrent provider calls inside the worker (default 256)
+    concurrency: 4096    # provider calls in flight in the worker (default 4096)
     buffer_size: 32768   # streaming buffer per call in bytes (default 16384)
     client_timeout: "120s"  # raised for long reasoning / thinking-mode calls
     # Per-provider concurrency overrides (lower-case provider name).
     # Tune to match your API plan tier (e.g. Anthropic tier-4 = 1000 RPM).
     per_provider_concurrency:
-      anthropic: 512
-      openai: 512
-      deepseek: 128
-      ollama: 64
+      ollama: 64           # a local model serves few calls at once
 
   # Generic module worker pools — each entry spawns `count` subprocesses.
   # Use transport: "unix" for tools that are called frequently (filesystem, bash):

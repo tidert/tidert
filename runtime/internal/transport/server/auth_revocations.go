@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"log/slog"
 	"net/http"
 	"os"
@@ -166,6 +167,7 @@ func startRevocationFeed(url string, logger *slog.Logger) {
 	secret := strings.TrimSpace(os.Getenv("FLUXRT_INTERNAL_EVENTS_SECRET"))
 	client := &http.Client{Timeout: 15 * time.Second}
 	go func() {
+		defer safego.Recover("server.startRevocationFeed")
 		t := time.NewTicker(revocationPullEvery)
 		defer t.Stop()
 		for {

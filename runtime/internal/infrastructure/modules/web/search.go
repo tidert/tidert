@@ -15,6 +15,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -149,6 +150,7 @@ func (m *Module) enrichWithContent(ctx context.Context, client *http.Client, res
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int) {
+			defer safego.Recover("web.enrichWithContent")
 			defer wg.Done()
 			defer func() {
 				<-sem

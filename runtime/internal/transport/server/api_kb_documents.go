@@ -23,6 +23,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
 )
 
@@ -122,6 +123,7 @@ func (d *Daemon) knowledgeSearch(ctx context.Context, userID, appID, query strin
 		g := g
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("server.knowledgeSearch")
 			defer wg.Done()
 			ing, ierr := rag.NewScopedIngestor(cfg, kbEmbedder{c: d.embeddingsClient}, g.OwnerScope)
 			if ierr != nil {
@@ -302,7 +304,7 @@ func (d *Daemon) uploadKBDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go d.ingestKBDocument(kbRow.OwnerScope, kbID, docID, stagePath)
+	safego.Go("server.ingestKBDocument", func() { d.ingestKBDocument(kbRow.OwnerScope, kbID, docID, stagePath) })
 
 	writeJSON(w, http.StatusOK, kbDocViewOf(&doc))
 }
@@ -451,8 +453,10 @@ func (d *Daemon) addKBWebsite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "kb_failed", err.Error())
 		return
 	}
-	go d.ingestKBWebsite(kbRow.OwnerScope, kbID, docID, site, maxPages, d.kbTotalCapFor(r),
-		kbWebsiteOpts{Files: req.Files, RenderJS: req.RenderJS, Headers: req.Headers})
+	safego.Go("server.ingestKBWebsite", func() {
+		d.ingestKBWebsite(kbRow.OwnerScope, kbID, docID, site, maxPages, d.kbTotalCapFor(r),
+			kbWebsiteOpts{Files: req.Files, RenderJS: req.RenderJS, Headers: req.Headers})
+	})
 	writeJSON(w, http.StatusOK, kbDocViewOf(&doc))
 }
 
@@ -527,7 +531,9 @@ func (d *Daemon) addKBConnector(w http.ResponseWriter, r *http.Request) {
 	// connectorUser = the PERSON whose Hub connection to pull from (raw user id,
 	// no scope prefix). Connector tokens are per-user, so this is NOT the KB's
 	// owner_scope ("user:<id>"/"team:<id>") — pass the caller's id explicitly.
-	go d.ingestKBConnector(kbRow.OwnerScope, userID, kbID, docID, connector, items, d.kbTotalCapFor(r))
+	safego.Go("server.ingestKBConnector", func() {
+		d.ingestKBConnector(kbRow.OwnerScope, userID, kbID, docID, connector, items, d.kbTotalCapFor(r))
+	})
 	writeJSON(w, http.StatusOK, kbDocViewOf(&doc))
 }
 
@@ -882,8 +888,10 @@ func (d *Daemon) reindexKBDocument(w http.ResponseWriter, r *http.Request) {
 				_ = json.Unmarshal(plain, &headers)
 			}
 		}
-		go d.ingestKBWebsite(kbRow.OwnerScope, kbID, docID, doc.URL, int(d.kbWebsitePagesCap(r)), d.kbTotalCapFor(r),
-			kbWebsiteOpts{Files: wo.Files, RenderJS: wo.RenderJS, Headers: headers})
+		safego.Go("server.ingestKBWebsite", func() {
+			d.ingestKBWebsite(kbRow.OwnerScope, kbID, docID, doc.URL, int(d.kbWebsitePagesCap(r)), d.kbTotalCapFor(r),
+				kbWebsiteOpts{Files: wo.Files, RenderJS: wo.RenderJS, Headers: headers})
+		})
 	} else if doc.SourceType == "connector" {
 		var co struct {
 			Connector string   `json:"connector"`
@@ -899,9 +907,11 @@ func (d *Daemon) reindexKBDocument(w http.ResponseWriter, r *http.Request) {
 		}
 		// Re-index the SAME selected resources (empty = everything), so a scoped
 		// import stays scoped on refresh.
-		go d.ingestKBConnector(kbRow.OwnerScope, connectorUser, kbID, docID, co.Connector, co.Items, d.kbTotalCapFor(r))
+		safego.Go("server.ingestKBConnector", func() {
+			d.ingestKBConnector(kbRow.OwnerScope, connectorUser, kbID, docID, co.Connector, co.Items, d.kbTotalCapFor(r))
+		})
 	} else {
-		go d.ingestKBDocument(kbRow.OwnerScope, kbID, docID, doc.SourcePath)
+		safego.Go("server.ingestKBDocument", func() { d.ingestKBDocument(kbRow.OwnerScope, kbID, docID, doc.SourcePath) })
 	}
 	doc.Status = "indexing"
 	doc.Chunks = 0

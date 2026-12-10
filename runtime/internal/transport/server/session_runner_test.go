@@ -371,3 +371,23 @@ func TestSessionRunner_IgnoresIncompleteInput(t *testing.T) {
 		t.Errorf("incomplete wakes triggered %d turns, want 0", calls.Load())
 	}
 }
+
+func TestSessionRunner_ABugBetweenTurnsLeavesTheSessionUsable(t *testing.T) {
+	var turns atomic.Int64
+	exec := func(context.Context, harness.TurnInput) error {
+		turns.Add(1)
+		return nil
+	}
+	r := newSessionRunner(exec, time.Minute, testLogger())
+	var exploded atomic.Bool
+	r.midTurnRefire = func(string) bool {
+		if exploded.CompareAndSwap(false, true) {
+			panic("a bug after the turn")
+		}
+		return false
+	}
+	r.WakeTurn(harness.TurnInput{AppID: "a", SessionID: "s-bug", UserID: "u"})
+	waitUntil(t, func() bool { return runnerIdle(r, "s-bug") }, "the session is free again after the bug")
+	r.WakeTurn(harness.TurnInput{AppID: "a", SessionID: "s-bug", UserID: "u"})
+	waitUntil(t, func() bool { return turns.Load() == 2 && runnerIdle(r, "s-bug") }, "the next message is answered")
+}

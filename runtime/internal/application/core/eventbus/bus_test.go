@@ -278,3 +278,37 @@ func TestStats(t *testing.T) {
 		t.Errorf("expected delivered=2, got %d", stats["delivered"])
 	}
 }
+
+func TestAHandlerThatPanicsStopsNeitherTheOthersNorTheNextEvents(t *testing.T) {
+	bus := New(slog.Default())
+	defer func() { _ = bus.Close(context.Background()) }()
+	var mu sync.Mutex
+	got := 0
+	if _, err := bus.Subscribe("t", func(context.Context, ports.Event) error { panic("a bug in one handler") }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bus.Subscribe("t", func(context.Context, ports.Event) error {
+		mu.Lock()
+		got++
+		mu.Unlock()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := bus.Publish(context.Background(), ports.Event{Topic: "t", Type: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := got
+		mu.Unlock()
+		if n == 3 {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("the healthy handler received %d of 3 events after another handler panicked", got)
+}

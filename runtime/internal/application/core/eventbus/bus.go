@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 var ErrBusClosed = errors.New("eventbus: bus is closed")
@@ -50,7 +51,7 @@ func New(logger *slog.Logger) *Bus {
 
 func (b *Bus) startWorkers() {
 	for i := 0; i < b.workers; i++ {
-		go b.worker()
+		safego.Go("eventbus.worker", func() { b.worker() })
 	}
 }
 
@@ -71,7 +72,7 @@ func (b *Bus) worker() {
 		b.mu.RUnlock()
 
 		for _, h := range handlers {
-			if err := h(context.Background(), evt); err != nil {
+			if err := callHandler(h, evt); err != nil {
 				b.handlerErrs.Add(1)
 				b.logger.Warn("eventbus: handler error",
 					slog.String("topic", evt.Topic),
@@ -140,3 +141,8 @@ func (b *Bus) Stats() map[string]uint64 {
 }
 
 var _ ports.EventBus = (*Bus)(nil)
+
+func callHandler(h ports.EventHandlerFunc, evt ports.Event) (err error) {
+	defer safego.RecoverErr("eventbus.handler", &err)
+	return h(context.Background(), evt)
+}

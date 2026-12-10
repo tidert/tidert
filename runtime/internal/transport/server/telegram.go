@@ -20,6 +20,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -270,7 +271,9 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 	}
 	if e := u.EditedMessage; e != nil && e.Chat.Type == "private" && chanEditsOn() {
 		if d.gdb.WithContext(r.Context()).Create(&models.WhatsAppSeen{MessageID: fmt.Sprintf("tg:%s:%d", line.ID, u.UpdateID), CreatedAt: time.Now().UTC()}).Error == nil {
-			go d.telegramEdit(line, strconv.FormatInt(e.Chat.ID, 10), customerWords(strings.TrimSpace(e.From.FirstName+" "+e.From.LastName)), chanKey("tg", tgID(e.MessageID)), firstNonEmpty(e.Text, e.Caption))
+			safego.Go("server.telegramEdit", func() {
+				d.telegramEdit(line, strconv.FormatInt(e.Chat.ID, 10), customerWords(strings.TrimSpace(e.From.FirstName+" "+e.From.LastName)), chanKey("tg", tgID(e.MessageID)), firstNonEmpty(e.Text, e.Caption))
+			})
 		}
 		return
 	}
@@ -299,6 +302,7 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 			fileID = u.Message.Audio.FileID
 		}
 		go func() {
+			defer safego.Recover("server.telegramInbound")
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
 			text, voice := d.telegramVoice(ctx, line.UserID, line.AppID, d.tgToken(&line), fileID)
@@ -309,6 +313,7 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 	if doc := u.Message.Document; doc != nil && doc.FileID != "" && chanDocumentsOn() {
 		caption := u.Message.Caption
 		go func() {
+			defer safego.Recover("server.telegramInbound")
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
 			read := text
@@ -328,6 +333,7 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 	if len(u.Message.Photo) > 0 {
 		fileID, caption := telegramLargestPhoto(u.Message.Photo), u.Message.Caption
 		go func() {
+			defer safego.Recover("server.telegramInbound")
 			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 			defer cancel()
 			data, err := telegramFile(ctx, d.tgToken(&line), fileID)
@@ -343,7 +349,7 @@ func (d *Daemon) telegramInbound(w http.ResponseWriter, r *http.Request) {
 		}()
 		return
 	}
-	go d.telegramDeliver(line, chatID, name, in, text)
+	safego.Go("server.telegramDeliver", func() { d.telegramDeliver(line, chatID, name, in, text) })
 }
 
 func tgID(n int64) string {

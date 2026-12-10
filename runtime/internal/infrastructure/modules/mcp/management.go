@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -450,7 +451,10 @@ func ProbeCallTool(ctx context.Context, in ProbeCallInput) ProbeCallResult {
 // only a clean, already-finished call gets closed synchronously.
 func closeConn(c *conn, callErr error) {
 	if errors.Is(callErr, errCallTimeout) {
-		go func() { _ = c.close() }()
+		go func() {
+			defer safego.Recover("mcp.closeConn")
+			_ = c.close()
+		}()
 		return
 	}
 	_ = c.close()
