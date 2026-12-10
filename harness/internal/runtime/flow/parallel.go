@@ -55,6 +55,7 @@ func (r *Runner) execParallel(ctx context.Context, node schema.FlowNode, fc *fct
 	}
 
 	go func() {
+		defer safego.Recover("flow.execParallel")
 		wg.Wait()
 		close(resultCh)
 	}()
@@ -74,6 +75,7 @@ func (r *Runner) execParallel(ctx context.Context, node schema.FlowNode, fc *fct
 		if completed >= needed && joinType != "all" {
 			cancel()
 			go func() {
+				defer safego.Recover("flow.execParallel")
 				for range resultCh {
 				}
 			}()

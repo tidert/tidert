@@ -27,6 +27,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 // The public API (/v1) is a facade: each call is checked, then run by the same
@@ -486,7 +487,7 @@ func (d *Daemon) v1Idempotency(next http.Handler) http.Handler {
 			d.gdb.Model(&models.APIIdempotency{}).Where("scope = ? AND key = ?", scope, key).Updates(map[string]any{"request_hash": hash, "created_at": time.Now()})
 		}
 		if v1IdemWrites.Add(1)%500 == 0 {
-			go d.gdb.Where("created_at < ?", time.Now().Add(-v1IdemTTL)).Delete(&models.APIIdempotency{})
+			safego.Go("server.Where", func() { d.gdb.Where("created_at < ?", time.Now().Add(-v1IdemTTL)).Delete(&models.APIIdempotency{}) })
 		}
 
 		c := &v1Capture{ResponseWriter: w}

@@ -3,6 +3,7 @@ package memwatch
 import (
 	"context"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"log/slog"
 	"net"
 	"net/http"
@@ -59,7 +60,7 @@ func Start(ctx context.Context, cfg Config, log *slog.Logger) {
 		if w.cfg.Read == nil {
 			w.cfg.Read = heapBytes
 		}
-		go w.loop(ctx)
+		safego.Go("memwatch.loop", func() { w.loop(ctx) })
 		log.Info("memwatch: watching heap", "threshold_mb", cfg.ThresholdMB, "dir", cfg.Dir)
 	}
 }
@@ -91,8 +92,12 @@ func servePprof(ctx context.Context, addr string, log *slog.Logger) error {
 	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
 	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
 	go func() {
+		defer safego.Recover("memwatch.servePprof")
+		_ = srv.Serve(ln)
+	}()
+	go func() {
+		defer safego.Recover("memwatch.servePprof")
 		<-ctx.Done()
 		_ = srv.Close()
 	}()

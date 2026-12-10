@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 func cursorStore() indexer.Cursor {
@@ -81,6 +82,7 @@ func (s ragSink) Upsert(ctx context.Context, kb string, docs []indexer.Document)
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(id string) {
+			defer safego.Recover("rag.Upsert")
 			defer wg.Done()
 			defer func() { <-sem }()
 			_ = s.eng.backend.DeleteBySource(ctx, kb, id)

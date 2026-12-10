@@ -13,6 +13,7 @@ package httplimit
 
 import (
 	"encoding/json"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"net/http"
 	"sync"
 	"time"
@@ -43,7 +44,7 @@ func New(rps float64, burst int) *Limiter {
 		return nil
 	}
 	l := &Limiter{rps: rps, burst: float64(burst), stop: make(chan struct{})}
-	go l.janitor()
+	safego.Go("httplimit.janitor", func() { l.janitor() })
 	return l
 }
 

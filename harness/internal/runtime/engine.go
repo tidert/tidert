@@ -2266,6 +2266,7 @@ func (e *Engine) dispatchToolsParallel(
 	wg.Add(len(calls))
 	for i, tc := range calls {
 		go func(i int, tc llm.ChatToolCall) {
+			defer safego.Recover("runtime.dispatchToolsParallel")
 			defer wg.Done()
 			start := time.Now()
 			defer func() {
@@ -2341,7 +2342,7 @@ func (e *Engine) dispatchToolsParallel(
 			var stopTicker chan struct{}
 			if isLongRunningTool(tc.Name) {
 				stopTicker = make(chan struct{})
-				go keepaliveTicker(ctx, stopTicker)
+				safego.Go("runtime.keepaliveTicker", func() { keepaliveTicker(ctx, stopTicker) })
 			} else if e.ToolTimeout > 0 {
 				dctx, toolCancel = context.WithTimeout(ctx, e.ToolTimeout)
 			}
@@ -2668,7 +2669,7 @@ func (e *Engine) awaitApproval(
 
 	timeout := approvalTimeout(app)
 	stopTicker := make(chan struct{})
-	go keepaliveTicker(ctx, stopTicker)
+	safego.Go("runtime.keepaliveTicker", func() { keepaliveTicker(ctx, stopTicker) })
 	res := pending.Wait(ctx, timeout)
 	close(stopTicker)
 

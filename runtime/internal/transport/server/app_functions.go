@@ -25,6 +25,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/functions"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -131,6 +132,7 @@ func (f *appFunctions) refresh(appID, dir, stamp string) chan struct{} {
 	f.refreshing[appID] = ch
 	f.mu.Unlock()
 	go func() {
+		defer safego.Recover("server.refresh")
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		defer cancel()
 		list := functions.Describe(ctx, dir)

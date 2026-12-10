@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const chanPresenceTimeout = 10 * time.Second
@@ -23,6 +24,7 @@ func (d *Daemon) waPresence(line models.WhatsAppLine, customer, inID string) {
 	}
 	raw := strings.TrimPrefix(inID, "wa:")
 	go func() {
+		defer safego.Recover("server.waPresence")
 		ctx, cancel := context.WithTimeout(context.Background(), chanPresenceTimeout)
 		defer cancel()
 		var err error
@@ -43,6 +45,7 @@ func (d *Daemon) metaPresence(page models.MetaPage, th models.MetaThread) {
 		return
 	}
 	go func() {
+		defer safego.Recover("server.metaPresence")
 		ctx, cancel := context.WithTimeout(context.Background(), chanPresenceTimeout)
 		defer cancel()
 		var err error

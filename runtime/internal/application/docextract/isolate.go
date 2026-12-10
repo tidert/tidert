@@ -3,6 +3,7 @@ package docextract
 import (
 	"bytes"
 	"context"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"io"
 	"os"
 	"os/exec"
@@ -31,7 +32,7 @@ func init() {
 }
 
 func runChild(in io.Reader, out io.Writer) int {
-	go guardHeap(childHeapLimit, childPoll)
+	safego.Go("docextract.guardHeap", func() { guardHeap(childHeapLimit, childPoll) })
 	data, err := io.ReadAll(io.LimitReader(in, maxInputBytes))
 	if err != nil {
 		return 2

@@ -5,6 +5,7 @@ package safego
 
 import "github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 
+var Go = safego.Go
 var Recover = safego.Recover
 var Report = safego.Report
 var Run = safego.Run

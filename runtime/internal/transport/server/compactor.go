@@ -18,6 +18,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type chatLLM interface {
@@ -296,7 +297,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			slog.Uint64("cutoff_seq", res.CutoffSeq))
 	}
 	if c.afterCompact != nil && res.Dropped > 0 {
-		go c.afterCompact(sessionID)
+		safego.Go("server.afterCompact", func() { c.afterCompact(sessionID) })
 	}
 	for _, fact := range contextcompact.ExtractNewKeyFacts(res.Summary, snap.Facts) {
 		if _, ferr := c.store.AppendDurable(ctx, sessionstore.Event{

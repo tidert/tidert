@@ -8,6 +8,7 @@
 package diskguard
 
 import (
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -42,7 +43,7 @@ func (g *Guard) configure(root string, minFreeBytes int64) {
 	g.once.Do(func() {
 		g.stop = make(chan struct{})
 		g.sample()
-		go g.loop()
+		safego.Go("diskguard.loop", func() { g.loop() })
 	})
 }
 
@@ -86,7 +87,7 @@ func (g *Guard) loop() {
 		case <-g.stop:
 			return
 		case <-t.C:
-			g.sample()
+			safego.Run("diskguard.sample", g.sample)
 		}
 	}
 }

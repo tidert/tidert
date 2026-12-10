@@ -324,7 +324,7 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 
 	for i, a := range states {
 		m.emit(a, "running")
-		go m.runAgent(a, reqs[i])
+		safego.Go("subagent.runAgent", func() { m.runAgent(a, reqs[i]) })
 	}
 	return runIDs, nil
 }
@@ -373,7 +373,7 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 	rt.mu.Unlock()
 
 	m.emit(a, "running")
-	go m.runAgent(a, req)
+	safego.Go("subagent.runAgent", func() { m.runAgent(a, req) })
 	return runID, nil
 }
 
@@ -485,6 +485,7 @@ func (m *Manager) WaitAll(ctx context.Context, root string, runIDs []string, tim
 
 	for i, id := range runIDs {
 		go func(idx int, runID string) {
+			defer safego.Recover("subagent.WaitAll")
 			var s Snapshot
 			var err error
 			// Guarantee a send even on panic: the collector below waits for

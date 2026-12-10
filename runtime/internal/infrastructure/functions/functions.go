@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 //go:embed runner.js
@@ -142,6 +143,7 @@ func Describe(ctx context.Context, appDir string) []Spec {
 	for i, name := range names {
 		wg.Add(1)
 		go func(i int, name string) {
+			defer safego.Recover("functions.Describe")
 			defer wg.Done()
 			out[i] = describeOne(ctx, appDir, name)
 		}(i, name)
@@ -357,6 +359,7 @@ func execute(ctx context.Context, appDir string, job map[string]any, host Host) 
 		case msg.Request != nil:
 			rq := msg.Request
 			go func() {
+				defer safego.Recover("functions.execute")
 				reply := map[string]any{"reply": rq.ID}
 				var out any
 				var err error

@@ -14,6 +14,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type AuthValidator interface {
@@ -310,12 +311,12 @@ func (b *SocketIOBridge) handleConnect(ctx context.Context, c ports.RealtimeClie
 	if loc, _ := auth["locale"].(string); previewSession == "" && validLocaleTag(loc) {
 		userLocales.Store(userID, loc)
 		if onUserLocale != nil {
-			go onUserLocale(userID, loc)
+			safego.Go("server.onUserLocale", func() { onUserLocale(userID, loc) })
 		}
 	}
 	if tz, _ := auth["timezone"].(string); previewSession == "" && tz != "" {
 		if _, err := time.LoadLocation(tz); err == nil && onUserTimezone != nil {
-			go onUserTimezone(userID, tz)
+			safego.Go("server.onUserTimezone", func() { onUserTimezone(userID, tz) })
 		}
 	}
 	state := &clientState{
@@ -461,7 +462,7 @@ func (b *SocketIOBridge) handleJoinSession(ctx context.Context, c ports.Realtime
 		b.actionsRejected.Add(1)
 		return err
 	}
-	go b.emitContextOnJoin(c, st.userID, sessionID, appID)
+	safego.Go("server.emitContextOnJoin", func() { b.emitContextOnJoin(c, st.userID, sessionID, appID) })
 	if b.TurnActive != nil && b.TurnActive(sessionID) {
 		b.emitTurnActiveOnJoin(c, sessionID, appID)
 	}
@@ -496,7 +497,7 @@ func (b *SocketIOBridge) emitContextOnJoin(c ports.RealtimeClient, userID, sessi
 	snap := st.Snapshot()
 
 	if snap.ContextTokens == 0 && b.PreWarmContext != nil {
-		go b.PreWarmContext(sessionID, appID)
+		safego.Go("server.PreWarmContext", func() { b.PreWarmContext(sessionID, appID) })
 	}
 
 	brain := b.BrainFor(appID)
@@ -845,7 +846,7 @@ func (b *SocketIOBridge) onDisconnect(clientID string) {
 		return
 	}
 	if !b.UserOnline(st.userID) {
-		go b.UserOffline(st.userID)
+		safego.Go("server.UserOffline", func() { b.UserOffline(st.userID) })
 	}
 }
 

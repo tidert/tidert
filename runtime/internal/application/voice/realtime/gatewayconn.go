@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/gorilla/websocket"
 )
 
@@ -22,7 +23,7 @@ func DialGateway(ctx context.Context, baseURL, token, model string) (Conn, error
 		return nil, err
 	}
 	c := &gatewayConn{conn: conn, events: make(chan map[string]any, 256)}
-	go c.read()
+	safego.Go("realtime.read", func() { c.read() })
 	return c, nil
 }
 

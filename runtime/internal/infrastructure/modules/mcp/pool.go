@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -485,10 +486,18 @@ func (p *pool) shutdown(_ context.Context) {
 	var wg sync.WaitGroup
 	for _, c := range conns {
 		wg.Add(1)
-		go func(c mcpConn) { defer wg.Done(); _ = c.close() }(c)
+		go func(c mcpConn) {
+			defer safego.Recover("mcp.shutdown")
+			defer wg.Done()
+			_ = c.close()
+		}(c)
 	}
 	done := make(chan struct{})
-	go func() { wg.Wait(); close(done) }()
+	go func() {
+		defer safego.Recover("mcp.shutdown")
+		wg.Wait()
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):

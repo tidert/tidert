@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"io"
 	"log/slog"
 	"net/http"
@@ -113,7 +114,7 @@ func (c *officeConverter) request(abs string, fi os.FileInfo) (string, convResul
 	c.queued++
 	c.mu.Unlock()
 
-	go c.run(key, abs, out)
+	safego.Go("server.run", func() { c.run(key, abs, out) })
 	return "", convPending
 }
 

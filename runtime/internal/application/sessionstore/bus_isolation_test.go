@@ -569,3 +569,46 @@ func TestBus_StateAccess_TouchesLRU(t *testing.T) {
 		t.Fatalf("expected eviction down to 2, got %d", bus.Stats().StatesLoaded)
 	}
 }
+
+type explodingValue struct{}
+
+func (explodingValue) MarshalJSON() ([]byte, error) { panic("a bug in one session's data") }
+
+func TestBus_AnEventThatPanicsFailsOnlyItsOwnSession(t *testing.T) {
+	bus, _, cleanup := startBus(t, t.TempDir())
+	defer cleanup()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	var badErr error
+	others := make([]error, 20)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, badErr = bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: "s-bad", AppID: "a", UserID: "u",
+			Message: &MessagePayload{Role: "user", Content: "hi", Extra: map[string]any{"x": explodingValue{}}}})
+	}()
+	for i := range others {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, others[i] = bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: fmt.Sprintf("s-ok-%d", i), AppID: "a", UserID: "u",
+				Message: &MessagePayload{Role: "user", Content: "hello"}})
+		}(i)
+	}
+	wg.Wait()
+
+	if badErr == nil {
+		t.Fatal("the session whose event cannot be written is told so, instead of waiting for ever")
+	}
+	for i, err := range others {
+		if err != nil {
+			t.Fatalf("session s-ok-%d is not affected by another session's bug: %v", i, err)
+		}
+	}
+	if _, err := bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: "s-bad", AppID: "a", UserID: "u",
+		Message: &MessagePayload{Role: "user", Content: "again"}}); err != nil {
+		t.Fatalf("the store keeps working for the session that hit the bug: %v", err)
+	}
+}

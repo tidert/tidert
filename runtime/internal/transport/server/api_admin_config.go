@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"gopkg.in/yaml.v3"
 )
 
@@ -239,6 +240,7 @@ func setNested(m map[string]any, section, key string, val any) {
 func (d *Daemon) restartDaemon(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"restarting": true})
 	go func() {
+		defer safego.Recover("server.restartDaemon")
 		time.Sleep(200 * time.Millisecond)
 		// Exit 1 signals a failure to the service manager (systemd / Windows Service /
 		// Electron child watcher), which triggers an automatic restart per the
