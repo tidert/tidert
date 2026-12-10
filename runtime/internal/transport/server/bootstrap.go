@@ -830,6 +830,7 @@ func (d *Daemon) buildEngine() {
 		busAdapter.UserAuth = d.mcpOAuth
 	}
 	busAdapter.ModuleConfigs = appModuleConfigSource{apps: d.appMgr, deltas: d.moduleSettings, secrets: d.ensureSecretStore()}
+	busAdapter.ModuleConstraints = appModuleConfigSource{apps: d.appMgr}
 	busAdapter.EventBus = d.eventBus
 	busAdapter.AppsRoot = d.cfg.Apps.Root
 	if d.appMgr != nil {
