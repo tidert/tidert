@@ -21,7 +21,7 @@ func TestShellAuthorship_FilesACommandWritesAreSignedByTheAgent(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 200 && d.previewWorkdir("member-sess") == ""; i++ {
+	for i := 0; i < 200 && d.sessionFolder("member-sess") == ""; i++ {
 		time.Sleep(5 * time.Millisecond)
 	}
 	old := time.Now().Add(-time.Hour)

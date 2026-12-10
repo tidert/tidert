@@ -211,11 +211,6 @@ func TestTemplateAndDocsFiles_RefusedWhenTheAppDoesNotCarryThem(t *testing.T) {
 			map[string]string{"seeds/one.md": "x"},
 			"would leave an empty workspace",
 		},
-		"preview missing": {
-			instrHead + "templates:\n  - id: t\n    name: T\n    preview_path: preview/index.html\n",
-			nil,
-			"served straight from the bundle",
-		},
 		"documentation page missing": {
 			instrHead + "docs:\n  pages:\n    - id: p\n      title: P\n      path: docs/absent.md\n",
 			nil,
@@ -237,11 +232,10 @@ func TestTemplateAndDocsFiles_RefusedWhenTheAppDoesNotCarryThem(t *testing.T) {
 func TestTemplateAndDocsFiles_RealOnesStillCompile(t *testing.T) {
 	_, errs := compileWithFiles(t,
 		instrHead+
-			"templates:\n  - id: t\n    name: T\n    seed_dir: seeds/app\n    preview_path: preview/index.html\n"+
+			"templates:\n  - id: t\n    name: T\n    seed_dir: seeds/app\n"+
 			"docs:\n  pages:\n    - id: p\n      title: P\n      path: docs/guide.md\n",
 		map[string]string{
 			"seeds/app/main.py":  "print('hi')\n",
-			"preview/index.html": "<html></html>\n",
 			"docs/guide.md":      "# Guide\n",
 		})
 	if len(errs) > 0 {

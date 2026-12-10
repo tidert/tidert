@@ -176,12 +176,6 @@ func fiftyHookSpecs() []hookSpec {
 		{"lspdiagnose-toolend", "tool_end",
 			`{ type: tool_name, match: "filesystem.write" }`, `{ type: lsp_diagnose, path_field: tool.params.path, content_field: tool.params.content, publish: true, inject_result: true }`,
 			schema.HookEventToolEnd, hooks.Payload{ToolName: "filesystem.write", ToolArgs: fsArgs}, true, effNone},
-		{"compileyaml-toolend", "tool_end",
-			`{ type: always }`, `{ type: compile_yaml, path: "app.yaml" }`,
-			schema.HookEventToolEnd, hooks.Payload{}, true, effNone},
-		{"autotestdeploy-toolend", "tool_end",
-			`{ type: always }`, `{ type: auto_test_deploy }`,
-			schema.HookEventToolEnd, hooks.Payload{}, true, effNone},
 
 		{"alias-pretooluse-log", "pre_tool_use",
 			`{ type: always }`, `{ type: log, message: "pre" }`,

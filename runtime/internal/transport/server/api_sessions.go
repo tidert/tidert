@@ -49,7 +49,6 @@ type sessionSummary struct {
 	Interrupted    bool   `json:"interrupted,omitempty"`
 	TurnActive     bool   `json:"turn_active,omitempty"`
 	Preview        string `json:"preview,omitempty"`
-	PreviewImage   string `json:"preview_image,omitempty"`
 	Origin         string `json:"origin,omitempty"`
 }
 
@@ -92,9 +91,6 @@ func (d *Daemon) listSessions(w http.ResponseWriter, r *http.Request) {
 		for i := range page {
 			page[i].TurnActive = d.sessionRunner.IsRunning(page[i].SessionID)
 		}
-	}
-	for i := range page {
-		d.maybeBackfillThumb(page[i].AppID, page[i].SessionID, page[i].Workdir)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"sessions": page,
@@ -1385,7 +1381,6 @@ func (d *Daemon) readSessionSummary(path, appID, userID string) *sessionSummary 
 			Workdir:        meta.Workdir,
 			WorkspaceAppID: meta.WorkspaceAppID,
 			Preview:        meta.Preview,
-			PreviewImage:   d.thumbImageURL(meta.AppID, sid),
 		}
 	}
 	scan := scanSessionStats(d.sessionPaths.EventsFile(sid))
@@ -1416,7 +1411,6 @@ func (d *Daemon) readSessionSummary(path, appID, userID string) *sessionSummary 
 		Workdir:        meta.Workdir,
 		WorkspaceAppID: meta.WorkspaceAppID,
 		Preview:        meta.Preview,
-		PreviewImage:   d.thumbImageURL(meta.AppID, sid),
 	}
 }
 

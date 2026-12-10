@@ -25,7 +25,7 @@ func (d *Daemon) mountPublishedPublic(r chi.Router) {
 	d.mountPublishedSignIn(r)
 }
 
-func (d *Daemon) endUserTokenKey() []byte { return publicapi.DeriveTokenKey(d.previewKey()) }
+func (d *Daemon) endUserTokenKey() []byte { return publicapi.DeriveTokenKey(d.signingKey()) }
 
 // exchangeCredential is the bearer exchanger of the authenticated API: dk_ keys
 // exactly as before, plus end-user tokens when public_api is on.
