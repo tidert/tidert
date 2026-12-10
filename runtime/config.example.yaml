@@ -8,6 +8,10 @@
 # $${NAME} writes ${NAME} as is. Comment lines are not read.
 # FLUXRT_SECTION__KEY variables still override single values.
 
+# The developer API (/v1): your product talks to its agents through it.
+public_api:
+  enabled: true
+
 server:
   host: "127.0.0.1"
   port: 8000

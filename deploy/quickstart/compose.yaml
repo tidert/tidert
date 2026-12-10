@@ -15,6 +15,7 @@ services:
       FLUXRT_SERVER__PORT: "8000"
       FLUXRT_SERVER__PUBLIC_BASE_URL: http://127.0.0.1:8000
       FLUXRT_AUTH__ENABLED: "false"
+      FLUXRT_PUBLIC_API__ENABLED: "true"
       FLUXRT_AUTH__GATEWAY_TOKENS__ENABLED: "true"
       FLUXRT_AUTH__GATEWAY_TOKENS__KEY_FILE: /data/auth/gateway-signing-key.pem
       FLUXRT_DATABASE__DRIVER: sqlite

@@ -1,93 +1,56 @@
 ---
 id: index
-title: FluxRT Documentation
+title: FluxRT
 slug: /
+sidebar_label: Overview
 ---
 
 # FluxRT
 
-Build AI agent apps in YAML. You declare agents, tools, security,
-and UI; FluxRT runs them.
+**The agent backend for your product.** You describe your agent in one file,
+your product talks to it over an HTTP API, and FluxRT runs everything in
+between: the conversations, the live answer, your tools, the approvals, the
+models and what they cost.
 
-```yaml title="hello.yaml"
-app:
-  app_id: hello
-  name: "Hello"
+FluxRT is not a framework. A framework gives you an agent loop; you still build
+the server around it. FluxRT is that server, finished:
 
-agents:
-  - id: assistant
-    role: assistant
-    brain:
-      provider: ollama
-      model: qwen25-7b-gpu:latest
-      backend: openai_compat
-      config:
-        base_url: http://localhost:11434/v1
-        api_key: ollama
-    system_prompt: "Reply with exactly one word: pong."
+| You would build around a framework | FluxRT gives you |
+| --- | --- |
+| An HTTP API and a live stream for your screens | `/v1/conversations` and a resumable event stream ([Plug in your interface](integrate/your-interface.md)) |
+| Sign-in for your users, and agents that act with *their* rights | Your identity provider's tokens, exchanged for runtime tokens ([Users](integrate/users.md)) |
+| Storage of every conversation, recovery after a crash | Durable sessions on SQLite or Postgres |
+| Calls to your product's own actions | Your tools over MCP, called with the user's token ([Your tools over MCP](build/mcp.md)) |
+| "Are you sure?" before a sensitive action | Approvals your screen shows and your user answers ([Approvals](build/approvals.md)) |
+| Model keys, fallback when a provider fails, cost per customer | The model gateway ([Gateway](gateway/index.md)) |
+
+## How it fits
+
+```
+ your frontend ──► your server ──► FluxRT runtime ──► model gateway ──► OpenAI, Anthropic, Ollama…
+                                        │
+                                        └──► your product's tools (MCP), with the user's token
 ```
 
-```bash
-fluxrt install hello.yaml
-fluxrt chat hello
-# -> pong
-```
+Your screens never hold a key: they talk to your server, your server talks to
+the runtime. The runtime is one Go program and its workers, on one Linux VM,
+with SQLite or Postgres. No Kubernetes is required.
 
-Use the copy button on code blocks to paste examples into your
-own files.
+## Built to run many conversations at once
 
-**Plug in your product:** [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product),
-then [Plug in your interface](api/api-your-interface.md).
+- Each turn runs in a goroutine; one process accepts up to 4,096 concurrent
+  turns by default (`runtime.max_concurrent_turns_global`), with limits per app
+  and per user.
+- No turn, message or tool call queries the database on the hot path: the CI
+  fails a change that adds one.
+- A conversation survives a restart: its journal is stored, and a screen that
+  reconnects resumes from the last event it received.
 
----
+## Start
 
-## Where to start
-
-1. [Install](/docs/install) FluxRT on your machine.
-2. Follow the [Tutorial](/docs/tutorial/) from hello-world to a
-   production-shaped app.
-3. Keep [Language](/docs/language/) open while you edit YAML.
-4. Look up tools in [Module reference](/docs/reference/modules/).
-5. Check [What you can use in app YAML](/docs/concepts/yaml-surface)
-   when you are unsure a name still exists.
-
-Practical recipes: [How-tos](/docs/howtos/). Sample shapes:
-[Examples](/docs/examples/).
-
----
-
-## The app YAML
-
-A FluxRT app is one YAML file (or a small bundle directory).
-The usual top-level blocks:
-
-| Block | Purpose | Reference |
-|-------|---------|-----------|
-| `app:` | Identity (id, name, version, …). | [App config](language/02-app-config.md) |
-| `runtime:` | Mode, turns, timeouts, hooks. | [App config](language/02-app-config.md) |
-| `agents:` | Brains, prompts, multi-agent roles. | [Agents](language/03-agents.md) |
-| `tools:` | Modules, capabilities, channels. | [Tools](language/04-tools.md) |
-| `security:` | Behavior profile, credential schema. | [Security](language/11-security.md) |
-| `ui:` | Greeting, workspace pane, widgets. | [Client UI](language/44-client-manifest.md) |
-| `dev:` | Variables, skills, local helpers. | [Bundle / skills](language/38-bundle-namespaces.md) |
-| `flow:` | Optional fixed pipelines. | [Flows](language/07-flows.md) |
-
-Also valid when you need them: `context`, `documents`, `docs`,
-`templates`, `requirements`.
-
-Validate any file by installing it - the daemon compiles the
-YAML server-side and reports diagnostics if anything's wrong,
-so there's no separate dry-run step needed:
-
-```bash
-fluxrt install path/to/app.yaml
-```
-
----
-
-## Documentation scope
-
-These docs explain **how to write FluxRT applications in YAML**.
-They are not an internal handbook of the runtime process or its
-HTTP surface. Stay on Language, Tutorial, Modules, and Concepts
-above.
+1. [Install](get-started/install.md) the runtime, the gateway and the dashboard.
+2. [Quickstart](get-started/quickstart.md): your first agent and conversation
+   in five minutes.
+3. [Connect your product](get-started/connect-your-product.md): a shop with its
+   own users, its tools over MCP, an approval card and its own chat page, on
+   your machine.
