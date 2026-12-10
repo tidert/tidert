@@ -85,8 +85,6 @@ const (
 	ActionNotify             HookActionType = "notify"
 	ActionPipe               HookActionType = "pipe"
 	ActionLSPDiagnose        HookActionType = "lsp_diagnose"
-	ActionCompileYAML        HookActionType = "compile_yaml"
-	ActionAutoTestDeploy     HookActionType = "auto_test_deploy"
 
 	ActionNoop HookActionType = "noop"
 )
@@ -97,7 +95,6 @@ var AllHookActions = []HookActionType{
 	ActionLog, ActionShell, ActionGate,
 	ActionTransformParams, ActionTransformResult,
 	ActionChain, ActionNotify, ActionPipe, ActionLSPDiagnose,
-	ActionCompileYAML, ActionAutoTestDeploy,
 }
 
 type Hook struct {

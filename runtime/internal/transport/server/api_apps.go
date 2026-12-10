@@ -861,10 +861,6 @@ func serveBundleFile(w http.ResponseWriter, r *http.Request, bundle, path string
 		writeError(w, http.StatusForbidden, "forbidden", "path escapes bundle")
 		return
 	}
-	if isHTMLFile(abs) {
-		serveHTMLWithShim(w, abs)
-		return
-	}
 	if ct := mime.TypeByExtension(filepath.Ext(abs)); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}

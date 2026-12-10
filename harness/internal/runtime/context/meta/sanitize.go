@@ -40,7 +40,6 @@ func IsContextBuilderMeta(canonicalName string) bool {
 		"list_agents",
 		"cancel_agent",
 		"attach_file",
-		"attach_item",
 		"reply":
 		return true
 	}

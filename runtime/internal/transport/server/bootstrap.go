@@ -172,12 +172,8 @@ type Daemon struct {
 
 	modelDefaults *modelDefaultsStore
 
-	previewSecret     []byte
-	previewSecretOnce sync.Once
-	previewLastKey    sync.Map
-
-	thumbQueueOnce sync.Once
-	thumbQueue     chan thumbJob
+	signingKeyValue []byte
+	signingKeyOnce  sync.Once
 
 	// Applications built into the daemon (vertical.go), built once on first use.
 	verticalsOnce sync.Once
@@ -536,7 +532,6 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}
 	}
 	bridge.TurnActive = func(sid string) bool { return d.sessionRunner.IsRunning(sid) }
-	bridge.PreviewValidator = d.checkPreviewToken
 	bridge.AppVisible = func(ctx context.Context, userID, appID string) bool {
 		if d.appMgr == nil {
 			return true
@@ -768,7 +763,7 @@ func (d *Daemon) buildEngine() {
 	if d.mcpOAuth != nil {
 		d.mcpOAuth.SetServerAuthLookup(d.mcpServerAuthLookup)
 		d.mcpOAuth.SetServerURLLookup(d.mcpServerURLLookup)
-		d.mcpOAuth.SetRedirectBase(d.previewBaseURL())
+		d.mcpOAuth.SetRedirectBase(d.publicBaseURL())
 		d.mcpOAuth.SetPieceRedirectURL(d.cfg.OAuth.PieceRedirectURL)
 	}
 	host.ToolSpecs = registryToolSpecs{Registry: d.modules, MCP: mcpCat, Connector: connectorCat}
@@ -904,10 +899,6 @@ func (d *Daemon) buildEngine() {
 				"url":        rawURL,
 				"type":       "devserver",
 			})
-			// Opportunistically capture a gallery thumbnail while the dev server
-			// is live — these apps ship no static build, so this is the only
-			// moment they can be shot. Non-blocking; the render runs in the worker.
-			d.enqueueDevServerThumb(sessionID, rawURL)
 		}
 	}
 	d.background = bgMgr

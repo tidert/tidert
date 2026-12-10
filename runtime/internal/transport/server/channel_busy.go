@@ -76,7 +76,7 @@ func (d *Daemon) channelAskOf(ctx context.Context, c models.AgentMsgCorrelation)
 }
 
 func (d *Daemon) channelAnswerAsk(ctx context.Context, c models.AgentMsgCorrelation, row models.ChannelMemberSession, answer string) (string, error) {
-	if !d.channelPostMember(ctx, row, answer, nil, nil, nil, c.Hops, true, nil, nil) {
+	if !d.channelPostMember(ctx, row, answer, nil, nil, c.Hops, true, nil, nil) {
 		return "", fmt.Errorf("could not post the answer in the conversation")
 	}
 	d.gdb.WithContext(ctx).Delete(&models.AgentMsgCorrelation{}, "message_id = ?", c.MessageID)

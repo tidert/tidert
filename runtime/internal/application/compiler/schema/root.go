@@ -137,7 +137,6 @@ type TemplateBlock struct {
 	ID           string `yaml:"id" json:"id"`
 	Name         string `yaml:"name" json:"name"`
 	Description  string `yaml:"description,omitempty" json:"description,omitempty"`
-	PreviewPath  string `yaml:"preview_path" json:"preview_path"`
 	SeedDir      string `yaml:"seed_dir" json:"seed_dir"`
 	SystemPrompt string `yaml:"system_prompt" json:"system_prompt"`
 	// Default marks the template auto-seeded into a fresh workdir when the user

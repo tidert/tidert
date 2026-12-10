@@ -239,8 +239,6 @@ func (m *MetaDispatcher) dispatchMetaTool(ctx context.Context, canonical string,
 		return m.handleListAgents(ctx, call)
 	case "attach_file":
 		return m.handleAttachFile(ctx, call)
-	case "attach_item":
-		return m.handleAttachItem(ctx, call)
 	case "cancel_agent":
 		return m.handleCancelAgent(ctx, call)
 	case "reply":

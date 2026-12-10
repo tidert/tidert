@@ -44,15 +44,6 @@ func checkBundleFileRefs(b *bundle.Bundle, def *schema.AppDefinition, bag *diagn
 					path, tpl.ID, rel).WithPath(path))
 			}
 		}
-		if rel := strings.TrimSpace(tpl.PreviewPath); rel != "" {
-			path := fmt.Sprintf("templates.%d.preview_path", i)
-			if bundleFileMissing(b, rel) {
-				bag.Add(diagnostic.Errorf(diagnostic.CodeBundleEntryMissing,
-					position.Pos{File: b.Entry},
-					"%s: template %q previews from %q, which the app does not carry: the thumbnail is served straight from the bundle",
-					path, tpl.ID, rel).WithPath(path))
-			}
-		}
 	}
 
 	if def.Docs != nil {
