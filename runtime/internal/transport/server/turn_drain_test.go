@@ -72,7 +72,10 @@ func TestDrainTurns_DoesNotWaitForATurnThatWaitsForAPerson(t *testing.T) {
 		}
 	}
 	pending := d.approvalRegistry.Arm("ap-1")
-	t.Cleanup(func() { d.approvalRegistry.Resolve("ap-1", approval.Resolution{Result: approval.ResultDenied}); _ = pending })
+	t.Cleanup(func() {
+		d.approvalRegistry.Resolve("ap-1", approval.Resolution{Result: approval.ResultDenied})
+		_ = pending
+	})
 	_, cancel := context.WithCancelCause(ctx)
 	d.sessionRunner.registerCancel("s-wait", cancel)
 
