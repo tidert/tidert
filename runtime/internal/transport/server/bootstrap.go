@@ -276,7 +276,12 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}
 	}
 
-	flusher, store, paths, err := buildSessionStore(cfg, logger)
+	var built atomic.Pointer[Daemon]
+	flusher, store, paths, err := buildSessionStore(cfg, logger, func(sid string) {
+		if d := built.Load(); d != nil {
+			d.forgetSessionCaches(sid)
+		}
+	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: session store: %w", err)
 	}
@@ -491,6 +496,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		modelDefaults:       newModelDefaultsStore(gdb),
 		mcpHub:              mcphub.NewClient(cfg.Apps.Hub.URL, cfg.Apps.Hub.Timeout, cfg.Apps.Hub.VerifySSL),
 	}
+	built.Store(d)
 	if newContactDesk != nil {
 		d.desk = newContactDesk(d)
 	}
@@ -601,7 +607,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	return d, nil
 }
 
-func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
+func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(sessionID string)) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
 	root := cfg.Sessions.Root
 	if root == "" {
 		home, err := os.UserHomeDir()
@@ -642,6 +648,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.D
 		MaxStatesInMemory:      cfg.Sessions.MaxStatesInMemory,
 		StateIdleEvictAfter:    cfg.Sessions.StateIdleEvictAfter,
 		EvictionInterval:       cfg.Sessions.EvictionInterval,
+		OnEvict:                onEvict,
 	})
 	if err != nil {
 		return nil, nil, sessionstore.Paths{}, err

@@ -36,6 +36,8 @@ type BusConfig struct {
 	MaxStatesInMemory   int
 	StateIdleEvictAfter time.Duration
 	EvictionInterval    time.Duration
+
+	OnEvict func(sessionID string)
 }
 
 type Bus struct {
@@ -808,6 +810,9 @@ func (b *Bus) evictLocked(sid string, persist bool) {
 		b.statesEvicted.Add(1)
 	}
 	b.lastTouch.Delete(sid)
+	if b.cfg.OnEvict != nil {
+		safego.Run("sessionstore.onEvict", func() { b.cfg.OnEvict(sid) })
+	}
 }
 
 func (b *Bus) SyncMetaToDisk(sid string) error {
