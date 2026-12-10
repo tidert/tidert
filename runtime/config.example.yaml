@@ -101,12 +101,3 @@ logging:
   level: "info"  # debug, info, warn, error
   format: "tint"  # tint (color), json
 
-llm:
-  providers:
-    anthropic:
-      api_key: ""  # or env: ANTHROPIC_API_KEY
-    openai:
-      api_key: ""  # or env: OPENAI_API_KEY
-    ollama:
-      base_url: "http://localhost:11434"
-

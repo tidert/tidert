@@ -75,24 +75,6 @@ func TestResponseFilter_CapAndMask(t *testing.T) {
 	}
 }
 
-func TestRagInject_RetrieverSeam(t *testing.T) {
-	inert, _ := newRagInject(nil, Deps{})
-	mctx := mctxWithUser("what is X?")
-	inert.Before(context.Background(), mctx)
-	if mctx.SystemPrompt != "base" {
-		t.Errorf("nil retriever must be inert, got %q", mctx.SystemPrompt)
-	}
-	r := Retriever(func(_ context.Context, q string) ([]string, error) {
-		return []string{"chunk about " + q}, nil
-	})
-	mw, _ := newRagInject(map[string]any{"max_chunks": 3}, Deps{Retriever: r})
-	mctx2 := mctxWithUser("what is X?")
-	mw.Before(context.Background(), mctx2)
-	if !strings.Contains(mctx2.SystemPrompt, "Relevant context") || !strings.Contains(mctx2.SystemPrompt, "chunk about what is X?") {
-		t.Errorf("rag must inject retrieved context: %q", mctx2.SystemPrompt)
-	}
-}
-
 type marker struct{ id string }
 
 func (m marker) Name() string { return "m" + m.id }

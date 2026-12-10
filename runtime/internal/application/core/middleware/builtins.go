@@ -3,18 +3,12 @@ package middleware
 import (
 	"context"
 	"regexp"
-	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
 )
 
-type Retriever func(ctx context.Context, query string) ([]string, error)
-
 type Deps struct {
-	Retriever Retriever
-
 	CustomFactory func(name string, cfg map[string]any) (ports.AppMiddleware, error)
 }
 
@@ -138,74 +132,6 @@ func (c *contentFilter) Before(_ context.Context, mctx *ports.MiddlewareContext)
 
 func (c *contentFilter) After(_ context.Context, _ *ports.MiddlewareContext, response string, _ []ports.LLMToolCall) (string, error) {
 	return response, nil
-}
-
-type ragInject struct {
-	maxChunks int
-	maxChars  int
-	position  string
-	retriever Retriever
-}
-
-func newRagInject(cfg map[string]any, deps Deps) (ports.AppMiddleware, error) {
-	return &ragInject{
-		maxChunks: cfgInt(cfg, "max_chunks", 5),
-		maxChars:  cfgInt(cfg, "max_chars", 2000),
-		position:  cfgStr(cfg, "position", "append"),
-		retriever: deps.Retriever,
-	}, nil
-}
-
-func (r *ragInject) Name() string { return "rag_inject" }
-
-func (r *ragInject) Before(ctx context.Context, mctx *ports.MiddlewareContext) (string, bool, error) {
-	if r.retriever == nil {
-		return "", false, nil
-	}
-	query := ""
-	for i := len(mctx.Messages) - 1; i >= 0; i-- {
-		if mctx.Messages[i].Role == "user" {
-			query = mctx.Messages[i].Content
-			break
-		}
-	}
-	if query == "" {
-		return "", false, nil
-	}
-	chunks, err := r.retriever(ctx, query)
-	if err != nil || len(chunks) == 0 {
-		return "", false, nil
-	}
-	if len(chunks) > r.maxChunks {
-		chunks = chunks[:r.maxChunks]
-	}
-	var formatted []string
-	total := 0
-	for i, chunk := range chunks {
-		if total+len(chunk) > r.maxChars {
-			chunk = truncateUTF8(chunk, r.maxChars-total)
-			formatted = append(formatted, formatChunk(i+1, chunk))
-			break
-		}
-		formatted = append(formatted, formatChunk(i+1, chunk))
-		total += len(chunk)
-	}
-	ragBlock := "\n\n--- Relevant context (retrieved automatically) ---\n" +
-		strings.Join(formatted, "\n") + "\n--- End of context ---"
-	if r.position == "prepend" {
-		mctx.SystemPrompt = ragBlock + "\n\n" + mctx.SystemPrompt
-	} else {
-		mctx.SystemPrompt = mctx.SystemPrompt + ragBlock
-	}
-	return "", false, nil
-}
-
-func (r *ragInject) After(_ context.Context, _ *ports.MiddlewareContext, response string, _ []ports.LLMToolCall) (string, error) {
-	return response, nil
-}
-
-func formatChunk(i int, chunk string) string {
-	return "[" + strconv.Itoa(i) + "] " + chunk
 }
 
 type responseFilter struct {
