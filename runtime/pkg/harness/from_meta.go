@@ -64,7 +64,6 @@ type AgentMessenger interface {
 	AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (FileRef, error)
 }
 
-
 // FileRef is a durable, downloadable reference to a file in a session's workdir,
 // self-contained (app + session + path) so it renders as a download anywhere —
 // the same chat, another agent's relay, or a channel — always workspace-isolated

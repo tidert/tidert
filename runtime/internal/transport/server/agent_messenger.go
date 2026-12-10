@@ -965,7 +965,6 @@ func (b agentMessengerBridge) AttachFile(ctx context.Context, callerUser, caller
 	return b.d.AttachFile(ctx, callerUser, callerApp, callerSession, targetApp, targetSession, path, name)
 }
 
-
 func (b agentMessengerBridge) ListAgents(ctx context.Context, callerUser, callerApp string) ([]harness.AgentDirectoryEntry, error) {
 	rows, err := b.d.ListAgents(ctx, callerUser, callerApp)
 	if err != nil {

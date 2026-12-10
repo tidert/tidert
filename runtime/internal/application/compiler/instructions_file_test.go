@@ -235,8 +235,8 @@ func TestTemplateAndDocsFiles_RealOnesStillCompile(t *testing.T) {
 			"templates:\n  - id: t\n    name: T\n    seed_dir: seeds/app\n"+
 			"docs:\n  pages:\n    - id: p\n      title: P\n      path: docs/guide.md\n",
 		map[string]string{
-			"seeds/app/main.py":  "print('hi')\n",
-			"docs/guide.md":      "# Guide\n",
+			"seeds/app/main.py": "print('hi')\n",
+			"docs/guide.md":     "# Guide\n",
 		})
 	if len(errs) > 0 {
 		t.Fatalf("an app that carries its files must compile: %v", errs)

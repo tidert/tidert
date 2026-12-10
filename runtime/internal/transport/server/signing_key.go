@@ -2,9 +2,9 @@ package server
 
 import (
 	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/url"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"

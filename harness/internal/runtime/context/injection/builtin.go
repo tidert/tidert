@@ -732,4 +732,3 @@ func KnowledgeSearchTool() llm.ToolSpec {
 	t.Name = sanitizeToolName(t.Name)
 	return t
 }
-

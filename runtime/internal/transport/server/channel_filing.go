@@ -328,5 +328,3 @@ func attachmentsIn(st *sessionstore.SessionState, since uint64) []attachedFile {
 	}
 	return files
 }
-
-

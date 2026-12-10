@@ -186,7 +186,6 @@ func (m *MetaDispatcher) handleAttachFile(ctx context.Context, call runtime.Tool
 	})
 }
 
-
 func (m *MetaDispatcher) handleReply(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
 	if m.AgentMessenger == nil {
 		return errored("reply not wired (agent messaging unavailable)")

@@ -81,7 +81,6 @@ func TestAttachedFileOf_ReadsTheAttachResultWhateverItsShape(t *testing.T) {
 	}
 }
 
-
 func TestFilingBrief_CodeGoesInItsOwnSubfolderOfTheProject(t *testing.T) {
 	brief := channelFilingBrief(&schema.ChannelBlock{})
 	if !strings.Contains(brief, "Code/ subfolder of its project's folder") || !strings.Contains(brief, "Projects/Bakery/Code/") {

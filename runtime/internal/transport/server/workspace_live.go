@@ -23,7 +23,6 @@ type workspaceLive struct {
 
 	changes func(ctx context.Context, workdir string) ([]sessionstore.WorkspaceChangedFile, error)
 
-
 	diagnosticsPush func(ctx context.Context, root string, changed []string)
 	log             *slog.Logger
 	window          time.Duration
@@ -148,7 +147,6 @@ func (l *workspaceLive) fire(root string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), workspaceChangesTimeout)
 	defer cancel()
-
 
 	files, err := l.changes(ctx, workdir)
 	if err != nil {
