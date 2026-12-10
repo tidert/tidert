@@ -265,12 +265,3 @@ func questionDefault(q schema.JobQuestion) string {
 	}
 	return label(q.Default)
 }
-
-func (d *Daemon) isVoiceCallSession(sessionID string) bool {
-	if d.gdb == nil || sessionID == "" {
-		return false
-	}
-	var n int64
-	d.gdb.Model(&models.VoiceCall{}).Where("session_id = ?", sessionID).Count(&n)
-	return n > 0
-}

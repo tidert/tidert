@@ -44,17 +44,6 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-voice
-    dir: runtime
-    main: ./cmd/fluxrt-voice
-    binary: fluxrt-voice
-    flags: [-trimpath]
-    ldflags: *ldflags
-    tags: [treesitter]
-    goos: [linux, darwin, windows]
-    goarch: [amd64, arm64]
-    env: [CGO_ENABLED=1]
-
   - id: fluxrt-worker
     dir: runtime
     main: ./cmd/fluxrt-worker

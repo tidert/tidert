@@ -24,7 +24,7 @@ func fakeJWT(sub string, exp time.Time) string {
 }
 
 func TestFreshGatewayJWT_ALongRunNeverCallsTheModelWithAnExpiredToken(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	var refreshes atomic.Int32
 	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +84,7 @@ func TestFreshGatewayJWT_ALongRunNeverCallsTheModelWithAnExpiredToken(t *testing
 }
 
 func TestAccessTokenForUser_ARefusedRefreshTokenIsDroppedNotRetriedForever(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	var calls atomic.Int32
 	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

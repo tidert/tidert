@@ -23,7 +23,7 @@ else
 endif
 
 WORKERS  := fluxrt-worker fluxrt-worker-llm fluxrt-worker-embeddings fluxrt-worker-tokenizer
-SERVICES := fluxrt-background fluxrt-voice
+SERVICES := fluxrt-background
 ALL_BINS := $(BINARY_DAEMON) $(BINARY_CLI) $(WORKERS) $(SERVICES)
 DIST     := dist/fluxrt-$(VERSION)
 

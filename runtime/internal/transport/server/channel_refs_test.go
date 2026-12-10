@@ -35,7 +35,7 @@ type refsChat struct {
 }
 
 func newRefsChat(t *testing.T) *refsChat {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.WhatsAppThread{}, &models.WhatsAppSeen{}, &models.UserAppSecret{}); err != nil {
 		t.Fatal(err)

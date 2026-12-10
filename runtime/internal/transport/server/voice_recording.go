@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 func (d *Daemon) callRecorder(sid string, app *schema.VoiceBlock, rate int) (voice.Recorder, func(string)) {
@@ -33,15 +31,6 @@ func (d *Daemon) callRecorder(sid string, app *schema.VoiceBlock, rate int) (voi
 		return nil, nil
 	}
 	return rec, func(saved string) {
-		if d.gdb == nil {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		var call models.VoiceCall
-		if d.gdb.WithContext(ctx).Where("session_id = ?", sid).Order("started_at DESC").First(&call).Error == nil {
-			d.gdb.WithContext(ctx).Model(&call).Update("recording", saved)
-		}
 		slog.Info("voice: call recorded", "session", sid, "file", saved)
 	}
 }

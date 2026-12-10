@@ -72,7 +72,7 @@ jobs:
           LDFLAGS="-s -w -X ${PKG}/internal/platform/version.Version=${VERSION} -X ${PKG}/internal/platform/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           GOFLAGS="-trimpath -tags treesitter"
 
-          for target in fluxrtd fluxrt-background fluxrt-voice fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
+          for target in fluxrtd fluxrt-background fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
             echo "▶ ${target}"
             if [[ -f "runtime/cmd/${target}/go.mod" ]]; then
               go build -C "runtime/cmd/${target}" ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" .

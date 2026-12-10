@@ -13,7 +13,7 @@ import (
 )
 
 func TestAttachments_AFileSentWhileTheAgentWorksLandsInAttachmentsAtOnce(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	d.blobStore = blobstore.New(t.TempDir())

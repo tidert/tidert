@@ -48,7 +48,7 @@ func TestInboundOnce_MemoryStaysFlat(t *testing.T) {
 }
 
 func TestWhatsAppDeliver_TheSameMessageTwiceEntersOnce(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestWhatsAppDeliver_TheSameMessageTwiceEntersOnce(t *testing.T) {
 }
 
 func TestWhatsAppDeliver_ACustomerOnANewLineNeverGetsTheConversationsOldReplies(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	if err := d.gdb.AutoMigrate(&models.Customer{}, &models.WhatsAppThread{}, &models.WhatsAppLine{}); err != nil {
