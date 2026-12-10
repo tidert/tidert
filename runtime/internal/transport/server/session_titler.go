@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	coremw "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
 	"os"
 	"sort"
 	"strings"
@@ -74,6 +75,14 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		defer sessionTitling.Delete(sessionID)
 		ctx, cancel := context.WithTimeout(llm.WithUserJWT(context.Background(), userJWT), sessionTitleTimeout)
 		defer cancel()
+		entries := d.appTurnMiddleware(ctx, in.appID)
+		screened, blocked := coremw.ScreenUserText(entries, in.firstUser)
+		if blocked {
+			sessionTitleFailures.Delete(sessionID)
+			return
+		}
+		in.firstUser = screened
+		in.firstReply = coremw.ScreenAnswerText(entries, in.firstReply)
 		title := d.generateSessionTitle(ctx, sessionID, in)
 		if title == "" {
 			n, _ := sessionTitleFailures.LoadOrStore(sessionID, new(int))
@@ -87,6 +96,17 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		sessionTitleFailures.Delete(sessionID)
 		d.applySessionTitle(ctx, sessionID, in, title)
 	})
+}
+
+func (d *Daemon) appTurnMiddleware(ctx context.Context, appID string) []schema.MiddlewareEntry {
+	if d.appMgr == nil || appID == "" {
+		return nil
+	}
+	def, err := d.appMgr.GetManifest(ctx, appID)
+	if err != nil || def == nil || def.Runtime == nil {
+		return nil
+	}
+	return def.Runtime.Middleware
 }
 
 func (d *Daemon) sessionTitleInput(sessionID string) (sessionTitleInput, bool) {
