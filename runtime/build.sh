@@ -36,7 +36,7 @@ export CGO_ENABLED=1
 
 # Stop running daemon/workers unless --no-stop (avoids file-lock issues).
 if [ "$NO_STOP" = false ]; then
-  pkill -f 'fluxrtd|fluxrt-worker|fluxrt-background|fluxrt-voice' 2>/dev/null || true
+  pkill -f 'fluxrtd|fluxrt-worker|fluxrt-background' 2>/dev/null || true
   sleep 0.6
 fi
 
@@ -50,7 +50,6 @@ TARGETS=(
   "bin/fluxrt-worker-embeddings|./cmd/fluxrt-worker-embeddings|${BASE_TAGS} onnx"
   "bin/fluxrt-worker-tokenizer|./cmd/fluxrt-worker-tokenizer|${BASE_TAGS}"
   "bin/fluxrt-background|./cmd/fluxrt-background|${BASE_TAGS}"
-  "bin/fluxrt-voice|./cmd/fluxrt-voice|${BASE_TAGS}"
 )
 
 for entry in "${TARGETS[@]}"; do

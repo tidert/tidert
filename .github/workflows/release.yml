@@ -108,7 +108,7 @@ jobs:
           out="$PWD/bin"
           mkdir -p "$out"
           ldflags="-s -w -X ${PKG}/internal/platform/version.Version=${VERSION} -X ${PKG}/internal/platform/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          for target in fluxrtd fluxrt-background fluxrt-voice fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
+          for target in fluxrtd fluxrt-background fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
             echo "::group::${target}"
             if [[ -f "runtime/cmd/${target}/go.mod" ]]; then
               CGO_ENABLED=1 go build -C "runtime/cmd/${target}" -trimpath -tags treesitter -ldflags "${ldflags}" -o "${out}/${target}${EXT}" .

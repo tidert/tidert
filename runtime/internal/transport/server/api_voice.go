@@ -26,7 +26,6 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/realtime"
 	wstransport "github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/ws"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 const voiceSystemContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis. Answer straight away from what you already know; call a tool only when you need information you do not have, and do not announce it."
@@ -115,7 +114,7 @@ func (d *Daemon) prepareRealtimeCall(r *http.Request, appID, sid, uid, jwt strin
 	if app == nil {
 		app = &schema.VoiceBlock{}
 	}
-	closing, notices := d.liveCallTexts(r.Context(), sid, app)
+	closing, notices := liveCallTexts(app)
 	b := realtimeBinding{
 		AppID:         appID,
 		SessionID:     sid,
@@ -133,7 +132,6 @@ func (d *Daemon) prepareRealtimeCall(r *http.Request, appID, sid, uid, jwt strin
 		Noise:         firstNonEmptyStr(app.NoiseReduction, q.Get("noise_reduction")),
 		HangUp:        app.HangsUp(),
 		Timing:        realtime.ToolTiming{HoldPhrase: app.HoldMessage, WaitAtMost: time.Duration(app.ToolWaitSeconds) * time.Second},
-		Actions:       d.transferActions(r.Context(), sid, app.TransferTo, d.voicePublicBase(r)),
 		Closing:       closing,
 		ContextTokens: app.ContextLimit(),
 	}
@@ -186,7 +184,6 @@ type realtimeBinding struct {
 	Hint          string
 	Noise         string
 	HangUp        bool
-	Actions       []realtime.CallAction
 	Timing        realtime.ToolTiming
 	Closing       string
 	ContextTokens int
@@ -249,9 +246,6 @@ func (d *Daemon) buildRealtimeOrchestrator(ctx context.Context, b realtimeBindin
 	rtEngine.SetClosingMessage(b.Closing)
 	if b.HangUp {
 		rtEngine.AllowHangUp()
-	}
-	for _, a := range b.Actions {
-		rtEngine.AddCallAction(a)
 	}
 
 	instructions := sysPrompt
@@ -498,24 +492,6 @@ func (d *Daemon) realtimeTurnSink(appID, sid, uid, agent string) func(turnID str
 			slog.Warn("voice realtime: persist turn failed", "ended", ended, "err", err.Error())
 		}
 	}
-}
-
-func (d *Daemon) liveCallTexts(ctx context.Context, sid string, app *schema.VoiceBlock) (closing, notices string) {
-	fallback := effectiveVoiceSettings(&models.VoiceLine{}, app)
-	if d.gdb == nil {
-		return fallback.Closing, callNotices(fallback, app)
-	}
-	var call models.VoiceCall
-	if d.gdb.WithContext(ctx).Where("session_id = ? AND status = ?", sid, "in_progress").Order("started_at DESC").First(&call).Error != nil {
-		return fallback.Closing, callNotices(fallback, app)
-	}
-	line, ok := d.lineOfCall(ctx, &call)
-	if !ok {
-		return fallback.Closing, callNotices(fallback, app)
-	}
-	s := effectiveVoiceSettings(line, app)
-	vars := d.callVars(ctx, line, &call, "")
-	return renderCallText(s.Closing, vars), renderCallText(callNotices(s, app), vars)
 }
 
 func (d *Daemon) persistCallTool(b realtimeBinding, turnID string, kind sessionstore.EventType, tp *sessionstore.ToolPayload) {

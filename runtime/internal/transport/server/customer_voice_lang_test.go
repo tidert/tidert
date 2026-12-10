@@ -6,7 +6,7 @@ import (
 )
 
 func TestVoiceNote_TheServersCountryElseTheOwnersLanguageImposesTheLanguage(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	userLocales.Store("lagos", "fr")

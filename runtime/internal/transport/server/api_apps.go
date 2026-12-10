@@ -126,14 +126,6 @@ func (d *Daemon) uninstallApp(w http.ResponseWriter, r *http.Request) {
 	}
 	appID := chi.URLParam(r, "app_id")
 	purge := r.URL.Query().Get("purge") == "true"
-	if numbers := d.appPhoneNumbers(r.Context(), userIDOf(r.Context()), appID); len(numbers) > 0 {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":   "has_phone_number",
-			"message": "this agent answers a paid phone number: cancel the number or give it to another agent first",
-			"numbers": numbers,
-		})
-		return
-	}
 	if err := d.appMgr.Uninstall(r.Context(), appID, purge); err != nil {
 		writeError(w, appMgrErrStatus(err), "uninstall_failed", err.Error())
 		return

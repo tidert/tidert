@@ -45,8 +45,6 @@ func (d *Daemon) MountAPI() {
 	if d.cfg != nil && d.cfg.PublicAPI.Enabled {
 		d.mountPublishedPublic(r)
 	}
-	r.With(d.panicRecoverer).Post("/api/public/voice/{carrier}/incoming", d.voiceIncoming)
-	r.With(d.panicRecoverer).Post("/api/public/voice/{carrier}/outgoing/{dial_id}", d.voiceOutgoing)
 	r.With(d.panicRecoverer).Get("/api/public/whatsapp/{line_id}", d.whatsappVerify)
 	r.With(d.panicRecoverer).Post("/api/public/whatsapp/{line_id}", d.whatsappInbound)
 	r.With(d.panicRecoverer).Post("/api/public/telegram/{line_id}", d.telegramInbound)
@@ -57,8 +55,6 @@ func (d *Daemon) MountAPI() {
 	r.With(d.panicRecoverer).Get("/api/public/meta/callback", d.metaCallback)
 	r.With(d.panicRecoverer).Get("/api/public/meta/{page_id}", d.metaVerify)
 	r.With(d.panicRecoverer).Post("/api/public/meta/{page_id}", d.metaInbound)
-	r.With(d.panicRecoverer).Post("/api/public/voice/{carrier}/whisper", d.voiceWhisper)
-	r.With(d.panicRecoverer).Get("/api/public/voice/stream", d.voiceTicketStream)
 
 	r.With(d.panicRecoverer).Get(
 		"/api/apps/{app_id}/sessions/{session_id}/workspace/download/*",
@@ -307,9 +303,6 @@ func (d *Daemon) MountAPI() {
 		r.Patch("/api/meta/pages/{id}", d.updateMetaPage)
 		r.Post("/api/meta/pages/{id}/disconnect", d.disconnectMetaPage)
 		r.Get("/api/team/channels/{app_id}/budgets", d.getChannelBudgets)
-		r.Get("/api/voice/status", d.voiceStatus)
-		r.Get("/api/voice/lines", d.listVoiceLines)
-		r.Post("/api/voice/lines", d.createVoiceLine)
 		r.With(d.keepAnsweringWhenAway).Post("/api/whatsapp/lines", d.createWhatsAppLine)
 		r.Get("/api/whatsapp/lines", d.listWhatsAppLines)
 		r.Patch("/api/whatsapp/lines/{line_id}", d.toggleWhatsAppLine)
@@ -317,14 +310,6 @@ func (d *Daemon) MountAPI() {
 		r.With(d.keepAnsweringWhenAway).Post("/api/telegram/lines", d.createTelegramLine)
 		r.Get("/api/telegram/lines", d.listTelegramLines)
 		r.Patch("/api/telegram/lines/{line_id}", d.toggleTelegramLine)
-		r.Patch("/api/voice/lines/{line_id}", d.updateVoiceLine)
-		r.Get("/api/voice/lines/{line_id}/calls", d.listVoiceCalls)
-		r.Post("/api/voice/lines/{line_id}/number", d.assignVoiceNumber)
-		r.Delete("/api/voice/lines/{line_id}/number", d.releaseVoiceNumber)
-		r.Post("/api/voice/lines/{line_id}/calls", d.startVoiceCall)
-		r.Post("/api/voice/calls/{call_id}/end", d.endVoiceCall)
-		r.Post("/api/voice/test-calls", d.startTestCall)
-		r.Post("/api/voice/test-calls/{call_id}/end", d.endTestCall)
 		r.Get("/api/me/timezone", d.getMyTimezone)
 		r.Put("/api/me/timezone", d.putMyTimezone)
 

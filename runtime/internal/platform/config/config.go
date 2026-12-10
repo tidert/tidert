@@ -100,23 +100,8 @@ type Background struct {
 }
 
 type Voice struct {
-	Manage         bool    `koanf:"manage"`
-	Binary         string  `koanf:"binary"`
-	AppID          string  `koanf:"app_id"`
-	Transport      string  `koanf:"transport"`
-	Engine         string  `koanf:"engine"`
-	HTTPAddr       string  `koanf:"http_addr"`
-	Asterisk       string  `koanf:"asterisk"`
-	Twilio         string  `koanf:"twilio"`
-	STTModel       string  `koanf:"stt_model"`
-	TTSModel       string  `koanf:"tts_model"`
-	TTSVoice       string  `koanf:"tts_voice"`
-	Language       string  `koanf:"language"`
-	PublicURL      string  `koanf:"public_url"`
-	StreamURL      string  `koanf:"stream_url"`
-	DefaultCountry string  `koanf:"default_country"`
-	SMSSender      string  `koanf:"sms_sender"`
-	LiveKit        LiveKit `koanf:"livekit"`
+	STTModel string  `koanf:"stt_model"`
+	LiveKit  LiveKit `koanf:"livekit"`
 }
 
 type LiveKit struct {

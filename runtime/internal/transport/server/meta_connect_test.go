@@ -21,7 +21,7 @@ import (
 )
 
 func TestMetaConnect_ABusinessKeepsItsWhatsAppBusinessAppWhenItConnectsTheSameNumber(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.UserAppSecret{}); err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestMetaConnect_ABusinessKeepsItsWhatsAppBusinessAppWhenItConnectsTheSameNu
 }
 
 func TestMetaConnect_ABusinessConnectsItsPageDirectlyAndMessagesReachItThroughTheAppWebhook(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.MetaPage{}, &models.MetaThread{}, &models.WhatsAppSeen{}, &models.UserAppSecret{}, &models.Customer{}); err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestMetaConnect_ABusinessConnectsItsPageDirectlyAndMessagesReachItThroughTh
 }
 
 func TestMetaConnect_ABusinessConnectsItsWhatsAppNumberDirectlyThroughEmbeddedSignup(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.WhatsAppThread{}, &models.WhatsAppSeen{}, &models.UserAppSecret{}, &models.Customer{}); err != nil {
 		t.Fatal(err)

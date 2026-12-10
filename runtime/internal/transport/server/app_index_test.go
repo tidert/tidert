@@ -9,7 +9,7 @@ import (
 )
 
 func TestAppIndex_NoUserWhoDoesNotOwnAnAppReadsItsInstructions(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	h.mux.Group(func(r chi.Router) {
 		r.Use(authMiddleware)

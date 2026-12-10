@@ -25,7 +25,7 @@ func withURLParams(r *http.Request, kv ...string) *http.Request {
 }
 
 func TestObjects_AFileOfTheBucketIsReadThereNeverThroughTheServer(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	f := objstoretest.New()
 	defer f.Close()

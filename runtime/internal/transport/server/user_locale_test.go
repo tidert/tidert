@@ -7,7 +7,7 @@ import (
 )
 
 func TestUserLocale_TheOwnersLanguageOutlivesARestart(t *testing.T) {
-	d := voiceHarness(t).daemon
+	d := sarahHarness(t).daemon
 	if err := d.gdb.AutoMigrate(&models.UserPreference{}); err != nil {
 		t.Fatal(err)
 	}

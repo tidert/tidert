@@ -60,8 +60,8 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	httpmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	phonemod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/phone"
 	vcsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/vcs"
+	whatsappmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/whatsapp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
@@ -543,7 +543,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		os.Setenv("PATH", bd+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	appdbmod.Setup(appdbmod.Resolvers{RunSQL: d.runAppSQL})
-	phonemod.Setup(phoneBackend{d: d})
+	whatsappmod.Setup(whatsappSender{d: d})
 	for _, setupModules := range moduleSetups {
 		setupModules(d)
 	}
@@ -1113,7 +1113,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startAgentMsgGC(ctx)
 	d.startBackgroundSupervisor(ctx)
-	d.startVoiceSupervisor(ctx)
 	// Each vertical's jobs (vertical.go); before the task orchestrator, which
 	// relies on the task guard a vertical may install.
 	d.startVerticals(ctx)
