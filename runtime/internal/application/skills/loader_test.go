@@ -27,12 +27,9 @@ func (f *fakeApps) Disable(context.Context, string) error                { retur
 func (f *fakeApps) SetBYOK(context.Context, string, bool) error          { return nil }
 func (f *fakeApps) SetAppPieces(context.Context, string, []string) error { return nil }
 func (f *fakeApps) Reload(context.Context, string) error                 { return nil }
-func (f *fakeApps) CheckUpdate(context.Context, string, string) (*appmgr.UpdateInfo, error) {
-	return nil, nil
-}
-func (f *fakeApps) List(context.Context, bool) ([]appmgr.App, error)    { return nil, nil }
-func (f *fakeApps) ListDisabled(context.Context) ([]appmgr.App, error)  { return nil, nil }
-func (f *fakeApps) GetApp(context.Context, string) (*appmgr.App, error) { return nil, nil }
+func (f *fakeApps) List(context.Context, bool) ([]appmgr.App, error)     { return nil, nil }
+func (f *fakeApps) ListDisabled(context.Context) ([]appmgr.App, error)   { return nil, nil }
+func (f *fakeApps) GetApp(context.Context, string) (*appmgr.App, error)  { return nil, nil }
 func (f *fakeApps) Get(_ context.Context, appID string) (*appmgr.RuntimeApp, error) {
 	if a, ok := f.apps[appID]; ok {
 		return a, nil

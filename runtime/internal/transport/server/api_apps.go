@@ -53,37 +53,13 @@ func (d *Daemon) installApp(w http.ResponseWriter, r *http.Request) {
 
 	// A source on this machine (a directory or a file of the server) makes the
 	// daemon read that path: only an administrator may name one.
-	if !strings.HasPrefix(req.Source, "hub://") && !strings.HasPrefix(req.Source, "builtin://") && !d.mayActOnHost(r.Context()) {
+	if !d.mayActOnHost(r.Context()) {
 		writeError(w, http.StatusForbidden, "admin_only", "installing from a path on the server is reserved to administrators")
 		return
 	}
 
 	jwt := bearerToken(r)
 	installOpts := appmgr.InstallOpts{OwnerUserID: userIDOf(r.Context())}
-
-	// hub:// sources get the same consent gate /api/hub/install used alone; other sources are untouched.
-	if publisher, pkg, _, err := appmgr.ParseHubURI(req.Source); err == nil {
-		installOpts = appmgr.InstallOpts{
-			Visibility:  appmgr.VisibilityProduction,
-			OwnerUserID: userIDOf(r.Context()),
-			Origin:      appmgr.OriginHub,
-		}
-		if !req.AcceptPermissions {
-			perms, err := d.fetchHubPermissions(r.Context(), publisher, pkg, jwt)
-			if err != nil {
-				writeError(w, appMgrErrStatus(err), "hub_fetch_failed", err.Error())
-				return
-			}
-			if perms.needsConsent() {
-				writeJSON(w, http.StatusConflict, map[string]any{
-					"error":       "permissions_required",
-					"package_id":  pkg,
-					"permissions": perms,
-				})
-				return
-			}
-		}
-	}
 
 	if d.appCompiler != nil {
 		d.appCompiler.InvalidateCatalog()
@@ -150,14 +126,6 @@ func (d *Daemon) uninstallApp(w http.ResponseWriter, r *http.Request) {
 	}
 	appID := chi.URLParam(r, "app_id")
 	purge := r.URL.Query().Get("purge") == "true"
-	if numbers := d.appPhoneNumbers(r.Context(), userIDOf(r.Context()), appID); len(numbers) > 0 {
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":   "has_phone_number",
-			"message": "this agent answers a paid phone number: cancel the number or give it to another agent first",
-			"numbers": numbers,
-		})
-		return
-	}
 	if err := d.appMgr.Uninstall(r.Context(), appID, purge); err != nil {
 		writeError(w, appMgrErrStatus(err), "uninstall_failed", err.Error())
 		return
@@ -302,16 +270,6 @@ func (d *Daemon) reloadApp(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, app)
 }
 
-func (d *Daemon) checkUpdate(w http.ResponseWriter, r *http.Request) {
-	appID := chi.URLParam(r, "app_id")
-	info, err := d.appMgr.CheckUpdate(r.Context(), appID, bearerToken(r))
-	if err != nil {
-		writeError(w, appMgrErrStatus(err), "check_update_failed", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, info)
-}
-
 func (d *Daemon) listApps(w http.ResponseWriter, r *http.Request) {
 	includeDisabled := r.URL.Query().Get("include_disabled") == "true"
 	apps, err := d.appMgr.List(r.Context(), includeDisabled)
@@ -368,92 +326,6 @@ func (d *Daemon) listApps(w http.ResponseWriter, r *http.Request) {
 		"apps":    filtered,
 		"count":   len(filtered),
 	})
-}
-
-// isPubliclyVisible is the eligibility check shared by both /api/public/apps
-// endpoints (list and manifest). Callers here have no identity - there is no
-// uid to scope by - so unlike listApps/getApp the only safe default is the
-// smallest possible surface: apps that ship bundled with every install
-// (origin=="builtin"), never anything a real user installed, owns, or
-// configured (hub connectors, Craft drafts, BYOK setups, ...).
-func isPubliclyVisible(a *appmgr.App) bool {
-	if a == nil || !a.Enabled || a.OwnerUserID != "" {
-		return false
-	}
-	if !strings.HasPrefix(a.Source, "builtin://") {
-		return false
-	}
-	vis := a.Visibility
-	if vis == "" {
-		vis = appmgr.VisibilityProduction
-	}
-	return vis != appmgr.VisibilityDebug
-}
-
-// publicListApps backs the guest landing page (AppSelector): before signing
-// in, a visitor sees the daemon's own bundled agents (same catalogue on
-// every install) so they can open one and try the composer - see
-// isPubliclyVisible for exactly what qualifies. No auth, so this route lives
-// outside the JWT-required group in routes.go, not inside mountAppRoutes.
-func (d *Daemon) publicListApps(w http.ResponseWriter, r *http.Request) {
-	apps, err := d.appMgr.List(r.Context(), false)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "list_failed", err.Error())
-		return
-	}
-	filtered := make([]appmgr.App, 0, len(apps))
-	for i := range apps {
-		a := apps[i]
-		if isPubliclyVisible(&a) {
-			filtered = append(filtered, a)
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"success": true,
-		"data":    filtered,
-		"apps":    filtered,
-		"count":   len(filtered),
-	})
-}
-
-// publicGetManifest is getManifest's unauthenticated counterpart, gated by
-// the same isPubliclyVisible check as publicListApps - manifests can carry
-// internal tool/prompt configuration, so this must not become a way to probe
-// a private app's manifest just by guessing its app_id. A non-public app_id
-// gets the same 404 as one that doesn't exist at all.
-func (d *Daemon) publicGetManifest(w http.ResponseWriter, r *http.Request) {
-	appID := chi.URLParam(r, "app_id")
-	app, err := d.appMgr.GetApp(r.Context(), appID)
-	if err != nil || !isPubliclyVisible(app) {
-		writeError(w, http.StatusNotFound, "app_not_found", "app \""+appID+"\" is not installed or not enabled")
-		return
-	}
-	def, err := d.appMgr.GetManifest(r.Context(), appID)
-	if err != nil {
-		writeError(w, appMgrErrStatus(err), "manifest_failed", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, redactedManifest(def))
-}
-
-func (d *Daemon) publicServeIcon(w http.ResponseWriter, r *http.Request) {
-	appID := chi.URLParam(r, "app_id")
-	app, err := d.appMgr.GetApp(r.Context(), appID)
-	if err != nil || !isPubliclyVisible(app) {
-		writeError(w, http.StatusNotFound, "app_not_found", "app \""+appID+"\" is not installed or not enabled")
-		return
-	}
-	d.serveIcon(w, r)
-}
-
-func (d *Daemon) publicListTemplates(w http.ResponseWriter, r *http.Request) {
-	appID := chi.URLParam(r, "app_id")
-	app, err := d.appMgr.GetApp(r.Context(), appID)
-	if err != nil || !isPubliclyVisible(app) {
-		writeError(w, http.StatusNotFound, "app_not_found", "app \""+appID+"\" is not installed or not enabled")
-		return
-	}
-	d.listTemplates(w, r)
 }
 
 func (d *Daemon) appsHealth(w http.ResponseWriter, r *http.Request) {
@@ -979,10 +851,6 @@ func serveBundleFile(w http.ResponseWriter, r *http.Request, bundle, path string
 	}
 	if !strings.HasPrefix(abs, bundleAbs) {
 		writeError(w, http.StatusForbidden, "forbidden", "path escapes bundle")
-		return
-	}
-	if isHTMLFile(abs) {
-		serveHTMLWithShim(w, abs)
 		return
 	}
 	if ct := mime.TypeByExtension(filepath.Ext(abs)); ct != "" {

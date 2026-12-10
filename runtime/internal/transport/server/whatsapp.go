@@ -718,20 +718,20 @@ func splitRunes(s string, n int) []string {
 	return out
 }
 
-func (b phoneBackend) WhatsApp(ctx context.Context, userID, sessionID, to, text string) (map[string]any, error) {
+func (b whatsappSender) Send(ctx context.Context, userID, sessionID, to, text string) (map[string]any, error) {
 	d := b.d
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil, errors.New("the message is empty")
 	}
-	number := strings.TrimPrefix(normalizeSMSNumber(to), "+")
+	number := strings.TrimPrefix(normalizePhoneNumber(to), "+")
 	if err := d.customerOnlyTo(ctx, userID, sessionID, number); err != nil {
 		return nil, err
 	}
 	var lines []models.WhatsAppLine
 	d.gdb.WithContext(ctx).Where("user_id = ? AND enabled = ?", userID, true).Order("created_at").Find(&lines)
 	if len(lines) == 0 {
-		return nil, errors.New("the company has no WhatsApp number connected yet: the owner connects it in Settings → Phone")
+		return nil, errors.New("no WhatsApp number is connected to this account: connect one with POST /api/whatsapp/lines")
 	}
 	var th models.WhatsAppThread
 	d.gdb.WithContext(ctx).Where("user_id = ? AND customer = ?", userID, number).Order("last_inbound desc").Limit(1).Find(&th)
@@ -754,3 +754,5 @@ func (b phoneBackend) WhatsApp(ctx context.Context, userID, sessionID, to, text 
 	}
 	return map[string]any{"sent": true, "to": "+" + number, "from": line.Number}, nil
 }
+
+type whatsappSender struct{ d *Daemon }

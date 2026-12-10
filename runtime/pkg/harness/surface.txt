@@ -135,7 +135,6 @@ middleware internal/application/core/middleware
 	Build
 	Deps
 	Pipeline
-	Retriever
 
 decide internal/application/decide
 	Answer
@@ -441,9 +440,7 @@ harnesstest/mcp internal/infrastructure/modules/mcp
 	Module
 	New
 
-harnesstest/preview internal/infrastructure/modules/preview
 
-harnesstest/previewshot internal/infrastructure/modules/previewshot
 
 harnesstest/rag internal/infrastructure/modules/rag
 

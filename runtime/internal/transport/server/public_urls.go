@@ -7,11 +7,6 @@ import (
 
 func (d *Daemon) publicAPIBase() string {
 	if d.cfg != nil {
-		if b := strings.TrimRight(d.cfg.Voice.PublicURL, "/"); b != "" {
-			return b
-		}
-	}
-	if d.cfg != nil {
 		if b := strings.TrimRight(d.cfg.Server.PublicBaseURL, "/"); b != "" {
 			return b
 		}

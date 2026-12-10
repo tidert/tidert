@@ -9,7 +9,7 @@ import (
 )
 
 func TestQuestions_ACardWhoseTurnDiedIsClosedByTheUsersNextMessage(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	add := func(ev sessionstore.Event) {
@@ -43,7 +43,7 @@ func TestQuestions_ACardWhoseTurnDiedIsClosedByTheUsersNextMessage(t *testing.T)
 }
 
 func TestQuestions_ACardLostInARestartIsAskedAgainWhenItsUserComesBack(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if d.sessionRunner == nil {
 		t.Skip("no session runner in this harness")

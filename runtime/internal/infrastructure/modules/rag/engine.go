@@ -86,6 +86,14 @@ func (e *Engine) Ingest(ctx context.Context, kb, text, source string) (int, erro
 }
 
 func (e *Engine) IngestWithMeta(ctx context.Context, kb, text, source string, meta map[string]any) (int, error) {
+	return e.ingest(ctx, kb, text, source, source, meta)
+}
+
+func (e *Engine) IngestLabeled(ctx context.Context, kb, text, idKey, label string) (int, error) {
+	return e.ingest(ctx, kb, text, idKey, label, nil)
+}
+
+func (e *Engine) ingest(ctx context.Context, kb, text, idKey, source string, meta map[string]any) (int, error) {
 	if e.embed == nil {
 		return 0, fmt.Errorf("rag: embeddings unavailable (no gateway)")
 	}
@@ -110,11 +118,14 @@ func (e *Engine) IngestWithMeta(ctx context.Context, kb, text, source string, me
 	if source == "" {
 		source = "inline"
 	}
+	if idKey == "" {
+		idKey = source
+	}
 	docMeta := e.docMeta(ctx, meta)
 	docs := make([]Document, len(chunks))
 	for i, c := range chunks {
 		docs[i] = Document{
-			ID:     docID(kb, source, c.Index),
+			ID:     docID(kb, idKey, c.Index),
 			Vector: vecs[i],
 			Text:   c.Text,
 			Source: source,

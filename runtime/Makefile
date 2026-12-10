@@ -23,7 +23,7 @@ else
 endif
 
 WORKERS  := fluxrt-worker fluxrt-worker-llm fluxrt-worker-embeddings fluxrt-worker-tokenizer
-SERVICES := fluxrt-background fluxrt-voice
+SERVICES := fluxrt-background
 ALL_BINS := $(BINARY_DAEMON) $(BINARY_CLI) $(WORKERS) $(SERVICES)
 DIST     := dist/fluxrt-$(VERSION)
 
@@ -56,7 +56,7 @@ build-daemon:
 
 .PHONY: build-cli
 build-cli:
-	$(GO) build $(GOFLAGS) -ldflags "-s -w" -o bin/$(BINARY_CLI)$(EXT) ./cmd/fluxrt
+	$(GO) build -C ../clients/cli $(GOFLAGS) -ldflags "-s -w -X main.version=$(VERSION)" -o $(CURDIR)/bin/$(BINARY_CLI)$(EXT) ./cmd/fluxrt
 
 # Directory holding libtokenizers.a (daulet/tokenizers native lib), linked
 # statically into the tokenizer worker for the `localtok` HF-tokenizer backend.

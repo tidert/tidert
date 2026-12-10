@@ -30,6 +30,7 @@ type VectorBackend interface {
 	KBInfo(ctx context.Context, kb string) (KBStats, error)
 	Upsert(ctx context.Context, kb string, docs []Document) error
 	DeleteBySource(ctx context.Context, kb, source string) error
+	DeleteByIDs(ctx context.Context, kb string, ids []string) error
 	Search(ctx context.Context, kb string, vector []float32, topK int, filter Filter) ([]SearchHit, error)
 	Scan(ctx context.Context, kb string) ([]Document, error)
 	Close() error

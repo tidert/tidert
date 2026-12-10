@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"github.com/go-chi/chi/v5"
-
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
 )
 
 type memberBriefPart func(d *Daemon, ctx context.Context, principal, chanApp, selfHandle string, lead bool) string
@@ -52,14 +50,6 @@ var apiV1Mounts []func(d *Daemon, r chi.Router)
 func registerAPIv1Routes(mount func(d *Daemon, r chi.Router), delegated ...v1ScopedRoute) {
 	apiV1Mounts = append(apiV1Mounts, mount)
 	v1DelegatedRoutes = append(v1DelegatedRoutes, delegated...)
-}
-
-type callEndedHook func(d *Daemon, ctx context.Context, line *models.VoiceLine, call *models.VoiceCall, settings voiceSettings, vars map[string]string) (string, error)
-
-var callEndedHooks []callEndedHook
-
-func registerCallEnded(hook callEndedHook) {
-	callEndedHooks = append(callEndedHooks, hook)
 }
 
 var (

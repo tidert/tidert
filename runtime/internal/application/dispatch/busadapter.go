@@ -36,6 +36,8 @@ type BusAdapter struct {
 
 	ModuleConfigs ModuleConfigSource
 
+	ModuleConstraints ModuleConstraintSource
+
 	// UserAuth gives the token of the calling user to a server that takes one
 	// (MCP), wherever the module runs. nil: no server takes user tokens.
 	UserAuth service.AuthResolver
@@ -59,6 +61,10 @@ type BusAdapter struct {
 
 type ModuleConfigSource interface {
 	ModuleConfig(appID, userID, moduleID string) map[string]any
+}
+
+type ModuleConstraintSource interface {
+	ModuleConstraints(appID, moduleID string) map[string]any
 }
 
 var legacyWorkspaceFileTools = map[string]bool{
@@ -132,6 +138,14 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call harness.ToolInvocation) 
 
 	if a.Bus == nil {
 		return errored(call.Name, "service bus is nil", start, a.now())
+	}
+
+	if a.ModuleConstraints != nil {
+		if cs := a.ModuleConstraints.ModuleConstraints(call.AppID, moduleID); len(cs) > 0 {
+			if err := pkgmodule.CheckCallConstraints(ctx, cs, moduleID, actionName, raw); err != nil {
+				return errored(call.Name, err.Error(), start, a.now())
+			}
+		}
 	}
 
 	identityApp := call.AppID

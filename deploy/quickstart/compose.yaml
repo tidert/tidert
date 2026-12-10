@@ -7,6 +7,7 @@ x-local: &local
 services:
   runtime:
     <<: *local
+    image: ghcr.io/fluxrt/runtime:${FLUXRT_VERSION:-latest}
     build:
       context: ../..
       dockerfile: runtime/Dockerfile
@@ -25,6 +26,7 @@ services:
 
   gateway:
     <<: *local
+    image: ghcr.io/fluxrt/gateway:${FLUXRT_VERSION:-latest}
     build:
       context: ../../gateway
     environment:
@@ -40,6 +42,7 @@ services:
 
   dashboard:
     <<: *local
+    image: ghcr.io/fluxrt/dashboard:${FLUXRT_VERSION:-latest}
     build:
       context: ../../dashboard
     environment:

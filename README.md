@@ -78,7 +78,7 @@ agents:
 **4. Install it, give it its key, talk to it.**
 
 ```bash
-runtime/bin/fluxrt lint my-app/app.yaml    # optional: check the manifest
+fluxrtd lint my-app                         # optional: check the app before installing it
 fluxrt install ./my-app
 fluxrt secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
 fluxrt chat my-app
@@ -180,7 +180,7 @@ export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
 | Command | What it does |
 |---|---|
 | `fluxrt status`, `fluxrt doctor` | Is the daemon reachable; are the prerequisites there |
-| `fluxrt install <path\|hub://…\|builtin://…>` | Install an app, or upgrade it after raising its `version` |
+| `fluxrt install <path>` | Install an app from its folder (or one `app.yaml`), or upgrade it after raising its `version` |
 | `fluxrt secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
 | `fluxrt chat <app>` | Chat with an app in the terminal |
 | `fluxrt list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |

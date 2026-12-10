@@ -147,8 +147,6 @@ type Engine struct {
 	behaviorMu      sync.Mutex
 	behaviorEngines map[string]*behavior.Engine
 
-	MiddlewareRetriever coremw.Retriever
-
 	MiddlewareCustomFactory func(name string, cfg map[string]any) (ports.AppMiddleware, error)
 
 	middlewareMu    sync.Mutex
@@ -175,7 +173,6 @@ func (e *Engine) middlewareFor(app *appmgr.RuntimeApp) *coremw.Pipeline {
 		return p
 	}
 	p := coremw.Build(app.Definition.Runtime.Middleware, coremw.Deps{
-		Retriever:     e.MiddlewareRetriever,
 		CustomFactory: e.MiddlewareCustomFactory,
 	}, e.Logger)
 	if e.Sessions != nil {

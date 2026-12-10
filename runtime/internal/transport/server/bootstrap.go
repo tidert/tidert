@@ -60,8 +60,8 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
 	httpmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	phonemod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/phone"
 	vcsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/vcs"
+	whatsappmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/whatsapp"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
@@ -172,12 +172,8 @@ type Daemon struct {
 
 	modelDefaults *modelDefaultsStore
 
-	previewSecret     []byte
-	previewSecretOnce sync.Once
-	previewLastKey    sync.Map
-
-	thumbQueueOnce sync.Once
-	thumbQueue     chan thumbJob
+	signingKeyValue []byte
+	signingKeyOnce  sync.Once
 
 	// Applications built into the daemon (vertical.go), built once on first use.
 	verticalsOnce sync.Once
@@ -416,22 +412,14 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	}
 	hostenv.Allow(cfg.Apps.Env.All, cfg.Apps.Env.Allow)
 	am, err := appmgr.New(appmgr.Config{
-		DB:           gdb,
-		Root:         appRoot,
-		Compiler:     appCompiler,
-		Logger:       logger,
-		Channel:      cfg.Apps.Channel,
-		Cloud:        cfg.Server.Cloud,
-		NoGateway:    strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
-		Builtins:     cfg.Apps.Builtins,
-		Install:      cfg.Apps.Install,
-		HubProvision: cfg.Apps.HubProvision,
-		Hub: appmgr.HubConfig{
-			URL:             cfg.Apps.Hub.URL,
-			Timeout:         cfg.Apps.Hub.Timeout,
-			VerifySSL:       cfg.Apps.Hub.VerifySSL,
-			MaxArchiveBytes: cfg.Apps.Hub.MaxArchiveBytes,
-		},
+		DB:        gdb,
+		Root:      appRoot,
+		Compiler:  appCompiler,
+		Logger:    logger,
+		Channel:   cfg.Apps.Channel,
+		Cloud:     cfg.Server.Cloud,
+		NoGateway: strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
+		Install:   cfg.Apps.Install,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: appmgr: %w", err)
@@ -544,7 +532,6 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}
 	}
 	bridge.TurnActive = func(sid string) bool { return d.sessionRunner.IsRunning(sid) }
-	bridge.PreviewValidator = d.checkPreviewToken
 	bridge.AppVisible = func(ctx context.Context, userID, appID string) bool {
 		if d.appMgr == nil {
 			return true
@@ -556,7 +543,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		os.Setenv("PATH", bd+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	appdbmod.Setup(appdbmod.Resolvers{RunSQL: d.runAppSQL})
-	phonemod.Setup(phoneBackend{d: d})
+	whatsappmod.Setup(whatsappSender{d: d})
 	for _, setupModules := range moduleSetups {
 		setupModules(d)
 	}
@@ -776,7 +763,7 @@ func (d *Daemon) buildEngine() {
 	if d.mcpOAuth != nil {
 		d.mcpOAuth.SetServerAuthLookup(d.mcpServerAuthLookup)
 		d.mcpOAuth.SetServerURLLookup(d.mcpServerURLLookup)
-		d.mcpOAuth.SetRedirectBase(d.previewBaseURL())
+		d.mcpOAuth.SetRedirectBase(d.publicBaseURL())
 		d.mcpOAuth.SetPieceRedirectURL(d.cfg.OAuth.PieceRedirectURL)
 	}
 	host.ToolSpecs = registryToolSpecs{Registry: d.modules, MCP: mcpCat, Connector: connectorCat}
@@ -830,6 +817,7 @@ func (d *Daemon) buildEngine() {
 		busAdapter.UserAuth = d.mcpOAuth
 	}
 	busAdapter.ModuleConfigs = appModuleConfigSource{apps: d.appMgr, deltas: d.moduleSettings, secrets: d.ensureSecretStore()}
+	busAdapter.ModuleConstraints = appModuleConfigSource{apps: d.appMgr}
 	busAdapter.EventBus = d.eventBus
 	busAdapter.AppsRoot = d.cfg.Apps.Root
 	if d.appMgr != nil {
@@ -911,10 +899,6 @@ func (d *Daemon) buildEngine() {
 				"url":        rawURL,
 				"type":       "devserver",
 			})
-			// Opportunistically capture a gallery thumbnail while the dev server
-			// is live — these apps ship no static build, so this is the only
-			// moment they can be shot. Non-blocking; the render runs in the worker.
-			d.enqueueDevServerThumb(sessionID, rawURL)
 		}
 	}
 	d.background = bgMgr
@@ -1076,31 +1060,6 @@ func (d *Daemon) HTTPRouter() interface {
 // cached column this writes, never the Hub live.
 const appVersionRefreshInterval = 6 * time.Hour
 
-func (d *Daemon) startAppVersionRefresh(ctx context.Context) {
-	ctx = persistdb.Background(ctx)
-	if d.appMgr == nil {
-		return
-	}
-	go func() {
-		select {
-		case <-time.After(requirementsSettleDelay):
-		case <-ctx.Done():
-			return
-		}
-		d.appMgr.RefreshVersionCache(ctx)
-		ticker := time.NewTicker(appVersionRefreshInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				d.appMgr.RefreshVersionCache(ctx)
-			}
-		}
-	}()
-}
-
 func (d *Daemon) Start(ctx context.Context) error {
 	d.logger.Info("daemon: starting",
 		slog.String("addr", d.httpSrv.HTTPServer().Addr),
@@ -1154,7 +1113,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startAgentMsgGC(ctx)
 	d.startBackgroundSupervisor(ctx)
-	d.startVoiceSupervisor(ctx)
 	// Each vertical's jobs (vertical.go); before the task orchestrator, which
 	// relies on the task guard a vertical may install.
 	d.startVerticals(ctx)
@@ -1163,8 +1121,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startMemoryRelease(ctx)
 	if d.appMgr != nil {
-		go d.appMgr.ReconcileHubApps(persistdb.Background(ctx))
-		d.startAppVersionRefresh(ctx)
 		go func() {
 			select {
 			case <-time.After(requirementsSettleDelay):

@@ -14,7 +14,7 @@ import (
 )
 
 func TestWhatsApp_AMessageCaughtByARestartStillReachesItsConversation(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.WhatsAppThread{}, &models.WhatsAppSeen{}, &models.WhatsAppInbox{}, &models.UserAppSecret{}); err != nil {

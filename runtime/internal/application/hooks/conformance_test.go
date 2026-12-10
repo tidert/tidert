@@ -24,7 +24,6 @@ var docActions = []string{
 	"log", "shell", "gate",
 	"transform_params", "transform_result",
 	"chain", "notify", "pipe", "lsp_diagnose",
-	"compile_yaml", "auto_test_deploy",
 }
 
 func sortedCopy(in []string) []string {

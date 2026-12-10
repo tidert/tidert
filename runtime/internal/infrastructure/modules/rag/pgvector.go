@@ -175,6 +175,16 @@ func (p *pgvectorBackend) DeleteBySource(ctx context.Context, kb, source string)
 	return nil
 }
 
+func (p *pgvectorBackend) DeleteByIDs(ctx context.Context, kb string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if _, err := p.pool.Exec(ctx, "DELETE FROM "+p.ident(kb)+" WHERE id = ANY($1)", ids); err != nil {
+		return fmt.Errorf("rag/pgvector: delete %d chunks in %q: %w", len(ids), kb, err)
+	}
+	return nil
+}
+
 func (p *pgvectorBackend) Scan(ctx context.Context, kb string) ([]Document, error) {
 	rows, err := p.pool.Query(ctx, "SELECT id, text, source, chunk, meta, 0::float8 FROM "+p.ident(kb))
 	if err != nil {

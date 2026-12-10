@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
@@ -189,9 +190,9 @@ func TestCleanSessionTitle(t *testing.T) {
 }
 
 func titlerDaemonWithTitles(bus *sessionstore.Bus, model chatLLM, titles *bool) *Daemon {
-	apps := appsWithBrain()
-	apps.app.Definition.Runtime = &schema.RuntimeBlock{SessionTitles: titles}
-	return &Daemon{cfg: &config.Config{}, sessionStore: bus, compactor: newContextCompactor(bus, apps, model, discardLog()), logger: discardLog()}
+	d := titlerDaemon(bus, model, "")
+	d.appMgr = &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{"app1": {Definition: &schema.AppDefinition{Runtime: &schema.RuntimeBlock{SessionTitles: titles}}}}}
+	return d
 }
 
 func TestSessionTitle_AnAppThatTurnsTitlesOffCostsNoCallAndGetsNoTitle(t *testing.T) {
@@ -223,5 +224,34 @@ func TestSessionTitle_AnAppThatSaysNothingOrTurnsTitlesOnKeepsThem(t *testing.T)
 				t.Fatalf("title = %q", got)
 			}
 		})
+	}
+}
+
+func TestSessionTitle_HonoursTheAppsMessageFilters(t *testing.T) {
+	filters := &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{"app1": {Definition: &schema.AppDefinition{Runtime: &schema.RuntimeBlock{Middleware: []schema.MiddlewareEntry{
+		{Name: "content_filter", Config: map[string]any{"block_patterns": []any{"(?i)credit card number"}}},
+		{Name: "mask_secrets"},
+	}}}}}}
+
+	bus := newCompactorTestBus(t)
+	model := &titleLLM{reply: "Carte"}
+	d := titlerDaemon(bus, model, "")
+	d.appMgr = filters
+	seedExchange(t, bus, "s1", "", "Here is my credit card number 4242 4242", "I can't help with card numbers.")
+	if got := runTitler(t, d, "s1"); got != "" || len(model.calls()) != 0 {
+		t.Fatalf("a message the app blocks reached the title model: title %q after %d calls", got, len(model.calls()))
+	}
+
+	model2 := &titleLLM{reply: "Renommer le projet"}
+	d2 := titlerDaemon(bus, model2, "")
+	d2.appMgr = filters
+	seedExchange(t, bus, "s2", "", "my password is hunter2, rename the project", "Done.")
+	if got := runTitler(t, d2, "s2"); got == "" {
+		t.Fatal("an allowed message must still get a title")
+	}
+	for _, p := range model2.prompts {
+		if strings.Contains(p, "hunter2") {
+			t.Fatalf("a secret mask_secrets hides reached the title model: %q", p)
+		}
 	}
 }

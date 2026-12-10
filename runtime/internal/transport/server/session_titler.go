@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	coremw "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
 	"os"
 	"sort"
 	"strings"
@@ -77,6 +78,14 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		if !d.appTitlesSessions(ctx, in.appID) {
 			return
 		}
+		entries := d.appTurnMiddleware(ctx, in.appID)
+		screened, blocked := coremw.ScreenUserText(entries, in.firstUser)
+		if blocked {
+			sessionTitleFailures.Delete(sessionID)
+			return
+		}
+		in.firstUser = screened
+		in.firstReply = coremw.ScreenAnswerText(entries, in.firstReply)
 		title := d.generateSessionTitle(ctx, sessionID, in)
 		if title == "" {
 			n, _ := sessionTitleFailures.LoadOrStore(sessionID, new(int))
@@ -93,14 +102,25 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 }
 
 func (d *Daemon) appTitlesSessions(ctx context.Context, appID string) bool {
-	if d.compactor == nil || d.compactor.apps == nil || appID == "" {
+	if d.appMgr == nil || appID == "" {
 		return true
 	}
-	app, err := d.compactor.apps.Get(ctx, appID)
-	if err != nil || app == nil || app.Definition == nil || app.Definition.Runtime == nil || app.Definition.Runtime.SessionTitles == nil {
+	def, err := d.appMgr.GetManifest(ctx, appID)
+	if err != nil || def == nil || def.Runtime == nil || def.Runtime.SessionTitles == nil {
 		return true
 	}
-	return *app.Definition.Runtime.SessionTitles
+	return *def.Runtime.SessionTitles
+}
+
+func (d *Daemon) appTurnMiddleware(ctx context.Context, appID string) []schema.MiddlewareEntry {
+	if d.appMgr == nil || appID == "" {
+		return nil
+	}
+	def, err := d.appMgr.GetManifest(ctx, appID)
+	if err != nil || def == nil || def.Runtime == nil {
+		return nil
+	}
+	return def.Runtime.Middleware
 }
 
 func (d *Daemon) sessionTitleInput(sessionID string) (sessionTitleInput, bool) {

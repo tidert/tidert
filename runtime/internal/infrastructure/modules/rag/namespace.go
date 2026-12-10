@@ -52,25 +52,8 @@ func newPrefixedBackend(inner VectorBackend, ns string) VectorBackend {
 
 func (n *nsBackend) ns(kb string) string { return n.prefix + kb }
 
-// DeleteByIDs forwards to the inner backend when it supports id-based deletion
-// (managed). Vector ids are globally unique, so no namespace prefixing applies.
-func (n *nsBackend) DeleteByIDs(ctx context.Context, ids []string) error {
-	if db, ok := n.inner.(interface {
-		DeleteByIDs(context.Context, []string) error
-	}); ok {
-		return db.DeleteByIDs(ctx, ids)
-	}
-	return nil
-}
-
-// DeleteByIDsNS forwards the namespace (shard key) to the inner backend.
-func (n *nsBackend) DeleteByIDsNS(ctx context.Context, ns string, ids []string) error {
-	if db, ok := n.inner.(interface {
-		DeleteByIDsNS(context.Context, string, []string) error
-	}); ok {
-		return db.DeleteByIDsNS(ctx, ns, ids)
-	}
-	return n.DeleteByIDs(ctx, ids)
+func (n *nsBackend) DeleteByIDs(ctx context.Context, kb string, ids []string) error {
+	return n.inner.DeleteByIDs(ctx, n.ns(kb), ids)
 }
 
 func (n *nsBackend) EnsureKB(ctx context.Context, kb string, dim int) error {

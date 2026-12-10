@@ -184,10 +184,8 @@ func startBackend(ctx context.Context, spec serverSpec, root string) (backend, e
 			return nil, fmt.Errorf("lsp: unknown builtin validator %q", spec.name)
 		}
 		return newLiteBackend(spec.name, root, v), nil
-	case "compiler", "linter":
-		return nil, fmt.Errorf("lsp: %q backend not implemented yet (only lsp/builtin)", spec.protocol)
 	default:
-		return nil, fmt.Errorf("lsp: unknown protocol %q", spec.protocol)
+		return nil, fmt.Errorf("lsp: unknown protocol %q: use \"lsp\" or \"builtin\"", spec.protocol)
 	}
 }
 

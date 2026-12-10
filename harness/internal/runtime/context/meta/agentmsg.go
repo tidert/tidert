@@ -186,34 +186,6 @@ func (m *MetaDispatcher) handleAttachFile(ctx context.Context, call runtime.Tool
 	})
 }
 
-func (m *MetaDispatcher) handleAttachItem(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
-	if m.AgentMessenger == nil {
-		return errored("attach_item not wired (workspace items unavailable)")
-	}
-	kind, _ := call.Args["kind"].(string)
-	ref, _ := call.Args["ref"].(string)
-	if kind == "" || ref == "" {
-		return errored("attach_item: 'kind' (page, row, board or preview) and 'ref' are required")
-	}
-	item, err := m.AgentMessenger.AttachItem(ctx, call.UserID, call.AppID, call.SessionID, kind, ref)
-	if err != nil {
-		return errored("attach_item: " + err.Error())
-	}
-	return jsonOutcome(map[string]any{
-		"attached":   true,
-		"kind":       item.Kind,
-		"id":         item.ID,
-		"ref":        item.Ref,
-		"title":      item.Title,
-		"status":     item.Status,
-		"board_id":   item.BoardID,
-		"board_name": item.BoardName,
-		"assignee":   item.Assignee,
-		"excerpt":    item.Excerpt,
-		"_hint":      "Attached: the human now sees a card they can open. Do not paste ids or links in your reply; just say it is attached.",
-	})
-}
-
 func (m *MetaDispatcher) handleReply(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {
 	if m.AgentMessenger == nil {
 		return errored("reply not wired (agent messaging unavailable)")

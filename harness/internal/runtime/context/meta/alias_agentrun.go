@@ -21,7 +21,6 @@ type FileRef = harness.FileRef
 type FunctionBridge = harness.FunctionBridge
 type FunctionRequest = harness.FunctionRequest
 type FunctionResult = harness.FunctionResult
-type ItemRef = harness.ItemRef
 type KnowledgeHit = harness.KnowledgeHit
 type KnowledgeSearcher = harness.KnowledgeSearcher
 type LaunchRequest = harness.LaunchRequest

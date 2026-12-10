@@ -232,6 +232,20 @@ func (q *qdrantBackend) DeleteBySource(ctx context.Context, kb, source string) e
 	return nil
 }
 
+func (q *qdrantBackend) DeleteByIDs(ctx context.Context, kb string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	points := make([]*qdrant.PointId, len(ids))
+	for i, id := range ids {
+		points[i] = qdrant.NewID(id)
+	}
+	if _, err := q.cli.Delete(ctx, &qdrant.DeletePoints{CollectionName: kb, Points: qdrant.NewPointsSelector(points...)}); err != nil {
+		return fmt.Errorf("rag/qdrant: delete %d chunks in %q: %w", len(ids), kb, err)
+	}
+	return nil
+}
+
 func (q *qdrantBackend) Scan(ctx context.Context, kb string) ([]Document, error) {
 	limit := uint32(256)
 	it := q.cli.ScrollAll(ctx, &qdrant.ScrollPoints{
@@ -295,9 +309,7 @@ func newBackend(cfg Config) (VectorBackend, error) {
 		return newPgvectorBackend(cfg.Backend)
 	case "elasticsearch", "elastic", "es":
 		return newElasticBackend(cfg.Backend)
-	case "managed":
-		return newManagedBackend(cfg.Backend)
 	default:
-		return nil, fmt.Errorf("rag: backend %q not supported (have: qdrant, pgvector, elasticsearch, managed)", cfg.Backend.Type)
+		return nil, fmt.Errorf("rag: backend %q not supported (have: qdrant, pgvector, elasticsearch)", cfg.Backend.Type)
 	}
 }
