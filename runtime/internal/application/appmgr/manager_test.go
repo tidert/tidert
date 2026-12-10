@@ -578,8 +578,6 @@ func TestConcurrent_DifferentApps_Parallel(t *testing.T) {
 	}
 }
 
-
-
 func buildTarGz(t *testing.T, dir string) []byte {
 	t.Helper()
 	var buf strings.Builder
