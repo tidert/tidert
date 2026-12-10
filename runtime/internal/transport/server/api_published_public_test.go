@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
@@ -210,5 +211,36 @@ func TestPublishedDesk_SignOutEndsTokensAtOnce(t *testing.T) {
 	}
 	if code, _ := x.call(t, "POST", "/api/public/projects/token", auth, `{"user_id":"bad id with spaces"}`); code != http.StatusBadRequest {
 		t.Errorf("an invalid user id: %d", code)
+	}
+}
+
+func TestOperatorKey_ActsForItsUsersAsTheAgentsPublisher(t *testing.T) {
+	x := newDeskHarness(t)
+	x.d.appMgr = &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{
+		"support": {Meta: &appmgr.App{AppID: "support", PublisherUserID: "paul"}},
+	}}
+	sk, err := publicapi.New(x.d.gdb).CreateOperatorKey(context.Background(), []string{"support"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body := x.call(t, "POST", "/api/public/projects/token", map[string]string{"Authorization": "Bearer " + sk}, `{"user_id":"alice"}`)
+	var out struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal([]byte(body), &out)
+	if out.Token == "" {
+		t.Fatalf("no token for a user of an operator key: %s", body)
+	}
+	id, err := x.d.exchangeEndUserToken(context.Background(), out.Token)
+	if err != nil {
+		t.Fatalf("the user of a key made with fluxrtd key create is refused: %v", err)
+	}
+	if owner, _ := id.Claims.Raw["owner"].(string); owner != "paul" {
+		t.Fatalf("owner = %q, want the agent's publisher, whose secrets the agent reads", owner)
+	}
+
+	x.d.appMgr = &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{}}
+	if _, err := x.d.exchangeEndUserToken(context.Background(), out.Token); err == nil {
+		t.Error("a key whose agent is not installed still acts")
 	}
 }
