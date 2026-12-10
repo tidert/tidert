@@ -2,6 +2,7 @@ package docextract
 
 import (
 	"context"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"strings"
 	"sync"
 	"time"
@@ -93,6 +94,7 @@ func (s *Service) enqueueOCR(hash, mime string, data []byte) {
 	cp := make([]byte, len(data))
 	copy(cp, data)
 	go func() {
+		defer safego.Recover("docextract.enqueueOCR")
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		text, err := ocr.OCR(ctx, mime, cp)

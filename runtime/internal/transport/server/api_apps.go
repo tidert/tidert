@@ -19,6 +19,7 @@ import (
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/fluxrt/fluxrt/runtime/internal/transport/apihttp"
 )
 
@@ -71,6 +72,7 @@ func (d *Daemon) installApp(w http.ResponseWriter, r *http.Request) {
 	}
 	d.forgetApp(app.AppID)
 	go func(app *appmgr.App) {
+		defer safego.Recover("server.installApp")
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		d.pushTriggersToBackground(ctx, app, jwt)
@@ -81,6 +83,7 @@ func (d *Daemon) installApp(w http.ResponseWriter, r *http.Request) {
 	// only an administrator's install fetches one.
 	if d.mayActOnHost(r.Context()) {
 		go func(appID string) {
+			defer safego.Recover("server.installApp")
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 			defer cancel()
 			d.provisionAppRequirements(ctx, appID)

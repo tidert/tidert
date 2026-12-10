@@ -389,6 +389,7 @@ jsonrepair internal/infrastructure/llm/jsonrepair
 	Strings
 
 safego internal/platform/safego
+	Go
 	Recover
 	Report
 	Run

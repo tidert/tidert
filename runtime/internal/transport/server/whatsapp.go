@@ -24,6 +24,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const (
@@ -336,7 +337,9 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 			for _, m := range c.Value.Messages {
 				if m.Type == "reaction" && chanReactionsOn() && m.ID != "" && m.From != "" {
 					if d.gdb.WithContext(ctx).Create(&models.WhatsAppSeen{MessageID: m.ID, CreatedAt: time.Now().UTC()}).Error == nil {
-						go d.waReaction(line, m.From, names[m.From], chanKey("wa", m.Reaction.MessageID), m.Reaction.Emoji)
+						safego.Go("server.waReaction", func() {
+							d.waReaction(line, m.From, names[m.From], chanKey("wa", m.Reaction.MessageID), m.Reaction.Emoji)
+						})
 					}
 					continue
 				}
@@ -358,6 +361,7 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 				in := chanIn{ID: chanKey("wa", m.ID), Quoted: chanKey("wa", m.Context.ID)}
 				if m.Type == "audio" {
 					go func(from, name, mediaID string) {
+						defer safego.Recover("server.whatsappHandleIn")
 						ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 						defer cancel()
 						token, _ := d.waSecrets(&line)
@@ -379,6 +383,7 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 				}
 				if m.Type == "document" && chanDocumentsOn() && m.Document.ID != "" {
 					go func(from, name, mediaID, file, mime, caption, fallback string) {
+						defer safego.Recover("server.whatsappHandleIn")
 						ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 						defer cancel()
 						token, _ := d.waSecrets(&line)
@@ -401,6 +406,7 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 						mediaID, mime, said = m.Sticker.ID, firstNonEmpty(m.Sticker.MimeType, "image/webp"), text
 					}
 					go func(from, name, mediaID, mime, said string) {
+						defer safego.Recover("server.whatsappHandleIn")
 						ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 						defer cancel()
 						token, _ := d.waSecrets(&line)
@@ -416,6 +422,7 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 				}
 				if m.Type == "image" && m.Image.ID != "" {
 					go func(from, name, mediaID, caption, fallback string) {
+						defer safego.Recover("server.whatsappHandleIn")
 						ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 						defer cancel()
 						token, _ := d.waSecrets(&line)
@@ -430,7 +437,7 @@ func (d *Daemon) whatsappHandleIn(ctx context.Context, line models.WhatsAppLine,
 					}(m.From, names[m.From], m.Image.ID, m.Image.Caption, text)
 					continue
 				}
-				go d.whatsappDeliver(line, m.From, names[m.From], in, text)
+				safego.Go("server.whatsappDeliver", func() { d.whatsappDeliver(line, m.From, names[m.From], in, text) })
 			}
 		}
 	}

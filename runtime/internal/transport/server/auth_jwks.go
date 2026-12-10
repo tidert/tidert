@@ -121,7 +121,7 @@ func (j *JWKS) Start(ctx context.Context) error {
 		return fmt.Errorf("jwks initial fetch: %w", err)
 	}
 	j.wg.Add(1)
-	go j.refreshLoop()
+	safego.Go("server.refreshLoop", func() { j.refreshLoop() })
 	return nil
 }
 
@@ -131,7 +131,11 @@ func (j *JWKS) Stop(ctx context.Context) error {
 	}
 	j.cancel()
 	done := make(chan struct{})
-	go func() { j.wg.Wait(); close(done) }()
+	go func() {
+		defer safego.Recover("server.Stop")
+		j.wg.Wait()
+		close(done)
+	}()
 	select {
 	case <-done:
 		return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"sync"
 	"time"
 )
@@ -105,6 +106,7 @@ func (f *DiskFlusher) Stop(ctx context.Context) error {
 		wg.Add(1)
 		s := f.shards[i]
 		go func() {
+			defer safego.Recover("sessionstore.Stop")
 			defer wg.Done()
 			if err := s.stopAndDrain(ctx); err != nil {
 				mu.Lock()

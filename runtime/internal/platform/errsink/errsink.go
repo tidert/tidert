@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -121,8 +122,8 @@ func New(dbPath string, log *slog.Logger) (*Sink, error) {
 		retention: defaultRetention,
 		done:      make(chan struct{}),
 	}
-	go s.drain()
-	go s.pruneLoop()
+	safego.Go("errsink.drain", func() { s.drain() })
+	safego.Go("errsink.pruneLoop", func() { s.pruneLoop() })
 	return s, nil
 }
 

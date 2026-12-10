@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"sort"
 	"strings"
 	"sync"
@@ -297,7 +298,7 @@ func (s *Service) startWatch(spec SourceSpec, sink Sink) {
 	s.watches[key] = cancel
 	s.mu.Unlock()
 	metered := meteredSink{Sink: sink, m: s.metrics}
-	go s.superviseWatch(ctx, conn, spec, metered, s.cursorFor(spec))
+	safego.Go("indexer.superviseWatch", func() { s.superviseWatch(ctx, conn, spec, metered, s.cursorFor(spec)) })
 }
 
 func (s *Service) superviseWatch(ctx context.Context, conn Connector, spec SourceSpec, sink Sink, cur Cursor) {

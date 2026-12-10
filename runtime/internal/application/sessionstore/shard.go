@@ -115,7 +115,7 @@ func (s *shard) start() {
 	if !s.started.CompareAndSwap(false, true) {
 		return
 	}
-	go s.run()
+	safego.Go("sessionstore.run", func() { s.run() })
 }
 
 func (s *shard) stopAndDrain(ctx context.Context) error {
@@ -372,7 +372,17 @@ func (s *shard) run() {
 		stop := func() (stop bool) {
 			defer func() {
 				if r := recover(); r != nil {
-					safego.Report("sessionstore.shard.run", r)
+					msg := safego.Report("sessionstore.shard.run", r)
+					for _, qe := range batch {
+						if qe.ack != nil {
+							select {
+							case qe.ack <- fmt.Errorf("sessionstore: event not written: %s", msg):
+							default:
+							}
+						}
+					}
+					s.inFlight.Add(-int64(len(batch)))
+					clear(batch)
 					batch = batch[:0]
 				}
 			}()
@@ -454,18 +464,38 @@ func (s *shard) writeBatch(batch []*queuedEvent) {
 	defer encoderPool.Put(enc)
 
 	for sid, gb := range s.workerGrouped {
-		if len(gb.events) == 0 {
-			continue
+		s.writeGroup(sid, gb, enc)
+	}
+}
+
+func (s *shard) writeGroup(sid string, gb *sidBuf, enc *encodeBuf) {
+	if len(gb.events) == 0 {
+		return
+	}
+	signalled := make([]bool, len(gb.acks))
+	defer func() {
+		if r := recover(); r != nil {
+			msg := safego.Report("sessionstore.shard.write", r)
+			s.dropped.Add(uint64(len(gb.events)))
+			for i, ack := range gb.acks {
+				if ack != nil && !signalled[i] {
+					ack <- fmt.Errorf("sessionstore: event not written: %s", msg)
+				}
+			}
 		}
-		sortBySeqWithAcks(gb)
-		okAcks := make([]chan error, 0, len(gb.acks))
-		encoded := 0
+	}()
+	sortBySeqWithAcks(gb)
+	okAcks := make([]chan error, 0, len(gb.acks))
+	okIdx := make([]int, 0, len(gb.acks))
+	encoded := 0
+	{
 		for i := range gb.events {
 			enc.buf.Reset()
 			if err := enc.enc.Encode(gb.events[i]); err != nil {
 				s.reportErr(err, sid)
 				s.dropped.Add(1)
 				if gb.acks[i] != nil {
+					signalled[i] = true
 					gb.acks[i] <- err
 				}
 				continue
@@ -473,21 +503,25 @@ func (s *shard) writeBatch(batch []*queuedEvent) {
 			gb.buf = append(gb.buf, enc.buf.Bytes()...)
 			if gb.acks[i] != nil {
 				okAcks = append(okAcks, gb.acks[i])
+				okIdx = append(okIdx, i)
 			}
 			encoded++
 		}
-		if len(gb.buf) == 0 {
-			continue
-		}
-		if err := s.writeSession(sid, gb.buf); err != nil {
-			s.reportErr(err, sid)
-			s.dropped.Add(uint64(encoded))
-			signalAcks(okAcks, err)
-			continue
-		}
-		s.written.Add(uint64(encoded))
-		signalAcks(okAcks, nil)
 	}
+	if len(gb.buf) == 0 {
+		return
+	}
+	err := s.writeSession(sid, gb.buf)
+	if err != nil {
+		s.reportErr(err, sid)
+		s.dropped.Add(uint64(encoded))
+	} else {
+		s.written.Add(uint64(encoded))
+	}
+	for _, i := range okIdx {
+		signalled[i] = true
+	}
+	signalAcks(okAcks, err)
 }
 
 func signalAcks(acks []chan error, err error) {

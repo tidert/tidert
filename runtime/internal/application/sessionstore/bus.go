@@ -215,7 +215,7 @@ func (b *Bus) Start(parent context.Context) error {
 	b.ctx, b.cancel = context.WithCancel(parent)
 
 	b.wg.Add(1)
-	go b.evictionLoop()
+	safego.Go("sessionstore.evictionLoop", func() { b.evictionLoop() })
 
 	return nil
 }
@@ -233,6 +233,7 @@ func (b *Bus) Stop(ctx context.Context) error {
 
 	done := make(chan struct{})
 	go func() {
+		defer safego.Recover("sessionstore.Stop")
 		b.wg.Wait()
 		close(done)
 	}()
@@ -657,6 +658,7 @@ func (b *Bus) subscribe(sid string, cb func(Event)) *Subscription {
 
 	b.wg.Add(1)
 	go func() {
+		defer safego.Recover("sessionstore.subscribe")
 		defer b.wg.Done()
 		s.run(b.ctx)
 	}()

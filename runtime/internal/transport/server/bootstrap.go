@@ -234,6 +234,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Info("agent commands capped", "jails", jails, "memory_mb", cgroupEnvelope.MemoryBytes>>20, "cpus", cgroupEnvelope.CPUs, "pids", cgroupEnvelope.Pids)
 		}
 		go func() {
+			defer safego.Recover("server.Build")
 			time.Sleep(15 * time.Second)
 			if err := bashmod.SandboxHealth(); err != nil {
 				logger.Error("agent commands are refused: their protection does not start", "err", err.Error())
@@ -271,7 +272,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Error("module scope: observer not registered", "err", err.Error())
 			scope = nil
 		} else {
-			go obs.Report(context.Background(), 5*time.Minute, logger)
+			safego.Go("server.Report", func() { obs.Report(context.Background(), 5*time.Minute, logger) })
 			logger.Info("module scope: observing, nothing is hidden")
 		}
 	}
@@ -1091,7 +1092,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startWorkers(ctx)
 	d.buildEngine()
-	go d.runSignInPrune(ctx)
+	safego.Go("server.runSignInPrune", func() { d.runSignInPrune(ctx) })
 	d.subscribeToEventBus()
 	d.subscribeBrowserFrames()
 	if d.agents != nil {
@@ -1122,6 +1123,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	d.startMemoryRelease(ctx)
 	if d.appMgr != nil {
 		go func() {
+			defer safego.Recover("server.Start")
 			select {
 			case <-time.After(requirementsSettleDelay):
 			case <-ctx.Done():
@@ -1139,6 +1141,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	httpErr := make(chan error, 1)
 	go func() {
+		defer safego.Recover("server.Start")
 		if err := d.httpSrv.Start(); err != nil {
 			httpErr <- err
 		}

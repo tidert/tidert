@@ -29,6 +29,7 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const turnSafetyCutoff = 5 * time.Minute
@@ -558,7 +559,9 @@ func (d *Daemon) getSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// The user opens a conversation whose card the daemon lost on restart: the
 	// agent asks it again, live.
-	go d.reaskOrphanQuestion(context.WithoutCancel(r.Context()), sid, userIDOf(r.Context()), d.resolveGatewayJWT(r))
+	safego.Go("server.reaskOrphanQuestion", func() {
+		d.reaskOrphanQuestion(context.WithoutCancel(r.Context()), sid, userIDOf(r.Context()), d.resolveGatewayJWT(r))
+	})
 	state.RLock()
 	defer state.RUnlock()
 
@@ -1333,6 +1336,7 @@ func (d *Daemon) walkSessionMeta(appID, userID string) ([]sessionSummary, error)
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int) {
+			defer safego.Recover("server.walkSessionMeta")
 			defer wg.Done()
 			defer func() { <-sem }()
 			summaries[i] = d.readSessionSummary(paths[i], appID, userID)

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/health"
@@ -99,11 +100,13 @@ func Run(cfg ServerConfig) error {
 	stopDone := make(chan struct{})
 	var stopOnce sync.Once
 	go func() {
+		defer safego.Recover("worker.Run")
 		<-sigCh
 		stopOnce.Do(func() {
 			hsrv.Shutdown()
 			graceful := make(chan struct{})
 			go func() {
+				defer safego.Recover("worker.Run")
 				srv.GracefulStop()
 				close(graceful)
 			}()

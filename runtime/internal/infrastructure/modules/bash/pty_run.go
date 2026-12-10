@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gopty "github.com/aymanbagabas/go-pty"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 var ansiEscape = regexp.MustCompile(
@@ -75,6 +76,7 @@ func runWithPTY(ctx context.Context, kind, shellPath, command, dir string, env [
 	buf := newBoundedBuf(maxOut)
 	drainDone := make(chan struct{})
 	go func() {
+		defer safego.Recover("bash.runWithPTY")
 		defer close(drainDone)
 		b := make([]byte, 4096)
 		for {
@@ -89,12 +91,16 @@ func runWithPTY(ctx context.Context, kind, shellPath, command, dir string, env [
 	}()
 
 	waitCh := make(chan error, 1)
-	go func() { waitCh <- cmd.Wait() }()
+	go func() {
+		defer safego.Recover("bash.runWithPTY")
+		waitCh <- cmd.Wait()
+	}()
 
 	promptCh := make(chan struct{}, 1)
 	watchDone := make(chan struct{})
 	if promptWait > 0 {
 		go func() {
+			defer safego.Recover("bash.runWithPTY")
 			t := time.NewTicker(500 * time.Millisecond)
 			defer t.Stop()
 			lastLen := 0

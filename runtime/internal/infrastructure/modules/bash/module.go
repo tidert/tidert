@@ -458,7 +458,7 @@ func (m *Module) Start(ctx context.Context) error {
 	}
 	m.stopJanitor = make(chan struct{})
 	m.janitorDone = make(chan struct{})
-	go m.janitor()
+	safego.Go("bash.janitor", func() { m.janitor() })
 	return nil
 }
 

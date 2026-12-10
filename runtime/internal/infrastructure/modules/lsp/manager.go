@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"strings"
@@ -239,6 +240,7 @@ func (m *manager) stopAll(ctx context.Context) {
 	wg.Add(len(running))
 	for _, b := range running {
 		go func() {
+			defer safego.Recover("lsp.stopAll")
 			defer wg.Done()
 			b.stop(ctx)
 		}()

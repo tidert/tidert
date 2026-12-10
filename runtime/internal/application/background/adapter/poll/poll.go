@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 type Item struct {
@@ -37,7 +38,7 @@ func Run(ctx context.Context, providers []Provider, cursors CursorStore, sink ad
 		log = slog.Default()
 	}
 	for _, p := range providers {
-		go loop(ctx, p, cursors, sink, log)
+		safego.Go("poll.loop", func() { loop(ctx, p, cursors, sink, log) })
 	}
 	<-ctx.Done()
 }
@@ -67,6 +68,7 @@ func loop(ctx context.Context, p Provider, cursors CursorStore, sink adapter.Sin
 }
 
 func pollOnce(ctx context.Context, p Provider, cursors CursorStore, sink adapter.Sink, log *slog.Logger) {
+	defer safego.Recover("poll.pollOnce")
 	if log == nil {
 		log = slog.Default()
 	}

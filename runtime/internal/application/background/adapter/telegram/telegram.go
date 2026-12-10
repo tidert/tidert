@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 )
 
 const defaultAPIBase = "https://api.telegram.org"
@@ -146,7 +147,7 @@ func (a *Adapter) Start(ctx context.Context, sink adapter.Sink) error {
 		if _, ok := a.armed[p.Name]; !ok {
 			pctx, cancel := context.WithCancel(ctx)
 			a.armed[p.Name] = cancel
-			go a.loop(pctx, p, sink)
+			safego.Go("telegram.loop", func() { a.loop(pctx, p, sink) })
 		}
 	}
 	a.mu.Unlock()
@@ -202,7 +203,7 @@ func (a *Adapter) Arm(p Provider) error {
 	}
 	a.mu.Unlock()
 	if spawn {
-		go a.loop(pctx, p, sink)
+		safego.Go("telegram.loop", func() { a.loop(pctx, p, sink) })
 	}
 	return nil
 }
@@ -293,7 +294,8 @@ func permanentErr(err error) bool {
 	return false
 }
 
-func (a *Adapter) pollOnce(ctx context.Context, p Provider, sink adapter.Sink) error {
+func (a *Adapter) pollOnce(ctx context.Context, p Provider, sink adapter.Sink) (err error) {
+	defer safego.RecoverErr("telegram.pollOnce", &err)
 	offset := 0
 	cur := a.cursors.Cursor(ctx, p.CursorKey)
 	firstArm := cur == ""

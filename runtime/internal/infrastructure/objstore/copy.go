@@ -3,6 +3,7 @@ package objstore
 import (
 	"context"
 	"errors"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"sync"
 	"sync/atomic"
 )
@@ -32,6 +33,7 @@ func Copy(ctx context.Context, from, to Store, prefix string, workers int, apply
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("objstore.Copy")
 			defer wg.Done()
 			for it := range jobs {
 				if err := copyOne(ctx, from, to, it.key, it.size, apply, r); err != nil {

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"io"
 	"log/slog"
 	"net/http"
@@ -112,7 +113,7 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 	}
 	healthURL := strings.TrimRight(bg.OpsURL, "/") + "/healthz"
 
-	go d.superviseBackground(ctx, binary, env, healthURL)
+	safego.Go("server.superviseBackground", func() { d.superviseBackground(ctx, binary, env, healthURL) })
 }
 
 func (d *Daemon) superviseBackground(ctx context.Context, binary string, env []string, healthURL string) {
@@ -143,7 +144,7 @@ func (d *Daemon) superviseBackground(ctx context.Context, binary string, env []s
 		d.logger.Info("background: service started (managed)", slog.Int("pid", cmd.Process.Pid))
 
 		hctx, hcancel := context.WithCancel(ctx)
-		go d.watchBackgroundHealth(hctx, cmd, healthURL)
+		safego.Go("server.watchBackgroundHealth", func() { d.watchBackgroundHealth(hctx, cmd, healthURL) })
 		waitErr := cmd.Wait()
 		hcancel()
 

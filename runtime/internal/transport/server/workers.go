@@ -144,6 +144,7 @@ func randomSecret() (string, error) {
 
 func (d *Daemon) spawnPoolAsync(ctx context.Context, spec worker.Spec, onReady func()) {
 	go func() {
+		defer safego.Recover("server.spawnPoolAsync")
 		if err := d.workerMgr.Spawn(ctx, spec); err != nil {
 			d.logger.Error("daemon: worker pool spawn failed in background; calls needing it fail until it recovers",
 				slog.String("kind", string(spec.Kind)),
@@ -316,7 +317,7 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 	// window and the ring's pressure diverged (doubled) from the POST/poll.
 	res := contextsvc.ResolveWithRuntimeAndGateway(snap, resBrain, 0, d.gatewayModelWindow(resBrain.Model))
 	if !res.WindowKnown && resBrain.Model != "" {
-		go d.warmModelWindowFor(snap.UserID, resBrain.Model)
+		safego.Go("server.warmModelWindowFor", func() { d.warmModelWindowFor(snap.UserID, resBrain.Model) })
 	}
 	resThr := d.sessionCompactionThreshold(snap)
 	pressure := res.Pressure
@@ -882,6 +883,7 @@ func (d *Daemon) startWorkerPools(ctx context.Context) []string {
 		workerised = append(workerised, p.Modules...)
 		pool := p
 		go func() {
+			defer safego.Recover("server.startWorkerPools")
 			if err := d.startOneWorkerPool(ctx, pool); err != nil {
 				d.logger.Error("daemon: worker pool failed in background; its modules stay unavailable until it recovers",
 					slog.String("pool_id", pool.ID),
