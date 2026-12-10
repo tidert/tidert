@@ -5,7 +5,6 @@ func defaultMiddleware() []string {
 		"mask_secrets",
 		"prompt_inject",
 		"content_filter",
-		"rag_inject",
 		"response_filter",
 		"retry",
 		"timeout",

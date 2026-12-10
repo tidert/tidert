@@ -53,7 +53,7 @@ tools:
         tools: [read, write, glob, grep]
 `
 
-func TestHooks_NotRoutedEventWarnsButCompiles(t *testing.T) {
+func TestHooks_NotRoutedEventIsRefused(t *testing.T) {
 	dir := t.TempDir()
 	appDir := filepath.Join(dir, "hooks-not-routed")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
@@ -62,33 +62,18 @@ func TestHooks_NotRoutedEventWarnsButCompiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(appDir, "app.yaml"), []byte(notRoutedApp), 0o644); err != nil {
 		t.Fatal(err)
 	}
-
 	c := compiler.New().WithSources(catalog.RegistrySource{Registry: module.Default})
 	res, err := c.Compile(appDir)
 	if err != nil {
 		t.Fatalf("Compile: %v", err)
 	}
-	if res == nil {
-		t.Fatal("nil result")
-	}
-
-	if errs := res.Diagnostics.Errors(); len(errs) != 0 {
-		for _, d := range errs {
-			t.Errorf("unexpected error [%s] %s", d.Code, d.Message)
-		}
-		t.Fatal("not-routed event must NOT be a compile error")
-	}
-	if !res.OK() {
-		t.Fatal("res.OK() false despite zero errors")
-	}
-
-	var routedWarns int
-	for _, w := range res.Diagnostics.Warnings() {
-		if w.Code == diagnostic.CodeHookEventNotRouted {
-			routedWarns++
+	var refused int
+	for _, d := range res.Diagnostics.Errors() {
+		if d.Code == diagnostic.CodeHookEventNotRouted {
+			refused++
 		}
 	}
-	if routedWarns != 1 {
-		t.Errorf("expected exactly 1 FRT-W0006 (agent_spawn) warning, got %d", routedWarns)
+	if refused != 1 || res.OK() {
+		t.Fatalf("a hook on agent_spawn, which never fires, must be refused once: %d errors, ok=%v", refused, res.OK())
 	}
 }

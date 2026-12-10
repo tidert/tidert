@@ -37,9 +37,9 @@ var AllHookEvents = []HookEvent{
 }
 
 var NotYetRoutedHookEvents = map[HookEvent]string{
-	HookEventAgentSpawn:    "multi-agent is not implemented in this build",
-	HookEventAgentComplete: "multi-agent is not implemented in this build",
-	HookEventActivation:    "activation is declared-only and not routed at the hook layer",
+	HookEventAgentSpawn:    "starting a specialist does not reach the hook layer",
+	HookEventAgentComplete: "a specialist's end does not reach the hook layer",
+	HookEventActivation:    "activations do not reach the hook layer",
 }
 
 type HookConditionType string
