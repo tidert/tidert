@@ -85,13 +85,14 @@ make -C runtime build                                         # runtime and work
 ## What the runtime needs
 
 - Linux or macOS, amd64 or arm64. Run production on Linux: the command
-  sandbox and the resource limits below exist only there.
+  sandbox exists only there.
 - SQLite (built in) or Postgres for its data.
-- For the `bash` tool on a server: `bubblewrap`, and `FLUXRT_SANDBOX=bwrap` in
-  the runtime's environment. Commands then run with no network and only the
-  session's folder writable, and the runtime refuses them when the sandbox
-  cannot start. **Without `FLUXRT_SANDBOX=bwrap`, commands run as the
-  runtime's own user**: keep that for your laptop, or disable the module
-  (`modules.disabled: [bash]` in the runtime's config).
+- The `bash` tool runs commands in the conversation's folder. As soon as
+  authentication is on, which the runtime requires before it listens on the
+  network, commands run in a `bubblewrap` sandbox (no network, only the folder
+  writable) and are refused when it cannot start: install `bubblewrap` on the
+  server. On a runtime without authentication, which only listens on
+  `127.0.0.1`, commands run as the runtime's own user. `FLUXRT_SANDBOX=bwrap`
+  asks for the sandbox there too; `FLUXRT_SANDBOX=off` turns it off.
 
 Next: [Quickstart](quickstart.md).

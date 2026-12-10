@@ -36,6 +36,11 @@ agents:
     modules:
       - web
       - filesystem: [read, glob, grep]
+
+tools:
+  modules:
+    web: {}
+    filesystem: {}
 ```
 
 Who may call what, and what needs a person's approval, is set in
@@ -63,17 +68,47 @@ runs commands in.
 
 ## Settings of a module
 
-`config` holds a module's own settings:
-
 ```yaml
 tools:
   modules:
+    filesystem:
+      constraints:
+        allowed_actions: [read, glob, grep]
+    bash:
+      constraints:
+        blocked_commands: [rm, curl]
     http:
       config: {}
+      middleware:
+        - name: retry
+          config: { max_attempts: 3 }
 ```
 
-To limit what an agent may do with a module, list its tools on the agent (above)
-or set [permissions](approvals.md): both are enforced on every call.
+| Key | What it does |
+| --- | --- |
+| `config` | The module's own settings. |
+| `constraints.allowed_actions` | Only these tools of the module may run. |
+| `constraints.blocked_actions` | These tools of the module never run. |
+| `constraints.allowed_commands` | `bash`: only commands starting with these programs run. |
+| `constraints.blocked_commands` | `bash`: commands starting with these programs never run. |
+| `middleware` | Behaviour added to every call of the module (below). |
+
+A call outside the constraints is refused before it reaches the module, and the
+agent reads why.
+
+### Tool middleware
+
+| `name` | What it does | `config` |
+| --- | --- | --- |
+| `retry` | Retries a failed call | `max_attempts` (3), `base_delay`, `max_delay` (seconds), `backoff` (`exponential`) |
+| `timeout` | Ends a call that takes too long | `seconds` (30) |
+| `circuit_breaker` | Stops calling a module that keeps failing, then tries again | `failure_threshold` (3), `recovery_timeout` (60 s), `half_open_calls` (1) |
+| `budget` | Caps the calls, or their cost, per hour | `max_calls_per_hour`, `cost_per_call`, `max_cost_per_hour` |
+| `dedup` | Answers the same call made twice in a short time from the first result | `window_seconds` (5), `max_entries` |
+| `semantic_cache` | Reuses the result of a very similar earlier call | `similarity_threshold` (0.85), `ttl` (300 s), `max_entries` |
+| `audit` | Logs every call | `log_params`, `log_result` |
+| `auto_heal` | Suggests other tools when a call fails | `max_suggestions` (3), `include_cross_server` |
+| `cross_context` | Keeps a short summary of recent results to give the agent context | `max_entries`, `summary_max_chars`, `include_modules`, `exclude_modules` |
 
 ## The tools every agent has
 

@@ -81,10 +81,11 @@ adds a system message at the start of every turn.
 
 An agent can carry its own `hooks`, with the same form, for itself only.
 
-## Middleware
+## Turn middleware
 
-Middleware act on every turn of the app, before the model is called and on the
-answer it gives.
+These act on every turn of the app, before the model is called and on the
+answer it gives. Middleware that act on tool calls (`retry`, `timeout`,
+`budget`…) are declared per module: [Tool middleware](tools.md#tool-middleware).
 
 ```yaml
 runtime:
