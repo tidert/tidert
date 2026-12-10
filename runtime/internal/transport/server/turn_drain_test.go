@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
 )
 
 func drainDaemon(t *testing.T) *Daemon {
@@ -48,5 +51,42 @@ func TestDrainTurns_IdleDaemonStopsAtOnce(t *testing.T) {
 	start := time.Now()
 	if !d.drainTurns(time.Minute) || time.Since(start) > 50*time.Millisecond {
 		t.Fatal("nothing running: no wait")
+	}
+}
+
+func TestDrainTurns_DoesNotWaitForATurnThatWaitsForAPerson(t *testing.T) {
+	old := turnDrainPoll
+	turnDrainPoll = 5 * time.Millisecond
+	t.Cleanup(func() { turnDrainPoll = old })
+	h := sarahHarness(t)
+	d := h.daemon
+	d.sessionRunner = newSessionRunner(nil, 0, nil)
+	d.approvalRegistry = approval.NewRegistry()
+	ctx := context.Background()
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventSessionStarted, SessionID: "s-wait", AppID: "chat", UserID: "alice", Meta: &sessionstore.MetaPayload{Title: "t"}},
+		{Type: sessionstore.EventApprovalRequest, SessionID: "s-wait", AppID: "chat", UserID: "alice", Approval: &sessionstore.ApprovalPayload{ID: "ap-1", Kind: "tool", ToolName: "filesystem.write"}},
+	} {
+		if _, err := d.sessionStore.AppendDurable(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pending := d.approvalRegistry.Arm("ap-1")
+	t.Cleanup(func() { d.approvalRegistry.Resolve("ap-1", approval.Resolution{Result: approval.ResultDenied}); _ = pending })
+	_, cancel := context.WithCancelCause(ctx)
+	d.sessionRunner.registerCancel("s-wait", cancel)
+
+	start := time.Now()
+	if !d.drainTurns(time.Minute) {
+		t.Fatal("a turn waiting for an approval does not hold the stop: it resumes after the restart")
+	}
+	if waited := time.Since(start); waited > time.Second {
+		t.Fatalf("waited %v for a person who may answer in an hour", waited)
+	}
+
+	_, cancel2 := context.WithCancelCause(ctx)
+	d.sessionRunner.registerCancel("s-busy", cancel2)
+	if d.drainTurns(60 * time.Millisecond) {
+		t.Fatal("a turn that is really working is still waited for")
 	}
 }

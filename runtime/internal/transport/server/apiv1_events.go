@@ -215,7 +215,7 @@ func v1OpenStream(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusOK)
 }
 
-func v1EventSender(w io.Writer, sid string, since uint64, settled bool) func(sessionstore.Event) bool {
+func v1EventSender(w io.Writer, sid, folder string, since uint64, settled bool) func(sessionstore.Event) bool {
 	last := since
 	return func(ev sessionstore.Event) bool {
 		if ev.Seq <= last || ev.SessionID != sid {
@@ -225,6 +225,9 @@ func v1EventSender(w io.Writer, sid string, since uint64, settled bool) func(ses
 		kind, data, ok := v1PublicEvent(ev)
 		if !ok {
 			return false
+		}
+		if kind == "approval.requested" {
+			data["params"] = paramsInFolder(data["params"], folder)
 		}
 		data["seq"] = ev.Seq
 		if ev.TsUnixNano > 0 {
@@ -281,7 +284,7 @@ func (d *Daemon) v1StreamEvents(w http.ResponseWriter, r *http.Request, sid stri
 	}
 	defer l.stop()
 	v1OpenStream(w)
-	send := v1EventSender(w, sid, since, settled)
+	send := v1EventSender(w, sid, d.sessionFolder(sid), since, settled)
 	if err := d.sessionStore.FlushPending(r.Context()); err == nil && d.sessionPaths.Root != "" {
 		if res, err := sessionstore.ReadJSONL(d.sessionPaths.EventsFile(sid), sessionstore.JSONLBestEffort, ""); err == nil {
 			for _, ev := range res.Events {
@@ -322,5 +325,5 @@ func (d *Daemon) v1StreamFromStart(w http.ResponseWriter, r *http.Request, sid s
 		flusher.Flush()
 		return
 	}
-	v1Pump(w, r, flusher, l, v1EventSender(w, sid, 0, true))
+	v1Pump(w, r, flusher, l, v1EventSender(w, sid, d.sessionFolder(sid), 0, true))
 }
