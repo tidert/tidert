@@ -34,7 +34,7 @@ socketio:
 database:
   # Supported drivers: postgres, mysql, sqlite, sqlserver, oracle
   driver: "sqlite"
-  dsn: "fluxrt.db"
+  # dsn: ~/.fluxrt/fluxrt.db when unset; for Postgres: "postgres://user:pass@host:5432/fluxrt"
   # Examples:
   #   postgres:  "host=localhost user=fluxrt password=secret dbname=fluxrt port=5432 sslmode=disable"
   #   mysql:     "fluxrt:secret@tcp(localhost:3306)/fluxrt?charset=utf8mb4&parseTime=True&loc=Local"
