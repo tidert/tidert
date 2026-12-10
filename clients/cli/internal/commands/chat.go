@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"sort"
+	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/fluxrt/fluxrt/clients/cli/internal/tui"
 )
 
 func NewChat() *cobra.Command {
@@ -17,12 +20,12 @@ func NewChat() *cobra.Command {
 	var workdir string
 	cmd := &cobra.Command{
 		Use:   "chat [app-id]",
-		Short: "Open the TUI to chat with an app",
-		Long: "Open the fluxrt TUI for the given app. Defaults to fluxrt-code " +
-			"when no app id is given. Uses the fluxrt-tui binary.",
+		Short: "Chat with an app in the terminal",
+		Long: "Open a chat with an installed app in the terminal. Without an app id, " +
+			"the only installed app is used.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			appID := "fluxrt-code"
+			appID := ""
 			if len(args) > 0 {
 				appID = args[0]
 			}
@@ -48,83 +51,56 @@ func resolveWorkdir(flag string) string {
 	return flag
 }
 
-func tuiBinary() (path string, isDir bool) {
-	exe, err := os.Executable()
-	if err != nil {
-		return "", false
-	}
-	root := filepath.Dir(exe)
-
-	bin := filepath.Join(root, "fluxrt-tui")
-	if fi, err := os.Stat(bin); err == nil && !fi.IsDir() {
-		return bin, false
-	}
-
-	if abs, err := filepath.Abs(filepath.Join(root, "..", "..", "..", "fluxrt-tui")); err == nil {
-		if fi, err := os.Stat(abs); err == nil && fi.IsDir() {
-			return abs, true
+func pickChatApp(apps []client.App, requested string) (client.App, error) {
+	if requested != "" {
+		for _, app := range apps {
+			if app.AppID == requested {
+				return app, nil
+			}
 		}
+		return client.App{}, fmt.Errorf("app %q is not installed; install it with: fluxrt install <dir>", requested)
 	}
-
-	dev := filepath.Join(root, "..", "..", "..", "clients", "opencode-fork")
-	if fi, err := os.Stat(dev); err == nil && fi.IsDir() {
-		return dev, true
+	switch len(apps) {
+	case 0:
+		return client.App{}, fmt.Errorf("no app is installed; install one with: fluxrt install <dir>")
+	case 1:
+		return apps[0], nil
 	}
-
-	return "", false
+	ids := make([]string, 0, len(apps))
+	for _, app := range apps {
+		ids = append(ids, app.AppID)
+	}
+	sort.Strings(ids)
+	return client.App{}, fmt.Errorf("several apps are installed (%s); name one: fluxrt chat <app-id>", strings.Join(ids, ", "))
 }
 
 func runChat(ctx context.Context, appID, resumeSessionID, workdir string) error {
+	c, err := dialClient(ctx)
+	if err != nil {
+		return err
+	}
+	apps, err := c.ListApps(ctx, false)
+	if err != nil {
+		return err
+	}
+	app, err := pickChatApp(apps, appID)
+	if err != nil {
+		return err
+	}
 	creds, err := loadFreshCreds(ctx)
 	if err != nil {
 		return err
 	}
-	if creds == nil || creds.AccessToken == "" {
-		return fmt.Errorf("not signed in — run `fluxrt login` first")
-	}
-	url, err := client.DiscoverAndPing(ctx, 0)
-	if err != nil {
-		if client.IsUnreachable(err) {
-			return fmt.Errorf("%w\n\nIs the daemon running? Try: fluxrtd -config config.yaml run", err)
-		}
+	model := tui.New(tui.Options{
+		Client:          c,
+		AppID:           app.AppID,
+		AppName:         app.Name,
+		Credentials:     creds,
+		ResumeSessionID: resumeSessionID,
+		Workdir:         workdir,
+	})
+	if _, err := tea.NewProgram(model, tea.WithContext(ctx)).Run(); err != nil && ctx.Err() == nil {
 		return err
-	}
-	tui, isDir := tuiBinary()
-	if tui == "" {
-		return fmt.Errorf("fluxrt-tui not found — place the 'fluxrt-tui' binary next to fluxrt")
-	}
-	env := os.Environ()
-	env = append(env, "FLUXRT_APP="+appID)
-	env = append(env, "FLUXRT_URL="+url)
-	if os.Getenv("FLUXRT_GATEWAY_URL") == "" {
-		env = append(env, "FLUXRT_GATEWAY_URL=http://127.0.0.1:8002/v1")
-	}
-	if workdir != "" {
-		env = append(env, "FLUXRT_CWD="+workdir)
-	}
-	if resumeSessionID != "" {
-		env = append(env, "FLUXRT_SESSION="+resumeSessionID)
-	}
-	fmt.Fprintf(os.Stderr, "▶ app: %s   daemon: %s\n", appID, url)
-	var cmd *exec.Cmd
-	if isDir {
-		if _, err := exec.LookPath("bun"); err != nil {
-			return fmt.Errorf("bun not found — install with: curl -fsSL https://bun.sh/install | bash")
-		}
-		cmd = exec.CommandContext(ctx, "bun", "run", "dev")
-		cmd.Dir = tui
-	} else {
-		cmd = exec.CommandContext(ctx, tui)
-	}
-	cmd.Env = env
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return nil
-		}
-		return fmt.Errorf("fluxrt-tui: %w", err)
 	}
 	return nil
 }

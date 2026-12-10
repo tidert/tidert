@@ -2,6 +2,7 @@ package appmgr_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
@@ -54,30 +55,18 @@ func TestUpgradeWithoutSourceReusesTheRecordedOne(t *testing.T) {
 	}
 }
 
-func TestUpgradeOfALegacyRowPrefersTheShippedBuiltin(t *testing.T) {
-	// Rows installed before the column existed carry no source. Resolving them
-	// through the Hub would reinstall an older build over the newer embedded
-	// one, so the builtin wins when there is one.
+func TestUpgradeOfARowWithoutSourceSaysHowToReinstall(t *testing.T) {
 	m, _, gdb := newTestManager(t)
-	dir := t.TempDir() + "/chat"
-	writeMinimalApp(t, dir, "chat", nil)
+	dir := t.TempDir() + "/legacy"
+	writeMinimalApp(t, dir, "legacy", nil)
 	if _, err := m.Install(context.Background(), dir, ""); err != nil {
 		t.Fatalf("install: %v", err)
 	}
-	if err := gdb.Model(&models.App{}).Where("app_id = ?", "chat").
-		Update("source", "").Error; err != nil {
+	if err := gdb.Model(&models.App{}).Where("app_id = ?", "legacy").Update("source", "").Error; err != nil {
 		t.Fatalf("blank the source: %v", err)
 	}
-
-	if _, err := m.Upgrade(context.Background(), "chat", "", ""); err != nil {
-		t.Fatalf("upgrade a legacy row: %v", err)
-	}
-
-	var row models.App
-	if err := gdb.First(&row, "app_id = ?", "chat").Error; err != nil {
-		t.Fatalf("load row: %v", err)
-	}
-	if row.Source != "builtin://chat" {
-		t.Fatalf("source = %q, want builtin://chat", row.Source)
+	_, err := m.Upgrade(context.Background(), "legacy", "", "")
+	if err == nil || !strings.Contains(err.Error(), "install it again from its folder") {
+		t.Fatalf("upgrade without any source = %v, want a refusal that says how to reinstall", err)
 	}
 }

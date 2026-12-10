@@ -3,7 +3,6 @@ package appmgr
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -130,23 +129,18 @@ func (m *gormManager) InstallWithOpts(ctx context.Context, source, userJWT strin
 	// didn't specify them (legacy Install path), so ?mine=1 stays useful and
 	// an ordinary republish never silently drops an existing team share.
 	// Clearing a share is only ever explicit, via POST .../share ({team_id: ""}).
-	// A built-in is a public, ownerless app by definition. Never inherit an
-	// owner/team that slipped onto its row — that would hide it from every other
-	// account (a new user then never sees chat, etc.). Only non-builtin republishes
-	// preserve a share.
-	isBuiltinSrc := strings.HasPrefix(source, "builtin://")
 	var existing models.App
 	hadExisting := m.cfg.DB.WithContext(ctx).First(&existing, "app_id = ?", appID).Error == nil
 	publisher := owner
 	enabled := true
 	if hadExisting {
-		if !isBuiltinSrc && owner == "" && existing.OwnerUserID != "" && opts.Visibility == VisibilityProduction {
+		if owner == "" && existing.OwnerUserID != "" && opts.Visibility == VisibilityProduction {
 			owner = existing.OwnerUserID
 		}
 		if origin == "" && existing.Origin != "" {
 			origin = existing.Origin
 		}
-		if !isBuiltinSrc && teamID == "" && existing.TeamID != "" {
+		if teamID == "" && existing.TeamID != "" {
 			teamID = existing.TeamID
 		}
 		publisher = existing.PublisherUserID
@@ -244,16 +238,6 @@ func (m *gormManager) assertInstallAllowed(ctx context.Context, appID, source st
 	if err != nil {
 		return err
 	}
-	// A built-in ships with the daemon and is shared by every account: one
-	// ownerless row that everybody sees. Only the daemon's own re-provision
-	// (also a builtin:// source) may write over it; any other source - a user
-	// deploy, an Upgrade pointed at a hub/local package - would change the app
-	// for ALL users, so refuse it. The owner-based checks below never catch this
-	// because a built-in's OwnerUserID is "" (every "belongs to another user"
-	// clause is guarded by OwnerUserID != "").
-	if strings.HasPrefix(existing.Source, "builtin://") && !strings.HasPrefix(source, "builtin://") {
-		return fmt.Errorf("%w: %q is a built-in app and cannot be overwritten", ErrAppForbidden, appID)
-	}
 	if source != existing.Source && slices.Contains(m.cfg.Install, existing.Source) {
 		return fmt.Errorf("%w: %q is declared by the host and cannot be overwritten", ErrAppForbidden, appID)
 	}
@@ -348,23 +332,11 @@ func (m *gormManager) Upgrade(ctx context.Context, appID, source, userJWT string
 		}
 		return nil, err
 	}
-	// An upgrade without a source reinstalls from wherever the app came from.
-	// The caller rarely knows that URI - it is ours to remember - and demanding
-	// it turned every "Update" button into an "empty source" error.
-	//
-	// Rows installed before the source was recorded have to be resolved. The
-	// shipped builtin comes first: every app in channels.yaml is provisioned
-	// from `builtin://`, and the embedded copy is the newer one - reaching for
-	// the Hub first would quietly reinstall an older build over it.
 	if source == "" {
 		source = existing.Source
 	}
 	if source == "" {
-		if _, err := fs.Stat(builtinFS, "builtins/"+appID+"/app.yaml"); err == nil {
-			source = "builtin://" + appID
-		} else {
-			source = "hub://" + hubProvisionPublisher + "/" + appID
-		}
+		return nil, fmt.Errorf("%w: app %q has no recorded source: install it again from its folder", ErrBadSource, appID)
 	}
 	out, err := m.Install(ctx, source, userJWT)
 	if err != nil {

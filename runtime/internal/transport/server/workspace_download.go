@@ -22,7 +22,7 @@ import (
 const downloadLinkTTL = 5 * time.Minute
 
 func (d *Daemon) downloadSig(appID, sessionID, rel string, exp int64) string {
-	mac := hmac.New(sha256.New, d.previewKey())
+	mac := hmac.New(sha256.New, d.signingKey())
 	mac.Write([]byte("download\x00" + appID + "\x00" + sessionID + "\x00" + rel + "\x00" + strconv.FormatInt(exp, 10)))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -30,7 +30,7 @@ func (d *Daemon) downloadSig(appID, sessionID, rel string, exp int64) string {
 func (d *Daemon) downloadLink(appID, sessionID, rel string, now time.Time) string {
 	exp := now.Add(downloadLinkTTL).Unix()
 	return fmt.Sprintf("/api/apps/%s/sessions/%s/workspace/download/%s?exp=%d&sig=%s",
-		url.PathEscape(appID), url.PathEscape(sessionID), escapePreviewPath(rel), exp, d.downloadSig(appID, sessionID, rel, exp))
+		url.PathEscape(appID), url.PathEscape(sessionID), escapePathSegments(rel), exp, d.downloadSig(appID, sessionID, rel, exp))
 }
 
 func (d *Daemon) checkDownloadSig(appID, sessionID, rel, expRaw, sig string, now time.Time) bool {
@@ -67,7 +67,7 @@ func (d *Daemon) serveWorkspaceDownload(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	wd := d.previewWorkdir(sid)
+	wd := d.sessionFolder(sid)
 	if wd == "" {
 		http.Error(w, "no workspace", http.StatusNotFound)
 		return

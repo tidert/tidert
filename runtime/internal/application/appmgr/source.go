@@ -13,8 +13,6 @@ type sourceKind int
 
 const (
 	sourceLocal sourceKind = iota
-	sourceHub
-	sourceBuiltin
 	sourceLocalFile
 )
 
@@ -22,10 +20,6 @@ func (k sourceKind) String() string {
 	switch k {
 	case sourceLocal:
 		return "local"
-	case sourceHub:
-		return "hub"
-	case sourceBuiltin:
-		return "builtin"
 	case sourceLocalFile:
 		return "local_file"
 	default:
@@ -46,24 +40,6 @@ func (m *gormManager) fetchSource(ctx context.Context, source, userJWT string) (
 	}
 
 	switch {
-	case strings.HasPrefix(source, "hub://"):
-		info.kind = sourceHub
-		dir, err := m.fetchHub(ctx, source, userJWT)
-		if err != nil {
-			return "", info, err
-		}
-		info.cleanup = func() { _ = os.RemoveAll(dir) }
-		return dir, info, nil
-
-	case strings.HasPrefix(source, "builtin://"):
-		info.kind = sourceBuiltin
-		dir, err := m.fetchBuiltin(strings.TrimPrefix(source, "builtin://"))
-		if err != nil {
-			return "", info, err
-		}
-		info.cleanup = func() { _ = os.RemoveAll(dir) }
-		return dir, info, nil
-
 	default:
 		st, err := os.Stat(source)
 		if err != nil {

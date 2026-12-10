@@ -74,7 +74,7 @@ New-Item -ItemType Junction -Path $CurrentLink -Target $InstallPath | Out-Null
 
 # ── Copy user-facing binaries to BinDir ──
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-$binaries = @("fluxrt.exe", "fluxrtd.exe", "fluxrt-tui.exe")
+$binaries = @("fluxrt.exe", "fluxrtd.exe", "fluxrt-gateway.exe")
 foreach ($b in $binaries) {
     $src = Join-Path $CurrentLink $b
     $dst = Join-Path $BinDir $b
@@ -97,7 +97,7 @@ if (-not $binInPath) {
 $ConfigFile = Join-Path $ConfigDir "config.yaml"
 if (-not (Test-Path $ConfigFile)) {
     New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
-    $example = Join-Path $CurrentLink ".fluxrt.yaml.example"
+    $example = Join-Path $CurrentLink "config.example.yaml"
     if (Test-Path $example) {
         Copy-Item $example $ConfigFile
         Write-Host "✓ Config created at $ConfigFile" -ForegroundColor Green

@@ -25,7 +25,7 @@ func (d *Daemon) mountPublishedPublic(r chi.Router) {
 	d.mountPublishedSignIn(r)
 }
 
-func (d *Daemon) endUserTokenKey() []byte { return publicapi.DeriveTokenKey(d.previewKey()) }
+func (d *Daemon) endUserTokenKey() []byte { return publicapi.DeriveTokenKey(d.signingKey()) }
 
 // exchangeCredential is the bearer exchanger of the authenticated API: dk_ keys
 // exactly as before, plus end-user tokens when public_api is on.
@@ -62,6 +62,9 @@ func (d *Daemon) exchangeEndUserToken(ctx context.Context, raw string) (*apiKeyI
 	}
 	owner := strings.TrimPrefix(p.OwnerScope, "user:")
 	apps := publicapi.AgentsOf(p)
+	if p.OwnerScope == publicapi.OperatorScope {
+		owner = d.operatorOwner(ctx, apps)
+	}
 	if owner == "" || owner == p.OwnerScope || len(apps) == 0 {
 		return nil, publicapi.ErrDisabled
 	}
@@ -74,6 +77,18 @@ func (d *Daemon) exchangeEndUserToken(ctx context.Context, raw string) (*apiKeyI
 			"apps": apps, "connectors": publicapi.SettingsOf(p).Connectors,
 		},
 	}}, nil
+}
+
+func (d *Daemon) operatorOwner(ctx context.Context, apps []string) string {
+	if d.appMgr == nil {
+		return ""
+	}
+	for _, id := range apps {
+		if ra, err := d.appMgr.Get(ctx, id); err == nil && ra != nil && ra.Meta != nil && ra.Meta.PublisherUserID != "" {
+			return ra.Meta.PublisherUserID
+		}
+	}
+	return ""
 }
 
 func (d *Daemon) issueEndUserToken(w http.ResponseWriter, p *models.PublicProject, u *models.PublicEndUser) {

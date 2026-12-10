@@ -31,8 +31,6 @@ import (
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/http"
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/lsp"
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/preview"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/previewshot"
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/rag"
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/scheduler"
 	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/web"

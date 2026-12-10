@@ -35,8 +35,6 @@ func (d *Daemon) readinessHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Daemon) MountAPI() {
-	d.wirePreviewSnapshot()
-
 	r := d.httpSrv.Router()
 
 	r.Get("/health", livenessHandler)
@@ -44,10 +42,6 @@ func (d *Daemon) MountAPI() {
 
 	d.mountAPIv1(r)
 
-	// Unauthenticated guest catalogue for the landing page (AppSelector) -
-	// see isPubliclyVisible in api_apps.go for exactly what's exposed
-	// (bundled apps only, nothing a real user installed or owns).
-	r.With(d.panicRecoverer).Get("/api/public/apps", d.publicListApps)
 	if d.cfg != nil && d.cfg.PublicAPI.Enabled {
 		d.mountPublishedPublic(r)
 	}
@@ -65,14 +59,7 @@ func (d *Daemon) MountAPI() {
 	r.With(d.panicRecoverer).Post("/api/public/meta/{page_id}", d.metaInbound)
 	r.With(d.panicRecoverer).Post("/api/public/voice/{carrier}/whisper", d.voiceWhisper)
 	r.With(d.panicRecoverer).Get("/api/public/voice/stream", d.voiceTicketStream)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/manifest", d.publicGetManifest)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/icon", d.publicServeIcon)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/templates", d.publicListTemplates)
 
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/serve/*",
-		d.servePreviewFile,
-	)
 	r.With(d.panicRecoverer).Get(
 		"/api/apps/{app_id}/sessions/{session_id}/workspace/download/*",
 		d.serveWorkspaceDownload,
@@ -81,46 +68,6 @@ func (d *Daemon) MountAPI() {
 		"/api/apps/{app_id}/web-static/*",
 		d.serveAppWeb,
 	)
-	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/templates/{template_id}/preview", d.serveTemplatePreview)
-	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/templates/{template_id}/preview/*", d.serveTemplatePreview)
-	r.With(d.panicRecoverer).Post(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/runtime",
-		d.postPreviewRuntime,
-	)
-	// One-click recompile: runs the app-declared preview build command in the
-	// session workdir (no agent turn). Auth-gated + app-visible.
-	r.With(d.panicRecoverer).Post(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/compile",
-		d.postPreviewCompile,
-	)
-	// The driving shim as a standalone script, so a frame the daemon does not
-	// serve HTML for (an outer client) can load the same code. Carries no
-	// secrets; every command it posts is still preview-token authenticated.
-	r.With(d.panicRecoverer).Get("/api/preview/agent.js", d.servePreviewAgentJS)
-	// Internal callback: the background service posts here after each run (incl.
-	// a rate-limit retry) so the daemon fans a live "automation_run" event to the
-	// owner — a client's executions view updates instantly, no polling. Ops-token gated.
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/thumb",
-		d.servePreviewThumb,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/tree",
-		d.getPreviewTree,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/web-preview",
-		d.getPreviewWebPreview,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/files/*",
-		d.getPreviewFile,
-	)
-	r.With(d.panicRecoverer).Put(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/files/*",
-		d.putPreviewFile,
-	)
-	r.NotFound(d.previewRootFallback)
 
 	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/oauth/callback", d.mcpOAuthCallback)
 	r.With(d.panicRecoverer).Get("/api/oauth/mcp/callback", d.mcpOAuthCallback)
@@ -389,7 +336,6 @@ func (d *Daemon) MountAPI() {
 
 func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/install", d.installApp)
-	r.Post("/api/hub/install", d.hubInstall)
 	r.Post("/api/apps/{app_id}/join", d.joinApp)
 	r.Post("/api/apps/{app_id}/leave", d.leaveApp)
 	r.Get("/api/team/agents", d.listTeamAgents)
@@ -407,7 +353,6 @@ func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/{app_id}/copy", d.copyApp)
 	r.Put("/api/apps/{app_id}/display-name", d.setAppDisplayName)
 	r.Post("/api/apps/{app_id}/reload", d.reloadApp)
-	r.Get("/api/apps/{app_id}/check-update", d.checkUpdate)
 
 	r.Get("/api/apps/{app_id}/requirements", d.getRequirements)
 	r.Post("/api/apps/{app_id}/requirements/provision", d.provisionRequirements)
@@ -466,10 +411,6 @@ func (d *Daemon) mountStubs(r chi.Router) {
 	r.Post("/api/apps/{app_id}/snippets", d.createSnippet)
 	r.Patch("/api/apps/{app_id}/snippets/{snippet_id}", d.updateSnippet)
 	r.Delete("/api/apps/{app_id}/snippets/{snippet_id}", d.deleteSnippet)
-	r.Get("/api/apps/{app_id}/web-preview", d.getWebPreview)
-	// Mint a preview token so an outer client frame can drive its own
-	// session over the preview channel. Owner-gated (see getPreviewToken).
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/preview/token", d.getPreviewToken)
 	r.Get("/api/apps/{app_id}/oauth/authorize", d.mcpOAuthAuthorize)
 	r.Post("/api/apps/{app_id}/mcp/{server_id}/oauth-token", d.mcpOAuthTokenSet)
 	r.Delete("/api/apps/{app_id}/mcp/{server_id}/oauth-token", d.mcpOAuthTokenRevoke)

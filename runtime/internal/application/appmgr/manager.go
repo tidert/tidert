@@ -91,13 +91,6 @@ func (a *RuntimeApp) Spoken() bool {
 	return a != nil && a.Definition != nil && a.Definition.Runtime != nil && a.Definition.Runtime.Mode == schema.ModeVoice
 }
 
-type UpdateInfo struct {
-	AppID           string `json:"app_id"`
-	CurrentVersion  string `json:"current_version"`
-	LatestVersion   string `json:"latest_version,omitempty"`
-	UpdateAvailable bool   `json:"update_available"`
-}
-
 type Manager interface {
 	Install(ctx context.Context, source, userJWT string) (*App, error)
 
@@ -120,8 +113,6 @@ type Manager interface {
 
 	Reload(ctx context.Context, appID string) error
 
-	CheckUpdate(ctx context.Context, appID, userJWT string) (*UpdateInfo, error)
-
 	List(ctx context.Context, includeDisabled bool) ([]App, error)
 
 	ListDisabled(ctx context.Context) ([]App, error)
@@ -135,12 +126,6 @@ type Manager interface {
 	Bootstrap(ctx context.Context) error
 
 	BrokenApps() []BrokenApp
-
-	ReconcileHubApps(ctx context.Context)
-
-	// RefreshVersionCache walks hub-sourced installed apps and refreshes the
-	// cached "latest known version" GET /api/apps reads - see version_check.go.
-	RefreshVersionCache(ctx context.Context)
 }
 
 type BrokenApp struct {
@@ -153,7 +138,6 @@ type BrokenApp struct {
 type Config struct {
 	DB       *gorm.DB
 	Root     string
-	Hub      HubConfig
 	Compiler *compiler.Compiler
 	Logger   *slog.Logger
 	// Channel "server" enables versioned re-seed of builtins listed in
@@ -162,18 +146,9 @@ type Config struct {
 	// Cloud is server.cloud: multi-tenant hosts always re-seed server builtins
 	// so embedded app upgrades (e.g. latex web/dist) land without a manual
 	// fluxrt install. Desktop/dev leave this false so local installs stick.
-	Cloud        bool
-	NoGateway    bool
-	Builtins     *[]string
-	Install      []string
-	HubProvision []string
-}
-
-type HubConfig struct {
-	URL             string
-	Timeout         time.Duration
-	VerifySSL       bool
-	MaxArchiveBytes int64
+	Cloud     bool
+	NoGateway bool
+	Install   []string
 }
 
 type gormManager struct {

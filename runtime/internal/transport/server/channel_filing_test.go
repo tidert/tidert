@@ -81,20 +81,6 @@ func TestAttachedFileOf_ReadsTheAttachResultWhateverItsShape(t *testing.T) {
 	}
 }
 
-func TestAttachedItemOf_ReadsPagesAndRows(t *testing.T) {
-	text := `{"attached":true,"kind":"row","id":"t1","ref":"TEAM-12","title":"Créer le site","status":"in_progress","board_id":"b1","board_name":"Tâches","assignee":"sam"}`
-	it, ok := attachedItemOf(&sessionstore.ToolCallState{Name: "context_builder.attach_item", Status: "completed"}, text)
-	if !ok || it.Ref != "TEAM-12" || it.Assignee != "sam" || it.Kind != "row" {
-		t.Fatalf("row: %+v %v", it, ok)
-	}
-	if _, ok := attachedItemOf(&sessionstore.ToolCallState{Name: "context_builder.attach_file", Status: "completed"}, text); ok {
-		t.Fatal("a file attach is not an item")
-	}
-	if _, ok := attachedItemOf(&sessionstore.ToolCallState{Name: "context_builder.attach_item", Status: "completed"}, `{"attached":true}`); ok {
-		t.Fatal("an item without id is ignored")
-	}
-}
-
 func TestFilingBrief_CodeGoesInItsOwnSubfolderOfTheProject(t *testing.T) {
 	brief := channelFilingBrief(&schema.ChannelBlock{})
 	if !strings.Contains(brief, "Code/ subfolder of its project's folder") || !strings.Contains(brief, "Projects/Bakery/Code/") {

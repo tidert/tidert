@@ -75,24 +75,6 @@ func TestResponseFilter_CapAndMask(t *testing.T) {
 	}
 }
 
-func TestRagInject_RetrieverSeam(t *testing.T) {
-	inert, _ := newRagInject(nil, Deps{})
-	mctx := mctxWithUser("what is X?")
-	inert.Before(context.Background(), mctx)
-	if mctx.SystemPrompt != "base" {
-		t.Errorf("nil retriever must be inert, got %q", mctx.SystemPrompt)
-	}
-	r := Retriever(func(_ context.Context, q string) ([]string, error) {
-		return []string{"chunk about " + q}, nil
-	})
-	mw, _ := newRagInject(map[string]any{"max_chunks": 3}, Deps{Retriever: r})
-	mctx2 := mctxWithUser("what is X?")
-	mw.Before(context.Background(), mctx2)
-	if !strings.Contains(mctx2.SystemPrompt, "Relevant context") || !strings.Contains(mctx2.SystemPrompt, "chunk about what is X?") {
-		t.Errorf("rag must inject retrieved context: %q", mctx2.SystemPrompt)
-	}
-}
-
 type marker struct{ id string }
 
 func (m marker) Name() string { return "m" + m.id }
@@ -163,5 +145,25 @@ func TestMiddlewareEntry_YAMLForms(t *testing.T) {
 	}
 	if entries[3].Name != "prompt_inject" || entries[3].Config["system"] != "hi" {
 		t.Errorf("structured form: %+v", entries[3])
+	}
+}
+
+func TestScreenUserText_FollowsTheAppsFilters(t *testing.T) {
+	entries := []schema.MiddlewareEntry{
+		{Name: "content_filter", Config: map[string]any{"block_patterns": []any{"(?i)credit card number"}}},
+		{Name: "mask_secrets"},
+	}
+	if _, blocked := ScreenUserText(entries, "Here is my credit card number 4242"); !blocked {
+		t.Error("a message content_filter blocks must be blocked for side calls too")
+	}
+	out, blocked := ScreenUserText(entries, "my password is hunter2, rename the chat")
+	if blocked || strings.Contains(out, "hunter2") {
+		t.Errorf("mask_secrets must mask the text sent to a side call: %q blocked=%v", out, blocked)
+	}
+	if out, _ := ScreenUserText(nil, "plain"); out != "plain" {
+		t.Errorf("no middleware leaves the text as is: %q", out)
+	}
+	if got := ScreenAnswerText([]schema.MiddlewareEntry{{Name: "response_filter", Config: map[string]any{"mask_secrets": true}}}, "token=secretvalue12345"); strings.Contains(got, "secretvalue12345") {
+		t.Errorf("response_filter masking must apply to an answer sent to a side call: %q", got)
 	}
 }

@@ -83,6 +83,25 @@ func init() {
 	DefaultConstraints.Register(allowedActionsEnforcer{})
 }
 
+var callConstraints = []string{"allowed_actions", "blocked_actions", "allowed_commands", "blocked_commands"}
+
+func CheckCallConstraints(ctx context.Context, constraints map[string]any, moduleID, toolName string, params json.RawMessage) error {
+	for _, name := range callConstraints {
+		value, ok := constraints[name]
+		if !ok {
+			continue
+		}
+		e, ok := DefaultConstraints.Get(name)
+		if !ok {
+			continue
+		}
+		if err := e.Check(ctx, moduleID, toolName, params, value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func enforceConstraints(ctx context.Context, moduleID, toolName string, params json.RawMessage) error {
 	cs := Constraints(ctx)
 	if len(cs) == 0 {

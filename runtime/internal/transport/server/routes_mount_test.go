@@ -14,7 +14,7 @@ import (
 
 func TestMountAPI_MountsAppRoutesBehindTheAuthenticatedGroup(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.cfg = &config.Config{}
 	d.logger = logger
 	d.httpSrv = transport.New(transport.Options{}, logger)

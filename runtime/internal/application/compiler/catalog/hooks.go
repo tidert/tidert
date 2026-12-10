@@ -122,10 +122,6 @@ var HookActions = []HookActionSpec{
 		{Name: "inject_result", Type: "boolean"},
 		{Name: "read_from_disk", Type: "boolean"},
 	}},
-	{Name: "compile_yaml", Params: []HookParamSpec{
-		{Name: "path", Type: "string"},
-	}},
-	{Name: "auto_test_deploy", Params: nil},
 }
 
 func hookSpecsIndex[T any](items []T, keyOf func(T) string) map[string]T {
