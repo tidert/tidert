@@ -125,3 +125,12 @@ func TestTheVisitorsPageWinsOverOurOwnBrowser(t *testing.T) {
 type silentTransport struct{}
 
 func (silentTransport) Send(context.Context, string, clientpage.Request) error { return nil }
+
+func TestEveryToolDeclaresARiskLevel(t *testing.T) {
+	known := map[tool.RiskLevel]bool{tool.RiskLow: true, tool.RiskMedium: true, tool.RiskHigh: true}
+	for _, tl := range newModule(t, nil).Manifest().Tools {
+		if !known[tl.RiskLevel] {
+			t.Errorf("%s has risk level %q: the policy refuses a tool it cannot rate, so the agent never gets it", tl.Name, tl.RiskLevel)
+		}
+	}
+}

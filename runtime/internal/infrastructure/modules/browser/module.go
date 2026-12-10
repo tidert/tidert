@@ -153,9 +153,10 @@ func New() *Module {
 			{Name: "url", Type: "string", Description: "Address to open in your own browser. Omit to look at the page the person already has open."},
 			{Name: "preview", Type: "boolean", Description: "Open the app you are building, live, exactly as its users get it (no url needed). The person watches this same browser in their preview."},
 		},
-		Tags:    []string{"browser", "navigate"},
-		Aliases: []string{"open", "open page", "ouvrir"},
-		Handler: m.open,
+		RiskLevel: tool.RiskLow,
+		Tags:      []string{"browser", "navigate"},
+		Aliases:   []string{"open", "open page", "ouvrir"},
+		Handler:   m.open,
 	})
 
 	m.RegisterTool(module.Tool{
@@ -184,9 +185,10 @@ func New() *Module {
 		Params: []tool.ParamSpec{
 			{Name: "ref", Type: "string", Description: "Region to read. Omit for the page's main content."},
 		},
-		Tags:    []string{"browser", "read"},
-		Aliases: []string{"read", "lire"},
-		Handler: m.read,
+		RiskLevel: tool.RiskLow,
+		Tags:      []string{"browser", "read"},
+		Aliases:   []string{"read", "lire"},
+		Handler:   m.read,
 	})
 	return m
 }
