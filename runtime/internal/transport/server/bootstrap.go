@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/telemetry/turntrace"
 	"io"
 	"log/slog"
 	"net"
@@ -84,6 +85,8 @@ import (
 type Daemon struct {
 	// desk is the ContactDesk a build registered with UseContactDesk; nil without one.
 	desk ContactDesk
+
+	stopTurnTraces func(context.Context) error
 
 	appState sync.Map
 
@@ -1081,6 +1084,11 @@ func (d *Daemon) Start(ctx context.Context) error {
 	if err := d.sessionStore.Start(ctx); err != nil {
 		return fmt.Errorf("daemon: session bus: %w", err)
 	}
+	if stop, err := turntrace.Start(ctx, d.sessionStore, d.logger); err != nil {
+		d.logger.Warn("daemon: agent turn traces are off", slog.String("err", err.Error()))
+	} else {
+		d.stopTurnTraces = stop
+	}
 	// Before any request: messages are counted against their limits in memory,
 	// from the counts of the current windows read here.
 	if d.gdb != nil && d.cfg.PublicAPI.Enabled {
@@ -1239,6 +1247,12 @@ func (d *Daemon) Shutdown() error {
 			d.logger.Warn("daemon: session flusher stop error", slog.String("err", err.Error()))
 		}
 		step("sessions")
+		if d.stopTurnTraces != nil {
+			if err := d.stopTurnTraces(flushCtx); err != nil {
+				d.logger.Warn("daemon: agent turn traces flush error", slog.String("err", err.Error()))
+			}
+		}
+		step("traces")
 		if sqlDB, err := d.gdb.DB(); err == nil {
 			_ = sqlDB.Close()
 		}
