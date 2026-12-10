@@ -9,10 +9,12 @@ import (
 	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
 )
 
-func TestManifest_NoInstructionOfAnyBuiltinAppReachesSomeoneWhoDoesNotOwnIt(t *testing.T) {
-	files, _ := filepath.Glob("../../application/appmgr/builtins/*/app.yaml")
+func TestManifest_NoInstructionOfAnyExampleAppReachesSomeoneWhoDoesNotOwnIt(t *testing.T) {
+	files, _ := filepath.Glob("../../../examples/*/app.yaml")
+	nested, _ := filepath.Glob("../../../examples/*/*/app.yaml")
+	files = append(files, nested...)
 	if len(files) == 0 {
-		t.Fatal("no builtin app found")
+		t.Fatal("no example app found")
 	}
 	c := compiler.New()
 	compiled := 0

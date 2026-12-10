@@ -416,22 +416,14 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	}
 	hostenv.Allow(cfg.Apps.Env.All, cfg.Apps.Env.Allow)
 	am, err := appmgr.New(appmgr.Config{
-		DB:           gdb,
-		Root:         appRoot,
-		Compiler:     appCompiler,
-		Logger:       logger,
-		Channel:      cfg.Apps.Channel,
-		Cloud:        cfg.Server.Cloud,
-		NoGateway:    strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
-		Builtins:     cfg.Apps.Builtins,
-		Install:      cfg.Apps.Install,
-		HubProvision: cfg.Apps.HubProvision,
-		Hub: appmgr.HubConfig{
-			URL:             cfg.Apps.Hub.URL,
-			Timeout:         cfg.Apps.Hub.Timeout,
-			VerifySSL:       cfg.Apps.Hub.VerifySSL,
-			MaxArchiveBytes: cfg.Apps.Hub.MaxArchiveBytes,
-		},
+		DB:        gdb,
+		Root:      appRoot,
+		Compiler:  appCompiler,
+		Logger:    logger,
+		Channel:   cfg.Apps.Channel,
+		Cloud:     cfg.Server.Cloud,
+		NoGateway: strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
+		Install:   cfg.Apps.Install,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: appmgr: %w", err)
@@ -1077,31 +1069,6 @@ func (d *Daemon) HTTPRouter() interface {
 // cached column this writes, never the Hub live.
 const appVersionRefreshInterval = 6 * time.Hour
 
-func (d *Daemon) startAppVersionRefresh(ctx context.Context) {
-	ctx = persistdb.Background(ctx)
-	if d.appMgr == nil {
-		return
-	}
-	go func() {
-		select {
-		case <-time.After(requirementsSettleDelay):
-		case <-ctx.Done():
-			return
-		}
-		d.appMgr.RefreshVersionCache(ctx)
-		ticker := time.NewTicker(appVersionRefreshInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				d.appMgr.RefreshVersionCache(ctx)
-			}
-		}
-	}()
-}
-
 func (d *Daemon) Start(ctx context.Context) error {
 	d.logger.Info("daemon: starting",
 		slog.String("addr", d.httpSrv.HTTPServer().Addr),
@@ -1164,8 +1131,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startMemoryRelease(ctx)
 	if d.appMgr != nil {
-		go d.appMgr.ReconcileHubApps(persistdb.Background(ctx))
-		d.startAppVersionRefresh(ctx)
 		go func() {
 			select {
 			case <-time.After(requirementsSettleDelay):

@@ -159,7 +159,6 @@ func (m *gormManager) installDeclared(ctx context.Context) error {
 }
 
 func (m *gormManager) Bootstrap(ctx context.Context) error {
-	m.seedBuiltins(ctx)
 	if err := m.installDeclared(ctx); err != nil {
 		return err
 	}
@@ -284,27 +283,6 @@ func (m *gormManager) reconcileDiskApps(ctx context.Context, next *snapshot) int
 			slog.String("app_id", appID), slog.String("version", def.App.Version))
 	}
 	return discovered
-}
-
-func (m *gormManager) CheckUpdate(ctx context.Context, appID, userJWT string) (*UpdateInfo, error) {
-	var row models.App
-	if err := m.cfg.DB.WithContext(ctx).First(&row, "app_id = ?", appID).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil, ErrAppNotFound
-		}
-		return nil, err
-	}
-	out := &UpdateInfo{AppID: appID, CurrentVersion: row.Version}
-	client := m.hubClient()
-	v, err := m.hubLatest(ctx, client, "fluxrt", appID, userJWT)
-	if err != nil {
-		m.cfg.Logger.Debug("appmgr: hub check-update miss",
-			slog.String("app_id", appID), slog.String("err", err.Error()))
-		return out, nil
-	}
-	out.LatestVersion = v
-	out.UpdateAvailable = v != row.Version
-	return out, nil
 }
 
 func (m *gormManager) loadFromDisk(row *models.App) (*RuntimeApp, error) {
