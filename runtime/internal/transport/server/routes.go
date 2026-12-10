@@ -44,10 +44,6 @@ func (d *Daemon) MountAPI() {
 
 	d.mountAPIv1(r)
 
-	// Unauthenticated guest catalogue for the landing page (AppSelector) -
-	// see isPubliclyVisible in api_apps.go for exactly what's exposed
-	// (bundled apps only, nothing a real user installed or owns).
-	r.With(d.panicRecoverer).Get("/api/public/apps", d.publicListApps)
 	if d.cfg != nil && d.cfg.PublicAPI.Enabled {
 		d.mountPublishedPublic(r)
 	}
@@ -65,9 +61,6 @@ func (d *Daemon) MountAPI() {
 	r.With(d.panicRecoverer).Post("/api/public/meta/{page_id}", d.metaInbound)
 	r.With(d.panicRecoverer).Post("/api/public/voice/{carrier}/whisper", d.voiceWhisper)
 	r.With(d.panicRecoverer).Get("/api/public/voice/stream", d.voiceTicketStream)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/manifest", d.publicGetManifest)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/icon", d.publicServeIcon)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/templates", d.publicListTemplates)
 
 	r.With(d.panicRecoverer).Get(
 		"/api/apps/{app_id}/sessions/{session_id}/preview/serve/*",
@@ -393,7 +386,6 @@ func (d *Daemon) MountAPI() {
 
 func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/install", d.installApp)
-	r.Post("/api/hub/install", d.hubInstall)
 	r.Post("/api/apps/{app_id}/join", d.joinApp)
 	r.Post("/api/apps/{app_id}/leave", d.leaveApp)
 	r.Get("/api/team/agents", d.listTeamAgents)
@@ -411,7 +403,6 @@ func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/{app_id}/copy", d.copyApp)
 	r.Put("/api/apps/{app_id}/display-name", d.setAppDisplayName)
 	r.Post("/api/apps/{app_id}/reload", d.reloadApp)
-	r.Get("/api/apps/{app_id}/check-update", d.checkUpdate)
 
 	r.Get("/api/apps/{app_id}/requirements", d.getRequirements)
 	r.Post("/api/apps/{app_id}/requirements/provision", d.provisionRequirements)

@@ -7,15 +7,12 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -75,12 +72,6 @@ func newTestManager(t *testing.T) (appmgr.Manager, string, *gorm.DB) {
 		Root:     root,
 		Compiler: c,
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{
-			URL:             "http://invalid",
-			Timeout:         5 * time.Second,
-			VerifySSL:       true,
-			MaxArchiveBytes: 10 * 1024 * 1024,
-		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -480,7 +471,6 @@ func TestBootstrap_LoadsEnabledOnly(t *testing.T) {
 	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
 	m2, err := appmgr.New(appmgr.Config{
 		DB: gdb, Root: root, Compiler: c, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, MaxArchiveBytes: 1 << 20},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -511,7 +501,6 @@ func TestBootstrap_AutoDiscoversDiskAppMissingFromDB(t *testing.T) {
 	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
 	m2, err := appmgr.New(appmgr.Config{
 		DB: gdb, Root: root, Compiler: c, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, MaxArchiveBytes: 1 << 20},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -589,100 +578,7 @@ func TestConcurrent_DifferentApps_Parallel(t *testing.T) {
 	}
 }
 
-func TestHub_InstallFromTarGz(t *testing.T) {
-	srcDir := filepath.Join(t.TempDir(), "hub-src")
-	writeMinimalApp(t, srcDir, "chat", map[string]string{
-		"web/index.html": "<html/>",
-	})
 
-	archive := buildTarGz(t, srcDir)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/versions/0.1.0/download"):
-			w.Header().Set("Content-Type", "application/gzip")
-			w.Write(archive)
-		case strings.HasSuffix(r.URL.Path, "/packages/fluxrt/chat"):
-			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"latest_version":"0.1.0"}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	gdb, _ := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "appmgr.sqlite")), &gorm.Config{})
-	_ = db.AutoMigrate(gdb)
-	t.Cleanup(func() {
-		if sqlDB, err := gdb.DB(); err == nil {
-			_ = sqlDB.Close()
-		}
-	})
-	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
-	m, err := appmgr.New(appmgr.Config{
-		DB:       gdb,
-		Root:     filepath.Join(t.TempDir(), "apps"),
-		Compiler: c,
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{
-			URL:             srv.URL,
-			Timeout:         5 * time.Second,
-			VerifySSL:       false,
-			MaxArchiveBytes: 10 * 1024 * 1024,
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	app, err := m.Install(context.Background(), "hub://fluxrt/chat@0.1.0", "fake-jwt-token")
-	if err != nil {
-		t.Fatalf("hub install: %v", err)
-	}
-	if app.AppID != "chat" {
-		t.Errorf("hub install app_id: %s", app.AppID)
-	}
-}
-
-func TestHub_RejectsArchiveTooBig(t *testing.T) {
-	srcDir := filepath.Join(t.TempDir(), "src")
-	writeMinimalApp(t, srcDir, "chat", map[string]string{
-		"big.bin": strings.Repeat("X", 1024*1024),
-	})
-	archive := buildTarGz(t, srcDir)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/versions/"):
-			w.Write(archive)
-		default:
-			w.Write([]byte(`{"latest_version":"0.1.0"}`))
-		}
-	}))
-	defer srv.Close()
-
-	gdb, _ := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "appmgr.sqlite")), &gorm.Config{})
-	_ = db.AutoMigrate(gdb)
-	t.Cleanup(func() {
-		if sqlDB, err := gdb.DB(); err == nil {
-			_ = sqlDB.Close()
-		}
-	})
-	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
-	m, _ := appmgr.New(appmgr.Config{
-		DB: gdb, Root: filepath.Join(t.TempDir(), "apps"), Compiler: c,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{
-			URL: srv.URL, Timeout: 5 * time.Second,
-			MaxArchiveBytes: 1024,
-		},
-	})
-
-	_, err := m.Install(context.Background(), "hub://fluxrt/chat@0.1.0", "")
-	if err == nil {
-		t.Fatal("expected error for oversized archive")
-	}
-}
 
 func buildTarGz(t *testing.T, dir string) []byte {
 	t.Helper()
@@ -746,7 +642,6 @@ func TestBrokenApp_FlaggedNotBlocking(t *testing.T) {
 	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
 	m2, err := appmgr.New(appmgr.Config{
 		DB: gdb, Root: root, Compiler: c, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, MaxArchiveBytes: 1 << 20},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -809,7 +704,6 @@ func TestBootstrap_RebuildsAMissingCompiledFileFromTheAppSource(t *testing.T) {
 	c := compiler.New().WithSources(catalog.DirSource{Dir: repoManifestsDir(t)})
 	m2, err := appmgr.New(appmgr.Config{
 		DB: gdb, Root: root, Compiler: c, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, MaxArchiveBytes: 1 << 20},
 	})
 	if err != nil {
 		t.Fatal(err)

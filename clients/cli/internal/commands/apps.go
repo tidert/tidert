@@ -102,10 +102,8 @@ func NewInstall() *cobra.Command {
 	return &cobra.Command{
 		Use:   "install <source>",
 		Short: "Install (or upgrade) an app",
-		Long: "Install an app bundle. <source> can be :\n" +
-			"  /abs/or/relative/path     a local directory or archive\n" +
-			"  hub://publisher/pkg@1.0   the fluxrt hub\n" +
-			"  builtin://name            a built-in example",
+		Long: "Install an app, or upgrade it after raising its version. <source> is a folder " +
+			"holding the app's app.yaml, or a single app.yaml file.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runInstall(cmd.Context(), cmd.OutOrStdout(), args[0])

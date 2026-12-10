@@ -136,9 +136,7 @@ type Apps struct {
 	Hub           AppsHub        `koanf:"hub"`
 	Channel       string         `koanf:"channel"`
 	AdminOnly     []string       `koanf:"admin_only"`
-	Builtins      *[]string      `koanf:"builtins"`
 	Install       []string       `koanf:"install"`
-	HubProvision  []string       `koanf:"hub_provision"`
 	Catalog       []string       `koanf:"catalog"`
 	Env           AppsEnv        `koanf:"env"`
 	RetiredModels []RetiredModel `koanf:"retired_models"`
