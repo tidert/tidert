@@ -319,12 +319,14 @@ func TestBus_StateEviction_FreesIdleSessions(t *testing.T) {
 
 	var frozenNs atomic.Int64
 	frozenNs.Store(time.Now().UnixNano())
+	var forgotten sync.Map
 	bus, _ := NewBus(BusConfig{
 		Paths:               paths,
 		Flusher:             flusher,
 		StateIdleEvictAfter: 10 * time.Millisecond,
 		EvictionInterval:    20 * time.Millisecond,
 		Now:                 func() time.Time { return time.Unix(0, frozenNs.Load()) },
+		OnEvict:             func(sid string) { forgotten.Store(sid, true) },
 	})
 	bus.Start(context.Background())
 	defer func() {
@@ -357,6 +359,11 @@ func TestBus_StateEviction_FreesIdleSessions(t *testing.T) {
 	stats := bus.Stats()
 	if stats.StatesEvicted < 10 {
 		t.Fatalf("expected 10 evictions, got %d (loaded=%d)", stats.StatesEvicted, stats.StatesLoaded)
+	}
+	for i := 0; i < 10; i++ {
+		if _, ok := forgotten.Load(fmt.Sprintf("idle-%d", i)); !ok {
+			t.Fatalf("idle-%d was evicted without telling the owner of its caches, which then keep it in memory for ever", i)
+		}
 	}
 }
 

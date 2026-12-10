@@ -1008,3 +1008,9 @@ func resolveWorkerBinary(explicit, defaultName string) (string, error) {
 	}
 	return "", errors.New("worker binary not found in config, alongside daemon, or in PATH")
 }
+
+func (d *Daemon) forgetSessionCaches(sid string) {
+	d.ctxParts.Delete(sid)
+	d.compactionAttempt.Delete(sid)
+	d.identityVars.Delete(sid)
+}
