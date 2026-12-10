@@ -78,7 +78,7 @@ agents:
 **4. Install it, give it its key, talk to it.**
 
 ```bash
-runtime/bin/fluxrt lint my-app/app.yaml    # optional: check the manifest
+fluxrtd lint my-app                         # optional: check the app before installing it
 fluxrt install ./my-app
 fluxrt secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
 fluxrt chat my-app

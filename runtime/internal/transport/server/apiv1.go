@@ -236,7 +236,7 @@ func (d *Daemon) v1Auth(next http.Handler) http.Handler {
 		case strings.HasPrefix(tok, publicapi.KeySecret+"_"):
 			p, prob = d.v1ProjectPrincipal(r, tok)
 		case strings.HasPrefix(tok, publicapi.KeyPublic+"_"), strings.HasPrefix(tok, publicapi.TokenPrefix):
-			prob = &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "publishable keys and user tokens are for browsers; the API takes a secret key (sk_) or an account key (dk_)"}
+			prob = &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "publishable keys and user tokens are for browsers; the API takes a secret key (sk_)"}
 		default:
 			p, prob = d.v1AccountPrincipal(r, tok)
 		}

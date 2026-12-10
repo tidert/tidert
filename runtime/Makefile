@@ -56,7 +56,7 @@ build-daemon:
 
 .PHONY: build-cli
 build-cli:
-	$(GO) build $(GOFLAGS) -ldflags "-s -w" -o bin/$(BINARY_CLI)$(EXT) ./cmd/fluxrt
+	$(GO) build -C ../clients/cli $(GOFLAGS) -ldflags "-s -w -X main.version=$(VERSION)" -o $(CURDIR)/bin/$(BINARY_CLI)$(EXT) ./cmd/fluxrt
 
 # Directory holding libtokenizers.a (daulet/tokenizers native lib), linked
 # statically into the tokenizer worker for the `localtok` HF-tokenizer backend.

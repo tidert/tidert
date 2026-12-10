@@ -12,7 +12,7 @@ import (
 	"github.com/kardianos/service"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
-	_ "go.uber.org/automaxprocs"
+	"go.uber.org/automaxprocs/maxprocs"
 
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
 	"github.com/fluxrt/fluxrt/runtime/internal/platform/memwatch"
@@ -121,6 +121,7 @@ func (p *program) Stop(service.Service) error {
 }
 
 func main() {
+	_, _ = maxprocs.Set()
 	pathutil.AugmentPath()
 
 	configPath := flag.String("config", "config.yaml", "Path to YAML config file")
@@ -145,6 +146,9 @@ func main() {
 
 	if action == "key" {
 		runKeyCommand(absConfig, flag.Args()[1:])
+	}
+	if action == "lint" {
+		runLintCommand(absConfig, flag.Args()[1:])
 	}
 
 	svcConfig := &service.Config{
@@ -205,7 +209,7 @@ func main() {
 		}
 		fmt.Printf("fluxrtd: %s ok\n", action)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run|key)\n", action)
+		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run|key|lint)\n", action)
 		os.Exit(2)
 	}
 }
