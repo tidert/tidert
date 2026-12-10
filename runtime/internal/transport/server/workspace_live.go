@@ -23,8 +23,6 @@ type workspaceLive struct {
 
 	changes func(ctx context.Context, workdir string) ([]sessionstore.WorkspaceChangedFile, error)
 
-	previewPush func(ctx context.Context, root string)
-
 	diagnosticsPush func(ctx context.Context, root string, changed []string)
 	log             *slog.Logger
 	window          time.Duration
@@ -50,7 +48,6 @@ func (d *Daemon) newWorkspaceLive() *workspaceLive {
 		rt:              d.rt,
 		builder:         d.envelopeBuilder,
 		changes:         d.workspaceChangedFiles,
-		previewPush:     d.pushPreviewSource,
 		diagnosticsPush: d.pushDiagnostics,
 		log:             d.logger,
 		window:          workspaceLiveDebounce,
@@ -150,10 +147,6 @@ func (l *workspaceLive) fire(root string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), workspaceChangesTimeout)
 	defer cancel()
-
-	if l.previewPush != nil {
-		l.previewPush(ctx, root)
-	}
 
 	files, err := l.changes(ctx, workdir)
 	if err != nil {

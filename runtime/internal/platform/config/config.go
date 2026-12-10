@@ -29,7 +29,6 @@ type Config struct {
 	Runtime    Runtime         `koanf:"runtime"`
 	Workers    Workers         `koanf:"workers"`
 	Logging    Logging         `koanf:"logging"`
-	LLM        LLM             `koanf:"llm"`
 	Background Background      `koanf:"background"`
 	Voice      Voice           `koanf:"voice"`
 	OAuth      OAuth           `koanf:"oauth"`
@@ -121,9 +120,7 @@ type Apps struct {
 	Hub           AppsHub        `koanf:"hub"`
 	Channel       string         `koanf:"channel"`
 	AdminOnly     []string       `koanf:"admin_only"`
-	Builtins      *[]string      `koanf:"builtins"`
 	Install       []string       `koanf:"install"`
-	HubProvision  []string       `koanf:"hub_provision"`
 	Catalog       []string       `koanf:"catalog"`
 	Env           AppsEnv        `koanf:"env"`
 	RetiredModels []RetiredModel `koanf:"retired_models"`
@@ -526,10 +523,6 @@ type Logging struct {
 	Format string `koanf:"format"`
 }
 
-type LLM struct {
-	Providers map[string]map[string]any `koanf:"providers"`
-}
-
 // DataDirEnv names the data directory explicitly, for the one case where the
 // home directory is the wrong answer: a Windows service runs as LocalSystem, so
 // "~/.fluxrt" would resolve to the system profile and the daemon would serve
@@ -713,6 +706,9 @@ func Load(path string) (*Config, error) {
 	var out Config
 	if err := k.UnmarshalWithConf("", &out, koanf.UnmarshalConf{Tag: "koanf"}); err != nil {
 		return nil, fmt.Errorf("config: unmarshal: %w", err)
+	}
+	if k.Exists("llm") {
+		slog.Warn("config: the llm section is not read: give a model its key in the app (brain.config.api_key) or in the gateway")
 	}
 	if out.Auth.TokenExchange.Issuer == "" {
 		out.Auth.TokenExchange.Issuer = strings.TrimRight(out.Server.PublicBaseURL, "/")

@@ -169,7 +169,7 @@ func TestToolFocus_TheHostChoosesWhatTheModelSees(t *testing.T) {
 	cfg.Server.Host, cfg.Server.Port = "127.0.0.1", port
 	cfg.Database.DSN = filepath.Join(home, "d.db")
 	cfg.Sessions.Root = filepath.Join(home, "sessions")
-	cfg.Apps.Root, cfg.Apps.Install, cfg.Apps.Builtins = filepath.Join(home, "apps"), []string{source}, &[]string{}
+	cfg.Apps.Root, cfg.Apps.Install = filepath.Join(home, "apps"), []string{source}
 	cfg.Background.Manage = false
 	cfg.Logging.Level = "error"
 	cfg.Workers.Embeddings.Count, cfg.Workers.Tokenizer.Count = 0, 0

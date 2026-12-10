@@ -12,7 +12,6 @@ func TestExampleApps_Parse(t *testing.T) {
 	for _, rel := range []string{
 		"../../../../examples/chat.yaml",
 		"../../../../examples/scheduler.yaml",
-		"../../appmgr/builtins/chat/app.yaml",
 	} {
 		data, err := os.ReadFile(filepath.Clean(rel))
 		if err != nil {

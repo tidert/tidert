@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-func TestCoreApps_EveryBuiltinAndExampleCompilesClean(t *testing.T) {
+func TestExampleApps_EveryOneCompilesClean(t *testing.T) {
 	var dirs []string
-	for _, pattern := range []string{"../appmgr/builtins/*/app.yaml", "../../../examples/*/app.yaml", "../../../examples/*/*/app.yaml"} {
+	for _, pattern := range []string{"../../../examples/*/app.yaml", "../../../examples/*/*/app.yaml"} {
 		found, err := filepath.Glob(pattern)
 		if err != nil {
 			t.Fatal(err)
@@ -17,8 +17,8 @@ func TestCoreApps_EveryBuiltinAndExampleCompilesClean(t *testing.T) {
 			dirs = append(dirs, filepath.Dir(f))
 		}
 	}
-	if len(dirs) < 3 {
-		t.Fatalf("expected the core builtins and examples, found %v", dirs)
+	if len(dirs) < 2 {
+		t.Fatalf("expected the example apps, found %v", dirs)
 	}
 	c := newCompilerForFixtures(t)
 	for _, dir := range dirs {

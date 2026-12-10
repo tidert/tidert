@@ -789,8 +789,8 @@ func (d *Daemon) onSessionTurnChained(sessionID string, turnErr error) {
 
 func (d *Daemon) channelMirrorRow(ctx context.Context, row models.ChannelMemberSession, memberSession string, reroute bool) {
 	seq, text, media, ok := d.memberReplySince(memberSession, row.LastPostedSeq)
-	files, items := d.attachmentsSince(memberSession, row.LastPostedSeq)
-	if !ok && len(files) == 0 && len(items) == 0 {
+	files := d.attachmentsSince(memberSession, row.LastPostedSeq)
+	if !ok && len(files) == 0 {
 		return
 	}
 	if reason, passed := channelPass(text); passed && len(media) == 0 {
@@ -811,20 +811,20 @@ func (d *Daemon) channelMirrorRow(ctx context.Context, row models.ChannelMemberS
 		d.channelHandOff(ctx, row, seq, reason)
 		return
 	}
-	if len(media) == 0 && len(files) == 0 && len(items) == 0 && d.channelAnswerBusyAsks(ctx, memberSession, seq, text) {
+	if len(media) == 0 && len(files) == 0 && d.channelAnswerBusyAsks(ctx, memberSession, seq, text) {
 		d.gdb.WithContext(ctx).Model(&models.ChannelMemberSession{}).
 			Where("member_session = ? AND last_posted_seq < ?", memberSession, seq).
 			Update("last_posted_seq", seq)
 		return
 	}
-	d.channelPostMember(ctx, row, text, media, files, items, row.PendingHops, reroute, d.tasksAssignedSince(memberSession, row.LastPostedSeq), func() {
+	d.channelPostMember(ctx, row, text, media, files, row.PendingHops, reroute, d.tasksAssignedSince(memberSession, row.LastPostedSeq), func() {
 		d.gdb.WithContext(ctx).Model(&models.ChannelMemberSession{}).
 			Where("member_session = ? AND last_posted_seq < ?", memberSession, seq).
 			Update("last_posted_seq", seq)
 	})
 }
 
-func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMemberSession, text string, media []sessionstore.MessagePart, files []attachedFile, items []harness.ItemRef, hops int, reroute bool, handedOff map[string]bool, onPosted func()) bool {
+func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMemberSession, text string, media []sessionstore.MessagePart, files []attachedFile, hops int, reroute bool, handedOff map[string]bool, onPosted func()) bool {
 	chanOwner, chanApp, cerr := d.sessionOwnerApp(row.ChannelSession)
 	if cerr != nil {
 		return false
@@ -835,7 +835,7 @@ func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMember
 	}
 	text, quotes := d.agentQuotesIn(ctx, chanOwner, row.ChannelSession, chanApp, text)
 	text, proposedRule := channelProposedRule(text)
-	if text == "" && len(quotes) == 0 && len(media) == 0 && len(files) == 0 && len(items) == 0 {
+	if text == "" && len(quotes) == 0 && len(media) == 0 && len(files) == 0 {
 		return false
 	}
 	var chanDef *schema.AppDefinition
@@ -858,9 +858,6 @@ func (d *Daemon) channelPostMember(ctx context.Context, row models.ChannelMember
 	}
 	if len(files) > 0 {
 		extra[attachedFilesExtraKey] = files
-	}
-	if len(items) > 0 {
-		extra[attachedItemsExtraKey] = items
 	}
 	ctxA, cancelA := appendCtx(context.Background())
 	postedSeq, aerr := d.sessionStore.AppendDurable(ctxA, sessionstore.Event{

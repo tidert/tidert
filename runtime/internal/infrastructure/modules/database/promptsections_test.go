@@ -33,13 +33,8 @@ func (f *promptTestAppMgr) SetBYOK(context.Context, string, bool) error         
 func (f *promptTestAppMgr) SetAppPieces(context.Context, string, []string) error { return nil }
 func (f *promptTestAppMgr) SetDisplayName(context.Context, string, string) error { return nil }
 func (f *promptTestAppMgr) Reload(context.Context, string) error                 { return nil }
-func (f *promptTestAppMgr) CheckUpdate(context.Context, string, string) (*appmgr.UpdateInfo, error) {
-	return nil, nil
-}
-func (f *promptTestAppMgr) List(context.Context, bool) ([]appmgr.App, error) { return nil, nil }
-func (f *promptTestAppMgr) BrokenApps() []appmgr.BrokenApp                   { return nil }
-func (f *promptTestAppMgr) ReconcileHubApps(context.Context)                 {}
-func (f *promptTestAppMgr) RefreshVersionCache(context.Context)              {}
+func (f *promptTestAppMgr) List(context.Context, bool) ([]appmgr.App, error)     { return nil, nil }
+func (f *promptTestAppMgr) BrokenApps() []appmgr.BrokenApp                       { return nil }
 func (f *promptTestAppMgr) ListDisabled(context.Context) ([]appmgr.App, error) {
 	return nil, nil
 }

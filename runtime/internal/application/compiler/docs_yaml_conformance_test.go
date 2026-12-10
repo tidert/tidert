@@ -22,8 +22,6 @@ import (
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/previewshot"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
 	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"

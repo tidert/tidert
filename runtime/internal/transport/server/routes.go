@@ -35,8 +35,6 @@ func (d *Daemon) readinessHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Daemon) MountAPI() {
-	d.wirePreviewSnapshot()
-
 	r := d.httpSrv.Router()
 
 	r.Get("/health", livenessHandler)
@@ -44,10 +42,6 @@ func (d *Daemon) MountAPI() {
 
 	d.mountAPIv1(r)
 
-	// Unauthenticated guest catalogue for the landing page (AppSelector) -
-	// see isPubliclyVisible in api_apps.go for exactly what's exposed
-	// (bundled apps only, nothing a real user installed or owns).
-	r.With(d.panicRecoverer).Get("/api/public/apps", d.publicListApps)
 	if d.cfg != nil && d.cfg.PublicAPI.Enabled {
 		d.mountPublishedPublic(r)
 	}
@@ -61,14 +55,7 @@ func (d *Daemon) MountAPI() {
 	r.With(d.panicRecoverer).Get("/api/public/meta/callback", d.metaCallback)
 	r.With(d.panicRecoverer).Get("/api/public/meta/{page_id}", d.metaVerify)
 	r.With(d.panicRecoverer).Post("/api/public/meta/{page_id}", d.metaInbound)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/manifest", d.publicGetManifest)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/icon", d.publicServeIcon)
-	r.With(d.panicRecoverer).Get("/api/public/apps/{app_id}/templates", d.publicListTemplates)
 
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/serve/*",
-		d.servePreviewFile,
-	)
 	r.With(d.panicRecoverer).Get(
 		"/api/apps/{app_id}/sessions/{session_id}/workspace/download/*",
 		d.serveWorkspaceDownload,
@@ -77,46 +64,6 @@ func (d *Daemon) MountAPI() {
 		"/api/apps/{app_id}/web-static/*",
 		d.serveAppWeb,
 	)
-	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/templates/{template_id}/preview", d.serveTemplatePreview)
-	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/templates/{template_id}/preview/*", d.serveTemplatePreview)
-	r.With(d.panicRecoverer).Post(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/runtime",
-		d.postPreviewRuntime,
-	)
-	// One-click recompile: runs the app-declared preview build command in the
-	// session workdir (no agent turn). Auth-gated + app-visible.
-	r.With(d.panicRecoverer).Post(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/compile",
-		d.postPreviewCompile,
-	)
-	// The driving shim as a standalone script, so a frame the daemon does not
-	// serve HTML for (an outer client) can load the same code. Carries no
-	// secrets; every command it posts is still preview-token authenticated.
-	r.With(d.panicRecoverer).Get("/api/preview/agent.js", d.servePreviewAgentJS)
-	// Internal callback: the background service posts here after each run (incl.
-	// a rate-limit retry) so the daemon fans a live "automation_run" event to the
-	// owner — a client's executions view updates instantly, no polling. Ops-token gated.
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/thumb",
-		d.servePreviewThumb,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/tree",
-		d.getPreviewTree,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/web-preview",
-		d.getPreviewWebPreview,
-	)
-	r.With(d.panicRecoverer).Get(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/files/*",
-		d.getPreviewFile,
-	)
-	r.With(d.panicRecoverer).Put(
-		"/api/apps/{app_id}/sessions/{session_id}/preview/files/*",
-		d.putPreviewFile,
-	)
-	r.NotFound(d.previewRootFallback)
 
 	r.With(d.panicRecoverer).Get("/api/apps/{app_id}/oauth/callback", d.mcpOAuthCallback)
 	r.With(d.panicRecoverer).Get("/api/oauth/mcp/callback", d.mcpOAuthCallback)
@@ -206,12 +153,8 @@ func (d *Daemon) MountAPI() {
 				r.Get("/env-vars", d.envVarsList)
 				r.Post("/env-vars", d.envVarsSet)
 				r.Delete("/env-vars/{key}", d.envVarsDelete)
-				r.Post("/resume", func(w http.ResponseWriter, r *http.Request) { notImplemented(w, "session.resume") })
-				r.Post("/undo", func(w http.ResponseWriter, r *http.Request) { notImplemented(w, "session.undo") })
 				r.Post("/fork", d.forkSession)
 				r.Get("/export", d.exportSession)
-				r.Get("/preview", func(w http.ResponseWriter, r *http.Request) { notImplemented(w, "session.preview") })
-				r.Get("/images/{image_id}", func(w http.ResponseWriter, r *http.Request) { notImplemented(w, "session.images") })
 			})
 		})
 
@@ -378,7 +321,6 @@ func (d *Daemon) MountAPI() {
 
 func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/install", d.installApp)
-	r.Post("/api/hub/install", d.hubInstall)
 	r.Post("/api/apps/{app_id}/join", d.joinApp)
 	r.Post("/api/apps/{app_id}/leave", d.leaveApp)
 	r.Get("/api/team/agents", d.listTeamAgents)
@@ -396,7 +338,6 @@ func (d *Daemon) mountAppRoutes(r chi.Router) {
 	r.Post("/api/apps/{app_id}/copy", d.copyApp)
 	r.Put("/api/apps/{app_id}/display-name", d.setAppDisplayName)
 	r.Post("/api/apps/{app_id}/reload", d.reloadApp)
-	r.Get("/api/apps/{app_id}/check-update", d.checkUpdate)
 
 	r.Get("/api/apps/{app_id}/requirements", d.getRequirements)
 	r.Post("/api/apps/{app_id}/requirements/provision", d.provisionRequirements)
@@ -417,14 +358,9 @@ func (d *Daemon) mountAppRoutes(r chi.Router) {
 }
 
 func (d *Daemon) mountStubs(r chi.Router) {
-	stub := func(feature string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) { notImplemented(w, feature) }
-	}
-
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/voice/audio", d.voiceAudioWS)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/voice/room", d.openVoiceRoom)
 
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace", stub("workspace.list"))
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/changes", d.getWorkspaceChanges)
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/diff", d.getWorkspaceDiff)
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/tree", d.getWorkspaceTree)
@@ -438,63 +374,18 @@ func (d *Daemon) mountStubs(r chi.Router) {
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/trash", d.getWorkspaceTrash)
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/find", d.getWorkspaceFind)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/trash/restore", d.postWorkspaceTrashRestore)
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/code-snapshot", stub("workspace.code_snapshot"))
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/preview-snapshot", stub("workspace.preview_snapshot"))
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/export", stub("workspace.export"))
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/history", d.getWorkspaceHistory)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/revert", d.postWorkspaceRevert)
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/files/{filepath}/history", d.getWorkspaceFileHistory)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/{filepath}/revert", d.postWorkspaceFileRevert)
 	r.Get("/api/apps/{app_id}/sessions/{session_id}/workspace/files/*", d.getWorkspaceFile)
 	r.Put("/api/apps/{app_id}/sessions/{session_id}/workspace/files/*", d.putWorkspaceFile)
-	r.Delete("/api/apps/{app_id}/sessions/{session_id}/workspace/files/*", stub("workspace.files_delete"))
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/approve", d.postWorkspaceApprove)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/approve-all", d.postWorkspaceApproveAll)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/approve-hunks", d.postWorkspaceApproveHunks)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/reject", d.postWorkspaceReject)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/reject-hunks", d.postWorkspaceRejectHunks)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/commit", d.postWorkspaceCommit)
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/fork", stub("workspace.fork"))
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/import", stub("workspace.import"))
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/upload/*", stub("workspace.upload"))
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/git-status", stub("workspace.git_status"))
-
-	r.Get("/api/apps/{app_id}/tools/search", stub("tools.search"))
-	r.Get("/api/apps/{app_id}/tools/categories", stub("tools.categories"))
-	r.Get("/api/apps/{app_id}/tools/categories/{category}", stub("tools.category"))
-	r.Get("/api/apps/{app_id}/tools/{tool_name}", stub("tools.get"))
-	r.Post("/api/apps/{app_id}/tools/{tool_name}/execute", stub("tools.execute"))
-
-	r.Get("/api/apps/{app_id}/widgets", stub("widgets.tree"))
-	r.Get("/api/apps/{app_id}/widgets/data/{binding}", stub("widgets.data"))
-	r.Get("/api/apps/{app_id}/widgets/data/{binding}/stream", stub("widgets.data_stream"))
-	r.Post("/api/apps/{app_id}/widgets/action", stub("widgets.action"))
-	r.Post("/api/apps/{app_id}/widgets/upload", stub("widgets.upload"))
-	r.Get("/api/apps/{app_id}/widgets/upload/{user_id}/{sid}/{file_id}/{filename}", stub("widgets.download"))
-	r.Get("/api/apps/{app_id}/widgets/validate", stub("widgets.validate"))
-	r.Post("/api/apps/{app_id}/interact", stub("interact.generic"))
-
-	r.Get("/api/apps/{app_id}/background-tasks", stub("background.list"))
-	r.Get("/api/apps/{app_id}/background-tasks/{task_id}", stub("background.get"))
-	r.Post("/api/apps/{app_id}/background-tasks", stub("background.create"))
-	r.Post("/api/apps/{app_id}/background-tasks/{task_id}/wait", stub("background.wait"))
-	r.Delete("/api/apps/{app_id}/background-tasks/{task_id}", stub("background.delete"))
-	r.Get("/api/apps/{app_id}/background-sessions", stub("bgsessions.list"))
-	r.Post("/api/apps/{app_id}/background-sessions", stub("bgsessions.create"))
-	r.Get("/api/apps/{app_id}/background-sessions/{bg_session_id}", stub("bgsessions.get"))
-	r.Get("/api/apps/{app_id}/background-sessions/{bg_session_id}/payload", stub("bgsessions.payload"))
-	r.Put("/api/apps/{app_id}/background-sessions/{bg_session_id}/payload", stub("bgsessions.set_payload"))
-	r.Delete("/api/apps/{app_id}/background-sessions/{bg_session_id}/payload", stub("bgsessions.clear_payload"))
-	r.Post("/api/apps/{app_id}/background-sessions/{bg_session_id}/pause", stub("bgsessions.pause"))
-	r.Post("/api/apps/{app_id}/background-sessions/{bg_session_id}/resume", stub("bgsessions.resume"))
-	r.Delete("/api/apps/{app_id}/background-sessions/{bg_session_id}", stub("bgsessions.delete"))
-	r.Get("/api/apps/{app_id}/activations", stub("activations.list"))
-	r.Get("/api/apps/{app_id}/activations/stats", stub("activations.stats"))
-	r.Get("/api/apps/{app_id}/activations/{activation_id}", stub("activations.get"))
-	r.Get("/api/apps/{app_id}/artifacts/{event_id}/download", stub("artifacts.download"))
-	r.Head("/api/apps/{app_id}/artifacts/{event_id}/download", stub("artifacts.head"))
-	r.Get("/api/apps/{app_id}/notifications/active", stub("notifications.active"))
-	r.Post("/api/apps/{app_id}/notifications", stub("notifications.send"))
 
 	r.Get("/api/apps/{app_id}/templates", d.listTemplates)
 	r.Get("/api/apps/{app_id}/skills", d.listSkills)
@@ -505,30 +396,12 @@ func (d *Daemon) mountStubs(r chi.Router) {
 	r.Post("/api/apps/{app_id}/snippets", d.createSnippet)
 	r.Patch("/api/apps/{app_id}/snippets/{snippet_id}", d.updateSnippet)
 	r.Delete("/api/apps/{app_id}/snippets/{snippet_id}", d.deleteSnippet)
-	r.Get("/api/apps/{app_id}/triggers", stub("triggers.list"))
-	r.Post("/api/apps/{app_id}/triggers/{trigger_id}/fire", stub("triggers.fire"))
-	r.Post("/api/apps/{app_id}/triggers/{trigger_id}/test", stub("triggers.test"))
-	r.Get("/api/apps/{app_id}/watchers", stub("watchers.list"))
-	r.Get("/api/apps/{app_id}/watchers/{watcher_id}", stub("watchers.get"))
-	r.Post("/api/apps/{app_id}/watchers", stub("watchers.create"))
-	r.Post("/api/apps/{app_id}/watchers/{watcher_id}/pause", stub("watchers.pause"))
-	r.Post("/api/apps/{app_id}/watchers/{watcher_id}/resume", stub("watchers.resume"))
-	r.Delete("/api/apps/{app_id}/watchers/{watcher_id}", stub("watchers.delete"))
-	r.Get("/api/apps/{app_id}/preview-bootstrap", stub("preview.bootstrap"))
-	r.Get("/api/apps/{app_id}/web-preview", d.getWebPreview)
-	// Mint a preview token so an outer client frame can drive its own
-	// session over the preview channel. Owner-gated (see getPreviewToken).
-	r.Get("/api/apps/{app_id}/sessions/{session_id}/preview/token", d.getPreviewToken)
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/lsp", stub("lsp.rpc"))
-	r.Post("/api/apps/{app_id}/sessions/{session_id}/lsp-cancel", stub("lsp.cancel"))
 	r.Get("/api/apps/{app_id}/oauth/authorize", d.mcpOAuthAuthorize)
 	r.Post("/api/apps/{app_id}/mcp/{server_id}/oauth-token", d.mcpOAuthTokenSet)
 	r.Delete("/api/apps/{app_id}/mcp/{server_id}/oauth-token", d.mcpOAuthTokenRevoke)
 	r.Get("/api/apps/{app_id}/mcp/pending-oauth", d.mcpPendingOAuth)
-	r.Get("/api/apps/{app_id}/payload-schema", stub("apps.payload_schema"))
 	r.Post("/api/apps/{app_id}/invoke", d.invokeOneShotApp)
 	r.Get("/api/apps/{app_id}/agent-sessions", d.agentSessionsForPicker)
-	r.Get("/api/apps/{app_id}/hooks", stub("apps.hooks"))
 	r.Get("/api/apps/{app_id}/channels/health", d.appChannelsHealth)
 }
 

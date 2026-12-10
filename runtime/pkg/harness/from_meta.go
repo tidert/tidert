@@ -62,21 +62,6 @@ type AgentMessenger interface {
 	Cancel(ctx context.Context, callerUser, messageID string) (status string, err error)
 	ListAgents(ctx context.Context, callerUser, callerApp string) ([]AgentDirectoryEntry, error)
 	AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (FileRef, error)
-	AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (ItemRef, error)
-}
-
-// ItemRef is a workspace item (a page, or a row of a board such as a task or a
-// client record) an agent hands to the human; clients render it as a card.
-type ItemRef struct {
-	Kind      string `json:"kind"`
-	ID        string `json:"id"`
-	Ref       string `json:"ref,omitempty"`
-	Title     string `json:"title"`
-	Status    string `json:"status,omitempty"`
-	BoardID   string `json:"board_id,omitempty"`
-	BoardName string `json:"board_name,omitempty"`
-	Assignee  string `json:"assignee,omitempty"`
-	Excerpt   string `json:"excerpt,omitempty"`
 }
 
 // FileRef is a durable, downloadable reference to a file in a session's workdir,

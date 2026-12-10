@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -63,9 +62,7 @@ func channelFilingBrief(ch *schema.ChannelBlock) string {
 		"- An idle project's installed dependencies (node_modules) are cleared to save disk: reinstall them (npm install) before building again.\n" +
 		"- Code lives in a " + channelCodeFolder(ch) + "/ subfolder of its project's folder (e.g. Projects/Bakery/" + channelCodeFolder(ch) + "/, with its own layout inside), never in the project folder itself nor at the root. The project folder keeps everything else about the project: brief, texts, images, deliverables.\n" +
 		"- When you save or change a file, say in your reply where it is.\n" +
-		"- When you hand a finished file to the human, attach it with context_builder.attach_file: it shows as a download in the channel.\n" +
-		"- When you point to a page, a task or a record, attach it with context_builder.attach_item: it shows as a card the human opens.\n" +
-		"- When a site you built is ready, attach its preview with context_builder.attach_item (kind preview, ref = its folder) instead of starting a server. The human sees and opens it right in the chat: never ask them to install or run anything (no npm install, no npm run dev).\n")
+		"- When you hand a finished file to the human, attach it with context_builder.attach_file: it shows as a download in the channel.\n")
 	return b.String()
 }
 
@@ -287,19 +284,18 @@ func attachedFileOf(tc *sessionstore.ToolCallState, resultText string) (attached
 	return f, true
 }
 
-func (d *Daemon) attachmentsSince(sid string, since uint64) ([]attachedFile, []harness.ItemRef) {
+func (d *Daemon) attachmentsSince(sid string, since uint64) []attachedFile {
 	st, err := d.sessionStore.State(sid)
 	if err != nil || st == nil {
-		return nil, nil
+		return nil
 	}
 	st.RLock()
 	defer st.RUnlock()
 	return attachmentsIn(st, since)
 }
 
-func attachmentsIn(st *sessionstore.SessionState, since uint64) ([]attachedFile, []harness.ItemRef) {
+func attachmentsIn(st *sessionstore.SessionState, since uint64) []attachedFile {
 	var files []attachedFile
-	var items []harness.ItemRef
 	seen := map[string]bool{}
 	for i := len(st.Messages) - 1; i >= 0; i-- {
 		m := st.Messages[i]
@@ -325,47 +321,10 @@ func attachmentsIn(st *sessionstore.SessionState, since uint64) ([]attachedFile,
 				seen[f.SessionID+"|"+f.Path] = true
 				files = append(files, f)
 			}
-			if it, ok := attachedItemOf(tc, text); ok && !seen[it.Kind+"|"+it.ID] {
-				seen[it.Kind+"|"+it.ID] = true
-				items = append(items, it)
-			}
 		}
 	}
 	for l, r := 0, len(files)-1; l < r; l, r = l+1, r-1 {
 		files[l], files[r] = files[r], files[l]
 	}
-	for l, r := 0, len(items)-1; l < r; l, r = l+1, r-1 {
-		items[l], items[r] = items[r], items[l]
-	}
-	return files, items
-}
-
-const itemExcerptRunes = 180
-
-func (d *Daemon) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (harness.ItemRef, error) {
-	resolve, ok := itemKinds[strings.ToLower(strings.TrimSpace(kind))]
-	if !ok {
-		return harness.ItemRef{}, fmt.Errorf("kind must be %s", itemKindList())
-	}
-	return resolve(d, ctx, callerUser, callerSession, strings.TrimSpace(ref))
-}
-
-const attachedItemsExtraKey = "attached_items"
-
-func attachedItemOf(tc *sessionstore.ToolCallState, resultText string) (harness.ItemRef, bool) {
-	if tc == nil || tc.Status != "completed" || tc.Error != "" || !strings.HasSuffix(strings.ToLower(tc.Name), "attach_item") {
-		return harness.ItemRef{}, false
-	}
-	var item harness.ItemRef
-	if s, ok := tc.Output.(string); ok && s != "" {
-		resultText = s
-	} else if tc.Output != nil {
-		if raw, err := json.Marshal(tc.Output); err == nil {
-			resultText = string(raw)
-		}
-	}
-	if json.Unmarshal([]byte(resultText), &item) != nil || item.ID == "" || item.Kind == "" {
-		return harness.ItemRef{}, false
-	}
-	return item, true
+	return files
 }

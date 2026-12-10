@@ -859,7 +859,6 @@ func (d *Daemon) getWorkspaceTree(w http.ResponseWriter, r *http.Request) {
 		Size       int64       `json:"size,omitempty"`
 		Modified   string      `json:"modified,omitempty"`
 		Project    bool        `json:"project,omitempty"`
-		Site       bool        `json:"site,omitempty"`
 		ModifiedBy *fileAuthor `json:"modified_by,omitempty"`
 		CreatedBy  *fileAuthor `json:"created_by,omitempty"`
 	}
@@ -889,7 +888,6 @@ func (d *Daemon) getWorkspaceTree(w http.ResponseWriter, r *http.Request) {
 		}
 		if isDir {
 			entry.Project = isCodeProject(filepath.Join(abs, name))
-			entry.Site = !skipPreviewSubdir(name) && findPreviewEntryIn(wd, childRel) != ""
 		} else if rec, ok := authors[childRel]; ok {
 			entry.ModifiedBy, entry.CreatedBy = rec.ModifiedBy, rec.CreatedBy
 		}
