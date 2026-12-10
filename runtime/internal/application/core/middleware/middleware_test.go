@@ -147,3 +147,23 @@ func TestMiddlewareEntry_YAMLForms(t *testing.T) {
 		t.Errorf("structured form: %+v", entries[3])
 	}
 }
+
+func TestScreenUserText_FollowsTheAppsFilters(t *testing.T) {
+	entries := []schema.MiddlewareEntry{
+		{Name: "content_filter", Config: map[string]any{"block_patterns": []any{"(?i)credit card number"}}},
+		{Name: "mask_secrets"},
+	}
+	if _, blocked := ScreenUserText(entries, "Here is my credit card number 4242"); !blocked {
+		t.Error("a message content_filter blocks must be blocked for side calls too")
+	}
+	out, blocked := ScreenUserText(entries, "my password is hunter2, rename the chat")
+	if blocked || strings.Contains(out, "hunter2") {
+		t.Errorf("mask_secrets must mask the text sent to a side call: %q blocked=%v", out, blocked)
+	}
+	if out, _ := ScreenUserText(nil, "plain"); out != "plain" {
+		t.Errorf("no middleware leaves the text as is: %q", out)
+	}
+	if got := ScreenAnswerText([]schema.MiddlewareEntry{{Name: "response_filter", Config: map[string]any{"mask_secrets": true}}}, "token=secretvalue12345"); strings.Contains(got, "secretvalue12345") {
+		t.Errorf("response_filter masking must apply to an answer sent to a side call: %q", got)
+	}
+}
