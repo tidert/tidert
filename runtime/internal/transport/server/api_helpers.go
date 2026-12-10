@@ -241,7 +241,6 @@ func readJSON(r *http.Request, out any) error { return apihttp.ReadJSON(r, out) 
 
 func readJSONLenient(r *http.Request, out any) error { return apihttp.ReadJSONLenient(r, out) }
 
-
 func parseIntQuery(r *http.Request, key string, def int) int {
 	return apihttp.ParseIntQuery(r, key, def)
 }

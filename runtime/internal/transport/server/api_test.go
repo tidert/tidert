@@ -538,7 +538,6 @@ func TestAPI_AppStatus_OK(t *testing.T) {
 	}
 }
 
-
 func TestAPI_HealthAndReady_Return200(t *testing.T) {
 	h := newAPIHarness(t)
 	h.mux.Get("/health", livenessHandler)

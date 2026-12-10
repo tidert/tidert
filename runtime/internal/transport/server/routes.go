@@ -457,9 +457,6 @@ func (d *Daemon) mountStubs(r chi.Router) {
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/files/reject-hunks", d.postWorkspaceRejectHunks)
 	r.Post("/api/apps/{app_id}/sessions/{session_id}/workspace/commit", d.postWorkspaceCommit)
 
-
-
-
 	r.Get("/api/apps/{app_id}/templates", d.listTemplates)
 	r.Get("/api/apps/{app_id}/skills", d.listSkills)
 	r.Post("/api/apps/{app_id}/skills", d.createSkill)
