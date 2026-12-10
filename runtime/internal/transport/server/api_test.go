@@ -162,7 +162,6 @@ func newAPIHarness(t *testing.T) *apiHarness {
 				r.Post("/tasks/{task_id}/cancel", d.cancelBackgroundTask)
 				r.Post("/fork", d.forkSession)
 				r.Get("/export", d.exportSession)
-				r.Post("/resume", func(w http.ResponseWriter, r *http.Request) { notImplemented(w, "resume") })
 			})
 		})
 		r.Get("/api/apps/{app_id}/approvals", d.listApprovals)
@@ -539,23 +538,6 @@ func TestAPI_AppStatus_OK(t *testing.T) {
 	}
 }
 
-func TestAPI_NotImplemented_ReturnsCleanShape(t *testing.T) {
-	h := newAPIHarness(t)
-	_, body := h.do(t, "POST", "/api/apps/app-1/sessions", "user-A", `{}`)
-	var created map[string]any
-	decodeBody(t, body, &created)
-	sid := created["session_id"].(string)
-
-	code, body := h.do(t, "POST", "/api/apps/app-1/sessions/"+sid+"/resume", "user-A", "")
-	if code != http.StatusNotImplemented {
-		t.Fatalf("expected 501, got %d", code)
-	}
-	var resp map[string]any
-	decodeBody(t, body, &resp)
-	if resp["error"] != "not_implemented" || resp["feature"] != "resume" {
-		t.Fatalf("not_implemented shape: %+v", resp)
-	}
-}
 
 func TestAPI_HealthAndReady_Return200(t *testing.T) {
 	h := newAPIHarness(t)
