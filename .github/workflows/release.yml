@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - runtime/scripts/install.sh
+      - runtime/scripts/install.ps1
       - runtime/Dockerfile
       - gateway/Dockerfile
       - dashboard/Dockerfile
@@ -156,7 +157,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        runner: [ubuntu-latest, macos-15]
+        runner: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -168,6 +169,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Install from the built archives, as a user would
+        if: runner.os != 'Windows'
         shell: bash
         env:
           TIDE_VERSION: ${{ needs.version.outputs.tag }}
@@ -181,6 +183,40 @@ jobs:
           tide version
           test -f "$HOME/.tide/config.yaml"
           tided -h >/dev/null 2>&1 || test $? -le 2
+          cd "$RUNNER_TEMP"
+          tided -config "$HOME/.tide/config.yaml" run > tided.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/health >/dev/null; then up=1; break; fi
+            sleep 1
+          done
+          kill %1 || true
+          if [[ -z "${up:-}" ]]; then cat tided.log; exit 1; fi
+
+      - name: Install from the built archives, as a user would (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TIDE_VERSION: ${{ needs.version.outputs.tag }}
+          TIDE_ASSETS_DIR: ${{ github.workspace }}\dist
+          TIDE_SKIP_SERVICE: "1"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = $env:TIDE_VERSION.TrimStart("v")
+          Get-ChildItem dist -Filter *.tar.gz | ForEach-Object { "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content "dist\checksums-$dir.txt"
+          ./runtime/scripts/install.ps1
+          $bin = Join-Path $env:LOCALAPPDATA "tide\bin"
+          & "$bin\tide.exe" version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $config = Join-Path $env:APPDATA "tide\config.yaml"
+          if (-not (Test-Path $config)) { throw "no config at $config" }
+          Set-Location $env:RUNNER_TEMP
+          $tided = Start-Process -FilePath "$bin\tided.exe" -ArgumentList "-config", $config, "run" -RedirectStandardOutput tided.out -RedirectStandardError tided.err -PassThru -NoNewWindow
+          $up = $false
+          foreach ($i in 1..60) {
+            try { Invoke-WebRequest -Uri http://127.0.0.1:8000/health -UseBasicParsing | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 1 }
+          }
+          Stop-Process -Id $tided.Id -Force -ErrorAction SilentlyContinue
+          if (-not $up) { Get-Content tided.out, tided.err; throw "tided did not answer on /health" }
 
   images:
     name: Image ${{ matrix.name }}

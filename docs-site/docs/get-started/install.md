@@ -43,7 +43,9 @@ agents reach it through the gateway. `docker compose down` stops everything;
 the data stays in Docker volumes. Keep `.env`: it holds the keys that encrypt
 the gateway's provider keys.
 
-## The binaries: Linux and macOS
+## The binaries: Linux, macOS and Windows
+
+Linux and macOS:
 
 ```bash
 curl -fsSL https://github.com/tidert/tidert/releases/latest/download/install.sh | bash
@@ -68,7 +70,17 @@ tided -config ~/.tide/config.yaml run
 tide status
 ```
 
-On Windows, `install.ps1` from the same release does the same.
+On Windows (x64; Windows on Arm runs the x64 build through its built-in
+emulation), in PowerShell:
+
+```powershell
+iex "& { $(irm https://github.com/tidert/tidert/releases/latest/download/install.ps1) }"
+```
+
+It checks the archive the same way, installs in `%LOCALAPPDATA%\tide`, adds
+`%LOCALAPPDATA%\tide\bin` to your `PATH`, writes `%APPDATA%\tide\config.yaml`
+and registers the `tided` service when run from an administrator terminal. It
+reads `TIDE_VERSION` and `TIDE_SKIP_SERVICE` too.
 
 ## From source
 
