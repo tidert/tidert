@@ -7,14 +7,35 @@ sidebar_position: 0
 
 # Install
 
-The runtime is one Go program and its workers. Run it from the repository,
-on Linux or macOS, with Go 1.27 or Docker.
+The runtime is one Go program and its workers. Install a release on Linux,
+macOS or Windows, or run it from the repository with Go 1.27 or Docker.
+
+## From a release
+
+Linux and macOS (amd64 and arm64):
+
+```bash
+curl -fsSL https://github.com/tidert/tidert/releases/latest/download/install.sh | bash
+```
+
+Windows (x64; Windows on Arm runs it through its built-in emulation), in PowerShell:
+
+```powershell
+iex "& { $(irm https://github.com/tidert/tidert/releases/latest/download/install.ps1) }"
+```
+
+Both check each archive against the release's checksums, install `tide`, `tided`
+and `tide-gateway` (in `~/.local/bin`, or `%LOCALAPPDATA%\tide\bin` added to
+your `PATH` on Windows), write a starting config (`~/.tide/config.yaml`,
+or `%APPDATA%\tide\config.yaml` on Windows) and register `tided` as a service
+(on Windows, from an administrator terminal). Set `TIDE_VERSION=v0.1.0` to pick
+a version. Start it by hand with `tided -config <config> run`.
 
 ## With Docker: runtime, gateway and dashboard
 
 ```bash
 git clone https://github.com/tidert/tidert.git
-cd tide/deploy/quickstart
+cd tidert/deploy/quickstart
 ./up.sh
 ```
 
@@ -34,7 +55,7 @@ the data stays in Docker volumes.
 
 ```bash
 git clone https://github.com/tidert/tidert.git
-cd tide/runtime
+cd tidert/runtime
 make build
 ./bin/tided -config config.example.yaml run
 ```
