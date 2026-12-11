@@ -43,6 +43,44 @@ Needs Go, Python 3.10+, `curl` and `jq`. The LangGraph side installs its package
 
 To be filled from a run on a dedicated machine. Write down the CPU, the RAM, the OS and the commit.
 
+## Sub-agents in parallel
+
+```bash
+bench/parallel/run.sh
+```
+
+A coordinator hands one task each to N sub-agents at once and waits for all of them. Each sub-agent runs `STEPS` steps. One step is a model call that takes `WAIT_MS`, followed by `CPU_MS` of work in the agent's own code: parsing a reply, cutting a mail, counting tokens. The model is simulated on both sides, so the figures are the cost of the runtime: starting the sub-agents, running them, persisting them, gathering the results.
+
+| | TideRT | LangGraph |
+|---|---|---|
+| Code | `bench/parallel/tide` | `bench/parallel/langgraph/fanout.py` |
+| Fan-out | `SpawnBatch` and `WaitAll` of the sub-agent manager | `Send` to a worker node, `max_concurrency` = N |
+| Each sub-agent | its own conversation, written to the journal | one async node |
+| Persistence | the production journal settings of `config.Defaults()`: fsync on | `AsyncSqliteSaver` |
+
+The two scenarios answer two questions:
+
+- **`CPU_MS=0`**: how many sub-agents waiting on a model the runtime carries, and what each one costs.
+- **`CPU_MS=1.25`**: whether the sub-agents' own work runs on every core. The same TideRT run is repeated with `CORES` cores. With true parallelism, the time falls as cores are added.
+
+Each measurement runs in a new process. The script prints the time to finish all sub-agents, the peak memory per sub-agent and the persistence used. Every line also goes to `results.jsonl`.
+
+| Variable | Default | |
+|---|---|---|
+| `AGENTS` | `100 1000 5000 10000` | sub-agents started at once |
+| `STEPS` | `4` | model calls per sub-agent |
+| `WAIT_MS` | `250` | time each model call takes |
+| `CPU_MS` | `0 1.25` | work after each model call, per scenario |
+| `CORES` | `1 4 8 16` | core counts for the TideRT scaling run |
+| `ONLY` | | `tide` or `langgraph` |
+| `WORK` | a temp dir | builds, virtualenv and `results.jsonl` |
+
+The full series starts tens of thousands of sub-agents: run it on a machine you can load.
+
+### Results
+
+To be filled from a run on a dedicated machine. Write down the CPU, the RAM, the disk, the OS and the commit.
+
 ## Making it fairer
 
 Open an issue or a pull request if you think one side is set up badly. The aim is a comparison both communities agree with, not a flattering one.
