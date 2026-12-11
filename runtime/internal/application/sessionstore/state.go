@@ -29,6 +29,8 @@ type SessionState struct {
 	WorkspaceFiles    map[string]*FileState
 	Todos             []Todo
 	Children          []ChildAgent
+	childAt           map[string]int
+	childIndexed      int
 	ownerID           atomic.Value
 	Queue             []QueueEntry
 	BackgroundTasks   []BackgroundTaskState
@@ -195,6 +197,8 @@ type ChildAgent struct {
 	ChildSessionID string `json:"child_session_id,omitempty"`
 	Status         string `json:"status"`
 	ResultSummary  string `json:"result_summary,omitempty"`
+	Task           string `json:"task,omitempty"`
+	Error          string `json:"error,omitempty"`
 	Depth          int    `json:"depth,omitempty"`
 	Fork           bool   `json:"fork,omitempty"`
 	SpawnedAt      int64  `json:"spawned_at"`
@@ -321,6 +325,32 @@ func NewSessionState(sessionID string) *SessionState {
 }
 
 func (s *SessionState) RLock() { s.mu.RLock() }
+
+func (s *SessionState) childIndexLocked(runID string) int {
+	if s.childAt == nil || s.childIndexed > len(s.Children) {
+		s.childAt, s.childIndexed = make(map[string]int, len(s.Children)), 0
+	}
+	for ; s.childIndexed < len(s.Children); s.childIndexed++ {
+		if id := s.Children[s.childIndexed].RunID; id != "" {
+			if _, seen := s.childAt[id]; !seen {
+				s.childAt[id] = s.childIndexed
+			}
+		}
+	}
+	if i, ok := s.childAt[runID]; ok {
+		return i
+	}
+	return -1
+}
+
+func (s *SessionState) Child(runID string) (ChildAgent, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.childIndexLocked(runID); i >= 0 {
+		return s.Children[i], true
+	}
+	return ChildAgent{}, false
+}
 
 func (s *SessionState) owner() string {
 	if v, ok := s.ownerID.Load().(string); ok {

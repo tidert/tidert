@@ -85,7 +85,8 @@ If the message is refused, the stream carries one `error` event after
 conversation of the account behind the key, as they happen: a message, a tool
 call, an approval asked, a turn that ends. Each event carries `conversation`
 and `agent`, so an application that works for its users (a task board, a CRM)
-can react without opening one stream per conversation. `?agent=` keeps one
+can react without opening one stream per conversation. A sub-agent's events
+carry `parent`, the conversation that started it. `?agent=` keeps one
 agent's conversations; `?deltas=true` adds the words of the answers as they
 are written. A connected application needs `conversations:read`. The stream is
 live only: after a reconnection, read a conversation's messages to catch up.
@@ -113,6 +114,40 @@ not run and nothing is billed.
 
 A conversation of another user, or of another project, answers `404`: it does
 not exist for you.
+
+## Sub-agents
+
+An agent can hand tasks to sub-agents, which work at the same time. Each
+sub-agent's run is a conversation of its own, owned by the same user, with an
+id that starts with `sub_`.
+
+```bash
+curl https://agents.example.com/v1/conversations/34428ad3-…/agents \
+  -H "Authorization: Bearer sk_..." -H "Runtime-User: user_482"
+```
+
+```json
+{
+  "data": [
+    { "run": "writer#3fa9c1d2e4", "agent": "writer", "conversation": "sub_MzQ0Mjhh…",
+      "status": "completed", "task": "Draft the reply to Lena", "result": "Hi Lena, …",
+      "tool_calls": 2, "duration_ms": 4200, "usage": { "input_tokens": 1800, "output_tokens": 240 },
+      "started_at": "…", "ended_at": "…" }
+  ],
+  "next_cursor": null
+}
+```
+
+`status` is `running`, `completed`, `failed` (with `error`) or `cancelled`.
+`result` is the start of the sub-agent's answer; its messages hold all of it.
+
+Every call on a conversation works on a run: `GET /v1/conversations/{id}`
+(with `parent` and `run`), its messages, its events as they happen, its
+approvals, and `cancel`, which stops that sub-agent only. A run takes no new
+message and is deleted with its parent: both answer `409 subagent_conversation`.
+
+The parent's events say when a run starts and ends: `agent.started`,
+`agent.progress` every few seconds, `agent.ended`.
 
 ## Stop, decide, delete
 

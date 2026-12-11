@@ -154,6 +154,7 @@ func hydrateFromSnapshot(s *SessionState, snap *SessionSnapshot) {
 	}
 	s.Todos = append(s.Todos[:0], snap.Todos...)
 	s.Children = append(s.Children[:0], snap.Children...)
+	s.childAt = nil
 	s.BackgroundTasks = append(s.BackgroundTasks[:0], snap.BackgroundTasks...)
 	if len(snap.Widgets) > 0 {
 		s.Widgets = cloneWidgets(snap.Widgets)

@@ -405,6 +405,7 @@ func (b *Bus) AppendDurableBatch(ctx context.Context, evs []Event) ([]uint64, er
 	committed := 0
 	for k := range evs {
 		if results[k] != nil {
+			seqs[k] = 0
 			if firstErr == nil {
 				firstErr = results[k]
 			}

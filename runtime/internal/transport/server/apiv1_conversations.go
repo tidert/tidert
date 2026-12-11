@@ -77,9 +77,9 @@ func (d *Daemon) v1Conversation(w http.ResponseWriter, r *http.Request) (sid, ag
 	if !v1NeedUser(w, r) {
 		return "", "", false
 	}
-	sid = chi.URLParam(r, "conversation")
+	sid, known := v1InternalID(chi.URLParam(r, "conversation"))
 	notFound := v1Problem{Status: http.StatusNotFound, Code: "conversation_not_found", Message: "no conversation with this id for this key"}
-	if !v1ConversationRe.MatchString(sid) || d.sessionStore == nil {
+	if !known || d.sessionStore == nil {
 		v1Fail(w, r, notFound)
 		return "", "", false
 	}
@@ -224,7 +224,14 @@ func v1Status(running bool, pending []v1Approval) string {
 
 func (d *Daemon) v1ConversationView(sid, agent string) map[string]any {
 	running, _, pending := d.v1Progress(sid, 0)
-	out := map[string]any{"id": sid, "agent": agent, "status": v1Status(running, pending), "pending_approvals": nonNil(pending)}
+	out := map[string]any{"id": v1PublicID(sid), "agent": agent, "status": v1Status(running, pending), "pending_approvals": nonNil(pending)}
+	if root, _, isRun := v1SplitRun(sid); isRun {
+		run := d.v1RunOf(sid)
+		out["parent"], out["run"] = root, run
+		if s, _ := run["status"].(string); s != "" && len(pending) == 0 {
+			out["status"] = s
+		}
+	}
 	if !running && len(pending) == 0 {
 		_, replies, _ := d.v1Progress(sid, 0)
 		if failure := d.v1LastError(sid, 0, replies); failure != nil {
@@ -543,7 +550,7 @@ func (d *Daemon) v1GetConversation(w http.ResponseWriter, r *http.Request) {
 
 func (d *Daemon) v1DeleteConversation(w http.ResponseWriter, r *http.Request) {
 	sid, agent, ok := d.v1Conversation(w, r)
-	if !ok {
+	if !ok || v1RefuseRun(w, r, sid, "delete") {
 		return
 	}
 	x := d.v1Call(r, http.MethodDelete, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid, nil, nil)
@@ -626,7 +633,7 @@ func v1HoldOpen(w http.ResponseWriter, wait int) {
 
 func (d *Daemon) v1SendMessage(w http.ResponseWriter, r *http.Request) {
 	sid, agent, ok := d.v1Conversation(w, r)
-	if !ok {
+	if !ok || v1RefuseRun(w, r, sid, "write to") {
 		return
 	}
 	var req v1SendReq
@@ -718,6 +725,11 @@ func (d *Daemon) v1ListMessages(w http.ResponseWriter, r *http.Request) {
 func (d *Daemon) v1Cancel(w http.ResponseWriter, r *http.Request) {
 	sid, agent, ok := d.v1Conversation(w, r)
 	if !ok {
+		return
+	}
+	if v1IsRun(sid) {
+		d.v1CancelRun(sid)
+		v1OK(w, http.StatusOK, d.v1ConversationView(sid, agent))
 		return
 	}
 	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/abort", nil, map[string]any{})

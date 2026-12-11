@@ -161,6 +161,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Post("/conversations/{conversation}/messages", d.v1SendMessage)
 		r.Get("/conversations/{conversation}/messages", d.v1ListMessages)
 		r.Get("/conversations/{conversation}/events", d.v1ConversationEvents)
+		r.Get("/conversations/{conversation}/agents", d.v1ListRuns)
 		r.Get("/events", d.v1AllEvents)
 		r.Post("/files", d.v1UploadFile)
 		r.Post("/conversations/{conversation}/cancel", d.v1Cancel)

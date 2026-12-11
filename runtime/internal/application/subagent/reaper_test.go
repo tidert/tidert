@@ -2,9 +2,11 @@ package subagent
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
 )
@@ -93,5 +95,12 @@ func TestManager_ReaperKeepsRunningAgents(t *testing.T) {
 	m.reapAll()
 	if got := rootCount(m); got != 0 {
 		t.Fatalf("after completion: roots=%d, want 0", got)
+	}
+}
+
+func TestTruncateRunesNeverSplitsACharacter(t *testing.T) {
+	got := truncateRunes(strings.Repeat("é", 600), 500)
+	if !utf8.ValidString(got) || utf8.RuneCountInString(got) != 500 {
+		t.Fatalf("got %d runes, valid=%v", utf8.RuneCountInString(got), utf8.ValidString(got))
 	}
 }

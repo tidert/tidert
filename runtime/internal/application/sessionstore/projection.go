@@ -347,6 +347,7 @@ func applyLocked(s *SessionState, ev *Event) {
 			Kind:           ev.Agent.Kind,
 			ChildSessionID: ev.Agent.ChildSessionID,
 			Status:         orDefault(ev.Agent.Status, "running"),
+			Task:           ev.Agent.Task,
 			Depth:          ev.Agent.Depth,
 			Fork:           ev.Agent.Fork,
 			SpawnedAt:      ev.TsUnixNano,
@@ -357,59 +358,58 @@ func applyLocked(s *SessionState, ev *Event) {
 		if ev.Agent == nil || ev.Agent.RunID == "" {
 			return
 		}
-		for i := range s.Children {
-			if s.Children[i].RunID != ev.Agent.RunID {
-				continue
-			}
-			c := &s.Children[i]
-			if ev.Agent.ToolCalls > 0 {
-				c.ToolCalls = ev.Agent.ToolCalls
-			}
-			if ev.Agent.LLMCalls > 0 {
-				c.LLMCalls = ev.Agent.LLMCalls
-			}
-			if ev.Agent.TokensIn > 0 {
-				c.TokensIn = ev.Agent.TokensIn
-			}
-			if ev.Agent.TokensOut > 0 {
-				c.TokensOut = ev.Agent.TokensOut
-			}
-			if ev.Agent.Children > 0 {
-				c.Children = ev.Agent.Children
-			}
-			if ev.Agent.DurationMs > 0 {
-				c.DurationMs = ev.Agent.DurationMs
-			}
-			if ev.Agent.CurrentTool != "" {
-				c.CurrentTool = ev.Agent.CurrentTool
-			}
-			if ev.Agent.Status != "" {
-				c.Status = ev.Agent.Status
-			}
-			c.UpdatedAt = ev.TsUnixNano
+		i := s.childIndexLocked(ev.Agent.RunID)
+		if i < 0 {
 			return
 		}
+		c := &s.Children[i]
+		if ev.Agent.ToolCalls > 0 {
+			c.ToolCalls = ev.Agent.ToolCalls
+		}
+		if ev.Agent.LLMCalls > 0 {
+			c.LLMCalls = ev.Agent.LLMCalls
+		}
+		if ev.Agent.TokensIn > 0 {
+			c.TokensIn = ev.Agent.TokensIn
+		}
+		if ev.Agent.TokensOut > 0 {
+			c.TokensOut = ev.Agent.TokensOut
+		}
+		if ev.Agent.Children > 0 {
+			c.Children = ev.Agent.Children
+		}
+		if ev.Agent.DurationMs > 0 {
+			c.DurationMs = ev.Agent.DurationMs
+		}
+		if ev.Agent.CurrentTool != "" {
+			c.CurrentTool = ev.Agent.CurrentTool
+		}
+		if ev.Agent.Status != "" {
+			c.Status = ev.Agent.Status
+		}
+		c.UpdatedAt = ev.TsUnixNano
 
 	case EventAgentResult:
 		if ev.Agent == nil || ev.Agent.RunID == "" {
 			return
 		}
-		for i := range s.Children {
-			if s.Children[i].RunID == ev.Agent.RunID {
-				s.Children[i].Status = orDefault(ev.Agent.Status, "completed")
-				s.Children[i].ResultSummary = ev.Agent.ResultSummary
-				s.Children[i].CompletedAt = ev.TsUnixNano
-				s.Children[i].UpdatedAt = ev.TsUnixNano
-				s.Children[i].CurrentTool = ""
-				s.Children[i].ToolCalls = ev.Agent.ToolCalls
-				s.Children[i].LLMCalls = ev.Agent.LLMCalls
-				s.Children[i].TokensIn = ev.Agent.TokensIn
-				s.Children[i].TokensOut = ev.Agent.TokensOut
-				s.Children[i].Children = ev.Agent.Children
-				s.Children[i].DurationMs = ev.Agent.DurationMs
-				return
-			}
+		i := s.childIndexLocked(ev.Agent.RunID)
+		if i < 0 {
+			return
 		}
+		c := &s.Children[i]
+		c.Status = orDefault(ev.Agent.Status, "completed")
+		c.ResultSummary = ev.Agent.ResultSummary
+		c.Error = ev.Agent.Error
+		c.CompletedAt = ev.TsUnixNano
+		c.UpdatedAt = ev.TsUnixNano
+		c.CurrentTool = ""
+		c.ToolCalls = ev.Agent.ToolCalls
+		c.LLMCalls = ev.Agent.LLMCalls
+		c.TokensIn = ev.Agent.TokensIn
+		c.TokensOut = ev.Agent.TokensOut
+		c.Children = ev.Agent.Children
+		c.DurationMs = ev.Agent.DurationMs
 
 	case EventBackgroundTask:
 		if ev.Background == nil || ev.Background.TaskID == "" {

@@ -668,3 +668,38 @@ func TestBus_CompactionEmittedViaBusHasSeq(t *testing.T) {
 	}
 	_ = flusher.Flush(ctx)
 }
+
+func TestProjection_RunUpdatesFindTheirRunAmongMany(t *testing.T) {
+	s := NewSessionState("root")
+	const runs = 2000
+	for i := 0; i < runs; i++ {
+		Apply(s, &Event{Type: EventAgentSpawn, SessionID: "root", Agent: &AgentPayload{RunID: fmt.Sprintf("w#%08x", i), Kind: "writer"}})
+	}
+	Apply(s, &Event{Type: EventAgentProgress, SessionID: "root", Agent: &AgentPayload{RunID: "w#000003e7", CurrentTool: "mail.read", ToolCalls: 4}})
+	Apply(s, &Event{Type: EventAgentResult, SessionID: "root", Agent: &AgentPayload{RunID: "w#000007cf", Status: "errored", Error: "timeout"}})
+	if c, ok := s.Child("w#000003e7"); !ok || c.CurrentTool != "mail.read" || c.ToolCalls != 4 || c.Status != "running" {
+		t.Fatalf("progress landed on the wrong run: %+v", c)
+	}
+	if c, ok := s.Child("w#000007cf"); !ok || c.Status != "errored" || c.Error != "timeout" {
+		t.Fatalf("result landed on the wrong run: %+v", c)
+	}
+	if _, ok := s.Child("w#unknown"); ok {
+		t.Fatal("an unknown run was found")
+	}
+	if len(s.Children) != runs {
+		t.Fatalf("%d runs, want %d", len(s.Children), runs)
+	}
+}
+
+func BenchmarkProjection_RunProgressAmong100kRuns(b *testing.B) {
+	s := NewSessionState("root")
+	for i := 0; i < 100_000; i++ {
+		Apply(s, &Event{Type: EventAgentSpawn, SessionID: "root", Agent: &AgentPayload{RunID: fmt.Sprintf("w#%08x", i), Kind: "writer"}})
+	}
+	ev := &Event{Type: EventAgentProgress, SessionID: "root", Agent: &AgentPayload{RunID: fmt.Sprintf("w#%08x", 99_999), ToolCalls: 1}}
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		Apply(s, ev)
+	}
+}
