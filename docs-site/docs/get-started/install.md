@@ -24,7 +24,7 @@ You need Docker with Compose.
 
 ```bash
 git clone https://github.com/tidert/tidert.git
-cd tide/deploy/quickstart
+cd tidert/deploy/quickstart
 ./up.sh
 ```
 
@@ -75,7 +75,7 @@ On Windows, `install.ps1` from the same release does the same.
 With Go 1.27 and `make`:
 
 ```bash
-git clone https://github.com/tidert/tidert.git && cd tide
+git clone https://github.com/tidert/tidert.git && cd tidert
 make -C runtime build                                         # runtime and workers in runtime/bin/
 (cd clients/cli && go build -o bin/tide ./cmd/tide)       # the tide CLI
 (cd gateway && go build -o bin/tide-gateway ./cmd/gateway)  # the gateway
