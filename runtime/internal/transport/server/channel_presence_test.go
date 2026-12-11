@@ -54,7 +54,7 @@ func TestChannelPresence_TheCustomerSeesTheirMessageReadAndTheAgentTyping(t *tes
 	t.Setenv("TIDE_CHANNEL_PRESENCE", "on")
 	srv, seen := presenceServer(t)
 	t.Setenv("WHATSAPP_API_BASE", srv.URL)
-	d := voiceHarness(t).daemon
+	d := sarahHarness(t).daemon
 	d.waPresence(models.WhatsAppLine{ID: "l1", PhoneNumberID: "PN1"}, "33612345678", "wa:wamid.in1")
 	got := seen()["/PN1/messages"]
 	if got["status"] != "read" || got["message_id"] != "wamid.in1" || fmtAny(got["typing_indicator"]) != fmtAny(map[string]any{"type": "text"}) {
@@ -66,7 +66,7 @@ func TestChannelPresence_SwitchedOffNothingIsSent(t *testing.T) {
 	t.Setenv("TIDE_CHANNEL_PRESENCE", "")
 	srv, seen := presenceServer(t)
 	t.Setenv("WHATSAPP_API_BASE", srv.URL)
-	d := voiceHarness(t).daemon
+	d := sarahHarness(t).daemon
 	d.waPresence(models.WhatsAppLine{ID: "l1", PhoneNumberID: "PN1"}, "33612345678", "wa:wamid.in1")
 	d.metaPresence(models.MetaPage{ID: "p", PageID: "PAGE"}, models.MetaThread{Customer: "PSID"})
 	time.Sleep(100 * time.Millisecond)

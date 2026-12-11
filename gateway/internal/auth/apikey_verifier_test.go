@@ -68,7 +68,7 @@ func TestVerify_RejectsNonPrefix(t *testing.T) {
 		"sk-ant-api03-foobar",          // Anthropic style
 		"sk-or-v1-abc123",              // OpenRouter style
 		"sk-proj-xxxxxxxxxxxxxxxxxxxx", // OpenAI org-scoped style
-		"Bearer sk-tide-foo",         // raw Authorization header (Bearer not stripped)
+		"Bearer sk-tide-foo",           // raw Authorization header (Bearer not stripped)
 	}
 	for _, tok := range cases {
 		_, err := v.Verify(tok)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"sync"
@@ -264,6 +265,7 @@ func (c *Compactor) Compact(ctx context.Context, state *SessionState, opts Compa
 		sid := state.SessionID
 		fs := opts.Fsync || c.fsync
 		go func() {
+			defer safego.Recover("sessionstore.Compact")
 			_, _, _ = truncateUnderGate(gate, sid, jsonlPath, cutoff, fs)
 		}()
 	case TruncateDeferred:

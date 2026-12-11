@@ -17,6 +17,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var (
@@ -321,7 +322,7 @@ func (m *Manager) Launch(ctx context.Context, req harness.LaunchRequest) (string
 
 	m.emit(t, "running", 0)
 
-	go m.runTask(taskCtx, t)
+	safego.Go("bgtask.runTask", func() { m.runTask(taskCtx, t) })
 
 	return id, nil
 }
@@ -329,10 +330,10 @@ func (m *Manager) Launch(ctx context.Context, req harness.LaunchRequest) (string
 func (m *Manager) runTask(ctx context.Context, t *task) {
 	defer close(t.done)
 	if t.notifyWhen != "" {
-		go m.watchPattern(t)
+		safego.Go("bgtask.watchPattern", func() { m.watchPattern(t) })
 	}
 	if m.DevServerDetected != nil {
-		go m.watchDevServer(t)
+		safego.Go("bgtask.watchDevServer", func() { m.watchDevServer(t) })
 	}
 	defer func() {
 		if r := recover(); r != nil {

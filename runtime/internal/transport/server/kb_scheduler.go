@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // startKBRecrawlScheduler runs a lightweight background loop that keeps scheduled
@@ -20,6 +21,7 @@ func (d *Daemon) startKBRecrawlScheduler(ctx context.Context) {
 		return
 	}
 	go func() {
+		defer safego.Recover("server.startKBRecrawlScheduler")
 		// A slow cadence is fine: schedules are daily/weekly/monthly.
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()

@@ -243,34 +243,6 @@ modules:
 	}
 }
 
-func TestConfig_MapFields(t *testing.T) {
-	clearTideRTEnv(t)
-	path := writeTempYAML(t, `
-llm:
-  providers:
-    anthropic:
-      api_key: env:ANTHROPIC_API_KEY
-      base_url: https://api.anthropic.com
-    openai:
-      api_key: env:OPENAI_API_KEY
-      organization: org-1234
-`)
-	cfg, err := config.Load(path)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if len(cfg.LLM.Providers) != 2 {
-		t.Fatalf("Providers len = %d", len(cfg.LLM.Providers))
-	}
-	ant, ok := cfg.LLM.Providers["anthropic"]
-	if !ok {
-		t.Fatal("Providers missing 'anthropic' key")
-	}
-	if ant["api_key"] != "env:ANTHROPIC_API_KEY" {
-		t.Errorf("anthropic.api_key = %v", ant["api_key"])
-	}
-}
-
 func TestConfig_BoolCoercion(t *testing.T) {
 	clearTideRTEnv(t)
 

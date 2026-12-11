@@ -20,6 +20,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/workdir"
 	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // Inter-agent messaging substrate. An agent asks another agent's session a
@@ -47,6 +48,7 @@ func (d *Daemon) startAgentMsgGC(ctx context.Context) {
 		return
 	}
 	go func() {
+		defer safego.Recover("server.startAgentMsgGC")
 		ticker := time.NewTicker(10 * time.Minute)
 		defer ticker.Stop()
 		for {
@@ -963,10 +965,6 @@ func (b agentMessengerBridge) Cancel(ctx context.Context, callerUser, messageID 
 
 func (b agentMessengerBridge) AttachFile(ctx context.Context, callerUser, callerApp, callerSession, targetApp, targetSession, path, name string) (harness.FileRef, error) {
 	return b.d.AttachFile(ctx, callerUser, callerApp, callerSession, targetApp, targetSession, path, name)
-}
-
-func (b agentMessengerBridge) AttachItem(ctx context.Context, callerUser, callerApp, callerSession, kind, ref string) (harness.ItemRef, error) {
-	return b.d.AttachItem(ctx, callerUser, callerApp, callerSession, kind, ref)
 }
 
 func (b agentMessengerBridge) ListAgents(ctx context.Context, callerUser, callerApp string) ([]harness.AgentDirectoryEntry, error) {

@@ -15,6 +15,7 @@ import (
 	siotypes "github.com/zishang520/socket.io/v3/pkg/types"
 
 	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Options struct {
@@ -219,6 +220,7 @@ func (s *Server) Broadcast(ctx context.Context, namespace, event string, data an
 func (s *Server) Close(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() {
+		defer safego.Recover("socketio.Close")
 		s.io.DisconnectSockets(true)
 		done <- nil
 	}()

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
@@ -121,8 +122,8 @@ func New(dbPath string, log *slog.Logger) (*Sink, error) {
 		retention: defaultRetention,
 		done:      make(chan struct{}),
 	}
-	go s.drain()
-	go s.pruneLoop()
+	safego.Go("errsink.drain", func() { s.drain() })
+	safego.Go("errsink.pruneLoop", func() { s.pruneLoop() })
 	return s, nil
 }
 

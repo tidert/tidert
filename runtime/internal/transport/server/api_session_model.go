@@ -19,6 +19,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func resolveEntryAgent(def *schema.AppDefinition, sessionEntry string) (string, *schema.Brain) {
@@ -244,6 +245,7 @@ func (d *Daemon) warmModelWindow(bearer, model string) {
 	windowWarm.inflight, windowWarm.at = true, time.Now()
 	windowWarm.mu.Unlock()
 	go func() {
+		defer safego.Recover("server.warmModelWindow")
 		defer func() {
 			windowWarm.mu.Lock()
 			windowWarm.inflight = false
@@ -406,7 +408,10 @@ func (d *Daemon) getSessionModel(w http.ResponseWriter, r *http.Request) {
 	state.RUnlock()
 
 	if bearer := d.resolveGatewayJWT(r); bearer != "" {
-		go func() { _, _ = d.gatewayModelKinds(context.Background(), bearer) }()
+		go func() {
+			defer safego.Recover("server.getSessionModel")
+			_, _ = d.gatewayModelKinds(context.Background(), bearer)
+		}()
 	}
 
 	def, err := d.appMgr.GetManifest(r.Context(), appID)
@@ -589,6 +594,7 @@ func (d *Daemon) putSessionModel(w http.ResponseWriter, r *http.Request) {
 			if trigger > 0 && snap.ContextTokens > trigger {
 				jwt := d.resolveGatewayJWT(r)
 				go func() {
+					defer safego.Recover("server.putSessionModel")
 					cctx := llm.WithUserJWT(context.Background(), jwt)
 					if cerr := d.compactor.CompactSession(cctx, sid, "", 0); cerr != nil {
 						d.logger.Warn("putSessionModel: reactive compaction failed",

@@ -64,7 +64,7 @@ func TestStaticOriginAllowed_MirrorsTheLibrary(t *testing.T) {
 	}{
 		{nil, "https://any.site", true},
 		{[]string{"*"}, "https://any.site", true},
-		{[]string{"https://tidert.dev"}, "https://TIDE.dev", true},
+		{[]string{"https://tidert.dev"}, "https://TIDERT.dev", true},
 		{[]string{"https://tidert.dev"}, "https://tidert.dev.evil", false},
 		{[]string{"https://*.tidert.dev"}, "https://app.tidert.dev", true},
 		{[]string{"https://*.tidert.dev"}, "https://tidert.dev", false},

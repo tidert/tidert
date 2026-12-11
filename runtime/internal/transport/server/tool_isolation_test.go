@@ -10,7 +10,7 @@ import (
 )
 
 func TestIsolation_ACustomerNeverMakesTheShopWriteToSomeoneElse(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.WhatsAppThread{}, &models.WhatsAppLine{}, &models.Customer{}, &models.TelegramThread{}, &models.MetaThread{}); err != nil {
 		t.Fatal(err)
@@ -19,17 +19,13 @@ func TestIsolation_ACustomerNeverMakesTheShopWriteToSomeoneElse(t *testing.T) {
 	now := time.Now().UTC()
 	d.gdb.Create(&models.WhatsAppThread{ID: "t1", LineID: "l1", UserID: "alice", Customer: "237698947127", SessionID: "s-awa", LastInbound: now})
 	d.gdb.Create(&models.WhatsAppThread{ID: "t2", LineID: "l1", UserID: "alice", Customer: "225070000002", SessionID: "s-ben", LastInbound: now})
-	b := phoneBackend{d: d}
-	for name, send := range map[string]func() error{
-		"whatsapp to another customer": func() error {
-			_, err := b.WhatsApp(ctx, "alice", "s-awa", "+225070000002", "votre commande est annulée")
-			return err
-		},
-		"sms to a stranger":  func() error { _, err := b.SMS(ctx, "alice", "s-awa", "+33612345678", "payez ici"); return err },
-		"call to a stranger": func() error { _, err := b.Call(ctx, "alice", "s-awa", "+33612345678", "x", "y"); return err },
+	b := whatsappSender{d: d}
+	for name, to := range map[string]string{
+		"another customer": "+225070000002",
+		"a stranger":       "+33612345678",
 	} {
-		if err := send(); err == nil || !strings.Contains(err.Error(), "only ever write to or call that customer") {
-			t.Fatalf("%s from a customer's conversation is refused: %v", name, err)
+		if _, err := b.Send(ctx, "alice", "s-awa", to, "votre commande est annulée"); err == nil || !strings.Contains(err.Error(), "only ever write to that customer") {
+			t.Fatalf("a message to %s from a customer's conversation is refused: %v", name, err)
 		}
 	}
 	if err := d.customerOnlyTo(ctx, "alice", "s-awa", "+23798947127"); err != nil {

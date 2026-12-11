@@ -13,7 +13,7 @@ import (
 )
 
 func TestGithubRepos_AnExpiredTokenAsksToReconnect(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.Credential{}); err != nil {
 		t.Fatal(err)

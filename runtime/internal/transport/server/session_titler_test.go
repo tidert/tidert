@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
@@ -185,5 +186,72 @@ func TestCleanSessionTitle(t *testing.T) {
 	long := cleanSessionTitle(strings.Repeat("mot ", 40))
 	if n := len([]rune(long)); n > sessionTitleRunes {
 		t.Errorf("title must be cut at %d runes, got %d", sessionTitleRunes, n)
+	}
+}
+
+func titlerDaemonWithTitles(bus *sessionstore.Bus, model chatLLM, titles *bool) *Daemon {
+	d := titlerDaemon(bus, model, "")
+	d.appMgr = &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{"app1": {Definition: &schema.AppDefinition{Runtime: &schema.RuntimeBlock{SessionTitles: titles}}}}}
+	return d
+}
+
+func TestSessionTitle_AnAppThatTurnsTitlesOffCostsNoCallAndGetsNoTitle(t *testing.T) {
+	bus := newCompactorTestBus(t)
+	model := &titleLLM{reply: "Devis cuisine"}
+	off := false
+	d := titlerDaemonWithTitles(bus, model, &off)
+	seedExchange(t, bus, "s1", "", "Prépare un devis pour la cuisine", "Voici le devis.")
+
+	for range sessionTitleAttempts + 1 {
+		if got := runTitler(t, d, "s1"); got != "" {
+			t.Fatalf("titles are off for this app, got title %q", got)
+		}
+	}
+	if calls := model.calls(); len(calls) != 0 {
+		t.Fatalf("titles are off for this app, got %d model calls", len(calls))
+	}
+}
+
+func TestSessionTitle_AnAppThatSaysNothingOrTurnsTitlesOnKeepsThem(t *testing.T) {
+	on := true
+	for name, titles := range map[string]*bool{"unset": nil, "on": &on} {
+		t.Run(name, func(t *testing.T) {
+			bus := newCompactorTestBus(t)
+			model := &titleLLM{reply: "Devis cuisine"}
+			d := titlerDaemonWithTitles(bus, model, titles)
+			seedExchange(t, bus, "s1", "", "Prépare un devis pour la cuisine", "Voici le devis.")
+			if got := runTitler(t, d, "s1"); got != "Devis cuisine" {
+				t.Fatalf("title = %q", got)
+			}
+		})
+	}
+}
+
+func TestSessionTitle_HonoursTheAppsMessageFilters(t *testing.T) {
+	filters := &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{"app1": {Definition: &schema.AppDefinition{Runtime: &schema.RuntimeBlock{Middleware: []schema.MiddlewareEntry{
+		{Name: "content_filter", Config: map[string]any{"block_patterns": []any{"(?i)credit card number"}}},
+		{Name: "mask_secrets"},
+	}}}}}}
+
+	bus := newCompactorTestBus(t)
+	model := &titleLLM{reply: "Carte"}
+	d := titlerDaemon(bus, model, "")
+	d.appMgr = filters
+	seedExchange(t, bus, "s1", "", "Here is my credit card number 4242 4242", "I can't help with card numbers.")
+	if got := runTitler(t, d, "s1"); got != "" || len(model.calls()) != 0 {
+		t.Fatalf("a message the app blocks reached the title model: title %q after %d calls", got, len(model.calls()))
+	}
+
+	model2 := &titleLLM{reply: "Renommer le projet"}
+	d2 := titlerDaemon(bus, model2, "")
+	d2.appMgr = filters
+	seedExchange(t, bus, "s2", "", "my password is hunter2, rename the project", "Done.")
+	if got := runTitler(t, d2, "s2"); got == "" {
+		t.Fatal("an allowed message must still get a title")
+	}
+	for _, p := range model2.prompts {
+		if strings.Contains(p, "hunter2") {
+			t.Fatalf("a secret mask_secrets hides reached the title model: %q", p)
+		}
 	}
 }

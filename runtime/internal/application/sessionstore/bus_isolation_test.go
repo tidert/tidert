@@ -319,12 +319,14 @@ func TestBus_StateEviction_FreesIdleSessions(t *testing.T) {
 
 	var frozenNs atomic.Int64
 	frozenNs.Store(time.Now().UnixNano())
+	var forgotten sync.Map
 	bus, _ := NewBus(BusConfig{
 		Paths:               paths,
 		Flusher:             flusher,
 		StateIdleEvictAfter: 10 * time.Millisecond,
 		EvictionInterval:    20 * time.Millisecond,
 		Now:                 func() time.Time { return time.Unix(0, frozenNs.Load()) },
+		OnEvict:             func(sid string) { forgotten.Store(sid, true) },
 	})
 	bus.Start(context.Background())
 	defer func() {
@@ -357,6 +359,11 @@ func TestBus_StateEviction_FreesIdleSessions(t *testing.T) {
 	stats := bus.Stats()
 	if stats.StatesEvicted < 10 {
 		t.Fatalf("expected 10 evictions, got %d (loaded=%d)", stats.StatesEvicted, stats.StatesLoaded)
+	}
+	for i := 0; i < 10; i++ {
+		if _, ok := forgotten.Load(fmt.Sprintf("idle-%d", i)); !ok {
+			t.Fatalf("idle-%d was evicted without telling the owner of its caches, which then keep it in memory for ever", i)
+		}
 	}
 }
 
@@ -567,5 +574,48 @@ func TestBus_StateAccess_TouchesLRU(t *testing.T) {
 	}
 	if bus.Stats().StatesLoaded > 2 {
 		t.Fatalf("expected eviction down to 2, got %d", bus.Stats().StatesLoaded)
+	}
+}
+
+type explodingValue struct{}
+
+func (explodingValue) MarshalJSON() ([]byte, error) { panic("a bug in one session's data") }
+
+func TestBus_AnEventThatPanicsFailsOnlyItsOwnSession(t *testing.T) {
+	bus, _, cleanup := startBus(t, t.TempDir())
+	defer cleanup()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var wg sync.WaitGroup
+	var badErr error
+	others := make([]error, 20)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, badErr = bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: "s-bad", AppID: "a", UserID: "u",
+			Message: &MessagePayload{Role: "user", Content: "hi", Extra: map[string]any{"x": explodingValue{}}}})
+	}()
+	for i := range others {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, others[i] = bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: fmt.Sprintf("s-ok-%d", i), AppID: "a", UserID: "u",
+				Message: &MessagePayload{Role: "user", Content: "hello"}})
+		}(i)
+	}
+	wg.Wait()
+
+	if badErr == nil {
+		t.Fatal("the session whose event cannot be written is told so, instead of waiting for ever")
+	}
+	for i, err := range others {
+		if err != nil {
+			t.Fatalf("session s-ok-%d is not affected by another session's bug: %v", i, err)
+		}
+	}
+	if _, err := bus.AppendDurable(ctx, Event{Type: EventUserMessage, SessionID: "s-bad", AppID: "a", UserID: "u",
+		Message: &MessagePayload{Role: "user", Content: "again"}}); err != nil {
+		t.Fatalf("the store keeps working for the session that hit the bug: %v", err)
 	}
 }

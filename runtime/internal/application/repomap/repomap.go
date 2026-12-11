@@ -2,6 +2,7 @@ package repomap
 
 import (
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -290,6 +291,7 @@ func (e *entry) buildIncremental(
 		for w := 0; w < nw; w++ {
 			wg.Add(1)
 			go func() {
+				defer safego.Recover("repomap.buildIncremental")
 				defer wg.Done()
 				for j := range jobsCh {
 					b, err := os.ReadFile(j.abs)
@@ -301,7 +303,11 @@ func (e *entry) buildIncremental(
 				}
 			}()
 		}
-		go func() { wg.Wait(); close(resultsCh) }()
+		go func() {
+			defer safego.Recover("repomap.buildIncremental")
+			wg.Wait()
+			close(resultsCh)
+		}()
 		for r := range resultsCh {
 			parsed = append(parsed, r)
 		}

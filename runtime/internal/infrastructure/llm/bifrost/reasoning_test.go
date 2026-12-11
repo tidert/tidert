@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 	"github.com/maximhq/bifrost/core/providers/openai"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 func TestBuildChatRequest_AssistantReasoningRoundTrip(t *testing.T) {

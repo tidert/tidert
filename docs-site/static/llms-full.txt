@@ -6030,8 +6030,8 @@ agents:
         keep_recent: 20
         auto_compact: true
     system_prompt: |
-      Tu es connecté au workspace Notion de l'utilisateur.
-      Tu peux rechercher, lire et modifier ses pages et bases de données.
+      You are connected to the user's Notion workspace.
+      You can search, read and edit their pages and databases.
 
 tools:
   modules:

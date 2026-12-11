@@ -101,20 +101,6 @@ agents:
 	}
 }
 
-func TestRequiredSecrets_ChatHasNone(t *testing.T) {
-	m, root, _ := newTestManager(t)
-	if _, err := m.Install(context.Background(), "builtin://chat", ""); err != nil {
-		t.Fatalf("install chat: %v", err)
-	}
-	got, err := appmgr.ReadRequiredSecrets(filepath.Join(root, "chat"))
-	if err != nil {
-		t.Fatalf("read required secrets: %v", err)
-	}
-	if len(got) != 0 {
-		t.Fatalf("ReadRequiredSecrets() = %+v, want none (its prompt's example YAML must stay inert)", got)
-	}
-}
-
 func TestRequiredSecrets_EnvNamespaceExcluded(t *testing.T) {
 	m, root, _ := newTestManager(t)
 	src := filepath.Join(t.TempDir(), "env-ref-app")

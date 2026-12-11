@@ -1,6 +1,9 @@
 package llm
 
-import "context"
+import (
+	"context"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+)
 
 type chatSink func(*ChatChunk) error
 
@@ -13,6 +16,7 @@ func (f audioSink) Send(a *AudioFrame) error { return f(a) }
 func localStream[T any](ctx context.Context, size int, run func(sink func(T) error) error, failed func(error) T) <-chan T {
 	out := make(chan T, size)
 	go func() {
+		defer safego.Recover("llm.localStream")
 		defer close(out)
 		err := run(func(v T) error {
 			select {

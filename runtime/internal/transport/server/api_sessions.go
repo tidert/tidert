@@ -29,6 +29,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/application/workdir"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const turnSafetyCutoff = 5 * time.Minute
@@ -49,7 +50,6 @@ type sessionSummary struct {
 	Interrupted    bool   `json:"interrupted,omitempty"`
 	TurnActive     bool   `json:"turn_active,omitempty"`
 	Preview        string `json:"preview,omitempty"`
-	PreviewImage   string `json:"preview_image,omitempty"`
 	Origin         string `json:"origin,omitempty"`
 }
 
@@ -92,9 +92,6 @@ func (d *Daemon) listSessions(w http.ResponseWriter, r *http.Request) {
 		for i := range page {
 			page[i].TurnActive = d.sessionRunner.IsRunning(page[i].SessionID)
 		}
-	}
-	for i := range page {
-		d.maybeBackfillThumb(page[i].AppID, page[i].SessionID, page[i].Workdir)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"sessions": page,
@@ -562,7 +559,9 @@ func (d *Daemon) getSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// The user opens a conversation whose card the daemon lost on restart: the
 	// agent asks it again, live.
-	go d.reaskOrphanQuestion(context.WithoutCancel(r.Context()), sid, userIDOf(r.Context()), d.resolveGatewayJWT(r))
+	safego.Go("server.reaskOrphanQuestion", func() {
+		d.reaskOrphanQuestion(context.WithoutCancel(r.Context()), sid, userIDOf(r.Context()), d.resolveGatewayJWT(r))
+	})
 	state.RLock()
 	defer state.RUnlock()
 
@@ -1337,6 +1336,7 @@ func (d *Daemon) walkSessionMeta(appID, userID string) ([]sessionSummary, error)
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int) {
+			defer safego.Recover("server.walkSessionMeta")
 			defer wg.Done()
 			defer func() { <-sem }()
 			summaries[i] = d.readSessionSummary(paths[i], appID, userID)
@@ -1385,7 +1385,6 @@ func (d *Daemon) readSessionSummary(path, appID, userID string) *sessionSummary 
 			Workdir:        meta.Workdir,
 			WorkspaceAppID: meta.WorkspaceAppID,
 			Preview:        meta.Preview,
-			PreviewImage:   d.thumbImageURL(meta.AppID, sid),
 		}
 	}
 	scan := scanSessionStats(d.sessionPaths.EventsFile(sid))
@@ -1416,7 +1415,6 @@ func (d *Daemon) readSessionSummary(path, appID, userID string) *sessionSummary 
 		Workdir:        meta.Workdir,
 		WorkspaceAppID: meta.WorkspaceAppID,
 		Preview:        meta.Preview,
-		PreviewImage:   d.thumbImageURL(meta.AppID, sid),
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func detachedArgs(kind, command string) []string {
@@ -58,6 +59,7 @@ func runDetached(ctx context.Context, kind, path, command, dir string, env []str
 	} else if r := tool.StdinPipeFromContext(ctx); r != nil {
 		if subStdin, pipeErr := cmd.StdinPipe(); pipeErr == nil {
 			go func() {
+				defer safego.Recover("bash.runDetached")
 				defer subStdin.Close()
 				buf := make([]byte, 4096)
 				for {
@@ -73,6 +75,7 @@ func runDetached(ctx context.Context, kind, path, command, dir string, env []str
 				}
 			}()
 			go func() {
+				defer safego.Recover("bash.runDetached")
 				<-cctx.Done()
 				if rc, ok := r.(io.Closer); ok {
 					_ = rc.Close()
@@ -114,6 +117,7 @@ func runDetached(ctx context.Context, kind, path, command, dir string, env []str
 	if input == "" && promptWait > 0 && cmd.Process != nil {
 		done := make(chan struct{})
 		go func() {
+			defer safego.Recover("bash.runDetached")
 			t := time.NewTicker(500 * time.Millisecond)
 			defer t.Stop()
 			lastLen := 0

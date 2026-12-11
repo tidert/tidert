@@ -12,7 +12,7 @@ import (
 	"github.com/kardianos/service"
 
 	"github.com/tidert/tidert/runtime/internal/platform/singleton"
-	_ "go.uber.org/automaxprocs"
+	"go.uber.org/automaxprocs/maxprocs"
 
 	"github.com/tidert/tidert/runtime/internal/platform/config"
 	"github.com/tidert/tidert/runtime/internal/platform/memwatch"
@@ -32,12 +32,10 @@ import (
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/imagetool"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/lsp"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
-	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/phone"
-	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"
-	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/previewshot"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/scheduler"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/web"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/whatsapp"
 	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/workspace"
 )
 
@@ -123,6 +121,7 @@ func (p *program) Stop(service.Service) error {
 }
 
 func main() {
+	_, _ = maxprocs.Set()
 	pathutil.AugmentPath()
 
 	configPath := flag.String("config", "config.yaml", "Path to YAML config file")
@@ -147,6 +146,9 @@ func main() {
 
 	if action == "key" {
 		runKeyCommand(absConfig, flag.Args()[1:])
+	}
+	if action == "lint" {
+		runLintCommand(absConfig, flag.Args()[1:])
 	}
 
 	svcConfig := &service.Config{
@@ -207,7 +209,7 @@ func main() {
 		}
 		fmt.Printf("tided: %s ok\n", action)
 	default:
-		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run|key)\n", action)
+		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run|key|lint)\n", action)
 		os.Exit(2)
 	}
 }

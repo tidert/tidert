@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func TestInferRisk(t *testing.T) {

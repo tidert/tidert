@@ -23,7 +23,7 @@ else
 endif
 
 WORKERS  := tide-worker tide-worker-llm tide-worker-embeddings tide-worker-tokenizer
-SERVICES := tide-background tide-voice
+SERVICES := tide-background
 ALL_BINS := $(BINARY_DAEMON) $(BINARY_CLI) $(WORKERS) $(SERVICES)
 DIST     := dist/tide-$(VERSION)
 
@@ -56,7 +56,7 @@ build-daemon:
 
 .PHONY: build-cli
 build-cli:
-	$(GO) build $(GOFLAGS) -ldflags "-s -w" -o bin/$(BINARY_CLI)$(EXT) ./cmd/tide
+	$(GO) build -C ../clients/cli $(GOFLAGS) -ldflags "-s -w -X main.version=$(VERSION)" -o $(CURDIR)/bin/$(BINARY_CLI)$(EXT) ./cmd/tide
 
 # Directory holding libtokenizers.a (daulet/tokenizers native lib), linked
 # statically into the tokenizer worker for the `localtok` HF-tokenizer backend.

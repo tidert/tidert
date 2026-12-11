@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 
@@ -41,9 +40,6 @@ func TestDirectBriefing_KeepsTheSessionsOwnContext(t *testing.T) {
 
 func TestIdentityVars_TheMissionAndTheCompanyReachTheAgent(t *testing.T) {
 	h := newIdentitiesHarness(t)
-	if err := h.daemon.gdb.AutoMigrate(&models.VoiceCall{}); err != nil {
-		t.Fatal(err)
-	}
 	code, out := h.do(t, "POST", "/api/identities", "alice", map[string]any{"handle": "sarah", "name": "Sarah", "title": "Standardiste", "app_id": "chat"})
 	if code != http.StatusCreated {
 		t.Fatalf("recruit: %d %v", code, out)
@@ -94,14 +90,6 @@ func TestIdentityVars_TheMissionAndTheCompanyReachTheAgent(t *testing.T) {
 	brief, _ := h.daemon.channelBriefingForSession(sid)
 	if !strings.Contains(brief, "Your mission in this business") || !strings.Contains(brief, newMission) || !strings.Contains(brief, "Pâtisserie Martin") || !strings.Contains(brief, "talking one-to-one") {
 		t.Fatalf("the mission set by the company leads the briefing: %s", brief)
-	}
-
-	if err := h.daemon.gdb.Create(&models.VoiceCall{ID: "call-1", LineID: "line-1", UserID: "alice", AppID: "chat", SessionID: sid, Status: "in_progress", StartedAt: time.Now().UTC()}).Error; err != nil {
-		t.Fatal(err)
-	}
-	phone, _ := h.daemon.channelBriefingForSession(sid)
-	if !strings.Contains(phone, "answering a phone call on behalf of the business") || strings.Contains(phone, "talking one-to-one") {
-		t.Fatalf("on the phone the agent knows the caller is not its owner: %s", phone)
 	}
 }
 

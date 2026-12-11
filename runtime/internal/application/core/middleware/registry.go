@@ -13,7 +13,6 @@ var builtins = map[string]constructor{
 	"mask_secrets":    newMaskSecrets,
 	"prompt_inject":   newPromptInject,
 	"content_filter":  newContentFilter,
-	"rag_inject":      newRagInject,
 	"response_filter": newResponseFilter,
 }
 

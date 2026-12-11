@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"io"
 	"os"
 	"os/exec"
@@ -550,15 +551,32 @@ func newShell(kind, path, dir string, env []string, maxOut int, j *jail) (*shell
 		cg.Close()
 		return nil, err
 	}
-	go func() { <-s.exited; cg.Close() }()
+	go func() {
+		defer safego.Recover("bash.newShell")
+		<-s.exited
+		cg.Close()
+	}()
 	s.cmd = cmd
 	s.stdin = stdin
 
 	var rwg sync.WaitGroup
 	rwg.Add(2)
-	go func() { defer rwg.Done(); s.readLoop(stdout, false) }()
-	go func() { defer rwg.Done(); s.readLoop(stderr, true) }()
-	go func() { rwg.Wait(); _ = cmd.Wait(); close(s.exited) }()
+	go func() {
+		defer safego.Recover("bash.newShell")
+		defer rwg.Done()
+		s.readLoop(stdout, false)
+	}()
+	go func() {
+		defer safego.Recover("bash.newShell")
+		defer rwg.Done()
+		s.readLoop(stderr, true)
+	}()
+	go func() {
+		defer safego.Recover("bash.newShell")
+		rwg.Wait()
+		_ = cmd.Wait()
+		close(s.exited)
+	}()
 
 	if kind == "bash" {
 		_, _ = io.WriteString(stdin, "shopt -s expand_aliases 2>/dev/null\n")

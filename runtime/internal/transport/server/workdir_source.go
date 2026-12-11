@@ -131,7 +131,7 @@ type resolvedMount struct {
 // resolution time, as defense in depth for a bundle that predates that
 // compiler check (an old app.frc compiled before this validation existed).
 var reservedBundleNames = map[string]bool{
-	".tide":  true,
+	".tide":    true,
 	"app.yaml": true,
 	"app.frc":  true,
 	"":         true,

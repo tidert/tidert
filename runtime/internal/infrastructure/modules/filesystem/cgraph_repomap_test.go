@@ -27,12 +27,12 @@ func TestRepoMap_InjectedAndRanked(t *testing.T) {
 	}
 	t.Logf("\n--- codebase map injected into the agent system prompt ---\n%s", m)
 
-	for _, want := range []string{"charge.go:", "checkout.go:", "func ChargeCard", "func HandleCheckout", "func recordPayment"} {
+	for _, want := range []string{"## charge.go", "## checkout.go", "func ChargeCard", "func HandleCheckout", "func recordPayment"} {
 		if !strings.Contains(m, want) {
 			t.Errorf("map missing %q", want)
 		}
 	}
-	if strings.Index(m, "charge.go:") > strings.Index(m, "checkout.go:") {
+	if strings.Index(m, "## charge.go") > strings.Index(m, "## checkout.go") {
 		t.Errorf("charge.go (the call-graph hub) should rank before checkout.go:\n%s", m)
 	}
 }

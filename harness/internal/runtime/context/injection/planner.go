@@ -275,7 +275,7 @@ func assembleToolList(mode Mode, direct []llm.ToolSpec, idx *index.ToolIndex, ca
 	// Knowledge search, reply and attach_file ride along with any agent that has
 	// tools; a pure chat agent gets none, so a model without tool calling works.
 	if hasTools && mode != ModeFocused {
-		builtins = append(builtins, knowledgeSearchToolSpec(), replyToolSpec(), attachFileToolSpec(), attachItemToolSpec())
+		builtins = append(builtins, knowledgeSearchToolSpec(), replyToolSpec(), attachFileToolSpec())
 	}
 	for i := range builtins {
 		builtins[i].Name = sanitizeToolName(builtins[i].Name)

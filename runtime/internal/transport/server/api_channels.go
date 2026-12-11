@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 var channelSecretRe = regexp.MustCompile(`\{\{\s*secret\.([A-Za-z0-9_]+)\s*\}\}`)

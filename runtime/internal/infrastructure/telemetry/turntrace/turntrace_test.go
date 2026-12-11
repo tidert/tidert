@@ -1,0 +1,170 @@
+package turntrace
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+)
+
+func recorder(t *testing.T) (*Recorder, *tracetest.SpanRecorder) {
+	t.Helper()
+	spans := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	return NewRecorder(provider.Tracer("test")), spans
+}
+
+func at(seconds int) int64 {
+	return time.Date(2026, 12, 10, 11, 0, seconds, 0, time.UTC).UnixNano()
+}
+
+func attr(span sdktrace.ReadOnlySpan, key string) attribute.Value {
+	for _, kv := range span.Attributes() {
+		if string(kv.Key) == key {
+			return kv.Value
+		}
+	}
+	return attribute.Value{}
+}
+
+func TestTurnTrace_ATurnIsOneTraceWithItsToolsAndTheFailedOneMarked(t *testing.T) {
+	rec, spans := recorder(t)
+	turn := &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", AppID: "support-assistant", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal", DurationMs: 900}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(3), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "gmail_create_draft"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(4), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "gmail_create_draft", Status: "error", Error: "Write this mail in French"}},
+		{Type: sessionstore.EventContextTokens, SessionID: "s1", TsUnixNano: at(5), CtxTokens: &sessionstore.ContextTokensPayload{Total: 435911, Limit: 251904, Pressure: 1.73}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(6), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+
+	ended := spans.Ended()
+	if len(ended) != 3 {
+		t.Fatalf("spans = %d, want the turn and its two tools", len(ended))
+	}
+	byName := map[string]sdktrace.ReadOnlySpan{}
+	for _, s := range ended {
+		byName[s.Name()] = s
+	}
+	root, found, draft := byName["agent turn"], byName["tool find_deal"], byName["tool gmail_create_draft"]
+	if root == nil || found == nil || draft == nil {
+		t.Fatalf("span names = %v", byName)
+	}
+	if found.Parent().SpanID() != root.SpanContext().SpanID() || draft.Parent().SpanID() != root.SpanContext().SpanID() {
+		t.Fatal("the tool spans are not children of the turn")
+	}
+	if draft.Status().Code != codes.Error || draft.Status().Description != "Write this mail in French" {
+		t.Fatalf("failed tool status = %+v", draft.Status())
+	}
+	if found.Status().Code == codes.Error {
+		t.Fatal("a tool that answered is marked failed")
+	}
+	if got := attr(root, "tide.context.tokens").AsInt64(); got != 435911 {
+		t.Fatalf("context tokens = %d", got)
+	}
+	if !attr(root, "tide.turn.tool_failed").AsBool() {
+		t.Fatal("the turn does not say one of its tools failed")
+	}
+	if root.EndTime().Sub(root.StartTime()) != 6*time.Second {
+		t.Fatalf("turn lasted %s, want the 6 s between its events", root.EndTime().Sub(root.StartTime()))
+	}
+}
+
+func TestTurnTrace_AFailedTurnIsAnErrorAndAToolWithoutResultIsClosed(t *testing.T) {
+	rec, spans := recorder(t)
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "s2", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "t2"}})
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventToolCall, SessionID: "s2", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c", Name: "query_data"}})
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventTurnEnded, SessionID: "s2", TsUnixNano: at(2), Turn: &sessionstore.TurnPayload{Status: "errored", Reason: "provider refused the context: too many tokens"}})
+
+	var root, tool sdktrace.ReadOnlySpan
+	for _, s := range spans.Ended() {
+		if s.Name() == "agent turn" {
+			root = s
+		} else {
+			tool = s
+		}
+	}
+	if root == nil || root.Status().Code != codes.Error || root.Status().Description != "provider refused the context: too many tokens" {
+		t.Fatalf("turn = %+v", root)
+	}
+	if tool == nil || tool.Status().Code != codes.Error {
+		t.Fatal("the tool left without a result is not closed as failed")
+	}
+}
+
+func TestTurnTrace_EventsOutsideATurnAndATurnThatNeverEndsLeaveNothingOpen(t *testing.T) {
+	rec, spans := recorder(t)
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventToolCall, SessionID: "lost", TsUnixNano: at(0), Tool: &sessionstore.ToolPayload{CallID: "c", Name: "x"}})
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "stuck", TsUnixNano: at(0)})
+	rec.Observe(sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "next", TsUnixNano: at(0) + int64(staleAfter) + int64(time.Second)})
+	if len(rec.turns) != 1 {
+		t.Fatalf("open turns = %d, want only the new one", len(rec.turns))
+	}
+	if ended := spans.Ended(); len(ended) != 1 || ended[0].Status().Code != codes.Error {
+		t.Fatalf("the stale turn was not closed as failed: %d spans", len(ended))
+	}
+}
+
+func TestTurnTrace_OffWithoutAnEndpoint(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+	if Enabled() {
+		t.Fatal("export on without an endpoint")
+	}
+	stop, err := Start(t.Context(), nil, nil)
+	if err != nil || stop(t.Context()) != nil {
+		t.Fatalf("start without an endpoint: %v", err)
+	}
+}
+
+type capture struct{ cb func(sessionstore.Event) }
+
+func (c *capture) SubscribeAll(cb func(sessionstore.Event)) (*sessionstore.Subscription, error) {
+	c.cb = cb
+	return &sessionstore.Subscription{}, nil
+}
+
+func TestTurnTrace_TheTurnsReachTheCollectorNamedByTheStandardVariables(t *testing.T) {
+	var posts atomic.Int32
+	var auth atomic.Value
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/traces" && r.Method == http.MethodPost {
+			auth.Store(r.Header.Get("Authorization"))
+			posts.Add(1)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer collector.Close()
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", collector.URL)
+	t.Setenv("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=write-token")
+	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "")
+
+	sessions := &capture{}
+	stop, err := Start(t.Context(), sessions, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions.cb(sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "s", TsUnixNano: at(0)})
+	sessions.cb(sessionstore.Event{Type: sessionstore.EventTurnEnded, SessionID: "s", TsUnixNano: at(1), Turn: &sessionstore.TurnPayload{Status: "done"}})
+	if err := stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if posts.Load() == 0 {
+		t.Fatal("no trace reached the collector")
+	}
+	if got, _ := auth.Load().(string); got != "write-token" {
+		t.Fatalf("authorization header = %q", got)
+	}
+}

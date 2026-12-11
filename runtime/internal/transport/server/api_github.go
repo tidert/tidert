@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
 	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
-	"github.com/go-chi/chi/v5"
 )
 
 const githubProviderKey = "github"

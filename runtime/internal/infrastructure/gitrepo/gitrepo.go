@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tidert/tidert/runtime/internal/platform/brand"
 	"github.com/go-git/go-billy/v5/osfs"
 	git "github.com/go-git/go-git/v5"
 	gitconfig "github.com/go-git/go-git/v5/config"
@@ -27,6 +26,7 @@ import (
 	"github.com/go-git/go-git/v5/storage/filesystem"
 	udiff "github.com/go-git/go-git/v5/utils/diff"
 	"github.com/sergi/go-diff/diffmatchpatch"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 type noGitlinkStorer struct{ storage.Storer }

@@ -16,7 +16,7 @@ import (
 // the check that actually stops a bad mount before it ever compiles, the
 // runtime one only protects a bundle compiled before this existed.
 var reservedMountNames = map[string]bool{
-	".tide":  true,
+	".tide":    true,
 	"app.yaml": true,
 	"app.frc":  true,
 }

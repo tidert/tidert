@@ -16,6 +16,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/background/runner"
 	"github.com/tidert/tidert/runtime/internal/application/background/store"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Inbound interface {
@@ -138,6 +139,7 @@ func (s *Service) mux() http.Handler {
 
 func (s *Service) Run(ctx context.Context) error {
 	go func() {
+		defer safego.Recover("service.Run")
 		if err := s.httpd.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			s.log.Error("background: http", "err", err.Error())
 		}
@@ -147,6 +149,7 @@ func (s *Service) Run(ctx context.Context) error {
 
 	if s.inbound != nil {
 		go func() {
+			defer safego.Recover("service.Run")
 			if err := s.inbound.Start(ctx); err != nil && ctx.Err() == nil {
 				s.log.Error("background: inbound", "err", err.Error())
 			}

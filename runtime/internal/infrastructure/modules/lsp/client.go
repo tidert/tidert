@@ -83,7 +83,7 @@ func newClientConn(stdin io.WriteCloser, stdout io.Reader, onNotify func(method 
 		replyGate: make(chan struct{}, 64),
 		done:      make(chan struct{}),
 	}
-	go c.readLoop(stdout)
+	safego.Go("lsp.readLoop", func() { c.readLoop(stdout) })
 	return c
 }
 
@@ -234,6 +234,7 @@ func (c *client) close(ctx context.Context) {
 
 	politeDone := make(chan struct{})
 	go func() {
+		defer safego.Recover("lsp.close")
 		defer close(politeDone)
 		_, _ = c.call(ctx, "shutdown", nil)
 		_ = c.notify("exit", nil)
@@ -251,6 +252,7 @@ func (c *client) close(ctx context.Context) {
 	if c.cmd != nil {
 		waitDone := make(chan struct{})
 		go func() {
+			defer safego.Recover("lsp.close")
 			defer close(waitDone)
 			_ = c.cmd.Wait()
 		}()

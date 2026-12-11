@@ -9,11 +9,11 @@ import (
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
 
+	"github.com/google/uuid"
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
-	"github.com/google/uuid"
 )
 
 // modeSwitchConfirmWindow is how long a change_mode waits, showing the user a

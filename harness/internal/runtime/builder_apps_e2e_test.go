@@ -31,8 +31,6 @@ import (
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/http"
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/lsp"
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/mcp"
-	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/preview"
-	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/previewshot"
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/rag"
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/scheduler"
 	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/web"

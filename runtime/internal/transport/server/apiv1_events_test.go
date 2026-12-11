@@ -64,7 +64,7 @@ func TestV1Events_APublicShapeForEachKindOfEvent(t *testing.T) {
 func TestV1Events_ReplayThenLiveWithoutGapsOrRepeats(t *testing.T) {
 	_, bus, _, paths, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore, d.sessionPaths = bus, paths
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx := context.Background()
@@ -148,7 +148,7 @@ func TestV1Events_ReplayThenLiveWithoutGapsOrRepeats(t *testing.T) {
 func TestV1Events_StopsWhenTheAgentWaitsForADecision(t *testing.T) {
 	_, bus, _, paths, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore, d.sessionPaths = bus, paths
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -176,7 +176,7 @@ func TestV1Events_StopsWhenTheAgentWaitsForADecision(t *testing.T) {
 func TestV1Events_UntilNowReplaysEveryTurnAndEnds(t *testing.T) {
 	_, bus, _, paths, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore, d.sessionPaths = bus, paths
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx := context.Background()

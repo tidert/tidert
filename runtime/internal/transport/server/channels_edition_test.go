@@ -11,7 +11,7 @@ import (
 )
 
 func TestChannels_TheWorkspaceListsLeaveOutTheBusinessesLines(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.TelegramLine{}, &models.MetaPage{}); err != nil {
 		t.Fatal(err)

@@ -166,7 +166,7 @@ func ensureBinLinks(instDir string) error {
 	}
 
 	currentLink := filepath.Join(instDir, "current")
-	for _, name := range []string{"tided", "tide", "tide-tui"} {
+	for _, name := range []string{"tided", "tide", "tide-gateway"} {
 		target := filepath.Join(currentLink, exe(name))
 		dst := filepath.Join(binDir, exe(name))
 		if _, err := os.Stat(target); err != nil {

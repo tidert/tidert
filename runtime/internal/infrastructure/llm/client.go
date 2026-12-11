@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func htrace(format string, args ...any) {
@@ -200,6 +201,7 @@ func (c *Client) ChatStream(ctx context.Context, req *ChatRequest) (<-chan *Chat
 
 	out := make(chan *ChatChunk, 32)
 	go func() {
+		defer safego.Recover("llm.ChatStream")
 		defer close(out)
 		for {
 			chunk := new(ChatChunk)
@@ -254,6 +256,7 @@ func (c *Client) Speak(ctx context.Context, req *SpeechRequest) (<-chan *AudioFr
 	}
 	out := make(chan *AudioFrame, 64)
 	go func() {
+		defer safego.Recover("llm.Speak")
 		defer close(out)
 		for {
 			f := new(AudioFrame)
@@ -308,6 +311,7 @@ func (c *Client) Transcribe(ctx context.Context, req *TranscribeRequest) (<-chan
 	}
 	out := make(chan *AudioFrame, 16)
 	go func() {
+		defer safego.Recover("llm.Transcribe")
 		defer close(out)
 		for {
 			f := new(AudioFrame)

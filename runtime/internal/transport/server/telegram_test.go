@@ -18,7 +18,7 @@ import (
 )
 
 func TestTelegram_ACustomerWritesToTheBotAndTheAgentAnswers(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	if err := d.gdb.AutoMigrate(&models.TelegramLine{}, &models.TelegramThread{}, &models.WhatsAppSeen{}, &models.UserAppSecret{}); err != nil {

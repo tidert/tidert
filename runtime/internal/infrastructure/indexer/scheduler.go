@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/robfig/cron/v3"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type scheduler struct {
@@ -70,9 +71,9 @@ func (s *scheduler) startLocked() {
 	}
 	s.started = true
 	for i := 0; i < s.workers; i++ {
-		go s.worker()
+		safego.Go("indexer.worker", func() { s.worker() })
 	}
-	go s.dispatcher()
+	safego.Go("indexer.dispatcher", func() { s.dispatcher() })
 }
 
 func (s *scheduler) signal() {
@@ -204,7 +205,7 @@ func (s *scheduler) worker() {
 		case <-s.stop:
 			return
 		case j := <-s.queue:
-			s.runJob(j)
+			safego.Run("indexer.runJob", func() { s.runJob(j) })
 		}
 	}
 }
@@ -248,7 +249,11 @@ func (s *scheduler) shutdown(ctx context.Context) {
 	close(s.stop)
 
 	done := make(chan struct{})
-	go func() { s.wg.Wait(); close(done) }()
+	go func() {
+		defer safego.Recover("indexer.shutdown")
+		s.wg.Wait()
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-ctx.Done():

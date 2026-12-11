@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
-	"github.com/go-chi/chi/v5"
 )
 
 func callerIsAdmin(ctx context.Context) bool {

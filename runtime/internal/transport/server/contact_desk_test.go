@@ -70,7 +70,7 @@ func TestContactDesk_ItPausesRefusesAndBlocksWhatItSays(t *testing.T) {
 }
 
 func TestContactDesk_AFloodingContactIsSlowedAndTheDeskTold(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	desk := &recordingDesk{}
 	d.desk = desk

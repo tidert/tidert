@@ -6,10 +6,10 @@ import (
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
-	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func (d *Daemon) onTurnQueued(in harness.TurnInput, depth int) {

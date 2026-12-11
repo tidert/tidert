@@ -15,6 +15,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 	"github.com/tidert/tidert/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func TriggerID(appID, provider string) string {
@@ -257,7 +258,10 @@ func (m *Manager) Sink() adapter.Sink {
 func (m *Manager) Start(ctx context.Context) error {
 	sink := m.Sink()
 	for _, ad := range m.registry.All() {
-		go func(a adapter.Adapter) { _ = a.Start(ctx, sink) }(ad)
+		go func(a adapter.Adapter) {
+			defer safego.Recover("processor.Start")
+			_ = a.Start(ctx, sink)
+		}(ad)
 	}
 	<-ctx.Done()
 	return nil

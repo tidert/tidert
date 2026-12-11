@@ -11,6 +11,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/voice"
 	"github.com/tidert/tidert/runtime/internal/application/voice/codec"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Conn interface {
@@ -150,7 +151,7 @@ func (e *Engine) Session(ctx context.Context, opts voice.SessionOpts) (voice.Ses
 		_ = conn.Close()
 		return nil, err
 	}
-	go s.loop()
+	safego.Go("realtime.loop", func() { s.loop() })
 	return s, nil
 }
 
@@ -323,6 +324,7 @@ func (s *session) audioSink() chan<- voice.Frame {
 	}
 	s.audioIn = make(chan voice.Frame, 64)
 	go func() {
+		defer safego.Recover("realtime.audioSink")
 		for {
 			select {
 			case <-s.ctx.Done():
@@ -659,7 +661,7 @@ func (s *session) handleFunctionCall(callID, name, argsJSON string) {
 		s.handleCallAction(callID, name, a, argsJSON)
 		return
 	}
-	go s.runTool(callID, name, argsJSON, s.turnID)
+	safego.Go("realtime.runTool", func() { s.runTool(callID, name, argsJSON, s.turnID) })
 }
 
 func (t ToolTiming) withDefaults() ToolTiming {
@@ -677,6 +679,7 @@ const stillRunning = `{"status":"still_running","note":"This action is not finis
 func (s *session) runTool(callID, name, argsJSON, turnID string) {
 	done := make(chan string, 1)
 	go func() {
+		defer safego.Recover("realtime.runTool")
 		out, err := s.tools.Execute(withTurn(context.WithoutCancel(s.ctx), turnID), callID, name, argsJSON)
 		if err != nil {
 			out = `{"error":` + jsonString(err.Error()) + `}`
@@ -822,6 +825,7 @@ func (s *session) runPendingAction() bool {
 		}
 	}
 	go func() {
+		defer safego.Recover("realtime.runPendingAction")
 		select {
 		case <-time.After(wait):
 			run()

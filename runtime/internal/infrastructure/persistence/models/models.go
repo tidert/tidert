@@ -482,43 +482,6 @@ type AgentMsgCorrelation struct {
 
 func (AgentMsgCorrelation) TableName() string { return "agent_msg_correlations" }
 
-// ChannelMemberSession maps a channel session + member handle to the concrete
-// session that runs that member, bound to the channel's shared workdir. Durable
-// so the mapping survives restarts; unique per (channel, handle).
-type VoiceLine struct {
-	ID         string `gorm:"size:64;primaryKey"`
-	UserID     string `gorm:"size:128;not null;index"`
-	Carrier    string `gorm:"size:32;not null;default:'twilio'"`
-	Number     string `gorm:"size:32;index"`
-	NumberRef  string `gorm:"size:64;not null;default:''"`
-	AppID      string `gorm:"size:128;not null"`
-	Identity   string `gorm:"size:64;not null;default:''"`
-	ChannelApp string `gorm:"size:128;not null;default:''"`
-	Language   string `gorm:"size:16;not null;default:''"`
-	Voice      string `gorm:"size:64;not null;default:''"`
-	Settings   string `gorm:"type:text"`
-	Enabled    bool   `gorm:"not null;default:true"`
-	Country    string `gorm:"size:2;not null;default:''"`
-	CreatedAt  time.Time
-}
-
-func (VoiceLine) TableName() string { return "voice_lines" }
-
-type VoiceDial struct {
-	ID        string    `gorm:"size:64;primaryKey"`
-	LineID    string    `gorm:"size:64;not null;index"`
-	UserID    string    `gorm:"size:128;not null;index"`
-	To        string    `gorm:"size:32;not null"`
-	Name      string    `gorm:"size:160;not null;default:''"`
-	Purpose   string    `gorm:"type:text"`
-	Asker     string    `gorm:"size:128;not null;default:''"`
-	CallSID   string    `gorm:"size:64;not null;default:''"`
-	Status    string    `gorm:"size:16;not null"`
-	CreatedAt time.Time `gorm:"index"`
-}
-
-func (VoiceDial) TableName() string { return "voice_dials" }
-
 type WhatsAppLine struct {
 	ID            string `gorm:"size:64;primaryKey"`
 	UserID        string `gorm:"size:128;not null;index"`
@@ -672,47 +635,6 @@ type OutboundActionDay struct {
 }
 
 func (OutboundActionDay) TableName() string { return "outbound_action_days" }
-
-type VoiceCall struct {
-	ID           string    `gorm:"size:64;primaryKey"`
-	LineID       string    `gorm:"size:64;not null;index"`
-	UserID       string    `gorm:"size:128;not null;index"`
-	AppID        string    `gorm:"size:128;not null;default:''"`
-	ChannelApp   string    `gorm:"size:128;not null;default:''"`
-	SessionID    string    `gorm:"size:128;not null"`
-	From         string    `gorm:"size:32;not null;default:''"`
-	Direction    string    `gorm:"size:16;not null;default:'inbound'"`
-	CallerKey    string    `gorm:"size:160;not null;default:'';index"`
-	CallSID      string    `gorm:"size:64;not null;default:''"`
-	Status       string    `gorm:"size:16;not null"`
-	Transcript   string    `gorm:"type:text"`
-	FollowUpTask string    `gorm:"size:64;not null;default:''"`
-	Recording    string    `gorm:"size:512;not null;default:''"`
-	Summary      string    `gorm:"type:text"`
-	NextStep     string    `gorm:"type:text"`
-	Tag          string    `gorm:"size:48;not null;default:''"`
-	Urgent       bool      `gorm:"not null;default:false"`
-	StartedAt    time.Time `gorm:"index"`
-	EndedAt      *time.Time
-}
-
-func (VoiceCall) TableName() string { return "voice_calls" }
-
-type VoiceSMS struct {
-	ID        string    `gorm:"size:64;primaryKey"`
-	LineID    string    `gorm:"size:64;not null;index"`
-	UserID    string    `gorm:"size:128;not null;index"`
-	CallID    string    `gorm:"size:64;not null;default:'';index"`
-	SID       string    `gorm:"column:sid;size:64;not null;default:''"`
-	From      string    `gorm:"size:32;not null;default:''"`
-	To        string    `gorm:"size:32;not null;default:''"`
-	Body      string    `gorm:"type:text"`
-	Status    string    `gorm:"size:16;not null"`
-	Error     string    `gorm:"type:text"`
-	CreatedAt time.Time `gorm:"index"`
-}
-
-func (VoiceSMS) TableName() string { return "voice_sms" }
 
 type BudgetSession struct {
 	SessionID  string    `gorm:"size:128;primaryKey"`

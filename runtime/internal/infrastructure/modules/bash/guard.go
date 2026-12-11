@@ -42,7 +42,7 @@ func devServerRefusal(command string) string {
 	masked := maskQuoted(command)
 	for _, re := range foregroundServerPatterns {
 		if re.MatchString(masked) {
-			return "dev and preview servers are not available here: this server has no room for long-running processes. Build once instead (e.g. `npm run build`); the workspace serves the build output, and you can hand the preview to the user with context_builder.attach_item (kind preview, ref = the folder of the site)."
+			return "dev and preview servers are not available here: this server has no room for long-running processes. Build once instead (e.g. `npm run build`)."
 		}
 	}
 	return ""

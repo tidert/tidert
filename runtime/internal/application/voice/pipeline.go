@@ -2,6 +2,7 @@ package voice
 
 import (
 	"context"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"sync"
 )
 
@@ -39,7 +40,7 @@ func (e *PipelineEngine) Session(ctx context.Context, opts SessionOpts) (Session
 		commitCh: make(chan struct{}, 1),
 		cancelCh: make(chan struct{}, 1),
 	}
-	go s.loop()
+	safego.Go("voice.loop", func() { s.loop() })
 	return s, nil
 }
 
@@ -110,7 +111,7 @@ func (s *pipelineSession) loop() {
 				s.emit(Event{Kind: EvFinal, Text: tr.Text})
 				s.abortTurn()
 				s.turns.Add(1)
-				go s.runTurn(tr.Text)
+				safego.Go("voice.runTurn", func() { s.runTurn(tr.Text) })
 			} else {
 				s.emit(Event{Kind: EvPartial, Text: tr.Text})
 			}
@@ -130,6 +131,7 @@ func (s *pipelineSession) runTurn(text string) {
 
 	deltas := make(chan string, 64)
 	go func() {
+		defer safego.Recover("voice.runTurn")
 		_ = s.runner.Run(tctx, text, deltas)
 		close(deltas)
 	}()
@@ -184,6 +186,7 @@ func (s *pipelineSession) Say(text string) {
 	s.abortTurn()
 	s.turns.Add(1)
 	go func() {
+		defer safego.Recover("voice.Say")
 		defer s.turns.Done()
 		tctx, cancel := context.WithCancel(s.ctx)
 		s.setTurnCancel(cancel)

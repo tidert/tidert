@@ -93,6 +93,7 @@ func (p *Pool) Run(ctx context.Context) {
 	for i := 0; i < p.opt.Workers; i++ {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("runner.Run")
 			defer wg.Done()
 			for j := range jobs {
 				safego.Run("bgpool.job", func() { p.handle(ctx, j) })
@@ -144,7 +145,7 @@ func (p *Pool) handle(ctx context.Context, j store.Job) {
 
 	hbCtx, hbCancel := context.WithCancel(ctx)
 	defer hbCancel()
-	go p.heartbeat(hbCtx, j.ID, j.ClaimToken)
+	safego.Go("runner.heartbeat", func() { p.heartbeat(hbCtx, j.ID, j.ClaimToken) })
 
 	err := p.safeProcess(ctx, j)
 	hbCancel()

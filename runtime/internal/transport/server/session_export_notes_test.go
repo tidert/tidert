@@ -11,7 +11,7 @@ import (
 )
 
 func TestSessionExport_NeverCarriesAnInstructionOrANote(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	h.mux.Group(func(r chi.Router) {
 		r.Use(authMiddleware)

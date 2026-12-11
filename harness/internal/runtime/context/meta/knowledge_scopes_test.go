@@ -42,7 +42,7 @@ func TestKnowledge_NormalAgentSearchesOnlyItsOwnBases(t *testing.T) {
 	var calls []knowledgeCall
 	byApp := map[string][]KnowledgeHit{
 		"tide-code": {{Text: "own", Source: "a.md", Score: 0.4}},
-		"channel-x":   {{Text: "channel", Source: "b.md", Score: 0.9}},
+		"channel-x": {{Text: "channel", Source: "b.md", Score: 0.9}},
 	}
 	for name, m := range map[string]*MetaDispatcher{
 		"no hook":             {KnowledgeSearch: recordingSearcher(&calls, byApp)},
@@ -64,7 +64,7 @@ func TestKnowledge_ChannelMemberAlsoSearchesTheChannelsBases(t *testing.T) {
 	m := &MetaDispatcher{
 		KnowledgeSearch: recordingSearcher(&calls, map[string][]KnowledgeHit{
 			"tide-code": {{Text: "own", Source: "a.md", Score: 0.4}},
-			"channel-x":   {{Text: "channel best", Source: "b.md", Score: 0.9}, {Text: "channel low", Source: "c.md", Score: 0.1}},
+			"channel-x": {{Text: "channel best", Source: "b.md", Score: 0.9}, {Text: "channel low", Source: "c.md", Score: 0.1}},
 		}),
 		KnowledgeScopes: func(sid string) []string {
 			if sid == "member" {

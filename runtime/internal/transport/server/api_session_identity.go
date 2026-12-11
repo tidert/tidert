@@ -119,22 +119,16 @@ func (d *Daemon) directBriefingForSession(sessionID string) (string, bool) {
 			}
 		}
 	}
-	out := personaBriefing(id.Name, id.Handle, title, bio, d.isVoiceCallSession(sessionID))
+	out := personaBriefing(id.Name, id.Handle, title, bio)
 	if work := d.agentWorkBrief(ctx, identity.New(d.gdb), id); work != "" {
 		out += "\n" + work
 	}
 	return out, true
 }
 
-func personaBriefing(name, handle, title, bio string, phone bool) string {
+func personaBriefing(name, handle, title, bio string) string {
 	var b strings.Builder
-	if phone {
-		if title != "" {
-			fmt.Fprintf(&b, "You are %s, %s, answering a phone call on behalf of the business. The caller is a customer or a prospect, not your owner.\n", name, title)
-		} else {
-			fmt.Fprintf(&b, "You are %s, answering a phone call on behalf of the business. The caller is a customer or a prospect, not your owner.\n", name)
-		}
-	} else if title != "" {
+	if title != "" {
 		fmt.Fprintf(&b, "You are %s (@%s), %s, talking one-to-one with the user in their workspace.\n", name, handle, title)
 	} else {
 		fmt.Fprintf(&b, "You are %s (@%s), talking one-to-one with the user in their workspace.\n", name, handle)

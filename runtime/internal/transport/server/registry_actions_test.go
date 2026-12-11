@@ -75,14 +75,9 @@ func (f *fakeAppMgr) SetBYOK(context.Context, string, bool) error          { ret
 func (f *fakeAppMgr) SetAppPieces(context.Context, string, []string) error { return nil }
 func (f *fakeAppMgr) SetDisplayName(context.Context, string, string) error { return nil }
 func (f *fakeAppMgr) Reload(context.Context, string) error                 { return nil }
-func (f *fakeAppMgr) CheckUpdate(context.Context, string, string) (*appmgr.UpdateInfo, error) {
-	return nil, nil
-}
-func (f *fakeAppMgr) List(context.Context, bool) ([]appmgr.App, error)   { return nil, nil }
-func (f *fakeAppMgr) BrokenApps() []appmgr.BrokenApp                     { return nil }
-func (f *fakeAppMgr) ReconcileHubApps(context.Context)                   {}
-func (f *fakeAppMgr) RefreshVersionCache(context.Context)                {}
-func (f *fakeAppMgr) ListDisabled(context.Context) ([]appmgr.App, error) { return nil, nil }
+func (f *fakeAppMgr) List(context.Context, bool) ([]appmgr.App, error)     { return nil, nil }
+func (f *fakeAppMgr) BrokenApps() []appmgr.BrokenApp                       { return nil }
+func (f *fakeAppMgr) ListDisabled(context.Context) ([]appmgr.App, error)   { return nil, nil }
 func (f *fakeAppMgr) GetApp(_ context.Context, appID string) (*appmgr.App, error) {
 	if app, ok := f.apps[appID]; ok && app != nil && app.Meta != nil {
 		return app.Meta, nil

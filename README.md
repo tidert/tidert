@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="https://docs.tidert.dev">Documentation</a> ·
+  <a href="docs-site/docs">Documentation</a> ·
   <a href="runtime/examples">Examples</a> ·
   <a href="runtime/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -78,7 +78,7 @@ agents:
 **4. Install it, give it its key, talk to it.**
 
 ```bash
-runtime/bin/tide lint my-app/app.yaml    # optional: check the manifest
+tided lint my-app                         # optional: check the app before installing it
 tide install ./my-app
 tide secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
 tide chat my-app
@@ -180,7 +180,7 @@ export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
 | Command | What it does |
 |---|---|
 | `tide status`, `tide doctor` | Is the daemon reachable; are the prerequisites there |
-| `tide install <path\|hub://…\|builtin://…>` | Install an app, or upgrade it after raising its `version` |
+| `tide install <path>` | Install an app from its folder (or one `app.yaml`), or upgrade it after raising its `version` |
 | `tide secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
 | `tide chat <app>` | Chat with an app in the terminal |
 | `tide list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |

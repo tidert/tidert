@@ -81,7 +81,7 @@ func TestChannelAppForSession(t *testing.T) {
 func TestConnectorAppForCall_NormalSessionUnchanged(t *testing.T) {
 	d := newChannelConnectorDaemon(t, map[string][]string{
 		"tide-code": {"gmail.send"},
-		"channel-x":   {"slack.post"},
+		"channel-x": {"slack.post"},
 	})
 	ctx := context.Background()
 	for _, action := range []string{"gmail.send", "slack.post", "unknown.tool"} {
@@ -94,7 +94,7 @@ func TestConnectorAppForCall_NormalSessionUnchanged(t *testing.T) {
 func TestConnectorAppForCall_MemberPrefersOwnAppThenChannel(t *testing.T) {
 	d := newChannelConnectorDaemon(t, map[string][]string{
 		"tide-code": {"gmail.send"},
-		"channel-x":   {"slack.post", "gmail.send"},
+		"channel-x": {"slack.post", "gmail.send"},
 	})
 	ctx := context.Background()
 	if got := d.connectorAppForCall(ctx, "member-sess", "tide-code", "alice", "gmail.send"); got != "tide-code" {

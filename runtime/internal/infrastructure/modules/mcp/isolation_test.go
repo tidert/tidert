@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	"github.com/tidert/tidert/runtime/pkg/module"
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // tokenServer is an MCP server that only answers with a token and reports the

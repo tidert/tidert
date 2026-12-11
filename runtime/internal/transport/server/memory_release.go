@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"runtime/debug"
 	"time"
 )
@@ -31,5 +32,5 @@ func (d *Daemon) startMemoryRelease(ctx context.Context) {
 	if d.sessionRunner == nil {
 		return
 	}
-	go releaseWhenQuiet(ctx, quietBeforeRelease, d.sessionRunner.turnsEnded.Load, debug.FreeOSMemory)
+	safego.Go("server.releaseWhenQuiet", func() { releaseWhenQuiet(ctx, quietBeforeRelease, d.sessionRunner.turnsEnded.Load, debug.FreeOSMemory) })
 }

@@ -87,9 +87,6 @@ func newAppMgrHarness(t *testing.T) *appMgrHarness {
 		Root:     root,
 		Compiler: c,
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub: appmgr.HubConfig{
-			URL: "http://invalid", Timeout: 1, VerifySSL: true, MaxArchiveBytes: 1 << 20,
-		},
 	})
 	if err != nil {
 		t.Fatal(err)

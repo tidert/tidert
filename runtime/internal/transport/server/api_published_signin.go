@@ -49,7 +49,7 @@ func randomHex(n int) string {
 }
 
 func (d *Daemon) signInKey() []byte {
-	mac := hmac.New(sha256.New, d.previewKey())
+	mac := hmac.New(sha256.New, d.signingKey())
 	mac.Write([]byte("tide/public-api/sign-in/v1"))
 	return mac.Sum(nil)
 }

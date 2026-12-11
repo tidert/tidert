@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
@@ -275,7 +276,7 @@ func (r *sessionRunner) WakeTurn(in harness.TurnInput) {
 	st.running = true
 	st.mu.Unlock()
 
-	go r.loop(st, in)
+	safego.Go("server.loop", func() { r.loop(st, in) })
 }
 
 func (r *sessionRunner) SubmitUserTurn(in harness.TurnInput, persist func() (uint64, error)) (queued bool, depth int, seq uint64, err error) {
@@ -312,7 +313,7 @@ func (r *sessionRunner) SubmitUserTurn(in harness.TurnInput, persist func() (uin
 		}
 		return false, 0, 0, err
 	}
-	go r.loop(st, in)
+	safego.Go("server.loop", func() { r.loop(st, in) })
 	return false, 0, seq, nil
 }
 
@@ -364,7 +365,7 @@ func (r *sessionRunner) WakeSession(appID, sessionID, userID string) {
 	st.running = true
 	st.mu.Unlock()
 
-	go r.loop(st, in)
+	safego.Go("server.loop", func() { r.loop(st, in) })
 }
 
 func (r *sessionRunner) Forget(sessionID string) {
@@ -385,6 +386,14 @@ func (r *sessionRunner) Forget(sessionID string) {
 }
 
 func (r *sessionRunner) loop(st *sessionRunState, in harness.TurnInput) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			safego.Report("server.sessionLoop", rec)
+			st.mu.Lock()
+			st.running = false
+			st.mu.Unlock()
+		}
+	}()
 	for {
 		// Stamp the session's current host-app context onto this turn (covers the
 		// initial, queued, woken and refired turns alike). Nil for non-embed
@@ -452,7 +461,7 @@ func (r *sessionRunner) loop(st *sessionRunState, in harness.TurnInput) {
 			// valid gateway token (same principal) — a session that went idle before
 			// a daemon restart has no remembered JWT, and WakeSession alone would
 			// then fail its turn with "gateway mode requires UserJWT".
-			go r.turnEndedHook(in.SessionID, in.AppID, in.UserID, in.UserJWT, turnErr)
+			safego.Go("server.turnEndedHook", func() { r.turnEndedHook(in.SessionID, in.AppID, in.UserID, in.UserJWT, turnErr) })
 		}
 		return
 	}

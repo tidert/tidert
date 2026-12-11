@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -17,11 +16,11 @@ import (
 const customerRecallMessages = 20
 
 func phoneCustomerKey(raw string) string {
-	digits := strings.TrimPrefix(normalizeSMSNumber(raw), "+")
+	digits := strings.TrimPrefix(normalizePhoneNumber(raw), "+")
 	if digits == "" {
 		return ""
 	}
-	return phoneCallerKey("+" + digits)
+	return "tel:+" + digits
 }
 
 func telegramCustomerKey(chatID string) string {
@@ -141,33 +140,6 @@ func (d *Daemon) customerRecall(ctx context.Context, userID, key string) string 
 	return "# What you already know about this customer\nTheir latest exchanges with the company in writing, oldest first. Use them to know who you speak to and what is pending; never read them out.\n" + strings.Join(lines, "\n")
 }
 
-func (d *Daemon) noteCallOnCustomer(ctx context.Context, line *models.VoiceLine, call *models.VoiceCall) {
-	if d.gdb == nil || call == nil || line == nil || !d.gdb.Migrator().HasTable(&models.Customer{}) {
-		return
-	}
-	key := phoneCustomerKey(call.From)
-	if key == "" {
-		return
-	}
-	sid, err := d.customerSession(ctx, line.UserID, line.AppID, "", key, "", "+"+strings.TrimPrefix(normalizeSMSNumber(call.From), "+"), "phone", "")
-	if err != nil {
-		return
-	}
-	direction := "the customer called"
-	if call.Direction == "outbound" {
-		direction = "the company called the customer"
-	}
-	summary := strings.TrimSpace(call.Summary)
-	if summary == "" {
-		summary = clipRunes(strings.TrimSpace(call.Transcript), 600)
-	}
-	text := fmt.Sprintf("[phone call on %s, %s: %s", call.StartedAt.UTC().Format("2006-01-02 15:04 UTC"), direction, summary)
-	if next := strings.TrimSpace(call.NextStep); next != "" {
-		text += " Next step: " + next
-	}
-	_, _, _ = d.appendThreadNote(ctx, line.UserID, sid, text+"]")
-}
-
 func (d *Daemon) appendCustomerMessageIn(ctx context.Context, sessionID, appID, userID string, in chanIn, text string, blobs []sessionstore.BlobRef) (uint64, error) {
 	markMessagingSession(sessionID)
 	// The agent sees the photos; a voice message or a file reaches it as words,
@@ -266,7 +238,7 @@ func (d *Daemon) customerOnlyTo(ctx context.Context, userID, sessionID, to strin
 			return nil
 		}
 	}
-	return errors.New("in a customer's conversation you only ever write to or call that customer, never another number: tell them you do not send messages for them")
+	return errors.New("in a customer's conversation you only ever write to that customer, never another number: tell them you do not send messages for them")
 }
 
 func ownerOf(userID string) string {
@@ -325,4 +297,8 @@ func (d *Daemon) customerKeyOfSession(ctx context.Context, sessionID string) str
 		return c.Key
 	}
 	return ""
+}
+
+func normalizePhoneNumber(raw string) string {
+	return strings.NewReplacer(" ", "", ".", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(raw))
 }

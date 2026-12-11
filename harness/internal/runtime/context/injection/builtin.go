@@ -732,20 +732,3 @@ func KnowledgeSearchTool() llm.ToolSpec {
 	t.Name = sanitizeToolName(t.Name)
 	return t
 }
-
-// attachItemToolSpec rides along with attach_file: it hands the human a page or a
-// board row (a task, a client record…) as a card they can open.
-func attachItemToolSpec() llm.ToolSpec {
-	return llm.ToolSpec{
-		Name:        "context_builder.attach_item",
-		Description: "Hand the user a page, a whole board (a table such as Clients et prospects or Factures), a board row (a task, a client, any record) or the preview of a site as a card they can open from the chat. Call it whenever you point to a page you wrote or read, to a board you created or filled, to a task or record you created, changed or talk about, or when a site you built is ready to look at. RULE: never name a page, a board, a task ref or a record, and never say a site is ready, without attaching it with this tool. For files, use attach_file instead.",
-		Parameters: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"kind": map[string]any{"type": "string", "enum": []string{"page", "board", "row", "preview"}, "description": "page for a page; board for a whole board or table; row for a task or any record of a board; preview for a built site."},
-				"ref":  map[string]any{"type": "string", "description": "For a page: its id or exact title. For a board: its name, key or id. For a row: its ref (e.g. \"TEAM-12\", \"CLI-3\") or its id. For a preview: the workspace folder that holds the built site (e.g. \"Projets/Site vitrine\")."},
-			},
-			"required": []string{"kind", "ref"},
-		},
-	}
-}

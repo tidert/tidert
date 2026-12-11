@@ -13,6 +13,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const EnvGatewayAddr = "TIDE_SERVICE_GATEWAY_ADDR"
@@ -40,7 +41,10 @@ func Start(secret string, embed EmbedFunc, rerank RerankFunc) (*Server, error) {
 	embeddings.RegisterService(s, embedForwarder{embed: embed, rerank: rerank})
 
 	srv := &Server{grpc: s, lis: lis}
-	go func() { _ = s.Serve(lis) }()
+	go func() {
+		defer safego.Recover("gateway.Start")
+		_ = s.Serve(lis)
+	}()
 	return srv, nil
 }
 

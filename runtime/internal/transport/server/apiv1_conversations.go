@@ -151,9 +151,11 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 			replies = append(replies, v1MessageOf(m))
 		}
 	}
+	folder := d.sessionFolder(sid)
 	for _, a := range snap.Approvals {
 		if a.Status == "pending" || a.Status == "" {
-			pending = append(pending, v1Approval{ID: a.ID, Action: a.ToolName, Params: a.ToolParams, Risk: a.RiskLevel, CreatedAt: v1Nano(a.CreatedAt)})
+			params, _ := paramsInFolder(a.ToolParams, folder).(map[string]any)
+			pending = append(pending, v1Approval{ID: a.ID, Action: a.ToolName, Params: params, Risk: a.RiskLevel, CreatedAt: v1Nano(a.CreatedAt)})
 		}
 	}
 	sort.Slice(pending, func(i, j int) bool { return pending[i].CreatedAt < pending[j].CreatedAt })

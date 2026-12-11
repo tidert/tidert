@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"sort"
@@ -71,7 +72,7 @@ func (c *OpeningCache) Store(key string, pcm []int16) {
 	if c.dir == "" {
 		return
 	}
-	go c.persist(key, pcm)
+	safego.Go("voice.persist", func() { c.persist(key, pcm) })
 }
 
 func (c *OpeningCache) remember(key string, pcm []int16) {

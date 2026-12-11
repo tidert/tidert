@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tidert/tidert/runtime/internal/platform/brand"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 func TestRevocations_ARevokedTokenStopsOpeningSessionsOnceTheFeedIsRead(t *testing.T) {

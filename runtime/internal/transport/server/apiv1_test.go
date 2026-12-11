@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -600,5 +601,28 @@ func TestV1_AWarmCacheFollowsEveryChange(t *testing.T) {
 	}
 	if rec, out := x.do(t, "GET", "/v1/me", other, ""); rec.Code != http.StatusForbidden || errCodeOf(out) != "project_disabled" {
 		t.Fatalf("a disabled project still answered: %d %v", rec.Code, out)
+	}
+}
+
+func TestV1Approvals_ShowPathsInsideTheConversationNotTheServerLayout(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "workdirs", "shop", "eu_1", "conv-1")
+	params := map[string]any{
+		"path":   filepath.Join(folder, "Quotes", "q1.md"),
+		"files":  []any{filepath.Join(folder, "a.txt"), "b.txt"},
+		"target": "/etc/hosts",
+		"count":  3,
+	}
+	got := paramsInFolder(params, folder).(map[string]any)
+	if got["path"] != "Quotes/q1.md" {
+		t.Fatalf("a file of the conversation is shown from its folder: %v", got["path"])
+	}
+	if files := got["files"].([]any); files[0] != "a.txt" || files[1] != "b.txt" {
+		t.Fatalf("lists are shown the same way: %v", files)
+	}
+	if got["target"] != "/etc/hosts" || got["count"] != 3 {
+		t.Fatalf("what lies outside the conversation is shown as is, so the person sees what is touched: %v", got)
+	}
+	if params["path"] == got["path"] {
+		t.Fatal("the stored approval is left untouched")
 	}
 }

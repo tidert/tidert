@@ -19,6 +19,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func (d *Daemon) listApprovals(w http.ResponseWriter, r *http.Request) {
@@ -525,6 +526,7 @@ func (d *Daemon) repushChannelTriggers(appID, userID, accessToken string) {
 	apiKey := d.ensureBackgroundAPIKey(userID, accessToken)
 	refresh, _ := d.ensureSecretStore().get(userID, bgAuthApp, bgAuthKey)
 	go func() {
+		defer safego.Recover("server.repushChannelTriggers")
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if ra, err := d.appMgr.Get(ctx, appID); err == nil && ra != nil && ra.Meta != nil {
@@ -549,7 +551,7 @@ func (d *Daemon) setBackgroundToken(w http.ResponseWriter, r *http.Request) {
 	d.ensureSecretStore().set(uid, bgAuthApp, bgAuthKey, body.RefreshToken)
 	if uid != "" && uid != "anonymous" {
 		if tok := bearerToken(r); tok != "" && !strings.HasPrefix(tok, apiKeyPrefix) {
-			go d.ensureBackgroundAPIKey(uid, tok)
+			safego.Go("server.ensureBackgroundAPIKey", func() { d.ensureBackgroundAPIKey(uid, tok) })
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"stored": true})

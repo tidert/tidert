@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/tidert/tidert/runtime/internal/platform/codeast"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func astChunks(path string, src []byte) []sChunk {
@@ -241,6 +242,7 @@ func buildGraph(root string, maxBytes int64) *codeGraph {
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("filesystem.buildGraph")
 			defer wg.Done()
 			for path := range jobs {
 				b, e := os.ReadFile(path)
@@ -255,7 +257,11 @@ func buildGraph(root string, maxBytes int64) *codeGraph {
 			}
 		}()
 	}
-	go func() { wg.Wait(); close(results) }()
+	go func() {
+		defer safego.Recover("filesystem.buildGraph")
+		wg.Wait()
+		close(results)
+	}()
 
 	for r := range results {
 		if len(r.fp.Imports) > 0 {

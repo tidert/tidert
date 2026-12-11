@@ -144,12 +144,12 @@ func TestPlan_DirectMode_AppendsDomainTools(t *testing.T) {
 			t.Errorf("direct mode must NOT inject discovery meta-tool %q", gone)
 		}
 	}
-	if len(d.Tools) != 10 {
+	if len(d.Tools) != 9 {
 		var got []string
 		for _, ts := range d.Tools {
 			got = append(got, ts.Name)
 		}
-		t.Errorf("len(Tools) = %d, want 10 (3 primitives + 4 universal + 3 domain): %v", len(d.Tools), got)
+		t.Errorf("len(Tools) = %d, want 9 (3 primitives + 3 universal + 3 domain): %v", len(d.Tools), got)
 	}
 	found := false
 	for _, ts := range d.Tools {
@@ -217,8 +217,8 @@ func TestPlan_DiscoveryMode_OnlyBuiltins(t *testing.T) {
 	if d.Mode != injection.ModeDiscovery {
 		t.Fatalf("setup : want discovery, got %v", d.Mode)
 	}
-	if len(d.Tools) != 10 {
-		t.Errorf("len(Tools) = %d, want 10 (search_tools+get_tool+execute_tool+run_parallel+background_run+wait + 4 universal)", len(d.Tools))
+	if len(d.Tools) != 9 {
+		t.Errorf("len(Tools) = %d, want 9 (search_tools+get_tool+execute_tool+run_parallel+background_run+wait + 3 universal)", len(d.Tools))
 	}
 	const prefix = "context_builder__"
 	for _, ts := range d.Tools {

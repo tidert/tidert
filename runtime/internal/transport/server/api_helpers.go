@@ -241,14 +241,6 @@ func readJSON(r *http.Request, out any) error { return apihttp.ReadJSON(r, out) 
 
 func readJSONLenient(r *http.Request, out any) error { return apihttp.ReadJSONLenient(r, out) }
 
-func notImplemented(w http.ResponseWriter, feature string) {
-	writeJSON(w, http.StatusNotImplemented, map[string]any{
-		"error":   "not_implemented",
-		"feature": feature,
-		"message": "this endpoint is registered for client compatibility but requires the runtime; it will be implemented in a later iteration",
-	})
-}
-
 func parseIntQuery(r *http.Request, key string, def int) int {
 	return apihttp.ParseIntQuery(r, key, def)
 }

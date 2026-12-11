@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func DialGateway(ctx context.Context, baseURL, token, model string) (Conn, error) {
@@ -22,7 +23,7 @@ func DialGateway(ctx context.Context, baseURL, token, model string) (Conn, error
 		return nil, err
 	}
 	c := &gatewayConn{conn: conn, events: make(chan map[string]any, 256)}
-	go c.read()
+	safego.Go("realtime.read", func() { c.read() })
 	return c, nil
 }
 

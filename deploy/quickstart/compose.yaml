@@ -7,6 +7,7 @@ x-local: &local
 services:
   runtime:
     <<: *local
+    image: ghcr.io/tidert/runtime:${TIDE_VERSION:-latest}
     build:
       context: ../..
       dockerfile: runtime/Dockerfile
@@ -26,6 +27,7 @@ services:
 
   gateway:
     <<: *local
+    image: ghcr.io/tidert/gateway:${TIDE_VERSION:-latest}
     build:
       context: ../../gateway
     environment:
@@ -41,6 +43,7 @@ services:
 
   dashboard:
     <<: *local
+    image: ghcr.io/tidert/dashboard:${TIDE_VERSION:-latest}
     build:
       context: ../../dashboard
     environment:

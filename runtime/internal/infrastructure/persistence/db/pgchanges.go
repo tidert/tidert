@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm"
 )
 
@@ -81,7 +82,7 @@ func startChangeFeed(root *gorm.DB, f *absenceFilter, dsn string, logger *slog.L
 		return
 	}
 	ready := make(chan struct{})
-	go feed.listen(ready)
+	safego.Go("db.listen", func() { feed.listen(ready) })
 	select {
 	case <-ready:
 	case <-time.After(changesInstallWait):

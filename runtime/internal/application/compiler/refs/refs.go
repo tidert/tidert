@@ -173,8 +173,8 @@ func (c *checker) checkHook(h schema.Hook, base string) {
 			continue
 		}
 		if reason, dead := schema.NotYetRoutedHookEvents[ev]; dead {
-			c.warn(diagnostic.CodeHookEventNotRouted, base+".on",
-				fmt.Sprintf("hook event %q is not emitted by this runtime build (%s) — the hook will not fire", ev, reason))
+			c.emit(diagnostic.CodeHookEventNotRouted, base+".on",
+				fmt.Sprintf("hook event %q is never emitted (%s): the hook would never fire", ev, reason), "")
 		}
 	}
 	if h.Condition.Type != "" && !isEnum(string(h.Condition.Type), hookConditionStrings()) {
@@ -213,6 +213,7 @@ func (c *checker) checkHookParams(specs []catalog.HookParamSpec, params map[stri
 
 func (c *checker) checkTools() {
 	if c.def.Tools == nil {
+		c.checkGrantedModulesInstalled()
 		return
 	}
 	for id := range c.def.Tools.Modules {
@@ -291,10 +292,16 @@ func (c *checker) checkRuntime() {
 			continue
 		}
 		if !c.cat.HasMiddleware(mw.Name) {
-			s, _ := suggest.Closest(mw.Name, c.cat.MiddlewareNames(), 2)
+			s, _ := suggest.Closest(mw.Name, coremiddleware.BuiltinNames(), 2)
 			c.emit(diagnostic.CodeUnknownMiddleware,
 				fmt.Sprintf("runtime.middleware.%d.name", i),
 				fmt.Sprintf("unknown middleware %q", mw.Name), s)
+			continue
+		}
+		if !coremiddleware.IsBuiltin(mw.Name) {
+			c.emit(diagnostic.CodeUnknownMiddleware,
+				fmt.Sprintf("runtime.middleware.%d.name", i),
+				fmt.Sprintf("%q acts on tool calls, not on turns: declare it under tools.modules.<module>.middleware", mw.Name), "")
 			continue
 		}
 		for _, p := range coremiddleware.AppParams[mw.Name] {
@@ -683,8 +690,10 @@ func hasPerUserCredential(p map[string]any) bool {
 // their YAML.
 func (c *checker) checkGrantedModulesInstalled() {
 	installed := map[string]bool{}
-	for id := range c.def.Tools.Modules {
-		installed[id] = true
+	if c.def.Tools != nil {
+		for id := range c.def.Tools.Modules {
+			installed[id] = true
+		}
 	}
 	report := func(mod, path string) {
 		if mod == "" || installed[mod] || isSystemModuleID(mod) || !c.cat.HasModule(mod) {
@@ -693,7 +702,7 @@ func (c *checker) checkGrantedModulesInstalled() {
 		c.emit(diagnostic.CodeUnknownModule, path,
 			fmt.Sprintf("module %q is granted but never installed: add tools.modules.%s or the agent gets none of its tools", mod, mod), mod)
 	}
-	if c.def.Tools.Capabilities != nil {
+	if c.def.Tools != nil && c.def.Tools.Capabilities != nil {
 		for i, g := range c.def.Tools.Capabilities.Grant {
 			report(g.Module, fmt.Sprintf("tools.capabilities.grant.%d.module", i))
 		}

@@ -122,7 +122,7 @@ func Classify(err error) Info {
 }
 
 var permanent = map[string]bool{
-	"model_not_provided_by_tide": true,
+	"model_not_provided_by_tide":   true,
 	"model_not_in_gateway_catalog": true,
 	"model_not_found_at_provider":  true,
 	"invalid_argument":             true,

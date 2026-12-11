@@ -18,6 +18,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -277,7 +278,7 @@ func (d *Daemon) metaEntry(ctx context.Context, page models.MetaPage, object str
 	}
 	for _, m := range e.Messaging {
 		if r := m.Reaction; r != nil && r.Action == "react" && m.Sender.ID != "" && m.Sender.ID != self && chanReactionsOn() {
-			go d.metaReaction(page, platform, m.Sender.ID, "", chanKey("fb", r.Mid), r.Emoji)
+			safego.Go("server.metaReaction", func() { d.metaReaction(page, platform, m.Sender.ID, "", chanKey("fb", r.Mid), r.Emoji) })
 			continue
 		}
 		if m.Message == nil || m.Message.IsEcho || m.Sender.ID == "" || m.Sender.ID == self {
@@ -309,6 +310,7 @@ func (d *Daemon) metaEntry(ctx context.Context, page models.MetaPage, object str
 		}
 		if len(docs) > 0 {
 			go func(page models.MetaPage, platform, sender, mid, quoted, text string, docs []map[string]any) {
+				defer safego.Recover("server.metaEntry")
 				ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 				defer cancel()
 				var read []string
@@ -328,7 +330,10 @@ func (d *Daemon) metaEntry(ctx context.Context, page models.MetaPage, object str
 			}(page, platform, m.Sender.ID, m.Message.Mid, m.Message.ReplyTo.Mid, text, docs)
 			continue
 		}
-		go d.metaMessageNamed(page, platform, m.Sender.ID, "", chanIn{ID: chanKey("fb", m.Message.Mid), Quoted: chanKey("fb", m.Message.ReplyTo.Mid)}, text, imageURL, audioURL)
+		msgText, msgImage, msgAudio := text, imageURL, audioURL
+		safego.Go("server.metaMessageNamed", func() {
+			d.metaMessageNamed(page, platform, m.Sender.ID, "", chanIn{ID: chanKey("fb", m.Message.Mid), Quoted: chanKey("fb", m.Message.ReplyTo.Mid)}, msgText, msgImage, msgAudio)
+		})
 	}
 	if !page.Comments {
 		return
@@ -350,7 +355,7 @@ func (d *Daemon) metaEntry(ctx context.Context, page models.MetaPage, object str
 		if d.gdb.WithContext(ctx).Create(&models.WhatsAppSeen{MessageID: "metac:" + commentID, CreatedAt: time.Now().UTC()}).Error != nil {
 			continue
 		}
-		go d.metaComment(page, platform, fromID, customerWords(fromName), commentID, text)
+		safego.Go("server.metaComment", func() { d.metaComment(page, platform, fromID, customerWords(fromName), commentID, text) })
 	}
 }
 

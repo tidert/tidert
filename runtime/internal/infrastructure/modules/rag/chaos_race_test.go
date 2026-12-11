@@ -49,6 +49,12 @@ func (l *lockedBackend) Search(ctx context.Context, kb string, vec []float32, to
 	defer l.mu.Unlock()
 	return l.b.Search(ctx, kb, vec, topK, filter)
 }
+func (l *lockedBackend) DeleteByIDs(ctx context.Context, kb string, ids []string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.DeleteByIDs(ctx, kb, ids)
+}
+
 func (l *lockedBackend) DeleteBySource(ctx context.Context, kb, source string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()

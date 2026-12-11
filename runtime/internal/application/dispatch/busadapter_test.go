@@ -558,3 +558,42 @@ func TestBusAdapter_ConnectorAppForEmptyKeepsSessionApp(t *testing.T) {
 		t.Fatalf("empty resolution must keep the session app, got %q", got)
 	}
 }
+
+type constraintsOf map[string]map[string]any
+
+func (c constraintsOf) ModuleConstraints(_, moduleID string) map[string]any { return c[moduleID] }
+
+func TestDispatch_AppConstraintsRefuseACallBeforeItRuns(t *testing.T) {
+	bus := &fakeBus{defaultResult: tool.Result{Success: true, Data: "ok"}}
+	a := dispatch.NewBusAdapter(bus)
+	a.ModuleConstraints = constraintsOf{
+		"filesystem": {"allowed_actions": []any{"read", "glob", "grep"}},
+		"bash":       {"blocked_commands": []any{"rm"}},
+	}
+	refused := []harness.ToolInvocation{
+		{AppID: "app", Name: "filesystem.write", Args: map[string]any{"path": "a.txt", "content": "x"}},
+		{AppID: "app", Name: "bash.run", Args: map[string]any{"command": "rm -rf /tmp/x"}},
+	}
+	for _, call := range refused {
+		out := a.Dispatch(context.Background(), call)
+		if out.Error == "" {
+			t.Errorf("%s ran despite the app's constraints", call.Name)
+		}
+	}
+	if len(bus.calls) != 0 {
+		t.Fatalf("a refused call reached the module: %d calls", len(bus.calls))
+	}
+	allowed := []harness.ToolInvocation{
+		{AppID: "app", Name: "filesystem.read", Args: map[string]any{"path": "a.txt"}},
+		{AppID: "app", Name: "bash.run", Args: map[string]any{"command": "ls -la"}},
+		{AppID: "app", Name: "http.get", Args: map[string]any{"url": "https://example.com"}},
+	}
+	for _, call := range allowed {
+		if out := a.Dispatch(context.Background(), call); out.Error != "" {
+			t.Errorf("%s refused: %s", call.Name, out.Error)
+		}
+	}
+	if len(bus.calls) != len(allowed) {
+		t.Fatalf("calls = %d, want %d", len(bus.calls), len(allowed))
+	}
+}

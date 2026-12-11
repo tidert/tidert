@@ -126,6 +126,22 @@ func (b *fakeBackend) DeleteBySource(_ context.Context, kb, source string) error
 	b.docs[kb] = kept
 	return nil
 }
+func (b *fakeBackend) DeleteByIDs(_ context.Context, kb string, ids []string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	drop := map[string]bool{}
+	for _, id := range ids {
+		drop[id] = true
+	}
+	kept := b.docs[kb][:0]
+	for _, d := range b.docs[kb] {
+		if !drop[d.ID] {
+			kept = append(kept, d)
+		}
+	}
+	b.docs[kb] = kept
+	return nil
+}
 func (b *fakeBackend) Scan(_ context.Context, kb string) ([]Document, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -210,5 +226,32 @@ func TestEngine_CitationsFormat(t *testing.T) {
 	foot := formatCitations(hits, "footnote")
 	if !strings.Contains(foot, "[^1]:") {
 		t.Errorf("footnote citations wrong: %q", foot)
+	}
+}
+
+func TestIngestor_ACrawledPageKeepsItsURLAndIsReplacedOnTheNextCrawl(t *testing.T) {
+	cfg := Config{}
+	cfg.Chunking.Size = 200
+	be := newFakeBackend()
+	ing := &Ingestor{eng: NewEngine(cfg, newPrefixedBackend(be, ResolveScopeNS("user:alice")), fakeEmbedder{dim: 64}, nil)}
+	ctx := context.Background()
+	url := "https://shop.example/delivery"
+	n, err := ing.IngestAs(ctx, "site", "crawl-1|"+url, url, "We deliver within three days across the country.")
+	if err != nil || n == 0 {
+		t.Fatalf("ingest: %d %v", n, err)
+	}
+	hits, err := ing.Query(ctx, "site", "how long is delivery", 3)
+	if err != nil || len(hits) == 0 || hits[0].Source != url {
+		t.Fatalf("the citation is the page URL, not the internal id key: %+v %v", hits, err)
+	}
+	if err := ing.DeleteDoc(ctx, "site", "crawl-1|"+url, n); err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, docs := range be.docs {
+		total += len(docs)
+	}
+	if total != 0 {
+		t.Fatalf("deleting the page removes its chunks from the vector store, %d left", total)
 	}
 }

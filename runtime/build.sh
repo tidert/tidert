@@ -36,7 +36,7 @@ export CGO_ENABLED=1
 
 # Stop running daemon/workers unless --no-stop (avoids file-lock issues).
 if [ "$NO_STOP" = false ]; then
-  pkill -f 'tided|tide-worker|tide-background|tide-voice' 2>/dev/null || true
+  pkill -f 'tided|tide-worker|tide-background' 2>/dev/null || true
   sleep 0.6
 fi
 
@@ -44,13 +44,11 @@ mkdir -p bin
 
 TARGETS=(
   "bin/tided|./cmd/tided|${BASE_TAGS}"
-  "bin/tide|./cmd/tide|${BASE_TAGS}"
   "bin/tide-worker|./cmd/tide-worker|${BASE_TAGS}"
   "bin/tide-worker-llm|./cmd/tide-worker-llm|${BASE_TAGS}"
   "bin/tide-worker-embeddings|./cmd/tide-worker-embeddings|${BASE_TAGS} onnx"
   "bin/tide-worker-tokenizer|./cmd/tide-worker-tokenizer|${BASE_TAGS}"
   "bin/tide-background|./cmd/tide-background|${BASE_TAGS}"
-  "bin/tide-voice|./cmd/tide-voice|${BASE_TAGS}"
 )
 
 for entry in "${TARGETS[@]}"; do
@@ -62,6 +60,9 @@ for entry in "${TARGETS[@]}"; do
     go build -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$out" "$src"
   fi
 done
+
+echo -e "\033[36mbuilding bin/tide (the CLI, from clients/cli)\033[0m"
+go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/tide" ./cmd/tide
 
 echo -e "\033[32mOK - daemon + CLI + workers built (embeddings: +onnx, version: ${VERSION})\033[0m"
 

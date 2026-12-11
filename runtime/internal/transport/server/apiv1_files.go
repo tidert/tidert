@@ -41,7 +41,7 @@ func (d *Daemon) v1ConversationFiles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	wd := d.previewWorkdir(sid)
+	wd := d.sessionFolder(sid)
 	files := []v1File{}
 	truncated := false
 	if wd != "" {
@@ -97,7 +97,7 @@ func (d *Daemon) v1ConversationFile(w http.ResponseWriter, r *http.Request, rel 
 			return
 		}
 	}
-	wd := d.previewWorkdir(sid)
+	wd := d.sessionFolder(sid)
 	if wd == "" {
 		v1Fail(w, r, notFound)
 		return
@@ -147,7 +147,7 @@ func (d *Daemon) v1ConversationFileLink(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	rel, err := filepath.Rel(d.previewWorkdir(sid), abs)
+	rel, err := filepath.Rel(d.sessionFolder(sid), abs)
 	if err != nil {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return

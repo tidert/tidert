@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/turntrace"
 	"io"
 	"log/slog"
 	"net"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
 
+	"github.com/lmittmann/tint"
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/application/bgtask"
 	"github.com/tidert/tidert/runtime/internal/application/blobstore"
@@ -60,8 +62,8 @@ import (
 	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
 	httpmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
-	phonemod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/phone"
 	vcsmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/vcs"
+	whatsappmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/whatsapp"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
@@ -77,13 +79,14 @@ import (
 	"github.com/tidert/tidert/runtime/internal/transport/server/httplimit"
 	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 	"github.com/tidert/tidert/runtime/pkg/module"
-	"github.com/lmittmann/tint"
 	"gorm.io/gorm"
 )
 
 type Daemon struct {
 	// desk is the ContactDesk a build registered with UseContactDesk; nil without one.
 	desk ContactDesk
+
+	stopTurnTraces func(context.Context) error
 
 	appState sync.Map
 
@@ -172,12 +175,8 @@ type Daemon struct {
 
 	modelDefaults *modelDefaultsStore
 
-	previewSecret     []byte
-	previewSecretOnce sync.Once
-	previewLastKey    sync.Map
-
-	thumbQueueOnce sync.Once
-	thumbQueue     chan thumbJob
+	signingKeyValue []byte
+	signingKeyOnce  sync.Once
 
 	// Applications built into the daemon (vertical.go), built once on first use.
 	verticalsOnce sync.Once
@@ -238,6 +237,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Info("agent commands capped", "jails", jails, "memory_mb", cgroupEnvelope.MemoryBytes>>20, "cpus", cgroupEnvelope.CPUs, "pids", cgroupEnvelope.Pids)
 		}
 		go func() {
+			defer safego.Recover("server.Build")
 			time.Sleep(15 * time.Second)
 			if err := bashmod.SandboxHealth(); err != nil {
 				logger.Error("agent commands are refused: their protection does not start", "err", err.Error())
@@ -275,12 +275,17 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			logger.Error("module scope: observer not registered", "err", err.Error())
 			scope = nil
 		} else {
-			go obs.Report(context.Background(), 5*time.Minute, logger)
+			safego.Go("server.Report", func() { obs.Report(context.Background(), 5*time.Minute, logger) })
 			logger.Info("module scope: observing, nothing is hidden")
 		}
 	}
 
-	flusher, store, paths, err := buildSessionStore(cfg, logger)
+	var built atomic.Pointer[Daemon]
+	flusher, store, paths, err := buildSessionStore(cfg, logger, func(sid string) {
+		if d := built.Load(); d != nil {
+			d.forgetSessionCaches(sid)
+		}
+	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: session store: %w", err)
 	}
@@ -416,22 +421,14 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	}
 	hostenv.Allow(cfg.Apps.Env.All, cfg.Apps.Env.Allow)
 	am, err := appmgr.New(appmgr.Config{
-		DB:           gdb,
-		Root:         appRoot,
-		Compiler:     appCompiler,
-		Logger:       logger,
-		Channel:      cfg.Apps.Channel,
-		Cloud:        cfg.Server.Cloud,
-		NoGateway:    strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
-		Builtins:     cfg.Apps.Builtins,
-		Install:      cfg.Apps.Install,
-		HubProvision: cfg.Apps.HubProvision,
-		Hub: appmgr.HubConfig{
-			URL:             cfg.Apps.Hub.URL,
-			Timeout:         cfg.Apps.Hub.Timeout,
-			VerifySSL:       cfg.Apps.Hub.VerifySSL,
-			MaxArchiveBytes: cfg.Apps.Hub.MaxArchiveBytes,
-		},
+		DB:        gdb,
+		Root:      appRoot,
+		Compiler:  appCompiler,
+		Logger:    logger,
+		Channel:   cfg.Apps.Channel,
+		Cloud:     cfg.Server.Cloud,
+		NoGateway: strings.TrimSpace(cfg.Workers.LLM.GatewayURL) == "",
+		Install:   cfg.Apps.Install,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: appmgr: %w", err)
@@ -503,6 +500,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		modelDefaults:       newModelDefaultsStore(gdb),
 		mcpHub:              mcphub.NewClient(cfg.Apps.Hub.URL, cfg.Apps.Hub.Timeout, cfg.Apps.Hub.VerifySSL),
 	}
+	built.Store(d)
 	if newContactDesk != nil {
 		d.desk = newContactDesk(d)
 	}
@@ -544,7 +542,6 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		}
 	}
 	bridge.TurnActive = func(sid string) bool { return d.sessionRunner.IsRunning(sid) }
-	bridge.PreviewValidator = d.checkPreviewToken
 	bridge.AppVisible = func(ctx context.Context, userID, appID string) bool {
 		if d.appMgr == nil {
 			return true
@@ -556,7 +553,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		os.Setenv("PATH", bd+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	appdbmod.Setup(appdbmod.Resolvers{RunSQL: d.runAppSQL})
-	phonemod.Setup(phoneBackend{d: d})
+	whatsappmod.Setup(whatsappSender{d: d})
 	for _, setupModules := range moduleSetups {
 		setupModules(d)
 	}
@@ -614,7 +611,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	return d, nil
 }
 
-func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
+func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(sessionID string)) (*sessionstore.DiskFlusher, *sessionstore.Bus, sessionstore.Paths, error) {
 	root := cfg.Sessions.Root
 	if root == "" {
 		home, err := os.UserHomeDir()
@@ -655,6 +652,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.D
 		MaxStatesInMemory:      cfg.Sessions.MaxStatesInMemory,
 		StateIdleEvictAfter:    cfg.Sessions.StateIdleEvictAfter,
 		EvictionInterval:       cfg.Sessions.EvictionInterval,
+		OnEvict:                onEvict,
 	})
 	if err != nil {
 		return nil, nil, sessionstore.Paths{}, err
@@ -776,7 +774,7 @@ func (d *Daemon) buildEngine() {
 	if d.mcpOAuth != nil {
 		d.mcpOAuth.SetServerAuthLookup(d.mcpServerAuthLookup)
 		d.mcpOAuth.SetServerURLLookup(d.mcpServerURLLookup)
-		d.mcpOAuth.SetRedirectBase(d.previewBaseURL())
+		d.mcpOAuth.SetRedirectBase(d.publicBaseURL())
 		d.mcpOAuth.SetPieceRedirectURL(d.cfg.OAuth.PieceRedirectURL)
 	}
 	host.ToolSpecs = registryToolSpecs{Registry: d.modules, MCP: mcpCat, Connector: connectorCat}
@@ -830,6 +828,7 @@ func (d *Daemon) buildEngine() {
 		busAdapter.UserAuth = d.mcpOAuth
 	}
 	busAdapter.ModuleConfigs = appModuleConfigSource{apps: d.appMgr, deltas: d.moduleSettings, secrets: d.ensureSecretStore()}
+	busAdapter.ModuleConstraints = appModuleConfigSource{apps: d.appMgr}
 	busAdapter.EventBus = d.eventBus
 	busAdapter.AppsRoot = d.cfg.Apps.Root
 	if d.appMgr != nil {
@@ -911,10 +910,6 @@ func (d *Daemon) buildEngine() {
 				"url":        rawURL,
 				"type":       "devserver",
 			})
-			// Opportunistically capture a gallery thumbnail while the dev server
-			// is live — these apps ship no static build, so this is the only
-			// moment they can be shot. Non-blocking; the render runs in the worker.
-			d.enqueueDevServerThumb(sessionID, rawURL)
 		}
 	}
 	d.background = bgMgr
@@ -1076,31 +1071,6 @@ func (d *Daemon) HTTPRouter() interface {
 // cached column this writes, never the Hub live.
 const appVersionRefreshInterval = 6 * time.Hour
 
-func (d *Daemon) startAppVersionRefresh(ctx context.Context) {
-	ctx = persistdb.Background(ctx)
-	if d.appMgr == nil {
-		return
-	}
-	go func() {
-		select {
-		case <-time.After(requirementsSettleDelay):
-		case <-ctx.Done():
-			return
-		}
-		d.appMgr.RefreshVersionCache(ctx)
-		ticker := time.NewTicker(appVersionRefreshInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				d.appMgr.RefreshVersionCache(ctx)
-			}
-		}
-	}()
-}
-
 func (d *Daemon) Start(ctx context.Context) error {
 	d.logger.Info("daemon: starting",
 		slog.String("addr", d.httpSrv.HTTPServer().Addr),
@@ -1113,6 +1083,11 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	if err := d.sessionStore.Start(ctx); err != nil {
 		return fmt.Errorf("daemon: session bus: %w", err)
+	}
+	if stop, err := turntrace.Start(ctx, d.sessionStore, d.logger); err != nil {
+		d.logger.Warn("daemon: agent turn traces are off", slog.String("err", err.Error()))
+	} else {
+		d.stopTurnTraces = stop
 	}
 	// Before any request: messages are counted against their limits in memory,
 	// from the counts of the current windows read here.
@@ -1132,7 +1107,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startWorkers(ctx)
 	d.buildEngine()
-	go d.runSignInPrune(ctx)
+	safego.Go("server.runSignInPrune", func() { d.runSignInPrune(ctx) })
 	d.subscribeToEventBus()
 	d.subscribeBrowserFrames()
 	if d.agents != nil {
@@ -1154,7 +1129,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startAgentMsgGC(ctx)
 	d.startBackgroundSupervisor(ctx)
-	d.startVoiceSupervisor(ctx)
 	// Each vertical's jobs (vertical.go); before the task orchestrator, which
 	// relies on the task guard a vertical may install.
 	d.startVerticals(ctx)
@@ -1163,9 +1137,8 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startMemoryRelease(ctx)
 	if d.appMgr != nil {
-		go d.appMgr.ReconcileHubApps(persistdb.Background(ctx))
-		d.startAppVersionRefresh(ctx)
 		go func() {
+			defer safego.Recover("server.Start")
 			select {
 			case <-time.After(requirementsSettleDelay):
 			case <-ctx.Done():
@@ -1183,6 +1156,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 
 	httpErr := make(chan error, 1)
 	go func() {
+		defer safego.Recover("server.Start")
 		if err := d.httpSrv.Start(); err != nil {
 			httpErr <- err
 		}
@@ -1273,6 +1247,12 @@ func (d *Daemon) Shutdown() error {
 			d.logger.Warn("daemon: session flusher stop error", slog.String("err", err.Error()))
 		}
 		step("sessions")
+		if d.stopTurnTraces != nil {
+			if err := d.stopTurnTraces(flushCtx); err != nil {
+				d.logger.Warn("daemon: agent turn traces flush error", slog.String("err", err.Error()))
+			}
+		}
+		step("traces")
 		if sqlDB, err := d.gdb.DB(); err == nil {
 			_ = sqlDB.Close()
 		}

@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -45,6 +46,7 @@ func (d *Daemon) keepAnsweringWhenAway(next http.Handler) http.Handler {
 			if _, busy := bgKeyPending.LoadOrStore(uid, true); !busy {
 				bgKeyTried.Store(uid, time.Now())
 				go func() {
+					defer safego.Recover("server.keepAnsweringWhenAway")
 					defer bgKeyPending.Delete(uid)
 					d.ensureBackgroundAPIKey(uid, tok)
 				}()

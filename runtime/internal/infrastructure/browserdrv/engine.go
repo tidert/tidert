@@ -35,6 +35,7 @@ import (
 	"net/url"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Engine struct {
@@ -114,7 +115,7 @@ const annotateJS = `() => {
 
 func New(module string) *Engine {
 	e := &Engine{module: module, instances: map[string]*browserInstance{}, stop: make(chan struct{})}
-	go e.janitor()
+	safego.Go("browserdrv.janitor", func() { e.janitor() })
 	return e
 }
 
@@ -151,6 +152,7 @@ func browserAlive(br *rod.Browser) bool {
 	}
 	done := make(chan bool, 1)
 	go func() {
+		defer safego.Recover("browserdrv.browserAlive")
 		_, err := proto.BrowserGetVersion{}.Call(br)
 		done <- err == nil
 	}()
@@ -184,7 +186,10 @@ func (e *Engine) dropInstance(key string) {
 	}
 	delete(e.instances, key)
 	if inst.browser != nil {
-		go func() { _ = rod.Try(func() { inst.browser.MustClose() }) }()
+		go func() {
+			defer safego.Recover("browserdrv.dropInstance")
+			_ = rod.Try(func() { inst.browser.MustClose() })
+		}()
 	}
 }
 
@@ -257,7 +262,7 @@ func (e *Engine) acquireTab(ctx context.Context, sessionKey string, profile, all
 		}
 		h.ContinueRequest(&proto.FetchContinueRequest{})
 	})
-	go router.Run()
+	safego.Go("browserdrv.Run", func() { router.Run() })
 
 	t := &sessionTab{page: page, router: router, lastUsed: time.Now(), profile: profile, module: e.module}
 	inst.tabs[sessionKey] = t
@@ -694,15 +699,15 @@ func (t *sessionTab) ensureLive(callCtx context.Context) {
 	})
 
 	mod := t.module
-	go p.Context(emitCtx).EachEvent(func(f *proto.PageScreencastFrame) {
+	safego.Go("browserdrv.screencast", p.Context(emitCtx).EachEvent(func(f *proto.PageScreencastFrame) {
 
 		eventemitter.EmitWithModule(emitCtx, mod, mod+".browser.frame", map[string]any{
 			"frame": base64Std(f.Data),
 			"url":   t.currentURL(),
 		})
 		_ = (proto.PageScreencastFrameAck{SessionID: f.SessionID}).Call(p)
-	})()
-	go t.liveWatch()
+	}))
+	safego.Go("browserdrv.liveWatch", func() { t.liveWatch() })
 }
 
 func (t *sessionTab) liveWatch() {
@@ -788,14 +793,17 @@ func (e *Engine) Reap(idle time.Duration) bool {
 		for k, t := range inst.tabs {
 			if now.Sub(t.lastUsed) > win {
 				delete(inst.tabs, k)
-				go closeTabResources(t)
+				safego.Go("browserdrv.closeTabResources", func() { closeTabResources(t) })
 			}
 		}
 		if len(inst.tabs) == 0 && inst.browser != nil {
 			br := inst.browser
 			delete(e.instances, key)
 			shutdown = true
-			go func() { _ = br.Close() }()
+			go func() {
+				defer safego.Recover("browserdrv.Reap")
+				_ = br.Close()
+			}()
 		}
 	}
 	e.mu.Unlock()

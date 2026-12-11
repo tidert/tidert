@@ -11,10 +11,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
-	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm/clause"
 )
 
@@ -89,6 +90,7 @@ func (e *budgetEngine) start(ctx context.Context) {
 			}
 		}
 		go func() {
+			defer safego.Recover("server.start")
 			e.loadTracked(ctx)
 			e.loop(ctx)
 		}()

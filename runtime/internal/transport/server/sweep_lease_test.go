@@ -7,7 +7,7 @@ import (
 )
 
 func TestSweepLease_OneMachineAtATimeAndAnotherTakesOver(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	me := instanceID

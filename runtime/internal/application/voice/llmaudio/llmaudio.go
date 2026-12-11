@@ -7,6 +7,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/voice"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Transcriber interface {
@@ -78,7 +79,7 @@ func (s *sttStream) Endpoint() {
 	s.buf = nil
 	wav := wavPCM16Mono(utt, s.cfg.SampleRate)
 	slog.Info("voice STT: endpoint → transcribe", "samples", len(utt), "wav_bytes", len(wav), "model", s.cfg.Model)
-	go s.transcribe(wav)
+	safego.Go("llmaudio.transcribe", func() { s.transcribe(wav) })
 }
 
 func (s *sttStream) transcribe(wav []byte) {
@@ -180,6 +181,7 @@ func (e *TTS) Synthesize(ctx context.Context, text string) (<-chan voice.Frame, 
 		dstRate = srcRate
 	}
 	go func() {
+		defer safego.Recover("llmaudio.Synthesize")
 		defer close(out)
 		for f := range in {
 			if f.Kind() != llm.FrameAudio {

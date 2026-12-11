@@ -98,8 +98,8 @@ func partSize(p *sessionstore.MessagePart) int {
 
 // pairSafeCut moves cut earlier until no tool result after it has its call before it. Only a result the cut would
 // separate from its call counts: a result whose call is in no message (an approval answered after its turn was
-// cancelled, a call lost) keeps no pair and stays wherever the cut falls. Counting it pulled every cut back to 0
-// (2026-12-04: a conversation stuck past the model's window for three days). One pass: need[i] is the earliest
+// cancelled, a call lost) keeps no pair and stays wherever the cut falls. Counting it would pull every cut back to 0
+// and leave the conversation stuck past the model's window. One pass: need[i] is the earliest
 // message holding the call of a result at i or after.
 func pairSafeCut(msgs []sessionstore.Message, cut int) int {
 	if cut <= 0 {

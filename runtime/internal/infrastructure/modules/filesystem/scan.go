@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"io"
 	"io/fs"
 	"os"
@@ -196,6 +197,7 @@ func runGrep(ctx context.Context, req grepRequest, enum fileEnumerator) (grepRes
 	var capped atomic.Bool
 
 	go func() {
+		defer safego.Recover("filesystem.runGrep")
 		defer close(paths)
 		enum(func(p string) bool {
 			if ctx.Err() != nil || capped.Load() {
@@ -214,6 +216,7 @@ func runGrep(ctx context.Context, req grepRequest, enum fileEnumerator) (grepRes
 	wg.Add(workers)
 	for w := 0; w < workers; w++ {
 		go func() {
+			defer safego.Recover("filesystem.runGrep")
 			defer wg.Done()
 			for p := range paths {
 				if ctx.Err() != nil || capped.Load() {
@@ -241,7 +244,11 @@ func runGrep(ctx context.Context, req grepRequest, enum fileEnumerator) (grepRes
 			}
 		}()
 	}
-	go func() { wg.Wait(); close(out) }()
+	go func() {
+		defer safego.Recover("filesystem.runGrep")
+		wg.Wait()
+		close(out)
+	}()
 
 	res := grepResult{}
 	total := 0

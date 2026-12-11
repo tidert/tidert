@@ -17,6 +17,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -185,6 +186,7 @@ func (m *Module) readBusiness(ctx context.Context, raw json.RawMessage) (tool.Re
 	run := func(f func()) {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("web.readBusiness")
 			defer wg.Done()
 			select {
 			case sem <- struct{}{}:

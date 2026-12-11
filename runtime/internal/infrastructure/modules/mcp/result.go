@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 const maxResultBytes = 512_000

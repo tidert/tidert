@@ -20,6 +20,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/voice"
 	"github.com/tidert/tidert/runtime/internal/application/voice/codec"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -95,7 +96,7 @@ func Join(ctx context.Context, srv Server, opts JoinOptions) (*Call, error) {
 		}
 		c.started.Do(func() {
 			close(c.joined)
-			go c.receive(track)
+			safego.Go("livekit.receive", func() { c.receive(track) })
 		})
 	}
 	cb.OnParticipantDisconnected = func(rp *lksdk.RemoteParticipant) {
@@ -142,10 +143,10 @@ func Join(ctx context.Context, srv Server, opts JoinOptions) (*Call, error) {
 	_ = enc.SetInBandFEC(true)
 	_ = enc.SetPacketLossPerc(10)
 
-	go c.forward()
-	go c.collect()
-	go c.send(enc)
-	go c.watchJoin()
+	safego.Go("livekit.forward", func() { c.forward() })
+	safego.Go("livekit.collect", func() { c.collect() })
+	safego.Go("livekit.send", func() { c.send(enc) })
+	safego.Go("livekit.watchJoin", func() { c.watchJoin() })
 	return c, nil
 }
 

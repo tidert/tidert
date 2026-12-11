@@ -33,7 +33,7 @@ func TestNormalizeHandle(t *testing.T) {
 		"Ça--va!!":        "ca-va",
 		"Ñandú 2":         "nandu-2",
 		"---":             "",
-		"tide-code":     "tide-code",
+		"tide-code":       "tide-code",
 	} {
 		if got := NormalizeHandle(in); got != want {
 			t.Errorf("NormalizeHandle(%q) = %q, want %q", in, got, want)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Schedule struct {
@@ -192,7 +193,7 @@ func (a *Adapter) Start(ctx context.Context, sink adapter.Sink) error {
 		if _, ok := a.armed[p.Name]; !ok {
 			pctx, cancel := context.WithCancel(ctx)
 			a.armed[p.Name] = cancel
-			go a.run(pctx, p, sink)
+			safego.Go("cron.run", func() { a.run(pctx, p, sink) })
 		}
 	}
 	a.mu.Unlock()
@@ -222,7 +223,7 @@ func (a *Adapter) Arm(p Provider) bool {
 	}
 	pctx, cancel := context.WithCancel(a.ctx)
 	a.armed[p.Name] = cancel
-	go a.run(pctx, p, a.sink)
+	safego.Go("cron.run", func() { a.run(pctx, p, a.sink) })
 	return true
 }
 
@@ -275,7 +276,7 @@ func (a *Adapter) run(ctx context.Context, p Provider, sink adapter.Sink) {
 	fireCount := 0
 	if slot := a.missedSlot(p); slot != "" {
 		fireCount++
-		_ = sink(ctx, adapter.Event{
+		fireEvent(ctx, sink, adapter.Event{
 			AppID: p.AppID, Provider: p.Name, Adapter: "cron", DedupKey: p.Name + ":" + slot,
 			Source: "cron", Payload: map[string]any{
 				"scheduled_for": slot, "catch_up": true, "timezone": p.Schedule.Zone(),
@@ -298,7 +299,7 @@ func (a *Adapter) run(ctx context.Context, p Provider, sink adapter.Sink) {
 		}
 		fire := next.UTC().Format("2006-01-02T15:04")
 		fireCount++
-		_ = sink(ctx, adapter.Event{
+		fireEvent(ctx, sink, adapter.Event{
 			AppID:    p.AppID,
 			Provider: p.Name,
 			Adapter:  "cron",
@@ -313,4 +314,9 @@ func (a *Adapter) run(ctx context.Context, p Provider, sink adapter.Sink) {
 			},
 		})
 	}
+}
+
+func fireEvent(ctx context.Context, sink adapter.Sink, ev adapter.Event) {
+	defer safego.Recover("cron.fire")
+	_ = sink(ctx, ev)
 }

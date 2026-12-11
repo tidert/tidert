@@ -74,7 +74,7 @@ New-Item -ItemType Junction -Path $CurrentLink -Target $InstallPath | Out-Null
 
 # ── Copy user-facing binaries to BinDir ──
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-$binaries = @("tide.exe", "tided.exe", "tide-tui.exe")
+$binaries = @("tide.exe", "tided.exe", "tide-gateway.exe")
 foreach ($b in $binaries) {
     $src = Join-Path $CurrentLink $b
     $dst = Join-Path $BinDir $b
@@ -97,7 +97,7 @@ if (-not $binInPath) {
 $ConfigFile = Join-Path $ConfigDir "config.yaml"
 if (-not (Test-Path $ConfigFile)) {
     New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
-    $example = Join-Path $CurrentLink ".tide.yaml.example"
+    $example = Join-Path $CurrentLink "config.example.yaml"
     if (Test-Path $example) {
         Copy-Item $example $ConfigFile
         Write-Host "✓ Config created at $ConfigFile" -ForegroundColor Green

@@ -13,6 +13,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/loader"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Mode string
@@ -154,6 +155,7 @@ func (m *Manager) backendFor(ctx context.Context, model string) (backend.Backend
 		done := make(chan struct{})
 		e.loading = done
 		go func() {
+			defer safego.Recover("embeddings.backendFor")
 			be, err := m.load(context.WithoutCancel(ctx), spec)
 			e.mu.Lock()
 			e.be, e.lastErr, e.loading = be, err, nil

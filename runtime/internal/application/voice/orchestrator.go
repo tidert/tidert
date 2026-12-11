@@ -2,6 +2,7 @@ package voice
 
 import (
 	"context"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"sync/atomic"
 )
 
@@ -48,7 +49,7 @@ func (o *Orchestrator) Handle(ctx context.Context, call Call, opts SessionOpts) 
 	}
 	if len(cached) > 0 {
 		record(Frame{Samples: cached, Rate: opts.SampleRate}, true)
-		go playFrames(ctx, call, cached, opts.SampleRate)
+		safego.Go("voice.playFrames", func() { playFrames(ctx, call, cached, opts.SampleRate) })
 		if n, ok := call.(LiveNotifier); ok {
 			n.Notify(map[string]any{"type": "caption", "role": "agent", "id": "opening", "text": opts.Opening, "final": true})
 		}
@@ -64,6 +65,7 @@ func (o *Orchestrator) Handle(ctx context.Context, call Call, opts SessionOpts) 
 
 	var agentSpeaking atomic.Bool
 	go func() {
+		defer safego.Recover("voice.Handle")
 		for e := range sess.Events() {
 			switch e.Kind {
 			case EvSpeakingStart:
@@ -90,6 +92,7 @@ func (o *Orchestrator) Handle(ctx context.Context, call Call, opts SessionOpts) 
 	}()
 
 	go func() {
+		defer safego.Recover("voice.Handle")
 		for f := range sess.Out() {
 			record(f, true)
 			select {

@@ -138,6 +138,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Start runtime, gateway and dashboard as a new developer would
+        env:
+          TIDE_BUILD: "1"
         run: ./deploy/quickstart/up.sh
       - name: All three answer
         run: |

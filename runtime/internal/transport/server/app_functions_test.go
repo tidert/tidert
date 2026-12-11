@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/platform/config"
-	"github.com/go-chi/chi/v5"
 )
 
 func TestAppDatabase_FunctionsKeepDataInAFileBesideTheApp(t *testing.T) {

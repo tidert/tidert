@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/tidert/tidert/runtime/internal/application/repomap"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -56,6 +57,7 @@ func collectMetadata(root string, absPaths []string, relPaths []string) map[stri
 	for i := 0; i < nw; i++ {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("filesystem.collectMetadata")
 			defer wg.Done()
 			for j := range jobs {
 				m := fileMetadata{}
@@ -92,7 +94,11 @@ func collectMetadata(root string, absPaths []string, relPaths []string) map[stri
 			}
 		}()
 	}
-	go func() { wg.Wait(); close(outCh) }()
+	go func() {
+		defer safego.Recover("filesystem.collectMetadata")
+		wg.Wait()
+		close(outCh)
+	}()
 
 	result := make(map[string]fileMetadata, len(absPaths))
 	for r := range outCh {

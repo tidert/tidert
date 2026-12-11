@@ -27,6 +27,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/publicapi"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 	"github.com/tidert/tidert/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // The public API (/v1) is a facade: each call is checked, then run by the same
@@ -236,7 +237,7 @@ func (d *Daemon) v1Auth(next http.Handler) http.Handler {
 		case strings.HasPrefix(tok, publicapi.KeySecret+"_"):
 			p, prob = d.v1ProjectPrincipal(r, tok)
 		case strings.HasPrefix(tok, publicapi.KeyPublic+"_"), strings.HasPrefix(tok, publicapi.TokenPrefix):
-			prob = &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "publishable keys and user tokens are for browsers; the API takes a secret key (sk_) or an account key (dk_)"}
+			prob = &v1Problem{Status: http.StatusUnauthorized, Code: "unauthorized", Message: "publishable keys and user tokens are for browsers; the API takes a secret key (sk_)"}
 		default:
 			p, prob = d.v1AccountPrincipal(r, tok)
 		}
@@ -486,7 +487,7 @@ func (d *Daemon) v1Idempotency(next http.Handler) http.Handler {
 			d.gdb.Model(&models.APIIdempotency{}).Where("scope = ? AND key = ?", scope, key).Updates(map[string]any{"request_hash": hash, "created_at": time.Now()})
 		}
 		if v1IdemWrites.Add(1)%500 == 0 {
-			go d.gdb.Where("created_at < ?", time.Now().Add(-v1IdemTTL)).Delete(&models.APIIdempotency{})
+			safego.Go("server.Where", func() { d.gdb.Where("created_at < ?", time.Now().Add(-v1IdemTTL)).Delete(&models.APIIdempotency{}) })
 		}
 
 		c := &v1Capture{ResponseWriter: w}

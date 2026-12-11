@@ -26,7 +26,7 @@ func sortedCopy(in []string) []string {
 func TestV1Conversations_AnAgentThatFailsIsReportedAsFailedNotCompleted(t *testing.T) {
 	_, bus, _, _, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore = bus
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx := context.Background()

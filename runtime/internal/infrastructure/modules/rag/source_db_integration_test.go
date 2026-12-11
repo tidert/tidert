@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 )
 
 func TestDatabaseSource_IncrementalSync(t *testing.T) {

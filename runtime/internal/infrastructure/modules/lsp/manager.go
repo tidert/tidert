@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,10 +185,8 @@ func startBackend(ctx context.Context, spec serverSpec, root string) (backend, e
 			return nil, fmt.Errorf("lsp: unknown builtin validator %q", spec.name)
 		}
 		return newLiteBackend(spec.name, root, v), nil
-	case "compiler", "linter":
-		return nil, fmt.Errorf("lsp: %q backend not implemented yet (only lsp/builtin)", spec.protocol)
 	default:
-		return nil, fmt.Errorf("lsp: unknown protocol %q", spec.protocol)
+		return nil, fmt.Errorf("lsp: unknown protocol %q: use \"lsp\" or \"builtin\"", spec.protocol)
 	}
 }
 
@@ -241,6 +240,7 @@ func (m *manager) stopAll(ctx context.Context) {
 	wg.Add(len(running))
 	for _, b := range running {
 		go func() {
+			defer safego.Recover("lsp.stopAll")
 			defer wg.Done()
 			b.stop(ctx)
 		}()

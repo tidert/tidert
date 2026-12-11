@@ -12,12 +12,13 @@ import (
 	"sync"
 	"time"
 
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/mcpservers"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"github.com/tidert/tidert/runtime/pkg/module"
-	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const (
@@ -293,6 +294,7 @@ func callWithDeadline[T any](ctx context.Context, timeout time.Duration, fn func
 	}
 	ch := make(chan outcome, 1)
 	go func() {
+		defer safego.Recover("mcp.callWithDeadline")
 		v, err := fn(callCtx)
 		ch <- outcome{v, err}
 	}()
@@ -461,6 +463,7 @@ func (m *Module) startHealth() {
 	m.mu.Unlock()
 
 	go func() {
+		defer safego.Recover("mcp.startHealth")
 		t := time.NewTicker(healthInterval)
 		defer t.Stop()
 		for {

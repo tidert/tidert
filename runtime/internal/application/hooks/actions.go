@@ -68,9 +68,6 @@ func RunAction(
 		return ActionEffects{}, runPipe(ctx, action.Params, payload, deps)
 	case "lsp_diagnose":
 		return runLSPDiagnose(ctx, action.Params, payload, deps)
-	case "compile_yaml", "auto_test_deploy":
-
-		return ActionEffects{}, nil
 	}
 	return ActionEffects{}, fmt.Errorf("hook: unsupported action type %q", action.Type)
 }

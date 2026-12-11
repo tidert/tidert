@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type State string
@@ -83,7 +84,7 @@ func New(toolsRoot string, emit EmitFn, log *slog.Logger) *Provisioner {
 	}
 	_ = os.MkdirAll(p.binDir, 0o755)
 	for i := 0; i < 2; i++ {
-		go p.worker()
+		safego.Go("provision.worker", func() { p.worker() })
 	}
 	return p
 }
@@ -181,14 +182,14 @@ func (p *Provisioner) Provision(appID string, reqs []schema.Requirement) {
 		select {
 		case p.jobs <- job{appID: appID, req: r, art: art}:
 		default:
-			go p.run(job{appID: appID, req: r, art: art})
+			safego.Go("provision.run", func() { p.run(job{appID: appID, req: r, art: art}) })
 		}
 	}
 }
 
 func (p *Provisioner) worker() {
 	for j := range p.jobs {
-		p.run(j)
+		safego.Run("provision.run", func() { p.run(j) })
 	}
 }
 

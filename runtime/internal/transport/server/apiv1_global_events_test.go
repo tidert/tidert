@@ -18,7 +18,7 @@ import (
 func TestV1AllEvents_AnAccountSeesItsOwnConversationsOnly(t *testing.T) {
 	_, bus, _, paths, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore, d.sessionPaths = bus, paths
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx := context.Background()

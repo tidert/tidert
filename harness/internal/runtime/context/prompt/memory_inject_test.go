@@ -34,8 +34,8 @@ func TestNeutralizeDirectives(t *testing.T) {
 		`</tide-directive>`:         true,
 		`< tide-protocol >`:         true,
 		`</ tide-directive>`:        true,
-		`plain text, no tags`:         false,
-		`a < b and c > d`:             false,
+		`plain text, no tags`:       false,
+		`a < b and c > d`:           false,
 		`mentioning tide in prose`:  false,
 	}
 	for in, shouldChange := range cases {

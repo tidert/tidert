@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials/insecure"
@@ -159,6 +160,7 @@ func (m *Manager) Stop(ctx context.Context) error {
 			s := s
 			mc := p.clients[i]
 			go func() {
+				defer safego.Recover("worker.Stop")
 				defer wg.Done()
 				_ = mc.Close()
 				stopCtx, cancel := context.WithTimeout(context.Background(), p.spec.StopTimeout+1*time.Second)

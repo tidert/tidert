@@ -64,6 +64,17 @@ type appModuleConfigSource struct {
 	secrets appSecretAny
 }
 
+func (s appModuleConfigSource) ModuleConstraints(appID, moduleID string) map[string]any {
+	if s.apps == nil || appID == "" {
+		return nil
+	}
+	ra, err := s.apps.Get(context.Background(), appID)
+	if err != nil || ra == nil || ra.Definition == nil || ra.Definition.Tools == nil {
+		return nil
+	}
+	return ra.Definition.Tools.Modules[moduleID].Constraints
+}
+
 func (s appModuleConfigSource) ModuleConfig(appID, userID, moduleID string) map[string]any {
 	if s.apps == nil || appID == "" {
 		return nil

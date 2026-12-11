@@ -11,7 +11,7 @@ import (
 
 var (
 	appLevelMiddleware = []string{
-		"mask_secrets", "prompt_inject", "content_filter", "rag_inject", "response_filter",
+		"mask_secrets", "prompt_inject", "content_filter", "response_filter",
 	}
 	toolCallMiddleware = []string{
 		"retry", "timeout", "circuit_breaker", "audit", "dedup",

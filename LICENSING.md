@@ -7,6 +7,7 @@ TideRT is free to use, embed and modify in your own products. One thing is reser
 | Part | Directory | Licence |
 |---|---|---|
 | Runtime (daemon, engines, built-in modules) | `runtime/` (except the two folders below) | [FSL-1.1-ALv2](LICENSE) |
+| Agent harness | `harness/` | [FSL-1.1-ALv2](LICENSE) |
 | Gateway | `gateway/` | [FSL-1.1-ALv2](gateway/LICENSE) |
 | Module and middleware SDK | `runtime/pkg/` | [Apache-2.0](runtime/pkg/LICENSE) |
 | CLI and clients | `clients/` | [Apache-2.0](clients/LICENSE) |

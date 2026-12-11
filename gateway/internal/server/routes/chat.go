@@ -85,8 +85,7 @@ type openAIChatMessage struct {
 	// Tool-use plumbing. WITHOUT these the gateway silently strips
 	// `tool_calls` from the assistant turn and `tool_call_id` from the
 	// tool-result turn — the LLM sees no history of the previous call
-	// and re-emits the same tool call indefinitely. (Real bug, see
-	// 2026-05-28.)
+	// and re-emits the same tool call indefinitely.
 	ToolCalls  []map[string]any `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
 }

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -42,12 +41,6 @@ func newTestManagerCloud(t *testing.T) appmgr.Manager {
 		Compiler: c,
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Cloud:    true,
-		Hub: appmgr.HubConfig{
-			URL:             "http://invalid",
-			Timeout:         5 * time.Second,
-			VerifySSL:       true,
-			MaxArchiveBytes: 10 * 1024 * 1024,
-		},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type CatalogInfo struct {
@@ -450,7 +451,10 @@ func ProbeCallTool(ctx context.Context, in ProbeCallInput) ProbeCallResult {
 // only a clean, already-finished call gets closed synchronously.
 func closeConn(c *conn, callErr error) {
 	if errors.Is(callErr, errCallTimeout) {
-		go func() { _ = c.close() }()
+		go func() {
+			defer safego.Recover("mcp.closeConn")
+			_ = c.close()
+		}()
 		return
 	}
 	_ = c.close()

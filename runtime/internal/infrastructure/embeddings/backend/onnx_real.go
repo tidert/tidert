@@ -18,6 +18,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend/tokenizer"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var (
@@ -316,6 +317,7 @@ func (b *ONNXBackend) Embed(ctx context.Context, inputs []string, l2norm bool) (
 	for w := 0; w < workers; w++ {
 		wg.Add(1)
 		go func() {
+			defer safego.Recover("backend.Embed")
 			defer wg.Done()
 			for j := range jobs {
 				if ctx.Err() != nil {

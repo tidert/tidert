@@ -161,7 +161,7 @@ func (m *summarySlider) Touch(sid, jwt string) {
 	m.mu.Unlock()
 
 	m.wg.Add(1)
-	go m.pass(sid, r)
+	safego.Go("server.pass", func() { m.pass(sid, r) })
 }
 
 func (m *summarySlider) messages(sid string, r slideRange) []sessionstore.Message {
@@ -300,6 +300,7 @@ func (m *summarySlider) consolidate(sid string) {
 	m.mu.Unlock()
 	m.wg.Add(1)
 	go func() {
+		defer safego.Recover("server.consolidate")
 		defer m.wg.Done()
 		defer safego.Recover("server.summarySlider.consolidate")
 		defer func() {

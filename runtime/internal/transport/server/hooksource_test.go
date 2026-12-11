@@ -42,19 +42,14 @@ func (s *stubApps) SetBYOK(context.Context, string, bool) error          { panic
 func (s *stubApps) SetAppPieces(context.Context, string, []string) error { panic("not used") }
 func (s *stubApps) SetDisplayName(context.Context, string, string) error { panic("not used") }
 func (s *stubApps) Reload(context.Context, string) error                 { panic("not used") }
-func (s *stubApps) CheckUpdate(context.Context, string, string) (*appmgr.UpdateInfo, error) {
-	panic("not used")
-}
-func (s *stubApps) List(context.Context, bool) ([]appmgr.App, error)    { panic("not used") }
-func (s *stubApps) ListDisabled(context.Context) ([]appmgr.App, error)  { panic("not used") }
-func (s *stubApps) GetApp(context.Context, string) (*appmgr.App, error) { panic("not used") }
+func (s *stubApps) List(context.Context, bool) ([]appmgr.App, error)     { panic("not used") }
+func (s *stubApps) ListDisabled(context.Context) ([]appmgr.App, error)   { panic("not used") }
+func (s *stubApps) GetApp(context.Context, string) (*appmgr.App, error)  { panic("not used") }
 func (s *stubApps) GetManifest(context.Context, string) (*schema.AppDefinition, error) {
 	panic("not used")
 }
-func (s *stubApps) Bootstrap(context.Context) error     { return nil }
-func (s *stubApps) BrokenApps() []appmgr.BrokenApp      { return nil }
-func (s *stubApps) ReconcileHubApps(context.Context)    {}
-func (s *stubApps) RefreshVersionCache(context.Context) {}
+func (s *stubApps) Bootstrap(context.Context) error { return nil }
+func (s *stubApps) BrokenApps() []appmgr.BrokenApp  { return nil }
 
 func makeApp(id string, runtimeHooks []schema.Hook, agents []schema.Agent) *appmgr.RuntimeApp {
 	return &appmgr.RuntimeApp{

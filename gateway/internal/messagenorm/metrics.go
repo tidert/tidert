@@ -1,8 +1,8 @@
 package messagenorm
 
 import (
-	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/tidert/tidert/gateway/internal/metrics"
 )
 
 // Prometheus metrics exported by the normaliser. All counters are

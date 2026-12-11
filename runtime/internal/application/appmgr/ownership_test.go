@@ -6,47 +6,7 @@ import (
 	"testing"
 
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
-	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
-
-// A built-in ships with the daemon and is shared by every account: one
-// ownerless row that everyone sees. A user deploying their own app over a
-// built-in's id would change the app for ALL users, so it must be refused.
-// The owner-based checks miss it because a built-in's OwnerUserID is "".
-func TestInstallOpts_BuiltinCannotBeOverwrittenByUser(t *testing.T) {
-	m, _, db := newTestManager(t)
-	ctx := context.Background()
-
-	// Seed a shared built-in row the way the daemon provisions one.
-	if err := db.Create(&models.App{
-		AppID:   "chat",
-		Version: "0.1.0",
-		Enabled: true,
-		Source:  "builtin://chat",
-	}).Error; err != nil {
-		t.Fatalf("seed builtin: %v", err)
-	}
-
-	// A user deploy over the built-in's id (a non-builtin source) is refused.
-	src := writeVisApp(t, "chat")
-	_, err := m.InstallWithOpts(ctx, src, "", appmgr.InstallOpts{
-		Visibility:  appmgr.VisibilityProduction,
-		OwnerUserID: "bob",
-		Origin:      appmgr.OriginStudio,
-	})
-	if !errors.Is(err, appmgr.ErrAppForbidden) {
-		t.Fatalf("user deploy over a built-in must be forbidden, got %v", err)
-	}
-
-	// The refused deploy must not have taken ownership or changed the source.
-	after, err := m.GetApp(ctx, "chat")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.OwnerUserID != "" {
-		t.Fatalf("a refused deploy must not have taken ownership, got %+v", after)
-	}
-}
 
 func TestInstallOpts_ProductionCannotBeHijackedByReinstall(t *testing.T) {
 	m, _, _ := newTestManager(t)

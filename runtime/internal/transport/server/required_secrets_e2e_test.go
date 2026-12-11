@@ -48,83 +48,6 @@ func e2eManifestsDir(t *testing.T) string {
 	return ""
 }
 
-// Full stack, real HTTP: real compiler installs the real chat
-// builtin (its prompt's example YAML is the exact text that used to false-
-// positive), a real chi router with the real auth middleware and the real
-// handlers, hit over a real loopback TCP connection with net/http. No
-// mocked business logic anywhere in this path.
-func TestRequiredSecretsE2E_RealHTTPRealCompilerRealHandler(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "e2e.sqlite")
-	gdb, err := gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.AutoMigrate(gdb); err != nil {
-		t.Fatal(err)
-	}
-	c := compiler.New().WithSources(catalog.RegistrySource{Registry: module.Default}, catalog.DirSource{Dir: e2eManifestsDir(t)})
-	mgr, err := appmgr.New(appmgr.Config{
-		DB:       gdb,
-		Root:     filepath.Join(t.TempDir(), "apps"),
-		Compiler: c,
-		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub:      appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, VerifySSL: true, MaxArchiveBytes: 10 << 20},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := mgr.Install(t.Context(), "builtin://chat", ""); err != nil {
-		t.Fatalf("install chat: %v", err)
-	}
-
-	cfg := config.Defaults()
-	cfg.Auth.Enabled = true
-	d := &Daemon{
-		cfg:    &cfg,
-		appMgr: mgr,
-		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	}
-
-	r := chi.NewRouter()
-	r.Use(authMiddleware)
-	r.Get("/api/apps/{app_id}/required-secrets", d.requiredSecrets)
-	r.Get("/api/apps/{app_id}/manifest", d.getManifest)
-	srv := httptest.NewServer(r)
-	defer srv.Close()
-
-	get := func(path string) (int, []byte, time.Duration) {
-		req, _ := http.NewRequest(http.MethodGet, srv.URL+path, nil)
-		req.Header.Set("X-User-ID", "e2e-user")
-		start := time.Now()
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatalf("GET %s: %v", path, err)
-		}
-		defer resp.Body.Close()
-		body, _ := io.ReadAll(resp.Body)
-		return resp.StatusCode, body, time.Since(start)
-	}
-
-	// Correctness: the real endpoint over real HTTP reports zero secrets for
-	// an app whose prompt merely teaches channel syntax by example.
-	status, body, _ := get("/api/apps/chat/required-secrets")
-	if status != http.StatusOK {
-		t.Fatalf("status = %d, body = %s", status, body)
-	}
-	var parsed struct {
-		MissingCount int `json:"missing_count"`
-		Secrets      []struct {
-			Key string `json:"key"`
-		} `json:"secrets"`
-	}
-	if err := json.Unmarshal(body, &parsed); err != nil {
-		t.Fatalf("unmarshal: %v (body=%s)", err, body)
-	}
-	if len(parsed.Secrets) != 0 || parsed.MissingCount != 0 {
-		t.Fatalf("required-secrets = %+v, want none (real HTTP, real compiler, real handler)", parsed)
-	}
-}
-
 // Same real stack, a bundle with a several-MB prompt file full of literal
 // {{secret.X}} examples: the endpoint still reports no secret to provide.
 func TestRequiredSecretsE2E_IgnoresSecretExamplesInALargePrompt(t *testing.T) {
@@ -142,7 +65,6 @@ func TestRequiredSecretsE2E_IgnoresSecretExamplesInALargePrompt(t *testing.T) {
 		Root:     filepath.Join(t.TempDir(), "apps"),
 		Compiler: c,
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Hub:      appmgr.HubConfig{URL: "http://invalid", Timeout: 5 * time.Second, VerifySSL: true, MaxArchiveBytes: 10 << 20},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // Provider is one armed connector trigger, bound to a user + app. Name is the
@@ -73,7 +74,7 @@ func (a *Adapter) Start(ctx context.Context, sink adapter.Sink) error {
 		if _, ok := a.armed[p.Name]; !ok {
 			pctx, cancel := context.WithCancel(ctx)
 			a.armed[p.Name] = cancel
-			go a.loop(pctx, p, sink)
+			safego.Go("connector.loop", func() { a.loop(pctx, p, sink) })
 		}
 	}
 	a.mu.Unlock()
@@ -107,7 +108,7 @@ func (a *Adapter) Arm(p Provider) {
 	}
 	a.mu.Unlock()
 	if spawn {
-		go a.loop(pctx, p, sink)
+		safego.Go("connector.loop", func() { a.loop(pctx, p, sink) })
 	}
 }
 
@@ -167,6 +168,7 @@ type pollResponse struct {
 // poll asks the Hub for new events since its own persisted cursor and emits each
 // into the activation pipeline. Stateless here: the Hub advances the cursor.
 func (a *Adapter) poll(ctx context.Context, p Provider, sink adapter.Sink) {
+	defer safego.Recover("connector.poll")
 	body, _ := json.Marshal(map[string]string{
 		"user_id": p.UserID,
 		"app_id":  p.AppID,

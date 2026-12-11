@@ -20,7 +20,7 @@ import (
 func TestWorkspaceDownload_AShortSignedLinkStreamsOneFileAsAnAttachment(t *testing.T) {
 	_, bus, _, _, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore = bus
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
@@ -41,7 +41,7 @@ func TestWorkspaceDownload_AShortSignedLinkStreamsOneFileAsAnAttachment(t *testi
 	if err := os.WriteFile(filepath.Join(wd, "Secret.md"), []byte("no"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 200 && d.previewWorkdir(session) == ""; i++ {
+	for i := 0; i < 200 && d.sessionFolder(session) == ""; i++ {
 		time.Sleep(5 * time.Millisecond)
 	}
 

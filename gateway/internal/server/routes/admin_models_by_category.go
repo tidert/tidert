@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"sort"
 
+	"github.com/google/uuid"
 	"github.com/tidert/tidert/gateway/internal/categories"
 	"github.com/tidert/tidert/gateway/internal/credentials"
-	"github.com/google/uuid"
 )
 
 // AdminModelsByCategoryHandler serves the "models grouped by category"

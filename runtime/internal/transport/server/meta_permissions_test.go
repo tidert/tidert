@@ -14,7 +14,7 @@ import (
 )
 
 func TestMetaConnect_APageIsNeverConnectedWithoutThePermissionsItNeeds(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	if err := d.gdb.AutoMigrate(&models.MetaPage{}, &models.UserAppSecret{}); err != nil {
 		t.Fatal(err)

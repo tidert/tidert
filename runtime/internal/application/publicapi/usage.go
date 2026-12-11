@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // Usage is counted in memory, as the gateway counts it: a message is checked
@@ -79,6 +80,7 @@ func StartUsage(ctx context.Context, db *gorm.DB) error {
 		return err
 	}
 	go func() {
+		defer safego.Recover("publicapi.StartUsage")
 		flush := time.NewTicker(usageFlushEvery)
 		refresh := time.NewTicker(usageRefreshEvery)
 		defer flush.Stop()

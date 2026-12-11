@@ -19,39 +19,9 @@ func (v *validator) brainAuth(b schema.Brain, base string) {
 		v.errf(diagnostic.CodeBrainNoAuth, base,
 			"provider %q requires credential, provider_id, or config.api_key", b.Provider)
 	}
-	if b.Provider != "" && !isLocalProvider(b.Provider) {
-		if k, isEnvTemplate := envTemplateAPIKey(b); isEnvTemplate {
-			v.warnf(diagnostic.CodeBrainEnvTemplateKey, base+".config.api_key",
-				"config.api_key is %q - an environment-variable template that only resolves "+
-					"against the DAEMON's own environment, not something most users can set. "+
-					"This makes the app BYOK (expects the caller's own credential), which is "+
-					"probably not intended: to route through the gateway instead, use "+
-					"config.api_key: placeholder", k)
-		}
-	}
 	if b.Fallback != nil {
 		v.brainAuth(*b.Fallback, base+".fallback")
 	}
-}
-
-// envTemplateAPIKey reports whether config.api_key is an unresolved
-// `{{env.X}}` template - the exact pattern that silently turns a gateway-
-// intended app into a BYOK one requiring the daemon's own environment,
-// found the hard way authoring the Builder's own "Ask AI" assistant app.
-func envTemplateAPIKey(b schema.Brain) (string, bool) {
-	v, ok := b.Config["api_key"]
-	if !ok {
-		return "", false
-	}
-	s, ok := v.(string)
-	if !ok {
-		return "", false
-	}
-	s = strings.TrimSpace(s)
-	if strings.HasPrefix(s, "{{env.") {
-		return s, true
-	}
-	return "", false
 }
 
 func (v *validator) checkBrainModel() {

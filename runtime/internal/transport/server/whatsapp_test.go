@@ -21,7 +21,7 @@ import (
 )
 
 func TestWhatsApp_ACustomerWritesAndTheAgentAnswersInTheSameChat(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	ctx := context.Background()
 	if err := d.gdb.AutoMigrate(&models.WhatsAppLine{}, &models.WhatsAppThread{}, &models.WhatsAppSeen{}, &models.UserAppSecret{}); err != nil {
@@ -148,11 +148,11 @@ func TestWhatsApp_ACustomerWritesAndTheAgentAnswersInTheSameChat(t *testing.T) {
 		t.Fatalf("the agent's answer goes back once, in the customer's chat: %v", got)
 	}
 
-	b := phoneBackend{d: d}
-	if _, err := b.WhatsApp(ctx, "alice", "", "+33612345678", "Votre commande est prête."); err != nil {
+	b := whatsappSender{d: d}
+	if _, err := b.Send(ctx, "alice", "", "+33612345678", "Votre commande est prête."); err != nil {
 		t.Fatalf("within 24 hours the company may write again: %v", err)
 	}
-	if _, err := b.WhatsApp(ctx, "alice", "", "+33699999999", "Bonjour"); err == nil || !strings.Contains(err.Error(), "24 hours") {
+	if _, err := b.Send(ctx, "alice", "", "+33699999999", "Bonjour"); err == nil || !strings.Contains(err.Error(), "24 hours") {
 		t.Fatalf("a stranger is never written to first: %v", err)
 	}
 }
@@ -163,7 +163,7 @@ func fmtAny(v any) string {
 }
 
 func TestWhatsApp_OnlyTheAgentsRepliesReachTheCustomerNeverHerToolPreambles(t *testing.T) {
-	h := voiceHarness(t)
+	h := sarahHarness(t)
 	d := h.daemon
 	sid := "sess-preamble"
 	ctx := context.Background()

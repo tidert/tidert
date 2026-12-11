@@ -9,4 +9,3 @@ var Build = middleware.Build
 
 type Deps = middleware.Deps
 type Pipeline = middleware.Pipeline
-type Retriever = middleware.Retriever

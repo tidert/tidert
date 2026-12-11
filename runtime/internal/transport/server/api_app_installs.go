@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
-	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 )
 

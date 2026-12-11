@@ -16,6 +16,7 @@ import (
 	lkproto "github.com/livekit/protocol/livekit"
 
 	lktransport "github.com/tidert/tidert/runtime/internal/application/voice/transport/livekit"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const voiceRoomTokenTTL = 10 * time.Minute
@@ -118,6 +119,7 @@ func (d *Daemon) openVoiceRoom(w http.ResponseWriter, r *http.Request) {
 		prev.(*voiceRoom).cancel()
 	}
 	go func() {
+		defer safego.Recover("server.openVoiceRoom")
 		defer func() {
 			voiceRooms.CompareAndDelete(sid, handle)
 			cancel()

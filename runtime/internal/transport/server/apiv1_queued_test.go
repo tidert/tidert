@@ -14,7 +14,7 @@ import (
 func TestAPIv1_AQueuedMessageAwaitsItsOwnAnswer(t *testing.T) {
 	_, bus, _, _, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore = bus
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	record := func(ev sessionstore.Event) uint64 {
@@ -60,7 +60,7 @@ func TestAPIv1_AQueuedMessageAwaitsItsOwnAnswer(t *testing.T) {
 func TestAPIv1_ACancelledQueuedMessageStopsTheWait(t *testing.T) {
 	_, bus, _, _, cleanup := setupBridge(t)
 	defer cleanup()
-	d := previewTestDaemon()
+	d := signingTestDaemon()
 	d.sessionStore = bus
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	for _, ev := range []sessionstore.Event{

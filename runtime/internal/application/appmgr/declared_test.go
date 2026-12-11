@@ -21,7 +21,7 @@ import (
 func declaringManager(t *testing.T, gdb *gorm.DB, root string, dirs ...string) appmgr.Manager {
 	t.Helper()
 	m, err := appmgr.New(appmgr.Config{
-		DB: gdb, Root: root, Install: dirs, Builtins: &[]string{},
+		DB: gdb, Root: root, Install: dirs,
 		Compiler: compiler.New().WithSources(catalog.RegistrySource{Registry: module.Default}, catalog.DirSource{Dir: repoManifestsDir(t)}),
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
