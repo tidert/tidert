@@ -325,6 +325,8 @@ type AgentPayload struct {
 	ChildSessionID string `json:"child_session_id,omitempty"`
 	Status         string `json:"status,omitempty"`
 	ResultSummary  string `json:"result_summary,omitempty"`
+	Task           string `json:"task,omitempty"`
+	Error          string `json:"error,omitempty"`
 	Depth          int    `json:"depth,omitempty"`
 	Fork           bool   `json:"fork,omitempty"`
 

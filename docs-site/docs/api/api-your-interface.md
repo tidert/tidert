@@ -83,6 +83,9 @@ nothing is lost, nothing comes twice.
 | `approval.resolved` | `id`, `decision` (`approved` or `denied`), `reason` | The card turns into « Approved » or « Rejected: *reason* », or the answer given. |
 | `error` | `code`, `message`, `retryable` | The turn failed. Show your own sentence; offer to retry when `retryable`. |
 | `turn.ended` | `status`: `done`, `errored` or `interrupted` | The agent is done: hide the spinner, enable sending. |
+| `agent.started` | `run`, `agent`, `conversation`, `task` | The agent handed a task to a sub-agent: a card « Writer · Draft the reply to Lena ». |
+| `agent.progress` | `run`, `status`, `current_tool`, `tool_calls`, `duration_ms`, `usage` | Every few seconds while it works: update the card. |
+| `agent.ended` | `run`, `status` (`completed`, `failed` or `cancelled`), `result`, `error`, `duration_ms`, `usage` | The sub-agent is done: close the card with its result. |
 
 `error.message` comes from the model provider or the runtime: log it, do not
 show it as is to your users.
@@ -133,6 +136,12 @@ Show the question with its `choices` as buttons, and a text field when
 ```
 
 `deny` means the user skipped it.
+
+### A sub-agent's work
+
+A sub-agent works in its own conversation: `conversation` in `agent.started`.
+Open it like any other: its messages, its events as they happen, its approvals,
+Stop. See [Sub-agents](./api-conversations.md#sub-agents).
 
 ## 4. Stop
 

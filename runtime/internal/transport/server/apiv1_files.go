@@ -76,7 +76,7 @@ func (d *Daemon) v1ConversationFiles(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].ModifiedAt > files[j].ModifiedAt })
-	v1OK(w, http.StatusOK, map[string]any{"conversation": sid, "files": files, "truncated": truncated})
+	v1OK(w, http.StatusOK, map[string]any{"conversation": v1PublicID(sid), "files": files, "truncated": truncated})
 }
 
 func (d *Daemon) v1ConversationFile(w http.ResponseWriter, r *http.Request, rel string) (sid, app, abs string, info os.FileInfo, ok bool) {

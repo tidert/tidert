@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
 
@@ -20,6 +21,7 @@ const (
 	DefaultMaxAgentsPerRoot = 100_000
 
 	DefaultAgentRetain = 30 * time.Minute
+	maxTaskShown       = 2000
 	agentReapInterval  = 1 * time.Minute
 )
 
@@ -123,6 +125,7 @@ type agentState struct {
 	rootSession  string
 	parentRunID  string
 	parentCallID string
+	task         string
 	depth        int
 	fork         bool
 	startedNano  int64
@@ -306,7 +309,7 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 		actx, cancel := context.WithCancel(parentCtx)
 		a := &agentState{
 			runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
-			parentRunID: req.ParentRunID, parentCallID: req.ParentCallID,
+			parentRunID: req.ParentRunID, parentCallID: req.ParentCallID, task: truncateRunes(req.Task, maxTaskShown),
 			depth: depth, fork: req.InheritContext, startedNano: m.clock().UnixNano(),
 			ctx: actx, cancel: cancel, done: make(chan struct{}),
 		}
@@ -359,7 +362,7 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 	actx, cancel := context.WithCancel(parentCtx)
 	a := &agentState{
 		runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
-		parentRunID: req.ParentRunID, parentCallID: req.ParentCallID,
+		parentRunID: req.ParentRunID, parentCallID: req.ParentCallID, task: truncateRunes(req.Task, maxTaskShown),
 		depth: depth, fork: req.InheritContext, startedNano: m.clock().UnixNano(),
 		ctx: actx, cancel: cancel, done: make(chan struct{}),
 	}
@@ -667,12 +670,17 @@ func (m *Manager) emit(a *agentState, status string) {
 		Fork:           a.fork,
 	}
 	evType := sessionstore.EventAgentSpawn
-	if status != "running" {
+	if status == "running" {
+		payload.Task = a.task
+	} else {
 		evType = sessionstore.EventAgentResult
 		if v, ok := a.result.Load().(harness.AgentResult); ok {
-			payload.ResultSummary = truncate(v.Content, 500)
+			payload.ResultSummary = truncateRunes(v.Content, 500)
 		}
 
+		if status != "completed" {
+			payload.Error, _ = a.errMsg.Load().(string)
+		}
 		payload.ToolCalls = a.toolCalls.Load()
 		payload.LLMCalls = a.llmCalls.Load()
 		payload.TokensIn = a.tokensIn.Load()
@@ -701,9 +709,9 @@ func (m *Manager) emit(a *agentState, status string) {
 		slog.Any("err", lastErr))
 }
 
-func truncate(s string, n int) string {
-	if len(s) <= n {
+func truncateRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
-	return s[:n]
+	return string([]rune(s)[:n])
 }

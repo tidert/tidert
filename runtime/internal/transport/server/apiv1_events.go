@@ -122,6 +122,8 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			out["status"] = view.Turn.Status
 		}
 		return "turn.ended", out, true
+	case sessionstore.EventAgentSpawn, sessionstore.EventAgentProgress, sessionstore.EventAgentResult:
+		return v1AgentEvent(view)
 	case sessionstore.EventError:
 		e := view.Error
 		if e == nil {
