@@ -245,3 +245,17 @@ func TestRegistry_Wait_EndsBeforeTheTurnThatWaits(t *testing.T) {
 		t.Fatalf("result = %v (%s): the turn's deadline came first and the request was cancelled, not parked", res.Result, res.Reason)
 	}
 }
+
+func TestRegistry_ADecisionAlreadyTakenAlwaysWins(t *testing.T) {
+	r := approval.NewRegistry()
+	for i := 0; i < 200; i++ {
+		p := r.Arm("req")
+		r.Resolve("req", approval.Resolution{Result: approval.ResultApproved, Reason: "gate"})
+		ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+		got := p.Wait(ctx, time.Nanosecond)
+		cancel()
+		if got.Result != approval.ResultApproved {
+			t.Fatalf("attempt %d: a decision taken before the wait lost to %v (%s)", i, got.Result, got.Reason)
+		}
+	}
+}
