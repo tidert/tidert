@@ -95,6 +95,7 @@ type SubAgentsConfig = schema.SubAgentsConfig
 type StateTrackingConfig = schema.StateTrackingConfig
 type StateTrackingCounterConfig = schema.StateTrackingCounterConfig
 type TemplateBlock = schema.TemplateBlock
+type ToolFocus = schema.ToolFocus
 type ToolInjection = schema.ToolInjection
 
 const ToolInjectionCompactDirect = schema.ToolInjectionCompactDirect
