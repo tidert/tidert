@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -172,7 +173,12 @@ func (d *Daemon) v1ConversationEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d.v1StreamEvents(w, r, sid, parseUint64Query(r, "since", 0), r.URL.Query().Get("until") == "settled")
+	since, settled := v1Since(r), r.URL.Query().Get("until") == "settled"
+	if r.URL.Query().Get("agents") == "all" {
+		d.v1StreamFamily(w, r, sid, since, settled)
+		return
+	}
+	d.v1StreamEvents(w, r, sid, since, settled)
 }
 
 type v1Live struct {
@@ -328,4 +334,14 @@ func (d *Daemon) v1StreamFromStart(w http.ResponseWriter, r *http.Request, sid s
 		return
 	}
 	v1Pump(w, r, flusher, l, v1EventSender(w, sid, d.sessionFolder(sid), 0, true))
+}
+
+func v1Since(r *http.Request) uint64 {
+	if r.URL.Query().Has("since") {
+		return parseUint64Query(r, "since", 0)
+	}
+	if n, err := strconv.ParseUint(strings.TrimSpace(r.Header.Get("Last-Event-ID")), 10, 64); err == nil {
+		return n
+	}
+	return 0
 }
