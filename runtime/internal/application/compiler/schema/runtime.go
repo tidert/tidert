@@ -48,6 +48,16 @@ type RuntimeBlock struct {
 	// agent's bash); the iframe only triggers it, never supplies it. Empty = the
 	// compile endpoint is disabled for this app.
 	PreviewCompile string `yaml:"preview_compile,omitempty" json:"preview_compile,omitempty"`
+
+	SubAgents *SubAgentsConfig `yaml:"sub_agents,omitempty" json:"sub_agents,omitempty"`
+}
+
+type SubAgentsConfig struct {
+	MaxDepth     *int    `yaml:"max_depth,omitempty" json:"max_depth,omitempty"`
+	MaxParallel  int     `yaml:"max_parallel,omitempty" json:"max_parallel,omitempty"`
+	MaxRuns      int     `yaml:"max_runs,omitempty" json:"max_runs,omitempty"`
+	RunTimeout   float64 `yaml:"run_timeout,omitempty" json:"run_timeout,omitempty"`
+	RunMaxTokens int64   `yaml:"run_max_tokens,omitempty" json:"run_max_tokens,omitempty"`
 }
 
 type ToolFocus struct {

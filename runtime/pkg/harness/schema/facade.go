@@ -91,6 +91,7 @@ const RuleWhenPreTool = schema.RuleWhenPreTool
 type RuntimeBlock = schema.RuntimeBlock
 type SecurityBlock = schema.SecurityBlock
 type SkillEntry = schema.SkillEntry
+type SubAgentsConfig = schema.SubAgentsConfig
 type StateTrackingConfig = schema.StateTrackingConfig
 type StateTrackingCounterConfig = schema.StateTrackingCounterConfig
 type TemplateBlock = schema.TemplateBlock

@@ -97,6 +97,7 @@ schema internal/application/compiler/schema
 	RuntimeBlock
 	SecurityBlock
 	SkillEntry
+	SubAgentsConfig
 	StateTrackingConfig
 	StateTrackingCounterConfig
 	TemplateBlock
@@ -311,6 +312,7 @@ subagent internal/application/subagent
 	NewKV
 	Snapshot
 	SpawnRequest
+	Settings
 
 tokencount internal/application/tokencount
 	OfflineExactCount

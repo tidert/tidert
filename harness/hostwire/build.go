@@ -93,6 +93,7 @@ func Build(h harness.Host) (harness.Harness, error) {
 	agentKV := subagent.NewKV()
 	agentMgr.MaxDepth = rc.MaxAgentDepth
 	agentMgr.MaxAgentsPerRoot = rc.MaxAgentsPerSession
+	agentMgr.Settings = subAgentSettings(h.Apps)
 	eng.MaxCallAppDepth = rc.MaxCallAppDepth
 	if n := rc.MaxConcurrentLLMCalls; n > 0 {
 		eng.LLMSem = runtime.NewPrioritySemaphore(n)

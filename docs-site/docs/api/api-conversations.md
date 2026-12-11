@@ -138,7 +138,7 @@ curl https://agents.example.com/v1/conversations/34428ad3-…/agents \
 }
 ```
 
-`status` is `running`, `completed`, `failed` (with `error`) or `cancelled`.
+`status` is `queued` (waiting for a free slot, see the app's `runtime.sub_agents.max_parallel`), `running`, `completed`, `failed` (with `error`) or `cancelled`.
 `result` is the start of the sub-agent's answer; its messages hold all of it.
 
 Every call on a conversation works on a run: `GET /v1/conversations/{id}`
