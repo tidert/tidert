@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/modulesettings"
+	"github.com/tidert/tidert/runtime/internal/application/toolmw"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type appGetter interface {

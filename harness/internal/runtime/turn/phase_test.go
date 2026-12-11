@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/turn"
+	"github.com/tidert/tidert/harness/internal/runtime/turn"
 )
 
 func TestPhase_IsTerminal(t *testing.T) {

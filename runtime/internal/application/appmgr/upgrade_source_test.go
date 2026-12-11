@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // An upgrade has to know where to fetch from, and the client cannot tell it:

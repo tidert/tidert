@@ -8,7 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // Versions tells whether a table changed, on this node or, through the

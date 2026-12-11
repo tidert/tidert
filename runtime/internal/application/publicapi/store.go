@@ -1,6 +1,6 @@
 // Package publicapi stores the projects a creator publishes to end users
-// (FluxRT as the backend of their own interface): the projects themselves,
-// their pk_/sk_ keys and their end users. End users are never FluxRT accounts.
+// (TideRT as the backend of their own interface): the projects themselves,
+// their pk_/sk_ keys and their end users. End users are never TideRT accounts.
 package publicapi
 
 import (
@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 var (
@@ -43,7 +43,7 @@ type Store struct{ db *gorm.DB }
 func New(db *gorm.DB) *Store { return &Store{db: db} }
 
 // EndUserPrincipal is the identity an end user acts under. The "eu_" prefix can
-// never collide with a FluxRT account id.
+// never collide with a TideRT account id.
 func EndUserPrincipal(u *models.PublicEndUser) string { return "eu_" + u.ID }
 
 func (s *Store) CreateProject(ctx context.Context, ownerScope, createdBy, name string) (*models.PublicProject, error) {
@@ -280,7 +280,7 @@ func validEmail(email string) bool {
 // GuestExternalID: a guest is known by a hash of the secret its device keeps, so
 // the secret itself is never stored nor shown (users list, billing, logs).
 func GuestExternalID(deviceSecret string) string {
-	sum := sha256.Sum256([]byte("fluxrt/guest/v1\x00" + deviceSecret))
+	sum := sha256.Sum256([]byte("tide/guest/v1\x00" + deviceSecret))
 	return "guest:" + hex.EncodeToString(sum[:])
 }
 
@@ -606,7 +606,7 @@ func decodeList(s string) []string {
 func OriginsOf(p *models.PublicProject) []string { return decodeList(p.Origins) }
 
 // OperatorScope owns the projects made on the runtime's own machine (the
-// `fluxrtd key create` command): the person who runs the runtime, not an
+// `tided key create` command): the person who runs the runtime, not an
 // account of it.
 const OperatorScope = "operator"
 

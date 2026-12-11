@@ -6,7 +6,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 type ClosedBilling struct {

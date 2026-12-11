@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // End-to-end-ish tests of the inter-agent messaging router against a REAL

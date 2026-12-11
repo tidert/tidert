@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/bgtask"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 // moduleDispatcher routes a ToolInvocation straight to this Module's real
@@ -51,7 +51,7 @@ func (d *moduleDispatcher) Dispatch(ctx context.Context, call harness.ToolInvoca
 // (not after the download finishes), the file lands correctly on disk, and a
 // completion notification is enqueued for the session once it's done.
 func TestBackgroundDownload_ForcedDetachesAndNotifies(t *testing.T) {
-	payload := strings.Repeat("fluxrt-background-download-", 200) // ~6KB
+	payload := strings.Repeat("tide-background-download-", 200) // ~6KB
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(200 * time.Millisecond) // slow enough to prove we didn't wait for it
 		_, _ = w.Write([]byte(payload))

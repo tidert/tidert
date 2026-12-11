@@ -3,11 +3,11 @@ package runtime
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 type ContextBuilder interface {

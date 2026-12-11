@@ -9,8 +9,8 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 const channelApp = `
@@ -93,7 +93,7 @@ func TestScanApps(t *testing.T) {
 
 func writeVisibility(t *testing.T, dir, id, visibility string) {
 	t.Helper()
-	d := filepath.Join(dir, id, ".fluxrt")
+	d := filepath.Join(dir, id, ".tide")
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestBuildPlan(t *testing.T) {
 	apps, _ := ScanApps(dir)
 
 	env := func(k string) string {
-		if k == "FLUXRT_BG_SECRET_GH" {
+		if k == "TIDE_BG_SECRET_GH" {
 			return "topsecret"
 		}
 		return ""
@@ -234,7 +234,7 @@ func TestArm_PersistsTriggers_Idempotent(t *testing.T) {
 
 func TestCfgStr_ResolvesPlaceholders(t *testing.T) {
 	env := func(k string) string {
-		return map[string]string{"FLUXRT_BG_SECRET_TOKEN": "s3cr3t", "WEBHOOK_PORT": "9000"}[k]
+		return map[string]string{"TIDE_BG_SECRET_TOKEN": "s3cr3t", "WEBHOOK_PORT": "9000"}[k]
 	}
 	cfg := map[string]any{
 		"a": "{{secret.TOKEN}}",

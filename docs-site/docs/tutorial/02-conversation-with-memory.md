@@ -15,7 +15,7 @@ judges something is worth keeping.
 
 ## Prerequisites
 
-Same as step 1: a running daemon, the `fluxrt` CLI installed, and
+Same as step 1: a running daemon, the `tide` CLI installed, and
 an authenticated user. This page assumes a DeepSeek credential
 named `deepseek_main` is provisioned for your user; swap the
 `brain` block if you use a different provider.
@@ -70,8 +70,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install memory-bot.yaml
-fluxrt chat memory-bot
+tide install memory-bot.yaml
+tide chat memory-bot
 ```
 
 ## Live transcript
@@ -109,7 +109,7 @@ The two-line replies aren't styled by the doc; the system prompt
 asked for terse, and the model obliged. To replay the same trace:
 
 ```bash
-fluxrt chat memory-bot
+tide chat memory-bot
 > My name is Alex and I prefer terse replies.
 > What's my name?
 ```

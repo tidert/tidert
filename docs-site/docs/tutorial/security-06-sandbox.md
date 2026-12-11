@@ -4,7 +4,7 @@ title: "Security 6 - defense in depth beyond the app"
 sidebar_label: "Security 6: Beyond the app"
 ---
 
-FluxRT's security model has two layers, both of which run
+TideRT's security model has two layers, both of which run
 in-process and are described in full in
 [Security Architecture](../language/11-security.md):
 

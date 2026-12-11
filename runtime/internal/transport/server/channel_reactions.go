@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func chanReactionsOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_REACTIONS")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_REACTIONS")), "on")
 }
 
 func (d *Daemon) reactionNote(sid, emoji, target string) (string, bool) {

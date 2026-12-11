@@ -3,8 +3,8 @@ package validate
 import (
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 var armedChannelAdapters = map[string]struct{}{
@@ -12,7 +12,7 @@ var armedChannelAdapters = map[string]struct{}{
 	"telegram": {}, "discord": {}, "whatsapp": {}, "connector": {},
 }
 
-// hasArmedChannelTrigger is true when fluxrt-background can actually arm
+// hasArmedChannelTrigger is true when tide-background can actually arm
 // at least one provider (matches discovery.BuildPlan V1 adapters).
 func hasArmedChannelTrigger(def *schema.AppDefinition) bool {
 	if def.Tools == nil {
@@ -59,7 +59,7 @@ func (v *validator) checkMode() {
 
 	if len(rt.Triggers) > 0 {
 		v.errf(diagnostic.CodeModeFieldMisuse, "runtime.triggers",
-			"runtime.triggers[] is not armed by fluxrt-background; use tools.modules.channels.config.providers (cron/webhook/rss/telegram/…)")
+			"runtime.triggers[] is not armed by tide-background; use tools.modules.channels.config.providers (cron/webhook/rss/telegram/…)")
 	}
 	if rt.Flow != nil {
 		v.errf(diagnostic.CodeModeFieldMisuse, "runtime.flow",
@@ -78,7 +78,7 @@ func (v *validator) checkMode() {
 	if m != "background" && v.def.Tools != nil {
 		if _, ok := v.def.Tools.Modules["channels"]; ok {
 			v.errf(diagnostic.CodeModeFieldMisuse, "tools.modules.channels",
-				"tools.modules.channels is only valid in mode: background (current mode: %s) - fluxrt-background arms every provider found here regardless of mode", m)
+				"tools.modules.channels is only valid in mode: background (current mode: %s) - tide-background arms every provider found here regardless of mode", m)
 		}
 	}
 

@@ -102,7 +102,7 @@ only way out.
 
 ## A working app
 
-Plan/Build for a coding agent. Compiles as-is (the brain uses a FluxRT gateway
+Plan/Build for a coding agent. Compiles as-is (the brain uses a TideRT gateway
 model - no API key of your own needed):
 
 ```yaml

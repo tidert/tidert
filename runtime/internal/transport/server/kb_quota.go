@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // kbQuota caps a workspace's knowledge-base storage. -1 means unlimited. Sizes

@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func runFlowInSession(t *testing.T, f *liveEngineFixture, sessionID, message string) error {

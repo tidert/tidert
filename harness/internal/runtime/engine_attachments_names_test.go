@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/attachments"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/attachments"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 type mapBlobs map[string][]byte

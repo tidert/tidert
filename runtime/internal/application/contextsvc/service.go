@@ -3,9 +3,9 @@ package contextsvc
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 const DefaultOutputReserved = 4096

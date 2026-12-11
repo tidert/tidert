@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func IsKnowledgeTool(canonical string) bool {

@@ -52,7 +52,7 @@ type chanRefBook struct {
 var chanRefBooks sync.Map
 
 func chanRefsOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_REFS")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_REFS")), "on")
 }
 
 func chanRefSum(text string) string {

@@ -10,7 +10,7 @@ catalogue of tools, resources, and prompts over a JSON-RPC
 stream. The ecosystem is large - filesystem, GitHub, Notion,
 Slack, Linear, Postgres, Puppeteer, etc. - and growing.
 
-A FluxRT app can connect to **any MCP server** with one
+A TideRT app can connect to **any MCP server** with one
 config block. The daemon spawns the subprocess, performs the
 MCP handshake, indexes its tool list into the same
 `ToolIndex` that holds native modules, and exposes them to
@@ -26,7 +26,7 @@ agent calls them like any other tool.
   directory. The official `@modelcontextprotocol/server-filesystem`
   takes a path arg and refuses access to anything outside it.
 - **You're prototyping an integration** that may later become a
-  proper FluxRT module. Start with the third-party MCP server,
+  proper TideRT module. Start with the third-party MCP server,
   rewrite to a native module once the contract is clear.
 - **You want the model to see a curated subset of a big API**.
   MCP servers act as façades - you can wrap a 200-endpoint API
@@ -64,7 +64,7 @@ your first deploy or pre-warm with a manual
 
 ## Catalog - shorthand for popular servers
 
-FluxRT ships with ~30 pre-configured MCP server entries.
+TideRT ships with ~30 pre-configured MCP server entries.
 You write one or two fields, the catalog fills the rest:
 
 ```yaml
@@ -141,7 +141,7 @@ Then lists the directory:
 
 ```text
 [tool_call] mcp_filesystem__list_directory({path: "./mcp-workspace"})
-   → "[DIR] .fluxrt
+   → "[DIR] .tide
       [FILE] greeting.txt
       [FILE] notes.md"
 ```
@@ -159,7 +159,7 @@ And replies:
 The workspace at `./mcp-workspace`
 contains:
 
-- **`.fluxrt/`** - a directory
+- **`.tide/`** - a directory
 - **`greeting.txt`** - contains: `hello from mcp`
 - **`notes.md`** - a markdown file
 ```

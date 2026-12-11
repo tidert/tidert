@@ -5,7 +5,7 @@ title: Deployment
 
 # Deployment
 
-How to ship FluxRT apps you wrote in YAML: local installs,
+How to ship TideRT apps you wrote in YAML: local installs,
 cloud preview, and production hardening tips for the app file.
 
 ## Pages
@@ -18,10 +18,10 @@ cloud preview, and production hardening tips for the app file.
 
 ## Local shape
 
-1. Install FluxRT ([Install](../install.md)).
-2. `fluxrt install my-app.yaml` (compiles server-side and
+1. Install TideRT ([Install](../install.md)).
+2. `tide install my-app.yaml` (compiles server-side and
    reports diagnostics if the YAML is broken)
-3. `fluxrt chat my-app` (conversation apps) or wait for
+3. `tide chat my-app` (conversation apps) or wait for
    triggers (background apps).
 
 ## Production tips for app authors
@@ -34,14 +34,14 @@ cloud preview, and production hardening tips for the app file.
 
 ## Traces of agent turns
 
-`fluxrtd` sends each agent turn as an OpenTelemetry trace when the
+`tided` sends each agent turn as an OpenTelemetry trace when the
 standard OTLP variables are set:
 
 | Variable | Value |
 |----------|-------|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | The collector's base URL, for example `https://logfire-eu.pydantic.dev` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Headers the collector needs, for example `Authorization=<write token>` |
-| `OTEL_SERVICE_NAME` | The service name in the traces (default `fluxrt`) |
+| `OTEL_SERVICE_NAME` | The service name in the traces (default `tide`) |
 
 A trace is one span per turn (session, app, user, agent, status,
 tokens, cost, context size and pressure, compactions, retries,

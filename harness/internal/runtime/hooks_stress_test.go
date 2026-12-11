@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/hooks"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 type stressCounter struct{ n atomic.Int64 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestInvokeContext_GivesTheModuleWhatTheHostSent(t *testing.T) {

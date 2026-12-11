@@ -3,7 +3,7 @@ package runtime
 import (
 	"fmt"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 const maxMessageBytes = 100 * 1024

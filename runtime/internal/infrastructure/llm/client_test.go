@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 func TestClient_ListProviders_SimpleCall(t *testing.T) {

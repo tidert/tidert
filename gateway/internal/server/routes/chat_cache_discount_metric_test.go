@@ -5,9 +5,9 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/testutil"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/models"
 )
 
 func TestAttachCost_FlagsMissingCacheDiscount(t *testing.T) {

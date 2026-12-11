@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // A server where several users sign in runs every agent command in the

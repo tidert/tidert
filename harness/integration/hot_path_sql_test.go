@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/gorm/logger"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/db"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/db"
 )
 
 type sqlRecorder struct {
@@ -55,7 +55,7 @@ func sqlOrigin() string {
 	first, root := "", ""
 	for {
 		f, more := frames.Next()
-		if (strings.Contains(f.Function, "fluxrt/runtime/internal/") || strings.Contains(f.Function, "fluxrt/harness/internal/")) && !strings.Contains(f.Function, "persistence/db") && !strings.Contains(f.Function, "hot_path_sql_test") && !strings.Contains(f.Function, "internal/tasks.") && !strings.Contains(f.Function, "internal/platform/safego") {
+		if (strings.Contains(f.Function, "tide/runtime/internal/") || strings.Contains(f.Function, "tide/harness/internal/")) && !strings.Contains(f.Function, "persistence/db") && !strings.Contains(f.Function, "hot_path_sql_test") && !strings.Contains(f.Function, "internal/tasks.") && !strings.Contains(f.Function, "internal/platform/safego") {
 			name := f.Function[strings.LastIndex(f.Function, "/")+1:]
 			if first == "" {
 				first = name

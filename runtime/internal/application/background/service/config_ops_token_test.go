@@ -36,17 +36,17 @@ func TestLoadOrCreateOpsToken_PersistsAndIsIdempotent(t *testing.T) {
 
 func TestFromEnv_AutoProvisionsOpsTokenWhenUnset(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("FLUXRT_BG_OPS_TOKEN", "")
+	t.Setenv("TIDE_BG_OPS_TOKEN", "")
 
 	cfg := FromEnv()
 	if cfg.OpsToken == "" {
-		t.Fatal("FromEnv must auto-provision an ops token when FLUXRT_BG_OPS_TOKEN is unset")
+		t.Fatal("FromEnv must auto-provision an ops token when TIDE_BG_OPS_TOKEN is unset")
 	}
 }
 
 func TestFromEnv_RespectsExplicitOpsToken(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("FLUXRT_BG_OPS_TOKEN", "explicit-token-value")
+	t.Setenv("TIDE_BG_OPS_TOKEN", "explicit-token-value")
 
 	cfg := FromEnv()
 	if cfg.OpsToken != "explicit-token-value" {

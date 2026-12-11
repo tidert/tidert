@@ -14,17 +14,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/kb"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/kb"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const kbUploadMaxBytes = 50 << 20 // 50 MiB per file
@@ -62,11 +62,11 @@ func kbDocViewOf(m *models.KBDocument) kbDocView {
 
 // kbConfig builds the RAG config for KB ingestion: the managed vector service
 // when configured (cloud), otherwise the default (qdrant self-host).
-func kbManaged() bool { return strings.TrimSpace(os.Getenv("FLUXRT_VECTOR_URL")) != "" }
+func kbManaged() bool { return strings.TrimSpace(os.Getenv("TIDE_VECTOR_URL")) != "" }
 
 func kbConfigMap() map[string]any {
 	// Production-grade default: bge-m3 (1024d), state-of-the-art multilingual
-	// retrieval — matches FluxRT's multilingual product. Overridable per KB later.
+	// retrieval — matches TideRT's multilingual product. Overridable per KB later.
 	raw := map[string]any{"embedding_model": "bge-m3"}
 	if kbManaged() {
 		// Managed backend embeds server-side (nothing local); self-host uses qdrant.
@@ -80,7 +80,7 @@ func kbConfig() (rag.Config, error) {
 }
 
 // kbBackendReady reports whether a vector/embedding backend is available. Cloud
-// (managed) needs only FLUXRT_VECTOR_URL; self-host needs the local embeddings
+// (managed) needs only TIDE_VECTOR_URL; self-host needs the local embeddings
 // worker. When not ready, writes an actionable error telling the operator the
 // two supported ways to turn it on, and returns false.
 func (d *Daemon) kbBackendReady(w http.ResponseWriter) bool {
@@ -90,7 +90,7 @@ func (d *Daemon) kbBackendReady(w http.ResponseWriter) bool {
 	writeError(w, http.StatusServiceUnavailable, "embeddings_unavailable",
 		"Knowledge bases need a vector/embedding backend, which isn't configured. "+
 			"Two ways to enable it: (1) Managed (recommended, works on any OS incl. Windows, no local setup): "+
-			"set FLUXRT_VECTOR_URL and FLUXRT_VECTOR_SECRET to your vector service. "+
+			"set TIDE_VECTOR_URL and TIDE_VECTOR_SECRET to your vector service. "+
 			"(2) Self-host: run a Qdrant instance and the local embeddings worker "+
 			"(built with the 'onnx' tag). Once either is in place, uploads and website "+
 			"indexing work as usual.")

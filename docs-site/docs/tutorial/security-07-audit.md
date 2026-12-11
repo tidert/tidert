@@ -6,7 +6,7 @@ sidebar_label: "Security 7: Audit"
 
 # Security 7 - Audit trail
 
-When a gate or behaviour rule **rejects** a tool call, FluxRT
+When a gate or behaviour rule **rejects** a tool call, TideRT
 keeps a trail you can review from the app session UI: what was
 attempted, when, and why it was refused.
 
@@ -15,7 +15,7 @@ attempted, when, and why it was refused.
 | Place | What you see |
 |-------|----------------|
 | Session transcript | The tool call, the rejection / gate message, later turns |
-| Session activity / events in the FluxRT UI | Ordered tool and hook activity for that chat |
+| Session activity / events in the TideRT UI | Ordered tool and hook activity for that chat |
 | Credential settings (operators) | Who created or refreshed vault entries |
 
 You do not need HTTP tooling for day-to-day app debugging: open
@@ -28,8 +28,8 @@ Reuse `custom-rule-bot` from
 writes under `secrets/`.
 
 ```bash
-fluxrt install custom-rule-bot.yaml
-fluxrt chat custom-rule-bot
+tide install custom-rule-bot.yaml
+tide chat custom-rule-bot
 ```
 
 Ask the agent to write a file under `secrets/`. The rule blocks

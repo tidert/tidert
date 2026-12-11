@@ -5,7 +5,7 @@ title: Glossary
 
 # Glossary
 
-Terms used when writing FluxRT app YAML.
+Terms used when writing TideRT app YAML.
 
 | Term | Definition |
 |------|-----------|

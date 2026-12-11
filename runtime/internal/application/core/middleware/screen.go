@@ -1,6 +1,6 @@
 package middleware
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 
 func ScreenUserText(entries []schema.MiddlewareEntry, text string) (string, bool) {
 	out := text

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
 )
 
 func allowCoordinator(string, string) bool      { return true }

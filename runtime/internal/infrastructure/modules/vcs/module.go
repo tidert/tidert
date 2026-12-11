@@ -18,11 +18,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // RepoInfo describes the GitHub repository a workspace is bound to.
@@ -37,7 +37,7 @@ type Resolvers struct {
 	// Token returns the persisted GitHub access token for a user (refresh-on-read
 	// handled by the daemon). Empty token + nil error means "not connected".
 	Token func(ctx context.Context, userID string) (string, error)
-	// RepoLink returns the repo a workdir is bound to (from .fluxrt/github.json).
+	// RepoLink returns the repo a workdir is bound to (from .tide/github.json).
 	RepoLink func(workdir string) (RepoInfo, bool)
 	// OpenPR opens a pull request and returns its URL and number.
 	OpenPR func(ctx context.Context, token, fullName, head, base, title, body string) (url string, number int, err error)
@@ -148,7 +148,7 @@ func New() *Module {
 			"revert, cherry-pick, tag, switch, fetch, pull, log, diff, show, blame, and more. Pass argv as `args`, e.g. " +
 			"[\"merge\",\"feature/x\"], [\"rebase\",\"main\"], [\"log\",\"--oneline\",\"-10\"], [\"diff\",\"HEAD~1\"]. Runs " +
 			"against the workspace's own repository with the connected GitHub account for remote operations (you never " +
-			"handle tokens). Use THIS instead of git in the shell. It cannot touch .fluxrt/ (the daemon's internal " +
+			"handle tokens). Use THIS instead of git in the shell. It cannot touch .tide/ (the daemon's internal " +
 			"git/review store), and -C/--git-dir/--work-tree are rejected.",
 		Params: []tool.ParamSpec{
 			{Name: "args", Type: "array", Required: true,
@@ -391,10 +391,10 @@ func (m *Module) gitCmd(ctx context.Context, raw json.RawMessage) (tool.Result, 
 		return fail("no workspace directory in context"), nil
 	}
 	// Protect the daemon's internal store and the git-dir isolation: never let
-	// the agent aim git at .fluxrt/ or repoint --git-dir/--work-tree.
+	// the agent aim git at .tide/ or repoint --git-dir/--work-tree.
 	for _, a := range p.Args {
-		if strings.Contains(a, ".fluxrt") {
-			return fail("refused: git must not touch .fluxrt/ — it is the daemon's internal git/review store."), nil
+		if strings.Contains(a, ".tide") {
+			return fail("refused: git must not touch .tide/ — it is the daemon's internal git/review store."), nil
 		}
 		if a == "-C" || a == "--git-dir" || strings.HasPrefix(a, "--git-dir=") ||
 			a == "--work-tree" || strings.HasPrefix(a, "--work-tree=") ||

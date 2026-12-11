@@ -3,6 +3,6 @@
 // Package skills is the part of internal/application/skills a harness may use.
 package skills
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/skills"
+import "github.com/tidert/tidert/runtime/internal/application/skills"
 
 var ResolveNamed = skills.ResolveNamed

@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 // upstream is a fake OpenAI-compatible provider. Each test sets what it
@@ -106,7 +106,7 @@ type gateway struct {
 
 func newGateway(t *testing.T, mutate func(*config.Config)) *gateway {
 	t.Helper()
-	t.Setenv("FLUXRT_GATEWAY_DB_MAX_CONNS", "4")
+	t.Setenv("TIDE_GATEWAY_DB_MAX_CONNS", "4")
 	cfg := config.Load()
 	cfg.DatabaseURL = dbtest.DSN(t)
 	cfg.ListenAddr = ""

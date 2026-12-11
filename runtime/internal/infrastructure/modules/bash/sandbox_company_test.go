@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func TestSandbox_AnAgentReadsItsOwnCompanyLogoButNeverAnotherCompanys(t *testing.T) {
@@ -26,7 +26,7 @@ func TestSandbox_AnAgentReadsItsOwnCompanyLogoButNeverAnotherCompanys(t *testing
 		}
 	}
 	run := func(user, cmd string) runResult {
-		ctx := tool.WithIdentity(context.Background(), tool.Identity{AppID: "fluxrt-finance", SessionID: "s-" + user, UserID: user})
+		ctx := tool.WithIdentity(context.Background(), tool.Identity{AppID: "tide-finance", SessionID: "s-" + user, UserID: user})
 		raw, _ := json.Marshal(runParams{Command: cmd})
 		res, err := m.run(ctx, raw)
 		if err != nil {
@@ -37,8 +37,8 @@ func TestSandbox_AnAgentReadsItsOwnCompanyLogoButNeverAnotherCompanys(t *testing
 	}
 	alice := workdir.CompanyAssetsDir(home, "alice")
 	bob := workdir.CompanyAssetsDir(home, "bob")
-	if out := run("alice", `cat "$FLUXRT_COMPANY_FILES/logo.png"`); !strings.Contains(out.Stdout, "alice-logo-bytes") {
-		t.Fatalf("the engine finds the company files through FLUXRT_COMPANY_FILES: %+v", out)
+	if out := run("alice", `cat "$TIDE_COMPANY_FILES/logo.png"`); !strings.Contains(out.Stdout, "alice-logo-bytes") {
+		t.Fatalf("the engine finds the company files through TIDE_COMPANY_FILES: %+v", out)
 	}
 	if out := run("alice", "cat "+filepath.Join(alice, "logo.png")); !strings.Contains(out.Stdout, "alice-logo-bytes") {
 		t.Fatalf("the agent can print its company's logo: %+v", out)

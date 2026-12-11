@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 func kp(s string) tea.KeyMsg { return tea.KeyPressMsg{Text: s, Code: rune(s[0])} }

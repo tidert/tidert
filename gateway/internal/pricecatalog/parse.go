@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/models"
 )
 
 type Price struct {

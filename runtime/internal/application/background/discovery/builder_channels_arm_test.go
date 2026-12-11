@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/discovery"
+	"github.com/tidert/tidert/runtime/internal/application/background/discovery"
 )
 
 // TestBuilderChannelsArm is driven by the builder channels.selftest via BUILDER_CHANNELS_DIR

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 type okInner struct{}

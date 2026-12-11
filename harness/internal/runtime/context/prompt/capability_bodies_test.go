@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
 )
 
 func TestCapabilityBodiesSection_Renders(t *testing.T) {

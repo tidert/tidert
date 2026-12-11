@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
 )
 
 // ChannelProviderName is the per-user key. Non-bound triggers must keep the bare

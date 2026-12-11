@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestV1Events_APublicShapeForEachKindOfEvent(t *testing.T) {

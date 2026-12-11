@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 )
 
 // fakePage stands in for a visitor's browser: it receives requests and answers

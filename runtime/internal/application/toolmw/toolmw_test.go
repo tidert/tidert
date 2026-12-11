@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func okRes(data string) tool.Result  { return tool.Result{Success: true, Data: data} }

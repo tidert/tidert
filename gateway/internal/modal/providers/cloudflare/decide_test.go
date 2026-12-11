@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 func TestDecide_SendsStateAndQuestionsAndReadsTypedAnswers(t *testing.T) {

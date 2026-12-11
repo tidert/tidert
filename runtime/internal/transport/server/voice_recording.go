@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
 )
 
 func (d *Daemon) callRecorder(sid string, app *schema.VoiceBlock, rate int) (voice.Recorder, func(string)) {

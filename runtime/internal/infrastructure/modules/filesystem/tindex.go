@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	csindex "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/index"
-	csregexp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/regexp"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	csindex "github.com/tidert/tidert/runtime/internal/infrastructure/csearch/index"
+	csregexp "github.com/tidert/tidert/runtime/internal/infrastructure/csearch/regexp"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -61,7 +61,7 @@ func (m *tindexManager) dir() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.cacheDir == "" {
-		d := filepath.Join(os.TempDir(), "fluxrt-tindex")
+		d := filepath.Join(os.TempDir(), "tide-tindex")
 		_ = os.MkdirAll(d, 0o700)
 		m.cacheDir = d
 	}

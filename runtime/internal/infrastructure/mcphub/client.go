@@ -47,7 +47,7 @@ type FeaturedEntry struct {
 	LastTestedOK bool       `json:"last_tested_ok"`
 
 	PersonalKeys   []string          `json:"personal_keys"`
-	FluxRTProvided map[string]string `json:"fluxrt_provided"`
+	TideRTProvided map[string]string `json:"tide_provided"`
 	HostedURL      *string           `json:"hosted_url"`
 }
 
@@ -172,16 +172,16 @@ func (c *Client) RegistryBrowse(ctx context.Context, q, cursor string, limit int
 type PieceSystemConfig struct {
 	ServerID       string         `json:"server_id"`
 	AuthType       string         `json:"auth_type"`
-	FluxRTProvided map[string]any `json:"fluxrt_provided"`
+	TideRTProvided map[string]any `json:"tide_provided"`
 	DefaultEnv     map[string]any `json:"default_env"`
 	EnvMapping     map[string]any `json:"env_mapping"`
 	PersonalKeys   []string       `json:"personal_keys"`
 }
 
 func (c *Client) PiecesSystemConfig(ctx context.Context, id string) (*PieceSystemConfig, error) {
-	key := os.Getenv("FLUXRT_DAEMON_KEY")
+	key := os.Getenv("TIDE_DAEMON_KEY")
 	if key == "" {
-		return nil, fmt.Errorf("mcphub: FLUXRT_DAEMON_KEY not set")
+		return nil, fmt.Errorf("mcphub: TIDE_DAEMON_KEY not set")
 	}
 	id = strings.ToLower(strings.TrimSpace(id))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,

@@ -8,7 +8,7 @@ description: Git-backed change tracking (baseline, diff, approve, ...).
 # workspace
 
 Git-backed change tracking for a session workdir. Registered as
-`workspace` in fluxrtd.
+`workspace` in tided.
 
 > YAML alias: declaring `workspace` under `tools.modules` for
 > **file I/O** is rewritten to [filesystem](filesystem.md). This

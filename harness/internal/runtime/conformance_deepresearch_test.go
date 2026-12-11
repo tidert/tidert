@@ -8,34 +8,34 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func locateDeepResearch(t *testing.T) string {
 	t.Helper()
-	rel := filepath.Join("packages", "fluxrt", "builtins", "fluxrt-deepresearch", "app.yaml")
+	rel := filepath.Join("packages", "tide", "builtins", "tide-deepresearch", "app.yaml")
 	var candidates []string
-	if d := os.Getenv("FLUXRT_BRIDGE_DIR"); d != "" {
+	if d := os.Getenv("TIDE_BRIDGE_DIR"); d != "" {
 		candidates = append(candidates, filepath.Join(d, rel))
 	}
 	candidates = append(candidates,
-		filepath.Join("..", "..", "..", "..", "fluxrt-bridge", rel),
+		filepath.Join("..", "..", "..", "..", "tide-bridge", rel),
 	)
 	if home := os.Getenv("USERPROFILE"); home != "" {
-		candidates = append(candidates, filepath.Join(home, "Documents", "fluxrt-bridge", rel))
+		candidates = append(candidates, filepath.Join(home, "Documents", "tide-bridge", rel))
 	}
 	if home := os.Getenv("HOME"); home != "" {
-		candidates = append(candidates, filepath.Join(home, "Documents", "fluxrt-bridge", rel))
+		candidates = append(candidates, filepath.Join(home, "Documents", "tide-bridge", rel))
 	}
 	for _, p := range candidates {
 		if _, err := os.Stat(p); err == nil {
 			return p
 		}
 	}
-	t.Skip("old-daemon fluxrt-deepresearch app.yaml not found; set FLUXRT_BRIDGE_DIR to run this conformance test")
+	t.Skip("old-daemon tide-deepresearch app.yaml not found; set TIDE_BRIDGE_DIR to run this conformance test")
 	return ""
 }
 

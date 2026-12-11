@@ -8,16 +8,16 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/embeddings"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	rtskills "github.com/fluxrt/fluxrt/runtime/pkg/harness/skills"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/embeddings"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	domainmodule "github.com/tidert/tidert/runtime/pkg/harness/module"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	rtskills "github.com/tidert/tidert/runtime/pkg/harness/skills"
 )
 
 type ModuleActions interface {

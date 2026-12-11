@@ -1,8 +1,8 @@
 package service
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // WireAuth is a credential as it travels to a worker, nil without a token.

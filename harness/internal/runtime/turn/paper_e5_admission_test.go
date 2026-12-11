@@ -103,9 +103,9 @@ func e5Run(acq e5Acquirer, heavy, lightUsers int, period, span, work time.Durati
 }
 
 func TestPaperE5_Admission(t *testing.T) {
-	path := os.Getenv("FLUXRT_PAPER_E5")
+	path := os.Getenv("TIDE_PAPER_E5")
 	if path == "" {
-		t.Skip("set FLUXRT_PAPER_E5=<csv path> to run the paper's admission experiment")
+		t.Skip("set TIDE_PAPER_E5=<csv path> to run the paper's admission experiment")
 	}
 	const global, perApp, perUser, heavy, lightUsers = 16, 12, 4, 400, 10
 	period, span, work := 100*time.Millisecond, 2*time.Second, 50*time.Millisecond

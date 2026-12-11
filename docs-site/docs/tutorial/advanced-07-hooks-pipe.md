@@ -131,7 +131,7 @@ the auto-written content:
   "stdout": "hello pipe demo\n",
   "stderr": "",
   "exit_code": 0,
-  "cwd": "/home/user/.fluxrt/workdirs/pipe-bot/<user>/<session>",
+  "cwd": "/home/user/.tide/workdirs/pipe-bot/<user>/<session>",
   "shell": "sh",
   "duration_ms": 6
 }

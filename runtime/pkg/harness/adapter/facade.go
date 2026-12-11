@@ -3,7 +3,7 @@
 // Package adapter is the part of internal/application/adapter a harness may use.
 package adapter
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/adapter"
+import "github.com/tidert/tidert/runtime/internal/application/adapter"
 
 type Converter = adapter.Converter
 

@@ -3,7 +3,7 @@ package harness
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 // Optional capabilities of a harness. The host checks for them with a type assertion on

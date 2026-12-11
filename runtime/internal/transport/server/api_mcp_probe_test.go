@@ -40,7 +40,7 @@ func TestMCPProbe_Validation(t *testing.T) {
 	t.Run("bad_stdio_command_returns_probe_error", func(t *testing.T) {
 		body, _ := json.Marshal(map[string]any{
 			"transport": "stdio",
-			"command":   "__fluxrt_mcp_probe_missing_binary__",
+			"command":   "__tide_mcp_probe_missing_binary__",
 			"timeout":   2,
 		})
 		req := httptest.NewRequest(http.MethodPost, "/api/mcp/probe", bytes.NewReader(body))

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func TestCondition_AllPrimitives(t *testing.T) {

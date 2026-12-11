@@ -3,7 +3,7 @@ package routes
 import (
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/pricecatalog"
+	"github.com/tidert/tidert/gateway/internal/pricecatalog"
 )
 
 type PricingHandler struct {
@@ -13,7 +13,7 @@ type PricingHandler struct {
 
 func (h *PricingHandler) enabled(w http.ResponseWriter) bool {
 	if h.Checker == nil || len(h.Checker.Sources) == 0 {
-		writeJSON(w, http.StatusServiceUnavailable, errPayload("price_catalogs_off", "price catalogs are off; set FLUXRT_GATEWAY_PRICE_CATALOGS=on (or litellm, openrouter, name=format:url) to use them"))
+		writeJSON(w, http.StatusServiceUnavailable, errPayload("price_catalogs_off", "price catalogs are off; set TIDE_GATEWAY_PRICE_CATALOGS=on (or litellm, openrouter, name=format:url) to use them"))
 		return false
 	}
 	return true

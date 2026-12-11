@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 func TestTurnRetryBackoff_Schedule(t *testing.T) {

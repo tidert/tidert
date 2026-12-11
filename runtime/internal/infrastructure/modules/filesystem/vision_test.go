@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 var pngBytes = append([]byte("\x89PNG\r\n\x1a\n"), []byte("....IHDR fake pixels....")...)

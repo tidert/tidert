@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestApplyServerAuth_GoogleKeyfile(t *testing.T) {

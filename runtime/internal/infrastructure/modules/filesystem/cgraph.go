@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/codeast"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func astChunks(path string, src []byte) []sChunk {

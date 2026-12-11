@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/hostwire"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/filesystem"
 )
 
 var (
@@ -42,8 +42,8 @@ func buildHTTPE2EBinaries(t *testing.T) string {
 			return
 		}
 		for _, pkg := range []string{
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker",
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-llm",
+			"github.com/tidert/tidert/runtime/cmd/tide-worker",
+			"github.com/tidert/tidert/runtime/cmd/tide-worker-llm",
 		} {
 			name := filepath.Base(pkg)
 			if runtime.GOOS == "windows" {
@@ -68,16 +68,16 @@ func buildHTTPE2EBinaries(t *testing.T) string {
 
 func httpE2EReadJWT(t *testing.T) string {
 	t.Helper()
-	if jwt := os.Getenv("FLUXRT_DEV_JWT"); jwt != "" {
+	if jwt := os.Getenv("TIDE_DEV_JWT"); jwt != "" {
 		return jwt
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skip("UserHomeDir: " + err.Error())
 	}
-	data, err := os.ReadFile(filepath.Join(home, ".fluxrt", "credentials.json"))
+	data, err := os.ReadFile(filepath.Join(home, ".tide", "credentials.json"))
 	if err != nil {
-		t.Skip("no FLUXRT_DEV_JWT and no ~/.fluxrt/credentials.json")
+		t.Skip("no TIDE_DEV_JWT and no ~/.tide/credentials.json")
 	}
 	const key = `"access_token"`
 	idx := strings.Index(string(data), key)
@@ -98,14 +98,14 @@ func httpE2EReadJWT(t *testing.T) string {
 }
 
 func httpE2EGateway() string {
-	if v := os.Getenv("FLUXRT_LLM_GATEWAY_URL"); v != "" {
+	if v := os.Getenv("TIDE_LLM_GATEWAY_URL"); v != "" {
 		return v
 	}
 	return "http://127.0.0.1:8002/v1"
 }
 
 func httpE2EModel() string {
-	if v := os.Getenv("FLUXRT_LIVE_LLM_MODEL"); v != "" {
+	if v := os.Getenv("TIDE_LIVE_LLM_MODEL"); v != "" {
 		return v
 	}
 	return "copilot-gpt-4o-mini"
@@ -118,7 +118,7 @@ app:
   name: Live E2E Buddy
   version: "0.1.0"
   description: "Live E2E test app : LLM agent with filesystem tools and a runtime hook proving the production daemon wires runtime.hooks[]."
-  author: "live-test@fluxrt.local"
+  author: "live-test@tide.local"
   category: "coding"
 
 runtime:
@@ -218,8 +218,8 @@ func httpE2EPort(t *testing.T) int {
 }
 
 func TestLive_HTTPe2e_PostMessageDrivesRealLLMTurn(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live HTTP e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live HTTP e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)
@@ -252,7 +252,7 @@ func TestLive_HTTPe2e_PostMessageDrivesRealLLMTurn(t *testing.T) {
 	cfg.Logging.Level = "warn"
 
 	cfg.Workers.LLM.Count = 1
-	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("fluxrt-worker-llm"))
+	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("tide-worker-llm"))
 	cfg.Workers.LLM.GatewayURL = httpE2EGateway()
 	cfg.Workers.LLM.StartTimeout = 20 * time.Second
 
@@ -260,10 +260,10 @@ func TestLive_HTTPe2e_PostMessageDrivesRealLLMTurn(t *testing.T) {
 		ID:           "fs-pool",
 		Modules:      []string{"filesystem"},
 		Count:        1,
-		BinaryPath:   filepath.Join(binDir, workerBinName("fluxrt-worker")),
+		BinaryPath:   filepath.Join(binDir, workerBinName("tide-worker")),
 		StartTimeout: 15 * time.Second,
 		Env: map[string]string{
-			"FLUXRT_MODULE_FILESYSTEM_CONFIG": string(fsConfig),
+			"TIDE_MODULE_FILESYSTEM_CONFIG": string(fsConfig),
 		},
 	}}
 

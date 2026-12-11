@@ -116,14 +116,14 @@ Three YAML rules to know:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-hook-chain.yaml
-fluxrt chat tuto-hook-chain
+tide install tuto-hook-chain.yaml
+tide chat tuto-hook-chain
 ```
 
 Type this as your message:
 
 ```text
-Run echo "hello fluxrt" via the bash tool. Then paste the EXACT tool output you received.
+Run echo "hello tide" via the bash tool. Then paste the EXACT tool output you received.
 ```
 
 ## Sample flow
@@ -135,8 +135,8 @@ nonetheless includes it:
 
 ```json
 {
-  "command": "echo \"hello fluxrt\"",
-  "description": "Run echo to print hello fluxrt",
+  "command": "echo \"hello tide\"",
+  "description": "Run echo to print hello tide",
   "run_in_background": false,
   "timeout": 10
 }

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func TestTurn_LLMRequestCarriesIdentity(t *testing.T) {

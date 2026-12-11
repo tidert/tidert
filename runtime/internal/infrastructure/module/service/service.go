@@ -11,7 +11,7 @@ type Service interface {
 	Manifests(ctx context.Context, req *ManifestsRequest) (*ManifestsResponse, error)
 }
 
-const ServiceName = "fluxrt.module.v1.ModuleService"
+const ServiceName = "tide.module.v1.ModuleService"
 
 const (
 	MethodInvoke    = "Invoke"

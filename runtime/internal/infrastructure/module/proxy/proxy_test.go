@@ -19,12 +19,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/proxy"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type fakeService struct {
@@ -328,7 +328,7 @@ func buildLiveWorker(t *testing.T) string {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		if err := cmd.Run(); err != nil {
@@ -370,8 +370,8 @@ func TestLive_Proxy_InvokeFilesystem(t *testing.T) {
 		Count:        1,
 		StartTimeout: 10 * time.Second,
 		Env: map[string]string{
-			"FLUXRT_WORKER_MODULES":           "filesystem",
-			"FLUXRT_MODULE_FILESYSTEM_CONFIG": string(cfg),
+			"TIDE_WORKER_MODULES":           "filesystem",
+			"TIDE_MODULE_FILESYSTEM_CONFIG": string(cfg),
 		},
 	}); err != nil {
 		t.Fatal(err)

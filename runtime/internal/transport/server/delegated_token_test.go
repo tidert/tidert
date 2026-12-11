@@ -16,7 +16,7 @@ func TestDelegatedToken_ReachesOnlyTheAPIAndTheAgentsItWasGranted(t *testing.T) 
 	v := makeVerifier(t, ts, ts.URL(), "")
 	now := time.Now().Unix()
 	delegated := key.sign(t, jwt.MapClaims{"sub": "ada", "iss": ts.URL(), "iat": now, "exp": now + 300, "type": "access", "jti": "d1",
-		"agents": []any{"support"}, "act": map[string]any{"sub": "https://mcp.fluxrt.dev"}})
+		"agents": []any{"support"}, "act": map[string]any{"sub": "https://mcp.tidert.dev"}})
 	normal := key.sign(t, jwt.MapClaims{"sub": "ada", "iss": ts.URL(), "iat": now, "exp": now + 300, "type": "access", "jti": "n1"})
 	h := jwtAuthMiddleware(v, false, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
 

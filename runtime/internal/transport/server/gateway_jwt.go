@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
 )
 
 // Soft gateway JWT resolution for background wakes:
@@ -74,7 +74,7 @@ func (d *Daemon) authBaseURL() string {
 			}
 		}
 	}
-	if u := strings.TrimSpace(os.Getenv("FLUXRT_AUTH_URL")); u != "" {
+	if u := strings.TrimSpace(os.Getenv("TIDE_AUTH_URL")); u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	return ""

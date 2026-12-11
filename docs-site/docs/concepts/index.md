@@ -5,7 +5,7 @@ title: Concepts
 
 # Concepts
 
-Short mental models for writing FluxRT apps in YAML.
+Short mental models for writing TideRT apps in YAML.
 For field-by-field detail, use [Language](/docs/language/) and
 [Module reference](/docs/reference/modules/).
 

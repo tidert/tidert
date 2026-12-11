@@ -10,11 +10,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/credentials"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 func TestBuilderDeploy_PerAppSharedCredential_ResolvesToPublisher(t *testing.T) {
@@ -96,6 +96,6 @@ tools:
 			t.Fatalf("per_app_shared credential not injected into config: %+v", req.Config)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("deploy never pushed any trigger to fluxrt-background")
+		t.Fatal("deploy never pushed any trigger to tide-background")
 	}
 }

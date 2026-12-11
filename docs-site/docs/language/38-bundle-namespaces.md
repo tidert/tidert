@@ -71,18 +71,18 @@ tried verbatim first.
 
 ## Locale variants
 
-When the `FLUXRT_LOCALE` environment variable is set on the
+When the `TIDE_LOCALE` environment variable is set on the
 machine that compiles the app, **locale-suffixed variants win** over
 the default:
 
 ```text
 prompts/
 ├── system.md          # default
-├── system.fr.md       # used when FLUXRT_LOCALE=fr
-└── system.es.md       # used when FLUXRT_LOCALE=es
+├── system.fr.md       # used when TIDE_LOCALE=fr
+└── system.es.md       # used when TIDE_LOCALE=es
 ```
 
-`{{prompt.system}}` with `FLUXRT_LOCALE=fr` resolves to
+`{{prompt.system}}` with `TIDE_LOCALE=fr` resolves to
 `prompts/system.fr.md` if present, falls back to `prompts/system.md`
 otherwise. Useful for multilingual apps shipped with the same YAML.
 
@@ -351,9 +351,9 @@ change `prompts/`, `skills/`, `behavior/`, `assets/`, `fragments/`, `widgets/`, 
 app:
 
 ```bash
-fluxrt install ./my-app/app.yaml
+tide install ./my-app/app.yaml
 # or, if already installed from the same path:
-fluxrt app-reload <app-id>
+tide app-reload <app-id>
 ```
 
 The next agent turn then uses the recompiled definition.

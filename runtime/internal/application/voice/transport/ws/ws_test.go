@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
 	"github.com/gorilla/websocket"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
 )
 
 func TestWSTransport_Roundtrip(t *testing.T) {

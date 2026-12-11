@@ -1,9 +1,9 @@
-module github.com/fluxrt/fluxrt/harness
+module github.com/tidert/tidert/harness
 
 go 1.27.4
 
 require (
-	github.com/fluxrt/fluxrt/runtime v0.0.0-00010101000000-000000000000
+	github.com/tidert/tidert/runtime v0.0.0-00010101000000-000000000000
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.9.2
@@ -277,6 +277,6 @@ require (
 	mvdan.cc/sh/v3 v3.13.1 // indirect
 )
 
-replace github.com/fluxrt/fluxrt/runtime => ../runtime
+replace github.com/tidert/tidert/runtime => ../runtime
 
 replace github.com/mark3labs/mcp-go => github.com/maximhq/mcp-go v0.0.0-20261102181017-b7da3bc145a1

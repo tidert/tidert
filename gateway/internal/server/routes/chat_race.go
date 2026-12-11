@@ -9,14 +9,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/wire"
+	"github.com/tidert/tidert/gateway/internal/wire"
 
 	schemas "github.com/maximhq/bifrost/core/schemas"
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/routing"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/routing"
 )
 
 // dispatch picks between the standard failover path and the speculative

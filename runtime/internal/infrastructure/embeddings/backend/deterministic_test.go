@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend"
 )
 
 func TestDeterministic_DimensionMatches(t *testing.T) {

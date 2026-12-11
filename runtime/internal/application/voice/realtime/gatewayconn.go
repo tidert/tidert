@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/gorilla/websocket"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func DialGateway(ctx context.Context, baseURL, token, model string) (Conn, error) {

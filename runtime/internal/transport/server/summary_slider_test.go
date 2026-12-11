@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func waitSlide(t *testing.T, what string, cond func() bool) {
@@ -23,7 +23,7 @@ func waitSlide(t *testing.T, what string, cond func() bool) {
 }
 
 func TestSlider_SegmentsCoverTruncatedHistoryWithoutBlocking(t *testing.T) {
-	t.Setenv("FLUXRT_CONTEXT_SLIDE_ESTIMATE_MS", "1")
+	t.Setenv("TIDE_CONTEXT_SLIDE_ESTIMATE_MS", "1")
 	bus := newCompactorTestBus(t)
 	sid := "slide-1"
 	seedWithApp(t, bus, sid, "app1", 12)
@@ -86,7 +86,7 @@ func TestSlider_KeepsMoreVerbatimThanTheCascade(t *testing.T) {
 }
 
 func TestSlider_ConsolidatesSegmentsIntoTheBase(t *testing.T) {
-	t.Setenv("FLUXRT_CONTEXT_SLIDE_ESTIMATE_MS", "1")
+	t.Setenv("TIDE_CONTEXT_SLIDE_ESTIMATE_MS", "1")
 	bus := newCompactorTestBus(t)
 	sid := "slide-merge"
 	seedWithApp(t, bus, sid, "app1", 12)

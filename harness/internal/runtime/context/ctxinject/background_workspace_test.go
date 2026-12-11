@@ -25,7 +25,7 @@ func TestBackgroundWorkspaceDirective(t *testing.T) {
 	for _, want := range []string{
 		"attachments/2026-09-07_083000",
 		"outbox/",
-		"fluxrt-directive",
+		"tide-directive",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("directive missing %q; got:\n%s", want, out)

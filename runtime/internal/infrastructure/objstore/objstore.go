@@ -74,28 +74,28 @@ func env(names ...string) string {
 	return ""
 }
 
-// FromEnv reads the configuration (FLUXRT_OBJECTS_*, the FLUXRT_R2_* names of before also read); ok is false
+// FromEnv reads the configuration (TIDE_OBJECTS_*, the TIDE_R2_* names of before also read); ok is false
 // when no store is configured.
 func FromEnv() (Config, bool) {
 	c := Config{
-		Endpoint:        env("FLUXRT_OBJECTS_ENDPOINT", "FLUXRT_R2_ENDPOINT"),
-		AccountID:       env("FLUXRT_R2_ACCOUNT_ID"),
-		Region:          env("FLUXRT_OBJECTS_REGION"),
-		AccessKeyID:     env("FLUXRT_OBJECTS_ACCESS_KEY_ID", "FLUXRT_R2_ACCESS_KEY_ID"),
-		SecretAccessKey: env("FLUXRT_OBJECTS_SECRET_ACCESS_KEY", "FLUXRT_R2_SECRET_ACCESS_KEY"),
-		PublicBucket:    env("FLUXRT_OBJECTS_PUBLIC_BUCKET", "FLUXRT_R2_PUBLIC_BUCKET"),
-		PrivateBucket:   env("FLUXRT_OBJECTS_PRIVATE_BUCKET", "FLUXRT_R2_PRIVATE_BUCKET"),
-		PublicURL:       strings.TrimRight(env("FLUXRT_IMAGES_PUBLIC_URL"), "/"),
-		DataBucket:      env("FLUXRT_OBJECTS_DATA_BUCKET"),
+		Endpoint:        env("TIDE_OBJECTS_ENDPOINT", "TIDE_R2_ENDPOINT"),
+		AccountID:       env("TIDE_R2_ACCOUNT_ID"),
+		Region:          env("TIDE_OBJECTS_REGION"),
+		AccessKeyID:     env("TIDE_OBJECTS_ACCESS_KEY_ID", "TIDE_R2_ACCESS_KEY_ID"),
+		SecretAccessKey: env("TIDE_OBJECTS_SECRET_ACCESS_KEY", "TIDE_R2_SECRET_ACCESS_KEY"),
+		PublicBucket:    env("TIDE_OBJECTS_PUBLIC_BUCKET", "TIDE_R2_PUBLIC_BUCKET"),
+		PrivateBucket:   env("TIDE_OBJECTS_PRIVATE_BUCKET", "TIDE_R2_PRIVATE_BUCKET"),
+		PublicURL:       strings.TrimRight(env("TIDE_IMAGES_PUBLIC_URL"), "/"),
+		DataBucket:      env("TIDE_OBJECTS_DATA_BUCKET"),
 	}
 	if c.DataBucket == "" {
-		c.DataBucket = "fluxrt-data"
+		c.DataBucket = "tide-data"
 	}
 	ok := (c.AccountID != "" || c.Endpoint != "") && c.AccessKeyID != "" && c.SecretAccessKey != "" && c.PublicBucket != "" && c.PrivateBucket != ""
 	return c, ok
 }
 
-// Buckets are the two stores FluxRT uses.
+// Buckets are the two stores TideRT uses.
 type Buckets struct {
 	Public  Store
 	Private Store

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 )

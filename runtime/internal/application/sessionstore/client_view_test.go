@@ -8,7 +8,7 @@ func sysMsg(source string) Event {
 		extra["source"] = source
 	}
 	return Event{Type: EventSystemMessage, SessionID: "s1", Message: &MessagePayload{
-		Role: "system", Content: "<fluxrt-directive>steer the model</fluxrt-directive>",
+		Role: "system", Content: "<tide-directive>steer the model</tide-directive>",
 		Parts: []MessagePart{{Type: PartTypeText, Text: "steer"}}, Extra: extra,
 	}}
 }

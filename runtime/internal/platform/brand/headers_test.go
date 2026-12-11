@@ -7,7 +7,7 @@ import (
 
 func TestHeader_TheNewNameFirstAndTheFormerOneStillAccepted(t *testing.T) {
 	h := http.Header{}
-	h.Set("X-FluxRT-Session-Id", "old")
+	h.Set("X-TideRT-Session-Id", "old")
 	if Header(h, "Session-Id") != "old" {
 		t.Fatal("a client still sending the former header is understood")
 	}

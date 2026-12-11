@@ -3,4 +3,4 @@
 // Package http is the part of internal/infrastructure/modules/http a harness may use.
 package http
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
 )
 
 type authServerMetadata struct {

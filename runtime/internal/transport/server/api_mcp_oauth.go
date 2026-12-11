@@ -8,8 +8,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 func (d *Daemon) mcpServers(appID string) map[string]schema.MCPServerConfig {
@@ -291,7 +291,7 @@ func writeOAuthHTML(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = w.Write([]byte(`<!doctype html><html><head><meta charset="utf-8">` +
-		`<title>FluxRT — Authorization</title></head>` +
+		`<title>TideRT — Authorization</title></head>` +
 		`<body style="font-family:system-ui,sans-serif;text-align:center;padding:3rem">` +
 		`<p>` + html.EscapeString(message) + `</p>` +
 		`<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>` +

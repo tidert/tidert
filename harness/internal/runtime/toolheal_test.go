@@ -3,7 +3,7 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func globSpec() *tool.Spec {

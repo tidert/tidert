@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // A fresh daemon is not in dev mode: dev mode lets requests without a token
 // through, so it must be asked for.
 func TestConfig_DevModeIsOffByDefault(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatalf("Load: %v", err)

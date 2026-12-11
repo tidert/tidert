@@ -2,7 +2,7 @@
 
 Inject context into the agent's **system prompt, fresh every turn** — the user's
 identity, the session's state, the date, the runtime environment, or any custom
-block — declared entirely in the app manifest. This is fluxrt's generalised
+block — declared entirely in the app manifest. This is tide's generalised
 equivalent of the "environment block" a coding agent is handed up front (cwd, OS,
 git, date), but it is **domain-agnostic**: a CRM app injects the active customer,
 a support app the open ticket, a chat app nothing at all.
@@ -94,7 +94,7 @@ becomes empty (never an error).
 | `env.*` | `env.os`, `env.arch`, `env.platform` (the daemon runtime). |
 | `date`, `time`, `datetime`, `weekday` | Snapshot of the turn's start time. |
 
-> **User attributes come from the JWT.** fluxrt has no user-profile store —
+> **User attributes come from the JWT.** tide has no user-profile store —
 > identity is the validated token. To expose `user.region` / `user.locale` /
 > custom fields, put them in the JWT claims. (A future builtin could read an
 > external profile store.)
@@ -123,7 +123,7 @@ Sub-agents carry the same caller JWT, so `user.*` resolves for them too. They se
 the same app-level context; give a sub-agent its own focus with an agent-level
 block.
 
-## Full example — an advanced dev context (fluxrt-code)
+## Full example — an advanced dev context (tide-code)
 
 ```yaml
 context:

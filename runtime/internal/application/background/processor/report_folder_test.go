@@ -3,7 +3,7 @@ package processor
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
 )
 
 func TestInputAttachments(t *testing.T) {

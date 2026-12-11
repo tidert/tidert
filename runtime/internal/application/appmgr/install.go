@@ -13,9 +13,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/codegen"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func incompatibleFeatures(errs []diagnostic.Diagnostic) []string {
@@ -96,7 +96,7 @@ func (m *gormManager) InstallWithOpts(ctx context.Context, source, userJWT strin
 	}
 
 	dest := m.bundleDir(appID)
-	// The agent's scratch (.fluxrt-work/) is a LOCAL, persistent working folder
+	// The agent's scratch (.tide-work/) is a LOCAL, persistent working folder
 	// that must survive a reinstall - a republish (or an autosave
 	// debug-deploy) rewrites `dest` from the client's file map, which never
 	// carries the scratch, so without this the agent would lose its in-progress

@@ -100,7 +100,7 @@ func checkOwnArea(r Request, p string) error {
 		}
 		home = h
 	}
-	root := canonical(filepath.Join(home, ".fluxrt", "workdirs"))
+	root := canonical(filepath.Join(home, ".tide", "workdirs"))
 	rel, err := filepath.Rel(root, canonical(p))
 	if err != nil {
 		return ErrWorkdirOutsideUserArea
@@ -145,7 +145,7 @@ func managedBase(r Request) (string, error) {
 		}
 		home = h
 	}
-	return filepath.Join(home, ".fluxrt", "workdirs", safeSeg(r.AppID), safeSeg(r.UserID)), nil
+	return filepath.Join(home, ".tide", "workdirs", safeSeg(r.AppID), safeSeg(r.UserID)), nil
 }
 
 const sharedPointer = ".shared-folder"

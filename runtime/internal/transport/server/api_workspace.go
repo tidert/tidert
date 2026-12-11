@@ -18,11 +18,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
 	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
 )
 
 func (d *Daemon) sessionWorkdir(ctx context.Context, sid string) (string, error) {
@@ -756,7 +756,7 @@ func (d *Daemon) putWorkspaceFile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "workspace_error", err.Error())
 			return
 		}
-		tmp := abs + ".fluxrt-upload"
+		tmp := abs + ".tide-upload"
 		if err := os.WriteFile(tmp, raw, 0o644); err != nil {
 			writeError(w, http.StatusInternalServerError, "workspace_error", err.Error())
 			return
@@ -868,7 +868,7 @@ func (d *Daemon) getWorkspaceTree(w http.ResponseWriter, r *http.Request) {
 	for _, e := range ents {
 		name := e.Name()
 		isDir := e.IsDir()
-		if isDir && (filesystem.IsNoiseDir(name) || name == ".fluxrt") {
+		if isDir && (filesystem.IsNoiseDir(name) || name == ".tide") {
 			continue
 		}
 		childRel := name
@@ -928,7 +928,7 @@ func readFileCapped(abs string, cap int64) (data []byte, truncated bool, err err
 func isShadowRel(rel string) bool {
 	s := strings.ReplaceAll(rel, "\\", "/")
 	s = strings.TrimPrefix(s, "./")
-	return s == ".fluxrt" || strings.HasPrefix(s, ".fluxrt/")
+	return s == ".tide" || strings.HasPrefix(s, ".tide/")
 }
 
 func isBinaryContent(data []byte) bool {

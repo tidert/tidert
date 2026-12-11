@@ -12,20 +12,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/kb"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/busbrain"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/enginebrain"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/llmaudio"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/realtime"
-	wstransport "github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/ws"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/kb"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/application/voice/busbrain"
+	"github.com/tidert/tidert/runtime/internal/application/voice/enginebrain"
+	"github.com/tidert/tidert/runtime/internal/application/voice/llmaudio"
+	"github.com/tidert/tidert/runtime/internal/application/voice/realtime"
+	wstransport "github.com/tidert/tidert/runtime/internal/application/voice/transport/ws"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 const voiceSystemContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis. Answer straight away from what you already know; call a tool only when you need information you do not have, and do not announce it."

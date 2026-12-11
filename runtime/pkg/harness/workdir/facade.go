@@ -3,7 +3,7 @@
 // Package workdir is the part of internal/application/workdir a harness may use.
 package workdir
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+import "github.com/tidert/tidert/runtime/internal/application/workdir"
 
 var EnforceArgs = workdir.EnforceArgs
 var EnsureVitePreviewConfig = workdir.EnsureVitePreviewConfig

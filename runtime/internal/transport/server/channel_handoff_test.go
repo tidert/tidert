@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestPassHandoff_ReadsWhoTakesOver(t *testing.T) {
@@ -50,7 +50,7 @@ func TestHandoffRecipient_OnlyATeammate(t *testing.T) {
 func appendUser(t *testing.T, d *Daemon, sid, text string) {
 	t.Helper()
 	if _, err := d.sessionStore.AppendDurable(context.Background(), sessionstore.Event{
-		Type: sessionstore.EventUserMessage, SessionID: sid, AppID: "fluxrt-code", UserID: "alice",
+		Type: sessionstore.EventUserMessage, SessionID: sid, AppID: "tide-code", UserID: "alice",
 		Message: &sessionstore.MessagePayload{Role: "user", Content: text},
 	}); err != nil {
 		t.Fatal(err)
@@ -59,9 +59,9 @@ func appendUser(t *testing.T, d *Daemon, sid, text string) {
 
 func TestHandoff_KnowsWhatWasReceivedAndWhoAlreadyHasIt(t *testing.T) {
 	d := newChannelConnectorDaemon(t, nil)
-	mkSession(t, d, "jade-sess", "alice", "fluxrt-code")
+	mkSession(t, d, "jade-sess", "alice", "tide-code")
 	if err := d.gdb.Create(&models.ChannelMemberSession{
-		ChannelSession: "chan-sess", Handle: "jade", Principal: "alice", MemberApp: "fluxrt-code", MemberSession: "jade-sess", CreatedAt: time.Now().UTC(),
+		ChannelSession: "chan-sess", Handle: "jade", Principal: "alice", MemberApp: "tide-code", MemberSession: "jade-sess", CreatedAt: time.Now().UTC(),
 	}).Error; err != nil {
 		t.Fatal(err)
 	}

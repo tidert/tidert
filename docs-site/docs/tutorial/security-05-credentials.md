@@ -5,7 +5,7 @@ sidebar_label: "Security 5: Credentials"
 ---
 
 API keys, OAuth tokens, database connection strings - every real
-FluxRT app needs at least one secret. The naive way is to drop
+TideRT app needs at least one secret. The naive way is to drop
 them in env vars and pull them through `{{env.X}}` at compile time.
 That's fine for a single-user dev daemon. The moment more than one
 person or app shares a daemon, env vars stop scaling: the same
@@ -89,7 +89,7 @@ not as a compile error.
 
 Every credential field is encrypted with NaCl `secretbox`
 (XSalsa20-Poly1305) under a single local key,
-`~/.fluxrt/server.key` - created with `0600` permissions the
+`~/.tide/server.key` - created with `0600` permissions the
 first time the daemon needs it. There's no KMS backend or
 environment-variable override; the key lives on the machine
 running the daemon. See

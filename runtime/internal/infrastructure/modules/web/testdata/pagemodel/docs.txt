@@ -1,4 +1,4 @@
-Getting Started | FluxRT — https://site.example/a/b
+Getting Started | TideRT — https://site.example/a/b
 
 [e71] button "On this page"
 ## Your first app
@@ -94,11 +94,11 @@ nav:
 # Getting Started
 
 footer:
-[e101] link "Edit this page" -> https://github.com/fluxrt/fluxrt-bridge/tree/main/docs-site/docs/language/01-getting-started.md
+[e101] link "Edit this page" -> https://github.com/tidert/tidert-bridge/tree/main/docs-site/docs/language/01-getting-started.md
 [e114] link "Module reference" -> /docs/reference/modules
 [e116] link "CLI" -> /docs/reference/cli
 [e117] link "Socket.IO" -> /docs/reference/api/socketio
 [e118] link "Client SDKs" -> /docs/reference/client-sdks
 [e119] link "Deployment" -> /docs/deployment
-[e121] link "GitHub" -> https://github.com/fluxrt/fluxrt-bridge
-[e122] link "Issues" -> https://github.com/fluxrt/fluxrt-bridge/issues
+[e121] link "GitHub" -> https://github.com/tidert/tidert-bridge
+[e122] link "Issues" -> https://github.com/tidert/tidert-bridge/issues

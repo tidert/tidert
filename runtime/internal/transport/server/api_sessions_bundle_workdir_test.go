@@ -11,7 +11,7 @@ import (
 // portability: the same manifest has to work on a laptop and in production,
 // where the install path is not the same and the manifest cannot know it.
 func TestBundleWorkdirPrefix_ResolvesAgainstInstallDir(t *testing.T) {
-	bundle := "/opt/fluxrt/apps/fluxrt-docs"
+	bundle := "/opt/tide/apps/tide-docs"
 
 	cases := []struct {
 		name    string

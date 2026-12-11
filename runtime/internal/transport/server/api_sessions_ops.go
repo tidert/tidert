@@ -12,7 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 // copyDirTree copies every file under src into an already-created, empty
@@ -112,7 +112,7 @@ func (d *Daemon) forkSession(w http.ResponseWriter, r *http.Request) {
 	// A "fixed" or bundle-relative workdir resolves to the SAME path
 	// regardless of session id - that's the whole point of those modes, so
 	// the fork correctly keeps sharing it. Only "auto" mode is genuinely
-	// per-session (keyed by session id under ~/.fluxrt/workdirs/...); for
+	// per-session (keyed by session id under ~/.tide/workdirs/...); for
 	// that case alone, give the fork its own directory and copy the
 	// parent's files into it, so a fork is actually independent of its
 	// parent instead of aliasing the same directory on disk. Best-effort:

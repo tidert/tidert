@@ -12,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	bgchannels "github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 var perUserConnectionAdapters = map[string]bool{
@@ -206,7 +206,7 @@ func (d *Daemon) opsBaseAndToken() (string, string) {
 	base := strings.TrimRight(d.cfg.Background.OpsURL, "/")
 	tok := strings.TrimSpace(d.cfg.Background.OpsToken)
 	if tok == "" {
-		tok = strings.TrimSpace(os.Getenv("FLUXRT_BG_OPS_TOKEN"))
+		tok = strings.TrimSpace(os.Getenv("TIDE_BG_OPS_TOKEN"))
 	}
 	return base, tok
 }

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var ErrBusClosed = errors.New("eventbus: bus is closed")

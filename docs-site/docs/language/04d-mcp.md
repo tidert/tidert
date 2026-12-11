@@ -5,7 +5,7 @@ id: mcp
 # MCP - Model Context Protocol
 
 The `mcp` module connects external MCP servers. Their tools become
-**virtual** FluxRT tools (naming like `mcp_<server>__<tool>`),
+**virtual** TideRT tools (naming like `mcp_<server>__<tool>`),
 not a fixed catalog of `mcp.connect` / `mcp.call_tool` agent
 actions.
 
@@ -38,7 +38,7 @@ install flow over hand-written server entries when one is available.
 
 ## Remote servers (SSE / streamable HTTP)
 
-A server that already runs somewhere else - not something FluxRT spawns
+A server that already runs somewhere else - not something TideRT spawns
 as a local process - connects over the network instead of `stdio`:
 
 ```yaml

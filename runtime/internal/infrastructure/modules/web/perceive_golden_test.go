@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files from the current behaviour")

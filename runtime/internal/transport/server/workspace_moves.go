@@ -24,7 +24,7 @@ type moveRecord struct {
 var movesMu sync.Mutex
 
 func movesPath(wd string) string {
-	return filepath.Join(wd, ".fluxrt", "moves.json")
+	return filepath.Join(wd, ".tide", "moves.json")
 }
 
 func readMoves(wd string) []moveRecord {

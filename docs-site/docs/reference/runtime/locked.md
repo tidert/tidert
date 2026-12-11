@@ -24,7 +24,7 @@ runtime:
 
 Whether an app calls its provider **directly** (Local/BYOK - the
 installer's own key or a local server like Ollama) or **through
-the FluxRT gateway** is normally a per-install toggle, stored on
+the TideRT gateway** is normally a per-install toggle, stored on
 the app's own row. That toggle defaults to off (gateway) on a
 brand-new install.
 

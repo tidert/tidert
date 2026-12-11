@@ -1,6 +1,6 @@
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {
-  // Guides: learn to write FluxRT app YAML
+  // Guides: learn to write TideRT app YAML
   guideSidebar: [
     {
       type: "doc",
@@ -110,7 +110,7 @@ const sidebars = {
         "language/behavior",
         "language/client-manifest",
         "language/custom-workspace-views",
-        "language/fluxrt-sdk",
+        "language/tide-sdk",
         "language/advanced-apps",
         "language/multi-tenant",
       ],

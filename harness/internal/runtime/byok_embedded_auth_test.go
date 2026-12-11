@@ -3,13 +3,13 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 // An app declares `api_key: "{{env.OPENAI_API_KEY}}"`. With no such variable
 // set, the expression resolves to itself, and BYOK used to hand that literal to
 // the provider: the user saw "provider API error (status 401)" and was told to
-// sign in to FluxRT again, while the real answer was that their own key had
+// sign in to TideRT again, while the real answer was that their own key had
 // never been consulted.
 
 func TestEmbeddedAuthIgnoresAnUnresolvedTemplate(t *testing.T) {

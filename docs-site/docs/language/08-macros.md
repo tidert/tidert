@@ -6,7 +6,7 @@ sidebar_label: Macros (redirect)
 
 ## What you probably want
 
-Three FluxRT features cover the use cases people usually mean by
+Three TideRT features cover the use cases people usually mean by
 "macros":
 
 ### Reusable commands → **Skills**

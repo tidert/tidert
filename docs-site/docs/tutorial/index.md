@@ -9,7 +9,7 @@ with a verified live test.
 
 ## Prerequisites
 
-- A running daemon (`fluxrtd -config config.yaml run`)
+- A running daemon (`tided -config config.yaml run`)
 - Either a local Ollama instance OR an API key for one of the
   supported providers
   ([Agents → Brain](../language/03-agents.md#brain))

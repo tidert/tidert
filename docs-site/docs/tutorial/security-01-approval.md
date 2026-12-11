@@ -23,8 +23,8 @@ Three pieces compose:
 - **`tools.capabilities.approve`** declares which actions need
   permission.
 - **`approval_timeout`** (seconds, 30-3600, default 3600) caps how
-  long FluxRT waits before auto-denying.
-- **The FluxRT UI** shows a pending approval dialog; the user
+  long TideRT waits before auto-denying.
+- **The TideRT UI** shows a pending approval dialog; the user
   approves or denies, then the agent continues.
 
 When an `approve`-policy action fires, the turn pauses until a
@@ -101,7 +101,7 @@ billed, no further LLM call happens until the queue resolves.
 
 ### Step 2 - the supervisor approves
 
-In the FluxRT UI, open the pending approval dialog and click
+In the TideRT UI, open the pending approval dialog and click
 **Approve** (or Deny). The agent loop then continues.
 
 ### Step 3 - the action executes

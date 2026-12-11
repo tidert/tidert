@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/clientpage"
+	"github.com/tidert/tidert/runtime/internal/application/clientpage"
 )
 
 // Page control: the daemon asking a visitor's own browser to look at, or act

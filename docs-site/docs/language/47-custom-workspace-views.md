@@ -9,7 +9,7 @@ menu, next to Code / Preview / Changes / Activity / Documents. Each tab is
 a static file the app already ships under its own `{app}/web/dist/`
 bundle, the same bundle Excalidraw/Craft-style apps use for their whole
 UI. It is served as-is through the existing `web-static` route, no daemon
-change required, and the `@fluxrt/sdk` bridge (session, theme, workdir
+change required, and the `@tidert/sdk` bridge (session, theme, workdir
 access) works inside it exactly the way it does in the main Preview tab.
 
 This is how to add a real, custom, VSCode-style panel to an app - an
@@ -36,7 +36,7 @@ ui:
 | `label` | Tab name in the mode menu. |
 | `icon` | A [lucide](https://lucide.dev) icon name. Falls back to `layout-dashboard` when omitted or unknown. |
 | `entry` | Path inside the app's own `{app}/web/dist/` bundle, e.g. `dashboard.html` or `custom/dashboard/index.html`. |
-| `theme` | `fluxrt` (default) or `none` - see [Theme](#theme) below. |
+| `theme` | `tide` (default) or `none` - see [Theme](#theme) below. |
 
 `custom_views` is hidden by default like every other opt-in `ui:`
 surface: an app with none declared shows nothing extra in the mode menu.
@@ -52,11 +52,11 @@ folder Excalidraw, LaTeX, and Craft already ship for their own UI.
 
 ## Theme
 
-By default the view follows FluxRT's own light/dark theme live: it is
+By default the view follows TideRT's own light/dark theme live: it is
 seeded on load and pushed again over `postMessage` on every toggle, so
 switching the host's theme switches the view's theme too, without a
 reload. A real React app gets this for free just by rendering inside
-`<FluxRT>` - `@fluxrt/sdk` applies `data-theme` on the document and
+`<TideRT>` - `@tidert/sdk` applies `data-theme` on the document and
 exposes the current value through `useTheme()`. A view built without a
 bundler follows the same contract by hand:
 
@@ -85,13 +85,13 @@ custom_views:
 ## Top bar actions
 
 A view can add its own buttons - or a small dropdown menu - to the host's
-top bar, right where FluxRT renders its own Code/Preview tabs and the
+top bar, right where TideRT renders its own Code/Preview tabs and the
 GitHub/Publish buttons. They only show up while THIS view is the active
 tab; switching to another view removes them automatically, so nothing
 ever lingers from a screen the user has left.
 
 ```tsx
-import { useTopBarActions, switchView } from "@fluxrt/sdk";
+import { useTopBarActions, switchView } from "@tidert/sdk";
 
 useTopBarActions([
   { id: "refresh", label: "Refresh", icon: "refresh-cw", onClick: () => reload() },
@@ -121,7 +121,7 @@ Only `id` / `label` / `icon` / `href` cross into the host - `onClick`
 stays in the view's own code and never leaves the iframe. A click is
 relayed back by `id`, so the view decides what it means: run something
 locally, open its own modal or panel, or call `switchView("code")` to
-hand control back to FluxRT and jump to another view. `switchView`
+hand control back to TideRT and jump to another view. `switchView`
 accepts a built-in view (`code`, `preview`, `changes`, `activity`,
 `documents`, `project`) or another `custom_views` id. Because the
 handler lives entirely in the view, a click can do anything an ordinary
@@ -200,12 +200,12 @@ inside the app (not just switching tabs) is enough to drop stale buttons.
 
 ## Reading and writing the agent's workdir live
 
-Inside the view, `@fluxrt/sdk` gives full, reactive access to the
+Inside the view, `@tidert/sdk` gives full, reactive access to the
 session's workdir - the same primitives that make the agent draw into
 Excalidraw in real time:
 
 ```tsx
-import { useSharedDoc } from "@fluxrt/sdk";
+import { useSharedDoc } from "@tidert/sdk";
 
 function Dashboard() {
   const [status] = useSharedDoc("status.json", { task: "", progress: 0 });

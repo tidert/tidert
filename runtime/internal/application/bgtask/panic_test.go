@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
+	"github.com/tidert/tidert/runtime/internal/application/bgtask"
 )
 
 type panicDispatcher struct{}

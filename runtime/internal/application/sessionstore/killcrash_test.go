@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const crashChildEnv = "FLUXRT_SESSIONSTORE_CRASH_CHILD"
+const crashChildEnv = "TIDE_SESSIONSTORE_CRASH_CHILD"
 
 // crashChild runs in the child process: it appends durable events to a few
 // sessions for ever and prints each one the store confirms.

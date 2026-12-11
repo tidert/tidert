@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/wire"
+	"github.com/tidert/tidert/gateway/internal/wire"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 // RequireQuota gates the request on the user's quota state, PRE-DISPATCH:

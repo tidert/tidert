@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func startStreamDaemon(t *testing.T, jwt, binDir string, ws string) *persistDaemon {
@@ -33,8 +33,8 @@ func startStreamDaemon(t *testing.T, jwt, binDir string, ws string) *persistDaem
 }
 
 func TestLive_HTTPe2e_StreamingDeltas(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live streaming e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live streaming e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)
@@ -124,8 +124,8 @@ func TestLive_HTTPe2e_StreamingDeltas(t *testing.T) {
 }
 
 func TestLive_HTTPe2e_RunParallelPrimitive(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live run_parallel e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live run_parallel e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

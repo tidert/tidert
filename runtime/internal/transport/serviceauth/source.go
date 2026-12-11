@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
 )
 
 const renewBefore = 90 * time.Second
@@ -22,14 +22,14 @@ type Source struct {
 }
 
 func FromEnv(authURL string, staticVars ...string) *Source {
-	s := &Source{key: strings.TrimSpace(os.Getenv("FLUXRT_SERVICE_KEY"))}
+	s := &Source{key: strings.TrimSpace(os.Getenv("TIDE_SERVICE_KEY"))}
 	for _, v := range staticVars {
 		if t := strings.TrimSpace(os.Getenv(v)); t != "" {
 			s.static = t
 			break
 		}
 	}
-	if base := firstNonEmpty(strings.TrimRight(authURL, "/"), strings.TrimRight(os.Getenv("FLUXRT_AUTH_URL"), "/")); s.key != "" && base != "" {
+	if base := firstNonEmpty(strings.TrimRight(authURL, "/"), strings.TrimRight(os.Getenv("TIDE_AUTH_URL"), "/")); s.key != "" && base != "" {
 		s.client = userauth.NewClient(base)
 	}
 	return s

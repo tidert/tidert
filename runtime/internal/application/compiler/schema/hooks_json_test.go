@@ -43,7 +43,7 @@ func TestHookAction_JSONRoundTrip_PreservesParams(t *testing.T) {
 		Type: ActionModuleAction,
 		Params: map[string]any{
 			"action": "web.search",
-			"params": map[string]any{"query": "fluxrt status"},
+			"params": map[string]any{"query": "tide status"},
 		},
 	}
 	data, err := json.Marshal(a)
@@ -73,7 +73,7 @@ func TestHook_JSONRoundTrip_FullShape(t *testing.T) {
 			Type: ActionModuleAction,
 			Params: map[string]any{
 				"action": "web.search",
-				"params": map[string]any{"query": "fluxrt status"},
+				"params": map[string]any{"query": "tide status"},
 			},
 		},
 	}

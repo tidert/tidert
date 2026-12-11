@@ -28,15 +28,15 @@ func Name() string {
 	mu.RLock()
 	n := name
 	mu.RUnlock()
-	return first(n, os.Getenv("FLUXRT_SERVER__BRAND_NAME"), defaultName)
+	return first(n, os.Getenv("TIDE_SERVER__BRAND_NAME"), defaultName)
 }
 
 func GitAuthor() (string, string) {
 	mu.RLock()
 	n, e := authorName, authorEmail
 	mu.RUnlock()
-	return first(n, os.Getenv("FLUXRT_SERVER__GIT_AUTHOR_NAME"), Name()),
-		first(e, os.Getenv("FLUXRT_SERVER__GIT_AUTHOR_EMAIL"), defaultAuthorEmail)
+	return first(n, os.Getenv("TIDE_SERVER__GIT_AUTHOR_NAME"), Name()),
+		first(e, os.Getenv("TIDE_SERVER__GIT_AUTHOR_EMAIL"), defaultAuthorEmail)
 }
 
 func first(vals ...string) string {

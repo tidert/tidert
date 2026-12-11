@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type Processor interface {

@@ -9,7 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func NewLogin() *cobra.Command {
@@ -20,16 +20,16 @@ func NewLogin() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Sign in to fluxrt via your browser",
+		Short: "Sign in to tide via your browser",
 		Long: "Authenticate against your identity server. The CLI opens your " +
 			"default browser to the upstream OAuth provider (Google by default), " +
 			"the auth server bounces the resulting token back to a localhost " +
-			"listener, and we save it to ~/.fluxrt/credentials.json.",
+			"listener, and we save it to ~/.tide/credentials.json.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runLogin(cmd.Context(), issuerURL, provider, force)
 		},
 	}
-	cmd.Flags().StringVar(&issuerURL, "auth-url", "", "your identity server's URL (default: env FLUXRT_AUTH_URL)")
+	cmd.Flags().StringVar(&issuerURL, "auth-url", "", "your identity server's URL (default: env TIDE_AUTH_URL)")
 	cmd.Flags().StringVarP(&provider, "provider", "p", "google", "upstream OAuth provider : google | microsoft | azure")
 	cmd.Flags().BoolVar(&force, "force", false, "force re-login even if already signed in")
 	return cmd
@@ -38,7 +38,7 @@ func NewLogin() *cobra.Command {
 func NewLogout() *cobra.Command {
 	return &cobra.Command{
 		Use:   "logout",
-		Short: "Forget the local fluxrt credentials",
+		Short: "Forget the local tide credentials",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := client.DeleteCredentials(); err != nil {
 				return err
@@ -59,7 +59,7 @@ func NewWhoami() *cobra.Command {
 				return err
 			}
 			if creds == nil || creds.AccessToken == "" {
-				fmt.Println("not signed in — run `fluxrt login`")
+				fmt.Println("not signed in — run `tide login`")
 				return nil
 			}
 			label := lipgloss.NewStyle().Bold(true)
@@ -81,7 +81,7 @@ func NewWhoami() *cobra.Command {
 				remaining := time.Until(exp).Round(time.Second)
 				status := muted.Render(exp.Format(time.RFC3339))
 				if remaining < 0 {
-					status = lipgloss.NewStyle().Foreground(lipgloss.Color("#ff4e4e")).Render("EXPIRED — run `fluxrt login`")
+					status = lipgloss.NewStyle().Foreground(lipgloss.Color("#ff4e4e")).Render("EXPIRED — run `tide login`")
 				} else {
 					status = fmt.Sprintf("%s (in %s)", status, remaining)
 				}
@@ -94,7 +94,7 @@ func NewWhoami() *cobra.Command {
 
 func runLogin(ctx context.Context, issuer, provider string, force bool) error {
 	if issuer == "" {
-		issuer = os.Getenv("FLUXRT_AUTH_URL")
+		issuer = os.Getenv("TIDE_AUTH_URL")
 	}
 	if !force {
 		existing, _ := client.LoadCredentials()
@@ -104,7 +104,7 @@ func runLogin(ctx context.Context, issuer, provider string, force bool) error {
 				who = existing.UserID
 			}
 			fmt.Printf("already signed in as %s\n", who)
-			fmt.Println("run with --force to re-login or `fluxrt logout` first")
+			fmt.Println("run with --force to re-login or `tide logout` first")
 			return nil
 		}
 	}

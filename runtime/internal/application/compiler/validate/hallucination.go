@@ -5,9 +5,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/parse"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/parse"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
 )
 
 type hallucinationHint struct {
@@ -18,15 +18,15 @@ type hallucinationHint struct {
 }
 
 var topLevelHints = []hallucinationHint{
-	{wrongKey: "system", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'system' is not a fluxrt key — use the agent's system_prompt"},
-	{wrongKey: "model", rightKey: "model", rightPath: "agents[].brain.model", reason: "top-level 'model' is not a fluxrt key — set it inside agents[].brain"},
-	{wrongKey: "provider", rightKey: "provider", rightPath: "agents[].brain.provider", reason: "top-level 'provider' is not a fluxrt key — set it inside agents[].brain"},
+	{wrongKey: "system", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'system' is not a tide key — use the agent's system_prompt"},
+	{wrongKey: "model", rightKey: "model", rightPath: "agents[].brain.model", reason: "top-level 'model' is not a tide key — set it inside agents[].brain"},
+	{wrongKey: "provider", rightKey: "provider", rightPath: "agents[].brain.provider", reason: "top-level 'provider' is not a tide key — set it inside agents[].brain"},
 	{wrongKey: "temperature", rightKey: "temperature", rightPath: "agents[].brain.temperature", reason: "top-level 'temperature' belongs inside agents[].brain"},
 	{wrongKey: "max_tokens", rightKey: "max_tokens", rightPath: "agents[].brain.max_tokens", reason: "top-level 'max_tokens' belongs inside agents[].brain"},
 	{wrongKey: "agent", rightKey: "agents", rightPath: "agents (list)", reason: "use the plural 'agents:' as a list of agent definitions"},
 	{wrongKey: "module", rightKey: "tools.modules", rightPath: "tools.modules", reason: "modules live under 'tools.modules' (or top-level 'modules:' alias) — 'module:' singular is not valid"},
-	{wrongKey: "prompt", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'prompt' is not a fluxrt key — set it inside an agent as system_prompt"},
-	{wrongKey: "instructions", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'instructions' is not a fluxrt key — use agents[].system_prompt or agents[].instructions"},
+	{wrongKey: "prompt", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'prompt' is not a tide key — set it inside an agent as system_prompt"},
+	{wrongKey: "instructions", rightKey: "system_prompt", rightPath: "agents[].system_prompt", reason: "top-level 'instructions' is not a tide key — use agents[].system_prompt or agents[].instructions"},
 	{wrongKey: "hook", rightKey: "hooks", rightPath: "runtime.hooks or agents[].hooks", reason: "use the plural 'hooks:' list under runtime or an agent"},
 	{wrongKey: "tool", rightKey: "tools", rightPath: "tools (with .modules)", reason: "top-level singular 'tool:' is not a key — declare modules under tools.modules"},
 }

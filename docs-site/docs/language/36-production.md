@@ -6,20 +6,20 @@ sidebar_position: 36
 
 # Production Deployment
 
-What changes when you take a FluxRT Go daemon off localhost and
+What changes when you take a TideRT Go daemon off localhost and
 put it on the open internet.
 
 ## Topology
 
 ```bash
-fluxrtd -config /etc/fluxrt/config.yaml
+tided -config /etc/tide/config.yaml
 # or register an OS service:
-fluxrtd -config /etc/fluxrt/config.yaml install
-fluxrtd start
+tided -config /etc/tide/config.yaml install
+tided start
 ```
 
 Put **TLS termination** on nginx / Caddy / a load balancer in
-front of the daemon. The Go `fluxrtd` binary does **not** expose
+front of the daemon. The Go `tided` binary does **not** expose
 `--tls-cert` / `--tls-key` flags; terminate HTTPS at the proxy and
 proxy to `127.0.0.1:8000` (or your `server.port`).
 
@@ -77,7 +77,7 @@ the preview pane. See
 - [ ] `server.public_base_url` set to the external HTTPS origin
 - [ ] Secrets only via the vault / env, never in app YAML
 - [ ] Database DSN and session root on durable disks
-- [ ] OS service installed (`fluxrtd install`) with restart-on-failure
+- [ ] OS service installed (`tided install`) with restart-on-failure
 - [ ] Hub / OAuth redirect URLs match the public origin
 - [ ] Backup plan for `database` + `sessions` roots
 

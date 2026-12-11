@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 )
 
 func trashRoot(wd string) string {
-	return filepath.Join(wd, ".fluxrt", "trash")
+	return filepath.Join(wd, ".tide", "trash")
 }
 
 func moveToTrash(wd, rel, abs string) error {

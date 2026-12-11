@@ -308,7 +308,7 @@ export default function Home(): ReactNode {
       title="Home"
       description={
         siteConfig.tagline ||
-        "FluxRT, a declarative AI agent runtime. Build apps in YAML."
+        "TideRT, a declarative AI agent runtime. Build apps in YAML."
       }
     >
       <HomeSplash />

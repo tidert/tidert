@@ -17,10 +17,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -103,7 +103,7 @@ func (d *Daemon) createTelegramLine(w http.ResponseWriter, r *http.Request) {
 		handle, appID = h, app
 	}
 	if appID == "" {
-		appID = "fluxrt-support"
+		appID = "tide-support"
 	}
 	var me struct {
 		ID        int64  `json:"id"`

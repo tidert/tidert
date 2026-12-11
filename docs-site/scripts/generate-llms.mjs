@@ -5,7 +5,7 @@
  *  - static/llms.txt       : the llms.txt index (title, blurb, link list with
  *                            one-line descriptions) per https://llmstxt.org
  *  - static/llms-full.txt  : every doc concatenated as plain markdown, for
- *                            full-context ingestion (and to feed FluxRT's
+ *                            full-context ingestion (and to feed TideRT's
  *                            own RAG docs assistant later).
  *
  * Pure Node, no deps. URL derivation mirrors Docusaurus defaults: numeric
@@ -24,10 +24,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DOCS = join(ROOT, "docs");
 const OUT = join(ROOT, "static");
-const SITE = "https://docs.fluxrt.dev";
+const SITE = "https://docs.tidert.dev";
 const BASE = "/docs";
 
-const SITE_TITLE = "FluxRT";
+const SITE_TITLE = "TideRT";
 const SITE_BLURB =
   "Declarative AI agent runtime. Build, run and ship AI agents in YAML: " +
   "a powerful daemon runtime, a desktop app, a CLI and a Hub of ready-to-run " +

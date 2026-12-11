@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash/goshell"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash/goshell"
 )
 
 func runGoShell(ctx context.Context, command, dir string, env []string, maxOut int, input string, timeout time.Duration) cmdResult {

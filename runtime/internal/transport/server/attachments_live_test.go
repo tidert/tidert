@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/blobstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestAttachments_AFileSentWhileTheAgentWorksLandsInAttachmentsAtOnce(t *testing.T) {

@@ -20,5 +20,5 @@ __pycache__/
 .DS_Store
 # Internal product documents, never published
 /design */
-# A local FluxRT data folder (knowledge base, git store), wherever it lands
-.fluxrt/
+# A local TideRT data folder (knowledge base, git store), wherever it lands
+.tide/

@@ -4,7 +4,7 @@ title: "Advanced 11 - Session forking"
 sidebar_label: "Advanced 11: Session fork"
 ---
 
-A FluxRT session is a **stateful conversation thread**: turn
+A TideRT session is a **stateful conversation thread**: turn
 history, memory, working facts, workspace contents. Most apps
 have one session per user per app. Some apps need to **branch
 the conversation** - what would happen if the agent had
@@ -39,7 +39,7 @@ the other.
 
 ## How to fork
 
-In the FluxRT UI, use **Fork session** (or the equivalent
+In the TideRT UI, use **Fork session** (or the equivalent
 session menu action) on an existing chat. You get a new session
 that starts with a copy of the parent's history up to that
 point. From then on parent and fork evolve independently.
@@ -126,7 +126,7 @@ neither sees the other's changes to it.
 Forks pair well with several other primitives.
 
 **With the dev CLI**, fork a saved session for replay-style
-experimentation: `fluxrt chat <app> -s <fork_id>` picks up the
+experimentation: `tide chat <app> -s <fork_id>` picks up the
 conversation from the fork point.
 
 **With composition**, a coordinator app can fork a target app's

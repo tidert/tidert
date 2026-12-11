@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func testShell(t *testing.T, maxOut int) *shell {
@@ -295,7 +295,7 @@ func TestModule_BackgroundIgnoresForegroundTimeout(t *testing.T) {
 // power). The one thing it must NOT allow is the cwd drifting OUTSIDE the
 // workdir and every later relative-path command silently hitting the wrong
 // place. This verifies both halves: intra-workdir cd persists, out-of-workdir
-// drift is re-anchored, and $FLUXRT_WORKDIR always points at the workdir.
+// drift is re-anchored, and $TIDE_WORKDIR always points at the workdir.
 func TestModule_ReanchorsCwdOnDrift(t *testing.T) {
 	m := testModule(t)
 	const sess = "anchor"
@@ -315,10 +315,10 @@ func TestModule_ReanchorsCwdOnDrift(t *testing.T) {
 		t.Fatalf("intra-workdir cd did not persist: %q", rr.Stdout)
 	}
 
-	// $FLUXRT_WORKDIR is the always-available absolute anchor.
-	rr = invoke(t, m, sess, `echo "$FLUXRT_WORKDIR"`)
+	// $TIDE_WORKDIR is the always-available absolute anchor.
+	rr = invoke(t, m, sess, `echo "$TIDE_WORKDIR"`)
 	if got := filepath.Clean(strings.TrimSpace(rr.Stdout)); got != root {
-		t.Fatalf("FLUXRT_WORKDIR = %q, want %q", got, root)
+		t.Fatalf("TIDE_WORKDIR = %q, want %q", got, root)
 	}
 }
 

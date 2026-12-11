@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 func TestMatchArgumentTypes_OnlyExactConversions(t *testing.T) {

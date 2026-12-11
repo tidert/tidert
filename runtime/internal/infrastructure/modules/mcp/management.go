@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type CatalogInfo struct {

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/safego"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/safego"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 const defaultJoinTimeout = 60 * time.Second

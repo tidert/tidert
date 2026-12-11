@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
 )
 
 // AdminCostCapHandler wraps the global cost tracker for read/update

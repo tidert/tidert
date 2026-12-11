@@ -11,8 +11,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/repomap"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (

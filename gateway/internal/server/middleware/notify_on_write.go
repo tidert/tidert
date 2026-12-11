@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/background"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 // NotifyOnWrite wraps mutating admin handlers and emits a Postgres NOTIFY

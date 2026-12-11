@@ -1,6 +1,6 @@
 # Governance
 
-This document says how FluxRT is organised so that many people can work on it at once without getting in each other's
+This document says how TideRT is organised so that many people can work on it at once without getting in each other's
 way, and how the project keeps up with the state of the art in AI while staying stable for the people who run it. It
 changes through a pull request approved by the lead maintainer.
 
@@ -33,10 +33,10 @@ breaking what users rely on.
 
 | Group | Mandate | Produces | Must approve |
 |---|---|---|---|
-| **AI frontier** | Follow, every week, new models, tool-calling and reasoning formats, context and memory techniques, agent protocols (MCP and others), and published results | A public weekly note of what changed and what it means for FluxRT; RFCs; experimental features (section 4); the agent evaluation suite (section 5) | Changes to the evaluation suite |
+| **AI frontier** | Follow, every week, new models, tool-calling and reasoning formats, context and memory techniques, agent protocols (MCP and others), and published results | A public weekly note of what changed and what it means for TideRT; RFCs; experimental features (section 4); the agent evaluation suite (section 5) | Changes to the evaluation suite |
 | **Security** | Authentication, isolation of agent commands, secrets, the supply chain, vulnerability response | Threat models for new features, audits, advisories; a private response team for reports ([SECURITY.md](SECURITY.md)) | Changes to authentication, tokens, the command sandbox, secrets handling and CI permissions (paths listed in CODEOWNERS) |
 | **Performance and scale** | Latency, memory and throughput of a turn; many sessions and many instances | Benchmarks run in CI, regression reports, RFCs on scaling | Changes that fail the benchmark gate |
-| **Developer experience** | The first hour with FluxRT: install, quick start, examples, error messages, SDK ergonomics | The new-user path tested in CI (the quick start job), examples, guides | New public APIs and settings (naming and docs) |
+| **Developer experience** | The first hour with TideRT: install, quick start, examples, error messages, SDK ergonomics | The new-user path tested in CI (the quick start job), examples, guides | New public APIs and settings (naming and docs) |
 | **Releases and infrastructure** | CI, release automation, signed artifacts, the contribution tooling | Monthly releases, changelogs, CI health | Changes to `.github/`, `deploy/` and release configuration |
 
 A group has at least two members and one lead, listed in MAINTAINERS.md. Anyone may join a group's discussions;

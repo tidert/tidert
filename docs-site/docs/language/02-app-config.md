@@ -4,7 +4,7 @@ id: app-config
 
 # App Configuration
 
-Canonical app YAML for FluxRT. Unknown keys are rejected when the
+Canonical app YAML for TideRT. Unknown keys are rejected when the
 compiler schema enforces them. Field lists below match the compiler's
 schema exactly.
 
@@ -68,7 +68,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 
 ### What wakes a background app
 
-`fluxrt-background` arms one listener per entry under
+`tide-background` arms one listener per entry under
 `tools.modules.channels.config.providers`. Seven adapters:
 `cron`, `webhook`, `rss`, `telegram`, `discord`, `whatsapp`,
 `connector`. See [Channels](40-channels.md).
@@ -77,7 +77,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 
 A context section, not a runtime field:
 `context.sections[].builtin: memory_index` injects
-`.fluxrt/memory/` every turn and lets the agent write to it. See
+`.tide/memory/` every turn and lets the agent write to it. See
 [Project memory](33-rules.md).
 
 ## `agents[]`

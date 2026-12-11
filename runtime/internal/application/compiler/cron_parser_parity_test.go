@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	runtimecron "github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
 	"github.com/robfig/cron/v3"
+	runtimecron "github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
 )
 
 // robfig is the library the compiler used to validate schedules with. It is

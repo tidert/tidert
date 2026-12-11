@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
 )
 
 func cosine(a, b []float32) float64 {
@@ -46,8 +46,8 @@ func TestManager_ONNX_Minilm(t *testing.T) {
 }
 
 func TestManager_ONNX_WordPiece(t *testing.T) {
-	if os.Getenv("FLUXRT_TEST_WORDPIECE") == "" {
-		t.Skip("set FLUXRT_TEST_WORDPIECE=1 to run (downloads bge-small-en int8)")
+	if os.Getenv("TIDE_TEST_WORDPIECE") == "" {
+		t.Skip("set TIDE_TEST_WORDPIECE=1 to run (downloads bge-small-en int8)")
 	}
 	mgr := embeddings.NewManager("", embeddings.ModeONNX, true, nil)
 	defer mgr.Close()
@@ -71,11 +71,11 @@ func TestManager_ONNX_WordPiece(t *testing.T) {
 }
 
 func TestManager_ONNX_BGEM3(t *testing.T) {
-	if os.Getenv("FLUXRT_TEST_BGE_M3") == "" {
-		t.Skip("set FLUXRT_TEST_BGE_M3=1 to run (downloads bge-m3 ONNX)")
+	if os.Getenv("TIDE_TEST_BGE_M3") == "" {
+		t.Skip("set TIDE_TEST_BGE_M3=1 to run (downloads bge-m3 ONNX)")
 	}
 
-	quantized := os.Getenv("FLUXRT_TEST_BGE_M3_FP32") == ""
+	quantized := os.Getenv("TIDE_TEST_BGE_M3_FP32") == ""
 	mgr := embeddings.NewManager("", embeddings.ModeONNX, quantized, nil)
 	defer mgr.Close()
 

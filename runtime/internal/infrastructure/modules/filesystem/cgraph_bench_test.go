@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/codeast"
+	"github.com/tidert/tidert/runtime/internal/platform/codeast"
 )
 
 func graphStats(g *codeGraph) (files, syms, callerEdges, importEdges int) {

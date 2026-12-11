@@ -23,8 +23,8 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/pending"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/application/pending"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 )
 
 // Kind is what the page is being asked to do.

@@ -1,11 +1,11 @@
 ---
 id: index
 slug: /language/
-title: FluxRT App Language Reference
+title: TideRT App Language Reference
 sidebar_label: Overview
 ---
 
-FluxRT apps are declared in a single YAML file. The compiler
+TideRT apps are declared in a single YAML file. The compiler
 parses that YAML and the daemon runs it.
 
 There is **one canonical schema (v2)**. The usual surface is
@@ -82,9 +82,9 @@ ui:
 Deploy and chat with it:
 
 ```bash
-fluxrtd -config config.yaml                  # daemon if not running (subcommand `run` is optional)
-fluxrt install my-assistant.yaml             # deploy + arm channel providers
-fluxrt chat my-assistant                     # talk to it
+tided -config config.yaml                  # daemon if not running (subcommand `run` is optional)
+tide install my-assistant.yaml             # deploy + arm channel providers
+tide chat my-assistant                     # talk to it
 ```
 
 ## The two root-level aliases
@@ -153,7 +153,7 @@ That's a module-name alias, not a shape migration.
 - [Client Manifest](44-client-manifest.md) - `features`, `theme`, `slash_commands`
 - Widgets - declarative UI primitives
 - [filesystem](../reference/modules/filesystem.md) / [workspace](../reference/modules/workspace.md) / [preview](../reference/modules/preview.md) - file I/O, Git tracking, live canvas
-- [`@fluxrt/sdk`](48-fluxrt-sdk.md) - the React package any custom view or preview renders behind: hooks, components, host protocol
+- [`@tidert/sdk`](48-tide-sdk.md) - the React package any custom view or preview renders behind: hooks, components, host protocol
 - [Bundle namespaces](38-bundle-namespaces.md) - `{{prompt.X}}`, `{{include:}}`, `app-reload`
 
 ### Shipping apps
@@ -180,19 +180,19 @@ Common modules: `bash`, `browser`, `database`, `filesystem`,
 
 ```mermaid
 flowchart LR
-    yaml["Write app.yaml"] --> install["fluxrt install"]
-    install --> chat["fluxrt chat / UI"]
+    yaml["Write app.yaml"] --> install["tide install"]
+    install --> chat["tide chat / UI"]
 ```
 
 1. Author the YAML (and optional bundle files).
-2. Install into your FluxRT instance - the daemon compiles it
+2. Install into your TideRT instance - the daemon compiles it
    server-side and reports diagnostics if anything's wrong.
 3. Chat, or let a background channel provider wake the app.
 
 ### Tool delivery - direct, compact, or discovery
 
 Control how many tool schemas the model sees up front with
-`runtime.tool_injection` (or let FluxRT pick from tool count):
+`runtime.tool_injection` (or let TideRT pick from tool count):
 
 - **direct** - full schemas up front (small apps).
 - **compact_direct** - short descriptions; full schema via `get_tool`.
@@ -225,37 +225,37 @@ text before giving up. See
 
 ```bash
 # Auth
-fluxrt login
-fluxrt logout
-fluxrt whoami
+tide login
+tide logout
+tide whoami
 
 # App lifecycle
-fluxrt install <app.yaml>
-fluxrt list
-fluxrt uninstall <app-id>
-fluxrt enable <app-id>
-fluxrt disable <app-id>
-fluxrt app-reload <app-id>
-fluxrt app-info <app-id>
-fluxrt app-status <app-id>
+tide install <app.yaml>
+tide list
+tide uninstall <app-id>
+tide enable <app-id>
+tide disable <app-id>
+tide app-reload <app-id>
+tide app-info <app-id>
+tide app-status <app-id>
 
 # Secrets
-fluxrt secret list <app-id>
-fluxrt secret get <app-id> <key>
-fluxrt secret set <app-id> <key>
-fluxrt secret delete <app-id> <key>
+tide secret list <app-id>
+tide secret get <app-id> <key>
+tide secret set <app-id> <key>
+tide secret delete <app-id> <key>
 
 # Chat
-fluxrt chat <app-id>
-fluxrt chat <app-id> -s <sid>
-fluxrt sessions <app-id>
+tide chat <app-id>
+tide chat <app-id> -s <sid>
+tide sessions <app-id>
 
 # Daemon reachability (CLI client)
-fluxrt status
-fluxrt doctor
-fluxrt daemon-stats
+tide status
+tide doctor
+tide daemon-stats
 ```
 
-Full flag lists: `fluxrt --help`. For installing `fluxrtd` as a
+Full flag lists: `tide --help`. For installing `tided` as a
 system service (`install` / `start` / `stop` / ...), see
 [Install](../install.md) and [Production Deployment](36-production.md).

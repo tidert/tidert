@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
 )
 
 // EnforceGlobalCost rejects requests when the running org-wide spend

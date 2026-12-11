@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 func TestQuota_AUserOverTheLimitIsStoppedWithAClearError(t *testing.T) {

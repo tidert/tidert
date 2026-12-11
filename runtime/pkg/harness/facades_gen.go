@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-const modulePath = "github.com/fluxrt/fluxrt/runtime/"
+const modulePath = "github.com/tidert/tidert/runtime/"
 
 type facade struct {
 	dir, pkg string

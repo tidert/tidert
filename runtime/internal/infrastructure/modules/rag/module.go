@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/platform/flexjson"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type engEntry struct {
@@ -40,11 +40,11 @@ var errStopPull = errors.New("byte budget reached")
 // never saturate the box's CPU and starve the co-located daemon. Light ops
 // (knowledge.search / query) are NOT gated — they return in milliseconds. Excess
 // jobs queue (the caller shows "indexing" meanwhile). Tunable via
-// FLUXRT_KB_INGEST_CONCURRENCY; default = ~half the cores, min 1.
+// TIDE_KB_INGEST_CONCURRENCY; default = ~half the cores, min 1.
 var heavyIngestSem = make(chan struct{}, heavyIngestLimit())
 
 func heavyIngestLimit() int {
-	if v := strings.TrimSpace(os.Getenv("FLUXRT_KB_INGEST_CONCURRENCY")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("TIDE_KB_INGEST_CONCURRENCY")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n
 		}

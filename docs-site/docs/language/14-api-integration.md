@@ -8,7 +8,7 @@ sidebar_label: External APIs
 
 When your agent needs to talk to a third-party HTTP API, enable
 the `http` module in YAML. This page is about **app YAML**, not
-about FluxRT's own control plane.
+about TideRT's own control plane.
 
 ```yaml title="app.yaml"
 tools:

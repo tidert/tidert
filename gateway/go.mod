@@ -1,4 +1,4 @@
-module github.com/fluxrt/fluxrt/gateway
+module github.com/tidert/tidert/gateway
 
 go 1.27.4
 

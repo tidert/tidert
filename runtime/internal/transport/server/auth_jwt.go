@@ -18,7 +18,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // JWTVerifier checks bearer tokens against the issuers the daemon trusts:
@@ -88,7 +88,7 @@ type TrustedIssuer struct {
 	// gateway. Only for the daemon's own issuer: a host application's token is
 	// for the daemon alone.
 	ForwardToken bool
-	// TrustClaims lets the FluxRT claims count (roles, permissions, plan,
+	// TrustClaims lets the TideRT claims count (roles, permissions, plan,
 	// scopes, delegation); without it only identityClaims are kept.
 	TrustClaims bool
 	// AllowedFor lists IssuerUseSession and IssuerUseTokenExchange; empty
@@ -266,7 +266,7 @@ func (v *JWTVerifier) accept(is TrustedIssuer, claims jwt.MapClaims, use string)
 		return nil, ErrJWTRevoked
 	}
 	if exp, _ := claims.GetExpirationTime(); exp == nil {
-		if os.Getenv("FLUXRT_AUTH_REQUIRE_EXP") == "true" {
+		if os.Getenv("TIDE_AUTH_REQUIRE_EXP") == "true" {
 			return nil, ErrJWTNoExpiry
 		}
 		noteEndlessToken(uid, claims)

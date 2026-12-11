@@ -3,7 +3,7 @@
 // Package appmgr is the part of internal/application/appmgr a harness may use.
 package appmgr
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+import "github.com/tidert/tidert/runtime/internal/application/appmgr"
 
 type App = appmgr.App
 

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestModuleE2E(t *testing.T) {
@@ -47,7 +47,7 @@ func TestModuleE2E(t *testing.T) {
 	}
 	t.Logf("materialized %d MCP tools as native specs", len(specs))
 
-	res, err := m.Invoke(ctx, "mcp_everything__echo", []byte(`{"message":"fluxrt-e2e"}`))
+	res, err := m.Invoke(ctx, "mcp_everything__echo", []byte(`{"message":"tide-e2e"}`))
 	if err != nil {
 		t.Fatalf("Invoke: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestModuleE2E(t *testing.T) {
 	if data["_note"] != injectionNote {
 		t.Error("missing injection-defense note on a real tool result")
 	}
-	if out, _ := data["output"].(string); !strings.Contains(out, "fluxrt-e2e") {
+	if out, _ := data["output"].(string); !strings.Contains(out, "tide-e2e") {
 		t.Fatalf("echo output missing payload: %q", out)
 	}
 }

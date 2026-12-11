@@ -14,11 +14,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 type deskHarness struct {
@@ -233,7 +233,7 @@ func TestOperatorKey_ActsForItsUsersAsTheAgentsPublisher(t *testing.T) {
 	}
 	id, err := x.d.exchangeEndUserToken(context.Background(), out.Token)
 	if err != nil {
-		t.Fatalf("the user of a key made with fluxrtd key create is refused: %v", err)
+		t.Fatalf("the user of a key made with tided key create is refused: %v", err)
 	}
 	if owner, _ := id.Claims.Raw["owner"].(string); owner != "paul" {
 		t.Fatalf("owner = %q, want the agent's publisher, whose secrets the agent reads", owner)

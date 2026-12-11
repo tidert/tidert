@@ -6,7 +6,7 @@ import (
 	"google.golang.org/grpc/encoding"
 )
 
-const AudioCodecName = "fluxrt.audio"
+const AudioCodecName = "tide.audio"
 
 type audioCodec struct{}
 

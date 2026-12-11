@@ -4,8 +4,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/core/middleware"
 )
 
 func TestMiddlewareNamesSplitCleanly(t *testing.T) {

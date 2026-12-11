@@ -34,7 +34,7 @@ type OAuthConfig struct {
 func Login(ctx context.Context, cfg OAuthConfig) (*Credentials, error) {
 	cfg = cfg.withDefaults()
 	if cfg.Issuer == "" {
-		return nil, errors.New("no identity server: pass --auth-url or set FLUXRT_AUTH_URL")
+		return nil, errors.New("no identity server: pass --auth-url or set TIDE_AUTH_URL")
 	}
 	if cfg.Provider != "google" && cfg.Provider != "microsoft" && cfg.Provider != "azure" {
 		return nil, fmt.Errorf("oauth: unknown provider %q (valid: google | microsoft | azure)", cfg.Provider)
@@ -92,7 +92,7 @@ func Login(ctx context.Context, cfg OAuthConfig) (*Credentials, error) {
 func RefreshAccessToken(ctx context.Context, cfg OAuthConfig, refreshToken string) (*Credentials, error) {
 	cfg = cfg.withDefaults()
 	if refreshToken == "" {
-		return nil, errors.New("oauth: no refresh_token available, run `fluxrt login` again")
+		return nil, errors.New("oauth: no refresh_token available, run `tide login` again")
 	}
 
 	body, err := json.Marshal(map[string]string{"refresh_token": refreshToken})
@@ -149,7 +149,7 @@ func RefreshAccessToken(ctx context.Context, cfg OAuthConfig, refreshToken strin
 
 func (c OAuthConfig) withDefaults() OAuthConfig {
 	if c.Issuer == "" {
-		c.Issuer = os.Getenv("FLUXRT_AUTH_URL")
+		c.Issuer = os.Getenv("TIDE_AUTH_URL")
 	}
 	c.Issuer = strings.TrimRight(c.Issuer, "/")
 	if c.Provider == "" {
@@ -273,7 +273,7 @@ func openBrowser(target string) error {
 
 func callbackSuccessHTML() string {
 	return `<!doctype html>
-<html><head><meta charset="utf-8"><title>fluxrt — signed in</title>
+<html><head><meta charset="utf-8"><title>tide — signed in</title>
 <style>
 body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0a0a0c;color:#e8e8ea;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .card{background:#16161a;border:1px solid #2a2a30;border-radius:12px;padding:32px 40px;text-align:center;max-width:420px}
@@ -290,7 +290,7 @@ p{margin:0;color:#9a9aa3;font-size:14px;line-height:1.5}
 
 func callbackErrorHTML(msg string) string {
 	return fmt.Sprintf(`<!doctype html>
-<html><head><meta charset="utf-8"><title>fluxrt — sign-in failed</title>
+<html><head><meta charset="utf-8"><title>tide — sign-in failed</title>
 <style>
 body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#0a0a0c;color:#e8e8ea;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .card{background:#16161a;border:1px solid #ff4e4e;border-radius:12px;padding:32px 40px;text-align:center;max-width:420px}

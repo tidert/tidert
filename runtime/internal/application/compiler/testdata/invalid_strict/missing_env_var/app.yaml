@@ -12,5 +12,5 @@ agents:
       provider: anthropic
       model: claude-sonnet-4-6
       config:
-        api_key: "{{env.THIS_ENV_VAR_DOES_NOT_EXIST_FLUXRT_STRICT_TEST}}"
+        api_key: "{{env.THIS_ENV_VAR_DOES_NOT_EXIST_TIDE_STRICT_TEST}}"
     system_prompt: "hi"

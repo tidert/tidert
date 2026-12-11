@@ -9,19 +9,19 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/bundle"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/expr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/parse"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/refs"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/validate"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/bundle"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/codegen"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/expr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/parse"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/refs"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/validate"
+	"github.com/tidert/tidert/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/suggest"
+	_ "github.com/tidert/tidert/runtime/internal/application/compiler/suggest"
 )
 
 type Compiler struct {
@@ -57,7 +57,7 @@ func (c *Compiler) loadCatalog() (*catalog.Catalog, error) {
 	sources := c.ManifestSources
 	if len(sources) == 0 {
 		// Single source of truth: the live module registry (module.Default),
-		// populated by the binary's blank-imports — the SAME list `fluxrt
+		// populated by the binary's blank-imports — the SAME list `tide
 		// lint` validates against. This is what makes reload_app,
 		// /api/builder/compile and the CLI agree. Only when the registry is
 		// empty (a unit test that imports no modules) do we fall back to the
@@ -80,7 +80,7 @@ func (c *Compiler) loadCatalog() (*catalog.Catalog, error) {
 
 func defaultManifestDirs() []string {
 	out := []string{}
-	if v := os.Getenv("FLUXRT_MANIFESTS"); v != "" {
+	if v := os.Getenv("TIDE_MANIFESTS"); v != "" {
 		out = append(out, v)
 	}
 	if wd, err := os.Getwd(); err == nil {

@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/hostwire"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 const flowAppYAML = `schema_version: 2
@@ -26,7 +26,7 @@ app:
   name: Live Flow E2E
   version: "0.1.0"
   description: "Flow app driven entirely through the real daemon HTTP API."
-  author: "live-test@fluxrt.local"
+  author: "live-test@tide.local"
   category: "coding"
 
 agents:
@@ -90,8 +90,8 @@ func writeFlowApp(t *testing.T, model string) string {
 }
 
 func TestLive_FlowHTTPe2e(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)
@@ -115,16 +115,16 @@ func TestLive_FlowHTTPe2e(t *testing.T) {
 	cfg.Apps.Root = filepath.Join(t.TempDir(), "apps")
 	cfg.Logging.Level = "warn"
 	cfg.Workers.LLM.Count = 1
-	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("fluxrt-worker-llm"))
+	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("tide-worker-llm"))
 	cfg.Workers.LLM.GatewayURL = httpE2EGateway()
 	cfg.Workers.LLM.StartTimeout = 20 * time.Second
 	cfg.Workers.Pools = []config.WorkerPool{{
 		ID:           "fs-pool",
 		Modules:      []string{"filesystem"},
 		Count:        1,
-		BinaryPath:   filepath.Join(binDir, workerBinName("fluxrt-worker")),
+		BinaryPath:   filepath.Join(binDir, workerBinName("tide-worker")),
 		StartTimeout: 15 * time.Second,
-		Env:          map[string]string{"FLUXRT_MODULE_FILESYSTEM_CONFIG": string(fsConfig)},
+		Env:          map[string]string{"TIDE_MODULE_FILESYSTEM_CONFIG": string(fsConfig)},
 	}}
 
 	d, err := server.Build(&cfg, hostwire.Build)

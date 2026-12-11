@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"regexp"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/categories"
 )
 
 // AdminCategoriesHandler exposes CRUD on the credential-category

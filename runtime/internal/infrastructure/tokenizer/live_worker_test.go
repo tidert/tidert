@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/application/tokencount"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/tokenizer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 func buildTokenizerWorker(t *testing.T) string {
@@ -24,7 +24,7 @@ func buildTokenizerWorker(t *testing.T) string {
 		exe += ".exe"
 	}
 	cmd := exec.Command("go", "build", "-o", exe,
-		"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-tokenizer")
+		"github.com/tidert/tidert/runtime/cmd/tide-worker-tokenizer")
 	cmd.Stdout = io.Discard
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {

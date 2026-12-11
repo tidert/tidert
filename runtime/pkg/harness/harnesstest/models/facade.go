@@ -3,6 +3,6 @@
 // Package models is the part of internal/infrastructure/persistence/models a harness may use.
 package models
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 
 type App = models.App

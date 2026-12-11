@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 func newTestRunner(exec func(ctx context.Context, in harness.TurnInput) error) *sessionRunner {

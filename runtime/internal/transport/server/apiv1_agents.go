@@ -9,8 +9,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
 )
 
 type v1Agent struct {
@@ -54,7 +54,7 @@ func (d *Daemon) v1Me(w http.ResponseWriter, r *http.Request) {
 }
 
 // v1Agents lists what the caller may talk to: a project's exposed agents, or
-// the agents an account sees in FluxRT (owned=true: the ones it built).
+// the agents an account sees in TideRT (owned=true: the ones it built).
 func (d *Daemon) v1Agents(r *http.Request, ownedOnly bool) ([]v1Agent, *v1Reply) {
 	p := v1PrincipalOf(r.Context())
 	if p.Kind == v1Project {

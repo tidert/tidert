@@ -9,10 +9,10 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/safego"
 )
 
 // probeInterval mirrors Python route_prober: every ~60 s walk every active

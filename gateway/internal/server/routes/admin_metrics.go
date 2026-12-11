@@ -3,8 +3,8 @@ package routes
 import (
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/metrics"
 )
 
 func AdminMetricsHandler(w http.ResponseWriter, r *http.Request) {

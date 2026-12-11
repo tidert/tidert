@@ -2,7 +2,7 @@
 // each turn. A turn is one user message answered by the agent: two model calls
 // and one tool call in this benchmark.
 //
-//	load -target fluxrt  -url http://127.0.0.1:8000 -key sk_... -agent bench-agent
+//	load -target tide  -url http://127.0.0.1:8000 -key sk_... -agent bench-agent
 //	load -target langgraph -url http://127.0.0.1:8200
 package main
 
@@ -44,10 +44,10 @@ type driver interface {
 }
 
 func main() {
-	target := flag.String("target", "fluxrt", "fluxrt or langgraph")
+	target := flag.String("target", "tide", "tide or langgraph")
 	url := flag.String("url", "http://127.0.0.1:8000", "runtime base URL")
-	key := flag.String("key", "", "FluxRT project secret key (sk_...)")
-	agent := flag.String("agent", "bench-agent", "FluxRT agent id")
+	key := flag.String("key", "", "TideRT project secret key (sk_...)")
+	agent := flag.String("agent", "bench-agent", "TideRT agent id")
 	conc := flag.Int("c", 10, "concurrent conversations")
 	turns := flag.Int("turns", 5, "turns per conversation")
 	convs := flag.Int("convs", 0, "conversations in total (default: 10 x -c)")
@@ -62,11 +62,11 @@ func main() {
 	httpc := &http.Client{Timeout: 120 * time.Second, Transport: &http.Transport{MaxIdleConnsPerHost: *conc * 2, MaxConnsPerHost: *conc * 2}}
 	var d driver
 	switch *target {
-	case "fluxrt":
+	case "tide":
 		if *key == "" {
-			fail("-key is required for fluxrt")
+			fail("-key is required for tide")
 		}
-		d = &fluxrt{c: httpc, base: strings.TrimRight(*url, "/"), key: *key, agent: *agent}
+		d = &tide{c: httpc, base: strings.TrimRight(*url, "/"), key: *key, agent: *agent}
 	case "langgraph":
 		d = &langgraph{c: httpc, base: strings.TrimRight(*url, "/")}
 	default:
@@ -174,7 +174,7 @@ func main() {
 	}
 }
 
-type fluxrt struct {
+type tide struct {
 	c     *http.Client
 	base  string
 	key   string
@@ -183,14 +183,14 @@ type fluxrt struct {
 	seq   int
 }
 
-func (d *fluxrt) user() string {
+func (d *tide) user() string {
 	d.n.Lock()
 	defer d.n.Unlock()
 	d.seq++
 	return "bench-user-" + strconv.Itoa(d.seq%1000)
 }
 
-func (d *fluxrt) post(path, user string, body any) (map[string]any, error) {
+func (d *tide) post(path, user string, body any) (map[string]any, error) {
 	b, _ := json.Marshal(body)
 	req, _ := http.NewRequest(http.MethodPost, d.base+path, bytes.NewReader(b))
 	req.Header.Set("Authorization", "Bearer "+d.key)
@@ -203,7 +203,7 @@ func (d *fluxrt) post(path, user string, body any) (map[string]any, error) {
 // user who owns the conversation.
 var owners sync.Map
 
-func (d *fluxrt) open() (string, error) {
+func (d *tide) open() (string, error) {
 	u := d.user()
 	out, err := d.post("/v1/conversations", u, map[string]any{"agent": d.agent, "message": "Is rice in stock?", "wait": 60})
 	if err != nil {
@@ -220,7 +220,7 @@ func (d *fluxrt) open() (string, error) {
 	return id, nil
 }
 
-func (d *fluxrt) turn(conv string) error {
+func (d *tide) turn(conv string) error {
 	u, _ := owners.Load(conv)
 	user, _ := u.(string)
 	out, err := d.post("/v1/conversations/"+conv+"/messages", user, map[string]any{"content": "And now?", "wait": 60})

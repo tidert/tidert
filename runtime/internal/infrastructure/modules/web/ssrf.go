@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
 )
 
 func blockedIP(ip net.IP) bool { return safehttp.BlockedIP(ip) }

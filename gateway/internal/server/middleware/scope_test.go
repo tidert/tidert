@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/auth"
 )
 
 // helper: build a request with a principal pre-stashed in the ctx.
@@ -97,7 +97,7 @@ func TestRequireScope_NoPrincipalWithAuthHeader(t *testing.T) {
 }
 
 // TestRequireScope_AuthOffBypass: no Authorization header + no principal
-// = auth-off escape hatch (FLUXRT_GATEWAY_AUTH_DISABLED=1, tests, local
+// = auth-off escape hatch (TIDE_GATEWAY_AUTH_DISABLED=1, tests, local
 // dev). RequireScope must pass-through; otherwise the escape hatch is
 // unusable.
 func TestRequireScope_AuthOffBypass(t *testing.T) {

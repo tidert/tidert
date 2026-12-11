@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-var fluxrtHost = regexp.MustCompile(`"[a-z]+://([a-z0-9-]+\.)*fluxrt\.(ai|app|dev)[/"]`)
+var tideHost = regexp.MustCompile(`"[a-z]+://([a-z0-9-]+\.)*tide\.(ai|app|dev)[/"]`)
 
-func TestNoCodeTalksToFluxRTsServersByDefault(t *testing.T) {
+func TestNoCodeTalksToTideRTsServersByDefault(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestNoCodeTalksToFluxRTsServersByDefault(t *testing.T) {
 			return nil
 		}
 		for i, line := range strings.Split(string(b), "\n") {
-			if fluxrtHost.MatchString(line) {
+			if tideHost.MatchString(line) {
 				rel, _ := filepath.Rel(root, p)
 				found = append(found, rel+":"+strconv.Itoa(i+1)+": "+strings.TrimSpace(line))
 			}
@@ -45,6 +45,6 @@ func TestNoCodeTalksToFluxRTsServersByDefault(t *testing.T) {
 		return nil
 	})
 	if len(found) > 0 {
-		t.Fatalf("code names a FluxRT server; read it from configuration instead:\n%s", strings.Join(found, "\n"))
+		t.Fatalf("code names a TideRT server; read it from configuration instead:\n%s", strings.Join(found, "\n"))
 	}
 }

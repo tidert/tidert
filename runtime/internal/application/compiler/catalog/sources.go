@@ -1,7 +1,7 @@
 package catalog
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type DirSource struct{ Dir string }

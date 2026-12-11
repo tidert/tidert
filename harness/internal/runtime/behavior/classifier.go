@@ -560,7 +560,7 @@ func formatDirectiveMessage(cfg map[string]any, classification map[string]any) s
 	}
 
 	lines := []string{
-		fmt.Sprintf(`<fluxrt-directive type="behavior_classifier" complexity="%s" approach="%s" risk="%s">`, complexity, approach, risk),
+		fmt.Sprintf(`<tide-directive type="behavior_classifier" complexity="%s" approach="%s" risk="%s">`, complexity, approach, risk),
 		prefix,
 		"Approach: " + label,
 		"",
@@ -587,7 +587,7 @@ func formatDirectiveMessage(cfg map[string]any, classification map[string]any) s
 	if footer := classifierGetStr(cfg, "directive_footer"); footer != "" {
 		lines = append(lines, "", footer)
 	}
-	lines = append(lines, "</fluxrt-directive>")
+	lines = append(lines, "</tide-directive>")
 	return strings.Join(lines, "\n")
 }
 

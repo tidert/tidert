@@ -1,4 +1,4 @@
-module github.com/fluxrt/fluxrt/runtime
+module github.com/tidert/tidert/runtime
 
 go 1.27.4
 

@@ -17,7 +17,7 @@ import (
 // API keys minted in the builder ("dk_...") are meant to be sent straight to
 // the daemon like any other API key - no client-side exchange step. The auth
 // service still only ever hands out short-lived access tokens for one
-// (service_url + "/auth/keys/token"; see fluxrt-auth/api/keys.py), so the
+// (service_url + "/auth/keys/token"; see tide-auth/api/keys.py), so the
 // daemon does that exchange on the caller's behalf and caches the result
 // until shortly before it expires. A cache hit costs a map lookup; only the
 // first request for a given key - and one per refresh window after that -

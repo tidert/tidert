@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/jackc/pgx/v5"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm"
 )
 
 const (
-	changesChannel     = "fluxrt_changes"
+	changesChannel     = "tide_changes"
 	changesLockKey     = 7364021190
 	changesRetryMin    = 250 * time.Millisecond
 	changesRetryMax    = 10 * time.Second
@@ -95,7 +95,7 @@ func (c *changeFeed) install(ctx context.Context, root *gorm.DB) error {
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", changesLockKey).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec(`CREATE OR REPLACE FUNCTION fluxrt_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+		if err := tx.Exec(`CREATE OR REPLACE FUNCTION tide_changed() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
 	r jsonb;
 	vals jsonb := '{}'::jsonb;
@@ -132,10 +132,10 @@ $$`).Error; err != nil {
 				}
 				args = append(args, "'"+col+"'")
 			}
-			if err := tx.Exec("DROP TRIGGER IF EXISTS fluxrt_changed ON " + table).Error; err != nil {
+			if err := tx.Exec("DROP TRIGGER IF EXISTS tide_changed ON " + table).Error; err != nil {
 				return err
 			}
-			if err := tx.Exec("CREATE TRIGGER fluxrt_changed AFTER INSERT OR UPDATE OR DELETE ON " + table + " FOR EACH ROW EXECUTE FUNCTION fluxrt_changed(" + strings.Join(args, ", ") + ")").Error; err != nil {
+			if err := tx.Exec("CREATE TRIGGER tide_changed AFTER INSERT OR UPDATE OR DELETE ON " + table + " FOR EACH ROW EXECUTE FUNCTION tide_changed(" + strings.Join(args, ", ") + ")").Error; err != nil {
 				return err
 			}
 		}

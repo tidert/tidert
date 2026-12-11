@@ -13,9 +13,9 @@ import (
 
 func freshPostgres(t *testing.T) string {
 	t.Helper()
-	admin := os.Getenv("FLUXRT_TEST_PG_DSN")
+	admin := os.Getenv("TIDE_TEST_PG_DSN")
 	if admin == "" {
-		t.Skip("FLUXRT_TEST_PG_DSN is not set")
+		t.Skip("TIDE_TEST_PG_DSN is not set")
 	}
 	conn, err := sql.Open("pgx", admin)
 	if err != nil {

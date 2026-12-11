@@ -1,6 +1,6 @@
 # Gateway dashboard
 
-The administration console of the FluxRT gateway: providers and their
+The administration console of the TideRT gateway: providers and their
 keys, models and their prices, your margin, plans, quotas, wallets, users,
 usage and costs, diagnostics.
 
@@ -76,7 +76,7 @@ Mount your logo under `/usr/share/nginx/html/brand/` and set
 The gateway decides who administers it; the dashboard only asks it.
 
 **With the admin key.** Start the gateway with
-`FLUXRT_GATEWAY_ADMIN_KEY` set to a random secret of 32 characters or
+`TIDE_GATEWAY_ADMIN_KEY` set to a random secret of 32 characters or
 more (`openssl rand -hex 32`) and paste it on the sign-in screen. It lasts
 for the browser tab.
 
@@ -90,7 +90,7 @@ Google, Microsoft, any OpenID Connect provider):
 3. Tell the gateway to trust that provider and who administers it:
 
    ```bash
-   FLUXRT_GATEWAY_AUTH_ISSUERS='[{
+   TIDE_GATEWAY_AUTH_ISSUERS='[{
      "issuer": "https://id.example.com",
      "jwks_url": "https://id.example.com/.well-known/jwks.json",
      "audience": "",
@@ -105,7 +105,7 @@ Google, Microsoft, any OpenID Connect provider):
    administer the gateway; everyone else is refused.
 
 The gateway must allow the dashboard's origin:
-`FLUXRT_GATEWAY_CORS_ALLOW_ORIGINS=https://<dashboard>`.
+`TIDE_GATEWAY_CORS_ALLOW_ORIGINS=https://<dashboard>`.
 
 ## Users
 
@@ -121,7 +121,7 @@ whether a call costs what the provider reported or your prices.
 
 Checking them against public price lists is optional and off by default:
 the gateway contacts nothing until you set
-`FLUXRT_GATEWAY_PRICE_CATALOGS=on` (LiteLLM and OpenRouter), one of
+`TIDE_GATEWAY_PRICE_CATALOGS=on` (LiteLLM and OpenRouter), one of
 them, or your own mirror (`name=litellm:https://...`). Once on, Models
 shows a Check prices button and a warning when a price differs; a model
 is only compared with what its own provider publishes, and a price only

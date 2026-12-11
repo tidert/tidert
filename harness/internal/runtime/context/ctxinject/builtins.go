@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/repomap"
+	"github.com/tidert/tidert/runtime/pkg/harness/repomap"
 )
 
 // sortedKeys returns a map's keys in stable order, so rendered context is
@@ -59,21 +59,21 @@ func biMemoryIndex(d Data) string {
 		return ""
 	}
 	var out strings.Builder
-	memDir := filepath.Join(workdir, ".fluxrt", "memory")
+	memDir := filepath.Join(workdir, ".tide", "memory")
 	if content := renderDirBudget(memDir); content != "" {
 		out.WriteString("<system-reminder>\n")
 		out.WriteString(content)
 		out.WriteString("\n</system-reminder>\n\n")
 	}
-	out.WriteString(fileMemoryDirectiveFor(".fluxrt/memory"))
+	out.WriteString(fileMemoryDirectiveFor(".tide/memory"))
 	return out.String()
 }
 
 func fileMemoryDirectiveFor(dir string) string {
 	if dir == "" {
-		dir = ".fluxrt/memory"
+		dir = ".tide/memory"
 	}
-	return "<fluxrt-directive type=\"file_memory\" severity=\"normal\">\n" +
+	return "<tide-directive type=\"file_memory\" severity=\"normal\">\n" +
 		"## Persistent file memory\n\n" +
 		"You have a persistent memory in " + dir + "/. It is re-injected at the start of EVERY turn. " +
 		"Always write in English. Use it aggressively — it is the only thing that survives context compaction and session restarts. " +
@@ -131,7 +131,7 @@ func fileMemoryDirectiveFor(dir string) string {
 		"  feedback_*.md    — corrections and direct guidance from the user\n" +
 		"  project_*.md     — domain facts, architecture, business logic, decisions\n" +
 		"  reference_*.md   — commands, paths, URLs, identifiers, contacts\n" +
-		"</fluxrt-directive>"
+		"</tide-directive>"
 }
 
 // biBackgroundWorkspace tells a background agent the two workspace folders it
@@ -156,7 +156,7 @@ func biTaskContext(d Data) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("<fluxrt-directive type=\"task_context\" severity=\"high\">\n")
+	b.WriteString("<tide-directive type=\"task_context\" severity=\"high\">\n")
 	b.WriteString("## You are a worker on a task board\n\n")
 	b.WriteString("You are not in a one-off chat — you are executing a tracked task on the workspace task board. Keep it in sync via the `tasks` tool.\n\n")
 	if ref != "" {
@@ -182,7 +182,7 @@ func biTaskContext(d Data) string {
 	b.WriteString("   - Waiting on another task → status=\"blocked\".\n")
 	b.WriteString("4. `result` is what the reviewer reads — make it concise and honest.\n\n")
 	b.WriteString("Never end your turn on a finished task without setting its status. The board is the source of truth.\n")
-	b.WriteString("</fluxrt-directive>")
+	b.WriteString("</tide-directive>")
 	return b.String()
 }
 
@@ -193,7 +193,7 @@ func biProjectContext(d Data) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("<fluxrt-directive type=\"project_context\" severity=\"normal\">\n")
+	b.WriteString("<tide-directive type=\"project_context\" severity=\"normal\">\n")
 	b.WriteString("## The project you are working in\n\n")
 	b.WriteString("Use this to solve the task in line with the project — its goal, conventions and the rest of the work — not in isolation.\n")
 	if brief != "" {
@@ -206,7 +206,7 @@ func biProjectContext(d Data) string {
 		b.WriteString(digest)
 		b.WriteString("\n")
 	}
-	b.WriteString("</fluxrt-directive>")
+	b.WriteString("</tide-directive>")
 	return b.String()
 }
 
@@ -219,12 +219,12 @@ func biBackgroundWorkspace(d Data) string {
 		stamp = d.Now.UTC().Format("2006-01-02_150405")
 	}
 	rel := "attachments/" + stamp
-	return "<fluxrt-directive type=\"background_workspace\" severity=\"normal\">\n" +
+	return "<tide-directive type=\"background_workspace\" severity=\"normal\">\n" +
 		"## Delivering files to the user\n\n" +
 		"You talk to the user over a channel (Telegram, Discord, …). A text reply CANNOT carry a file — the only way to actually send a file, image, photo or document to the user is to save it into the `outbox/` folder of your workspace.\n\n" +
 		"- **To SEND a file to the user** (they asked you to send/share/deliver it, e.g. \"send me the logo\", \"envoie-moi le fichier\"): write it to `outbox/<name>` (create the folder, relative to your workspace). Each file placed there is delivered to the chat and then removed. Do NOT just describe the file or say it is \"saved in your workspace\" — that does not send it. Put it in `outbox/`.\n" +
 		"- **To KEEP a file** as a run output/report (not sent now): save it under `" + rel + "/` — preserved and shown to the user in this run's Reports.\n" +
-		"</fluxrt-directive>"
+		"</tide-directive>"
 }
 
 func biDatetime(d Data) string {

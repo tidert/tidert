@@ -4,7 +4,7 @@ title: Advanced tutorials
 sidebar_label: Advanced (intro)
 ---
 
-The first seven tutorials covered the basic shape of a FluxRT
+The first seven tutorials covered the basic shape of a TideRT
 app: a YAML, a brain, a few tools, capabilities, deploy, chat.
 The advanced tutorials go one level deeper. Each one isolates a
 single primitive, explains the reasoning behind it, and finishes

@@ -31,7 +31,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/metrics"
 )
 
 // Go spawns `fn` in a new goroutine with panic recovery. Single-shot:

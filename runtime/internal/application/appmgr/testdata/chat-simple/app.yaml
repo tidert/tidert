@@ -5,7 +5,7 @@ app:
   name: Chat Simple
   version: "0.1.0"
   description: "Live test fixture for R-5 : minimal single-turn chat with embedded Anthropic credential."
-  author: "live-test@fluxrt.local"
+  author: "live-test@tide.local"
   category: "coding"
 
 agents:

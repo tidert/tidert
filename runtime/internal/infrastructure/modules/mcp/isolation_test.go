@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // tokenServer is an MCP server that only answers with a token and reports the

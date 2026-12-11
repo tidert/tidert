@@ -276,7 +276,7 @@ func TestJWT_WrongIssuerRejected(t *testing.T) {
 func TestJWT_AudienceCheckEnforced(t *testing.T) {
 	key := newRSAKey(t, "key-1")
 	ts := newJWKSTestServer(t, key)
-	v := makeVerifier(t, ts, ts.URL(), "fluxrt-api")
+	v := makeVerifier(t, ts, ts.URL(), "tide-api")
 	tok := key.sign(t, jwt.MapClaims{
 		"sub": "x",
 		"iss": ts.URL(),
@@ -289,7 +289,7 @@ func TestJWT_AudienceCheckEnforced(t *testing.T) {
 	tok2 := key.sign(t, jwt.MapClaims{
 		"sub": "x",
 		"iss": ts.URL(),
-		"aud": "fluxrt-api",
+		"aud": "tide-api",
 		"exp": time.Now().Add(1 * time.Hour).Unix(),
 	})
 	if _, err := v.Verify(context.Background(), tok2); err != nil {
@@ -584,7 +584,7 @@ func TestJWT_ATokenWithoutExpiryIsRefusedOnceTheSettingIsOn(t *testing.T) {
 	if _, err := v.Verify(context.Background(), forever); err != nil {
 		t.Fatalf("until the setting is on, an old token keeps working: %v", err)
 	}
-	t.Setenv("FLUXRT_AUTH_REQUIRE_EXP", "true")
+	t.Setenv("TIDE_AUTH_REQUIRE_EXP", "true")
 	if _, err := v.Verify(context.Background(), forever); !errors.Is(err, ErrJWTNoExpiry) {
 		t.Fatalf("a token that never expires is refused: %v", err)
 	}

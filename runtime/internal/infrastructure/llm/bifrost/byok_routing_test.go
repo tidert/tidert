@@ -7,7 +7,7 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 // A custom base URL used to decide the provider on its own, before the declared

@@ -15,7 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func newGatewayTokensForTest(t *testing.T, keyFile string) *GatewayTokens {
@@ -110,7 +110,7 @@ func TestGatewayTokens_OnlyTheRuntimesOwnTokensAreRenewed(t *testing.T) {
 		t.Fatal("a token naming the runtime but signed by another key is never renewed")
 	}
 	runtimeOwn := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{
-		"iss": "https://runtime.test", "aud": "fluxrt", "sub": "user-1", "exp": time.Now().Unix(),
+		"iss": "https://runtime.test", "aud": "tide", "sub": "user-1", "exp": time.Now().Unix(),
 	})
 	s, _ = runtimeOwn.SignedString(g.key)
 	if _, ok := g.Renew(s); ok {

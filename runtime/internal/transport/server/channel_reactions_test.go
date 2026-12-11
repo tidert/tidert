@@ -10,8 +10,8 @@ func (c *refsChat) customerReacts(id, emoji, target string) {
 }
 
 func TestChannelReactions_TheAgentKnowsWhatTheCustomerReactedTo(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REFS", "on")
-	t.Setenv("FLUXRT_CHANNEL_REACTIONS", "on")
+	t.Setenv("TIDE_CHANNEL_REFS", "on")
+	t.Setenv("TIDE_CHANNEL_REACTIONS", "on")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.r1", "Vous avez la montre verte ?", "")
 	c.messages(2)
@@ -41,7 +41,7 @@ func TestChannelReactions_TheAgentKnowsWhatTheCustomerReactedTo(t *testing.T) {
 }
 
 func TestChannelReactions_SwitchedOffAReactionIsIgnoredAsBefore(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REACTIONS", "")
+	t.Setenv("TIDE_CHANNEL_REACTIONS", "")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.o1", "Bonjour", "")
 	n := len(c.messages(1))

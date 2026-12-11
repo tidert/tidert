@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestWorkspaceFiles_TreeDescribesFilesAndDeleteKeepsThem(t *testing.T) {
@@ -59,13 +59,13 @@ func TestWorkspaceFiles_TreeDescribesFilesAndDeleteKeepsThem(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(wd, "Devis.pdf")); !os.IsNotExist(err) {
 		t.Fatal("a deleted file leaves the folder")
 	}
-	kept, _ := filepath.Glob(filepath.Join(wd, ".fluxrt", "trash", "*", "Devis.pdf"))
+	kept, _ := filepath.Glob(filepath.Join(wd, ".tide", "trash", "*", "Devis.pdf"))
 	if len(kept) != 1 {
 		t.Fatalf("a deleted file is kept in the trash, never erased, found %v", kept)
 	}
 	_, tree = h.do(t, "GET", base+"/tree", "alice", nil)
 	for _, e := range tree["entries"].([]any) {
-		if e.(map[string]any)["name"] == ".fluxrt" {
+		if e.(map[string]any)["name"] == ".tide" {
 			t.Fatal("the trash never shows in the file view")
 		}
 	}

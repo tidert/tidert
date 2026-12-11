@@ -9,13 +9,13 @@ import (
 
 func modelTokenizerPath(t *testing.T) string {
 	t.Helper()
-	dir := os.Getenv("FLUXRT_EMBED_MODEL_DIR")
+	dir := os.Getenv("TIDE_EMBED_MODEL_DIR")
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			t.Skipf("no home dir: %v", err)
 		}
-		dir = filepath.Join(home, ".fluxrt", "models", "paraphrase-multilingual-MiniLM-L12-v2")
+		dir = filepath.Join(home, ".tide", "models", "paraphrase-multilingual-MiniLM-L12-v2")
 	}
 	p := filepath.Join(dir, "tokenizer.json")
 	if _, err := os.Stat(p); err != nil {

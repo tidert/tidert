@@ -6,7 +6,7 @@
 > custom module an app-dev wrote yesterday.
 
 This is the single most important feature for building real workflows on
-FluxRT. Read this once, then build anything.
+TideRT. Read this once, then build anything.
 
 ## The 10-second mental model
 
@@ -145,7 +145,7 @@ MCP tools often have irregular param names (`filepath` vs `file_path`, `contents
 
 A failed action logs a warning (`"hook: <action> action failed"`,
 tagged with the firing event) at the daemon's default log level -
-no need to raise `FLUXRT_LOGGING__LEVEL` to see it. That's the
+no need to raise `TIDE_LOGGING__LEVEL` to see it. That's the
 behavior for `pipe` whenever `on_error` is left unset or set to
 `log`; set it to `ignore` on a specific `pipe` to silence a failure
 you've decided is expected and not worth a log line.

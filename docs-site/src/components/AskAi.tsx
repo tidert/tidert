@@ -3,11 +3,11 @@ import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 
 /**
  * "Ask AI" — floating launcher + DOCKED side panel that embeds the real
- * FluxRT premium chat in an iframe.
+ * TideRT premium chat in an iframe.
  *
- * The panel now mounts `/embed/chat`, which runs the `fluxrt-docs` agent:
+ * The panel now mounts `/embed/chat`, which runs the `tide-docs` agent:
  * it greps and reads these very docs to answer, and cites the page it took the
- * answer from. The key in the URL is what tells FluxRT which app to run and
+ * answer from. The key in the URL is what tells TideRT which app to run and
  * whose quota to bill — see `customFields.askAiKey`.
  *
  * Cursor-style behaviour: opening does not overlay a modal — it docks a panel
@@ -27,19 +27,19 @@ import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 /**
  * Where the chat is served from.
  *
- * `override` (customFields.embedBase, from FLUXRT_EMBED_BASE) wins, so the
+ * `override` (customFields.embedBase, from TIDE_EMBED_BASE) wins, so the
  * panel can be pointed at a web app running on any port — without it, testing a
  * change to the embed meant the docs could only ever talk to whatever happened
  * to occupy port 3000.
  */
 function embedBase(override?: string): string {
   if (override) return `${override.replace(/\/+$/, "")}/embed/chat`;
-  if (typeof window === "undefined") return "https://fluxrt.dev/embed/chat";
+  if (typeof window === "undefined") return "https://tidert.dev/embed/chat";
   const h = window.location.hostname;
   if (h === "localhost" || h === "127.0.0.1") {
     return "http://localhost:3000/embed/chat";
   }
-  return "https://fluxrt.dev/embed/chat";
+  return "https://tidert.dev/embed/chat";
 }
 
 function useDocTheme(): "light" | "dark" {
@@ -92,7 +92,7 @@ const iconSvg = {
   "aria-hidden": true,
 } as const;
 
-/** FluxRT's own mark, drawing itself. Kept in step with
+/** TideRT's own mark, drawing itself. Kept in step with
  *  `src/components/ds/ribbon-loader.tsx` in the web app; SMIL so it needs no
  *  stylesheet of its own. */
 const D_MARK = "M34 96 L34 24 L60 24 A36 36 0 0 1 60 96 Z";
@@ -133,7 +133,7 @@ function RibbonLoader({ size = 64 }: { size?: number }) {
  */
 const W_MIN = 340;
 const W_DEFAULT = 440;
-const W_STORE = "fluxrt-askai-width";
+const W_STORE = "tide-askai-width";
 const DOCK_MIN_VIEWPORT = 997;
 
 /**
@@ -190,7 +190,7 @@ export default function AskAi() {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
       const d = e.data as { type?: string; sessionId?: string | null } | null;
-      if (d?.type === "fluxrt:embed-session") setHasSession(!!d.sessionId);
+      if (d?.type === "tide:embed-session") setHasSession(!!d.sessionId);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
@@ -205,7 +205,7 @@ export default function AskAi() {
    */
   const newConversation = () => {
     frameRef.current?.contentWindow?.postMessage(
-      { type: "fluxrt:new-session" },
+      { type: "tide:new-session" },
       new URL(base).origin,
     );
   };
@@ -225,12 +225,12 @@ export default function AskAi() {
     const load = () => {
       if (ctl) return ctl;
       ctl = new Promise((resolve, reject) => {
-        const w = window as unknown as { __fluxrtPage?: never };
-        if (w.__fluxrtPage) return resolve(w.__fluxrtPage);
+        const w = window as unknown as { __tidePage?: never };
+        if (w.__tidePage) return resolve(w.__tidePage);
         const s = document.createElement("script");
         s.src = origin + "/embed-page.js";
         s.async = true;
-        s.onload = () => (w.__fluxrtPage ? resolve(w.__fluxrtPage) : reject(new Error("page control did not load")));
+        s.onload = () => (w.__tidePage ? resolve(w.__tidePage) : reject(new Error("page control did not load")));
         s.onerror = () => reject(new Error("page control could not be fetched"));
         document.head.appendChild(s);
       });
@@ -240,12 +240,12 @@ export default function AskAi() {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
       const d = e.data as { type?: string; request?: { id: string; do: string; action?: unknown } } | null;
-      if (d?.type !== "fluxrt:page-request" || !d.request) return;
+      if (d?.type !== "tide:page-request" || !d.request) return;
       const req = d.request;
       const reply = (payload: Record<string, unknown>) => {
         payload.id = req.id;
         frameRef.current?.contentWindow?.postMessage(
-          { type: "fluxrt:page-response", response: payload }, origin,
+          { type: "tide:page-response", response: payload }, origin,
         );
       };
       load()
@@ -262,7 +262,7 @@ export default function AskAi() {
   useEffect(() => {
     const w = frameRef.current?.contentWindow;
     if (!w) return;
-    w.postMessage({ type: "fluxrt:theme", theme }, new URL(base).origin);
+    w.postMessage({ type: "tide:theme", theme }, new URL(base).origin);
   }, [theme, base]);
 
   /**
@@ -493,7 +493,7 @@ export default function AskAi() {
           {src && (
             <iframe
               ref={frameRef}
-              title="Ask the FluxRT docs"
+              title="Ask the TideRT docs"
               src={src}
               allow="microphone; clipboard-write"
               onLoad={() => setReady(true)}

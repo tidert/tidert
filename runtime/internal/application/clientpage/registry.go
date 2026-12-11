@@ -50,7 +50,7 @@ func Detach(sessionID string) {
 
 // For returns the page attached to a session, or nil.
 //
-// nil is the ordinary case, not an error: most sessions are a chat in FluxRT
+// nil is the ordinary case, not an error: most sessions are a chat in TideRT
 // with no host page at all, and a tool that finds nothing here simply drives
 // the daemon's own browser instead.
 func For(sessionID string) *Driver {

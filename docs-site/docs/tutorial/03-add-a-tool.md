@@ -83,8 +83,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install file-reader.yaml
-fluxrt chat file-reader --workdir ./workspace
+tide install file-reader.yaml
+tide chat file-reader --workdir ./workspace
 ```
 
 The CLI doesn't prompt for a working directory - it silently

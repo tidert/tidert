@@ -6,19 +6,19 @@ import (
 	"strings"
 	"time"
 
-	cron "github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
+	cron "github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
 
 	"gopkg.in/yaml.v3"
 
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/parse"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/suggest"
-	coremiddleware "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+	bgchannels "github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/parse"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/suggest"
+	coremiddleware "github.com/tidert/tidert/runtime/internal/application/core/middleware"
+	"github.com/tidert/tidert/runtime/internal/application/toolname"
 )
 
 type checker struct {
@@ -547,7 +547,7 @@ func (c *checker) checkFlowNodeShape(node schema.FlowNode, lookup, logical, node
 }
 
 // checkChannelProviders refuses a background provider that installs cleanly and
-// then never fires. fluxrt-background drops a provider it cannot read — a cron
+// then never fires. tide-background drops a provider it cannot read — a cron
 // with no schedule, or one it cannot parse — and only leaves a warning in the
 // service log, so the app looks deployed and simply never wakes up.
 func (c *checker) checkChannelProviders() {
@@ -572,22 +572,22 @@ func (c *checker) checkChannelProviders() {
 		switch {
 		case strings.TrimSpace(adapter) == "":
 			c.emit(diagnostic.CodeMissingRequired, base+".adapter",
-				fmt.Sprintf("provider %q has no adapter: fluxrt-background would not know what to wire, so it would never fire", name), "")
+				fmt.Sprintf("provider %q has no adapter: tide-background would not know what to wire, so it would never fire", name), "")
 		case !bgchannels.AdapterIsWired(adapter):
 			c.emit(diagnostic.CodeBadEnum, base+".adapter",
-				fmt.Sprintf("provider %q uses adapter %q, which fluxrt-background does not wire, so it would never fire", name, adapter), adapterSuggestion(adapter))
+				fmt.Sprintf("provider %q uses adapter %q, which tide-background does not wire, so it would never fire", name, adapter), adapterSuggestion(adapter))
 		}
 		// Every check below switches on the adapter, so an empty or misspelled
-		// one slips past all of them — and fluxrt-background drops it with a
+		// one slips past all of them — and tide-background drops it with a
 		// line in the service log, which is the failure this whole function
 		// exists to prevent.
 		switch {
 		case strings.TrimSpace(adapter) == "":
 			c.emit(diagnostic.CodeMissingRequired, base+".adapter",
-				fmt.Sprintf("provider %q has no adapter: fluxrt-background would not know what to wire, so it would never fire", name), "")
+				fmt.Sprintf("provider %q has no adapter: tide-background would not know what to wire, so it would never fire", name), "")
 		case !bgchannels.AdapterIsWired(adapter):
 			c.emit(diagnostic.CodeBadEnum, base+".adapter",
-				fmt.Sprintf("provider %q uses adapter %q, which fluxrt-background does not wire, so it would never fire", name, adapter), adapterSuggestion(adapter))
+				fmt.Sprintf("provider %q uses adapter %q, which tide-background does not wire, so it would never fire", name, adapter), adapterSuggestion(adapter))
 		}
 
 		act, hasAct := p["activation"].(map[string]any)
@@ -617,10 +617,10 @@ func (c *checker) checkChannelProviders() {
 				c.emit(diagnostic.CodeBadCron, base+".config.timezone",
 					fmt.Sprintf("cron provider %q: %q is not a timezone the runtime can resolve, so the schedule would fire at the wrong hour", name, tz), "")
 			} else if _, err := cron.Parse(sched); err != nil {
-				// The same parser fluxrt-background uses: counting fields would
+				// The same parser tide-background uses: counting fields would
 				// let "a b c d e" through, and the app would still never fire.
 				c.emit(diagnostic.CodeBadCron, base+".config.schedule",
-					fmt.Sprintf("cron provider %q: fluxrt-background cannot read the schedule %q, so it would never run", name, sched), "")
+					fmt.Sprintf("cron provider %q: tide-background cannot read the schedule %q, so it would never run", name, sched), "")
 			}
 		case "webhook":
 			// inbound_path is no longer required: the webhook channel primitive
@@ -658,12 +658,12 @@ func (c *checker) checkChannelProviders() {
 			conn, _ := cfg["connector"].(string)
 			if strings.TrimSpace(conn) == "" {
 				c.emit(diagnostic.CodeMissingRequired, base+".config.connector",
-					fmt.Sprintf("connector provider %q has no connector: fluxrt-background would not know which connector to poll", name), "")
+					fmt.Sprintf("connector provider %q has no connector: tide-background would not know which connector to poll", name), "")
 			}
 			trig, _ := cfg["trigger"].(string)
 			if strings.TrimSpace(trig) == "" {
 				c.emit(diagnostic.CodeMissingRequired, base+".config.trigger",
-					fmt.Sprintf("connector provider %q has no trigger: fluxrt-background would not know which event to watch for", name), "")
+					fmt.Sprintf("connector provider %q has no trigger: tide-background would not know which event to watch for", name), "")
 			}
 		}
 	}

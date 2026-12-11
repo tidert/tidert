@@ -52,10 +52,10 @@ func Classify(err error) Info {
 	low := strings.ToLower(msg)
 
 	switch {
-	case strings.Contains(low, "model_not_provided_by_fluxrt") || strings.Contains(low, "is not provided by fluxrt"):
+	case strings.Contains(low, "model_not_provided_by_tide") || strings.Contains(low, "is not provided by tide"):
 		return Info{
 			Error: "This model is not provided by the gateway. Configure your own credentials for this provider, or use a supported model.",
-			Code:  "model_not_provided_by_fluxrt", Category: "configuration", Retry: false, Detail: detail,
+			Code:  "model_not_provided_by_tide", Category: "configuration", Retry: false, Detail: detail,
 		}
 	// the gateway's (bifrost's) own catalog-miss error - happens when an agent's
 	// brain names a local/custom model (e.g. an Ollama tag) but the app
@@ -122,7 +122,7 @@ func Classify(err error) Info {
 }
 
 var permanent = map[string]bool{
-	"model_not_provided_by_fluxrt": true,
+	"model_not_provided_by_tide":   true,
 	"model_not_in_gateway_catalog": true,
 	"model_not_found_at_provider":  true,
 	"invalid_argument":             true,

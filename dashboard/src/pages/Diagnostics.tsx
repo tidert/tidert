@@ -147,8 +147,8 @@ export default function Diagnostics() {
   const onTranscribe = async () => {
     if (!transcribeFile) {
       toast({
-        title: "Aucun fichier",
-        description: "Sélectionne un fichier audio",
+        title: "No file",
+        description: "Choose an audio file",
         variant: "destructive",
       });
       return;

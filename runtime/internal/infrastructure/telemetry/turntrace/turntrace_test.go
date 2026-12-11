@@ -12,7 +12,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func recorder(t *testing.T) (*Recorder, *tracetest.SpanRecorder) {
@@ -39,7 +39,7 @@ func TestTurnTrace_ATurnIsOneTraceWithItsToolsAndTheFailedOneMarked(t *testing.T
 	rec, spans := recorder(t)
 	turn := &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}
 	for _, ev := range []sessionstore.Event{
-		{Type: sessionstore.EventTurnStarted, SessionID: "s1", AppID: "rellay-assistant", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", AppID: "support-assistant", TsUnixNano: at(0), Turn: turn},
 		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
 		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal", DurationMs: 900}},
 		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(3), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "gmail_create_draft"}},
@@ -71,10 +71,10 @@ func TestTurnTrace_ATurnIsOneTraceWithItsToolsAndTheFailedOneMarked(t *testing.T
 	if found.Status().Code == codes.Error {
 		t.Fatal("a tool that answered is marked failed")
 	}
-	if got := attr(root, "fluxrt.context.tokens").AsInt64(); got != 435911 {
+	if got := attr(root, "tide.context.tokens").AsInt64(); got != 435911 {
 		t.Fatalf("context tokens = %d", got)
 	}
-	if !attr(root, "fluxrt.turn.tool_failed").AsBool() {
+	if !attr(root, "tide.turn.tool_failed").AsBool() {
 		t.Fatal("the turn does not say one of its tools failed")
 	}
 	if root.EndTime().Sub(root.StartTime()) != 6*time.Second {

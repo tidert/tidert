@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/identity"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 const companyFileMaxBytes = 5 << 20

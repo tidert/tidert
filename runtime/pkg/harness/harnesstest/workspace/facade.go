@@ -3,4 +3,4 @@
 // Package workspace is the part of internal/infrastructure/modules/workspace a harness may use.
 package workspace
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/workspace"

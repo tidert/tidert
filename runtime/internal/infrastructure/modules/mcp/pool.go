@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type mcpConn interface {

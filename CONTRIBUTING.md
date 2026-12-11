@@ -1,4 +1,4 @@
-# Contributing to FluxRT
+# Contributing to TideRT
 
 ## Prerequisites
 
@@ -9,8 +9,8 @@
 ## Setup
 
 ```bash
-git clone https://github.com/fluxrt/fluxrt.git
-cd fluxrt/runtime                    # the gateway is in gateway/, its dashboard in dashboard/
+git clone https://github.com/tidert/tidert.git
+cd tide/runtime                    # the gateway is in gateway/, its dashboard in dashboard/
 cp config.example.yaml config.yaml   # tune ports + database
 make tidy
 make build
@@ -72,13 +72,13 @@ The maintainer on triage duty gives every new issue and pull request a first ans
 
 ## Adding a module
 
-A module embeds `module.Base` from `runtime/pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `runtime/cmd/fluxrtd/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/infrastructure/modules/decide/` is a short reference.
+A module embeds `module.Base` from `runtime/pkg/module`, registers itself in an `init()` function and is compiled into the daemon by a blank import in `runtime/cmd/tided/main.go`. Follow [How to write a module](docs-site/docs/howtos/write-a-module.md); `internal/infrastructure/modules/decide/` is a short reference.
 
 ## Reporting bugs
 
 A vulnerability is reported privately: see [SECURITY.md](SECURITY.md).
 
-Open a [GitHub issue](https://github.com/fluxrt/fluxrt/issues) with steps to reproduce, the relevant config (sanitize secrets), and your OS + Go version.
+Open a [GitHub issue](https://github.com/tidert/tidert/issues) with steps to reproduce, the relevant config (sanitize secrets), and your OS + Go version.
 
 ## License and sign-off
 

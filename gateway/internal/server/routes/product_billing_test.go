@@ -9,8 +9,8 @@ import (
 
 	"github.com/stripe/stripe-go/v82"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/products"
 )
 
 func productEvent(t *testing.T, typ string, obj map[string]any) stripe.Event {
@@ -21,7 +21,7 @@ func productEvent(t *testing.T, typ string, obj map[string]any) stripe.Event {
 
 func zuriStore(t *testing.T) *products.Store {
 	t.Helper()
-	cat, err := products.ParseCatalog(`[{"id":"zuri","name":"Zuri","apps":["fluxrt-craft"],"tiers":[{"id":"pro","credits":4500,"price_month_cents":1900},{"id":"business","credits":12500,"price_month_cents":4900}]}]`)
+	cat, err := products.ParseCatalog(`[{"id":"zuri","name":"Zuri","apps":["tide-craft"],"tiers":[{"id":"pro","credits":4500,"price_month_cents":1900},{"id":"business","credits":12500,"price_month_cents":4900}]}]`)
 	if err != nil {
 		t.Fatal(err)
 	}

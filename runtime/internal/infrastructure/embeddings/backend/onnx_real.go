@@ -16,9 +16,9 @@ import (
 
 	ort "github.com/yalue/onnxruntime_go"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend/tokenizer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var (
@@ -196,7 +196,7 @@ func buildSessionPool(modelPath string, inNames []string, outName, ep string, pr
 }
 
 func embedSessions() int {
-	if v := os.Getenv("FLUXRT_EMBED_SESSIONS"); v != "" {
+	if v := os.Getenv("TIDE_EMBED_SESSIONS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n
 		}
@@ -212,7 +212,7 @@ func embedSessions() int {
 }
 
 func deviceFromEnv() string {
-	return strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_EMBED_DEVICE")))
+	return strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_EMBED_DEVICE")))
 }
 
 func buildSessionOptions(device string) (*ort.SessionOptions, string) {

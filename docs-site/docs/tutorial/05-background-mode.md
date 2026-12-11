@@ -6,7 +6,7 @@ sidebar_label: "5. Background"
 
 The first four tutorials all ran in `runtime.mode: conversation` -
 the agent only thinks when a user types something. **Background
-mode** flips that: FluxRT wakes the agent on a schedule or when
+mode** flips that: TideRT wakes the agent on a schedule or when
 an external event arrives. No human in the loop.
 
 The smallest background app declares one channel provider and a
@@ -14,7 +14,7 @@ one-line prompt the provider uses to wake the agent.
 
 ## Prerequisites
 
-Same local FluxRT setup and credential as the previous tutorials.
+Same local TideRT setup and credential as the previous tutorials.
 
 ## The YAML
 
@@ -74,7 +74,7 @@ tools:
 ```
 
 What arms the app is the **channel provider**, not `runtime.mode`
-alone: `fluxrt-background` reads
+alone: `tide-background` reads
 `tools.modules.channels.config.providers` and arms one listener per
 entry. A background app without a provider compiles but never
 fires - the daemon says so (`FRT-E0407`).
@@ -90,17 +90,17 @@ Two new things vs the previous tutorials:
 ## Deploy
 
 ```bash
-fluxrt install daily-monitor.yaml
+tide install daily-monitor.yaml
 ```
 
-After install, FluxRT arms the cron provider. At 09:00 on
+After install, TideRT arms the cron provider. At 09:00 on
 weekdays the agent wakes with the activation `message` as input.
 
 ## Try it without waiting for cron
 
 For a faster feedback loop while learning, temporarily change the
 schedule to every minute (`"* * * * *"`), re-install, and watch
-the app's session / activity in the FluxRT UI. Then restore the
+the app's session / activity in the TideRT UI. Then restore the
 weekday schedule.
 
 You can also keep a conversation-mode sibling app that uses

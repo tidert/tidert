@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/mcp"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/mcp"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func stdioServer(pkg string) map[string]any {
@@ -180,7 +180,7 @@ func TestAdvanced_MultiServer_FullPipeline(t *testing.T) {
 		}
 		if hasTool(specs, "mcp_memory__create_entities") {
 			res, err := m.Invoke(ctx, "mcp_memory__create_entities",
-				[]byte(`{"entities":[{"name":"FluxRT","entityType":"project","observations":["mcp-core"]}]}`))
+				[]byte(`{"entities":[{"name":"TideRT","entityType":"project","observations":["mcp-core"]}]}`))
 			if err != nil || !res.Success {
 				t.Errorf("memory.create_entities failed: err=%v res=%+v", err, res)
 			}

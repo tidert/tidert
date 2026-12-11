@@ -6,7 +6,7 @@ sidebar_label: "6. UI surfaces"
 
 So far the agent has been a chat-only thing. In this step you give
 it a **workspace pane**: a side panel the client mounts while the
-agent writes real files with the `filesystem` module. FluxRT
+agent writes real files with the `filesystem` module. TideRT
 apps such as LaTeX, Univer, and Craft use the same shape.
 
 Two pieces:
@@ -107,8 +107,8 @@ right at 60 % width with the `code` renderer (other choices: `react`,
 ## Deploy and chat
 
 ```bash
-fluxrt install workspace-bot.yaml
-fluxrt chat workspace-bot
+tide install workspace-bot.yaml
+tide chat workspace-bot
 ```
 
 When you chat in the daemon's UI, the workspace pane appears on

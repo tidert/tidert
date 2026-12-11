@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"time"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // A customer's message is kept from its arrival until it is in their conversation, so a restart in between

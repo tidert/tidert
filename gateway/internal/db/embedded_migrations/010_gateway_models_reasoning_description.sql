@@ -1,7 +1,7 @@
 -- 010_gateway_models_reasoning_description.sql
 --
 -- Rounds out gateway_models with the metadata a real model provider must
--- publish to its clients (FluxRT is itself a provider now, not only an
+-- publish to its clients (TideRT is itself a provider now, not only an
 -- aggregator): a human description and the reasoning contract.
 --
 --   description        short human blurb shown in model pickers.

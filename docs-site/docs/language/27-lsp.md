@@ -7,7 +7,7 @@ id: lsp
 The `lsp` module runs language servers (pyright, gopls,
 typescript-language-server, ruff, ...) and exposes diagnostics to
 the agent, plus a third tool for the special case of an agent
-editing a FluxRT app's own source: `lsp.diagnostics`,
+editing a TideRT app's own source: `lsp.diagnostics`,
 `lsp.notify_change`, and `lsp.reload_app`.
 
 Agents **can** call these tools when the module is granted. Hooks
@@ -34,7 +34,7 @@ tools:
 |--------|---------|
 | `lsp.diagnostics` | Return current diagnostics for a file. |
 | `lsp.notify_change` | Report that a file changed (optional new `content`) and return diagnostics. |
-| `lsp.reload_app` | Recompile the session's own app from disk and make it live - for an agent that's editing a FluxRT app's own YAML/source, not general-purpose code editing. Refuses if the bundle still has compile errors. |
+| `lsp.reload_app` | Recompile the session's own app from disk and make it live - for an agent that's editing a TideRT app's own YAML/source, not general-purpose code editing. Refuses if the bundle still has compile errors. |
 
 No short PascalCase alias - the LLM sees these under their full
 `lsp.diagnostics` / `lsp.notify_change` / `lsp.reload_app` names.
@@ -71,7 +71,7 @@ binaries (examples):
 | Go | `gopls` |
 | Rust | `rust-analyzer` |
 
-Install the language server on the host; FluxRT does not bundle
+Install the language server on the host; TideRT does not bundle
 them.
 
 ## Cross-references

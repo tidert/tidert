@@ -18,5 +18,5 @@ func CompanyAssetsDir(home, userID string) string {
 		}
 		home = h
 	}
-	return filepath.Join(home, ".fluxrt", "workdirs", "_company", safeSeg(userID))
+	return filepath.Join(home, ".tide", "workdirs", "_company", safeSeg(userID))
 }

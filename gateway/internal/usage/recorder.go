@@ -8,9 +8,9 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/safego"
 )
 
 // Recorder is the async DB writer for usage_events. The chat hot path
@@ -86,7 +86,7 @@ func (r *Recorder) Record(e db.UsageEvent) {
 // recordDrop bumps the local counter, the Prometheus counter, and logs
 // the drop. Previously only the local counter + log fired — the
 // Prometheus metric was registered but never incremented, so the
-// `fluxrt_gateway_usage_events_dropped_total` series was always 0
+// `tide_gateway_usage_events_dropped_total` series was always 0
 // in Grafana even when the queue saturated under load.
 func (r *Recorder) recordDrop(e db.UsageEvent) {
 	r.dropCount.Add(1)

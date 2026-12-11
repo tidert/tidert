@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 func TestHandleEnvelope_StreamedTurnShowsFinal(t *testing.T) {

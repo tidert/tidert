@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-  FluxRT Installer for Windows
-  Usage: iex "& { $(irm https://github.com/fluxrt/fluxrt/releases/latest/download/install.ps1) }"
+  TideRT Installer for Windows
+  Usage: iex "& { $(irm https://github.com/tidert/tidert/releases/latest/download/install.ps1) }"
 #>
 param(
     [string]$Version = "latest"
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "fluxrt/fluxrt"
+$Repo = "tidert/tidert"
 
 # ── Detection ──
 function Detect-Platform {
@@ -30,11 +30,11 @@ function Get-LatestVersion {
 # ── Paths ──
 $Platform = Detect-Platform
 $os, $arch = $Platform.Split("_")
-$InstallRoot = Join-Path $env:LOCALAPPDATA "fluxrt"
-$BinDir = Join-Path $env:LOCALAPPDATA "fluxrt\bin"
-$ConfigDir = Join-Path $env:APPDATA "fluxrt"
+$InstallRoot = Join-Path $env:LOCALAPPDATA "tide"
+$BinDir = Join-Path $env:LOCALAPPDATA "tide\bin"
+$ConfigDir = Join-Path $env:APPDATA "tide"
 
-Write-Host "► FluxRT Installer" -ForegroundColor Cyan
+Write-Host "► TideRT Installer" -ForegroundColor Cyan
 Write-Host "  Platform: $os/$arch"
 
 $VersionTag = if ($Version -eq "latest") { Get-LatestVersion } else { $Version }
@@ -44,27 +44,27 @@ $VerDir = $VersionTag.TrimStart("v")
 $InstallPath = Join-Path $InstallRoot $VerDir
 
 # ── Download ──
-if (Test-Path (Join-Path $InstallPath "fluxrt.exe")) {
-    Write-Host "✓ FluxRT $VersionTag already installed at $InstallPath" -ForegroundColor Green
+if (Test-Path (Join-Path $InstallPath "tide.exe")) {
+    Write-Host "✓ TideRT $VersionTag already installed at $InstallPath" -ForegroundColor Green
 } else {
-    $Asset = "fluxrt-${VerDir}-${os}-${arch}.tar.gz"
+    $Asset = "tide-${VerDir}-${os}-${arch}.tar.gz"
     $DownloadUrl = "https://github.com/$Repo/releases/download/$VersionTag/$Asset"
 
     Write-Host "► Downloading $Asset..." -ForegroundColor Cyan
-    $tmp = Join-Path $env:TEMP "fluxrt-install"
+    $tmp = Join-Path $env:TEMP "tide-install"
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
     try {
-        Invoke-WebRequest -Uri $DownloadUrl -OutFile (Join-Path $tmp "fluxrt.tar.gz") -UseBasicParsing
+        Invoke-WebRequest -Uri $DownloadUrl -OutFile (Join-Path $tmp "tide.tar.gz") -UseBasicParsing
     } catch {
         throw "Failed to download $DownloadUrl`nCheck https://github.com/$Repo/releases for available releases."
     }
 
     New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
-    tar xzf (Join-Path $tmp "fluxrt.tar.gz") -C $InstallPath --strip-components=1
+    tar xzf (Join-Path $tmp "tide.tar.gz") -C $InstallPath --strip-components=1
     Remove-Item -Recurse -Force $tmp
 
-    Write-Host "✓ FluxRT $VersionTag installed at $InstallPath" -ForegroundColor Green
+    Write-Host "✓ TideRT $VersionTag installed at $InstallPath" -ForegroundColor Green
 }
 
 # ── Current symlink (directory junction) ──
@@ -74,7 +74,7 @@ New-Item -ItemType Junction -Path $CurrentLink -Target $InstallPath | Out-Null
 
 # ── Copy user-facing binaries to BinDir ──
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-$binaries = @("fluxrt.exe", "fluxrtd.exe", "fluxrt-gateway.exe")
+$binaries = @("tide.exe", "tided.exe", "tide-gateway.exe")
 foreach ($b in $binaries) {
     $src = Join-Path $CurrentLink $b
     $dst = Join-Path $BinDir $b
@@ -107,29 +107,29 @@ if (-not (Test-Path $ConfigFile)) {
 }
 
 # ── Service ──
-$fluxrtdBin = Join-Path $BinDir "fluxrtd.exe"
-if (Test-Path $fluxrtdBin) {
+$tidedBin = Join-Path $BinDir "tided.exe"
+if (Test-Path $tidedBin) {
     Write-Host "► Installing Windows service..." -ForegroundColor Cyan
-    & $fluxrtdBin -config $ConfigFile install 2>$null
+    & $tidedBin -config $ConfigFile install 2>$null
     if ($LASTEXITCODE -eq 0) {
         Write-Host "✓ Service registered" -ForegroundColor Green
     } else {
-        Write-Host "⚠ Service registration skipped (run as Administrator: fluxrtd -config $ConfigFile install)" -ForegroundColor Yellow
+        Write-Host "⚠ Service registration skipped (run as Administrator: tided -config $ConfigFile install)" -ForegroundColor Yellow
     }
 }
 
 # ── Done ──
 Write-Host ""
-Write-Host "✓ FluxRT $VersionTag is ready!" -ForegroundColor Green
+Write-Host "✓ TideRT $VersionTag is ready!" -ForegroundColor Green
 Write-Host ""
 Write-Host "  Commands:"
-Write-Host "    fluxrt chat          Launch the TUI"
-Write-Host "    fluxrt list          List installed apps"
-Write-Host "    fluxrt upgrade       Check for updates"
-Write-Host "    fluxrtd status       Daemon status"
+Write-Host "    tide chat          Launch the TUI"
+Write-Host "    tide list          List installed apps"
+Write-Host "    tide upgrade       Check for updates"
+Write-Host "    tided status       Daemon status"
 Write-Host ""
 Write-Host "  Next steps:"
 Write-Host "    1. Edit config: $ConfigFile"
-Write-Host "    2. Start daemon: fluxrtd -config $ConfigFile run"
-Write-Host "    3. Open TUI:     fluxrt chat"
+Write-Host "    2. Start daemon: tided -config $ConfigFile run"
+Write-Host "    3. Open TUI:     tide chat"
 Write-Host ""

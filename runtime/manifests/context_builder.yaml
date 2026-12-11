@@ -9,4 +9,4 @@ tools:
   - { name: browse_category, description: List tools in a category., risk_level: low, params: [{name: category, type: string, required: true}] }
   - { name: ask_user, description: Pause and ask the user a question., risk_level: low, params: [{name: question, type: string, required: true}] }
   - { name: use_skill, description: Activate a skill for the next turn., risk_level: low, params: [{name: command, type: string, required: true}] }
-  - { name: call_app, description: Invoke another FluxRT app., risk_level: medium, params: [{name: app_id, type: string, required: true}, {name: input, type: string}] }
+  - { name: call_app, description: Invoke another TideRT app., risk_level: medium, params: [{name: app_id, type: string, required: true}, {name: input, type: string}] }

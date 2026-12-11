@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
 )
 
 type Deps struct {

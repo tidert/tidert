@@ -3,7 +3,7 @@
 // Package config is the part of internal/platform/config a harness may use.
 package config
 
-import "github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+import "github.com/tidert/tidert/runtime/internal/platform/config"
 
 var Defaults = config.Defaults
 

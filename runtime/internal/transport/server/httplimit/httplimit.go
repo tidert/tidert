@@ -13,7 +13,7 @@ package httplimit
 
 import (
 	"encoding/json"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"net/http"
 	"sync"
 	"time"

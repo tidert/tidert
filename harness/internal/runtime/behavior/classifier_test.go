@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func TestClassifier_ShouldSkipFollowup(t *testing.T) {
@@ -75,7 +75,7 @@ func TestClassifier_FormatDirectiveMessage(t *testing.T) {
 		`type="behavior_classifier"`, `complexity="complex"`, `risk="high"`,
 		"Explore the module first", "2. Write a numbered plan",
 		"Plan and get user approval",
-		"</fluxrt-directive>",
+		"</tide-directive>",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("directive missing %q:\n%s", want, out)

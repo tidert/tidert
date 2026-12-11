@@ -155,8 +155,8 @@ other says "allowed to reach *this specific* id".
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-parallel-spawn.yaml
-fluxrt chat tuto-parallel-spawn
+tide install tuto-parallel-spawn.yaml
+tide chat tuto-parallel-spawn
 ```
 
 Type this as your message:

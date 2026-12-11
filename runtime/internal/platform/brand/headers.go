@@ -4,11 +4,11 @@ import "net/http"
 
 const HeaderPrefix = "X-Runtime-"
 
-const formerHeaderPrefix = "X-FluxRT-"
+const formerHeaderPrefix = "X-TideRT-"
 
 const UserHeader = "Runtime-User"
 
-const formerUserHeader = "FluxRT-User"
+const formerUserHeader = "TideRT-User"
 
 func User(h http.Header) string {
 	if v := h.Get(UserHeader); v != "" {

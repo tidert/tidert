@@ -1,4 +1,4 @@
-# Apps from fluxrt-bridge/examples that reference modules outside the
+# Apps from tide-bridge/examples that reference modules outside the
 # 24 modules shipped by the Python daemon. These would fail to validate in
 # Python too (they require plugin-supplied or MCP-provided modules).
 # Maintained as a glob list, one pattern per line, `#` for comments.

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func teamChannelHarness(t *testing.T) (*appMgrHarness, string) {
@@ -64,7 +64,7 @@ func connectedApp(scope string, agents ...string) *v1Principal {
 		list = append(list, a)
 	}
 	return &v1Principal{Kind: v1Account, Account: "ada", bearer: "delegated", Claims: &VerifierClaims{UserID: "ada", Raw: map[string]any{
-		"act": map[string]any{"sub": "https://mcp.fluxrt.dev"}, "agents": list, "scope": scope, "grant": "grant-1",
+		"act": map[string]any{"sub": "https://mcp.tidert.dev"}, "agents": list, "scope": scope, "grant": "grant-1",
 	}}}
 }
 

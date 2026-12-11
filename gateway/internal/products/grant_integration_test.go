@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func TestPaymentsArrivingTogetherEachBuyTheirMonthsEvenOnTwoGateways(t *testing.T) {

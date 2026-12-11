@@ -47,7 +47,7 @@ func TestPublicAPI_ACustomerConversesWithTheOwnersAgentWithoutAnIdentityProvider
 // comes from that one address. The per-address limit is for browsers; a secret
 // key, which never leaves a server, is limited per key and per customer instead.
 func TestPublicAPI_CustomersOfOneServerAreNotCappedByItsAddress(t *testing.T) {
-	t.Setenv("FLUXRT_VISITOR_MESSAGES_PER_IP_HOUR", "2")
+	t.Setenv("TIDE_VISITOR_MESSAGES_PER_IP_HOUR", "2")
 	g := newHotPathRig(t, true)
 	key := g.publishedKey(t)
 	for i := range 4 {

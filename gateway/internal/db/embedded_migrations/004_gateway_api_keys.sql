@@ -1,14 +1,14 @@
 -- 004_gateway_api_keys.sql
 --
--- Personal API keys (sk-fluxrt-XXX...) — alternative à l'auth JWT.
+-- Personal API keys (sk-tide-XXX...) — alternative à l'auth JWT.
 -- Le user voit ses clés comme chez OpenAI / Anthropic / Mistral :
 -- création depuis dashboard, scope par clé, révocation individuelle.
 -- Une fois validée, la clé résout vers le MÊME user_id que le JWT du
 -- même user, donc le quota / billing / BYOK / plans / stats utilisent
 -- la même source de vérité — zéro impact downstream.
 --
--- Format wire :  sk-fluxrt-<43-char base64url>     ( = 32 bytes random)
---    Affichage  :  sk-fluxrt-XXXXXXXXXXXX...        (12 premiers chars)
+-- Format wire :  sk-tide-<43-char base64url>     ( = 32 bytes random)
+--    Affichage  :  sk-tide-XXXXXXXXXXXX...        (12 premiers chars)
 --    Stockage   :  SHA-256(full token) en TEXT hex     (jamais le secret en clair)
 --
 -- Idempotent : tous les CREATE / CREATE INDEX guardent IF NOT EXISTS.
@@ -19,12 +19,12 @@ CREATE TABLE IF NOT EXISTS gateway_api_keys (
     -- Identité de la clé (PK + référence pour audit/usage).
     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    -- Owner. user_id vit dans le service auth (fluxrt-auth), donc PAS
+    -- Owner. user_id vit dans le service auth (tide-auth), donc PAS
     -- de FK cross-DB ici — on stocke juste la valeur. Validation que
     -- l'user_id existe est faite côté CREATE via le JWT du caller.
     user_id      text NOT NULL,
 
-    -- Affichage public ("sk-fluxrt-xK3pQ7vR..." les 12 premiers chars).
+    -- Affichage public ("sk-tide-xK3pQ7vR..." les 12 premiers chars).
     -- Sert au dashboard pour lister les clés sans jamais voir le secret.
     prefix       text NOT NULL,
 
@@ -82,7 +82,7 @@ CREATE OR REPLACE VIEW gateway_api_keys_active AS
       AND (expires_at IS NULL OR expires_at > NOW());
 
 COMMENT ON TABLE  gateway_api_keys IS
-    'Personal API tokens (sk-fluxrt-*). Resolve to the same user_id as the JWT path; zero impact on existing quota/usage/billing.';
+    'Personal API tokens (sk-tide-*). Resolve to the same user_id as the JWT path; zero impact on existing quota/usage/billing.';
 COMMENT ON COLUMN gateway_api_keys.hash IS
     'SHA-256 hex of the full token. The secret is shown to the user EXACTLY ONCE at create time and never stored.';
 

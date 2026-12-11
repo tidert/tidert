@@ -9,12 +9,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // mountPublishedProjects registers the creator-side management routes of
-// FluxRT-as-a-backend. Called only when public_api.enabled is on.
+// TideRT-as-a-backend. Called only when public_api.enabled is on.
 func (d *Daemon) mountPublishedProjects(r chi.Router) {
 	r.Route("/api/published-projects", func(r chi.Router) {
 		r.Get("/", d.listPublishedProjects)

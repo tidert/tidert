@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
-// liveFakeDaemon stands in for fluxrtd's own API - the real boundary a
+// liveFakeDaemon stands in for tided's own API - the real boundary a
 // dashboard edit has to cross to actually reach the agent: a real
 // ChannelProcessor.Process() call ends here, the same HTTP shape the real
 // daemon exposes (POST .../blobs, POST .../sessions).
@@ -75,7 +75,7 @@ func liveWriteJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// newLiveCronRearm mirrors cmd/fluxrt-background/main.go's rearmFunc cron
+// newLiveCronRearm mirrors cmd/tide-background/main.go's rearmFunc cron
 // branch exactly (mgr.Arm + ca.Arm) - a real rearm, not a stub, so this test
 // proves the same code path production wires up.
 func newLiveCronRearm(st *store.Store, mgr *processor.Manager, ca *cron.Adapter) func(context.Context, CreateTriggerRequest) (store.Trigger, error) {
@@ -108,7 +108,7 @@ func newLiveCronRearm(st *store.Store, mgr *processor.Manager, ca *cron.Adapter)
 // reports back. Every piece is real: a real cron.Adapter, a real
 // processor.Manager/ChannelProcessor, a real HTTP round trip through
 // opsRoutes for create/fire/update-message/update-attachment, and a fake
-// daemon standing in only for fluxrtd itself (the actual LLM call is out
+// daemon standing in only for tided itself (the actual LLM call is out
 // of this component's boundary - "reaches the agent" here means reaches the
 // session-create call carrying the rendered message and attachment, exactly
 // what the real daemon would hand to the agent).

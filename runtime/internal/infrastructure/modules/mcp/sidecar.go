@@ -116,7 +116,7 @@ func ensureWrapper() string {
 		if err != nil {
 			return
 		}
-		dir := filepath.Join(home, ".fluxrt", "mcp")
+		dir := filepath.Join(home, ".tide", "mcp")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return
 		}

@@ -10,7 +10,7 @@ to the team.
 |---|---|
 | Paul Mbathé | [@mbathe](https://github.com/mbathe) |
 
-## Maintainers (`@fluxrt/maintainers`)
+## Maintainers (`@tidert/maintainers`)
 
 | Name | GitHub |
 |---|---|
@@ -21,23 +21,23 @@ to the team.
 
 | Area | Team | Lead | Approvers | Reviewers |
 |---|---|---|---|---|
-| Runtime core | `@fluxrt/runtime-core` | Paul Mbathé | Paul Mbathé, Armel Fotsoh ([@armelCPU](https://github.com/armelCPU)) | — |
-| Agent engine | `@fluxrt/agent-engine` | Paul Mbathé | Paul Mbathé, Armel Fotsoh | — |
-| Models and gateway | `@fluxrt/models-gateway` | Paul Mbathé | Paul Mbathé | — |
-| Tools and integrations | `@fluxrt/tools-integrations` | Paul Mbathé | Paul Mbathé | — |
-| Interface | `@fluxrt/interface` | Paul Mbathé | Paul Mbathé | — |
-| CLI and SDK | `@fluxrt/cli-sdk` | Paul Mbathé | Paul Mbathé | — |
-| Documentation | `@fluxrt/docs` | Paul Mbathé | Paul Mbathé | — |
+| Runtime core | `@tidert/runtime-core` | Paul Mbathé | Paul Mbathé, Armel Fotsoh ([@armelCPU](https://github.com/armelCPU)) | — |
+| Agent engine | `@tidert/agent-engine` | Paul Mbathé | Paul Mbathé, Armel Fotsoh | — |
+| Models and gateway | `@tidert/models-gateway` | Paul Mbathé | Paul Mbathé | — |
+| Tools and integrations | `@tidert/tools-integrations` | Paul Mbathé | Paul Mbathé | — |
+| Interface | `@tidert/interface` | Paul Mbathé | Paul Mbathé | — |
+| CLI and SDK | `@tidert/cli-sdk` | Paul Mbathé | Paul Mbathé | — |
+| Documentation | `@tidert/docs` | Paul Mbathé | Paul Mbathé | — |
 
 ## Groups
 
 | Group | Team | Lead | Members |
 |---|---|---|---|
-| AI frontier | `@fluxrt/ai-frontier` | Paul Mbathé | Paul Mbathé |
-| Security | `@fluxrt/security` | Paul Mbathé | Paul Mbathé |
-| Performance and scale | `@fluxrt/performance` | Paul Mbathé | Paul Mbathé |
-| Developer experience | `@fluxrt/developer-experience` | Paul Mbathé | Paul Mbathé |
-| Releases and infrastructure | `@fluxrt/releases` | Paul Mbathé | Paul Mbathé |
+| AI frontier | `@tidert/ai-frontier` | Paul Mbathé | Paul Mbathé |
+| Security | `@tidert/security` | Paul Mbathé | Paul Mbathé |
+| Performance and scale | `@tidert/performance` | Paul Mbathé | Paul Mbathé |
+| Developer experience | `@tidert/developer-experience` | Paul Mbathé | Paul Mbathé |
+| Releases and infrastructure | `@tidert/releases` | Paul Mbathé | Paul Mbathé |
 
 A group needs at least two members; until it has them, the lead maintainer holds it.
 

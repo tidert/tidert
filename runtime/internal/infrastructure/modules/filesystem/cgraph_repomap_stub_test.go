@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
+	"github.com/tidert/tidert/runtime/internal/application/repomap"
 )
 
 func TestFallbackRepoMap(t *testing.T) {

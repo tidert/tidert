@@ -14,7 +14,7 @@ import (
 
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 // harness_tool_specs.json is a snapshot of the default harness's built-in tools, a

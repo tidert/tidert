@@ -14,12 +14,12 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func htrace(format string, args ...any) {
-	if os.Getenv("FLUXRT_LLM_TRACE") == "" {
+	if os.Getenv("TIDE_LLM_TRACE") == "" {
 		return
 	}
 	fmt.Fprintf(os.Stderr, "[llm-trace] "+format+"\n", args...)

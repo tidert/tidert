@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"io"
 	"log/slog"
 	"net/http"
@@ -22,9 +22,9 @@ var backgroundStopGrace = 10 * time.Second
 
 func defaultOpsTokenPath() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".fluxrt", "bg-ops.token")
+		return filepath.Join(home, ".tide", "bg-ops.token")
 	}
-	return filepath.Join(".fluxrt", "bg-ops.token")
+	return filepath.Join(".tide", "bg-ops.token")
 }
 
 func loadOrCreateOpsToken(path string) (string, error) {
@@ -61,20 +61,20 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 	if !bg.Manage {
 		return
 	}
-	if bg.OpsToken == "" && os.Getenv("FLUXRT_BG_OPS_TOKEN") == "" {
+	if bg.OpsToken == "" && os.Getenv("TIDE_BG_OPS_TOKEN") == "" {
 		tok, err := loadOrCreateOpsToken(defaultOpsTokenPath())
 		if err != nil {
 			d.logger.Error("background: could not provision an ops token; /ops/* will run unauthenticated", slog.String("err", err.Error()))
 		} else {
 			d.cfg.Background.OpsToken = tok
-			_ = os.Setenv("FLUXRT_BG_OPS_TOKEN", tok)
+			_ = os.Setenv("TIDE_BG_OPS_TOKEN", tok)
 			bg = d.cfg.Background
 		}
 	}
 	binary := bg.Binary
 	if binary == "" {
 		if exe, err := os.Executable(); err == nil {
-			binary = filepath.Join(filepath.Dir(exe), "fluxrt-background")
+			binary = filepath.Join(filepath.Dir(exe), "tide-background")
 		}
 	}
 	if binary == "" {
@@ -88,28 +88,28 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 	}
 
 	env := append(os.Environ(),
-		"FLUXRT_BG_HTTP_ADDR="+hostPort(bg.OpsURL, "127.0.0.1:8090"),
-		fmt.Sprintf("FLUXRT_BG_DAEMON_URL=http://127.0.0.1:%d", d.cfg.Server.Port),
-		"FLUXRT_BG_APPS_DIR="+d.cfg.Apps.Root,
+		"TIDE_BG_HTTP_ADDR="+hostPort(bg.OpsURL, "127.0.0.1:8090"),
+		fmt.Sprintf("TIDE_BG_DAEMON_URL=http://127.0.0.1:%d", d.cfg.Server.Port),
+		"TIDE_BG_APPS_DIR="+d.cfg.Apps.Root,
 	)
 	if bg.PauseAfterFailures != 0 {
-		env = append(env, fmt.Sprintf("FLUXRT_BG_PAUSE_AFTER_FAILURES=%d", bg.PauseAfterFailures))
+		env = append(env, fmt.Sprintf("TIDE_BG_PAUSE_AFTER_FAILURES=%d", bg.PauseAfterFailures))
 	}
 	if bg.TestTriggerTTL != 0 {
-		env = append(env, fmt.Sprintf("FLUXRT_BG_TEST_TRIGGER_TTL_SEC=%d", int(bg.TestTriggerTTL.Seconds())))
+		env = append(env, fmt.Sprintf("TIDE_BG_TEST_TRIGGER_TTL_SEC=%d", int(bg.TestTriggerTTL.Seconds())))
 	}
-	if os.Getenv("FLUXRT_BG_DB_DSN") == "" {
+	if os.Getenv("TIDE_BG_DB_DSN") == "" {
 		if home, err := os.UserHomeDir(); err == nil {
-			dbPath := filepath.Join(home, ".fluxrt", "fluxrt-background.db")
+			dbPath := filepath.Join(home, ".tide", "tide-background.db")
 			_ = os.MkdirAll(filepath.Dir(dbPath), 0o755)
-			env = append(env, "FLUXRT_BG_DB_DSN="+dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+			env = append(env, "TIDE_BG_DB_DSN="+dbPath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 		}
 	}
 	if bg.ServiceJWT != "" {
-		env = append(env, "FLUXRT_BG_SERVICE_JWT="+bg.ServiceJWT)
+		env = append(env, "TIDE_BG_SERVICE_JWT="+bg.ServiceJWT)
 	}
 	if bg.OpsToken != "" {
-		env = append(env, "FLUXRT_BG_OPS_TOKEN="+bg.OpsToken)
+		env = append(env, "TIDE_BG_OPS_TOKEN="+bg.OpsToken)
 	}
 	healthURL := strings.TrimRight(bg.OpsURL, "/") + "/healthz"
 

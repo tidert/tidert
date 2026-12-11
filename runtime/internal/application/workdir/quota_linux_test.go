@@ -67,14 +67,14 @@ func TestQuota_EachUserSpaceGetsItsOwnProjectAndEverythingInsideCounts(t *testin
 
 func TestQuota_AnExistingSpaceIsTaggedWithAllItsFiles(t *testing.T) {
 	home := quotaHome(t)
-	old := filepath.Join(home, ".fluxrt", "workdirs", "app", "carol", "s-old", "sub")
+	old := filepath.Join(home, ".tide", "workdirs", "app", "carol", "s-old", "sub")
 	os.MkdirAll(old, 0o755)
 	os.WriteFile(filepath.Join(old, "kept.txt"), []byte("before quotas"), 0o644)
 	os.Symlink("/etc/passwd", filepath.Join(old, "link"))
 	if _, err := Resolve(Request{AppID: "app", UserID: "carol", SessionID: "s-new", Home: home}); err != nil {
 		t.Fatal(err)
 	}
-	id, _, _ := projectOf(filepath.Join(home, ".fluxrt", "workdirs", "app", "carol"))
+	id, _, _ := projectOf(filepath.Join(home, ".tide", "workdirs", "app", "carol"))
 	fd, _, err := openNoFollow(filepath.Join(old, "kept.txt"))
 	if err != nil {
 		t.Fatal(err)

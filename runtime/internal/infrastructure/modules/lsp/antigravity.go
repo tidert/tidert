@@ -19,7 +19,7 @@ type colInfo struct {
 }
 
 // validateJSONFile runs syntax validation for every JSON file, then the
-// FluxRT Antigravity schema contract when the basename matches.
+// TideRT Antigravity schema contract when the basename matches.
 func validateJSONFile(path, content string) []Diagnostic {
 	if d := validateJSON(content); len(d) > 0 {
 		return d

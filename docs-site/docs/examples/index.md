@@ -33,11 +33,11 @@ agents:
 ```
 
 Deploy + chat (against a daemon on the default
-`http://127.0.0.1:8000` - set `FLUXRT_URL` to point elsewhere):
+`http://127.0.0.1:8000` - set `TIDE_URL` to point elsewhere):
 
 ```bash
-fluxrt install smallest.yaml
-fluxrt chat smallest
+tide install smallest.yaml
+tide chat smallest
 ```
 
 ## Canonical 8-block reference
@@ -60,8 +60,8 @@ and the deploy command.
 The most reliable check for any YAML in these docs:
 
 1. Save it to a file.
-2. `fluxrt install <file>` - the daemon compiles it server-side;
+2. `tide install <file>` - the daemon compiles it server-side;
    a failure here means the YAML is structurally wrong.
-3. `fluxrt chat <app-id>` and send the prompt shown in the
+3. `tide chat <app-id>` and send the prompt shown in the
    example - the TUI streams the reply the same way a real
    session would.

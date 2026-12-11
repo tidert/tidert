@@ -3,7 +3,7 @@
 // Package errclass is the part of internal/application/errclass a harness may use.
 package errclass
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/errclass"
+import "github.com/tidert/tidert/runtime/internal/application/errclass"
 
 var Classify = errclass.Classify
 var ForAudience = errclass.ForAudience

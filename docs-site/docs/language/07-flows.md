@@ -16,7 +16,7 @@ reachability, cycles) are validated when the app is compiled.
 
 ## Why flows?
 
-Two coordination paradigms exist in FluxRT:
+Two coordination paradigms exist in TideRT:
 
 - **Implicit** - the coordinator agent decides who to call next via
   the `Agent` tool (`agent_spawn` module). Flexible but every

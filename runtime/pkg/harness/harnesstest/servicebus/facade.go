@@ -3,6 +3,6 @@
 // Package servicebus is the part of internal/application/core/servicebus a harness may use.
 package servicebus
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
+import "github.com/tidert/tidert/runtime/internal/application/core/servicebus"
 
 var New = servicebus.New

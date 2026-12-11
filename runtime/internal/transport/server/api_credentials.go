@@ -6,7 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
+	"github.com/tidert/tidert/runtime/internal/application/credentials"
 )
 
 func (d *Daemon) credsReady(w http.ResponseWriter) bool {

@@ -7,7 +7,7 @@
 # win: +5-15 % throughput at zero source change.
 #
 # Pre-reqs:
-#   - gateway-go running with FLUXRT_GATEWAY_PPROF=1
+#   - gateway-go running with TIDE_GATEWAY_PPROF=1
 #   - your real workload (or the load harness) hitting it
 #   - Go 1.21+ in PATH
 #

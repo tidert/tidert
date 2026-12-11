@@ -59,7 +59,7 @@ Output is printed every 2 s and a final report JSON saved under
 
 ```bash
 # Restart gateway with pprof endpoints exposed.
-FLUXRT_GATEWAY_PPROF=1 ./gateway-go &
+TIDE_GATEWAY_PPROF=1 ./gateway-go &
 
 # Mock upstream tuned to mimic real provider latency.
 ./mockupstream.exe --listen :9001 --base-ms 200 --jitter-ms 80 \

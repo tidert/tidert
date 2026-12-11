@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type approvalCardKey struct{}

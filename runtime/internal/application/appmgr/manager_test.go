@@ -17,12 +17,12 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func repoManifestsDir(t *testing.T) string {
@@ -246,7 +246,7 @@ func TestInstall_AppIDMismatchRejected(t *testing.T) {
 	}
 }
 
-// A bare "fluxrt install my-app.yaml" (the shape almost every tutorial's
+// A bare "tide install my-app.yaml" (the shape almost every tutorial's
 // single-agent example uses) must install cleanly - no bundle directory
 // required, and the file's own name is irrelevant to the app_id check
 // (unlike a directory source, which must be named after the app_id).

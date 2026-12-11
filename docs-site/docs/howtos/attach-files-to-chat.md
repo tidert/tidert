@@ -168,7 +168,7 @@ but the agent answers like nothing was attached.
 
 Check, in order:
 
-1. **Did the upload succeed?** In the FluxRT UI, confirm the
+1. **Did the upload succeed?** In the TideRT UI, confirm the
    file chip shows on the sent message rather than an error
    toast (oversized file, wrong category, or over the 10-file
    cap all get rejected client-side before send).

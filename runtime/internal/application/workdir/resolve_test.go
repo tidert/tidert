@@ -120,7 +120,7 @@ func TestResolve_Auto_HostileIdsCannotTraverse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	base := canonical(filepath.Join(home, ".fluxrt", "workdirs"))
+	base := canonical(filepath.Join(home, ".tide", "workdirs"))
 	if !within(base, got) {
 		t.Errorf("hostile ids escaped the workdirs tree: got=%q base=%q", got, base)
 	}
@@ -138,7 +138,7 @@ func TestNormalizeMode(t *testing.T) {
 
 func TestResolve_OwnAreaOnly(t *testing.T) {
 	home := t.TempDir()
-	root := filepath.Join(home, ".fluxrt", "workdirs")
+	root := filepath.Join(home, ".tide", "workdirs")
 	own := filepath.Join(root, "chat", "alice", "s1")
 	other := filepath.Join(root, "chat", "bob", "s2")
 	for _, d := range []string{own, other} {

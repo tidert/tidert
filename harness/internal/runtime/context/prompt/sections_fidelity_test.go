@@ -4,17 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/prompt"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	domainmodule "github.com/tidert/tidert/runtime/pkg/harness/module"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func boolp(b bool) *bool { return &b }
 
 func TestAuthorityPreamble_PresentForAgent_AbsentForNil(t *testing.T) {
 	s := prompt.AuthorityPreambleSection{}
-	if out := s.Render(prompt.PromptContext{Agent: &schema.Agent{ID: "a"}}); !strings.Contains(out, "SUPERVISOR AUTHORITY") || !strings.Contains(out, "<fluxrt-protocol") {
+	if out := s.Render(prompt.PromptContext{Agent: &schema.Agent{ID: "a"}}); !strings.Contains(out, "SUPERVISOR AUTHORITY") || !strings.Contains(out, "<tide-protocol") {
 		t.Errorf("preamble missing for real agent: %q", out)
 	}
 	if out := s.Render(prompt.PromptContext{}); out != "" {

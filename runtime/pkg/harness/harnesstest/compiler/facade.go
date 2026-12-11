@@ -3,7 +3,7 @@
 // Package compiler is the part of internal/application/compiler a harness may use.
 package compiler
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+import "github.com/tidert/tidert/runtime/internal/application/compiler"
 
 type Compiler = compiler.Compiler
 

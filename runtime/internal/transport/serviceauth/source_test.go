@@ -25,14 +25,14 @@ func TestSource_AServiceKeyBecomesOneHourTokensRenewedOnce(t *testing.T) {
 	}))
 	defer auth.Close()
 
-	t.Setenv("FLUXRT_SERVICE_KEY", "")
-	t.Setenv("FLUXRT_BG_SERVICE_JWT", "static-jwt")
-	if got := FromEnv(auth.URL, "FLUXRT_BG_SERVICE_JWT").Token(context.Background()); got != "static-jwt" {
+	t.Setenv("TIDE_SERVICE_KEY", "")
+	t.Setenv("TIDE_BG_SERVICE_JWT", "static-jwt")
+	if got := FromEnv(auth.URL, "TIDE_BG_SERVICE_JWT").Token(context.Background()); got != "static-jwt" {
 		t.Fatalf("without a key the configured token is kept: %q", got)
 	}
 
-	t.Setenv("FLUXRT_SERVICE_KEY", "dk_service")
-	s := FromEnv(auth.URL, "FLUXRT_BG_SERVICE_JWT")
+	t.Setenv("TIDE_SERVICE_KEY", "dk_service")
+	s := FromEnv(auth.URL, "TIDE_BG_SERVICE_JWT")
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)

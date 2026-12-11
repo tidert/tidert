@@ -13,8 +13,8 @@ on Linux or macOS, with Go 1.27 or Docker.
 ## With Docker: runtime, gateway and dashboard
 
 ```bash
-git clone https://github.com/fluxrt/fluxrt.git
-cd fluxrt/deploy/quickstart
+git clone https://github.com/tidert/tidert.git
+cd tide/deploy/quickstart
 ./up.sh
 ```
 
@@ -24,7 +24,7 @@ On this machine only:
 | --- | --- |
 | Runtime | `http://127.0.0.1:8000` |
 | Model gateway | `http://127.0.0.1:8002` |
-| Gateway dashboard | `http://127.0.0.1:8080`, signed in with `FLUXRT_GATEWAY_ADMIN_KEY` from `deploy/quickstart/.env` |
+| Gateway dashboard | `http://127.0.0.1:8080`, signed in with `TIDE_GATEWAY_ADMIN_KEY` from `deploy/quickstart/.env` |
 
 In the dashboard, add a provider and its key, then a model: the runtime's
 agents reach it through the gateway. `docker compose down` stops everything;
@@ -33,19 +33,19 @@ the data stays in Docker volumes.
 ## From source
 
 ```bash
-git clone https://github.com/fluxrt/fluxrt.git
-cd fluxrt/runtime
+git clone https://github.com/tidert/tidert.git
+cd tide/runtime
 make build
-./bin/fluxrtd -config config.example.yaml run
+./bin/tided -config config.example.yaml run
 ```
 
-`make build` puts the runtime, its workers and the `fluxrt` CLI in `runtime/bin/`. The gateway builds on its own in `gateway/`, its dashboard in `dashboard/`.
+`make build` puts the runtime, its workers and the `tide` CLI in `runtime/bin/`. The gateway builds on its own in `gateway/`, its dashboard in `dashboard/`.
 Every value of the config can come from the environment (`${NAME}`), so the
 same file serves your laptop and your servers.
 
 ## Plug in your product
 
-- [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product):
+- [Connect your product](https://github.com/tidert/tidert/tree/main/runtime/examples/connect-your-product):
   a small shop with its own users, its tools over MCP, an approval card and
   its own chat page, running in a few minutes.
 - [Plug in your interface](/docs/api/api-your-interface): what your screens
@@ -57,8 +57,8 @@ same file serves your laptop and your servers.
 
 An agent is an `app.yaml`: its model, its instructions, its tools and the
 actions that need a person's approval. Start with the
-[Tutorial](/docs/tutorial/), then install it with `fluxrt install` and
-talk to it with `fluxrt chat`.
+[Tutorial](/docs/tutorial/), then install it with `tide install` and
+talk to it with `tide chat`.
 
 ## Related
 

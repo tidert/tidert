@@ -40,7 +40,7 @@ func TestVerifier_SetAPIKey_StateChanges(t *testing.T) {
 }
 
 // TestVerifier_DispatchToAPIKeyVerifier confirms that when (a) apiKey
-// is set AND (b) token has the fluxrt prefix, the dispatch routes
+// is set AND (b) token has the tide prefix, the dispatch routes
 // the call into APIKeyVerifier.Verify rather than touching any JWT
 // code. We assert this by relying on the defensive nil-cache guard:
 // an APIKeyVerifier with nil cache returns "api_keys_disabled".
@@ -50,7 +50,7 @@ func TestVerifier_DispatchToAPIKeyVerifier(t *testing.T) {
 	ak := &APIKeyVerifier{} // nil cache+pool → returns "api_keys_disabled"
 	v.SetAPIKey(ak)
 
-	_, err := v.Verify("sk-fluxrt-xK3pQ7vR2NfWtY8aB4cD9hG6mE1iJ5kL")
+	_, err := v.Verify("sk-tide-xK3pQ7vR2NfWtY8aB4cD9hG6mE1iJ5kL")
 	if err == nil {
 		t.Fatal("expected error from APIKeyVerifier (no pool wired)")
 	}
@@ -83,7 +83,7 @@ func TestVerifier_NoDispatchWithoutAPIKey(t *testing.T) {
 // doesn't drift. Clients embed this constant in SDKs and dashboards;
 // changing it is a breaking change.
 func TestAPIKeyPrefixIsStable(t *testing.T) {
-	const expected = "sk-fluxrt-"
+	const expected = "sk-tide-"
 	if APIKeyPrefix != expected {
 		t.Fatalf("APIKeyPrefix = %q, want %q — this is a breaking change for SDKs",
 			APIKeyPrefix, expected)

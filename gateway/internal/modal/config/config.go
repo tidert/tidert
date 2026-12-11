@@ -83,49 +83,49 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		ListenAddr:           getString("FLUXRT_MODAL_ADDR", ":8003"),
-		LogLevel:             getString("FLUXRT_MODAL_LOG_LEVEL", "info"),
-		DatabaseURL:          getString("FLUXRT_GATEWAY_DATABASE_URL", ""),
-		DBMaxConns:           int32(getInt("FLUXRT_MODAL_DB_MAX_CONNS", 5)),
-		JWKSURL:              getString("FLUXRT_GATEWAY_AUTH_JWKS_URL", ""),
-		JWTIssuer:            getString("FLUXRT_GATEWAY_AUTH_ISSUER", "fluxrt"),
-		JWTAcceptIssuers:     parseJSONStringList(getString("FLUXRT_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
-		AuthIssuers:          getString("FLUXRT_GATEWAY_AUTH_ISSUERS", ""),
-		AuthDisabled:         getString("FLUXRT_GATEWAY_AUTH_DISABLED", "") == "1",
-		MasterKey:            getString("FLUXRT_GATEWAY_MASTER_KEY", ""),
-		CredentialTTLSeconds: getInt("FLUXRT_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
-		AudioMaxInflight:     int64(getInt("FLUXRT_MODAL_AUDIO_MAX_INFLIGHT", 5000)),
-		ImageMaxInflight:     int64(getInt("FLUXRT_MODAL_IMAGE_MAX_INFLIGHT", 1000)),
-		DecisionMaxInflight:  int64(getInt("FLUXRT_MODAL_DECISION_MAX_INFLIGHT", 2000)),
-		VideoMaxInflight:     int64(getInt("FLUXRT_MODAL_VIDEO_MAX_INFLIGHT", 200)),
-		AudioUploadMaxBytes:  int64(getInt("FLUXRT_MODAL_AUDIO_UPLOAD_MAX_MB", 100)) * 1024 * 1024,
-		ImageUploadMaxBytes:  int64(getInt("FLUXRT_MODAL_IMAGE_UPLOAD_MAX_MB", 25)) * 1024 * 1024,
-		AudioRequestTimeoutS: getInt("FLUXRT_MODAL_AUDIO_TIMEOUT_S", 60),
-		ImageRequestTimeoutS: getInt("FLUXRT_MODAL_IMAGE_TIMEOUT_S", 120),
-		VideoRequestTimeoutS: getInt("FLUXRT_MODAL_VIDEO_TIMEOUT_S", 600),
+		ListenAddr:           getString("TIDE_MODAL_ADDR", ":8003"),
+		LogLevel:             getString("TIDE_MODAL_LOG_LEVEL", "info"),
+		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
+		DBMaxConns:           int32(getInt("TIDE_MODAL_DB_MAX_CONNS", 5)),
+		JWKSURL:              getString("TIDE_GATEWAY_AUTH_JWKS_URL", ""),
+		JWTIssuer:            getString("TIDE_GATEWAY_AUTH_ISSUER", "tide"),
+		JWTAcceptIssuers:     parseJSONStringList(getString("TIDE_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
+		AuthIssuers:          getString("TIDE_GATEWAY_AUTH_ISSUERS", ""),
+		AuthDisabled:         getString("TIDE_GATEWAY_AUTH_DISABLED", "") == "1",
+		MasterKey:            getString("TIDE_GATEWAY_MASTER_KEY", ""),
+		CredentialTTLSeconds: getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
+		AudioMaxInflight:     int64(getInt("TIDE_MODAL_AUDIO_MAX_INFLIGHT", 5000)),
+		ImageMaxInflight:     int64(getInt("TIDE_MODAL_IMAGE_MAX_INFLIGHT", 1000)),
+		DecisionMaxInflight:  int64(getInt("TIDE_MODAL_DECISION_MAX_INFLIGHT", 2000)),
+		VideoMaxInflight:     int64(getInt("TIDE_MODAL_VIDEO_MAX_INFLIGHT", 200)),
+		AudioUploadMaxBytes:  int64(getInt("TIDE_MODAL_AUDIO_UPLOAD_MAX_MB", 100)) * 1024 * 1024,
+		ImageUploadMaxBytes:  int64(getInt("TIDE_MODAL_IMAGE_UPLOAD_MAX_MB", 25)) * 1024 * 1024,
+		AudioRequestTimeoutS: getInt("TIDE_MODAL_AUDIO_TIMEOUT_S", 60),
+		ImageRequestTimeoutS: getInt("TIDE_MODAL_IMAGE_TIMEOUT_S", 120),
+		VideoRequestTimeoutS: getInt("TIDE_MODAL_VIDEO_TIMEOUT_S", 600),
 
 		// Realtime defaults: 500 concurrent sessions is comfortable for
 		// a single host (each session ~5-10 MB RAM for audio buffers).
 		// Idle timeout 60s avoids holding sockets for clients that
 		// disconnected silently. Hard cap 30 min stops accidentally
 		// long sessions from racking up cost.
-		RealtimeMaxInflight:    int64(getInt("FLUXRT_MODAL_REALTIME_MAX_INFLIGHT", 500)),
-		RealtimeIdleTimeoutS:   getInt("FLUXRT_MODAL_REALTIME_IDLE_TIMEOUT_S", 60),
-		RealtimeMaxSessionS:    getInt("FLUXRT_MODAL_REALTIME_MAX_SESSION_S", 1800),
-		RealtimeCloseGraceS:    getInt("FLUXRT_MODAL_REALTIME_CLOSE_GRACE_S", 10),
-		RealtimeUpstreamBaseWS: getString("FLUXRT_MODAL_REALTIME_BASE_WS", ""),
+		RealtimeMaxInflight:    int64(getInt("TIDE_MODAL_REALTIME_MAX_INFLIGHT", 500)),
+		RealtimeIdleTimeoutS:   getInt("TIDE_MODAL_REALTIME_IDLE_TIMEOUT_S", 60),
+		RealtimeMaxSessionS:    getInt("TIDE_MODAL_REALTIME_MAX_SESSION_S", 1800),
+		RealtimeCloseGraceS:    getInt("TIDE_MODAL_REALTIME_CLOSE_GRACE_S", 10),
+		RealtimeUpstreamBaseWS: getString("TIDE_MODAL_REALTIME_BASE_WS", ""),
 
 		// Mirror gateway-go's defaults verbatim so a knob set for chat
-		// (FLUXRT_GATEWAY_USER_RPS=…) automatically applies here.
-		UserRPS:                getFloat("FLUXRT_GATEWAY_USER_RPS", 5000),
-		UserBurst:              getInt("FLUXRT_GATEWAY_USER_BURST", 10000),
-		PreAuthIPRPS:           getFloat("FLUXRT_GATEWAY_PREAUTH_IP_RPS", 200),
-		PreAuthIPBurst:         getInt("FLUXRT_GATEWAY_PREAUTH_IP_BURST", 400),
-		TrustProxyHeaders:      getString("FLUXRT_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
-		GlobalCostCapUSD:       getFloat("FLUXRT_GATEWAY_GLOBAL_COST_CAP_USD", 0),
-		GlobalCostPeriod:       getString("FLUXRT_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
-		UsageRecorderWorkers:   getInt("FLUXRT_MODAL_USAGE_WORKERS", 4),
-		UsageRecorderQueueSize: getInt("FLUXRT_MODAL_USAGE_QUEUE", 16384),
+		// (TIDE_GATEWAY_USER_RPS=…) automatically applies here.
+		UserRPS:                getFloat("TIDE_GATEWAY_USER_RPS", 5000),
+		UserBurst:              getInt("TIDE_GATEWAY_USER_BURST", 10000),
+		PreAuthIPRPS:           getFloat("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
+		PreAuthIPBurst:         getInt("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
+		TrustProxyHeaders:      getString("TIDE_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
+		GlobalCostCapUSD:       getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
+		GlobalCostPeriod:       getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
+		UsageRecorderWorkers:   getInt("TIDE_MODAL_USAGE_WORKERS", 4),
+		UsageRecorderQueueSize: getInt("TIDE_MODAL_USAGE_QUEUE", 16384),
 	}
 }
 

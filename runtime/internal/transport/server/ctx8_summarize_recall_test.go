@@ -90,10 +90,10 @@ func clipStrTest(s string, n int) string {
 }
 
 func runSummarizeRecall(t *testing.T, bgSummary bool) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping summarize-recall live e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping summarize-recall live e2e")
 	}
-	t.Setenv("FLUXRT_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
+	t.Setenv("TIDE_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
 
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

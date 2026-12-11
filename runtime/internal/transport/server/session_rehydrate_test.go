@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 func attachRunner(d *Daemon, exec func(context.Context, harness.TurnInput) error) *sessionRunner {

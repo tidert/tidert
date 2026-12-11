@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Compiles YAML from the web builder's from-zero FluxRT Code simulation.
+// Compiles YAML from the web builder's from-zero TideRT Code simulation.
 // Driven by app-surfaces.selftest.ts via BUILDER_FROM_ZERO_DIR (app bundle dir).
 func TestBuilderFromZeroCompileHonest(t *testing.T) {
 	dir := os.Getenv("BUILDER_FROM_ZERO_DIR")

@@ -5,7 +5,7 @@
 // the SAME order:
 //
 //  1. RateLimitByIP (pre-auth, defends JWKS lookups)
-//  2. RequireAuth   (JWKS for JWTs + LRU for sk-fluxrt-* keys)
+//  2. RequireAuth   (JWKS for JWTs + LRU for sk-tide-* keys)
 //  3. RateLimit     (per-user, soft)
 //  4. RateLimitByAPIKey (per-key, soft; no-op on JWT principals)
 //  5. Per-route: EnforceGlobalCost → RequireScope → RequireQuota → admission
@@ -23,19 +23,19 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/admission"
-	modalcfg "github.com/fluxrt/fluxrt/gateway/internal/modal/config"
-	modalroutes "github.com/fluxrt/fluxrt/gateway/internal/modal/server/routes"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
-	mw "github.com/fluxrt/fluxrt/gateway/internal/server/middleware"
-	"github.com/fluxrt/fluxrt/gateway/internal/transcribe"
-	"github.com/fluxrt/fluxrt/gateway/internal/usage"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal/admission"
+	modalcfg "github.com/tidert/tidert/gateway/internal/modal/config"
+	modalroutes "github.com/tidert/tidert/gateway/internal/modal/server/routes"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
+	mw "github.com/tidert/tidert/gateway/internal/server/middleware"
+	"github.com/tidert/tidert/gateway/internal/transcribe"
+	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
 // Deps groups the live dependencies the router needs.
@@ -135,7 +135,7 @@ func New(cfg modalcfg.Config, deps Deps) *http.Server {
 		if deps.IPLimiter != nil {
 			pr.Use(mw.RateLimitByIP(deps.IPLimiter, cfg.TrustProxyHeaders))
 		}
-		// Auth — same verifier rules as chat (JWT + sk-fluxrt-*).
+		// Auth — same verifier rules as chat (JWT + sk-tide-*).
 		if deps.Verifier != nil && !cfg.AuthDisabled {
 			pr.Use(mw.RequireAuth(deps.Verifier, ""))
 		}

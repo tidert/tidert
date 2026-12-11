@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/apihttp"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
+	"github.com/tidert/tidert/runtime/internal/transport/apihttp"
 )
 
 func visitorClaims(user, owner, app, connectors string) *VerifierClaims {
@@ -104,7 +104,7 @@ func TestEmbedUser_AVisitorTokenOnlyReachesItsAgentThroughTheChat(t *testing.T) 
 	owner := &VerifierClaims{UserID: "owner-1", Raw: map[string]any{"sub": "owner-1"}}
 	for _, path := range []string{"/api/voice/lines", "/api/apps", "/api/credentials"} {
 		if got := guarded(t, owner, "GET", path); got != http.StatusOK {
-			t.Errorf("an ordinary FluxRT token is never touched (%s): %d", path, got)
+			t.Errorf("an ordinary TideRT token is never touched (%s): %d", path, got)
 		}
 	}
 	if got := guarded(t, nil, "GET", "/api/apps"); got != http.StatusOK {
@@ -173,8 +173,8 @@ func TestEmbedUser_ConnectorsUseTheOwnersChoicesAndTheRightAccount(t *testing.T)
 		_, _ = w.Write([]byte(`{"tools":[]}`))
 	}))
 	defer hub.Close()
-	t.Setenv("FLUXRT_CONNECTORS_URL", hub.URL)
-	t.Setenv("FLUXRT_CONNECTORS_SECRET", "s")
+	t.Setenv("TIDE_CONNECTORS_URL", hub.URL)
+	t.Setenv("TIDE_CONNECTORS_SECRET", "s")
 	client, ok := connector.NewClient()
 	if !ok {
 		t.Fatal("hub client")
@@ -255,7 +255,7 @@ func TestEmbedUser_OnlyVisitorProjectsLetEndUsersConnectAKey(t *testing.T) {
 
 func TestEmbedUser_AVisitorNeverSeesWhereItsConversationLivesOnTheServer(t *testing.T) {
 	body := map[string]any{
-		"session_id": "s1", "workdir": "/var/lib/fluxrt/workdirs/u/s1",
+		"session_id": "s1", "workdir": "/var/lib/tide/workdirs/u/s1",
 		"snapshot": map[string]any{"workdir": "/x", "title": "t"},
 		"list":     []any{map[string]any{"workdir": "/y", "id": "a"}},
 	}

@@ -28,7 +28,7 @@ func NewPgStore(ctx context.Context, dsn string) (*PgStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS fluxrt_index_cursor (
+	if _, err := pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS tide_index_cursor (
 		key text PRIMARY KEY,
 		state bytea NOT NULL,
 		updated_at timestamptz NOT NULL DEFAULT now()
@@ -43,7 +43,7 @@ func (s *PgStore) Load(key string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	var b []byte
-	err := s.pool.QueryRow(ctx, "SELECT state FROM fluxrt_index_cursor WHERE key=$1", rowKey(key)).Scan(&b)
+	err := s.pool.QueryRow(ctx, "SELECT state FROM tide_index_cursor WHERE key=$1", rowKey(key)).Scan(&b)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -54,7 +54,7 @@ func (s *PgStore) Save(key string, state []byte) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO fluxrt_index_cursor (key, state, updated_at) VALUES ($1,$2,now())
+		`INSERT INTO tide_index_cursor (key, state, updated_at) VALUES ($1,$2,now())
 		 ON CONFLICT (key) DO UPDATE SET state=EXCLUDED.state, updated_at=now()`, rowKey(key), state)
 	return err
 }

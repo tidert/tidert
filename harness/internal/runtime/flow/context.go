@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/flow/flowexpr"
+	"github.com/tidert/tidert/harness/internal/runtime/flow/flowexpr"
 )
 
 type nodeResult struct {

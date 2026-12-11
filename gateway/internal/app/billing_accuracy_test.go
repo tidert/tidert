@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 type billedRow struct {

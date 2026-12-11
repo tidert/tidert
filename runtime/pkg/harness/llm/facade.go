@@ -3,7 +3,7 @@
 // Package llm is the part of internal/infrastructure/llm a harness may use.
 package llm
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 
 const ArgsArrayKey = llm.ArgsArrayKey
 

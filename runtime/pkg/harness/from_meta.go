@@ -4,7 +4,7 @@ import (
 	"context"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 type AgentManager interface {
@@ -249,7 +249,7 @@ type AskUserRequest struct {
 	Multiline   bool
 	Form        []map[string]any
 	// Steps carries a structured plan when ResponseType == "plan": each entry is
-	// {title, detail?}. Drives the workspace Plan tab (a FluxRT primitive) and
+	// {title, detail?}. Drives the workspace Plan tab (a TideRT primitive) and
 	// the approve/request-changes banner.
 	Steps       []map[string]any
 	TimeoutSecs float64

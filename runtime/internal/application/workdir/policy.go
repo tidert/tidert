@@ -25,7 +25,7 @@ type Options struct {
 	Unrestricted bool
 	Home         string
 	// Aliases lets a caller-facing path use a symbolic prefix (e.g.
-	// "app:fluxrt-docs/docs") instead of the real, install-specific
+	// "app:tide-docs/docs") instead of the real, install-specific
 	// absolute directory it resolves to. Without this, AllowedExtra widens
 	// what's REACHABLE but gives the agent no way to actually ADDRESS it -
 	// it would have to already know an absolute path that differs on every
@@ -72,7 +72,7 @@ func NewPolicy(opts Options) PathPolicy {
 }
 
 // resolveAlias substitutes a known symbolic prefix (e.g.
-// "app:fluxrt-docs/docs") for its real resolved directory, so a caller can
+// "app:tide-docs/docs") for its real resolved directory, so a caller can
 // address an AllowedExtra root by the same symbolic name it was granted
 // under instead of needing to already know an install-specific absolute
 // path. Exact match or a path underneath it; anything else is returned
@@ -304,13 +304,13 @@ func daemonSecretPaths(home string) []string {
 	if c, ok := secretPathsOf[home]; ok && time.Since(c.at) < time.Second {
 		return c.paths
 	}
-	dg := filepath.Join(home, ".fluxrt")
+	dg := filepath.Join(home, ".tide")
 	raw := []string{
 		filepath.Join(dg, "auth"),
 		filepath.Join(dg, "master.key"),
 		filepath.Join(dg, "server.key"),
 		filepath.Join(dg, "credentials.json"),
-		filepath.Join(dg, "fluxrt.db"),
+		filepath.Join(dg, "tide.db"),
 		filepath.Join(dg, "kv"),
 		filepath.Join(dg, "sessions"),
 		filepath.Join(dg, "state"),

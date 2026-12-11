@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func (m *Module) applyServerAuth(spec connectSpec, serverID string, sc schema.MCPServerConfig, ce catalogEntry, ac module.AuthContext) connectSpec {
@@ -84,7 +84,7 @@ func serverAuthDir(serverID string) string {
 	if err != nil || home == "" {
 		home = os.TempDir()
 	}
-	return filepath.Join(home, ".fluxrt", "mcp", "servers", serverID)
+	return filepath.Join(home, ".tide", "mcp", "servers", serverID)
 }
 
 func writeJSONFile0600(path string, v any) error {

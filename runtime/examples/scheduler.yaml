@@ -5,7 +5,7 @@ app:
   name: Scheduler Demo
   version: "0.1.0"
   description: "An agent that can schedule recurring wake-ups of its own session (reminders, digests) via the scheduler tool."
-  author: "demo@fluxrt.local"
+  author: "demo@tide.local"
   category: "assistant"
 
 agents:
@@ -34,10 +34,10 @@ tools:
     # thin bridge to the background service's ops API; configure where it lives:
     scheduler:
       config:
-        # Defaults to $FLUXRT_BG_URL or http://127.0.0.1:8090.
+        # Defaults to $TIDE_BG_URL or http://127.0.0.1:8090.
         background_url: "http://127.0.0.1:8090"
-        # Required only if the bg service sets FLUXRT_BG_OPS_TOKEN.
-        ops_token: "{{env.FLUXRT_BG_OPS_TOKEN}}"
+        # Required only if the bg service sets TIDE_BG_OPS_TOKEN.
+        ops_token: "{{env.TIDE_BG_OPS_TOKEN}}"
         # How a wake replies on the channel when the agent doesn't say (auto|none|stream).
         default_reply: auto
   capabilities:

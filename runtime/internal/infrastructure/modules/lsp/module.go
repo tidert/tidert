@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Config struct {
@@ -83,7 +83,7 @@ func New() *Module {
 			"Refuses if the bundle still has compile errors - fix them first. Call this once, when you " +
 			"are done and diagnostics are clean, not after every intermediate edit.",
 		RiskLevel: tool.RiskMedium,
-		Tags:      []string{"lsp", "fluxrt", "reload"},
+		Tags:      []string{"lsp", "tide", "reload"},
 		Handler:   m.reloadApp,
 	})
 

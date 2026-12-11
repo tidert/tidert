@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
 )
 
 type idModule struct {

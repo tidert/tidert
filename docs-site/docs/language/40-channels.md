@@ -10,7 +10,7 @@ Channels connect a background app to inbound / outbound I/O -
 Telegram, Discord, WhatsApp, a webhook, an RSS feed, a cron
 schedule, or a connector event. In app YAML they are
 declared under `tools.modules.channels.config.providers`, and every
-provider is armed and run by **fluxrt-background**. Delivery is
+provider is armed and run by **tide-background**. Delivery is
 adapter / activation pipeline behavior - see [Activation](#activation)
 below.
 

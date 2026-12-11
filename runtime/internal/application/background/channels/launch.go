@@ -4,10 +4,10 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
 )
 
-// scopeSessionToOwner makes a channel session id unique PER FluxRT user. Two
+// scopeSessionToOwner makes a channel session id unique PER TideRT user. Two
 // different owners whose bots talk to the same chat (same provider+source, e.g.
 // `ch-telegram-<chatid>`) would otherwise resolve to the SAME session id — the
 // second owner's turn then hits "session does not belong to this user" (403).

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="fluxrt/fluxrt"
-INSTALL_DIR="${FLUXRT_DIR:-$HOME/.local/fluxrt}"
-BIN_DIR="${FLUXRT_BIN_DIR:-$HOME/.local/bin}"
-CONFIG_DIR="${HOME}/.fluxrt"
-VERSION="${FLUXRT_VERSION:-latest}"
-ASSETS_DIR="${FLUXRT_ASSETS_DIR:-}"
-BINARIES=(fluxrt fluxrtd fluxrt-gateway)
+REPO="tidert/tidert"
+INSTALL_DIR="${TIDE_DIR:-$HOME/.local/tide}"
+BIN_DIR="${TIDE_BIN_DIR:-$HOME/.local/bin}"
+CONFIG_DIR="${HOME}/.tide"
+VERSION="${TIDE_VERSION:-latest}"
+ASSETS_DIR="${TIDE_ASSETS_DIR:-}"
+BINARIES=(tide tided tide-gateway)
 
 info() { printf '\033[36m▶\033[0m %s\n' "$*"; }
 ok() { printf '\033[32m✓\033[0m %s\n' "$*"; }
@@ -21,7 +21,7 @@ platform() {
   case "$(uname -s)" in
     Linux) os=linux ;;
     Darwin) os=darwin ;;
-    *) fail "unsupported system $(uname -s): FluxRT runs on Linux and macOS (Windows: install.ps1)" ;;
+    *) fail "unsupported system $(uname -s): TideRT runs on Linux and macOS (Windows: install.ps1)" ;;
   esac
   case "$(uname -m)" in
     x86_64 | amd64) arch=amd64 ;;
@@ -67,10 +67,10 @@ main() {
     TAG="$VERSION"
   fi
   dir="${TAG#v}"
-  asset="fluxrt-${dir}-${plat}.tar.gz"
-  info "FluxRT ${TAG} for ${plat}"
+  asset="tide-${dir}-${plat}.tar.gz"
+  info "TideRT ${TAG} for ${plat}"
 
-  if [[ -x "${INSTALL_DIR}/${dir}/fluxrtd" ]]; then
+  if [[ -x "${INSTALL_DIR}/${dir}/tided" ]]; then
     ok "already installed in ${INSTALL_DIR}/${dir}"
   else
     tmp=$(mktemp -d)
@@ -104,20 +104,20 @@ main() {
     ok "configuration written to ${config}"
   fi
 
-  if [[ -z "${FLUXRT_SKIP_SERVICE:-}" ]]; then
-    if "${BIN_DIR}/fluxrtd" -config "$config" install >/dev/null 2>&1; then
-      ok "fluxrtd registered as a service for this user: fluxrtd -config ${config} start"
+  if [[ -z "${TIDE_SKIP_SERVICE:-}" ]]; then
+    if "${BIN_DIR}/tided" -config "$config" install >/dev/null 2>&1; then
+      ok "tided registered as a service for this user: tided -config ${config} start"
     else
-      warn "fluxrtd was not registered as a service; run it with: fluxrtd -config ${config} run"
+      warn "tided was not registered as a service; run it with: tided -config ${config} run"
     fi
   fi
 
   printf '\n'
-  ok "FluxRT ${TAG} is ready"
+  ok "TideRT ${TAG} is ready"
   if [[ ":$PATH:" != *":${BIN_DIR}:"* ]]; then
     warn "${BIN_DIR} is not in your PATH; add it: export PATH=\"${BIN_DIR}:\$PATH\""
   fi
-  printf '\n  Start the runtime:   fluxrtd -config %s run\n  Check it answers:    fluxrt status\n  Next steps:          https://github.com/%s#quick-start\n\n' "$config" "$REPO"
+  printf '\n  Start the runtime:   tided -config %s run\n  Check it answers:    tide status\n  Next steps:          https://github.com/%s#quick-start\n\n' "$config" "$REPO"
 }
 
 main "$@"

@@ -4,7 +4,7 @@
 // Separate from the web module on purpose. `web` is for reading the web —
 // searching, fetching, crawling — and it does that anonymously and statelessly.
 // Driving a browser is a different concern: it holds a session, it can change
-// things, and it deserves its own permission. A module is FluxRT's unit of
+// things, and it deserves its own permission. A module is TideRT's unit of
 // capability, so an app that may drive a browser says so in its YAML, and one
 // that does not, cannot.
 //
@@ -22,13 +22,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/clientpage"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/clientpage"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/browserdrv"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // Config is what an app may set in its YAML.
@@ -233,7 +233,7 @@ func (m *Module) guard() pageview.Guard {
 // A visitor's own page wins whenever there is one: it is the session they are
 // already signed into, on the site that embedded us, and what the agent does
 // there they watch happen. Falling back to the daemon's own browser is for
-// every other case — a chat inside FluxRT, a background run — where there is
+// every other case — a chat inside TideRT, a background run — where there is
 // no host page at all.
 func (m *Module) engineFor(ctx context.Context, approved bool) pageview.Engine {
 	id, _ := tool.IdentityFromContext(ctx)

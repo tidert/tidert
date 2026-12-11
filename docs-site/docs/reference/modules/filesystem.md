@@ -60,7 +60,7 @@ rejected. Full sandboxing rules: [Workdir Sandbox](../runtime/workdir-sandbox.md
 ## A working app
 
 A minimal app that grants the whole filesystem surface and tells the agent how
-to use it. This compiles as-is. The brain uses a FluxRT gateway model (the default - no API key needed); see the note below to use your own key or a local model instead.
+to use it. This compiles as-is. The brain uses a TideRT gateway model (the default - no API key needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -77,7 +77,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:

@@ -6,9 +6,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/billing"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 const (

@@ -1,5 +1,5 @@
 // Package connector is the daemon's client + module for the standalone Connector
-// Hub (FLUXRT_CONNECTORS_URL). The Hub owns connector definitions, per-user
+// Hub (TIDE_CONNECTORS_URL). The Hub owns connector definitions, per-user
 // OAuth, tool execution and file staging; the daemon only forwards the acting
 // identity and moves file bytes to/from the session workspace. This file is the
 // transport only — pure HTTP, no runtime dependencies — so it can be tested in
@@ -29,8 +29,8 @@ type Client struct {
 // NewClient reads the Hub URL + secret from the environment. Returns (nil,false)
 // when unconfigured, so the daemon can cleanly skip the module.
 func NewClient() (*Client, bool) {
-	base := strings.TrimRight(os.Getenv("FLUXRT_CONNECTORS_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET"))
+	base := strings.TrimRight(os.Getenv("TIDE_CONNECTORS_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET"))
 	if base == "" || secret == "" {
 		return nil, false
 	}

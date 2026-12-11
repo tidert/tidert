@@ -4,7 +4,7 @@ id: client-manifest
 
 # Client Manifest (`ui:`)
 
-Everything under `ui:` shapes what the chat client (fluxrt_web,
+Everything under `ui:` shapes what the chat client (tide_web,
 CLI, embed widget) renders for this app. Unknown keys are
 rejected at compile time, so a typo fails loud instead of silently.
 
@@ -139,8 +139,8 @@ runtime:
 ```
 
 ```tsx
-// inside the app's preview (an @fluxrt/sdk view)
-import { useCompile, useTopBarActions } from "@fluxrt/sdk";
+// inside the app's preview (an @tidert/sdk view)
+import { useCompile, useTopBarActions } from "@tidert/sdk";
 const { compile, compiling } = useCompile();
 useTopBarActions([
   { id: "recompile", label: compiling ? "Compiling…" : "Recompile",

@@ -5,7 +5,7 @@
 //
 // Usage:
 //
-//	FLUXRT_GATEWAY_DATABASE_URL=... FLUXRT_GATEWAY_MASTER_KEY=... \
+//	TIDE_GATEWAY_DATABASE_URL=... TIDE_GATEWAY_MASTER_KEY=... \
 //	    go run ./tools/loadtest/cmd/setup
 //
 // Run again to refresh (rows are idempotent UPSERTs). Run
@@ -21,8 +21,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 var (
@@ -34,14 +34,14 @@ var (
 func main() {
 	flag.Parse()
 
-	dsn := os.Getenv("FLUXRT_GATEWAY_DATABASE_URL")
+	dsn := os.Getenv("TIDE_GATEWAY_DATABASE_URL")
 	if dsn == "" {
-		fmt.Fprintln(os.Stderr, "FLUXRT_GATEWAY_DATABASE_URL not set")
+		fmt.Fprintln(os.Stderr, "TIDE_GATEWAY_DATABASE_URL not set")
 		os.Exit(1)
 	}
-	masterKey := os.Getenv("FLUXRT_GATEWAY_MASTER_KEY")
+	masterKey := os.Getenv("TIDE_GATEWAY_MASTER_KEY")
 	if masterKey == "" && !*flagTeardown {
-		fmt.Fprintln(os.Stderr, "FLUXRT_GATEWAY_MASTER_KEY not set")
+		fmt.Fprintln(os.Stderr, "TIDE_GATEWAY_MASTER_KEY not set")
 		os.Exit(1)
 	}
 

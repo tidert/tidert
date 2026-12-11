@@ -120,8 +120,8 @@ Three pitfalls when writing the YAML:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-gate-destructive.yaml
-fluxrt chat tuto-gate-destructive
+tide install tuto-gate-destructive.yaml
+tide chat tuto-gate-destructive
 ```
 
 Type this as your message:

@@ -27,10 +27,10 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/hostwire"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 const loadAppYAML = `schema_version: 2
@@ -40,7 +40,7 @@ app:
   name: Load Capacity
   version: "0.1.0"
   description: "Capacity probe: an agent that writes a file, runs a command and answers."
-  author: "load@fluxrt.local"
+  author: "load@tide.local"
   category: "coding"
 
 agents:
@@ -364,8 +364,8 @@ func finalText(bus *sessionstore.Bus, sid string) (string, bool) {
 }
 
 func TestLive_LoadCapacity(t *testing.T) {
-	if os.Getenv("FLUXRT_LOAD") != "1" {
-		t.Skip("FLUXRT_LOAD not set")
+	if os.Getenv("TIDE_LOAD") != "1" {
+		t.Skip("TIDE_LOAD not set")
 	}
 	stages := []int{10, 50, 100, 200, 500}
 	if v := os.Getenv("LOAD_STAGES"); v != "" {
@@ -391,7 +391,7 @@ func TestLive_LoadCapacity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	issuer := &loadIssuer{key: key, aud: "fluxrt"}
+	issuer := &loadIssuer{key: key, aud: "tide"}
 	authPaths := map[string]int{}
 	var authMu sync.Mutex
 	authMux := http.NewServeMux()
@@ -447,7 +447,7 @@ func TestLive_LoadCapacity(t *testing.T) {
 	cfg.Limits.EmbedSessionRPS = 0
 	cfg.Limits.EmbedSessionBurst = 0
 	cfg.Workers.LLM.Count = 4
-	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("fluxrt-worker-llm"))
+	cfg.Workers.LLM.BinaryPath = filepath.Join(binDir, workerBinName("tide-worker-llm"))
 	cfg.Workers.LLM.GatewayURL = llmSrv.URL + "/v1"
 	cfg.Workers.LLM.StartTimeout = 30 * time.Second
 
@@ -616,7 +616,7 @@ func TestLive_LoadCapacity(t *testing.T) {
 		after := takeSample()
 		notes := 0
 		var firstNote string
-		_ = filepath.WalkDir(filepath.Join(home, ".fluxrt", "workdirs"), func(p string, de os.DirEntry, err error) error {
+		_ = filepath.WalkDir(filepath.Join(home, ".tide", "workdirs"), func(p string, de os.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
