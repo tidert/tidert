@@ -491,7 +491,10 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// and Bifrost merges them verbatim into the wire body when the
 	// passthrough flag is set on the context below.
 	params = attachExtraParams(params, req.Extra)
-	keepMarkers := account.Default().KeepsCacheMarkers(string(provider)) && hasWireCacheMarkers(req)
+	keepMarkers := account.Default().KeepsCacheMarkers(string(provider)) && (hasWireCacheMarkers(req) || takesAnthropicMarkers(model))
+	if keepMarkers && !hasWireCacheMarkers(req) {
+		markWireCachePrefix(&req)
+	}
 	if keepMarkers {
 		params = keepWireCacheMarkers(params, req)
 	}
