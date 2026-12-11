@@ -46,7 +46,7 @@ the agent. An app in `mode: background` needs at least one.
 ## Turn the background service on
 
 Background agents run in a service the runtime starts next to itself,
-`fluxrt-background`, shipped in the same release. Turn it on in the runtime's
+`tide-background`, shipped in the same release. Turn it on in the runtime's
 configuration:
 
 ```yaml

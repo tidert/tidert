@@ -1,8 +1,8 @@
 package embeddings
 
-import "github.com/fluxrt/fluxrt/runtime/pkg/harness/embeddings"
+import "github.com/tidert/tidert/runtime/pkg/harness/embeddings"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/internal/application/embeddings; these names keep the callers compiling unchanged.
+// Moved to github.com/tidert/tidert/runtime/internal/application/embeddings; these names keep the callers compiling unchanged.
 
 const EmbeddingDim = embeddings.EmbeddingDim
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func (m *MetaDispatcher) handleChangeMode(ctx context.Context, call runtime.ToolInvocation) runtime.ToolOutcome {

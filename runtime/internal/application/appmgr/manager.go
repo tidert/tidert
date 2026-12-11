@@ -12,10 +12,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/mode"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/mode"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 type App struct {
@@ -161,7 +161,7 @@ type Config struct {
 	Channel string
 	// Cloud is server.cloud: multi-tenant hosts always re-seed server builtins
 	// so embedded app upgrades (e.g. latex web/dist) land without a manual
-	// fluxrt install. Desktop/dev leave this false so local installs stick.
+	// tide install. Desktop/dev leave this false so local installs stick.
 	Cloud        bool
 	NoGateway    bool
 	Builtins     *[]string

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
+	domainmodule "github.com/tidert/tidert/runtime/pkg/harness/module"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 // Copies of the server package test helpers the moved tests use.

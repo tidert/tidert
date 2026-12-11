@@ -5,13 +5,13 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 
 	"net/url"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/browserdrv"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/browserdrv"
 )
 
 type crawlSpec struct {

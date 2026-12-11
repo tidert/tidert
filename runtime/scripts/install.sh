@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# FluxRT Installer — https://github.com/fluxrt/fluxrt
-# Usage: curl -fsSL https://github.com/fluxrt/fluxrt/releases/latest/download/install.sh | bash
+# TideRT Installer — https://github.com/tidert/tidert
+# Usage: curl -fsSL https://github.com/tidert/tidert/releases/latest/download/install.sh | bash
 set -euo pipefail
 
-REPO="fluxrt/fluxrt"
-INSTALL_DIR="${FLUXRT_DIR:-$HOME/.local/fluxrt}"
+REPO="tidert/tidert"
+INSTALL_DIR="${TIDE_DIR:-$HOME/.local/tide}"
 BIN_DIR="${HOME}/.local/bin"
-VERSION="${FLUXRT_VERSION:-latest}"
+VERSION="${TIDE_VERSION:-latest}"
 
 # ── Utils ──────────────────────────────────────────────────────────
 info()  { printf "\033[36m▶\033[0m %s\n" "$*"; }
@@ -20,7 +20,7 @@ detect_platform() {
     case "$(uname -s)" in
         Linux)  os="linux" ;;
         Darwin) os="darwin" ;;
-        *)      err "Unsupported OS: $(uname -s). FluxRT supports Linux and macOS." ;;
+        *)      err "Unsupported OS: $(uname -s). TideRT supports Linux and macOS." ;;
     esac
 
     case "$(uname -m)" in
@@ -62,7 +62,7 @@ main() {
     platform=$(detect_platform)
     IFS='_' read -r os arch <<< "$platform"
 
-    info "FluxRT Installer"
+    info "TideRT Installer"
     info "Platform: ${os}/${arch}"
 
     if [[ "$VERSION" == "latest" ]]; then
@@ -76,11 +76,11 @@ main() {
     version_dir="${version_tag#v}"
 
     # Check if already installed at this version
-    if [[ -f "${INSTALL_DIR}/${version_dir}/fluxrt" ]]; then
-        ok "FluxRT ${version_tag} is already installed at ${INSTALL_DIR}/${version_dir}"
+    if [[ -f "${INSTALL_DIR}/${version_dir}/tide" ]]; then
+        ok "TideRT ${version_tag} is already installed at ${INSTALL_DIR}/${version_dir}"
     else
         # Construct asset name
-        local asset="fluxrt-${version_dir}-${os}-${arch}.tar.gz"
+        local asset="tide-${version_dir}-${os}-${arch}.tar.gz"
         download_url="https://github.com/${REPO}/releases/download/${version_tag}/${asset}"
 
         info "Downloading ${asset}..."
@@ -90,7 +90,7 @@ main() {
         http_code=$(curl -fsSL -o /dev/null -w "%{http_code}" --head "$download_url" 2>/dev/null || echo "000")
         if [[ "$http_code" != "200" ]]; then
             # Try alternate naming (old scheme)
-            asset="fluxrt-${version_tag}-${os}-${arch}.tar.gz"
+            asset="tide-${version_tag}-${os}-${arch}.tar.gz"
             download_url="https://github.com/${REPO}/releases/download/${version_tag}/${asset}"
             http_code=$(curl -fsSL -o /dev/null -w "%{http_code}" --head "$download_url" 2>/dev/null || echo "000")
             if [[ "$http_code" != "200" ]]; then
@@ -101,14 +101,14 @@ main() {
         # Download and verify checksum
         local tmpdir
         tmpdir=$(mktemp -d)
-        curl -fsSL "$download_url" -o "${tmpdir}/fluxrt.tar.gz"
+        curl -fsSL "$download_url" -o "${tmpdir}/tide.tar.gz"
 
         local checksum_url="https://github.com/${REPO}/releases/download/${version_tag}/checksums-${version_dir}.txt"
         if curl -fsSL "$checksum_url" -o "${tmpdir}/checksums.txt" 2>/dev/null; then
             info "Verifying checksum..."
             local expected actual
             expected=$(grep "${asset}" "${tmpdir}/checksums.txt" | awk '{print $1}')
-            actual=$(sha256sum "${tmpdir}/fluxrt.tar.gz" | awk '{print $1}')
+            actual=$(sha256sum "${tmpdir}/tide.tar.gz" | awk '{print $1}')
             if [[ -n "$expected" && "$expected" != "$actual" ]]; then
                 rm -rf "$tmpdir"
                 err "Checksum mismatch! Expected: $expected, Got: $actual"
@@ -117,10 +117,10 @@ main() {
         fi
 
         mkdir -p "${INSTALL_DIR}/${version_dir}"
-        tar xzf "${tmpdir}/fluxrt.tar.gz" -C "${INSTALL_DIR}/${version_dir}" --strip-components=1
+        tar xzf "${tmpdir}/tide.tar.gz" -C "${INSTALL_DIR}/${version_dir}" --strip-components=1
         rm -rf "$tmpdir"
 
-        ok "FluxRT ${version_tag} installed at ${INSTALL_DIR}/${version_dir}"
+        ok "TideRT ${version_tag} installed at ${INSTALL_DIR}/${version_dir}"
     fi
 
     # ── Update 'current' symlink ──
@@ -133,9 +133,9 @@ main() {
     # ── Symlink binaries to ~/.local/bin ──
     mkdir -p "$BIN_DIR"
     local bin_map=(
-        "fluxrt:fluxrt"
-        "fluxrt-tui:fluxrt-tui"
-        "fluxrtd:fluxrtd"
+        "tide:tide"
+        "tide-tui:tide-tui"
+        "tided:tided"
     )
     for entry in "${bin_map[@]}"; do
         local src="${current_link}/${entry%%:*}"
@@ -147,12 +147,12 @@ main() {
     ok "Symlinks created in ${BIN_DIR}/"
 
     # ── Configuration ──
-    local config_dir="${HOME}/.fluxrt"
+    local config_dir="${HOME}/.tide"
     local config_file="${config_dir}/config.yaml"
     if [[ ! -f "$config_file" ]]; then
         mkdir -p "$config_dir"
-        if [[ -f "${current_link}/.fluxrt.yaml.example" ]]; then
-            cp "${current_link}/.fluxrt.yaml.example" "$config_file"
+        if [[ -f "${current_link}/.tide.yaml.example" ]]; then
+            cp "${current_link}/.tide.yaml.example" "$config_file"
             ok "Config created at ${config_file} — edit it to match your environment"
         fi
     else
@@ -160,12 +160,12 @@ main() {
     fi
 
     # ── Install as a service ──
-    local fluxrtd_bin="${BIN_DIR}/fluxrtd"
-    if [[ -f "$fluxrtd_bin" ]]; then
-        info "Installing fluxrt as a system service..."
-        "$fluxrtd_bin" -config "$config_file" install 2>/dev/null \
+    local tided_bin="${BIN_DIR}/tided"
+    if [[ -f "$tided_bin" ]]; then
+        info "Installing tide as a system service..."
+        "$tided_bin" -config "$config_file" install 2>/dev/null \
             && ok "Service registered" \
-            || warn "Service registration skipped (run '${fluxrtd_bin} -config ${config_file} install' manually)"
+            || warn "Service registration skipped (run '${tided_bin} -config ${config_file} install' manually)"
     fi
 
     # ── PATH check ──
@@ -176,13 +176,13 @@ main() {
 
     # ── Done ──
     echo ""
-    ok "FluxRT ${version_tag} is ready!"
+    ok "TideRT ${version_tag} is ready!"
     echo ""
     echo "  Commands:"
-    echo "    fluxrt chat          Launch the TUI"
-    echo "    fluxrt list          List installed apps"
-    echo "    fluxrt upgrade       Check for updates"
-    echo "    fluxrtd status       Daemon status"
+    echo "    tide chat          Launch the TUI"
+    echo "    tide list          List installed apps"
+    echo "    tide upgrade       Check for updates"
+    echo "    tided status       Daemon status"
     echo ""
 
     if $need_path; then
@@ -197,10 +197,10 @@ main() {
     # Check if daemon should be started
     echo "  Next steps:"
     echo "    1. Edit ${config_file} to set your database, providers, etc."
-    echo "    2. Start the daemon: fluxrtd -config ${config_file} run"
-    echo "    3. Open the TUI:     fluxrt chat"
+    echo "    2. Start the daemon: tided -config ${config_file} run"
+    echo "    3. Open the TUI:     tide chat"
     echo ""
-    info "Run 'fluxrt upgrade --check' to verify the installation."
+    info "Run 'tide upgrade --check' to verify the installation."
 }
 
 main "$@"

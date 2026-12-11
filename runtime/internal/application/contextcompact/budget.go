@@ -3,7 +3,7 @@ package contextcompact
 import (
 	"encoding/json"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 // SafeSplitIndexBudget returns the cut index (messages before it are dropped/

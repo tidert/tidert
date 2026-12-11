@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	runtime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	runtime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/hooks"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func TestStopHook_HoldsTurnThenCapEnds(t *testing.T) {
@@ -53,8 +53,8 @@ func TestStopHook_HoldsTurnThenCapEnds(t *testing.T) {
 		t.Fatalf("directive did not name the open tasks: %q", ev.Message.Content)
 	}
 
-	if !strings.Contains(ev.Message.Content, "<fluxrt-directive") ||
-		!strings.Contains(ev.Message.Content, "</fluxrt-directive>") {
+	if !strings.Contains(ev.Message.Content, "<tide-directive") ||
+		!strings.Contains(ev.Message.Content, "</tide-directive>") {
 		t.Fatalf("stop directive not wrapped in the authority envelope: %q", ev.Message.Content)
 	}
 }

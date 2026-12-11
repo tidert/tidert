@@ -20,7 +20,7 @@
 #   - gateway-go is running (systemd or otherwise) and the mock-route
 #     SQL has been applied (see tools/loadtest/cmd/setup)
 #   - The gateway is reachable on http://127.0.0.1:8002
-#   - FLUXRT_GATEWAY_PPROF=1 was set in the gateway's env so the
+#   - TIDE_GATEWAY_PPROF=1 was set in the gateway's env so the
 #     monitor can scrape heap/goroutine endpoints
 #
 # Usage:

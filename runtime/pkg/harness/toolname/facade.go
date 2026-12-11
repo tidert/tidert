@@ -3,7 +3,7 @@
 // Package toolname is the part of internal/application/toolname a harness may use.
 package toolname
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+import "github.com/tidert/tidert/runtime/internal/application/toolname"
 
 var Canonicalize = toolname.Canonicalize
 var ClientToolName = toolname.ClientToolName

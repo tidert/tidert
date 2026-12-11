@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 // A long conversation in production (2026-12-02 to 12-04) grew from 455 to 976 messages and past the model's

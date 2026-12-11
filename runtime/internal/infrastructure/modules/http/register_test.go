@@ -3,7 +3,7 @@ package http
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestModuleRegistered(t *testing.T) {

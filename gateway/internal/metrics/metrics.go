@@ -19,7 +19,7 @@ var (
 
 	RequestsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_requests_total",
+			Name: "tide_gateway_requests_total",
 			Help: "Total HTTP requests handled, partitioned by method/path/status.",
 		},
 		[]string{"method", "path", "status"},
@@ -27,7 +27,7 @@ var (
 
 	RequestDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "fluxrt_gateway_request_duration_seconds",
+			Name:    "tide_gateway_request_duration_seconds",
 			Help:    "Request latency in seconds.",
 			Buckets: []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10},
 		},
@@ -36,7 +36,7 @@ var (
 
 	ChatRequestsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_chat_requests_total",
+			Name: "tide_gateway_chat_requests_total",
 			Help: "Chat completion requests partitioned by provider/model/status.",
 		},
 		[]string{"provider", "model", "status"},
@@ -44,7 +44,7 @@ var (
 
 	ChatTokensTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_chat_tokens_total",
+			Name: "tide_gateway_chat_tokens_total",
 			Help: "Tokens consumed by chat completions.",
 		},
 		[]string{"provider", "model", "kind"},
@@ -52,14 +52,14 @@ var (
 
 	UsageEventsDropped = prometheus.NewCounter(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_usage_events_dropped_total",
+			Name: "tide_gateway_usage_events_dropped_total",
 			Help: "usage_event records dropped due to recorder queue overflow.",
 		},
 	)
 
 	QuotaBlocks = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_quota_blocks_total",
+			Name: "tide_gateway_quota_blocks_total",
 			Help: "Quota-blocked requests partitioned by metric/window.",
 		},
 		[]string{"metric", "window"},
@@ -72,7 +72,7 @@ var (
 	// shouldn't have.
 	SafegoPanics = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_safego_panics_total",
+			Name: "tide_gateway_safego_panics_total",
 			Help: "Background goroutine panics recovered by safego, partitioned by worker name.",
 		},
 		[]string{"worker"},
@@ -85,7 +85,7 @@ var (
 	// died mid-response, client got half a reply".
 	StreamTruncatedTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_stream_truncated_total",
+			Name: "tide_gateway_stream_truncated_total",
 			Help: "Streaming responses cut off before finish_reason, partitioned by provider/model.",
 		},
 		[]string{"provider", "model"},
@@ -93,14 +93,14 @@ var (
 
 	PriceCheckModels = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "fluxrt_gateway_price_check_models",
+			Name: "tide_gateway_price_check_models",
 			Help: "Models by the result of the last check of their prices against the public price catalogs.",
 		},
 		[]string{"status"},
 	)
 	CacheDiscountMissing = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "fluxrt_gateway_cache_discount_missing_total",
+			Name: "tide_gateway_cache_discount_missing_total",
 			Help: "Chat completions billed with zero cache tokens on a model configured with non-zero cache pricing, partitioned by provider/model.",
 		},
 		[]string{"provider", "model"},

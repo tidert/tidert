@@ -10,7 +10,7 @@ import (
 
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 var routeInfoPool = sync.Pool{
@@ -219,7 +219,7 @@ func supportsPerKeyURL(p schemas.ModelProvider) bool {
 // (0): a presence/frequency penalty is destructive for CODE generation — code
 // legitimately repeats tokens (indentation, braces, `;`, common identifiers),
 // and penalizing them makes flash models emit corrupted/truncated files. It hit
-// fluxrt-code hard. If loop-breaking is needed later, do it narrowly (a small
+// tide-code hard. If loop-breaking is needed later, do it narrowly (a small
 // frequency-only penalty, and never on code apps), not a blanket presence
 // penalty on every request. Set >0 to re-enable the global default.
 const defaultRepetitionPenalty = 0

@@ -65,7 +65,7 @@ func (m *gormManager) fetchHub(ctx context.Context, source, userJWT string) (str
 	}
 	body := io.LimitReader(resp.Body, limit+1)
 
-	tmp, err := os.MkdirTemp("", "fluxrt-hub-*")
+	tmp, err := os.MkdirTemp("", "tide-hub-*")
 	if err != nil {
 		return "", fmt.Errorf("%w: mkdtemp: %v", ErrHubFetch, err)
 	}
@@ -75,7 +75,7 @@ func (m *gormManager) fetchHub(ctx context.Context, source, userJWT string) (str
 	}
 
 	if wrapped := singleTopDir(tmp); wrapped != "" {
-		flat, err := os.MkdirTemp("", "fluxrt-hub-flat-*")
+		flat, err := os.MkdirTemp("", "tide-hub-flat-*")
 		if err != nil {
 			_ = os.RemoveAll(tmp)
 			return "", fmt.Errorf("%w: mkdtemp flat: %v", ErrHubFetch, err)

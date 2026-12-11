@@ -6,8 +6,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
 )
 
 type ParsedFile struct {

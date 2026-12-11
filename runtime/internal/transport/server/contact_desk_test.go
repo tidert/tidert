@@ -74,7 +74,7 @@ func TestContactDesk_AFloodingContactIsSlowedAndTheDeskTold(t *testing.T) {
 	d := h.daemon
 	desk := &recordingDesk{}
 	d.desk = desk
-	t.Setenv("FLUXRT_CUSTOMER_MESSAGES_PER_HOUR", "3")
+	t.Setenv("TIDE_CUSTOMER_MESSAGES_PER_HOUR", "3")
 	ok := 0
 	for i := 0; i < 6; i++ {
 		if d.customerMayWrite("alice", "ava", "s-flood", "whatsapp", "225070000001", "Spam") {

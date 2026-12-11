@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
 )
 
 func TestRegistry_ResolveBeforeWait_NoOp(t *testing.T) {

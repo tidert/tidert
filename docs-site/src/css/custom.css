@@ -1,8 +1,8 @@
 /**
- * FluxRT Documentation Theme — FluxRT (monochrome)
+ * TideRT Documentation Theme — TideRT (monochrome)
  *
- * Mirrors the default theme of fluxrt_web (theme-cursor / "FluxRT").
- * All hex values match `fluxrt_web/src/theme/themes.ts` (cursor +
+ * Mirrors the default theme of tide_web (theme-cursor / "TideRT").
+ * All hex values match `tide_web/src/theme/themes.ts` (cursor +
  * cursor-light). Monochrome: near-white accent on near-black in dark,
  * near-black accent on white in light. No teal/magenta, no colored glow.
  *
@@ -123,7 +123,7 @@
 }
 
 /* ===========================================================
- * 2. Dark mode — FluxRT (cursor), the default
+ * 2. Dark mode — TideRT (cursor), the default
  * =========================================================== */
 
 [data-theme="dark"] {
@@ -424,10 +424,10 @@ table tr:hover td { background: var(--digi-surface-alt); }
 .navbar__brand { font-weight: 700; letter-spacing: -0.02em; }
 
 /* Flat mark — no gradient box; recolor the logo image to match the theme
- * text (white in dark, black in light), mirroring fluxrt_web's masked
+ * text (white in dark, black in light), mirroring tide_web's masked
  * brand mark (logo-filter token). */
 /* Logo (ribbon "D") sits tight against the "igitorn" title so it reads as
-   one word "FluxRT", the mark plays the capital D. */
+   one word "TideRT", the mark plays the capital D. */
 .navbar__logo { height: 30px; width: 30px; margin-right: 0; }
 .navbar__logo img,
 .brand-logo { filter: brightness(0); }

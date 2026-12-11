@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestConfig_BuiltinAppsAreChosen(t *testing.T) {
@@ -14,7 +14,7 @@ func TestConfig_BuiltinAppsAreChosen(t *testing.T) {
 		"apps: { builtins: [] }\n":     {},
 		"apps: { builtins: [chat] }\n": {"chat"},
 	} {
-		clearFluxRTEnv(t)
+		clearTideRTEnv(t)
 		path := filepath.Join(t.TempDir(), "c.yaml")
 		if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
 			t.Fatal(err)

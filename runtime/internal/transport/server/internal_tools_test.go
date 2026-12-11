@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/workspace"
 )
 
 func TestWorkspaceToolsAreAllInternal(t *testing.T) {

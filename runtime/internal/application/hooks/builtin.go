@@ -1,8 +1,8 @@
 package hooks
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 
-const BuiltinTaskCompletionGuardID = "fluxrt.builtin.task_completion_guard"
+const BuiltinTaskCompletionGuardID = "tide.builtin.task_completion_guard"
 
 const taskCompletionReason = "Reminder: you still have open tasks: {{tasks.summary}}. Choose the case that fits — you decide:\n" +
 	"1. You stopped by accident with work remaining: take the next action that advances a task, then memory.task_update(task_id, status=\"completed\") (or \"blocked\" with a reason).\n" +
@@ -30,7 +30,7 @@ func BuiltinHooks() []schema.Hook {
 	return []schema.Hook{}
 }
 
-const BuiltinLSPDiagnoseHookID = "fluxrt.builtin.lsp_diagnose"
+const BuiltinLSPDiagnoseHookID = "tide.builtin.lsp_diagnose"
 
 func LSPDiagnoseHooks() []schema.Hook {
 	return []schema.Hook{

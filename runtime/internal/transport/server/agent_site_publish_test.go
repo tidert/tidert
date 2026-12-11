@@ -10,10 +10,10 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestPrepareAgentSite_OpensProjectAndWritesConfigOnce(t *testing.T) {
@@ -41,12 +41,12 @@ func TestPrepareAgentSite_OpensProjectAndWritesConfigOnce(t *testing.T) {
 	}
 
 	dist := t.TempDir()
-	origin := "https://maison-x1.fluxrt.app"
+	origin := "https://maison-x1.tide.app"
 	if err := d.prepareAgentSite(ctx, "s1", "u1", dist, origin); err != nil {
 		t.Fatal(err)
 	}
 	var cfg agentSiteConfig
-	raw, err := os.ReadFile(filepath.Join(dist, "fluxrt.json"))
+	raw, err := os.ReadFile(filepath.Join(dist, "tide.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestPrepareAgentSite_OpensProjectAndWritesConfigOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	var again agentSiteConfig
-	raw, _ = os.ReadFile(filepath.Join(dist, "fluxrt.json"))
+	raw, _ = os.ReadFile(filepath.Join(dist, "tide.json"))
 	_ = json.Unmarshal(raw, &again)
 	if again.PublishableKey != cfg.PublishableKey {
 		t.Fatal("a redeploy must reuse the site key")
@@ -82,8 +82,8 @@ func TestPrepareAgentSite_OpensProjectAndWritesConfigOnce(t *testing.T) {
 	if err := d.prepareAgentSite(ctx, "no-such-session", "u1", other, origin); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(other, "fluxrt.json")); !os.IsNotExist(err) {
-		t.Fatal("a non-agent site must not get a fluxrt.json")
+	if _, err := os.Stat(filepath.Join(other, "tide.json")); !os.IsNotExist(err) {
+		t.Fatal("a non-agent site must not get a tide.json")
 	}
 
 }

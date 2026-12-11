@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestVoiceSMS_TheCallReportArrivesBySMSFromTheLineOrTheSenderName(t *testing.T) {
@@ -122,9 +122,9 @@ func TestVoiceSMS_TheCallReportArrivesBySMSFromTheLineOrTheSenderName(t *testing
 func TestCallSMSBody_SaysWhoWhyAndWhatNext(t *testing.T) {
 	body := callSMSBody(map[string]any{
 		"urgency_prefix": "Urgent · ", "tag": "SAV", "caller_name": "Sophie Garnier", "caller_phone": "+33712345678",
-		"summary": "Chambre froide en panne.", "next_step": "Rappeler avant 18h", "call_url": "https://fluxrt.dev/team?c=x&session=y",
+		"summary": "Chambre froide en panne.", "next_step": "Rappeler avant 18h", "call_url": "https://tidert.dev/team?c=x&session=y",
 	})
-	want := "Urgent - SAV - Sophie Garnier +33712345678\nChambre froide en panne.\n-> Rappeler avant 18h\nhttps://fluxrt.dev/team?c=x&session=y"
+	want := "Urgent - SAV - Sophie Garnier +33712345678\nChambre froide en panne.\n-> Rappeler avant 18h\nhttps://tidert.dev/team?c=x&session=y"
 	if body != want {
 		t.Fatalf("got %q\nwant %q", body, want)
 	}
@@ -137,7 +137,7 @@ func TestCallSMSBody_NeverCostsMoreThanTwoSegments(t *testing.T) {
 	long := strings.Repeat("Le client souhaite être rappelé demain matin pour un devis détaillé de rénovation complète. ", 12)
 	vars := map[string]any{
 		"tag": "prospect", "caller_name": "Hélène Dubœuf", "caller_phone": "+33712345678", "summary": long,
-		"next_step": "Rappeler demain à 9 h", "call_url": "https://fluxrt.dev/team?c=fluxrt-receptionist&session=0b6f3f1e-6a4b-4f3e-9d2a-6f1c2b3a4d5e",
+		"next_step": "Rappeler demain à 9 h", "call_url": "https://tidert.dev/team?c=tide-receptionist&session=0b6f3f1e-6a4b-4f3e-9d2a-6f1c2b3a4d5e",
 	}
 	body := callSMSBody(vars)
 	if n := smsSegments(body); n > 2 {

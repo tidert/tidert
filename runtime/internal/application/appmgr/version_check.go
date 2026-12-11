@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // versionCheckThrottle spaces out per-app Hub calls so a daemon with many

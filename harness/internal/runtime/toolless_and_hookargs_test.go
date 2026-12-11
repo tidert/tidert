@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	runtime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	runtime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/hooks"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 // An app that declares nothing must still be told plainly, and the sentence

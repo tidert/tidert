@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestEmbeddingModelSchemaAcceptsStringAndObject(t *testing.T) {

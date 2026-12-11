@@ -1,16 +1,16 @@
 [Unit]
-Description=FluxRT runtime
-Documentation=https://github.com/fluxrt/fluxrt
+Description=TideRT runtime
+Documentation=https://github.com/tidert/tidert
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=fluxrt
-Group=fluxrt
-WorkingDirectory=/opt/fluxrt
-EnvironmentFile=-/etc/fluxrt/fluxrt.env
-ExecStart=/opt/fluxrt/fluxrtd -config /etc/fluxrt/config.yaml run
+User=tide
+Group=tide
+WorkingDirectory=/opt/tide
+EnvironmentFile=-/etc/tidert/tidert.env
+ExecStart=/opt/tidert/tidertd -config /etc/tide/config.yaml run
 KillSignal=SIGINT
 TimeoutStopSec=30s
 Restart=on-failure
@@ -18,7 +18,7 @@ RestartSec=5s
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/opt/fluxrt /var/lib/fluxrt
+ReadWritePaths=/opt/tide /var/lib/tide
 PrivateTmp=true
 ProtectKernelModules=true
 RestrictRealtime=true

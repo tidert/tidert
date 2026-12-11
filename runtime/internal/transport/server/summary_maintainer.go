@@ -8,16 +8,16 @@ import (
 	"sync"
 	"time"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func contextBGSummaryDisabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_CONTEXT_BG_SUMMARY"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_CONTEXT_BG_SUMMARY"))) {
 	case "0", "false", "no", "off":
 		return true
 	}
@@ -25,7 +25,7 @@ func contextBGSummaryDisabled() bool {
 }
 
 func contextHotPathTruncate() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_CONTEXT_HOT_PATH"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_CONTEXT_HOT_PATH"))) {
 	case "truncate":
 		return true
 	}

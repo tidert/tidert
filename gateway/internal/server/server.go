@@ -12,26 +12,26 @@ import (
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/billing"
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/directory"
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/oauthflow"
-	"github.com/fluxrt/fluxrt/gateway/internal/pricecatalog"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
-	"github.com/fluxrt/fluxrt/gateway/internal/responsecache"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
-	mw "github.com/fluxrt/fluxrt/gateway/internal/server/middleware"
-	"github.com/fluxrt/fluxrt/gateway/internal/server/routes"
-	"github.com/fluxrt/fluxrt/gateway/internal/usage"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/directory"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/oauthflow"
+	"github.com/tidert/tidert/gateway/internal/pricecatalog"
+	"github.com/tidert/tidert/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/responsecache"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
+	mw "github.com/tidert/tidert/gateway/internal/server/middleware"
+	"github.com/tidert/tidert/gateway/internal/server/routes"
+	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
 type Deps struct {
@@ -84,7 +84,7 @@ func New(cfg config.Config, deps Deps) *Server {
 		r.With(mw.RequireBearer(cfg.MetricsToken)).Method(http.MethodGet, "/metrics", metrics.Handler())
 	}
 
-	// pprof — opt-in via FLUXRT_GATEWAY_PPROF=1. Used to capture CPU
+	// pprof — opt-in via TIDE_GATEWAY_PPROF=1. Used to capture CPU
 	// profiles for Profile-Guided Optimization builds; see
 	// cmd/gateway/PGO.md. NEVER leave on in prod.
 	if cfg.PProfEnabled {

@@ -9,20 +9,20 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/loader"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/loader"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
 )
 
 func TestCrossEncoder_RerankReal(t *testing.T) {
-	if os.Getenv("FLUXRT_TEST_RERANKER") == "" {
-		t.Skip("set FLUXRT_TEST_RERANKER=1 to run (downloads bge-reranker-base)")
+	if os.Getenv("TIDE_TEST_RERANKER") == "" {
+		t.Skip("set TIDE_TEST_RERANKER=1 to run (downloads bge-reranker-base)")
 	}
 	spec, ok := models.ResolveReranker("bge-reranker-base")
 	if !ok {
 		t.Fatal("reranker spec not found")
 	}
 	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, ".fluxrt", "models", spec.ID)
+	dir := filepath.Join(home, ".tide", "models", spec.ID)
 	const modelFile = "model_quantized.onnx"
 	files := []loader.File{
 		{Name: modelFile, URL: spec.ModelURL(modelFile)},

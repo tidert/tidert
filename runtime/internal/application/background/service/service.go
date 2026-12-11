@@ -13,9 +13,9 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/runner"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/application/background/runner"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 )
 
 type Inbound interface {

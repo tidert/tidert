@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/fang"
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/commands"
+	"github.com/tidert/tidert/clients/cli/internal/commands"
 )
 
 var version = "dev"
@@ -24,9 +24,9 @@ func newRoot() *cobra.Command {
 	commands.Version = version
 
 	root := &cobra.Command{
-		Use:   "fluxrt",
-		Short: "Official CLI client for the fluxrt daemon",
-		Long: "FluxRT is the terminal client for the fluxrt daemon.\n" +
+		Use:   "tide",
+		Short: "Official CLI client for the tide daemon",
+		Long: "TideRT is the terminal client for the tide daemon.\n" +
 			"It talks to a running daemon over REST + Socket.IO and gives\n" +
 			"you chat, app management, session browsing — all from your shell.",
 		Version:       version,
@@ -62,5 +62,5 @@ func newRoot() *cobra.Command {
 
 var ensureBuildable = func() {
 	_ = newRoot()
-	_ = fmt.Sprintf("fluxrt %s", version)
+	_ = fmt.Sprintf("tide %s", version)
 }

@@ -11,7 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 type appCopyRequest struct {
@@ -80,7 +80,7 @@ func (d *Daemon) copyApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	parent, err := os.MkdirTemp("", "fluxrt-app-copy-*")
+	parent, err := os.MkdirTemp("", "tide-app-copy-*")
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "temp dir failed")
 		return

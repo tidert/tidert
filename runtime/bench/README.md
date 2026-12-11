@@ -1,4 +1,4 @@
-# Benchmark: FluxRT and LangGraph, same agent, same model
+# Benchmark: TideRT and LangGraph, same agent, same model
 
 Don't take our numbers for it: run them.
 
@@ -16,10 +16,10 @@ The same shop-assistant agent runs on both runtimes. Each turn is one user messa
 
 The model is `bench/mockllm`, a deterministic OpenAI-compatible server on the same machine. It answers at once by default, so the figures are the cost of the runtime itself: API, agent loop, tool dispatch, persistence. Set `LATENCY=500ms` to add the time a real model takes.
 
-| | FluxRT | LangGraph |
+| | TideRT | LangGraph |
 |---|---|---|
-| Agent | `bench/fluxrt/bench-agent/app.yaml` | `bench/langgraph/server.py`, `create_react_agent` |
-| Served by | `fluxrtd`, public API `/v1/conversations` with `wait` | FastAPI and uvicorn, one process |
+| Agent | `bench/tide/bench-agent/app.yaml` | `bench/langgraph/server.py`, `create_react_agent` |
+| Served by | `tided`, public API `/v1/conversations` with `wait` | FastAPI and uvicorn, one process |
 | Conversation state | sessions on disk, SQLite | `AsyncSqliteSaver` checkpointer |
 | Tool | `http.get` | an `httpx` tool |
 
@@ -34,7 +34,7 @@ The mock counts the model calls and tool calls it receives. The script prints th
 | `LEVELS` | `1 10 100` | concurrency levels |
 | `TURNS` | `5` | messages per conversation |
 | `LATENCY` | `0s` | time each model call takes |
-| `ONLY` | | `fluxrt` or `langgraph` |
+| `ONLY` | | `tide` or `langgraph` |
 | `WORK` | a temp dir | where builds, logs, databases and `results.jsonl` go |
 
 Needs Go, Python 3.10+, `curl` and `jq`. The LangGraph side installs its packages in a virtualenv inside `WORK`.

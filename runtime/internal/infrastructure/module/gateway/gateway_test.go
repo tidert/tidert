@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/gateway"
 )
 
 func TestGateway_EmbedRoundTrip(t *testing.T) {

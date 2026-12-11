@@ -1,21 +1,21 @@
 ---
 id: index
-title: FluxRT
+title: TideRT
 slug: /
 sidebar_label: Overview
 ---
 
-# FluxRT
+# TideRT
 
 **The agent backend for your product.** You describe your agent in one file,
-your product talks to it over an HTTP API, and FluxRT runs everything in
+your product talks to it over an HTTP API, and TideRT runs everything in
 between: the conversations, the live answer, your tools, the approvals, the
 models and what they cost.
 
-FluxRT is not a framework. A framework gives you an agent loop; you still build
-the server around it. FluxRT is that server, finished:
+TideRT is not a framework. A framework gives you an agent loop; you still build
+the server around it. TideRT is that server, finished:
 
-| You would build around a framework | FluxRT gives you |
+| You would build around a framework | TideRT gives you |
 | --- | --- |
 | An HTTP API and a live stream for your screens | `/v1/conversations` and a resumable event stream ([Plug in your interface](integrate/your-interface.md)) |
 | Sign-in for your users, and agents that act with *their* rights | Your identity provider's tokens, exchanged for runtime tokens ([Users](integrate/users.md)) |
@@ -27,7 +27,7 @@ the server around it. FluxRT is that server, finished:
 ## How it fits
 
 ```
- your frontend ──► your server ──► FluxRT runtime ──► model gateway ──► OpenAI, Anthropic, Ollama…
+ your frontend ──► your server ──► TideRT runtime ──► model gateway ──► OpenAI, Anthropic, Ollama…
                                         │
                                         └──► your product's tools (MCP), with the user's token
 ```

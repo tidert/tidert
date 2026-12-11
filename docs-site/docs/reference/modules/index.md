@@ -42,7 +42,7 @@ up there rather than trusting any hand-written list.
 | [agent_spawn](agent_spawn.md) | Spawn sub-agents (modes via one `Agent` tool). |
 | [behavior](behavior.md) | Runtime rule engine: pre/post-tool checks, semantic classifier. |
 | [context_builder](context_builder.md) | Auto-loaded. Tool index, discovery meta-tools, prompt assembly. |
-| [scheduler](scheduler.md) | Recurring session wake-up (`schedule` → fluxrt-background). |
+| [scheduler](scheduler.md) | Recurring session wake-up (`schedule` → tide-background). |
 | [llm_provider](llm_provider.md) | Brain / LLM call configuration. |
 
 ### Knowledge and retrieval
@@ -67,7 +67,7 @@ up there rather than trusting any hand-written list.
 | [previewshot](previewshot.md) | Headless screenshot of a built preview (gallery thumbs). |
 
 Built previews are also served over HTTP under
-the session preview URL served by FluxRT.
+the session preview URL served by TideRT.
 
 Widgets live under `ui.widgets` in the client manifest.
 
@@ -80,7 +80,7 @@ Widgets live under `ui.widgets` in the client manifest.
 | [connector](connector.md) | Native connectors (Gmail, Slack, GitHub, …) as agent tools. |
 | [lsp](lsp.md) | Language Server Protocol diagnostics (`notify_change`, `diagnostics`). |
 
-**Registered in `fluxrtd`:** `bash`, `browser`, `catalog`,
+**Registered in `tided`:** `bash`, `browser`, `catalog`,
 `database`, `filesystem`, `http`, `lsp`, `mcp`, `connector`,
 `preview`, `previewshot`, `rag`, `scheduler`,
 `web`, `workspace`. (The authoritative, always-current

@@ -3,4 +3,4 @@
 // Package scheduler is the part of internal/infrastructure/modules/scheduler a harness may use.
 package scheduler
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/scheduler"

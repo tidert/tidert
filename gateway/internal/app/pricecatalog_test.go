@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 func catalogServer(t *testing.T) (*httptest.Server, *atomic.Int32) {

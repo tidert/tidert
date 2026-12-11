@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// managedBackend is FluxRT's managed vector service, reached over HTTP with a
+// managedBackend is TideRT's managed vector service, reached over HTTP with a
 // shared secret. The service implements a small, stable contract (ensure /
 // upsert / query / delete / info); how it stores vectors is entirely on the
 // service side and not part of this runtime. Self-hosters use `qdrant` instead.
@@ -25,11 +25,11 @@ type managedBackend struct {
 func newManagedBackend(cfg Backend) (VectorBackend, error) {
 	base := strings.TrimRight(strings.TrimSpace(cfg.URL), "/")
 	if base == "" {
-		base = strings.TrimRight(strings.TrimSpace(os.Getenv("FLUXRT_VECTOR_URL")), "/")
+		base = strings.TrimRight(strings.TrimSpace(os.Getenv("TIDE_VECTOR_URL")), "/")
 	}
 	secret := strings.TrimSpace(cfg.APIKey)
 	if secret == "" {
-		secret = strings.TrimSpace(os.Getenv("FLUXRT_VECTOR_SECRET"))
+		secret = strings.TrimSpace(os.Getenv("TIDE_VECTOR_SECRET"))
 	}
 	if base == "" || secret == "" {
 		return nil, fmt.Errorf("rag/managed: vector service not configured (need url + secret)")

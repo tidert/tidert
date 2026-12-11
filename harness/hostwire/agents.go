@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/subagent"
 )
 
 type agentManagerAdapter struct{ m *subagent.Manager }

@@ -12,13 +12,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/credentials"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 type fakeOpsServer struct {

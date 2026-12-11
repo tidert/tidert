@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-var directiveTag = regexp.MustCompile(`(?i)<(\s*/?\s*fluxrt-)`)
+var directiveTag = regexp.MustCompile(`(?i)<(\s*/?\s*tide-)`)
 
 func neutralizeDirectives(s string) string {
-	if !strings.Contains(strings.ToLower(s), "fluxrt-") {
+	if !strings.Contains(strings.ToLower(s), "tide-") {
 		return s
 	}
 	return directiveTag.ReplaceAllString(s, "&lt;$1")
@@ -49,9 +49,9 @@ func RenderWorkingMemory(wm WorkingMemoryView) string {
 		b.WriteString(neutralizeDirectives(wm.CurrentQuestion))
 	}
 	if wm.NeedsGoal {
-		b.WriteString("\n\n<fluxrt-directive type=\"goal\" severity=\"high\">" +
+		b.WriteString("\n\n<tide-directive type=\"goal\" severity=\"high\">" +
 			"You have active tasks but no goal set. Call memory.set_goal NOW with a one-sentence description of what you are trying to achieve. Do this before any other action." +
-			"</fluxrt-directive>")
+			"</tide-directive>")
 	}
 	if wm.Goal != "" {
 		b.WriteString("\nGoal: ")

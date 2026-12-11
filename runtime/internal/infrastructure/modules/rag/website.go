@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 )
 
 // WebCrawlOpts tunes a one-shot website crawl. Zero values fall back to the

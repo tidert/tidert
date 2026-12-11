@@ -13,7 +13,7 @@ for any OpenAI-compatible API (OpenAI, OpenRouter, Ollama…).
 ## 1. Give the runtime your model key
 
 The runtime reads the key from its environment, and passes it only to the apps
-its configuration allows. Add this to `~/.fluxrt/config.yaml`:
+its configuration allows. Add this to `~/.tide/config.yaml`:
 
 ```yaml
 apps:
@@ -25,13 +25,13 @@ Then start the runtime with the key, and leave it running:
 
 ```bash
 export OPENAI_API_KEY=sk-...
-fluxrtd -config ~/.fluxrt/config.yaml run
+tided -config ~/.tide/config.yaml run
 ```
 
 The example configuration already turns the developer API on
 (`public_api.enabled`). Every setting can also come from the environment:
-`FLUXRT_` then the path, with `__` between levels (`server.port` →
-`FLUXRT_SERVER__PORT`).
+`TIDE_` then the path, with `__` between levels (`server.port` →
+`TIDE_SERVER__PORT`).
 
 ## 2. Describe an agent
 
@@ -74,16 +74,16 @@ gateway instead, see [Models](../build/models.md).
 ## 3. Install it
 
 ```bash
-fluxrt install ./my-app
+tide install ./my-app
 ```
 
-`fluxrt install` sends the folder to the runtime, which compiles the manifest
+`tide install` sends the folder to the runtime, which compiles the manifest
 and refuses it with a precise message when something is wrong.
 
 ## 4. Talk to it
 
 ```bash
-fluxrt chat my-app
+tide chat my-app
 ```
 
 ## 5. Talk to it from your product
@@ -92,7 +92,7 @@ Your product talks to the agent over the API. Create a key that can reach this
 agent; it is printed once:
 
 ```bash
-fluxrtd -config ~/.fluxrt/config.yaml key create --agent my-app
+tided -config ~/.tide/config.yaml key create --agent my-app
 ```
 
 Open a conversation for one of your users (`Runtime-User` names them) and wait

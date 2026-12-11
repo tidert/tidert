@@ -7,19 +7,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/application/dispatch"
+	"github.com/tidert/tidert/runtime/internal/application/modulesettings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 type fakeAppGetter struct {
@@ -49,13 +49,13 @@ func partsText(out harness.ToolOutcome) string {
 }
 
 func TestModuleConfigInjection_LivePostgres(t *testing.T) {
-	realDSN := os.Getenv("FLUXRT_PG_E2E_DSN")
+	realDSN := os.Getenv("TIDE_PG_E2E_DSN")
 	if realDSN == "" {
-		t.Skip("set FLUXRT_PG_E2E_DSN to run the live postgres injection test")
+		t.Skip("set TIDE_PG_E2E_DSN to run the live postgres injection test")
 	}
-	wrongDSN := os.Getenv("FLUXRT_PG_E2E_WRONG_DSN")
+	wrongDSN := os.Getenv("TIDE_PG_E2E_WRONG_DSN")
 	if wrongDSN == "" {
-		wrongDSN = "postgres://ada@/fluxrt_nonexistent_zzz?host=/var/run/postgresql"
+		wrongDSN = "postgres://ada@/tide_nonexistent_zzz?host=/var/run/postgresql"
 	}
 
 	gdb, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})

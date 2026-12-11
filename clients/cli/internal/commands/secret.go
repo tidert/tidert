@@ -12,7 +12,7 @@ func NewSecret() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "secret",
 		Short: "Manage per-app secrets",
-		Long: `Manage encrypted secrets for a fluxrt app.
+		Long: `Manage encrypted secrets for a tide app.
 
 Secrets are stored encrypted at rest and injected into the agent's
 environment at runtime.`,

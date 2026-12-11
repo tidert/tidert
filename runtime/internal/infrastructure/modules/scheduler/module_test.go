@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func ctxWith(sess, app, user string) context.Context {

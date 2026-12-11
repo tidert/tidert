@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 // TestDumpSchemaIndex writes what the daemon actually accepts, keyed by yaml

@@ -3,6 +3,6 @@
 // Package database is the part of internal/infrastructure/modules/database a harness may use.
 package database
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
 
 var New = database.New

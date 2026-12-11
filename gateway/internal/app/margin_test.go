@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 func (g *gateway) chargeOf(user string) (billed, upstream float64) {

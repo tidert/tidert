@@ -3,7 +3,7 @@ package rag
 import (
 	"context"
 
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // NewScopedEngine builds a RAG engine for a workspace-scoped KB, used by the KB

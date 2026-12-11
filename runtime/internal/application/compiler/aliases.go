@@ -3,7 +3,7 @@ package compiler
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 var moduleAliases = map[string]string{

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // A built-in ships with the daemon and is shared by every account: one

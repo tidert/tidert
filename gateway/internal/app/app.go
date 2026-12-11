@@ -12,28 +12,28 @@ import (
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/account"
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/background"
-	"github.com/fluxrt/fluxrt/gateway/internal/billing"
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/directory"
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
-	"github.com/fluxrt/fluxrt/gateway/internal/messagenorm"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/oauthflow"
-	"github.com/fluxrt/fluxrt/gateway/internal/pricecatalog"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
-	"github.com/fluxrt/fluxrt/gateway/internal/responsecache"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
-	"github.com/fluxrt/fluxrt/gateway/internal/server"
-	"github.com/fluxrt/fluxrt/gateway/internal/usage"
+	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/directory"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/messagenorm"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/oauthflow"
+	"github.com/tidert/tidert/gateway/internal/pricecatalog"
+	"github.com/tidert/tidert/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/responsecache"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/server"
+	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
 // App is the gateway wired exactly as it runs in production: the binary and
@@ -137,7 +137,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	var verifier *auth.Verifier
 	extraIssuers, err := auth.ParseIssuers(cfg.AuthIssuers)
 	if err != nil {
-		return nil, fmt.Errorf("FLUXRT_GATEWAY_AUTH_ISSUERS: %w", err)
+		return nil, fmt.Errorf("TIDE_GATEWAY_AUTH_ISSUERS: %w", err)
 	}
 	if !cfg.AuthDisabled {
 		verifier, err = auth.NewConfiguredVerifier(ctx, cfg.JWKSURL, cfg.JWTIssuer, cfg.JWTAcceptIssuers, extraIssuers)
@@ -150,7 +150,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 			}
 		}
 		if verifier == nil {
-			return nil, errors.New("no way to authenticate callers: set FLUXRT_GATEWAY_ADMIN_KEY (32+ characters) or FLUXRT_GATEWAY_AUTH_ISSUERS; FLUXRT_GATEWAY_AUTH_DISABLED=1 is for a gateway listening on 127.0.0.1 only")
+			return nil, errors.New("no way to authenticate callers: set TIDE_GATEWAY_ADMIN_KEY (32+ characters) or TIDE_GATEWAY_AUTH_ISSUERS; TIDE_GATEWAY_AUTH_DISABLED=1 is for a gateway listening on 127.0.0.1 only")
 		}
 		if cfg.AdminKey != "" {
 			if err := verifier.SetAdminKey(cfg.AdminKey); err != nil {
@@ -169,7 +169,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 
 		// Optional personal API keys. Off by default — strictly
 		// additive. When enabled, the JWT verifier dispatches tokens
-		// with the "sk-fluxrt-" prefix to APIKeyVerifier instead.
+		// with the "sk-tide-" prefix to APIKeyVerifier instead.
 		// JWT path is byte-for-byte unchanged in either case.
 		if cfg.APIKeysEnabled && pool != nil {
 			// pool is *db.Pool which embeds *pgxpool.Pool — pass the
@@ -179,7 +179,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 				return nil, fmt.Errorf("api key verifier init failed: %w", akErr)
 			}
 			verifier.SetAPIKey(akv)
-			log.Info().Msg("personal API key auth enabled (sk-fluxrt-* tokens)")
+			log.Info().Msg("personal API key auth enabled (sk-tide-* tokens)")
 			a.onClose(akv.Close)
 		}
 	} else {
@@ -216,7 +216,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	// Per-user soft rate limiter. Defaults sized for sustained 5K req/s
 	// per user (well above any legitimate UI burst); the hard quota
 	// engine handles cross-window enforcement. Tune via
-	// FLUXRT_GATEWAY_USER_RPS / _BURST when scaling out.
+	// TIDE_GATEWAY_USER_RPS / _BURST when scaling out.
 	limiter := ratelimit.New(cfg.UserRPS, cfg.UserBurst)
 
 	// Pre-auth IP limiter. Throttles unauth'd traffic on the protected
@@ -377,7 +377,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	if pool != nil {
 		sources, err := pricecatalog.ParseSources(cfg.PriceCatalogs)
 		if err != nil {
-			return nil, fmt.Errorf("FLUXRT_GATEWAY_PRICE_CATALOGS: %w", err)
+			return nil, fmt.Errorf("TIDE_GATEWAY_PRICE_CATALOGS: %w", err)
 		}
 		prices = &pricecatalog.Checker{DB: pool, Sources: sources, DriftPercent: cfg.PriceDriftPercent}
 		prices.Run(ctx, cfg.PriceCheckInterval)

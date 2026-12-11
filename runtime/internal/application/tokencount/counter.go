@@ -27,7 +27,7 @@ func defaultTokenizerCacheDir() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".fluxrt", "tools", "tokenizers")
+	return filepath.Join(home, ".tide", "tools", "tokenizers")
 }
 
 func (c *Counter) Count(text, provider, model string) (int, error) {

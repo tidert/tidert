@@ -21,9 +21,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const (
@@ -128,7 +128,7 @@ func (d *Daemon) createWhatsAppLine(w http.ResponseWriter, r *http.Request) {
 		handle, appID = h, app
 	}
 	if appID == "" {
-		appID = "fluxrt-support"
+		appID = "tide-support"
 	}
 	var info struct {
 		Display string `json:"display_phone_number"`

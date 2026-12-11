@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestShellAuthorship_FilesACommandWritesAreSignedByTheAgent(t *testing.T) {
 	d := newChannelConnectorDaemon(t, nil)
 	wd := t.TempDir()
 	if _, err := d.sessionStore.AppendDurable(context.Background(), sessionstore.Event{
-		Type: sessionstore.EventSessionStarted, SessionID: "member-sess", AppID: "fluxrt-code", UserID: "alice",
+		Type: sessionstore.EventSessionStarted, SessionID: "member-sess", AppID: "tide-code", UserID: "alice",
 		Meta: &sessionstore.MetaPayload{Workdir: wd},
 	}); err != nil {
 		t.Fatal(err)

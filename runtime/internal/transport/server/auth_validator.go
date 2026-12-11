@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
 )
 
 type JWTAuthValidator struct {

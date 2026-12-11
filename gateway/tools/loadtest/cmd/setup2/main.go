@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 var (
@@ -25,10 +25,10 @@ var (
 
 func main() {
 	flag.Parse()
-	dsn := os.Getenv("FLUXRT_GATEWAY_DATABASE_URL")
-	masterKey := os.Getenv("FLUXRT_GATEWAY_MASTER_KEY")
+	dsn := os.Getenv("TIDE_GATEWAY_DATABASE_URL")
+	masterKey := os.Getenv("TIDE_GATEWAY_MASTER_KEY")
 	if dsn == "" || (!*flagTeardown && masterKey == "") {
-		fmt.Fprintln(os.Stderr, "FLUXRT_GATEWAY_DATABASE_URL + FLUXRT_GATEWAY_MASTER_KEY required")
+		fmt.Fprintln(os.Stderr, "TIDE_GATEWAY_DATABASE_URL + TIDE_GATEWAY_MASTER_KEY required")
 		os.Exit(1)
 	}
 

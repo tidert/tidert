@@ -24,7 +24,7 @@ import (
 // verifier instead of the JWT verifier. Picked to match the convention
 // every major LLM provider follows (sk-, sk-ant-, sk-or-, …) so users
 // recognize what they're holding at a glance.
-const APIKeyPrefix = "sk-fluxrt-"
+const APIKeyPrefix = "sk-tide-"
 
 const (
 	apiKeyCacheTTL              = 60 * time.Second
@@ -36,7 +36,7 @@ const (
 	apiKeyLastUsedChannelBuf    = 256
 )
 
-// APIKeyVerifier resolves "sk-fluxrt-*" tokens to a *Principal. The
+// APIKeyVerifier resolves "sk-tide-*" tokens to a *Principal. The
 // hot path is:
 //  1. SHA-256 the token  (~100ns)
 //  2. LRU cache lookup   (~5ns when hit)
@@ -318,8 +318,8 @@ func apiKeyHash(token string) string {
 // GenerateAPIKey creates a new random API key. Returns three values
 // the create endpoint uses:
 //
-//	token  — the full secret (sk-fluxrt-XXXXX...). Show to user ONCE.
-//	prefix — the first ~12 chars after sk-fluxrt-, for display only.
+//	token  — the full secret (sk-tide-XXXXX...). Show to user ONCE.
+//	prefix — the first ~12 chars after sk-tide-, for display only.
 //	hash   — SHA-256(token) hex, what gets stored in gateway_api_keys.hash.
 //
 // The token entropy is 32 bytes (256 bits) — enough to be unguessable
@@ -332,7 +332,7 @@ func GenerateAPIKey() (token, prefix, hash string, err error) {
 	body := base64.RawURLEncoding.EncodeToString(b)
 	token = APIKeyPrefix + body
 	// Display prefix = full prefix + first 12 chars of body, so the
-	// dashboard can show "sk-fluxrt-xK3pQ7vR2NfW..." to disambiguate
+	// dashboard can show "sk-tide-xK3pQ7vR2NfW..." to disambiguate
 	// between keys.
 	prefixBodyLen := 12
 	if len(body) < prefixBodyLen {
@@ -343,7 +343,7 @@ func GenerateAPIKey() (token, prefix, hash string, err error) {
 	return
 }
 
-// MaskAPIKey returns a redacted form ("sk-fluxrt-xK3p...****") safe
+// MaskAPIKey returns a redacted form ("sk-tide-xK3p...****") safe
 // to put in logs. Used by the audit plugin and error responses.
 func MaskAPIKey(token string) string {
 	if !strings.HasPrefix(token, APIKeyPrefix) {

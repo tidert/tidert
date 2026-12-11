@@ -3,7 +3,7 @@
 // Package contextcompact is the part of internal/application/contextcompact a harness may use.
 package contextcompact
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
+import "github.com/tidert/tidert/runtime/internal/application/contextcompact"
 
 var ApplyView = contextcompact.ApplyView
 var ApplyViewPinned = contextcompact.ApplyViewPinned

@@ -31,8 +31,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // Config is what an app can set under tools.modules.wordcount.config.
@@ -152,13 +152,13 @@ go test ./internal/modules/wordcount/
 
 ## 3. Compile it into the daemon
 
-Add a blank import to `runtime/cmd/fluxrtd/main.go`, with the other modules:
+Add a blank import to `runtime/cmd/tided/main.go`, with the other modules:
 
 ```go
-_ "github.com/fluxrt/fluxrt/runtime/internal/modules/wordcount"
+_ "github.com/tidert/tidert/runtime/internal/modules/wordcount"
 ```
 
-If the module may run in a worker process (`workers.pools` in `config.yaml`), add the same import to `runtime/cmd/fluxrt-worker/main.go`. Rebuild with `make build`.
+If the module may run in a worker process (`workers.pools` in `config.yaml`), add the same import to `runtime/cmd/tide-worker/main.go`. Rebuild with `make build`.
 
 ## 4. Use it from an app
 
@@ -182,5 +182,5 @@ Install the app, ask the agent "how many words are in this paragraph?", and watc
 
 - `gofmt`, `go vet ./internal/modules/wordcount/` and its tests pass.
 - Every tool has a description that says when to use it, and its parameters are described.
-- The module never queries the database on the call path ([Architecture](https://github.com/fluxrt/fluxrt/blob/main/runtime/ARCHITECTURE.md), the hot-path rule).
+- The module never queries the database on the call path ([Architecture](https://github.com/tidert/tidert/blob/main/runtime/ARCHITECTURE.md), the hot-path rule).
 - Commits carry a DCO sign-off (`git commit -s`).

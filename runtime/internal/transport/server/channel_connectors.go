@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/policy"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // channelAppForSession returns the channel app a member session works for, or ""

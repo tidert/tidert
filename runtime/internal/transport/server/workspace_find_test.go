@@ -8,7 +8,7 @@ import (
 
 func TestFindInWorkdir_MatchesNamesLikeAPersonTypesThem(t *testing.T) {
 	wd := t.TempDir()
-	for _, rel := range []string{"Clients/Devis Été 2026.pdf", "Clients/notes.md", "node_modules/devis.js", ".fluxrt/trash/x/devis.pdf", "Projets/Devis/brouillon.md"} {
+	for _, rel := range []string{"Clients/Devis Été 2026.pdf", "Clients/notes.md", "node_modules/devis.js", ".tide/trash/x/devis.pdf", "Projets/Devis/brouillon.md"} {
 		p := filepath.Join(wd, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)

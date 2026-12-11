@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const hubProvisionPublisher = "fluxrt"
+const hubProvisionPublisher = "tide"
 
 func (m *gormManager) ReconcileHubApps(ctx context.Context) {
 	apps := hubProvisionedApps()

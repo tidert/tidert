@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 type fakeFunctions struct{ got FunctionRequest }

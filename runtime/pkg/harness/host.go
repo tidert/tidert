@@ -6,16 +6,16 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/contextsvc"
+	"github.com/tidert/tidert/runtime/internal/application/embeddings"
+	"github.com/tidert/tidert/runtime/internal/application/hooks"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // Factory builds a harness from what the host offers. The composition root picks it;

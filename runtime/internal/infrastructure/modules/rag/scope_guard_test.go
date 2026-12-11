@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // The hard multi-tenant guard: owner_scope is honored ONLY for a control-plane

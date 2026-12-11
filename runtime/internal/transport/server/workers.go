@@ -17,26 +17,26 @@ import (
 	"time"
 	"unique"
 
-	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
+	llmbifrost "github.com/tidert/tidert/runtime/internal/infrastructure/llm/bifrost"
 
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/contextsvc"
+	"github.com/tidert/tidert/runtime/internal/application/docextract"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/tokencount"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/gateway"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/proxy"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/ocr"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/tokenizer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 func (d *Daemon) startWorkers(ctx context.Context) {
@@ -158,23 +158,23 @@ func (d *Daemon) spawnPoolAsync(ctx context.Context, spec worker.Spec, onReady f
 
 func (d *Daemon) startEmbeddingsWorker(ctx context.Context) error {
 	cfg := d.cfg.Workers.Embeddings
-	binary, err := resolveWorkerBinary(cfg.BinaryPath, "fluxrt-worker-embeddings")
+	binary, err := resolveWorkerBinary(cfg.BinaryPath, "tide-worker-embeddings")
 	if err != nil {
 		return fmt.Errorf("locate binary: %w", err)
 	}
 
 	env := map[string]string{}
 	if cfg.Backend != "" {
-		env["FLUXRT_EMBED_BACKEND"] = cfg.Backend
+		env["TIDE_EMBED_BACKEND"] = cfg.Backend
 	}
 	if cfg.ModelDir != "" {
-		env["FLUXRT_EMBED_MODEL_DIR"] = cfg.ModelDir
+		env["TIDE_EMBED_MODEL_DIR"] = cfg.ModelDir
 	}
 	if cfg.Quantized {
-		env["FLUXRT_EMBED_QUANTIZED"] = "1"
+		env["TIDE_EMBED_QUANTIZED"] = "1"
 	}
 	if cfg.Device != "" {
-		env["FLUXRT_EMBED_DEVICE"] = cfg.Device
+		env["TIDE_EMBED_DEVICE"] = cfg.Device
 	}
 
 	client := embeddings.NewClient(d.workerMgr)
@@ -205,7 +205,7 @@ func (d *Daemon) startEmbeddingsWorker(ctx context.Context) error {
 
 func (d *Daemon) startTokenizerWorker(ctx context.Context) error {
 	cfg := d.cfg.Workers.Tokenizer
-	binary, err := resolveWorkerBinary(cfg.BinaryPath, "fluxrt-worker-tokenizer")
+	binary, err := resolveWorkerBinary(cfg.BinaryPath, "tide-worker-tokenizer")
 	if err != nil {
 		return fmt.Errorf("locate binary: %w", err)
 	}
@@ -770,7 +770,7 @@ func (d *Daemon) startLocalLLM(ctx context.Context) error {
 	svc, err := llmbifrost.NewService(ctx, llmbifrost.Config{
 		GatewayURL:             cfg.GatewayURL,
 		AppNamespace:           cfg.AppNamespace,
-		ServiceSecret:          firstNonEmptyEnv("FLUXRT_GATEWAY_SERVICE_SECRET", "FLUXRT_PHONE_BILLING_SECRET"),
+		ServiceSecret:          firstNonEmptyEnv("TIDE_GATEWAY_SERVICE_SECRET", "TIDE_PHONE_BILLING_SECRET"),
 		Concurrency:            cfg.Concurrency,
 		BufferSize:             cfg.BufferSize,
 		PerProviderConcurrency: cfg.PerProviderConcurrency,
@@ -810,32 +810,32 @@ func (d *Daemon) startLLMWorker(ctx context.Context) error {
 	if !cfg.Separate {
 		return d.startLocalLLM(ctx)
 	}
-	binary, err := resolveWorkerBinary(cfg.BinaryPath, "fluxrt-worker-llm")
+	binary, err := resolveWorkerBinary(cfg.BinaryPath, "tide-worker-llm")
 	if err != nil {
 		return fmt.Errorf("locate binary: %w", err)
 	}
 
 	env := map[string]string{}
 	if cfg.GatewayURL != "" {
-		env["FLUXRT_LLM_GATEWAY_URL"] = cfg.GatewayURL
+		env["TIDE_LLM_GATEWAY_URL"] = cfg.GatewayURL
 	}
 	if cfg.AppNamespace != "" {
-		env["FLUXRT_LLM_APP_NAMESPACE"] = cfg.AppNamespace
+		env["TIDE_LLM_APP_NAMESPACE"] = cfg.AppNamespace
 	}
 	if cfg.Concurrency > 0 {
-		env["FLUXRT_LLM_CONCURRENCY"] = fmt.Sprintf("%d", cfg.Concurrency)
+		env["TIDE_LLM_CONCURRENCY"] = fmt.Sprintf("%d", cfg.Concurrency)
 	}
 	if cfg.BufferSize > 0 {
-		env["FLUXRT_LLM_BUFFER"] = fmt.Sprintf("%d", cfg.BufferSize)
+		env["TIDE_LLM_BUFFER"] = fmt.Sprintf("%d", cfg.BufferSize)
 	}
 	if len(cfg.PerProviderConcurrency) > 0 {
 		if b, err := json.Marshal(cfg.PerProviderConcurrency); err == nil {
-			env["FLUXRT_LLM_PER_PROVIDER_CONCURRENCY"] = string(b)
+			env["TIDE_LLM_PER_PROVIDER_CONCURRENCY"] = string(b)
 		}
 	}
 	if len(cfg.PerProviderBufferSize) > 0 {
 		if b, err := json.Marshal(cfg.PerProviderBufferSize); err == nil {
-			env["FLUXRT_LLM_PER_PROVIDER_BUFFER"] = string(b)
+			env["TIDE_LLM_PER_PROVIDER_BUFFER"] = string(b)
 		}
 	}
 
@@ -902,15 +902,15 @@ func (d *Daemon) startOneWorkerPool(ctx context.Context, p config.WorkerPool) er
 		return fmt.Errorf("worker pool %q : no modules declared", p.ID)
 	}
 
-	binary, err := resolveWorkerBinary(p.BinaryPath, "fluxrt-worker")
+	binary, err := resolveWorkerBinary(p.BinaryPath, "tide-worker")
 	if err != nil {
 		return fmt.Errorf("worker pool %q : locate binary: %w", p.ID, err)
 	}
 
 	env := make(map[string]string, len(p.Env)+2)
-	env["FLUXRT_WORKER_MODULES"] = strings.Join(p.Modules, ",")
+	env["TIDE_WORKER_MODULES"] = strings.Join(p.Modules, ",")
 	if p.Transport == "unix" {
-		sockDir := filepath.Join(os.TempDir(), "fluxrt-sockets", p.ID) + string(os.PathSeparator)
+		sockDir := filepath.Join(os.TempDir(), "tide-sockets", p.ID) + string(os.PathSeparator)
 		env[worker.EnvBindKey] = "unix:" + sockDir
 	}
 	for k, v := range p.Env {

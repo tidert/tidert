@@ -19,15 +19,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
-// Sign-in of a project's end users (accounts of the apps built on FluxRT):
+// Sign-in of a project's end users (accounts of the apps built on TideRT):
 // a code by e-mail, or Google. It proves who the person is and nothing more;
 // what an account may do is the app's own business (its data, its functions).
 func (d *Daemon) mountPublishedSignIn(r chi.Router) {
@@ -50,7 +50,7 @@ func randomHex(n int) string {
 
 func (d *Daemon) signInKey() []byte {
 	mac := hmac.New(sha256.New, d.previewKey())
-	mac.Write([]byte("fluxrt/public-api/sign-in/v1"))
+	mac.Write([]byte("tide/public-api/sign-in/v1"))
 	return mac.Sum(nil)
 }
 
@@ -191,10 +191,10 @@ func (d *Daemon) signInEmailStart(w http.ResponseWriter, r *http.Request) {
 
 // sendSignInCode e-mails the code through the platform's transactional e-mails.
 func (d *Daemon) sendSignInCode(ctx context.Context, email, appName, code, locale string) error {
-	authURL := strings.TrimRight(os.Getenv("FLUXRT_AUTH_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_INTERNAL_EVENTS_SECRET"))
+	authURL := strings.TrimRight(os.Getenv("TIDE_AUTH_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_INTERNAL_EVENTS_SECRET"))
 	if authURL == "" || secret == "" {
-		if os.Getenv("FLUXRT_DEV_LOG_SIGNIN_CODES") == "1" {
+		if os.Getenv("TIDE_DEV_LOG_SIGNIN_CODES") == "1" {
 			d.logger.Info("sign-in code (development: e-mail not configured)", "email", email, "code", code)
 			return nil
 		}
@@ -346,10 +346,10 @@ type googleSignIn struct{ clientID, secret, callback string }
 
 func (d *Daemon) googleSignInConfig() *googleSignIn {
 	g := &googleSignIn{
-		clientID: strings.TrimSpace(os.Getenv("FLUXRT_APP_GOOGLE_CLIENT_ID")),
-		secret:   strings.TrimSpace(os.Getenv("FLUXRT_APP_GOOGLE_CLIENT_SECRET")),
+		clientID: strings.TrimSpace(os.Getenv("TIDE_APP_GOOGLE_CLIENT_ID")),
+		secret:   strings.TrimSpace(os.Getenv("TIDE_APP_GOOGLE_CLIENT_SECRET")),
 	}
-	base := strings.TrimRight(strings.TrimSpace(os.Getenv("FLUXRT_PUBLIC_API_URL")), "/")
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv("TIDE_PUBLIC_API_URL")), "/")
 	if base == "" {
 		base = d.publicAPIBase()
 	}

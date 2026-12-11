@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func exchangeConfig() config.Config {
@@ -22,7 +22,7 @@ func exchangeConfig() config.Config {
 
 func TestConfig_TokenExchangeIsOffByDefaultAndShortLived(t *testing.T) {
 	x := config.Defaults().Auth.TokenExchange
-	if x.Enabled || x.TokenTTL != 10*time.Minute || x.Audience != "fluxrt" || x.KeyFile == "" {
+	if x.Enabled || x.TokenTTL != 10*time.Minute || x.Audience != "tide" || x.KeyFile == "" {
 		t.Fatalf("defaults: %+v", x)
 	}
 	cfg := exchangeConfig()

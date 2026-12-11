@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/dbaccess"
 )
 
 type dbaccessConnector struct{ kind string }

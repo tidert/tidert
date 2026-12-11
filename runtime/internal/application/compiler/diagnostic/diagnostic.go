@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
 )
 
 type Severity int

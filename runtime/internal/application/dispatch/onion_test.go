@@ -5,11 +5,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/application/dispatch"
+	"github.com/tidert/tidert/runtime/internal/application/toolmw"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 type fakeSource struct{ p harness.ToolPipeline }

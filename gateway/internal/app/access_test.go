@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 func TestAccess_NoAdminRouteAnswersANonAdmin(t *testing.T) {

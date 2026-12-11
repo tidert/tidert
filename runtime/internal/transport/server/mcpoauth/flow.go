@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 type providerEndpoints struct {

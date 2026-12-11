@@ -216,8 +216,8 @@ func (s *supervisor) buildEnv() []string {
 	env := os.Environ()
 	env = append(env,
 		EnvSecretKey+"="+s.envSec,
-		"FLUXRT_WORKER_KIND="+string(s.spec.Kind),
-		"FLUXRT_WORKER_ID="+s.id,
+		"TIDE_WORKER_KIND="+string(s.spec.Kind),
+		"TIDE_WORKER_ID="+s.id,
 	)
 	for k, v := range s.spec.Env {
 		env = append(env, k+"="+v)

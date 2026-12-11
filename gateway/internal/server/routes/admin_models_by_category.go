@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/google/uuid"
 )
 

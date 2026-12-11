@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 type Question struct {

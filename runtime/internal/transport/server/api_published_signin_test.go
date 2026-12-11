@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 type signInHarness struct {
@@ -22,8 +22,8 @@ type signInHarness struct {
 
 func newSignInHarness(t *testing.T, settings string) *signInHarness {
 	t.Helper()
-	t.Setenv("FLUXRT_AUTH_URL", "")
-	t.Setenv("FLUXRT_DEV_LOG_SIGNIN_CODES", "1")
+	t.Setenv("TIDE_AUTH_URL", "")
+	t.Setenv("TIDE_DEV_LOG_SIGNIN_CODES", "1")
 	x := newDeskHarness(t)
 	if err := x.d.gdb.AutoMigrate(&models.PublicSignInCode{}, &models.PublicEndUserSession{}); err != nil {
 		t.Fatal(err)
@@ -133,9 +133,9 @@ func TestSignIn_OnlyTheMethodsTheAppTurnedOnAndItsOwnSites(t *testing.T) {
 }
 
 func TestSignIn_GoogleOnlyRedirectsBackToTheAppsOwnSites(t *testing.T) {
-	t.Setenv("FLUXRT_APP_GOOGLE_CLIENT_ID", "cid")
-	t.Setenv("FLUXRT_APP_GOOGLE_CLIENT_SECRET", "sec")
-	t.Setenv("FLUXRT_PUBLIC_API_URL", "https://api.test")
+	t.Setenv("TIDE_APP_GOOGLE_CLIENT_ID", "cid")
+	t.Setenv("TIDE_APP_GOOGLE_CLIENT_SECRET", "sec")
+	t.Setenv("TIDE_PUBLIC_API_URL", "https://api.test")
 	x := newSignInHarness(t, `{"sign_in":["google"]}`)
 	start := func(redirect string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "/api/public/projects/auth/google/start?key="+x.pk+"&redirect="+url.QueryEscape(redirect), nil)

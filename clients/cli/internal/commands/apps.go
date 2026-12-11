@@ -10,7 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func loadFreshCreds(ctx context.Context) (*client.Credentials, error) {
@@ -25,11 +25,11 @@ func loadFreshCreds(ctx context.Context) (*client.Credentials, error) {
 		return creds, nil
 	}
 	if creds.RefreshToken == "" {
-		return nil, fmt.Errorf("session expired — run `fluxrt login` to renew")
+		return nil, fmt.Errorf("session expired — run `tide login` to renew")
 	}
 	fresh, err := client.RefreshAccessToken(ctx, client.OAuthConfig{Issuer: creds.AuthURL}, creds.RefreshToken)
 	if err != nil {
-		return nil, fmt.Errorf("session expired and auto-refresh failed (%v) — run `fluxrt login`", err)
+		return nil, fmt.Errorf("session expired and auto-refresh failed (%v) — run `tide login`", err)
 	}
 
 	if fresh.UserID == "" {
@@ -104,7 +104,7 @@ func NewInstall() *cobra.Command {
 		Short: "Install (or upgrade) an app",
 		Long: "Install an app bundle. <source> can be :\n" +
 			"  /abs/or/relative/path     a local directory or archive\n" +
-			"  hub://publisher/pkg@1.0   the fluxrt hub\n" +
+			"  hub://publisher/pkg@1.0   the tide hub\n" +
 			"  builtin://name            a built-in example",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

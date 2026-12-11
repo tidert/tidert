@@ -14,8 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestSG5_HTTPApprove_SignalsRegistry(t *testing.T) {

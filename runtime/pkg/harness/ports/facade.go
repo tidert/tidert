@@ -3,7 +3,7 @@
 // Package ports is the part of internal/domain/ports a harness may use.
 package ports
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+import "github.com/tidert/tidert/runtime/internal/domain/ports"
 
 type AppMiddleware = ports.AppMiddleware
 type LLMMessage = ports.LLMMessage

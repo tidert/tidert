@@ -20,9 +20,9 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/harness/hostwire"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
 )
 
 const libraryApp = `schema_version: 2
@@ -150,8 +150,8 @@ func TestToolFocus_TheHostChoosesWhatTheModelSees(t *testing.T) {
 	}
 	library, model := startLibrary(t), startScriptedModel(t)
 	home := t.TempDir()
-	t.Setenv("FLUXRT_EGRESS_GUARD", "0")
-	t.Setenv("FLUXRT_DATA_DIR", home)
+	t.Setenv("TIDE_EGRESS_GUARD", "0")
+	t.Setenv("TIDE_DATA_DIR", home)
 	source := filepath.Join(home, "src", "library-desk")
 	if err := os.MkdirAll(source, 0o755); err != nil {
 		t.Fatal(err)

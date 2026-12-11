@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestMCPCatalog_RefreshesStaleToolsInTheBackgroundAndReportsTheChange(t *testing.T) {

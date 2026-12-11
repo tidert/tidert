@@ -38,7 +38,7 @@ func extractBusybox() {
 	if err != nil || base == "" {
 		base = os.TempDir()
 	}
-	dir := filepath.Join(base, "fluxrt", "busybox", ver)
+	dir := filepath.Join(base, "tide", "busybox", ver)
 	bb := filepath.Join(dir, "busybox.exe")
 	ready := filepath.Join(dir, ".ready")
 

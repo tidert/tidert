@@ -11,25 +11,25 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
+	"github.com/tidert/tidert/runtime/internal/transport/serviceauth"
 
 	kservice "github.com/kardianos/service"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/discord"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/rss"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/telegram"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/webhook"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/whatsapp"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/discovery"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/connector"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/discord"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/rss"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/telegram"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/webhook"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/whatsapp"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/discovery"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/platform/singleton"
 )
 
 type inbound struct{ mgr *processor.Manager }
@@ -543,38 +543,38 @@ func orDefault(v, def string) string {
 }
 
 func daemonStateDir() string {
-	if dir := os.Getenv("FLUXRT_DATA_DIR"); dir != "" {
+	if dir := os.Getenv("TIDE_DATA_DIR"); dir != "" {
 		return dir
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".fluxrt")
+	return filepath.Join(home, ".tide")
 }
 
 func runBackground(ctx context.Context) error {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(log)
 
-	if os.Getenv("FLUXRT_BG_DAEMON_URL") == "" {
+	if os.Getenv("TIDE_BG_DAEMON_URL") == "" {
 		if dir := daemonStateDir(); dir != "" {
 			if port, ok := singleton.ReadPortFile(dir); ok {
-				_ = os.Setenv("FLUXRT_BG_DAEMON_URL", fmt.Sprintf("http://127.0.0.1:%d", port))
+				_ = os.Setenv("TIDE_BG_DAEMON_URL", fmt.Sprintf("http://127.0.0.1:%d", port))
 			}
 		}
 	}
 
 	cfg := service.FromEnv()
-	svcTokens := serviceauth.FromEnv(cfg.AuthURL, "FLUXRT_BG_SERVICE_JWT")
+	svcTokens := serviceauth.FromEnv(cfg.AuthURL, "TIDE_BG_SERVICE_JWT")
 	client := daemonclient.New(cfg.DaemonURL, cfg.ServiceJWT, daemonclient.WithOpsToken(cfg.OpsToken), daemonclient.WithServiceToken(svcTokens.Token))
 	startTok := svcTokens.Token(context.Background())
 
 	switch {
 	case svcTokens.UsesKey() && startTok == "":
-		log.Warn("background: the service key (FLUXRT_SERVICE_KEY) was not exchanged for a token yet; retrying on every call")
+		log.Warn("background: the service key (TIDE_SERVICE_KEY) was not exchanged for a token yet; retrying on every call")
 	case startTok == "":
-		log.Info("background: no service JWT (FLUXRT_BG_SERVICE_JWT) set — OK only if the daemon runs with auth disabled (dev); in production, waking user-owned sessions requires a service token")
+		log.Info("background: no service JWT (TIDE_BG_SERVICE_JWT) set — OK only if the daemon runs with auth disabled (dev); in production, waking user-owned sessions requires a service token")
 	case !daemonclient.CanImpersonate(startTok):
 		log.Warn("background: service JWT lacks the impersonation grant — wakes of user-owned sessions will be rejected (403). Use a dedicated SERVICE token (role \"service\" or permission \"sessions:impersonate\"), not a plain user token")
 	}
@@ -591,7 +591,7 @@ func runBackground(ctx context.Context) error {
 		go func() {
 			sctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
-			if n, serr := umgr.SeparateSessions(sctx, "fluxrt-background"); serr != nil {
+			if n, serr := umgr.SeparateSessions(sctx, "tide-background"); serr != nil {
 				log.Warn("background: sessions not separated from the daemon's", "err", serr.Error())
 			} else if n > 0 {
 				log.Info("background: sessions of its own opened", "count", n)
@@ -602,7 +602,7 @@ func runBackground(ctx context.Context) error {
 
 		// Connector Hub trigger adapter: stateless (the Hub owns the cursor), so it
 		// registers unconditionally and per-user triggers arm into it from the DB.
-		cona := connector.New(os.Getenv("FLUXRT_CONNECTORS_URL"), os.Getenv("FLUXRT_CONNECTORS_SECRET"), nil, log)
+		cona := connector.New(os.Getenv("TIDE_CONNECTORS_URL"), os.Getenv("TIDE_CONNECTORS_SECRET"), nil, log)
 		reg.Register(cona)
 
 		var channelPlan discovery.Plan
@@ -773,18 +773,18 @@ func (p *program) Stop(kservice.Service) error {
 }
 
 func main() {
-	dataDir := flag.String("data", "", "Data directory to serve (defaults to ~/.fluxrt)")
+	dataDir := flag.String("data", "", "Data directory to serve (defaults to ~/.tide)")
 	flag.Parse()
 	action := flag.Arg(0)
 
 	if *dataDir != "" {
-		_ = os.Setenv("FLUXRT_DATA_DIR", *dataDir)
+		_ = os.Setenv("TIDE_DATA_DIR", *dataDir)
 	}
 
 	svcConfig := &kservice.Config{
-		Name:             "fluxrt-background",
-		DisplayName:      "FluxRT Background Service",
-		Description:      "FluxRT webhook and schedule trigger runner.",
+		Name:             "tide-background",
+		DisplayName:      "TideRT Background Service",
+		Description:      "TideRT webhook and schedule trigger runner.",
 		WorkingDirectory: daemonStateDir(),
 		Option: kservice.KeyValue{
 			"Restart":     "on-failure",
@@ -794,7 +794,7 @@ func main() {
 		},
 	}
 	if *dataDir != "" {
-		svcConfig.EnvVars = map[string]string{"FLUXRT_DATA_DIR": *dataDir}
+		svcConfig.EnvVars = map[string]string{"TIDE_DATA_DIR": *dataDir}
 	}
 
 	prg := &program{}
@@ -821,13 +821,13 @@ func main() {
 			fmt.Fprintf(os.Stderr, "status: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Printf("fluxrt-background: %s\n", statusText(st))
+		fmt.Printf("tide-background: %s\n", statusText(st))
 	case "install", "uninstall", "start", "stop", "restart":
 		if err := kservice.Control(s, action); err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", action, err)
 			os.Exit(1)
 		}
-		fmt.Printf("fluxrt-background: %s ok\n", action)
+		fmt.Printf("tide-background: %s ok\n", action)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run)\n", action)
 		os.Exit(2)

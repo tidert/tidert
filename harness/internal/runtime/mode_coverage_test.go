@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/wiring"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func intp(v int) *int           { return &v }

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Engine struct {

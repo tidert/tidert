@@ -1,6 +1,6 @@
 package module
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+import "github.com/tidert/tidert/runtime/internal/domain/tool"
 
 type Tool struct {
 	Name            string

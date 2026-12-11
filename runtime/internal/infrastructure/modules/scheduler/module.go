@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/platform/flexjson"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Config struct {
@@ -103,11 +103,11 @@ func (m *Module) UpdateConfig(ctx context.Context, cfg map[string]any) error {
 
 func (m *Module) apply(c Config) {
 	if c.BackgroundURL == "" {
-		c.BackgroundURL = envOr("FLUXRT_BG_URL", "http://127.0.0.1:8090")
+		c.BackgroundURL = envOr("TIDE_BG_URL", "http://127.0.0.1:8090")
 	}
 	c.BackgroundURL = strings.TrimRight(c.BackgroundURL, "/")
 	if c.OpsToken == "" {
-		c.OpsToken = os.Getenv("FLUXRT_BG_OPS_TOKEN")
+		c.OpsToken = os.Getenv("TIDE_BG_OPS_TOKEN")
 	}
 	if c.DefaultReply == "" {
 		c.DefaultReply = "auto"
@@ -141,7 +141,7 @@ func (m *Module) effectiveConfig(ctx context.Context) (Config, *http.Client) {
 		}
 	}
 	if base.OpsToken == "" {
-		base.OpsToken = os.Getenv("FLUXRT_BG_OPS_TOKEN")
+		base.OpsToken = os.Getenv("TIDE_BG_OPS_TOKEN")
 	}
 	return base, client
 }

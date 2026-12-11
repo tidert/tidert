@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // Inter-agent messaging substrate. An agent asks another agent's session a

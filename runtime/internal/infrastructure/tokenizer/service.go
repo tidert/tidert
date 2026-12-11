@@ -12,7 +12,7 @@ type Service interface {
 	Info(ctx context.Context, req *InfoRequest) (*InfoResponse, error)
 }
 
-const ServiceName = "fluxrt.tokenizer.v1.TokenizerService"
+const ServiceName = "tide.tokenizer.v1.TokenizerService"
 
 const (
 	MethodCount             = "Count"

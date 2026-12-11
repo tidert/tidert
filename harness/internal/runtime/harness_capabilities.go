@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 var (

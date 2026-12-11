@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 // appPathPrefix lets an `allowed_paths` entry point at ANOTHER installed
-// app's own bundle directory - `app:fluxrt-docs/docs` rather than a
+// app's own bundle directory - `app:tide-docs/docs` rather than a
 // literal absolute path, which would only be correct on the machine it was
 // typed on (desktop/server/self-hosted all install apps under different
 // roots). Mirrors bundleWorkdirPrefix's exact same idea (api_sessions.go)
@@ -127,11 +127,11 @@ type resolvedMount struct {
 
 // reservedBundleNames mirrors the compiler's own CheckFilesystemMounts guard
 // (internal/application/compiler/validate/filesystem_mounts.go) - a mount can never BE
-// one of FluxRT's own bundle-internal paths. Checked again here, at
+// one of TideRT's own bundle-internal paths. Checked again here, at
 // resolution time, as defense in depth for a bundle that predates that
 // compiler check (an old app.frc compiled before this validation existed).
 var reservedBundleNames = map[string]bool{
-	".fluxrt":  true,
+	".tide":  true,
 	"app.yaml": true,
 	"app.frc":  true,
 	"":         true,

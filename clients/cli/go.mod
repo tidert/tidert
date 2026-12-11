@@ -1,4 +1,4 @@
-module github.com/fluxrt/fluxrt/clients/cli
+module github.com/tidert/tidert/clients/cli
 
 go 1.27.4
 

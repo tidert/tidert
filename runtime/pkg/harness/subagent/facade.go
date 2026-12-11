@@ -3,7 +3,7 @@
 // Package subagent is the part of internal/application/subagent a harness may use.
 package subagent
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/subagent"
+import "github.com/tidert/tidert/runtime/internal/application/subagent"
 
 type Manager = subagent.Manager
 

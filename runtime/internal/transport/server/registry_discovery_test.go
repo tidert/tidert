@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func discoverySetFrom(caps *schema.CapabilitiesConfig) map[string]struct{} {

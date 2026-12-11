@@ -4,11 +4,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/pkg/harness/module"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	domainmodule "github.com/tidert/tidert/runtime/pkg/harness/module"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 type PromptContext struct {

@@ -13,8 +13,8 @@ func TestConnectorsList_PassesTheSearchToTheHubWithTheCallerIdentity(t *testing.
 		_, _ = w.Write([]byte(`{"connectors":[],"next_cursor":null}`))
 	}))
 	defer hub.Close()
-	t.Setenv("FLUXRT_CONNECTORS_URL", hub.URL)
-	t.Setenv("FLUXRT_CONNECTORS_SECRET", "s")
+	t.Setenv("TIDE_CONNECTORS_URL", hub.URL)
+	t.Setenv("TIDE_CONNECTORS_SECRET", "s")
 	d := &Daemon{}
 
 	for path, want := range map[string]string{

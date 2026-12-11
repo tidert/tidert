@@ -3,8 +3,8 @@ package validate
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func runMCP(cfg, cons map[string]any) *diagnostic.Bag {

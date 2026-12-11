@@ -23,5 +23,5 @@ Fixes land on `main` and in the next release. Run the latest release.
 - Users of a trusted host application (`auth.issuers`) are namespaced, and the
   claims of their tokens give them no right on the daemon unless
   `trust_claims` is set. Their tokens are never forwarded.
-- Keep secrets out of config files: every setting can come from a `FLUXRT_`
+- Keep secrets out of config files: every setting can come from a `TIDE_`
   environment variable.

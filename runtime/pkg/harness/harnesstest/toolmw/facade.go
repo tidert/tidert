@@ -3,7 +3,7 @@
 // Package toolmw is the part of internal/application/toolmw a harness may use.
 package toolmw
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/toolmw"
+import "github.com/tidert/tidert/runtime/internal/application/toolmw"
 
 var Build = toolmw.Build
 

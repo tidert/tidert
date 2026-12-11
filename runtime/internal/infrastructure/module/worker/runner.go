@@ -10,17 +10,17 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	workerfw "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/gateway"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	workerfw "github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
-const EnvModules = "FLUXRT_WORKER_MODULES"
+const EnvModules = "TIDE_WORKER_MODULES"
 
-const EnvModuleConfigPrefix = "FLUXRT_MODULE_"
+const EnvModuleConfigPrefix = "TIDE_MODULE_"
 const EnvModuleConfigSuffix = "_CONFIG"
 
 type Options struct {
@@ -80,7 +80,7 @@ func startModules(opts Options, ids []string) (*servicebus.Bus, error) {
 	ctx := context.Background()
 	for _, id := range ids {
 		if !opts.Registry.Has(id) {
-			return nil, fmt.Errorf("module %q not in registry (forgot import _ %q in cmd/fluxrt-worker ?)",
+			return nil, fmt.Errorf("module %q not in registry (forgot import _ %q in cmd/tide-worker ?)",
 				id, "internal/modules/"+id)
 		}
 		mod, err := opts.Registry.Get(id)

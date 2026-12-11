@@ -2,15 +2,15 @@
 package hostwire
 
 import (
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/bgtask"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/harness/internal/runtime/context/wiring"
+	"github.com/tidert/tidert/harness/internal/runtime/turn"
+	"github.com/tidert/tidert/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness/bgtask"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/subagent"
 )
 
 var _ harness.Factory = Build

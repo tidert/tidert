@@ -8,18 +8,18 @@ import (
 )
 
 func TestMaxTabs_ReadsTheSettingAndFallsBackToTheDefault(t *testing.T) {
-	t.Setenv("FLUXRT_PREVIEWSHOT_MAX_TABS", "5")
+	t.Setenv("TIDE_PREVIEWSHOT_MAX_TABS", "5")
 	if maxTabs() != 5 {
 		t.Fatal("the setting sets the cap")
 	}
-	t.Setenv("FLUXRT_PREVIEWSHOT_MAX_TABS", "zero")
+	t.Setenv("TIDE_PREVIEWSHOT_MAX_TABS", "zero")
 	if maxTabs() != defaultMaxTabs {
 		t.Fatal("an invalid setting falls back to the default")
 	}
 }
 
 func TestScreenshot_WaitsForAFreeTabAndGivesUpWithItsDeadline(t *testing.T) {
-	t.Setenv("FLUXRT_PREVIEWSHOT_MAX_TABS", "1")
+	t.Setenv("TIDE_PREVIEWSHOT_MAX_TABS", "1")
 	m := New()
 	m.tabs <- struct{}{}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)

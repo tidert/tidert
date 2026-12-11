@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/auth"
 )
 
 // RequireScope returns a middleware that enforces ONE specific scope on
@@ -34,7 +34,7 @@ func RequireScope(required string) func(http.Handler) http.Handler {
 			p, ok := auth.FromContext(r.Context())
 			if !ok || p == nil {
 				// No principal in context. Two paths land here:
-				//   - Auth is disabled (FLUXRT_GATEWAY_AUTH_DISABLED=1)
+				//   - Auth is disabled (TIDE_GATEWAY_AUTH_DISABLED=1)
 				//     used in tests + local dev. RequireScope must be
 				//     permissive in this mode, otherwise the auth-off
 				//     escape hatch is unusable.

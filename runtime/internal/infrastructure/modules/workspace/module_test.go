@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
 )
 
 func mj(v any) json.RawMessage {
@@ -41,8 +41,8 @@ func TestModule_BaselineChangesDiffCommit(t *testing.T) {
 	if created, _ := res.Data.(map[string]any)["created"].(bool); created {
 		t.Fatalf("baseline must NOT create on an empty workdir: %+v", res.Data)
 	}
-	if _, serr := os.Stat(filepath.Join(dir, ".fluxrt")); !os.IsNotExist(serr) {
-		t.Fatal(".fluxrt was created on an empty workdir")
+	if _, serr := os.Stat(filepath.Join(dir, ".tide")); !os.IsNotExist(serr) {
+		t.Fatal(".tide was created on an empty workdir")
 	}
 
 	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("const a = 1\n"), 0o644); err != nil {

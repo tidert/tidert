@@ -10,51 +10,51 @@ Windows service is for local dev and small on-prem setups.
 go build -o gateway-go ./cmd/gateway
 
 # 2. Create the runtime user.
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin fluxrt
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin tide
 
 # 3. Lay out the install.
-sudo install -d -o fluxrt -g fluxrt /opt/fluxrt-gateway
-sudo install -d -o fluxrt -g fluxrt /var/log/fluxrt
-sudo install -d -o root      -g fluxrt -m 0750 /etc/fluxrt
-sudo install -m 0755 gateway-go /opt/fluxrt-gateway/
+sudo install -d -o tide -g tide /opt/tide-gateway
+sudo install -d -o tide -g tide /var/log/tide
+sudo install -d -o root      -g tide -m 0750 /etc/tide
+sudo install -m 0755 gateway-go /opt/tide-gateway/
 
 # 4. Drop in the env file (chmod 0640 so the runtime user can read
 #    but nothing else can). Required keys:
-#      FLUXRT_GATEWAY_ADDR=:443
-#      FLUXRT_GATEWAY_DATABASE_URL=postgres://...
-#      FLUXRT_GATEWAY_MASTER_KEY=<32-byte b64url>
-#      FLUXRT_GATEWAY_AUTH_JWKS_URL=https://auth.example.com/.well-known/jwks.json
-#      FLUXRT_GATEWAY_TLS_CERT_FILE=/etc/fluxrt/tls/fullchain.pem
-#      FLUXRT_GATEWAY_TLS_KEY_FILE=/etc/fluxrt/tls/privkey.pem
-#      FLUXRT_GATEWAY_PREAUTH_IP_RPS=30
-#      FLUXRT_GATEWAY_PREAUTH_IP_BURST=60
-#      FLUXRT_GATEWAY_TRUST_PROXY_HEADERS=0
-#      FLUXRT_GATEWAY_GLOBAL_COST_CAP_USD=500
-#      FLUXRT_GATEWAY_GLOBAL_COST_PERIOD=monthly
-sudo install -m 0640 -o root -g fluxrt gateway.env /etc/fluxrt/
+#      TIDE_GATEWAY_ADDR=:443
+#      TIDE_GATEWAY_DATABASE_URL=postgres://...
+#      TIDE_GATEWAY_MASTER_KEY=<32-byte b64url>
+#      TIDE_GATEWAY_AUTH_JWKS_URL=https://auth.example.com/.well-known/jwks.json
+#      TIDE_GATEWAY_TLS_CERT_FILE=/etc/tide/tls/fullchain.pem
+#      TIDE_GATEWAY_TLS_KEY_FILE=/etc/tide/tls/privkey.pem
+#      TIDE_GATEWAY_PREAUTH_IP_RPS=30
+#      TIDE_GATEWAY_PREAUTH_IP_BURST=60
+#      TIDE_GATEWAY_TRUST_PROXY_HEADERS=0
+#      TIDE_GATEWAY_GLOBAL_COST_CAP_USD=500
+#      TIDE_GATEWAY_GLOBAL_COST_PERIOD=monthly
+sudo install -m 0640 -o root -g tide gateway.env /etc/tide/
 
 # 5. Apply the schema migration for the global cost ceiling.
 psql "$DATABASE_URL" -f migrations/001_gateway_global_cost.sql
 
 # 6. Install the systemd unit + enable on boot.
-sudo install -m 0644 deploy/systemd/fluxrt-gateway.service /etc/systemd/system/
+sudo install -m 0644 deploy/systemd/tide-gateway.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now fluxrt-gateway
+sudo systemctl enable --now tide-gateway
 
 # 7. Verify.
-sudo systemctl status fluxrt-gateway
-journalctl -u fluxrt-gateway -f
+sudo systemctl status tide-gateway
+journalctl -u tide-gateway -f
 curl -sk https://localhost/healthz
 ```
 
 The unit restarts on crash (`Restart=on-failure`, 5s backoff, max 10
 restarts/60s before giving up). For cert rotation (Let's Encrypt) a
-`certbot --post-hook 'systemctl reload fluxrt-gateway'` triggers a
+`certbot --post-hook 'systemctl reload tide-gateway'` triggers a
 zero-downtime cert reload — actually, the Go HTTP server doesn't
 support live cert reload out of the box, so use:
 
 ```bash
-sudo systemctl restart fluxrt-gateway
+sudo systemctl restart tide-gateway
 ```
 
 The shutdown is graceful (`httpServer.Shutdown` with the configured
@@ -64,14 +64,14 @@ The shutdown is graceful (`httpServer.Shutdown` with the configured
 
 ```powershell
 # Install the service wrapper (uses pywin32 under the hood).
-fluxrt gateway-service install --binary "C:\path\to\gateway-go.exe"
+tide gateway-service install --binary "C:\path\to\gateway-go.exe"
 
 # Start it.
-sc start FluxRTGateway
+sc start TideRTGateway
 
 # Configure auto-restart on failure (SCM recovery actions, equivalent
 # to systemd's Restart=on-failure).
-sc failure FluxRTGateway reset= 60 actions= restart/5000/restart/5000/restart/30000
+sc failure TideRTGateway reset= 60 actions= restart/5000/restart/5000/restart/30000
 ```
 
 The Windows service does NOT currently expose a flag to set the SCM
@@ -80,12 +80,12 @@ after install. Filed as a TODO.
 
 ## TLS
 
-- If `FLUXRT_GATEWAY_TLS_CERT_FILE` AND `_KEY_FILE` are both set,
+- If `TIDE_GATEWAY_TLS_CERT_FILE` AND `_KEY_FILE` are both set,
   the gateway calls `ListenAndServeTLS` — terminate TLS at the
   gateway directly.
 - Otherwise it serves plain HTTP — put a TLS-terminating reverse
   proxy (Caddy, nginx, Cloudflare) in front and set
-  `FLUXRT_GATEWAY_TRUST_PROXY_HEADERS=1` so the per-IP limiter
+  `TIDE_GATEWAY_TRUST_PROXY_HEADERS=1` so the per-IP limiter
   honours `X-Forwarded-For`.
 
 Never run plain HTTP on a public address with proxy headers trusted
@@ -95,9 +95,9 @@ unless you're 100% sure the proxy strips client-supplied XFF.
 
 Tuning:
 
-- `FLUXRT_GATEWAY_PREAUTH_IP_RPS` — sustained rate per IP (default
+- `TIDE_GATEWAY_PREAUTH_IP_RPS` — sustained rate per IP (default
   30).
-- `FLUXRT_GATEWAY_PREAUTH_IP_BURST` — burst size (default 60).
+- `TIDE_GATEWAY_PREAUTH_IP_BURST` — burst size (default 60).
 
 Sized for legitimate browser bursts (multi-tab dashboards, retry
 storms after a transient 5xx). Real users with shared NAT (corp,
@@ -160,12 +160,12 @@ quota, not the gateway.
 
 | Setting | Env | Default | When to raise |
 |---|---|---|---|
-| sync.Pool init (no concurrency cap) | `FLUXRT_GATEWAY_BIFROST_POOL_SIZE` | 5000 | >5K req/s sustained: 10000 to cut GC pressure |
-| Per-user RPS / burst | `FLUXRT_GATEWAY_USER_RPS` / `_BURST` | 5000 / 10000 | Shared dashboards behind one user |
-| Per-IP RPS / burst (pre-auth) | `FLUXRT_GATEWAY_PREAUTH_IP_RPS` / `_BURST` | 200 / 400 | Large NAT (mobile carrier) → 1000 / 2000 |
-| DB pool max conns | `FLUXRT_GATEWAY_DB_MAX_CONNS` | 200 | >10K req/s: 800 + PgBouncer |
-| Read / Write / Idle timeout | `FLUXRT_GATEWAY_READ_S` / `_WRITE_S` / `_IDLE_S` | 60 / 600 / 300 | Long streaming responses: raise WRITE_S |
-| Max request body | `FLUXRT_GATEWAY_MAX_REQUEST_BYTES` | 4 MB | Large image-in-prompt: 10 MB |
+| sync.Pool init (no concurrency cap) | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | >5K req/s sustained: 10000 to cut GC pressure |
+| Per-user RPS / burst | `TIDE_GATEWAY_USER_RPS` / `_BURST` | 5000 / 10000 | Shared dashboards behind one user |
+| Per-IP RPS / burst (pre-auth) | `TIDE_GATEWAY_PREAUTH_IP_RPS` / `_BURST` | 200 / 400 | Large NAT (mobile carrier) → 1000 / 2000 |
+| DB pool max conns | `TIDE_GATEWAY_DB_MAX_CONNS` | 200 | >10K req/s: 800 + PgBouncer |
+| Read / Write / Idle timeout | `TIDE_GATEWAY_READ_S` / `_WRITE_S` / `_IDLE_S` | 60 / 600 / 300 | Long streaming responses: raise WRITE_S |
+| Max request body | `TIDE_GATEWAY_MAX_REQUEST_BYTES` | 4 MB | Large image-in-prompt: 10 MB |
 | systemd FD limit | unit `LimitNOFILE` | 1 048 576 | almost never |
 | systemd proc limit | unit `LimitNPROC` | 65 536 | almost never |
 
@@ -195,9 +195,9 @@ keys long before the gateway itself starts struggling. Past
 
 ## Global cost ceiling
 
-- `FLUXRT_GATEWAY_GLOBAL_COST_CAP_USD` — org-wide cap (default 0 =
+- `TIDE_GATEWAY_GLOBAL_COST_CAP_USD` — org-wide cap (default 0 =
   disabled).
-- `FLUXRT_GATEWAY_GLOBAL_COST_PERIOD` — `daily` or `monthly`
+- `TIDE_GATEWAY_GLOBAL_COST_PERIOD` — `daily` or `monthly`
   (default `monthly`).
 
 When the running total reaches the cap, every new chat completion

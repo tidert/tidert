@@ -18,8 +18,8 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 	"gopkg.in/hraban/opus.v2"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/codec"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/application/voice/codec"
 )
 
 const (

@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 	"github.com/go-git/go-billy/v5/osfs"
 	git "github.com/go-git/go-git/v5"
 	gitconfig "github.com/go-git/go-git/v5/config"
@@ -32,7 +32,7 @@ import (
 type noGitlinkStorer struct{ storage.Storer }
 
 const (
-	metaDir   = ".fluxrt"
+	metaDir   = ".tide"
 	gitSubdir = "git"
 )
 
@@ -43,21 +43,21 @@ const (
 // change tracking, from the bundle view, and from publication (hub and
 // production) - only what the agent copies OUT of it enters the app. Kept as an
 // exported constant so every layer that must ignore it references one name.
-const WorkDir = ".fluxrt-work"
+const WorkDir = ".tide-work"
 
 type Repo struct {
 	mu      sync.Mutex
 	workdir string
 	gitDir  string
 	// realGit is true when the Repo is backed by the workspace's own .git (a real
-	// user repository) rather than the shadow ".fluxrt/git" baseline store.
+	// user repository) rather than the shadow ".tide/git" baseline store.
 	realGit bool
 	repo    *git.Repository
 	wt      *git.Worktree
 	origin  map[string]plumbing.Hash
 }
 
-const originFile = "fluxrt-origin.json"
+const originFile = "tide-origin.json"
 
 func gitDirOf(workdir string) string { return filepath.Join(workdir, metaDir, gitSubdir) }
 
@@ -87,7 +87,7 @@ func Open(workdir string) (*Repo, error) {
 	gd := gitDirOf(workdir)
 	// Single source of truth: when the workdir already IS a real git repo, back
 	// the Repo with its actual .git so changes/diffs are computed against the
-	// real HEAD. The shadow ".fluxrt/git" baseline ("workspace start") is only
+	// real HEAD. The shadow ".tide/git" baseline ("workspace start") is only
 	// for scratch workdirs that have no git of their own — using it for a repo
 	// that already has history made every file of a freshly-opened/cloned repo
 	// show up as a pending insertion (the baseline was frozen while empty and
@@ -291,7 +291,7 @@ func (r *Repo) EnsureBaseline() (bool, error) {
 	// swallowing the agent's own commit message). For a fresh real repo with no
 	// HEAD yet, the diff is computed against the empty tree (every file shows as
 	// pending, which is correct), and the agent's first real commit is untouched.
-	// The synthetic baseline is only for the shadow ".fluxrt/git" scratch store.
+	// The synthetic baseline is only for the shadow ".tide/git" scratch store.
 	if r.realGit {
 		return false, nil
 	}

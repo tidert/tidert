@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func (m *MetaDispatcher) AgentMsgWired() bool { return m != nil && m.AgentMessenger != nil }

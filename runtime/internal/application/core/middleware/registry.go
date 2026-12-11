@@ -3,8 +3,8 @@ package middleware
 import (
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
 )
 
 type constructor func(cfg map[string]any, deps Deps) (ports.AppMiddleware, error)

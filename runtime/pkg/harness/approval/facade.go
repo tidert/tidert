@@ -3,7 +3,7 @@
 // Package approval is the part of internal/application/policy/approval a harness may use.
 package approval
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+import "github.com/tidert/tidert/runtime/internal/application/policy/approval"
 
 var NewRegistry = approval.NewRegistry
 

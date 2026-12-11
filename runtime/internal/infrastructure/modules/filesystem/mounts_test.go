@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 // mountCtx builds a session context with a primary read-write root plus one

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type onnxEmbedder struct{ mgr *embeddings.Manager }

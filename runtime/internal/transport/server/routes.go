@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strings"
 
-	bashmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
+	bashmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
 
 	"github.com/go-chi/chi/v5"
 )
 
-// "service" lets a caller confirm it is actually talking to fluxrtd before
+// "service" lets a caller confirm it is actually talking to tided before
 // adopting whatever answered on a candidate port - see the desktop launcher's
 // daemonAnswers() (electron/main.js), which ports get reused across restarts
 // and any other local process that happens to serve 200 on /health would
@@ -19,7 +19,7 @@ import (
 func livenessHandler(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"status":"ok","service":"fluxrtd"}`))
+	_, _ = w.Write([]byte(`{"status":"ok","service":"tided"}`))
 }
 
 func (d *Daemon) readinessHandler(w http.ResponseWriter, r *http.Request) {
@@ -28,10 +28,10 @@ func (d *Daemon) readinessHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bashmod.SandboxHealth(); err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"status": "degraded", "service": "fluxrtd", "sandbox": err.Error()})
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"status": "degraded", "service": "tided", "sandbox": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "service": "fluxrtd", "sandbox": "ok"})
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "service": "tided", "sandbox": "ok"})
 }
 
 func (d *Daemon) MountAPI() {

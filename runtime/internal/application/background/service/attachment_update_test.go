@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 func postJSON(t *testing.T, url string, body any) (int, map[string]any) {

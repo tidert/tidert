@@ -26,15 +26,15 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/eventemitter"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/eventemitter"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
 
 	"errors"
 	"net/url"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 )
 
 type Engine struct {
@@ -305,7 +305,7 @@ func profileDir(user, app string) (string, error) {
 	if err != nil || home == "" {
 		return "", fmt.Errorf("cannot locate home dir for browser profile: %w", err)
 	}
-	dir := filepath.Join(home, ".fluxrt", "browser", safeSeg(user), safeSeg(app))
+	dir := filepath.Join(home, ".tide", "browser", safeSeg(user), safeSeg(app))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create browser profile dir: %w", err)
 	}

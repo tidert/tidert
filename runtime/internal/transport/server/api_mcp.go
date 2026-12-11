@@ -11,10 +11,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/mcpservers"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 const managedMCPAppID = "@mcp-managed"

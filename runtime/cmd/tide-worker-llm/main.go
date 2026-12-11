@@ -11,9 +11,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	llmbifrost "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	llmbifrost "github.com/tidert/tidert/runtime/internal/infrastructure/llm/bifrost"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 func main() {
@@ -24,16 +24,16 @@ func main() {
 	}
 
 	cfg := llmbifrost.Config{
-		GatewayURL:             os.Getenv("FLUXRT_LLM_GATEWAY_URL"),
-		AppNamespace:           os.Getenv("FLUXRT_LLM_APP_NAMESPACE"),
-		ServiceSecret:          firstEnv("FLUXRT_GATEWAY_SERVICE_SECRET", "FLUXRT_PHONE_BILLING_SECRET"),
-		Concurrency:            envInt("FLUXRT_LLM_CONCURRENCY", 4096),
-		BufferSize:             envInt("FLUXRT_LLM_BUFFER", 16384),
-		PerProviderConcurrency: envIntMap("FLUXRT_LLM_PER_PROVIDER_CONCURRENCY"),
-		PerProviderBufferSize:  envIntMap("FLUXRT_LLM_PER_PROVIDER_BUFFER"),
-		CBThreshold:            envInt("FLUXRT_LLM_CB_THRESHOLD", 0),
-		CBWindow:               envDur("FLUXRT_LLM_CB_WINDOW", 0),
-		CBOpenFor:              envDur("FLUXRT_LLM_CB_OPEN_FOR", 0),
+		GatewayURL:             os.Getenv("TIDE_LLM_GATEWAY_URL"),
+		AppNamespace:           os.Getenv("TIDE_LLM_APP_NAMESPACE"),
+		ServiceSecret:          firstEnv("TIDE_GATEWAY_SERVICE_SECRET", "TIDE_PHONE_BILLING_SECRET"),
+		Concurrency:            envInt("TIDE_LLM_CONCURRENCY", 4096),
+		BufferSize:             envInt("TIDE_LLM_BUFFER", 16384),
+		PerProviderConcurrency: envIntMap("TIDE_LLM_PER_PROVIDER_CONCURRENCY"),
+		PerProviderBufferSize:  envIntMap("TIDE_LLM_PER_PROVIDER_BUFFER"),
+		CBThreshold:            envInt("TIDE_LLM_CB_THRESHOLD", 0),
+		CBWindow:               envDur("TIDE_LLM_CB_WINDOW", 0),
+		CBOpenFor:              envDur("TIDE_LLM_CB_OPEN_FOR", 0),
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -57,7 +57,7 @@ func main() {
 		}
 	}()
 
-	bindAddr := os.Getenv("FLUXRT_WORKER_BIND")
+	bindAddr := os.Getenv("TIDE_WORKER_BIND")
 	if bindAddr == "" {
 		bindAddr = "127.0.0.1:0"
 	}

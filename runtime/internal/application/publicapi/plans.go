@@ -14,11 +14,11 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // Plans: a creator's own offers for the end users of a project (free, pro…).
-// FluxRT names none of them; it only counts and enforces.
+// TideRT names none of them; it only counts and enforces.
 
 const (
 	CounterMessages = "messages"
@@ -39,7 +39,7 @@ var (
 	featureKeyRe    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,39}$`)
 )
 
-// Counters FluxRT counts itself. More come later (cost, the creator's own).
+// Counters TideRT counts itself. More come later (cost, the creator's own).
 var knownCounters = map[string]bool{CounterMessages: true}
 
 type Limit struct {

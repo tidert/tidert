@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tokencount"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/tokencount"
 )
 
 func TestCTX75_LiveOutputTokenCounterStreams(t *testing.T) {

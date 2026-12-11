@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/feature"
+	"github.com/tidert/tidert/runtime/pkg/feature"
 )
 
 func TestConfigureFeatures_AnUnknownFeatureStopsTheStart(t *testing.T) {

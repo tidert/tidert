@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/policy"
+	"github.com/tidert/tidert/runtime/internal/application/toolname"
 )
 
 type EffectiveTurn struct {
@@ -194,10 +194,10 @@ func BuildModeSwitchMessageFor(eff EffectiveTurn, allowed, blocked map[string]st
 // change mode itself.
 const AgentModeSwitchHowTo = `You can switch modes yourself with the change_mode tool (the person sees the switch and can cancel it). When your instructions say to move to another mode, call change_mode yourself — never ask the person to switch for you. They can also switch with the mode pill left of Send in the composer.`
 
-// ModeSwitcherHowTo is the platform-wide description of FluxRT's mode pill.
+// ModeSwitcherHowTo is the platform-wide description of TideRT's mode pill.
 // Injected on mode switch and when a tool is blocked by the active mode, so
 // every app (not just Craft) can tell the user exactly where to click.
-const ModeSwitcherHowTo = `How the user switches modes (FluxRT UI — you cannot switch yourself):
+const ModeSwitcherHowTo = `How the user switches modes (TideRT UI — you cannot switch yourself):
 1. Chat panel, BOTTOM composer (where they type).
 2. On the RIGHT of that bar, immediately LEFT of Send (and left of the mic if shown): a small pill showing the current mode name (e.g. Plan) with a chevron.
 3. They click that pill → a menu lists this app's modes → they pick the mode they need.

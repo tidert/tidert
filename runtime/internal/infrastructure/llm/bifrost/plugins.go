@@ -28,7 +28,7 @@ func NewAuditPlugin(logger *slog.Logger, enabled bool) *AuditPlugin {
 	return p
 }
 
-func (p *AuditPlugin) GetName() string   { return "fluxrt.audit" }
+func (p *AuditPlugin) GetName() string   { return "tide.audit" }
 func (p *AuditPlugin) Cleanup() error    { return nil }
 func (p *AuditPlugin) SetEnabled(b bool) { p.enabled.Store(b) }
 
@@ -96,7 +96,7 @@ func NewMetricsPlugin() *MetricsPlugin {
 	return &MetricsPlugin{}
 }
 
-func (m *MetricsPlugin) GetName() string { return "fluxrt.metrics" }
+func (m *MetricsPlugin) GetName() string { return "tide.metrics" }
 func (m *MetricsPlugin) Cleanup() error  { return nil }
 
 const metricsStartCtxKey ctxKey = 101
@@ -287,7 +287,7 @@ func NewCircuitBreakerPlugin(threshold int, window, openFor time.Duration) *Circ
 	}
 }
 
-func (c *CircuitBreakerPlugin) GetName() string { return "fluxrt.circuit_breaker" }
+func (c *CircuitBreakerPlugin) GetName() string { return "tide.circuit_breaker" }
 func (c *CircuitBreakerPlugin) Cleanup() error  { return nil }
 
 const cbProviderCtxKey ctxKey = 103

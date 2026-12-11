@@ -3,7 +3,7 @@ package routing
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/credentials"
 )
 
 // fakePlanGate stubs categories.Store. It encodes the same semantics as

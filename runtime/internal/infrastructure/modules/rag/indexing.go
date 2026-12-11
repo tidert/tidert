@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 )
 
 func cursorStore() indexer.Cursor {
-	if dsn := strings.TrimSpace(os.Getenv("FLUXRT_INDEX_CURSOR_DSN")); dsn != "" {
+	if dsn := strings.TrimSpace(os.Getenv("TIDE_INDEX_CURSOR_DSN")); dsn != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if st, err := indexer.NewPgStore(ctx, dsn); err == nil {
@@ -20,7 +20,7 @@ func cursorStore() indexer.Cursor {
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		if c, err := indexer.NewFileCursor(filepath.Join(home, ".fluxrt", "index-cursors")); err == nil {
+		if c, err := indexer.NewFileCursor(filepath.Join(home, ".tide", "index-cursors")); err == nil {
 			return c
 		}
 	}

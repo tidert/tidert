@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 type usageRow struct {

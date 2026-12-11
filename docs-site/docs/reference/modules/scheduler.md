@@ -2,7 +2,7 @@
 id: scheduler
 title: scheduler Module
 sidebar_label: scheduler
-description: Recurring session wake-ups via 5-field cron (fluxrt-background).
+description: Recurring session wake-ups via 5-field cron (tide-background).
 ---
 
 # scheduler
@@ -10,7 +10,7 @@ description: Recurring session wake-ups via 5-field cron (fluxrt-background).
 Registered module. One agent tool:
 **`schedule`**.
 
-At each cron fire, fluxrt-background re-runs **this session** with
+At each cron fire, tide-background re-runs **this session** with
 an injected user message. The agent keeps accumulated session
 context. Schedules are durable across restarts.
 
@@ -27,7 +27,7 @@ context. Schedules are durable across restarts.
 | Module id | `scheduler` |
 | Version | `1.0.0` |
 | Tools | `schedule` |
-| Blank-imported by | `cmd/fluxrtd` |
+| Blank-imported by | `cmd/tided` |
 
 ## Enable in an app
 
@@ -44,8 +44,8 @@ Optional module config (also overridable via env):
 
 | Field | Default / env | Meaning |
 |-------|---------------|---------|
-| `background_url` | `FLUXRT_BG_URL` or `http://127.0.0.1:8090` | Background ops base URL |
-| `ops_token` | `FLUXRT_BG_OPS_TOKEN` | Bearer token for ops |
+| `background_url` | `TIDE_BG_URL` or `http://127.0.0.1:8090` | Background ops base URL |
+| `ops_token` | `TIDE_BG_OPS_TOKEN` | Bearer token for ops |
 | `default_reply` | `auto` | Default `reply` when the tool omits it |
 
 ## Tool: `schedule`

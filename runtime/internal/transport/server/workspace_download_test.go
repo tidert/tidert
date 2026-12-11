@@ -14,7 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestWorkspaceDownload_AShortSignedLinkStreamsOneFileAsAnAttachment(t *testing.T) {
@@ -24,7 +24,7 @@ func TestWorkspaceDownload_AShortSignedLinkStreamsOneFileAsAnAttachment(t *testi
 	d.sessionStore = bus
 	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	const app, session = "fluxrt-craft", "dl-sess"
+	const app, session = "tide-craft", "dl-sess"
 	wd := t.TempDir()
 	if _, err := bus.AppendDurable(context.Background(), sessionstore.Event{
 		Type: sessionstore.EventSessionStarted, SessionID: session, AppID: app, UserID: "u",

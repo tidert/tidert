@@ -3,28 +3,28 @@ version: 2
 # CI/CD releases: see .github/workflows/release.yml (native matrix runners, no Docker needed).
 # goreleaser is kept for local dev/snapshot builds only. Run: goreleaser build --snapshot --clean
 
-project_name: fluxrt
+project_name: tide
 
 builds:
-  - id: fluxrtd
-    dir: runtime/cmd/fluxrtd
+  - id: tided
+    dir: runtime/cmd/tided
     main: .
-    binary: fluxrtd
+    binary: tided
     flags: [-trimpath]
     ldflags: &ldflags
       - -s -w
-      - -X github.com/fluxrt/fluxrt/runtime/internal/platform/version.Version={{ .Version }}
-      - -X github.com/fluxrt/fluxrt/runtime/internal/platform/version.BuildDate={{ .Date }}
+      - -X github.com/tidert/tidert/runtime/internal/platform/version.Version={{ .Version }}
+      - -X github.com/tidert/tidert/runtime/internal/platform/version.BuildDate={{ .Date }}
     tags: [treesitter]
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt
+  - id: tide
     dir: ./clients/cli
     dir: runtime
-    main: ./cmd/fluxrt
-    binary: fluxrt
+    main: ./cmd/tide
+    binary: tide
     flags: [-trimpath]
     ldflags:
       - -s -w
@@ -33,10 +33,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=0]
 
-  - id: fluxrt-background
+  - id: tide-background
     dir: runtime
-    main: ./cmd/fluxrt-background
-    binary: fluxrt-background
+    main: ./cmd/tide-background
+    binary: tide-background
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter]
@@ -44,10 +44,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-voice
+  - id: tide-voice
     dir: runtime
-    main: ./cmd/fluxrt-voice
-    binary: fluxrt-voice
+    main: ./cmd/tide-voice
+    binary: tide-voice
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter]
@@ -55,10 +55,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-worker
+  - id: tide-worker
     dir: runtime
-    main: ./cmd/fluxrt-worker
-    binary: fluxrt-worker
+    main: ./cmd/tide-worker
+    binary: tide-worker
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter]
@@ -66,10 +66,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-worker-llm
+  - id: tide-worker-llm
     dir: runtime
-    main: ./cmd/fluxrt-worker-llm
-    binary: fluxrt-worker-llm
+    main: ./cmd/tide-worker-llm
+    binary: tide-worker-llm
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter]
@@ -77,10 +77,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-worker-embeddings
+  - id: tide-worker-embeddings
     dir: runtime
-    main: ./cmd/fluxrt-worker-embeddings
-    binary: fluxrt-worker-embeddings
+    main: ./cmd/tide-worker-embeddings
+    binary: tide-worker-embeddings
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter, onnx]
@@ -88,10 +88,10 @@ builds:
     goarch: [amd64, arm64]
     env: [CGO_ENABLED=1]
 
-  - id: fluxrt-worker-tokenizer
+  - id: tide-worker-tokenizer
     dir: runtime
-    main: ./cmd/fluxrt-worker-tokenizer
-    binary: fluxrt-worker-tokenizer
+    main: ./cmd/tide-worker-tokenizer
+    binary: tide-worker-tokenizer
     flags: [-trimpath]
     ldflags: *ldflags
     tags: [treesitter]
@@ -104,23 +104,23 @@ archives:
     name_template: "{{ .ProjectName }}-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
     formats: [tar.gz]
     files:
-      - .fluxrt.yaml.example
+      - .tide.yaml.example
       - LICENSE
       - runtime/scripts/install.sh
       - runtime/scripts/install.ps1
-      - .goreleaser-tui/{{ .Os }}/{{ .Arch }}/fluxrt-tui{{ .Extension }}
+      - .goreleaser-tui/{{ .Os }}/{{ .Arch }}/tide-tui{{ .Extension }}
 
 checksum:
   name_template: "checksums-{{ .Version }}.txt"
 
 release:
   github:
-    owner: fluxrt
-    name: fluxrt
+    owner: tide
+    name: tide
   header: |
-    ## FluxRT {{ .Version }}
+    ## TideRT {{ .Version }}
   footer: |
-    See the [install guide](https://docs.fluxrt.dev/install) for setup instructions.
+    See the [install guide](https://docs.tidert.dev/install) for setup instructions.
   extra_files:
     - glob: ./runtime/scripts/install.sh
     - glob: ./runtime/scripts/install.ps1

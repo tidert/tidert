@@ -67,8 +67,8 @@ func (d *Daemon) ensureBackgroundAPIKey(userID, accessToken string) string {
 		return ""
 	}
 
-	// quiet: minted by FluxRT, not by the owner, so no "new API key" email.
-	body, err := json.Marshal(map[string]any{"name": "fluxrt-background", "quiet": true})
+	// quiet: minted by TideRT, not by the owner, so no "new API key" email.
+	body, err := json.Marshal(map[string]any{"name": "tide-background", "quiet": true})
 	if err != nil {
 		return ""
 	}

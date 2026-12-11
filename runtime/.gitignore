@@ -4,7 +4,7 @@
 /bin/
 /dist/
 # A plain go build in a module folder leaves its binary there
-/cmd/fluxrtd/fluxrtd
+/cmd/tided/tided
 
 # Windows binaries, except busybox: it is embedded in the Windows daemon (go:embed) and must be present at build time
 *.exe
@@ -18,8 +18,8 @@ coverage.*
 profile.cov
 internal/application/compiler/zz_scratch*_test.go
 
-# Local state of a daemon run from this folder (sessions, databases, its git store): it lives in ~/.fluxrt
-.fluxrt/
+# Local state of a daemon run from this folder (sessions, databases, its git store): it lives in ~/.tide
+.tide/
 *.db
 *.db-shm
 *.db-wal

@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 func sign(secret, body string) string {

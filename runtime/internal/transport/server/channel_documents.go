@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
+	"github.com/tidert/tidert/runtime/internal/application/docextract"
 )
 
 const chanDocRunes = 4000
@@ -19,7 +19,7 @@ var chanDocMimes = map[string]string{
 }
 
 func chanDocumentsOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_DOCUMENTS")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_DOCUMENTS")), "on")
 }
 
 func documentNote(name, mime string, data []byte) string {

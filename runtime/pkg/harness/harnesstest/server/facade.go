@@ -3,7 +3,7 @@
 // Package server is the part of internal/transport/server a harness may use.
 package server
 
-import "github.com/fluxrt/fluxrt/runtime/internal/transport/server"
+import "github.com/tidert/tidert/runtime/internal/transport/server"
 
 var Build = server.Build
 

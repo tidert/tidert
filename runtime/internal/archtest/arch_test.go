@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	modulePath    = "github.com/fluxrt/fluxrt/runtime/"
-	harnessModule = "github.com/fluxrt/fluxrt/harness"
+	modulePath    = "github.com/tidert/tidert/runtime/"
+	harnessModule = "github.com/tidert/tidert/harness"
 )
 
 // forbidden lists, per layer, the layers and libraries its packages must not import.

@@ -1,24 +1,24 @@
 [Unit]
-Description=FluxRT Gateway (Go) — high-performance LLM routing gateway
-Documentation=https://github.com/fluxrt
+Description=TideRT Gateway (Go) — high-performance LLM routing gateway
+Documentation=https://github.com/tide
 After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 # Run as a dedicated unprivileged user. Create with:
-#   useradd --system --no-create-home --shell /usr/sbin/nologin fluxrt
-User=fluxrt
-Group=fluxrt
+#   useradd --system --no-create-home --shell /usr/sbin/nologin tide
+User=tide
+Group=tide
 
 # Working directory + binary location. Adjust paths to wherever you
-# deploy the binary (e.g. /opt/fluxrt-gateway/).
-WorkingDirectory=/opt/fluxrt-gateway
-ExecStart=/opt/fluxrt-gateway/gateway-go
+# deploy the binary (e.g. /opt/tide-gateway/).
+WorkingDirectory=/opt/tide-gateway
+ExecStart=/opt/tide-gateway/gateway-go
 
-# Env file holds FLUXRT_GATEWAY_* secrets (DATABASE_URL, MASTER_KEY,
+# Env file holds TIDE_GATEWAY_* secrets (DATABASE_URL, MASTER_KEY,
 # JWKS_URL, TLS_CERT_FILE / TLS_KEY_FILE, GLOBAL_COST_CAP_USD, ...).
-# Keep it 0600 owned by root:fluxrt.
-EnvironmentFile=/etc/fluxrt/gateway.env
+# Keep it 0600 owned by root:tide.
+EnvironmentFile=/etc/tide/gateway.env
 
 # --- Restart policy ---
 # Always restart on failure (panic, OOM, upstream timeout cascade,
@@ -52,12 +52,12 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
 
-# The gateway writes the log file under /var/log/fluxrt/. Allow
+# The gateway writes the log file under /var/log/tide/. Allow
 # writes there and to the cert dir if Let's Encrypt renews in place.
-ReadWritePaths=/var/log/fluxrt
-ReadOnlyPaths=/etc/fluxrt
+ReadWritePaths=/var/log/tide
+ReadOnlyPaths=/etc/tide
 
-# Stdout/stderr to journald (use `journalctl -u fluxrt-gateway -f`).
+# Stdout/stderr to journald (use `journalctl -u tide-gateway -f`).
 StandardOutput=journal
 StandardError=journal
 

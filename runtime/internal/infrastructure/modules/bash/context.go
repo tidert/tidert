@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash/goshell"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash/goshell"
 )
 
 func (m *Module) enrich(res *cmdResult, root string, started time.Time) {

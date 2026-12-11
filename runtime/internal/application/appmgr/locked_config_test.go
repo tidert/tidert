@@ -13,10 +13,10 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 )
 
 func newTestManagerCloud(t *testing.T) appmgr.Manager {

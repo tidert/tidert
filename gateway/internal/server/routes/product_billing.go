@@ -10,9 +10,9 @@ import (
 
 	"github.com/stripe/stripe-go/v82"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/billing"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/internal/products"
 )
 
 // ProductBillingHandler sells products on their own (Zuri, …) next to the

@@ -26,8 +26,8 @@ func TestDevServerPolicy_ReadFromConfigOrEnvAndOpenByDefault(t *testing.T) {
 	if m.cfg.AllowDevServers != nil || m.cfg.BackgroundMaxSeconds != 0 {
 		t.Fatal("desktop default: dev servers allowed and no background cap")
 	}
-	t.Setenv("FLUXRT_BASH_ALLOW_DEV_SERVERS", "false")
-	t.Setenv("FLUXRT_BASH_BACKGROUND_MAX_SECONDS", "600")
+	t.Setenv("TIDE_BASH_ALLOW_DEV_SERVERS", "false")
+	t.Setenv("TIDE_BASH_BACKGROUND_MAX_SECONDS", "600")
 	m = New()
 	if err := m.Init(context.Background(), nil); err != nil {
 		t.Fatal(err)

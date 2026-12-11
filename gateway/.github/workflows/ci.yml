@@ -42,4 +42,4 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f deploy/Dockerfile -t fluxrt-gateway:ci .
+      - run: docker build -f deploy/Dockerfile -t tide-gateway:ci .

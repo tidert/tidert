@@ -5,7 +5,7 @@ package db_test
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func TestWallet_APaidTopUpIsCreditedWithoutADefaultPlan(t *testing.T) {

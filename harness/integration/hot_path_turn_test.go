@@ -21,11 +21,11 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/gorm/logger"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/models"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/hostwire"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/models"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 const hotPathSettle = 3 * time.Second
@@ -57,12 +57,12 @@ func newHotPathRig(t *testing.T, publicAPI bool) *hotPathRig {
 	t.Cleanup(llm.Close)
 
 	home := t.TempDir()
-	worker := filepath.Join(home, "fluxrt-worker-llm")
-	if out, err := exec.Command("go", "build", "-o", worker, "github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-llm").CombinedOutput(); err != nil {
+	worker := filepath.Join(home, "tide-worker-llm")
+	if out, err := exec.Command("go", "build", "-o", worker, "github.com/tidert/tidert/runtime/cmd/tide-worker-llm").CombinedOutput(); err != nil {
 		t.Fatalf("build worker: %v\n%s", err, out)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("FLUXRT_DATA_DIR", home)
+	t.Setenv("TIDE_DATA_DIR", home)
 	source := filepath.Join(home, "src", "hot-path")
 	if err := os.MkdirAll(source, 0o755); err != nil {
 		t.Fatal(err)
@@ -80,14 +80,14 @@ func newHotPathRig(t *testing.T, publicAPI bool) *hotPathRig {
 	cfg := config.Defaults()
 	cfg.Server.Host, cfg.Server.Port = "127.0.0.1", port
 	cfg.Database.DSN = filepath.Join(home, "d.db")
-	if admin := os.Getenv("FLUXRT_HOT_PATH_PG_DSN"); admin != "" {
+	if admin := os.Getenv("TIDE_HOT_PATH_PG_DSN"); admin != "" {
 		cfg.Database.Driver, cfg.Database.DSN = "postgres", hotPathPostgres(t, admin)
 	}
 	cfg.Sessions.Root = filepath.Join(home, "sessions")
 	cfg.Apps.Root = filepath.Join(home, "apps")
 	cfg.Background.Manage = false
 	cfg.Logging.Level = "error"
-	if lvl := os.Getenv("FLUXRT_HOT_PATH_LOG"); lvl != "" {
+	if lvl := os.Getenv("TIDE_HOT_PATH_LOG"); lvl != "" {
 		cfg.Logging.Level = lvl
 	}
 	cfg.Workers.Embeddings.Count, cfg.Workers.Tokenizer.Count = 0, 0

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulescope"
+	"github.com/tidert/tidert/runtime/internal/application/modulescope"
 )
 
 func (d *Daemon) moduleScope(next http.Handler) http.Handler {

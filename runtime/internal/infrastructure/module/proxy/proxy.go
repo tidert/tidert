@@ -12,11 +12,11 @@ import (
 
 	"google.golang.org/grpc"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Picker interface {

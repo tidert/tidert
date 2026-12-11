@@ -15,9 +15,9 @@ import (
 	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/account"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/models"
 )
 
 type DiagHandler struct {
@@ -300,7 +300,7 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 	if providerSlug == "" {
 		writeJSON(w, http.StatusNotFound, map[string]any{
 			"detail": map[string]any{
-				"code":     "model_not_provided_by_fluxrt",
+				"code":     "model_not_provided_by_tide",
 				"category": "configuration",
 				"provider": "unknown",
 				"model":    body.Model,

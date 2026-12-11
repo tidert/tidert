@@ -3,7 +3,7 @@
 // Package hooks is the part of internal/application/hooks a harness may use.
 package hooks
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+import "github.com/tidert/tidert/runtime/internal/application/hooks"
 
 type ActionDeps = hooks.ActionDeps
 

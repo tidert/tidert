@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 type scriptedDaemon struct {

@@ -10,7 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func NewSessions() *cobra.Command {
@@ -20,7 +20,7 @@ func NewSessions() *cobra.Command {
 		Short: "List sessions of an installed app",
 		Long: "Print every session the daemon has for the given app, sorted " +
 			"by last-updated descending. The session_id can be passed to " +
-			"`fluxrt chat <app-id> --session <sid>` to resume.",
+			"`tide chat <app-id> --session <sid>` to resume.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSessions(cmd.Context(), cmd.OutOrStdout(), args[0], limit)
@@ -36,7 +36,7 @@ func runSessions(ctx context.Context, out io.Writer, appID string, limit int) er
 		return err
 	}
 	if creds == nil || creds.AccessToken == "" {
-		return fmt.Errorf("not signed in — run `fluxrt login` first")
+		return fmt.Errorf("not signed in — run `tide login` first")
 	}
 	url, err := client.DiscoverAndPing(ctx, 0)
 	if err != nil {
@@ -54,7 +54,7 @@ func runSessions(ctx context.Context, out io.Writer, appID string, limit int) er
 		return fmt.Errorf("list sessions of %q : %w", appID, err)
 	}
 	if resp == nil || len(resp.Sessions) == 0 {
-		fmt.Fprintln(out, "no sessions yet — start one with `fluxrt chat "+appID+"`")
+		fmt.Fprintln(out, "no sessions yet — start one with `tide chat "+appID+"`")
 		return nil
 	}
 	renderSessionsTable(out, resp.Sessions)

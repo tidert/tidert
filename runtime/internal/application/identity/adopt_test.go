@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func autoDefault(t *testing.T, s *Store, handle, name, app string) *models.AgentIdentity {
@@ -19,9 +19,9 @@ func autoDefault(t *testing.T, s *Store, handle, name, app string) *models.Agent
 func TestAdopt_ThePackAgentBecomesTheAppsOnlyVisibleAgent(t *testing.T) {
 	s, db := newStore(t)
 	ctx := context.Background()
-	finance := autoDefault(t, s, "hugo", "Hugo", "fluxrt-finance")
-	tim := autoDefault(t, s, "tim", "Tim", "fluxrt-marketing")
-	got, err := s.AdoptForTemplate(ctx, "u1", UserScope("u1"), Input{Handle: "hugo", Name: "Hugo", Title: "Responsable marketing", AppID: "fluxrt-marketing"})
+	finance := autoDefault(t, s, "hugo", "Hugo", "tide-finance")
+	tim := autoDefault(t, s, "tim", "Tim", "tide-marketing")
+	got, err := s.AdoptForTemplate(ctx, "u1", UserScope("u1"), Input{Handle: "hugo", Name: "Hugo", Title: "Responsable marketing", AppID: "tide-marketing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestAdopt_ThePackAgentBecomesTheAppsOnlyVisibleAgent(t *testing.T) {
 		t.Fatalf("the untouched marketing agent becomes the pack's Hugo instead of a second marketing agent: %+v", got)
 	}
 	var n int64
-	db.Model(&models.AgentIdentity{}).Where("app_id = ?", "fluxrt-marketing").Count(&n)
+	db.Model(&models.AgentIdentity{}).Where("app_id = ?", "tide-marketing").Count(&n)
 	if n != 1 {
 		t.Fatalf("one agent per job, got %d for marketing", n)
 	}
@@ -43,11 +43,11 @@ func TestAdopt_ThePackAgentBecomesTheAppsOnlyVisibleAgent(t *testing.T) {
 func TestAdopt_AnAgentTheUserCustomisedIsNeverTaken(t *testing.T) {
 	s, db := newStore(t)
 	ctx := context.Background()
-	mine, err := s.Create(ctx, "u1", UserScope("u1"), Input{Handle: "lea", Name: "Léa", Title: "Ma com", AppID: "fluxrt-marketing", IsDefault: true})
+	mine, err := s.Create(ctx, "u1", UserScope("u1"), Input{Handle: "lea", Name: "Léa", Title: "Ma com", AppID: "tide-marketing", IsDefault: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.AdoptForTemplate(ctx, "u1", UserScope("u1"), Input{Handle: "hugo", Name: "Hugo", AppID: "fluxrt-marketing"})
+	got, err := s.AdoptForTemplate(ctx, "u1", UserScope("u1"), Input{Handle: "hugo", Name: "Hugo", AppID: "tide-marketing"})
 	if err != nil {
 		t.Fatal(err)
 	}

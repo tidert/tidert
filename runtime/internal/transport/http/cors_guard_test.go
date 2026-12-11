@@ -9,7 +9,7 @@ import (
 // Non-regression guard for the public API work: the static CORS allowlist must
 // keep accepting its origins (with credentials) and refusing unknown ones.
 func corsGuardServer() *Server {
-	s := New(Options{CORSOrigins: []string{"https://fluxrt.dev", "http://localhost:3000"}}, nil)
+	s := New(Options{CORSOrigins: []string{"https://tidert.dev", "http://localhost:3000"}}, nil)
 	s.Router().Get("/ping", func(w nethttp.ResponseWriter, _ *nethttp.Request) { w.WriteHeader(nethttp.StatusOK) })
 	return s
 }
@@ -27,7 +27,7 @@ func corsRequest(s *Server, method, origin string) *httptest.ResponseRecorder {
 
 func TestCORSGuard_AllowedOriginsKeepWorking(t *testing.T) {
 	s := corsGuardServer()
-	for _, origin := range []string{"https://fluxrt.dev", "http://localhost:3000"} {
+	for _, origin := range []string{"https://tidert.dev", "http://localhost:3000"} {
 		for _, method := range []string{nethttp.MethodGet, nethttp.MethodOptions} {
 			rec := corsRequest(s, method, origin)
 			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != origin {

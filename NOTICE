@@ -1,4 +1,4 @@
-FluxRT
+TideRT
 Copyright 2026 Paul Mbathé
 
 The runtime and the gateway are licensed under the Functional Source License,
@@ -8,7 +8,7 @@ examples (examples/) are licensed under the Apache License, Version 2.0 (see the
 LICENSE file in each). LICENSING.md says which licence covers which directory.
 
 This distribution bundles the following separately-licensed component. It is an
-independent work, merely aggregated with FluxRT, and is NOT covered by the
+independent work, merely aggregated with TideRT, and is NOT covered by the
 licences above:
 
   * busybox  (internal/infrastructure/modules/bash/goshell/busybox.exe)
@@ -18,7 +18,7 @@ licences above:
 It also bundles components under permissive licenses, kept with their own
 license files, among them:
 
-  * frontend-design skill  (internal/application/appmgr/builtins/fluxrt-research/skills/frontend-design)
+  * frontend-design skill  (internal/application/appmgr/builtins/tide-research/skills/frontend-design)
     Apache License 2.0, Copyright Anthropic, PBC.
 
   * Tokenizer vocabularies of DeepSeek, GLM, Qwen, MiMo and Kimi models

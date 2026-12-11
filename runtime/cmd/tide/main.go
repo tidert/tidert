@@ -10,31 +10,31 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/codegen"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/platform/hostenv"
+	"github.com/tidert/tidert/runtime/internal/platform/version"
+	"github.com/tidert/tidert/runtime/pkg/module"
 
-	// Same blank-imports as fluxrtd so lint/compile see the real module catalog.
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/imagetool"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/previewshot"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
+	// Same blank-imports as tided so lint/compile see the real module catalog.
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/appdb"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/browser"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/catalog"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/imagetool"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/lsp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/previewshot"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/scheduler"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/web"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/workspace"
 )
 
 func newCompiler() *compiler.Compiler {
@@ -44,8 +44,8 @@ func newCompiler() *compiler.Compiler {
 func main() {
 	hostenv.Allow(true, nil)
 	root := &cobra.Command{
-		Use:     "fluxrt",
-		Short:   "FluxRT CLI - manage agent apps and the local daemon.",
+		Use:     "tide",
+		Short:   "TideRT CLI - manage agent apps and the local daemon.",
 		Version: version.String(),
 	}
 
@@ -158,7 +158,7 @@ func chatCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "chat",
-		Short: "Launch the FluxRT chat TUI (dev mode - bun run dev)",
+		Short: "Launch the TideRT chat TUI (dev mode - bun run dev)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			exe, err := os.Executable()
 			if err != nil {
@@ -167,15 +167,15 @@ func chatCmd() *cobra.Command {
 			repoRoot := filepath.Join(filepath.Dir(exe), "..", "..")
 			pkg := filepath.Join(repoRoot, "clients", "opencode-fork", "packages", "opencode")
 			if _, err := os.Stat(pkg); err != nil {
-				pkg = filepath.Join(repoRoot, "..", "fluxrt-tui", "packages", "opencode")
+				pkg = filepath.Join(repoRoot, "..", "tide-tui", "packages", "opencode")
 			}
 
 			cwd, _ := os.Getwd()
 			env := append(os.Environ(),
-				"FLUXRT_CWD="+cwd,
-				"FLUXRT_URL="+daemonURL,
-				"FLUXRT_APP="+app,
-				"FLUXRT_GATEWAY_URL="+gatewayURL,
+				"TIDE_CWD="+cwd,
+				"TIDE_URL="+daemonURL,
+				"TIDE_APP="+app,
+				"TIDE_GATEWAY_URL="+gatewayURL,
 			)
 
 			var bunCmd string
@@ -206,7 +206,7 @@ func versionCmd() *cobra.Command {
 		Use:   "version",
 		Short: "Print the CLI version",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Println("fluxrt " + version.String())
+			fmt.Println("tide " + version.String())
 		},
 	}
 }

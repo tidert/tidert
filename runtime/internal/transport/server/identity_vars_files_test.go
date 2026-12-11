@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
+	"github.com/tidert/tidert/runtime/internal/application/identity"
 )
 
 func TestIdentityVars_AnUploadedFileReachesTheAgentAsItsPathNotItsName(t *testing.T) {
@@ -27,7 +27,7 @@ func TestIdentityVars_AnUploadedFileReachesTheAgentAsItsPathNotItsName(t *testin
 	if code != http.StatusCreated {
 		t.Fatalf("recruit: %d %v", code, out)
 	}
-	path := "/srv/.fluxrt/workdirs/_company/alice/logo.png"
+	path := "/srv/.tide/workdirs/_company/alice/logo.png"
 	if err := identity.New(h.daemon.gdb).SetCompanyAnswers(context.Background(), "alice", identity.UserScope("alice"), `{"logo":{"label":"Your logo","value":"`+path+`","text":"logo.png"},"company_name":{"label":"Nom","value":"Boulangerie Lemoine"}}`); err != nil {
 		t.Fatal(err)
 	}

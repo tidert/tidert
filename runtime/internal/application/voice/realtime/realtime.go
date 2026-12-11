@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/codec"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/application/voice/codec"
 )
 
 type Conn interface {

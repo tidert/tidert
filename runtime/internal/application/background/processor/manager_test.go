@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/webhook"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/webhook"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
 )
 
 func TestManager_WebhookIngress(t *testing.T) {

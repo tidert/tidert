@@ -8,7 +8,7 @@ import (
 
 	"github.com/tiktoken-go/tokenizer"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/safego"
 )
 
 const messageCountCacheMax = 1 << 18

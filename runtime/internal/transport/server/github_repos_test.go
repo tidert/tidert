@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 func TestGithubRepos_AnExpiredTokenAsksToReconnect(t *testing.T) {
@@ -34,7 +34,7 @@ func TestGithubRepos_AnExpiredTokenAsksToReconnect(t *testing.T) {
 	old := githubAPIBase
 	githubAPIBase = gh.URL
 	defer func() { githubAPIBase = old }()
-	t.Setenv("FLUXRT_CONNECTORS_SECRET", "")
+	t.Setenv("TIDE_CONNECTORS_SECRET", "")
 
 	rec := httptest.NewRecorder()
 	d.githubRepos(rec, httptest.NewRequest(http.MethodGet, "/api/github/repos", nil).WithContext(withUserID(context.Background(), "gus")))

@@ -3,16 +3,16 @@ const { themes: prismThemes } = require("prism-react-renderer");
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: "FluxRT",
+  title: "TideRT",
   tagline: "Build, run and ship AI agents",
   favicon: "img/favicon.ico",
 
-  url: "https://docs.fluxrt.dev",
+  url: "https://docs.tidert.dev",
   baseUrl: "/",
   trailingSlash: false,
 
-  organizationName: "fluxrt",
-  projectName: "fluxrt",
+  organizationName: "tide",
+  projectName: "tide",
 
   // Fail the build on missing pages (keeps deploy from shipping a blank/broken nav).
   onBrokenLinks: "throw",
@@ -49,16 +49,16 @@ const config = {
   ],
 
   customFields: {
-    // Key for the "Ask AI" widget, scoped to the fluxrt-docs app.
+    // Key for the "Ask AI" widget, scoped to the tide-docs app.
     //
     // It is meant to be public: the iframe URL carries it, so any visitor can
     // read it from the page source. What bounds it is the key itself — it can
     // only ever open this one app, everything it does is billed to its owner,
     // and it dies the moment it is revoked from the app's settings.
-    askAiKey: process.env.FLUXRT_DOCS_KEY || "",
+    askAiKey: process.env.TIDE_DOCS_KEY || "",
     // Point the Ask AI panel at another web app (a local build, a preview).
     // Empty keeps the production origin.
-    embedBase: process.env.FLUXRT_EMBED_BASE || "",
+    embedBase: process.env.TIDE_EMBED_BASE || "",
   },
 
   presets: [
@@ -103,28 +103,28 @@ const config = {
         {
           name: "description",
           content:
-            "FluxRT - build AI agent apps in YAML. Multi-agent apps, MCP, hooks, credentials, and a clear module toolkit.",
+            "TideRT - build AI agent apps in YAML. Multi-agent apps, MCP, hooks, credentials, and a clear module toolkit.",
         },
         { name: "keywords", content: "AI agents, LLM, YAML, MCP, multi-agent, declarative, OpenAI, Anthropic, DeepSeek" },
         { name: "theme-color", content: "#A78BFA" },
         { name: "robots", content: "index, follow" },
         { name: "msvalidate.01", content: "BC6F5335D6247EA4DA70816F635BDD2B" },
         { name: "twitter:card", content: "summary_large_image" },
-        { name: "twitter:title", content: "FluxRT - AI agent apps in YAML" },
-        { name: "twitter:description", content: "Write FluxRT applications in YAML: agents, tools, MCP, hooks, security." },
+        { name: "twitter:title", content: "TideRT - AI agent apps in YAML" },
+        { name: "twitter:description", content: "Write TideRT applications in YAML: agents, tools, MCP, hooks, security." },
         { property: "og:type", content: "website" },
-        { property: "og:site_name", content: "FluxRT" },
-        { property: "og:title", content: "FluxRT - AI agent apps in YAML" },
-        { property: "og:description", content: "Write FluxRT applications in YAML: agents, tools, MCP, hooks, security." },
+        { property: "og:site_name", content: "TideRT" },
+        { property: "og:title", content: "TideRT - AI agent apps in YAML" },
+        { property: "og:description", content: "Write TideRT applications in YAML: agents, tools, MCP, hooks, security." },
       ],
 
       navbar: {
-        // The logo (ribbon "D") plays the initial → reads "FluxRT".
+        // The logo (ribbon "D") plays the initial → reads "TideRT".
         title: "igitorn",
         logo: {
-          alt: "FluxRT",
-          src: "img/fluxrt-mark-light.svg",
-          srcDark: "img/fluxrt-mark-dark.svg",
+          alt: "TideRT",
+          src: "img/tide-mark-light.svg",
+          srcDark: "img/tide-mark-dark.svg",
           width: 28,
           height: 28,
           className: "brand-logo",
@@ -154,7 +154,7 @@ const config = {
             label: "Concepts",
           },
           {
-            href: "https://github.com/fluxrt/fluxrt",
+            href: "https://github.com/tidert/tidert",
             position: "right",
             className: "header-github-link",
             "aria-label": "GitHub repository",
@@ -165,8 +165,8 @@ const config = {
       footer: {
         style: "light",
         logo: {
-          alt: "FluxRT",
-          src: "img/fluxrt-mark-light.svg",
+          alt: "TideRT",
+          src: "img/tide-mark-light.svg",
           width: 30,
           height: 30,
           className: "brand-logo",
@@ -193,12 +193,12 @@ const config = {
             title: "Project",
             items: [
               { label: "Versioning", to: "/docs/versioning" },
-              { label: "GitHub", href: "https://github.com/fluxrt/fluxrt" },
-              { label: "Issues", href: "https://github.com/fluxrt/fluxrt/issues" },
+              { label: "GitHub", href: "https://github.com/tidert/tidert" },
+              { label: "Issues", href: "https://github.com/tidert/tidert/issues" },
             ],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} FluxRT`,
+        copyright: `© ${new Date().getFullYear()} TideRT`,
       },
 
       prism: {

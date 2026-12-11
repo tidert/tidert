@@ -3,7 +3,7 @@ package appmgr
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // Desktop seeded a built-in only when it was missing, so a machine that already
@@ -41,7 +41,7 @@ func TestBuiltinRefresh_LegacyRowWithNoSourceStillFollowsTheDaemon(t *testing.T)
 func TestBuiltinRefresh_AnAppInstalledElsewhereKeepsTheUsersChoice(t *testing.T) {
 	m := &gormManager{}
 	name := "chat"
-	row := &models.App{AppID: name, Version: "0.0.1", Enabled: true, Source: "hub://fluxrt/chat"}
+	row := &models.App{AppID: name, Version: "0.0.1", Enabled: true, Source: "hub://tide/chat"}
 	if m.builtinNeedsRefresh(row, name) {
 		t.Fatal("an app the user installed from the Hub must not be overwritten")
 	}

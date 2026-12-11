@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 type compactionScenario struct {
@@ -171,10 +171,10 @@ func latestAssistantReply(t *testing.T, bus *sessionstore.Bus, sid string, after
 }
 
 func runCTX8Matrix(t *testing.T, bgSummary bool) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping CTX-8 live matrix")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping CTX-8 live matrix")
 	}
-	t.Setenv("FLUXRT_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
+	t.Setenv("TIDE_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
 
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

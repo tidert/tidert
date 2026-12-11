@@ -19,7 +19,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 const (
@@ -331,7 +331,7 @@ func (a *Adapter) session(ctx context.Context, p Provider, sink adapter.Sink) er
 		"d": map[string]any{
 			"token":      p.Token,
 			"intents":    p.Intents,
-			"properties": map[string]any{"os": "linux", "browser": "fluxrt", "device": "fluxrt"},
+			"properties": map[string]any{"os": "linux", "browser": "tide", "device": "tide"},
 		},
 	}); err != nil {
 		return fmt.Errorf("identify: %w", err)

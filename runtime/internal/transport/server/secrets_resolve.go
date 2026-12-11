@@ -3,7 +3,7 @@ package server
 import (
 	"regexp"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
+	"github.com/tidert/tidert/runtime/internal/platform/hostenv"
 )
 
 var secretPlaceholderRe = regexp.MustCompile(`\{\{\s*secret\.([A-Za-z0-9_]+)\s*\}\}`)

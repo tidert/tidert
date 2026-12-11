@@ -10,7 +10,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 func main() {
@@ -22,7 +22,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	pool, err := db.New(ctx, os.Getenv("FLUXRT_GATEWAY_DATABASE_URL"))
+	pool, err := db.New(ctx, os.Getenv("TIDE_GATEWAY_DATABASE_URL"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const authorsLedgerCap = 5000
@@ -31,7 +31,7 @@ type authorRecord struct {
 var authorsMu sync.Mutex
 
 func authorsPath(wd string) string {
-	return filepath.Join(wd, ".fluxrt", "authors.json")
+	return filepath.Join(wd, ".tide", "authors.json")
 }
 
 func readAuthors(wd string) map[string]authorRecord {

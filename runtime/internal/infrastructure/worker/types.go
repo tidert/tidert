@@ -114,21 +114,21 @@ func generateSecret() string {
 	return hex.EncodeToString(b[:])
 }
 
-const EnvSecretKey = "FLUXRT_WORKER_SECRET"
+const EnvSecretKey = "TIDE_WORKER_SECRET"
 
-const EnvBindKey = "FLUXRT_WORKER_BIND"
+const EnvBindKey = "TIDE_WORKER_BIND"
 
 func BindAddrFromEnv() string {
 	return envOr(EnvBindKey, "127.0.0.1:0")
 }
 
-const HeaderSecret = "x-fluxrt-worker-secret"
+const HeaderSecret = "x-tide-worker-secret"
 
-const HeaderWorkerKind = "x-fluxrt-worker-kind"
+const HeaderWorkerKind = "x-tide-worker-kind"
 
-const HeaderRequestID = "x-fluxrt-request-id"
+const HeaderRequestID = "x-tide-request-id"
 
-const readyLinePrefix = "FLUXRT_WORKER_READY="
+const readyLinePrefix = "TIDE_WORKER_READY="
 
 type HandshakeContext struct {
 	Secret string
@@ -142,7 +142,7 @@ func ReadEnvHandshake() (HandshakeContext, error) {
 	}
 	return HandshakeContext{
 		Secret: secret,
-		Kind:   Kind(envOr("FLUXRT_WORKER_KIND", "unknown")),
+		Kind:   Kind(envOr("TIDE_WORKER_KIND", "unknown")),
 	}, nil
 }
 

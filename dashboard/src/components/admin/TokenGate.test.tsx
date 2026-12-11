@@ -29,8 +29,8 @@ describe("sign-in", () => {
     render(<TokenGate><div>the admin</div></TokenGate>);
     expect(screen.getByText("Acme AI")).toBeTruthy();
     expect(screen.getByText("Console des modèles")).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/fluxrt/i);
-    expect(screen.getByLabelText("Admin key").getAttribute("placeholder")).not.toMatch(/fluxrt/i);
+    expect(document.body.textContent).not.toMatch(/tide/i);
+    expect(screen.getByLabelText("Admin key").getAttribute("placeholder")).not.toMatch(/tide/i);
   });
 
   it("lets an administrator in, and asks the gateway rather than reading the token", async () => {

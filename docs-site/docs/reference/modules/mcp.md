@@ -8,7 +8,7 @@ description: Connect MCP servers; their tools become virtual agent tools.
 # mcp
 
 Module available in app YAML. Connects to external MCP servers (stdio / SSE /
-HTTP). Remote tools appear as virtual FluxRT tools
+HTTP). Remote tools appear as virtual TideRT tools
 (`mcp_<server>__<tool>` naming).
 
 | Property | Value |

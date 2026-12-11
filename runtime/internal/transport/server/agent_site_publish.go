@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const publicProjectSecretApp = "__public_project__"
 
-// agentSiteConfig is what a published agent app reads at start (fluxrt.json
+// agentSiteConfig is what a published agent app reads at start (tide.json
 // next to its index.html): where the API is and which project it talks to.
 type agentSiteConfig struct {
 	URL            string `json:"url"`
@@ -88,7 +88,7 @@ func (d *Daemon) prepareAgentSite(ctx context.Context, sessionID, userID, distDi
 		return err
 	}
 	raw, _ := json.MarshalIndent(agentSiteConfig{URL: d.previewBaseURL(), PublishableKey: pk, Agent: wsApp}, "", "  ")
-	return os.WriteFile(filepath.Join(distDir, "fluxrt.json"), raw, 0o644)
+	return os.WriteFile(filepath.Join(distDir, "tide.json"), raw, 0o644)
 }
 
 // sitePublishableKey returns the project's site key, creating it once. Keys are

@@ -17,8 +17,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/realtime"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/voice/realtime"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const transferTool = "transfer_call"

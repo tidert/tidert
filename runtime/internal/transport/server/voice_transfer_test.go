@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestTwilioTransfer_RedirectsTheLiveCallToTheDestination(t *testing.T) {
@@ -68,12 +68,12 @@ func TestTwilioSayLanguage_AlwaysGivesARegion(t *testing.T) {
 func TestWhisperBase_TwilioOnlyGetsAnAddressItCanReach(t *testing.T) {
 	d := &Daemon{cfg: &config.Config{}}
 	for in, want := range map[string]string{
-		"https://api.fluxrt.dev":   "https://api.fluxrt.dev",
-		"http://api.fluxrt.dev":    "",
+		"https://api.tidert.dev":   "https://api.tidert.dev",
+		"http://api.tidert.dev":    "",
 		"https://localhost:8000":   "",
 		"https://127.0.0.1":        "",
 		"https://10.0.0.4":         "",
-		"https://fluxrtd-internal": "",
+		"https://tided-internal": "",
 	} {
 		if got := d.whisperBase(in); got != want {
 			t.Errorf("%s -> %q, want %q", in, got, want)

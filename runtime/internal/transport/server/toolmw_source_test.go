@@ -10,17 +10,17 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	fsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/application/dispatch"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	fsmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type fakeGetter struct{ app *appmgr.RuntimeApp }

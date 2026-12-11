@@ -5,7 +5,7 @@ package backend
 import (
 	"errors"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
 )
 
 func NewONNX(modelDir string) (Backend, error) {

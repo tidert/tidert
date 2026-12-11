@@ -6,9 +6,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/application/tokencount"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/tokenizer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 func main() {
@@ -20,7 +20,7 @@ func main() {
 
 	svc := tokenizer.NewServer(tokencount.New())
 
-	bindAddr := os.Getenv("FLUXRT_WORKER_BIND")
+	bindAddr := os.Getenv("TIDE_WORKER_BIND")
 	if bindAddr == "" {
 		bindAddr = "127.0.0.1:0"
 	}

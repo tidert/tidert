@@ -160,7 +160,7 @@ func startRevocationFeed(ctx context.Context, url string) {
 		return
 	}
 	cutoffsURL := strings.TrimSuffix(url, "/auth/revocations") + "/internal/sessions/cutoffs"
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_INTERNAL_EVENTS_SECRET"))
+	secret := strings.TrimSpace(os.Getenv("TIDE_INTERNAL_EVENTS_SECRET"))
 	client := &http.Client{Timeout: 15 * time.Second}
 	go func() {
 		t := time.NewTicker(revocationPullEvery)

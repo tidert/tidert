@@ -355,7 +355,7 @@ func TestPluginSet_AsLLMPlugins_ReturnsAllThree(t *testing.T) {
 	for _, p := range list {
 		names[p.GetName()] = true
 	}
-	for _, want := range []string{"fluxrt.audit", "fluxrt.metrics", "fluxrt.circuit_breaker"} {
+	for _, want := range []string{"tide.audit", "tide.metrics", "tide.circuit_breaker"} {
 		if !names[want] {
 			t.Errorf("missing plugin %s in set", want)
 		}

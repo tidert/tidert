@@ -3,7 +3,7 @@ package server
 import (
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 )
 
 // tableVersions gives the public API's lookups the database's table versions,

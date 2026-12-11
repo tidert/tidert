@@ -16,9 +16,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/safego"
 )
 
 // osGetenv lets us shadow os.Getenv in tests if ever needed; in
@@ -31,13 +31,13 @@ const (
 
 	// defaultClaudeCodeClientID is Anthropic's hard-coded Claude Code
 	// OAuth client_id. Anthropic has rotated it in the past; override
-	// via FLUXRT_GATEWAY_CLAUDE_CODE_CLIENT_ID env var if a future
+	// via TIDE_GATEWAY_CLAUDE_CODE_CLIENT_ID env var if a future
 	// rotation breaks refresh without a binary rebuild.
 	defaultClaudeCodeClientID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 )
 
 func claudeCodeClientID() string {
-	if v := osGetenv("FLUXRT_GATEWAY_CLAUDE_CODE_CLIENT_ID"); v != "" {
+	if v := osGetenv("TIDE_GATEWAY_CLAUDE_CODE_CLIENT_ID"); v != "" {
 		return v
 	}
 	return defaultClaudeCodeClientID

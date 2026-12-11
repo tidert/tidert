@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
 )
 
 //go:embed runner.js
@@ -231,7 +231,7 @@ var (
 
 func runnerFile() (string, error) {
 	runnerOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-functions-")
+		dir, err := os.MkdirTemp("", "tide-functions-")
 		if err != nil {
 			runnerErr = err
 			return
@@ -274,7 +274,7 @@ func execute(ctx context.Context, appDir string, job map[string]any, host Host) 
 		res.Error = "functions runner unavailable: " + err.Error()
 		return res
 	}
-	scratch, err := os.MkdirTemp("", "fluxrt-fn-run-")
+	scratch, err := os.MkdirTemp("", "tide-fn-run-")
 	if err != nil {
 		res.Error = err.Error()
 		return res

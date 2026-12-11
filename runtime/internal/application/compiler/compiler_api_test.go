@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/codegen"
 )
 
 func TestCompilerAPI_BuildDeterministic(t *testing.T) {

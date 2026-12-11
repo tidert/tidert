@@ -6,7 +6,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
 )
 
 func StrictDecode(file string, node *yaml.Node, target any, path string, bag *diagnostic.Bag) error {

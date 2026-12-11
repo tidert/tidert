@@ -6,17 +6,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/pkg/module"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/browser"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/lsp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/scheduler"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/web"
 )
 
 func TestDumpModuleConfigSchemas(t *testing.T) {

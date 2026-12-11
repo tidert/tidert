@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 type itemResolver func(d *Daemon, ctx context.Context, callerUser, callerSession, ref string) (harness.ItemRef, error)

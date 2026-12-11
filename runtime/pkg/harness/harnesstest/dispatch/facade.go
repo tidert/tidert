@@ -3,7 +3,7 @@
 // Package dispatch is the part of internal/application/dispatch a harness may use.
 package dispatch
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
+import "github.com/tidert/tidert/runtime/internal/application/dispatch"
 
 type BusAdapter = dispatch.BusAdapter
 

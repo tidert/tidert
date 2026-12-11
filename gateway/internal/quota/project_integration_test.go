@@ -11,8 +11,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func newProjectPool(t *testing.T) (*db.Pool, context.Context) {

@@ -3,7 +3,7 @@ package meta
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func (m *MetaDispatcher) handleClientTool(ctx context.Context, name string, call runtime.ToolInvocation) runtime.ToolOutcome {

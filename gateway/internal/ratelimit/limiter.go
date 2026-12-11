@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/safego"
 )
 
 type Limiter struct {

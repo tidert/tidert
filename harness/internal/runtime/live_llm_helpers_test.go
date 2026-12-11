@@ -15,47 +15,47 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/dispatch"
-	fsmod "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/worker"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/harness/internal/runtime/context/wiring"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/dispatch"
+	fsmod "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/filesystem"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/servicebus"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/worker"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/subagent"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func liveProvider(t *testing.T) (provider, model, jwt, gatewayURL string) {
 	t.Helper()
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live LLM tests")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live LLM tests")
 	}
-	provider = os.Getenv("FLUXRT_LIVE_LLM_PROVIDER")
+	provider = os.Getenv("TIDE_LIVE_LLM_PROVIDER")
 	if provider == "" {
 		provider = "openai"
 	}
-	model = os.Getenv("FLUXRT_LIVE_LLM_MODEL")
+	model = os.Getenv("TIDE_LIVE_LLM_MODEL")
 	if model == "" {
 
 		model = "copilot-gpt-4o-mini"
 	}
-	gatewayURL = os.Getenv("FLUXRT_LLM_GATEWAY_URL")
+	gatewayURL = os.Getenv("TIDE_LLM_GATEWAY_URL")
 	if gatewayURL == "" {
 		gatewayURL = "http://127.0.0.1:8002/v1"
 	}
-	jwt = os.Getenv("FLUXRT_DEV_JWT")
+	jwt = os.Getenv("TIDE_DEV_JWT")
 	if jwt == "" {
 		jwt = readCredentialsJWT()
 	}
 	if jwt == "" {
-		t.Skip("no FLUXRT_DEV_JWT in env AND no ~/.fluxrt/credentials.json — skipping")
+		t.Skip("no TIDE_DEV_JWT in env AND no ~/.tide/credentials.json — skipping")
 	}
 	return
 }
@@ -65,7 +65,7 @@ func readCredentialsJWT() string {
 	if err != nil {
 		return ""
 	}
-	path := filepath.Join(home, ".fluxrt", "credentials.json")
+	path := filepath.Join(home, ".tide", "credentials.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
@@ -98,7 +98,7 @@ var (
 func buildLiveLLMWorker(t *testing.T) string {
 	t.Helper()
 	liveWorkerOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-worker-llm-live-*")
+		dir, err := os.MkdirTemp("", "tide-worker-llm-live-*")
 		if err != nil {
 			liveWorkerErr = err
 			return
@@ -108,7 +108,7 @@ func buildLiveLLMWorker(t *testing.T) string {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-llm")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker-llm")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = os.Stderr
 		if err := cmd.Run(); err != nil {
@@ -140,7 +140,7 @@ func liveLLMClient(t *testing.T) *llm.Client {
 
 	env := map[string]string{}
 	if gatewayURL != "" {
-		env["FLUXRT_LLM_GATEWAY_URL"] = gatewayURL
+		env["TIDE_LLM_GATEWAY_URL"] = gatewayURL
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)

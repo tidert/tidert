@@ -3,7 +3,7 @@
 // Package middleware is the part of internal/application/core/middleware a harness may use.
 package middleware
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
+import "github.com/tidert/tidert/runtime/internal/application/core/middleware"
 
 var Build = middleware.Build
 

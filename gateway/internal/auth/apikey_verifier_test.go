@@ -31,7 +31,7 @@ func TestGenerateAPIKey_Shape(t *testing.T) {
 	if got := apiKeyHash(token); got != hash {
 		t.Errorf("apiKeyHash(token) = %s, want %s (returned by Generate)", got, hash)
 	}
-	// Body entropy : sk-fluxrt- (12) + base64(32 bytes) ≈ 43 chars
+	// Body entropy : sk-tide- (12) + base64(32 bytes) ≈ 43 chars
 	bodyLen := len(token) - len(APIKeyPrefix)
 	if bodyLen < 40 || bodyLen > 50 {
 		t.Errorf("token body len = %d, expected ~43 (32B base64url)", bodyLen)
@@ -55,7 +55,7 @@ func TestGenerateAPIKey_Uniqueness(t *testing.T) {
 	}
 }
 
-// TestVerify_RejectsNonPrefix: a token without the sk-fluxrt- prefix
+// TestVerify_RejectsNonPrefix: a token without the sk-tide- prefix
 // must be rejected immediately, never hitting the DB. This is the
 // guard the Verifier dispatch relies on.
 func TestVerify_RejectsNonPrefix(t *testing.T) {
@@ -68,7 +68,7 @@ func TestVerify_RejectsNonPrefix(t *testing.T) {
 		"sk-ant-api03-foobar",          // Anthropic style
 		"sk-or-v1-abc123",              // OpenRouter style
 		"sk-proj-xxxxxxxxxxxxxxxxxxxx", // OpenAI org-scoped style
-		"Bearer sk-fluxrt-foo",         // raw Authorization header (Bearer not stripped)
+		"Bearer sk-tide-foo",         // raw Authorization header (Bearer not stripped)
 	}
 	for _, tok := range cases {
 		_, err := v.Verify(tok)
@@ -83,7 +83,7 @@ func TestVerify_RejectsNonPrefix(t *testing.T) {
 }
 
 // TestVerify_NilReceiver: when API keys are disabled (verifier nil),
-// even a well-formed sk-fluxrt-* token must return a controlled
+// even a well-formed sk-tide-* token must return a controlled
 // error, not panic.
 func TestVerify_NilReceiver(t *testing.T) {
 	var v *APIKeyVerifier
@@ -92,7 +92,7 @@ func TestVerify_NilReceiver(t *testing.T) {
 			t.Fatalf("Verify on nil receiver panicked: %v", r)
 		}
 	}()
-	_, err := v.Verify("sk-fluxrt-doesnotmatter")
+	_, err := v.Verify("sk-tide-doesnotmatter")
 	if err == nil {
 		t.Fatal("expected error on nil receiver")
 	}
@@ -104,10 +104,10 @@ func TestMaskAPIKey(t *testing.T) {
 		in   string
 		want string
 	}{
-		{"sk-fluxrt-xK3pQ7vR2NfWtY8aB4cD9hG6mE1iJ5kL", "sk-fluxrt-xK3pQ7****"},
+		{"sk-tide-xK3pQ7vR2NfWtY8aB4cD9hG6mE1iJ5kL", "sk-tide-xK3pQ7****"},
 		// body "short" is shorter than the 6-char keep window → fully masked.
-		{"sk-fluxrt-short", "sk-fluxrt-*****"},
-		{"sk-fluxrt-", "sk-fluxrt-"}, // empty body
+		{"sk-tide-short", "sk-tide-*****"},
+		{"sk-tide-", "sk-tide-"}, // empty body
 		{"not-a-key", "****"},
 		{"", "****"},
 	}
@@ -122,9 +122,9 @@ func TestMaskAPIKey(t *testing.T) {
 // TestAPIKeyHash_Deterministic: same input → same hash, every time.
 // Different input → different hash with overwhelming probability.
 func TestAPIKeyHash_Deterministic(t *testing.T) {
-	a := apiKeyHash("sk-fluxrt-abc")
-	b := apiKeyHash("sk-fluxrt-abc")
-	c := apiKeyHash("sk-fluxrt-abd")
+	a := apiKeyHash("sk-tide-abc")
+	b := apiKeyHash("sk-tide-abc")
+	c := apiKeyHash("sk-tide-abd")
 	if a != b {
 		t.Errorf("non-deterministic hash: %q vs %q", a, b)
 	}

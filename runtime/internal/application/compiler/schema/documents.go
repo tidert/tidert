@@ -1,6 +1,6 @@
 package schema
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
+import "github.com/tidert/tidert/runtime/internal/application/docstore"
 
 type DocumentDecl struct {
 	Match        string          `yaml:"match" json:"match"`

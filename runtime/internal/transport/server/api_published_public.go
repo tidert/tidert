@@ -7,16 +7,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
-// mountPublishedPublic registers the two token desks of FluxRT-as-a-backend.
-// They sit outside the FluxRT-JWT group: a project key authenticates them.
+// mountPublishedPublic registers the two token desks of TideRT-as-a-backend.
+// They sit outside the TideRT-JWT group: a project key authenticates them.
 // Called only when public_api.enabled is on.
 func (d *Daemon) mountPublishedPublic(r chi.Router) {
 	r.With(d.panicRecoverer).Post("/api/public/projects/token", d.publishedTokenExchange)
@@ -139,7 +139,7 @@ func (d *Daemon) publishedTokenExchange(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "bad_request", "user_id: 1 to 128 characters among letters, digits and . _ : @ + -")
 		return
 	}
-	if !publicFormLimiter.allow("sk-exchange:"+p.ID, envLimit("FLUXRT_TOKEN_EXCHANGES_PER_PROJECT_MIN", 600), time.Minute) {
+	if !publicFormLimiter.allow("sk-exchange:"+p.ID, envLimit("TIDE_TOKEN_EXCHANGES_PER_PROJECT_MIN", 600), time.Minute) {
 		w.Header().Set("Retry-After", "60")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many token requests for this project; retry in a minute")
 		return
@@ -191,7 +191,7 @@ func (d *Daemon) publishedGuestToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := clientIP(r)
-	if !publicFormLimiter.allow("guest-ip:"+p.ID+":"+ip, envLimit("FLUXRT_GUEST_TOKENS_PER_IP_10MIN", 120), 10*time.Minute) {
+	if !publicFormLimiter.allow("guest-ip:"+p.ID+":"+ip, envLimit("TIDE_GUEST_TOKENS_PER_IP_10MIN", 120), 10*time.Minute) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "too many requests, wait a few minutes")
 		return
 	}
@@ -203,8 +203,8 @@ func (d *Daemon) publishedGuestToken(w http.ResponseWriter, r *http.Request) {
 				writeInternalErr(w, err)
 				return
 			}
-		} else if !publicFormLimiter.allow("guest-new-ip:"+p.ID+":"+ip, envLimit("FLUXRT_NEW_GUESTS_PER_IP_HOUR", 30), time.Hour) ||
-			!publicFormLimiter.allow("guest-new:"+p.ID, envLimit("FLUXRT_NEW_GUESTS_PER_PROJECT_HOUR", 500), time.Hour) {
+		} else if !publicFormLimiter.allow("guest-new-ip:"+p.ID+":"+ip, envLimit("TIDE_NEW_GUESTS_PER_IP_HOUR", 30), time.Hour) ||
+			!publicFormLimiter.allow("guest-new:"+p.ID, envLimit("TIDE_NEW_GUESTS_PER_PROJECT_HOUR", 500), time.Hour) {
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "too many new visitors right now, try again later")
 			return
 		}

@@ -19,8 +19,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 type refsChat struct {
@@ -167,7 +167,7 @@ func notesOf(msgs []sessionstore.Message) string {
 }
 
 func TestChannelRefs_SwitchedOffNothingChanges(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REFS", "")
+	t.Setenv("TIDE_CHANNEL_REFS", "")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.in1", "Bonjour", "")
 	msgs := c.messages(1)
@@ -195,7 +195,7 @@ func TestChannelRefs_SwitchedOffNothingChanges(t *testing.T) {
 }
 
 func TestChannelRefs_TheAgentKnowsWhatTheCustomerQuotesAndCanQuoteBack(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REFS", "on")
+	t.Setenv("TIDE_CHANNEL_REFS", "on")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.in1", "Vous avez des robes ?", "")
 	c.notesWith("[#")
@@ -246,7 +246,7 @@ func TestChannelRefs_TheAgentKnowsWhatTheCustomerQuotesAndCanQuoteBack(t *testin
 }
 
 func TestChannelRefs_NumbersAreKeptOnDiskBesideTheSessionAndNeverCollide(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REFS", "on")
+	t.Setenv("TIDE_CHANNEL_REFS", "on")
 	c := newRefsChat(t)
 	for i, text := range []string{"Un", "Deux", "Trois"} {
 		c.customerWrites("wamid.n"+seqStr(uint64(i)), text, "")
@@ -286,7 +286,7 @@ func TestChannelRefs_NumbersAreKeptOnDiskBesideTheSessionAndNeverCollide(t *test
 }
 
 func TestChannelRefs_ADiskThatCannotBeWrittenNeverStopsAMessage(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_REFS", "on")
+	t.Setenv("TIDE_CHANNEL_REFS", "on")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.d1", "Bonjour", "")
 	c.messages(2)

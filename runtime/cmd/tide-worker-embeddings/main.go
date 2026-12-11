@@ -10,8 +10,8 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 func main() {
@@ -34,7 +34,7 @@ func main() {
 
 	svc := embeddings.NewServer(mgr)
 
-	bindAddr := os.Getenv("FLUXRT_WORKER_BIND")
+	bindAddr := os.Getenv("TIDE_WORKER_BIND")
 	if bindAddr == "" {
 		bindAddr = "127.0.0.1:0"
 	}
@@ -52,7 +52,7 @@ func main() {
 }
 
 func embedMode() embeddings.Mode {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_EMBED_BACKEND"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_EMBED_BACKEND"))) {
 	case "deterministic", "fallback", "mock":
 		return embeddings.ModeDeterministic
 	case "onnx":
@@ -63,17 +63,17 @@ func embedMode() embeddings.Mode {
 }
 
 func modelsBaseDir() string {
-	if base := strings.TrimSpace(os.Getenv("FLUXRT_EMBED_MODELS_DIR")); base != "" {
+	if base := strings.TrimSpace(os.Getenv("TIDE_EMBED_MODELS_DIR")); base != "" {
 		return base
 	}
-	if legacy := strings.TrimSpace(os.Getenv("FLUXRT_EMBED_MODEL_DIR")); legacy != "" {
+	if legacy := strings.TrimSpace(os.Getenv("TIDE_EMBED_MODEL_DIR")); legacy != "" {
 		return filepath.Dir(legacy)
 	}
 	return ""
 }
 
 func quantized() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_EMBED_QUANTIZED"))) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_EMBED_QUANTIZED"))) {
 	case "1", "true", "yes":
 		return true
 	}

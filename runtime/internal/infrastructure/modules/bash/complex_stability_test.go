@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 // This suite hardens the bash module against the failure that motivated it: a
@@ -97,7 +97,7 @@ func TestGuard_ValidComplexCommandsNeverRejected(t *testing.T) {
 		"true && echo a; false || echo b",
 		"export PATH=\"$PATH:/opt/bin\" && which node || true",
 		// realistic multi-line build script
-		"set -e\ncd \"$FLUXRT_WORKDIR\"\nnpm ci\nnpm run build\necho done",
+		"set -e\ncd \"$TIDE_WORKDIR\"\nnpm ci\nnpm run build\necho done",
 		// a python heredoc that WRITES a docx (the real workload), closed
 		"python3 << 'PY'\nfrom pathlib import Path\nPath('x.txt').write_text('ok')\nprint('wrote')\nPY",
 	}

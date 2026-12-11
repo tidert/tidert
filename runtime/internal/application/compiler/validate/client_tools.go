@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
 )
 
 var clientToolName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,47}$`)

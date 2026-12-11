@@ -55,10 +55,10 @@ type hubSourceResp struct {
 // everything the connection can see) — so passing nil is byte-for-byte the same
 // request as before.
 func PullHubSource(ctx context.Context, connector, owner string, items []string, emit func(HubSourceDoc) error) error {
-	base := strings.TrimRight(os.Getenv("FLUXRT_CONNECTORS_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET"))
+	base := strings.TrimRight(os.Getenv("TIDE_CONNECTORS_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET"))
 	if base == "" || secret == "" {
-		return fmt.Errorf("connector KB source needs FLUXRT_CONNECTORS_URL + FLUXRT_CONNECTORS_SECRET")
+		return fmt.Errorf("connector KB source needs TIDE_CONNECTORS_URL + TIDE_CONNECTORS_SECRET")
 	}
 	connector = strings.TrimSpace(connector)
 	if connector == "" {
@@ -155,10 +155,10 @@ type hubListResp struct {
 // over the Hub's generic /rpc/source/list (the user's existing connection). Same
 // auth/secret path as PullHubSource; connector-agnostic.
 func ListHubSource(ctx context.Context, connector, owner, cursor string, limit int) ([]HubSourceItem, string, bool, error) {
-	base := strings.TrimRight(os.Getenv("FLUXRT_CONNECTORS_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET"))
+	base := strings.TrimRight(os.Getenv("TIDE_CONNECTORS_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET"))
 	if base == "" || secret == "" {
-		return nil, "", false, fmt.Errorf("connector KB source needs FLUXRT_CONNECTORS_URL + FLUXRT_CONNECTORS_SECRET")
+		return nil, "", false, fmt.Errorf("connector KB source needs TIDE_CONNECTORS_URL + TIDE_CONNECTORS_SECRET")
 	}
 	connector = strings.TrimSpace(connector)
 	if connector == "" {
@@ -250,10 +250,10 @@ type HubRecordsPage struct {
 // the Hub's DEDICATED /rpc/source/records (the user's existing connection). Same
 // service-token path as PullHubSource; never touches the agent tools path.
 func FetchHubRecords(ctx context.Context, connector, owner, databaseID, cursor string, limit int, withContent bool) (*HubRecordsPage, error) {
-	base := strings.TrimRight(os.Getenv("FLUXRT_CONNECTORS_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET"))
+	base := strings.TrimRight(os.Getenv("TIDE_CONNECTORS_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET"))
 	if base == "" || secret == "" {
-		return nil, fmt.Errorf("connector source needs FLUXRT_CONNECTORS_URL + FLUXRT_CONNECTORS_SECRET")
+		return nil, fmt.Errorf("connector source needs TIDE_CONNECTORS_URL + TIDE_CONNECTORS_SECRET")
 	}
 	connector = strings.TrimSpace(connector)
 	if connector == "" || strings.TrimSpace(owner) == "" || strings.TrimSpace(databaseID) == "" {

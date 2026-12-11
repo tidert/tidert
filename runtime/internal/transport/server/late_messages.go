@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const lateMessageRetries = 2

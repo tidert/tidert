@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 // hubInstallRequest mirrors the web client's `InstallRequest`
@@ -50,7 +50,7 @@ func (p hubPermissions) needsConsent() bool {
 
 // hubManifestPermissions is the subset of the Hub's package-detail response
 // (GET /api/v1/packages/{publisher}/{package_id}) this handler reads to
-// decide whether install needs consent. See fluxrt-hub's
+// decide whether install needs consent. See tide-hub's
 // PackageDetailOut.manifest for the full shape.
 type hubManifestPermissions struct {
 	Manifest struct {

@@ -32,7 +32,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 const defaultBaseURL = "https://api.stability.ai"

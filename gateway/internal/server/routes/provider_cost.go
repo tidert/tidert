@@ -6,7 +6,7 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/account"
 )
 
 // reportedCost is what the provider says this call cost, 0 when it says

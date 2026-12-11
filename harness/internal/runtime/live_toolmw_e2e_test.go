@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/toolmw"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/dispatch"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/toolmw"
 )
 
 type onionSource struct{ p dispatch.ToolPipeline }

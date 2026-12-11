@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/bulkhead"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/bulkhead"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
 )
 
 type CountTokensHandler struct {

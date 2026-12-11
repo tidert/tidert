@@ -3,7 +3,7 @@ package toolname_test
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
+	"github.com/tidert/tidert/runtime/internal/application/toolname"
 )
 
 func TestCanonicalize_TableDriven(t *testing.T) {

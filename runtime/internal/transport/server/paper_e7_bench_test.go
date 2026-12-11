@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 var (
@@ -159,9 +159,9 @@ type e7View struct {
 }
 
 func TestPaperE7_BenchViews(t *testing.T) {
-	in, out := os.Getenv("FLUXRT_PAPER_E7_IN"), os.Getenv("FLUXRT_PAPER_E7_OUT")
+	in, out := os.Getenv("TIDE_PAPER_E7_IN"), os.Getenv("TIDE_PAPER_E7_OUT")
 	if in == "" || out == "" {
-		t.Skip("set FLUXRT_PAPER_E7_IN=<dir of H3 json> and FLUXRT_PAPER_E7_OUT=<json path>")
+		t.Skip("set TIDE_PAPER_E7_IN=<dir of H3 json> and TIDE_PAPER_E7_OUT=<json path>")
 	}
 	files, _ := filepath.Glob(filepath.Join(in, "*.H3.json"))
 	sort.Strings(files)

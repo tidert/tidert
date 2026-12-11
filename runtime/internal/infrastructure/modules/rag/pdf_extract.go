@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/ocr"
+	"github.com/tidert/tidert/runtime/internal/application/docextract"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/ocr"
 )
 
 // extractPDF turns PDF bytes into text, best tool first:

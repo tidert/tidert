@@ -9,7 +9,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash/goshell"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash/goshell"
 )
 
 func backgroundAmpHint(command string) string {
@@ -95,7 +95,7 @@ func dosHint(command string) string {
 var hardDeniedFallback = []*regexp.Regexp{
 	regexp.MustCompile(`:\s*\(\s*\)\s*\{`),
 	regexp.MustCompile(`(?i)>\s*/dev/(sd|hd|nvme|disk|vd|xvd|mmcblk|loop|mem|kmem|ram|fd)`),
-	regexp.MustCompile(`(?:^|[\s/"'])\.fluxrt(?:$|[\s/"'])`),
+	regexp.MustCompile(`(?:^|[\s/"'])\.tide(?:$|[\s/"'])`),
 }
 
 var dangerousDevicePrefixes = []string{
@@ -183,7 +183,7 @@ func checkRedirs(redirs []*syntax.Redirect) error {
 			continue
 		}
 		if touchesShadowPath(dequote(r.Word)) {
-			return fmt.Errorf("command refused by safety guard (.fluxrt is reserved for the app's builder state and isn't accessible to agent commands)")
+			return fmt.Errorf("command refused by safety guard (.tide is reserved for the app's builder state and isn't accessible to agent commands)")
 		}
 		op := r.Op
 		if op != syntax.RdrOut && op != syntax.AppOut && op != syntax.RdrClob {
@@ -233,7 +233,7 @@ func checkCallExpr(call *syntax.CallExpr) error {
 	args := words[1:]
 	for _, a := range args {
 		if touchesShadowPath(a) {
-			return fmt.Errorf("command refused by safety guard (.fluxrt is reserved for the app's builder state and isn't accessible to agent commands)")
+			return fmt.Errorf("command refused by safety guard (.tide is reserved for the app's builder state and isn't accessible to agent commands)")
 		}
 	}
 	switch {
@@ -323,7 +323,7 @@ func isRootishPath(a string) bool {
 	return false
 }
 
-// touchesShadowPath mirrors the HTTP layer's isShadowRel: ".fluxrt" holds
+// touchesShadowPath mirrors the HTTP layer's isShadowRel: ".tide" holds
 // builder state (canvas node positions, etc.) that only the daemon itself
 // is allowed to write. The agent's bash tool runs unrestricted shell inside
 // the workdir with no other layer in front of it, so this has to be enforced
@@ -335,18 +335,18 @@ func touchesShadowPath(raw string) bool {
 	p := path.Clean(strings.ReplaceAll(raw, "\\", "/"))
 	segs := strings.Split(p, "/")
 	for i, seg := range segs {
-		if seg != ".fluxrt" {
+		if seg != ".tide" {
 			continue
 		}
-		// Two daemon-home subtrees under ``~/.fluxrt`` are the agent's own and
+		// Two daemon-home subtrees under ``~/.tide`` are the agent's own and
 		// MUST stay usable (skills tell it to run scripts there by absolute path):
-		//   • ``.fluxrt/workdirs/…`` — the session workdir it edits in.
-		//   • ``.fluxrt/apps/…``     — the installed app's skill scripts/templates
+		//   • ``.tide/workdirs/…`` — the session workdir it edits in.
+		//   • ``.tide/apps/…``     — the installed app's skill scripts/templates
 		//     (read-only code the skill directive explicitly asks it to execute).
-		// Everything else ``.fluxrt`` stays blocked: daemon secrets (master.key,
-		// fluxrt.db, kv, sessions, state, logs, credentials.json — all direct
-		// children of ``.fluxrt``) and each workdir's inner ``.fluxrt`` builder
-		// state (a bare, workdir-relative ``.fluxrt``).
+		// Everything else ``.tide`` stays blocked: daemon secrets (master.key,
+		// tide.db, kv, sessions, state, logs, credentials.json — all direct
+		// children of ``.tide``) and each workdir's inner ``.tide`` builder
+		// state (a bare, workdir-relative ``.tide``).
 		if i+1 < len(segs) && (segs[i+1] == "workdirs" || segs[i+1] == "apps") {
 			continue
 		}

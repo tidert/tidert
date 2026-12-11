@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Bundle struct {
@@ -40,7 +40,7 @@ func Load(path string) (*Bundle, error) {
 	return &Bundle{
 		Root:   root,
 		Entry:  entry,
-		Locale: os.Getenv("FLUXRT_LOCALE"),
+		Locale: os.Getenv("TIDE_LOCALE"),
 	}, nil
 }
 

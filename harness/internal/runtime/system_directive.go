@@ -6,8 +6,8 @@ import (
 
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 type SystemDirectiveSource string
@@ -67,11 +67,11 @@ func (e *Engine) injectSkillDirective(ctx context.Context, in TurnInput, correla
 }
 
 func wrapRuntimeDirective(typ, severity, body string) string {
-	if strings.Contains(body, "<fluxrt-directive") {
+	if strings.Contains(body, "<tide-directive") {
 		return body
 	}
-	return "<fluxrt-directive type=\"" + typ + "\" severity=\"" + severity + "\">\n<task>" +
-		body + "</task>\n</fluxrt-directive>"
+	return "<tide-directive type=\"" + typ + "\" severity=\"" + severity + "\">\n<task>" +
+		body + "</task>\n</tide-directive>"
 }
 
 func (e *Engine) injectSystemDirective(

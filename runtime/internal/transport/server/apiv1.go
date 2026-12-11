@@ -24,9 +24,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 // The public API (/v1) is a facade: each call is checked, then run by the same
@@ -384,7 +384,7 @@ func (l *v1Limiter) take(key string, perMin int, now time.Time) (bool, int, int)
 func (d *Daemon) v1Limit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := v1PrincipalOf(r.Context())
-		perMin := envLimit("FLUXRT_API_REQUESTS_PER_MIN", 600)
+		perMin := envLimit("TIDE_API_REQUESTS_PER_MIN", 600)
 		ok, left, wait := v1RateLimiter.take(p.Scope, perMin, time.Now())
 		h := w.Header()
 		h.Set("RateLimit-Limit", strconv.Itoa(perMin))

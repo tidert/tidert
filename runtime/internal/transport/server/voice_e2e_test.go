@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 func TestVoiceE2E_ACallIsAnsweredTransferredWithContextAndReported(t *testing.T) {
@@ -48,8 +48,8 @@ func TestVoiceE2E_ACallIsAnsweredTransferredWithContextAndReported(t *testing.T)
 		_, _ = w.Write([]byte(`{"sent":true}`))
 	}))
 	defer auth.Close()
-	t.Setenv("FLUXRT_AUTH_URL", auth.URL)
-	t.Setenv("FLUXRT_INTERNAL_EVENTS_SECRET", "events-secret")
+	t.Setenv("TIDE_AUTH_URL", auth.URL)
+	t.Setenv("TIDE_INTERNAL_EVENTS_SECRET", "events-secret")
 
 	code, out := h.do(t, "POST", "/api/voice/lines", "alice", map[string]any{
 		"app_id": "chat", "identity": "sarah", "channel_app": "team-x", "language": "fr",

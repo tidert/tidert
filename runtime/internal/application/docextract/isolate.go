@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	childEnv     = "FLUXRT_DOCEXTRACT_CHILD"
-	childKindEnv = "FLUXRT_DOCEXTRACT_KIND"
+	childEnv     = "TIDE_DOCEXTRACT_CHILD"
+	childKindEnv = "TIDE_DOCEXTRACT_KIND"
 )
 
 var (

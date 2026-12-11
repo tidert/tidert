@@ -754,8 +754,8 @@ type ChannelMemberSession struct {
 
 func (ChannelMemberSession) TableName() string { return "channel_member_sessions" }
 
-// PublicProject is a project published to end users: FluxRT as the backend of
-// the creator's own interface. End users never become FluxRT accounts.
+// PublicProject is a project published to end users: TideRT as the backend of
+// the creator's own interface. End users never become TideRT accounts.
 type PublicProject struct {
 	ID         string `gorm:"size:64;primaryKey"`
 	OwnerScope string `gorm:"size:160;not null;index"`

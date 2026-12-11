@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func TestSubscriptionsAndUsageSurviveARestart(t *testing.T) {
@@ -47,7 +47,7 @@ func TestSubscriptionsAndUsageSurviveARestart(t *testing.T) {
 	}
 	again := NewStore(pool, cat)
 	_ = again.Reload(ctx)
-	if _, _, routed := again.Route("u1", "fluxrt-craft", time.Now()); routed {
+	if _, _, routed := again.Route("u1", "tide-craft", time.Now()); routed {
 		t.Fatal("a canceled subscription stays canceled after a restart")
 	}
 }

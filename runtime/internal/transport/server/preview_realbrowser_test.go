@@ -16,13 +16,13 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"
 )
 
 func TestPreviewRealBrowser(t *testing.T) {
-	dist := os.Getenv("FLUXRT_PREVIEW_E2E_APP")
+	dist := os.Getenv("TIDE_PREVIEW_E2E_APP")
 	if dist == "" {
-		t.Skip("set FLUXRT_PREVIEW_E2E_APP to a built app's dist directory")
+		t.Skip("set TIDE_PREVIEW_E2E_APP to a built app's dist directory")
 	}
 	if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
 		t.Skipf("no index.html in %s", dist)
@@ -118,7 +118,7 @@ func TestPreviewRealBrowser(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(snap.Text, "FluxRT") {
+	if strings.Contains(snap.Text, "TideRT") {
 		t.Error("the feedback overlay leaked into the page text the agent reads")
 	}
 

@@ -14,7 +14,7 @@ import (
 )
 
 func TestSubprocessKill_KillMinusNine_RecoverWithoutLoss(t *testing.T) {
-	if os.Getenv("FLUXRT_SESSIONSTORE_CHILD") == "1" {
+	if os.Getenv("TIDE_SESSIONSTORE_CHILD") == "1" {
 		runChildWriter()
 		return
 	}
@@ -30,10 +30,10 @@ func TestSubprocessKill_KillMinusNine_RecoverWithoutLoss(t *testing.T) {
 		"-test.run", "TestSubprocessKill_KillMinusNine_RecoverWithoutLoss",
 		"-test.v", "-test.timeout=20s")
 	cmd.Env = append(os.Environ(),
-		"FLUXRT_SESSIONSTORE_CHILD=1",
-		"FLUXRT_SESSIONSTORE_CHILD_DIR="+tmp,
-		"FLUXRT_SESSIONSTORE_CHILD_SID="+sid,
-		"FLUXRT_SESSIONSTORE_CHILD_COUNT=200",
+		"TIDE_SESSIONSTORE_CHILD=1",
+		"TIDE_SESSIONSTORE_CHILD_DIR="+tmp,
+		"TIDE_SESSIONSTORE_CHILD_SID="+sid,
+		"TIDE_SESSIONSTORE_CHILD_COUNT=200",
 	)
 
 	stdout, err := cmd.StdoutPipe()
@@ -118,9 +118,9 @@ waitLoop:
 }
 
 func runChildWriter() {
-	dir := os.Getenv("FLUXRT_SESSIONSTORE_CHILD_DIR")
-	sid := os.Getenv("FLUXRT_SESSIONSTORE_CHILD_SID")
-	countStr := os.Getenv("FLUXRT_SESSIONSTORE_CHILD_COUNT")
+	dir := os.Getenv("TIDE_SESSIONSTORE_CHILD_DIR")
+	sid := os.Getenv("TIDE_SESSIONSTORE_CHILD_SID")
+	countStr := os.Getenv("TIDE_SESSIONSTORE_CHILD_COUNT")
 	if dir == "" || sid == "" {
 		fmt.Fprintln(os.Stderr, "child: missing env")
 		os.Exit(2)

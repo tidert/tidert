@@ -3,4 +3,4 @@
 // Package rag is the part of internal/infrastructure/modules/rag a harness may use.
 package rag
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"

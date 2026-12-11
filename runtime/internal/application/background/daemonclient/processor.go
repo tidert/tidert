@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/runner"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/runner"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 type LaunchSpec struct {

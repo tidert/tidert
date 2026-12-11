@@ -5,8 +5,8 @@ import (
 	"encoding/binary"
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 type Transcriber interface {

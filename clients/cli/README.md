@@ -1,12 +1,12 @@
-# fluxrt — native CLI/TUI client
+# tide — native CLI/TUI client
 
-Terminal client for the fluxrt daemon. Chat with your agents, browse
+Terminal client for the tide daemon. Chat with your agents, browse
 sessions, install apps — all from the shell.
 
 ## Architectural contract (NON-NEGOTIABLE)
 
-This client is a **separate Go module** (`github.com/fluxrt/fluxrt/clients/cli`)
-that lives alongside the daemon module (`github.com/fluxrt/fluxrt`)
+This client is a **separate Go module** (`github.com/tidert/tidert/clients/cli`)
+that lives alongside the daemon module (`github.com/tidert/tidert`)
 but **shares zero Go-level coupling with it**. The compiler enforces
 this because they have different `go.mod` files.
 
@@ -14,8 +14,8 @@ What this means concretely :
 
 | Allowed | Forbidden |
 |---|---|
-| Importing `github.com/charmbracelet/*` | Importing `github.com/fluxrt/fluxrt/runtime/internal/*` |
-| Importing `github.com/spf13/cobra` | Importing `github.com/fluxrt/fluxrt/runtime/pkg/*` (when those exist) |
+| Importing `github.com/charmbracelet/*` | Importing `github.com/tidert/tidert/runtime/internal/*` |
+| Importing `github.com/spf13/cobra` | Importing `github.com/tidert/tidert/runtime/pkg/*` (when those exist) |
 | Hitting the daemon over REST `/api/*` | Calling daemon Go functions directly |
 | Subscribing to Socket.IO events | Reading daemon DB / sessionstore files directly |
 | Reading JSON event shapes from the wire | Importing daemon event type definitions |
@@ -29,26 +29,26 @@ clean and complete.
 
 ```bash
 # From this directory
-go build -o fluxrt.exe ./cmd/fluxrt
-./fluxrt.exe --help
+go build -o tide.exe ./cmd/tide
+./tide.exe --help
 ```
 
 Or build for release :
 
 ```bash
-GOOS=linux   GOARCH=amd64 go build -ldflags "-X main.version=0.1.0" -o dist/fluxrt-linux-amd64   ./cmd/fluxrt
-GOOS=darwin  GOARCH=arm64 go build -ldflags "-X main.version=0.1.0" -o dist/fluxrt-darwin-arm64  ./cmd/fluxrt
-GOOS=windows GOARCH=amd64 go build -ldflags "-X main.version=0.1.0" -o dist/fluxrt-windows.exe   ./cmd/fluxrt
+GOOS=linux   GOARCH=amd64 go build -ldflags "-X main.version=0.1.0" -o dist/tide-linux-amd64   ./cmd/tide
+GOOS=darwin  GOARCH=arm64 go build -ldflags "-X main.version=0.1.0" -o dist/tide-darwin-arm64  ./cmd/tide
+GOOS=windows GOARCH=amd64 go build -ldflags "-X main.version=0.1.0" -o dist/tide-windows.exe   ./cmd/tide
 ```
 
 ## Layout
 
 ```
 clients/cli/
-├── cmd/fluxrt/main.go           Entry point, cobra+fang root
+├── cmd/tide/main.go           Entry point, cobra+fang root
 └── internal/
     ├── client/                    REST + Socket.IO wire client (no daemon imports)
-    ├── config/                    ~/.fluxrt/cli.toml + cli-state.json
+    ├── config/                    ~/.tide/cli.toml + cli-state.json
     ├── theme/                     TOML themes (default + Catppuccin + Tokyo Night + ...)
     ├── render/                    Markdown + tool calls + diff renderers
     ├── commands/                  Batch CLI subcommands (list, install, byok, ...)

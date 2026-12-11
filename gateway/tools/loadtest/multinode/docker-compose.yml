@@ -66,13 +66,13 @@ services:
       mockupstream:
         condition: service_started
     environment:
-      FLUXRT_GATEWAY_ADDR: ":8002"
-      FLUXRT_GATEWAY_DATABASE_URL: "postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable"
-      FLUXRT_GATEWAY_MASTER_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-      FLUXRT_GATEWAY_AUTH_DISABLED: "1"
-      FLUXRT_GATEWAY_PREAUTH_IP_RPS: "0"
-      FLUXRT_GATEWAY_PPROF: "1"
-      FLUXRT_GATEWAY_LOG_LEVEL: "info"
+      TIDE_GATEWAY_ADDR: ":8002"
+      TIDE_GATEWAY_DATABASE_URL: "postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable"
+      TIDE_GATEWAY_MASTER_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      TIDE_GATEWAY_AUTH_DISABLED: "1"
+      TIDE_GATEWAY_PREAUTH_IP_RPS: "0"
+      TIDE_GATEWAY_PPROF: "1"
+      TIDE_GATEWAY_LOG_LEVEL: "info"
     ports:
       - "8081:8002"
 

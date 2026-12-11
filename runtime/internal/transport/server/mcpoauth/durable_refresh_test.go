@@ -4,14 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func TestBuildAuthorizeURL_GoogleRequestsDurableOffline(t *testing.T) {
 	ra := resolvedAuth{
 		AuthorizeURL: "https://accounts.google.com/o/oauth2/v2/auth",
 		ClientID:     "cid",
-		RedirectURI:  "https://auth.fluxrt.dev/oauth/mcp/callback",
+		RedirectURI:  "https://auth.tidert.dev/oauth/mcp/callback",
 		Scopes:       []string{"https://www.googleapis.com/auth/gmail.readonly"},
 	}
 	u := buildAuthorizeURL(ra, "state123", "")
@@ -38,7 +38,7 @@ func TestBuildAuthorizeURL_MergesPreExistingQuery(t *testing.T) {
 	ra := resolvedAuth{
 		AuthorizeURL: "https://slack.com/oauth/v2/authorize?user_scope=search:read,chat:write",
 		ClientID:     "cid",
-		RedirectURI:  "https://auth.fluxrt.dev/oauth/mcp/callback",
+		RedirectURI:  "https://auth.tidert.dev/oauth/mcp/callback",
 		Scopes:       []string{"channels:read", "chat:write"},
 	}
 	u := buildAuthorizeURL(ra, "st", "")
@@ -79,7 +79,7 @@ func TestBuildAuthorizeURL_NotionRequestsOwnerUser(t *testing.T) {
 	ra := resolvedAuth{
 		AuthorizeURL: "https://api.notion.com/v1/oauth/authorize",
 		ClientID:     "cid",
-		RedirectURI:  "https://auth.fluxrt.dev/oauth/mcp/callback",
+		RedirectURI:  "https://auth.tidert.dev/oauth/mcp/callback",
 	}
 	u := buildAuthorizeURL(ra, "st", "")
 	if !strings.Contains(u, "owner=user") {

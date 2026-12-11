@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/sparse"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/csearch/sparse"
 )
 
 type IndexWriter struct {

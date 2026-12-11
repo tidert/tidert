@@ -3,6 +3,6 @@
 // Package docextract is the part of internal/application/docextract a harness may use.
 package docextract
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
+import "github.com/tidert/tidert/runtime/internal/application/docextract"
 
 var ExtractNow = docextract.ExtractNow

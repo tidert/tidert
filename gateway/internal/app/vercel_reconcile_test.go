@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 // The reconciliation runs against real models through Vercel AI Gateway when
-// ~/.config/fluxrt/vercel-ai-gateway.env holds AI_GATEWAY_API_KEY. It sends
+// ~/.config/tide/vercel-ai-gateway.env holds AI_GATEWAY_API_KEY. It sends
 // real requests through our gateway, then compares what our gateway billed
 // with what Vercel billed for the same generation.
 
@@ -28,7 +28,7 @@ const vercelBase = "https://ai-gateway.vercel.sh/v1"
 func vercelKey(t *testing.T) string {
 	t.Helper()
 	home, _ := os.UserHomeDir()
-	raw, err := os.ReadFile(filepath.Join(home, ".config", "fluxrt", "vercel-ai-gateway.env"))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "tide", "vercel-ai-gateway.env"))
 	if err != nil {
 		t.Skip("no Vercel AI Gateway key file")
 	}

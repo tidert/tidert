@@ -10,8 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // The users of a project, named by the creator's own ids. Project keys only.
@@ -251,7 +251,7 @@ func (d *Daemon) v1LaunchUser(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, *prob)
 		return
 	}
-	if !publicFormLimiter.allow("v1-launch:"+p.Project.ID, envLimit("FLUXRT_LAUNCHES_PER_PROJECT_MIN", 600), time.Minute) {
+	if !publicFormLimiter.allow("v1-launch:"+p.Project.ID, envLimit("TIDE_LAUNCHES_PER_PROJECT_MIN", 600), time.Minute) {
 		v1Fail(w, r, v1Problem{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "too many launches for this project", RetryAfter: 60})
 		return
 	}

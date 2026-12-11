@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-const QuotaEnv = "FLUXRT_WORKDIR_QUOTA"
+const QuotaEnv = "TIDE_WORKDIR_QUOTA"
 
 func quotaEnabled() bool { return strings.TrimSpace(os.Getenv(QuotaEnv)) == "1" }
 
 func quotaRootFor(home, dir string) (string, string, bool) {
-	root := canonical(filepath.Join(home, ".fluxrt", "workdirs"))
+	root := canonical(filepath.Join(home, ".tide", "workdirs"))
 	rel, err := filepath.Rel(root, canonical(dir))
 	if err != nil {
 		return "", "", false

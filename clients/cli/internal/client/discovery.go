@@ -11,7 +11,7 @@ import (
 
 const DefaultDaemonURL = "http://127.0.0.1:8000"
 
-const EnvDaemonURL = "FLUXRT_URL"
+const EnvDaemonURL = "TIDE_URL"
 
 func Discover() string {
 	if u := strings.TrimSpace(os.Getenv(EnvDaemonURL)); u != "" {

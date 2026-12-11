@@ -33,7 +33,7 @@ that user's own rights, and your MCP tools receive their token.
 ### An API key, in one command
 
 ```bash
-./bin/fluxrtd -config runtime.yaml key create --agent my-shop-42be
+./bin/tided -config runtime.yaml key create --agent my-shop-42be
 ```
 
 The key is printed once; only its hash is kept. It can talk to the agents you
@@ -71,7 +71,7 @@ curl https://agents.example.com/oauth/token -u "shop-backend:$SHOP_CLIENT_SECRET
 ```
 
 and calls the API with `Authorization: Bearer <access_token>`, as that user.
-[Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product)
+[Connect your product](https://github.com/tidert/tidert/tree/main/runtime/examples/connect-your-product)
 runs this whole path on your machine.
 
 :::danger Keep `sk_` on your server

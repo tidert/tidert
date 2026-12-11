@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestPhone_AnAgentCallsACustomerAndThePhoneAgentKnowsWhy(t *testing.T) {

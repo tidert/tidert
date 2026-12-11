@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/dbaccess"
 )
 
 const testTimeout = 10 * time.Second
@@ -52,7 +52,7 @@ func RunTest(ctx context.Context, providerName string, fields map[string]string)
 	if err != nil {
 		return TestResult{OK: false, Detail: "Invalid endpoint: " + err.Error()}
 	}
-	req.Header.Set("User-Agent", "fluxrt-daemon")
+	req.Header.Set("User-Agent", "tide-daemon")
 	req.Header.Set("Accept", "application/json")
 	for _, line := range strings.Split(v.AuthTemplate, "\n") {
 		line = strings.TrimSpace(line)
@@ -100,7 +100,7 @@ func verifyOpenAICompatible(ctx context.Context, base, apiKey string) TestResult
 			return 0, 0, e
 		}
 		req.Header.Set("Accept", "application/json")
-		req.Header.Set("User-Agent", "fluxrt-daemon")
+		req.Header.Set("User-Agent", "tide-daemon")
 		if apiKey != "" {
 			req.Header.Set("Authorization", "Bearer "+apiKey)
 		}

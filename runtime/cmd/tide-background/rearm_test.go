@@ -16,15 +16,15 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/telegram"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/webhook"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/telegram"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/webhook"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
 )
 
 func newRearmTestStore(t *testing.T) *store.Store {

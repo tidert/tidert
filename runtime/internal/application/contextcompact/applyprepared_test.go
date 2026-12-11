@@ -3,7 +3,7 @@ package contextcompact
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func msgText(seq uint64, role, text string) sessionstore.Message {

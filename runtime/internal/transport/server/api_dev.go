@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/proxy"
 )
 
 type devInvokeRequest struct {

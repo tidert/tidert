@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/auth"
 )
 
 func TestAdminAPIKeys_OnlyAnAdminListsOrRevokesSomeoneElsesKeys(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // SnapshotTarget is a capturable preview URL for a session (built HTML, PDF, or
@@ -366,7 +366,7 @@ func (m *Module) snapshot(ctx context.Context, raw json.RawMessage) (tool.Result
 		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 			return tool.Result{Success: false, Error: "mkdir: " + err.Error()}, nil
 		}
-		tmp := abs + ".fluxrt-snap"
+		tmp := abs + ".tide-snap"
 		if err := os.WriteFile(tmp, s.Bytes, 0o644); err != nil {
 			return tool.Result{Success: false, Error: "write snapshot: " + err.Error()}, nil
 		}

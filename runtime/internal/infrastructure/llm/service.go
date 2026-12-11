@@ -43,7 +43,7 @@ type CountTokensResponse struct {
 
 type ListProvidersRequest struct{}
 
-const ServiceName = "fluxrt.llm.v1.LLMService"
+const ServiceName = "tide.llm.v1.LLMService"
 
 const (
 	MethodChat          = "Chat"

@@ -1,4 +1,4 @@
-name: fluxrt
+name: tide
 
 x-local: &local
   network_mode: host
@@ -11,16 +11,16 @@ services:
       context: ../..
       dockerfile: runtime/Dockerfile
     environment:
-      FLUXRT_SERVER__HOST: 127.0.0.1
-      FLUXRT_SERVER__PORT: "8000"
-      FLUXRT_SERVER__PUBLIC_BASE_URL: http://127.0.0.1:8000
-      FLUXRT_AUTH__ENABLED: "false"
-      FLUXRT_PUBLIC_API__ENABLED: "true"
-      FLUXRT_AUTH__GATEWAY_TOKENS__ENABLED: "true"
-      FLUXRT_AUTH__GATEWAY_TOKENS__KEY_FILE: /data/auth/gateway-signing-key.pem
-      FLUXRT_DATABASE__DRIVER: sqlite
-      FLUXRT_DATABASE__DSN: /data/fluxrt.db
-      FLUXRT_WORKERS__LLM__GATEWAY_URL: http://127.0.0.1:8002
+      TIDE_SERVER__HOST: 127.0.0.1
+      TIDE_SERVER__PORT: "8000"
+      TIDE_SERVER__PUBLIC_BASE_URL: http://127.0.0.1:8000
+      TIDE_AUTH__ENABLED: "false"
+      TIDE_PUBLIC_API__ENABLED: "true"
+      TIDE_AUTH__GATEWAY_TOKENS__ENABLED: "true"
+      TIDE_AUTH__GATEWAY_TOKENS__KEY_FILE: /data/auth/gateway-signing-key.pem
+      TIDE_DATABASE__DRIVER: sqlite
+      TIDE_DATABASE__DSN: /data/tide.db
+      TIDE_WORKERS__LLM__GATEWAY_URL: http://127.0.0.1:8002
     volumes:
       - runtime-data:/data
 
@@ -29,13 +29,13 @@ services:
     build:
       context: ../../gateway
     environment:
-      FLUXRT_GATEWAY_ADDR: 127.0.0.1:8002
-      FLUXRT_GATEWAY_DATABASE_URL: sqlite:/data/gateway.db
-      FLUXRT_GATEWAY_ADMIN_KEY: ${FLUXRT_GATEWAY_ADMIN_KEY:?run ./up.sh}
-      FLUXRT_GATEWAY_MASTER_KEY: ${FLUXRT_GATEWAY_MASTER_KEY:?run ./up.sh}
-      FLUXRT_GATEWAY_AUTH_ISSUERS: '[{"issuer":"http://127.0.0.1:8000","jwks_url":"http://127.0.0.1:8000/.well-known/jwks.json","audience":"runtime-gateway"}]'
-      FLUXRT_GATEWAY_CORS_ALLOW_ORIGINS: http://127.0.0.1:8080,http://localhost:8080
-      FLUXRT_GATEWAY_MODAL_PROXY_URL: ""
+      TIDE_GATEWAY_ADDR: 127.0.0.1:8002
+      TIDE_GATEWAY_DATABASE_URL: sqlite:/data/gateway.db
+      TIDE_GATEWAY_ADMIN_KEY: ${TIDE_GATEWAY_ADMIN_KEY:?run ./up.sh}
+      TIDE_GATEWAY_MASTER_KEY: ${TIDE_GATEWAY_MASTER_KEY:?run ./up.sh}
+      TIDE_GATEWAY_AUTH_ISSUERS: '[{"issuer":"http://127.0.0.1:8000","jwks_url":"http://127.0.0.1:8000/.well-known/jwks.json","audience":"runtime-gateway"}]'
+      TIDE_GATEWAY_CORS_ALLOW_ORIGINS: http://127.0.0.1:8080,http://localhost:8080
+      TIDE_GATEWAY_MODAL_PROXY_URL: ""
     volumes:
       - gateway-data:/data
 

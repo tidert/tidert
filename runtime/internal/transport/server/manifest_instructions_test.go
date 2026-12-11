@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
 )
 
 func TestManifest_NoInstructionOfAnyBuiltinAppReachesSomeoneWhoDoesNotOwnIt(t *testing.T) {

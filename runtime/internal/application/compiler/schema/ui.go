@@ -128,7 +128,7 @@ type WorkspaceBlock struct {
 	// backed by a static file the app already ships under its own
 	// {app}/web/dist/ bundle (the same one Excalidraw/Craft-style apps use
 	// for their whole UI) - served as-is via the existing web-static route,
-	// no daemon change required. Reuses the @fluxrt/sdk bridge (session,
+	// no daemon change required. Reuses the @tidert/sdk bridge (session,
 	// theme, workdir access) the same way the main preview does.
 	CustomViews []CustomWorkspaceView `yaml:"custom_views,omitempty" json:"custom_views,omitempty"`
 	// DiffStatsBar shows the small "+ins -del" pill above the composer,
@@ -149,9 +149,9 @@ type CustomWorkspaceView struct {
 	// Entry is a path inside the app's {app}/web/dist/ bundle, e.g.
 	// "dashboard.html" or "custom/dashboard/index.html".
 	Entry string `yaml:"entry" json:"entry"`
-	// Theme controls whether the view adopts FluxRT's live light/dark
-	// theme via the @fluxrt/sdk bridge (same contract Excalidraw/Craft
-	// use). "" (default) and "fluxrt" both mean yes; "none" leaves the
+	// Theme controls whether the view adopts TideRT's live light/dark
+	// theme via the @tidert/sdk bridge (same contract Excalidraw/Craft
+	// use). "" (default) and "tide" both mean yes; "none" leaves the
 	// view fully in charge of its own look.
 	Theme string `yaml:"theme,omitempty" json:"theme,omitempty"`
 }

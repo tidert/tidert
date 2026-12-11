@@ -3,8 +3,8 @@ package routes
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
 )
 
 // WITH an alternate route (hasFailover=true): a timeout/network error must

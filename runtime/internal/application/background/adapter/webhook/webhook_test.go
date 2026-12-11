@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 func sign(secret, body string) string {
@@ -121,7 +121,7 @@ func TestInbound_GitHubSignature_DefaultsHeaderName(t *testing.T) {
 	var got []adapter.Event
 	a.sink = func(_ context.Context, ev adapter.Event) error { got = append(got, ev); return nil }
 
-	body := `{"repo":"fluxrt"}`
+	body := `{"repo":"tide"}`
 	if w := post(a, "/hook/gh", body, map[string]string{"Content-Type": "application/json", "X-Hub-Signature-256": sign("s3cr3t", body)}); w.Code != http.StatusAccepted {
 		t.Fatalf("valid github sig on the default header: code=%d", w.Code)
 	}

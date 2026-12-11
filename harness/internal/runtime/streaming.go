@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tokencount"
+	"github.com/tidert/tidert/harness/internal/runtime/turn"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/tokencount"
 )
 
 func (e *Engine) chatOrStream(

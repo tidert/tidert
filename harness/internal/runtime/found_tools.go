@@ -3,9 +3,9 @@ package runtime
 import (
 	"encoding/json"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
 )
 
 // maxPromotedPerTurn bounds how many found tools one turn adds to the offered list, so a turn of searches cannot grow

@@ -37,7 +37,7 @@ tools:
 | | |
 | --- | --- |
 | A vector store | `backend.type`: `qdrant` (`url`, `api_key`), `pgvector` (`dsn`), or `elasticsearch` (`url`, `api_key`, `index_name`). |
-| Embeddings | Computed on the runtime's machine by the embeddings worker (`fluxrt-worker-embeddings`, in the Linux release) with `embedding_model`, `minilm-l12` by default. |
+| Embeddings | Computed on the runtime's machine by the embeddings worker (`tide-worker-embeddings`, in the Linux release) with `embedding_model`, `minilm-l12` by default. |
 
 ## The agent's tools
 

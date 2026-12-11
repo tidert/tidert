@@ -22,7 +22,7 @@ func (d *Daemon) startVoiceSupervisor(ctx context.Context) {
 	binary := vc.Binary
 	if binary == "" {
 		if exe, err := os.Executable(); err == nil {
-			binary = filepath.Join(filepath.Dir(exe), "fluxrt-voice")
+			binary = filepath.Join(filepath.Dir(exe), "tide-voice")
 		}
 	}
 	if binary == "" {
@@ -40,33 +40,33 @@ func (d *Daemon) startVoiceSupervisor(ctx context.Context) {
 		httpAddr = ":9091"
 	}
 	env := append(os.Environ(),
-		fmt.Sprintf("FLUXRT_VOICE_BASE_URL=http://127.0.0.1:%d", d.cfg.Server.Port),
-		"FLUXRT_VOICE_APP_ID="+vc.AppID,
-		"FLUXRT_VOICE_HTTP_ADDR="+httpAddr,
+		fmt.Sprintf("TIDE_VOICE_BASE_URL=http://127.0.0.1:%d", d.cfg.Server.Port),
+		"TIDE_VOICE_APP_ID="+vc.AppID,
+		"TIDE_VOICE_HTTP_ADDR="+httpAddr,
 	)
 	if vc.Transport != "" {
-		env = append(env, "FLUXRT_VOICE_TRANSPORT="+vc.Transport)
+		env = append(env, "TIDE_VOICE_TRANSPORT="+vc.Transport)
 	}
 	if vc.Engine != "" {
-		env = append(env, "FLUXRT_VOICE_ENGINE="+vc.Engine)
+		env = append(env, "TIDE_VOICE_ENGINE="+vc.Engine)
 	}
 	if vc.Asterisk != "" {
-		env = append(env, "FLUXRT_VOICE_ASTERISK_ADDR="+vc.Asterisk)
+		env = append(env, "TIDE_VOICE_ASTERISK_ADDR="+vc.Asterisk)
 	}
 	if vc.Twilio != "" {
-		env = append(env, "FLUXRT_VOICE_TWILIO_ADDR="+vc.Twilio)
+		env = append(env, "TIDE_VOICE_TWILIO_ADDR="+vc.Twilio)
 	}
 	if vc.STTModel != "" {
-		env = append(env, "FLUXRT_VOICE_STT_MODEL="+vc.STTModel)
+		env = append(env, "TIDE_VOICE_STT_MODEL="+vc.STTModel)
 	}
 	if vc.TTSModel != "" {
-		env = append(env, "FLUXRT_VOICE_TTS_MODEL="+vc.TTSModel)
+		env = append(env, "TIDE_VOICE_TTS_MODEL="+vc.TTSModel)
 	}
 	if vc.TTSVoice != "" {
-		env = append(env, "FLUXRT_VOICE_TTS_VOICE="+vc.TTSVoice)
+		env = append(env, "TIDE_VOICE_TTS_VOICE="+vc.TTSVoice)
 	}
 	if vc.Language != "" {
-		env = append(env, "FLUXRT_VOICE_LANGUAGE="+vc.Language)
+		env = append(env, "TIDE_VOICE_LANGUAGE="+vc.Language)
 	}
 
 	healthURL := "http://127.0.0.1" + httpAddr + "/healthz"

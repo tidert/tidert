@@ -29,7 +29,7 @@ func TestClassify(t *testing.T) {
 		{"permission denied: workdir policy", "permission_denied", "security", false},
 		{"session lock timeout", "session_busy", "internal", true},
 		{"turn safety cutoff exceeded (no progress)", "turn_stalled", "internal", true},
-		{"the model 'x' is not provided by FluxRT", "model_not_provided_by_fluxrt", "configuration", false},
+		{"the model 'x' is not provided by TideRT", "model_not_provided_by_tide", "configuration", false},
 		{`rpc error: code = InvalidArgument desc = bifrost: model "qwen25-7b-gpu:latest" is unknown (no DB alias, no provider prefix)`, "model_not_in_gateway_catalog", "configuration", false},
 		{"rpc error: code = InvalidArgument desc = something else entirely malformed", "invalid_argument", "configuration", false},
 		{`rpc error: code = NotFound desc = bifrost: model 'qwen25-7b-gpu:latest' not found`, "model_not_found_at_provider", "configuration", false},
@@ -65,7 +65,7 @@ func min(a, b int) int {
 
 func TestPermanent_MatchesTheClassifiersRetryVerdict(t *testing.T) {
 	for _, msg := range []string{
-		"model_not_provided_by_fluxrt", "no db alias, no provider prefix", "model foo not found",
+		"model_not_provided_by_tide", "no db alias, no provider prefix", "model foo not found",
 		"rpc error: code = NotFound", "insufficient balance", "401 unauthorized", "429 too many requests",
 		"maximum context length", "session lock timeout", "loop_guard_hard_kill", "no progress",
 		"connection refused", "502 bad gateway", "permission denied", "boom",

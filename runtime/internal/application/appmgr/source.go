@@ -74,7 +74,7 @@ func (m *gormManager) fetchSource(ctx context.Context, source, userJWT string) (
 			return source, info, nil
 		}
 		// A bare app.yaml with no bundle around it - every single-file
-		// tutorial app (`fluxrt install my-app.yaml`) is this shape. Wrap
+		// tutorial app (`tide install my-app.yaml`) is this shape. Wrap
 		// it in a throwaway dir named "app.yaml" expects, the same
 		// temp-dir-with-cleanup lifecycle hub:// and builtin:// already use,
 		// so it never has to satisfy sourceLocal's "dir name == app_id"
@@ -106,7 +106,7 @@ func wrapSingleFileSource(path string) (string, error) {
 	}
 	defer src.Close()
 
-	dir, err := os.MkdirTemp("", "fluxrt-install-file-*")
+	dir, err := os.MkdirTemp("", "tide-install-file-*")
 	if err != nil {
 		return "", err
 	}

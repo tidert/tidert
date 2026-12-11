@@ -1,6 +1,6 @@
 package policy
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 
 func Gate3Permissions(inv Invocation, pc PolicyContext) Decision {
 	if !inv.Caller.IsLLM() {

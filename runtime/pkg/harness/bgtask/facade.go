@@ -3,7 +3,7 @@
 // Package bgtask is the part of internal/application/bgtask a harness may use.
 package bgtask
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
+import "github.com/tidert/tidert/runtime/internal/application/bgtask"
 
 const DefaultPromoteThreshold = bgtask.DefaultPromoteThreshold
 

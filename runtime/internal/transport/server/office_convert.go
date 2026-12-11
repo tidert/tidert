@@ -212,7 +212,7 @@ func (c *officeConverter) markFailed(key string, err error, out []byte) {
 func (c *officeConverter) stagingBase() string {
 	if strings.Contains(c.bin, "/snap/") {
 		if home, err := os.UserHomeDir(); err == nil {
-			d := filepath.Join(home, "fluxrt-office-tmp")
+			d := filepath.Join(home, "tide-office-tmp")
 			if os.MkdirAll(d, 0o755) == nil {
 				return d
 			}

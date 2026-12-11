@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestUserLocale_TheOwnersLanguageOutlivesARestart(t *testing.T) {

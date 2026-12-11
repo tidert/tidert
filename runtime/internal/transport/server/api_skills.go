@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
+	"github.com/tidert/tidert/runtime/internal/application/userskills"
 )
 
 func (d *Daemon) appDevSkills(ctx context.Context, appID string) (bool, []map[string]string) {

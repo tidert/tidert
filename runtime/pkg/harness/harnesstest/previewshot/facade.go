@@ -3,4 +3,4 @@
 // Package previewshot is the part of internal/infrastructure/modules/previewshot a harness may use.
 package previewshot
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/previewshot"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/previewshot"

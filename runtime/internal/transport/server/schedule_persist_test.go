@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
+	"github.com/tidert/tidert/runtime/internal/application/modulesettings"
 )
 
 // The schedule delta persistPerUserSchedule writes must (1) land at exactly the

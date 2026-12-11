@@ -20,12 +20,12 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func repoManifestsDir(t *testing.T) string {
@@ -255,7 +255,7 @@ func TestInstall_AppIDMismatchRejected(t *testing.T) {
 	}
 }
 
-// A bare "fluxrt install my-app.yaml" (the shape almost every tutorial's
+// A bare "tide install my-app.yaml" (the shape almost every tutorial's
 // single-agent example uses) must install cleanly - no bundle directory
 // required, and the file's own name is irrelevant to the app_id check
 // (unlike a directory source, which must be named after the app_id).
@@ -602,7 +602,7 @@ func TestHub_InstallFromTarGz(t *testing.T) {
 		case strings.Contains(r.URL.Path, "/versions/0.1.0/download"):
 			w.Header().Set("Content-Type", "application/gzip")
 			w.Write(archive)
-		case strings.HasSuffix(r.URL.Path, "/packages/fluxrt/chat"):
+		case strings.HasSuffix(r.URL.Path, "/packages/tide/chat"):
 			w.Header().Set("Content-Type", "application/json")
 			w.Write([]byte(`{"latest_version":"0.1.0"}`))
 		default:
@@ -635,7 +635,7 @@ func TestHub_InstallFromTarGz(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	app, err := m.Install(context.Background(), "hub://fluxrt/chat@0.1.0", "fake-jwt-token")
+	app, err := m.Install(context.Background(), "hub://tide/chat@0.1.0", "fake-jwt-token")
 	if err != nil {
 		t.Fatalf("hub install: %v", err)
 	}
@@ -678,7 +678,7 @@ func TestHub_RejectsArchiveTooBig(t *testing.T) {
 		},
 	})
 
-	_, err := m.Install(context.Background(), "hub://fluxrt/chat@0.1.0", "")
+	_, err := m.Install(context.Background(), "hub://tide/chat@0.1.0", "")
 	if err == nil {
 		t.Fatal("expected error for oversized archive")
 	}

@@ -25,9 +25,9 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 	"github.com/go-rod/rod/lib/proto"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const (
@@ -50,7 +50,7 @@ type Module struct {
 const defaultMaxTabs = 2
 
 func maxTabs() int {
-	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv("FLUXRT_PREVIEWSHOT_MAX_TABS"))); err == nil && n > 0 {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv("TIDE_PREVIEWSHOT_MAX_TABS"))); err == nil && n > 0 {
 		return n
 	}
 	return defaultMaxTabs

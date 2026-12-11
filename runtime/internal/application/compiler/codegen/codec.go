@@ -8,8 +8,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func Build(def *schema.AppDefinition, cat *catalog.Catalog) (*Artifact, error) {

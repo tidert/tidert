@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestEmbedVisitors_TheAgentOwnerReadsItsVisitorsConversationsAndNobodyElse(t *testing.T) {
@@ -158,7 +158,7 @@ func TestEmbedVisitors_AManifestNeverHandsOutPromptsOrSecretsToAVisitor(t *testi
 
 func TestRedactManifestSecrets_HidesLiteralSecretsAndKeepsReferences(t *testing.T) {
 	in := map[string]any{
-		"app":    map[string]any{"author": "FluxRT", "name": "x"},
+		"app":    map[string]any{"author": "TideRT", "name": "x"},
 		"agents": []any{map[string]any{"id": "main", "system_prompt": "You are the secret sauce.", "brain": map[string]any{"model": "gpt-5", "config": map[string]any{"api_key": "sk-live-123", "base_url": "https://api.openai.com/v1"}}}},
 		"tools": map[string]any{"modules": map[string]any{
 			"channels": map[string]any{"config": map[string]any{"bot_token": "123:abc", "token": "{{secret.TELEGRAM}}", "password": "${DB_PASS}"}},
@@ -177,7 +177,7 @@ func TestRedactManifestSecrets_HidesLiteralSecretsAndKeepsReferences(t *testing.
 			t.Errorf("a module's own settings are not shown to someone who does not own the app: %q in %s", gone, out)
 		}
 	}
-	for _, kept := range []string{`"author":"FluxRT"`, `"model":"gpt-5"`, `"channels":{}`, `"web":{}`} {
+	for _, kept := range []string{`"author":"TideRT"`, `"model":"gpt-5"`, `"channels":{}`, `"web":{}`} {
 		if !strings.Contains(out, kept) {
 			t.Errorf("%q should be kept: %s", kept, out)
 		}
@@ -196,15 +196,15 @@ func TestSafeBlobMime_NeverServesAnUploadAsAPage(t *testing.T) {
 	}
 }
 
-func TestOwnReturnURL_AConnectOnlyEverComesBackToFluxRT(t *testing.T) {
+func TestOwnReturnURL_AConnectOnlyEverComesBackToTideRT(t *testing.T) {
 	d := &Daemon{cfg: &config.Config{}}
-	d.cfg.Server.WebBaseURL = "https://fluxrt.dev"
-	d.cfg.Server.PublicBaseURL = "https://api.fluxrt.dev"
+	d.cfg.Server.WebBaseURL = "https://tidert.dev"
+	d.cfg.Server.PublicBaseURL = "https://api.tidert.dev"
 	for raw, want := range map[string]bool{
-		"https://fluxrt.dev/embed/chat?key=x": true, "https://app.fluxrt.dev/settings": true, "https://api.fluxrt.dev/x": true,
-		"http://localhost:3000/studio": true, "https://evil.com/phish": false, "https://fluxrt.dev.evil.com/": false,
-		"https://evilfluxrt.dev/": false, "http://fluxrt.dev/": false, "javascript:alert(1)": false, "//evil.com": false,
-		"https://user@evil.com": false, "https://fluxrt.dev@evil.com/": false,
+		"https://tidert.dev/embed/chat?key=x": true, "https://app.tidert.dev/settings": true, "https://api.tidert.dev/x": true,
+		"http://localhost:3000/studio": true, "https://evil.com/phish": false, "https://tidert.dev.evil.com/": false,
+		"https://eviltidert.dev/": false, "http://tidert.dev/": false, "javascript:alert(1)": false, "//evil.com": false,
+		"https://user@evil.com": false, "https://tidert.dev@evil.com/": false,
 	} {
 		if got := d.ownReturnURL(raw); got != want {
 			t.Errorf("%s -> %v, want %v", raw, got, want)

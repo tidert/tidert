@@ -14,17 +14,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/toolname"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/functions"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/toolname"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/functions"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 const (
@@ -454,7 +454,7 @@ const screenTokenTTL = 10 * time.Minute
 
 // screenCaller: who may run an app's screen functions — its end users (the
 // embed guard already limited them to the apps their project exposes) or a
-// FluxRT user who can see the app; nobody else.
+// TideRT user who can see the app; nobody else.
 func (d *Daemon) screenCaller(w http.ResponseWriter, r *http.Request) (string, bool) {
 	user := userIDOf(r.Context())
 	if user == "" || user == "anonymous" {

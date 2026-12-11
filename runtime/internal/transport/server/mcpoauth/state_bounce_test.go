@@ -4,8 +4,8 @@ import "testing"
 
 func TestOutwardOAuthState(t *testing.T) {
 	s := &Service{
-		pieceRedirectURL: "https://auth.fluxrt.dev/oauth/mcp/callback",
-		redirectB:        "https://api.fluxrt.dev",
+		pieceRedirectURL: "https://auth.tidert.dev/oauth/mcp/callback",
+		redirectB:        "https://api.tidert.dev",
 	}
 	random := "abc123"
 	out := s.outwardOAuthState(random)
@@ -17,7 +17,7 @@ func TestOutwardOAuthState(t *testing.T) {
 	}
 
 	local := &Service{
-		pieceRedirectURL: "https://auth.fluxrt.dev/oauth/mcp/callback",
+		pieceRedirectURL: "https://auth.tidert.dev/oauth/mcp/callback",
 		redirectB:        "http://127.0.0.1:18642",
 	}
 	if got := local.outwardOAuthState(random); got == random {
@@ -26,7 +26,7 @@ func TestOutwardOAuthState(t *testing.T) {
 		t.Fatalf("expected %q prefix, got %q", random+".", got)
 	}
 
-	noBounce := &Service{redirectB: "https://api.fluxrt.dev"}
+	noBounce := &Service{redirectB: "https://api.tidert.dev"}
 	if got := noBounce.outwardOAuthState(random); got != random {
 		t.Fatalf("direct callback should not encode state, got %q", got)
 	}

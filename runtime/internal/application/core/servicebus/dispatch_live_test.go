@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type noopModule struct {
@@ -77,7 +77,7 @@ func startBus(t testing.TB) (*servicebus.Bus, string) {
 func TestLive_DispatchInProc_FilesystemRead(t *testing.T) {
 	bus, ws := startBus(t)
 
-	content := []byte("fluxrt-live-test-content\n")
+	content := []byte("tide-live-test-content\n")
 	if err := os.WriteFile(filepath.Join(ws, "hello.txt"), content, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestLive_DispatchInProc_FilesystemRead(t *testing.T) {
 		t.Fatalf("Result.Success=false : %+v", res)
 	}
 	got := fmt.Sprintf("%v", res.Data)
-	if !contains(got, "fluxrt-live-test-content") {
+	if !contains(got, "tide-live-test-content") {
 		t.Errorf("expected content in Data, got %v", res.Data)
 	}
 }

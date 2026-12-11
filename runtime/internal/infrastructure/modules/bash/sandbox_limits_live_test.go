@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/cgjail"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/cgjail"
 )
 
 func limitedSandboxModule(t *testing.T) *Module {

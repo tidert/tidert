@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
 func TestAPIv1_FocusSkillsAreCheckedLikeToolNames(t *testing.T) {

@@ -3,7 +3,7 @@ package embeddings
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
 )
 
 type Adapter struct {

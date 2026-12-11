@@ -7,7 +7,7 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 func TestAttributionHeadersCarryTheAppOrigin(t *testing.T) {
@@ -48,7 +48,7 @@ func TestEndUserHeaderOnlyForEndUsers(t *testing.T) {
 	defer cancel2()
 	setEndUserHeader(bc2, "user-1")
 	if hdrs2, _ := bc2.Value(schemas.BifrostContextKeyExtraHeaders).(map[string][]string); hdrs2["X-Runtime-End-User"] != nil {
-		t.Fatal("a FluxRT user must never be sent as an end user")
+		t.Fatal("a TideRT user must never be sent as an end user")
 	}
 }
 

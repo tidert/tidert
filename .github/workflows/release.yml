@@ -14,8 +14,8 @@ permissions:
 
 env:
   GO_VERSION_FILE: runtime/go.mod
-  PKG: github.com/fluxrt/fluxrt/runtime
-  CLI_PKG: github.com/fluxrt/fluxrt/clients/cli
+  PKG: github.com/tidert/tidert/runtime
+  CLI_PKG: github.com/tidert/tidert/clients/cli
 
 jobs:
   # ── Build Go binaries per platform ──────────────────────────────────
@@ -72,7 +72,7 @@ jobs:
           LDFLAGS="-s -w -X ${PKG}/internal/platform/version.Version=${VERSION} -X ${PKG}/internal/platform/version.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           GOFLAGS="-trimpath -tags treesitter"
 
-          for target in fluxrtd fluxrt-background fluxrt-voice fluxrt-worker fluxrt-worker-llm fluxrt-worker-tokenizer; do
+          for target in tided tide-background tide-voice tide-worker tide-worker-llm tide-worker-tokenizer; do
             echo "▶ ${target}"
             if [[ -f "runtime/cmd/${target}/go.mod" ]]; then
               go build -C "runtime/cmd/${target}" ${GOFLAGS} -ldflags "${LDFLAGS}" -o "$PWD/bin/${target}${EXT}" .
@@ -82,20 +82,20 @@ jobs:
           done
 
           if [[ "${GOOS}" == "linux" ]]; then
-            echo "▶ fluxrt-worker-embeddings (onnx)"
-            go build -C runtime -trimpath -tags "treesitter onnx" -ldflags "${LDFLAGS}" -o "$PWD/bin/fluxrt-worker-embeddings${EXT}" ./cmd/fluxrt-worker-embeddings
+            echo "▶ tide-worker-embeddings (onnx)"
+            go build -C runtime -trimpath -tags "treesitter onnx" -ldflags "${LDFLAGS}" -o "$PWD/bin/tide-worker-embeddings${EXT}" ./cmd/tide-worker-embeddings
           fi
 
-          echo "▶ fluxrt (CLI, CGO_ENABLED=0)"
+          echo "▶ tide (CLI, CGO_ENABLED=0)"
           CLI_LDFLAGS="-s -w -X main.version=${VERSION}"
-          (cd clients/cli && CGO_ENABLED=0 go build -trimpath -ldflags "${CLI_LDFLAGS}" -o "../../bin/fluxrt${EXT}" ./cmd/fluxrt)
+          (cd clients/cli && CGO_ENABLED=0 go build -trimpath -ldflags "${CLI_LDFLAGS}" -o "../../bin/tide${EXT}" ./cmd/tide)
 
       - name: Copy installer and config
         shell: bash
         run: |
           cp runtime/scripts/install.sh bin/ 2>/dev/null || true
           cp runtime/scripts/install.ps1 bin/ 2>/dev/null || true
-          cp .fluxrt.yaml.example bin/ 2>/dev/null || true
+          cp .tide.yaml.example bin/ 2>/dev/null || true
           cp LICENSE bin/ 2>/dev/null || true
 
       - name: Create archive
@@ -105,8 +105,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
           VERSION_DIR: ${{ steps.version.outputs.dir }}
         run: |
-          ARCHIVE="fluxrt-${VERSION_DIR}-${OS}-${ARCH}.tar.gz"
-          tar -czf "${ARCHIVE}" -C bin --transform "s|^|fluxrt-${VERSION_DIR}-${OS}-${ARCH}/|" .
+          ARCHIVE="tide-${VERSION_DIR}-${OS}-${ARCH}.tar.gz"
+          tar -czf "${ARCHIVE}" -C bin --transform "s|^|tide-${VERSION_DIR}-${OS}-${ARCH}/|" .
           echo "ARCHIVE=${ARCHIVE}" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -153,5 +153,5 @@ jobs:
             "dist/checksums-${VERSION_DIR}.txt" \
             runtime/scripts/install.sh \
             runtime/scripts/install.ps1 \
-            --title "FluxRT ${VERSION}" \
+            --title "TideRT ${VERSION}" \
             --generate-notes

@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"
 )
 
 func previewTestDaemon() *Daemon {
@@ -167,7 +167,7 @@ func TestPreviewAgentShimIsScopedAndDefensive(t *testing.T) {
 	if !bytes.Contains(out, []byte(`tok=q.get("t");if(!tok)return`)) {
 		t.Error("the agent shim must require preview token t= and self-disable without it")
 	}
-	// The window.__fluxrtPreviewConfig path (used by the Studio builder frame)
+	// The window.__tidePreviewConfig path (used by the Studio builder frame)
 	// must itself carry a token — it never bypasses the token requirement, and
 	// postPreviewRuntime validates it server-side regardless.
 	if !bytes.Contains(out, []byte(`CFG.app&&CFG.sid&&CFG.tok`)) {
@@ -209,7 +209,7 @@ func TestPreviewAgentShimIsScopedAndDefensive(t *testing.T) {
 			t.Errorf("gesture %q missing from the shim", want)
 		}
 	}
-	for _, want := range []string{"data-fluxrt", "pointer-events:none", "documentElement.appendChild"} {
+	for _, want := range []string{"data-tide", "pointer-events:none", "documentElement.appendChild"} {
 		if !bytes.Contains(out, []byte(want)) {
 			t.Errorf("visual feedback layer missing %q", want)
 		}

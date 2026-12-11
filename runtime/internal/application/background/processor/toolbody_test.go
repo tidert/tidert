@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
 )
 
 func TestToolBody_FileWriteIsReadable(t *testing.T) {
@@ -14,7 +14,7 @@ func TestToolBody_FileWriteIsReadable(t *testing.T) {
 		RiskLevel: "medium",
 		Reason:    "Writing a file changes the workspace — confirm before it happens.",
 		ToolParams: map[string]any{
-			"path":    `C:\Users\ASUS\.fluxrt\workdirs\dcapprove\3442647483eb4a458e4feffcbe4b9429\tgf-8684534034\bot.py`,
+			"path":    `C:\Users\ASUS\.tide\workdirs\dcapprove\3442647483eb4a458e4feffcbe4b9429\tgf-8684534034\bot.py`,
 			"content": "import discord\nfrom discord.ext import commands\nimport os\n\nbot = commands.Bot()\n\n@bot.command()\nasync def approve(ctx):\n    pass\n",
 		},
 	}

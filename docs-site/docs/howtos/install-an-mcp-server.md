@@ -5,7 +5,7 @@ title: How to install an MCP server
 
 # How to install an MCP server
 
-FluxRT treats MCP servers like apps in an app store: the Hub
+TideRT treats MCP servers like apps in an app store: the Hub
 curates a catalog of well-known servers, you click **Install**,
 fill any personal credential the server needs, and your agents can
 reference it from any `app.yaml` by short name. Power users can
@@ -16,12 +16,12 @@ This page covers both paths end-to-end.
 ## Path 1 - Install from the Hub Catalog
 
 This is the right path for **95% of cases**. It's the "App Store"
-experience: pre-configured by FluxRT, only personal credentials
+experience: pre-configured by TideRT, only personal credentials
 asked.
 
 ### From the dashboard
 
-1. Open the FluxRT desktop dashboard → **Admin** → **MCP Servers**.
+1. Open the TideRT desktop dashboard → **Admin** → **MCP Servers**.
 2. Stay on the **Catalog** tab. The list of supported servers is
    the curated catalog served by the Hub. Each card shows a short
    description, transport, and a per-server icon.
@@ -110,7 +110,7 @@ tools:
 
 A bare id in YAML resolves **per caller**: first against a server
 *you* installed in the dashboard (never another user's install,
-even if they used the same id), then against FluxRT's built-in
+even if they used the same id), then against TideRT's built-in
 catalog defaults. A teammate running the same app without having
 installed `github` themselves falls through to the catalog entry
 (or gets nothing, if `github` isn't a catalog id) - installing is
@@ -120,7 +120,7 @@ missing from the agent (check the Install UI).
 
 ## Discovering what's referenceable
 
-Open the FluxRT dashboard → **Admin** → **MCP Servers** →
+Open the TideRT dashboard → **Admin** → **MCP Servers** →
 **Installed** (and **Catalog** for Hub entries). Use those
 `server_id` values in your app YAML.
 

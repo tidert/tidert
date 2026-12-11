@@ -3,7 +3,7 @@
 // Package decide is the part of internal/application/decide a harness may use.
 package decide
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/decide"
+import "github.com/tidert/tidert/runtime/internal/application/decide"
 
 type Answer = decide.Answer
 

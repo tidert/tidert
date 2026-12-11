@@ -13,7 +13,7 @@ import (
 	"golang.org/x/text/transform"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
 )
 
 const workspaceFindMax = 200
@@ -49,7 +49,7 @@ func findInWorkdir(wd, q string) ([]findHit, bool) {
 			return nil
 		}
 		name := e.Name()
-		if e.IsDir() && (name == ".fluxrt" || filesystem.IsNoiseDir(name) || strings.HasPrefix(name, ".")) {
+		if e.IsDir() && (name == ".tide" || filesystem.IsNoiseDir(name) || strings.HasPrefix(name, ".")) {
 			return fs.SkipDir
 		}
 		if strings.HasPrefix(name, ".") {

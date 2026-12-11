@@ -18,7 +18,7 @@ func TestQdrant_Integration(t *testing.T) {
 	defer be.Close()
 
 	ctx := context.Background()
-	const kb = "fluxrt_rag_itest"
+	const kb = "tide_rag_itest"
 	_ = be.DeleteKB(ctx, kb)
 
 	if err := be.EnsureKB(ctx, kb, 4); err != nil {

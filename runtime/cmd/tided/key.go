@@ -9,9 +9,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 type agentList []string
@@ -27,13 +27,13 @@ func (a *agentList) Set(v string) error {
 	return nil
 }
 
-// runKey is `fluxrtd -config runtime.yaml key create --agent <app_id>`: an
+// runKey is `tided -config runtime.yaml key create --agent <app_id>`: an
 // API key for the named agents, made where the runtime runs, so a developer
 // starts with a key and one header. The key is printed once; only its hash is
 // stored. It returns the process exit code.
 func runKey(cfgPath string, args []string, out, errOut io.Writer) int {
 	if len(args) == 0 || args[0] != "create" {
-		fmt.Fprintln(errOut, "usage: fluxrtd -config <file> key create --agent <app_id> [--agent <app_id>] [--name <name>]")
+		fmt.Fprintln(errOut, "usage: tided -config <file> key create --agent <app_id> [--agent <app_id>] [--name <name>]")
 		return 2
 	}
 	fs := flag.NewFlagSet("key create", flag.ContinueOnError)

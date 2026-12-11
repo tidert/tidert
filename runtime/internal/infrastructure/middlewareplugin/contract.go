@@ -1,6 +1,6 @@
 package middlewareplugin
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+import "github.com/tidert/tidert/runtime/internal/domain/ports"
 
 const (
 	ToolBefore = "before"

@@ -45,13 +45,13 @@ func TestWindowsPathEscape_Battery(t *testing.T) {
 
 func TestWindowsPathEscape_DeniedSecretAcrossForms(t *testing.T) {
 	home := t.TempDir()
-	secret := filepath.Join(home, ".fluxrt", "credentials.json")
+	secret := filepath.Join(home, ".tide", "credentials.json")
 
 	pu := NewPolicy(Options{Root: t.TempDir(), Home: home, Unrestricted: true})
 	if _, err := pu.Enforce(secret); err == nil {
 		t.Fatalf("daemon secret %q reachable under unrestricted policy", secret)
 	}
-	if _, err := pu.Enforce(filepath.Join(home, ".fluxrt", "credentials.json")); err == nil {
+	if _, err := pu.Enforce(filepath.Join(home, ".tide", "credentials.json")); err == nil {
 		t.Fatalf("daemon secret reachable")
 	}
 }

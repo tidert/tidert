@@ -8,12 +8,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tokencount"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tokencount"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
 )
 
 func sanitizeToolName(name string) string {

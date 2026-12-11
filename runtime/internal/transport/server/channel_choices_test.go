@@ -6,7 +6,7 @@ import (
 )
 
 func TestChannelChoices_SwitchedOffTheTextIsUntouched(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_CHOICES", "")
+	t.Setenv("TIDE_CHANNEL_CHOICES", "")
 	text := "Vous la voulez ?\n[[Oui | Non]]"
 	if rest, opts := splitChoices(text); rest != text || opts != nil {
 		t.Fatalf("off, nothing is parsed: %q %v", rest, opts)
@@ -21,7 +21,7 @@ func TestChannelChoices_SwitchedOffTheTextIsUntouched(t *testing.T) {
 }
 
 func TestChannelChoices_WhatsAppGetsButtonsOrANumberedList(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_CHOICES", "on")
+	t.Setenv("TIDE_CHANNEL_CHOICES", "on")
 	c := newRefsChat(t)
 	c.customerWrites("wamid.c1", "Je veux la montre", "")
 	c.messages(1)

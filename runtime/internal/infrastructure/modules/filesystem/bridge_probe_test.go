@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 func TestProbe_BridgeRepo(t *testing.T) {
-	root := `C:\Users\ASUS\Documents\fluxrt-bridge.worktrees\copilot-worktree-2026-05-18T15-55-05`
+	root := `C:\Users\ASUS\Documents\tide-bridge.worktrees\copilot-worktree-2026-05-18T15-55-05`
 	m := New()
 	if err := m.Init(context.Background(), map[string]any{"workspace": root}); err != nil {
 		t.Fatalf("init: %v", err)

@@ -17,7 +17,7 @@ a fallback).
 | Where | What |
 |-------------------------------------------|--------------------------------------------|
 | `auth.client_id` / `client_secret` in the MCP server's YAML | OAuth client_id / secret for that server |
-| `~/.fluxrt/server.key` | Local encryption key |
+| `~/.tide/server.key` | Local encryption key |
 | `credentials` table (SQLite / Postgres) | Encrypted vault rows |
 
 ```mermaid
@@ -122,7 +122,7 @@ rebuilding.
 
 ## Security architecture
 
-- **Key** - a single local key file, `~/.fluxrt/server.key`
+- **Key** - a single local key file, `~/.tide/server.key`
   (created with `0600` permissions the first time the daemon needs
   it, 32 random bytes, base64-encoded). There is no KMS backend or
   environment-variable override - the key lives on the machine
@@ -164,15 +164,15 @@ your daemon administrator.
 ## CLI
 
 ```bash
-fluxrt secret list <app-id>
-fluxrt secret get <app-id> <key>
-fluxrt secret set <app-id> <key> [value]
-fluxrt secret delete <app-id> <key>
+tide secret list <app-id>
+tide secret get <app-id> <key>
+tide secret set <app-id> <key> [value]
+tide secret delete <app-id> <key>
 ```
 
 App credential *schema* (what keys an app expects) is declared in YAML
 under `security.credentials_schema`. Values are stored with
-`fluxrt secret`, not inlined in the manifest.
+`tide secret`, not inlined in the manifest.
 
 ## Migration from `{{secret.X}}` / `{{env.X}}`
 

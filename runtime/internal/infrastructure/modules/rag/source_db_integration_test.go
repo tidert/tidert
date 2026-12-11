@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

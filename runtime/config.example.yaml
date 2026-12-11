@@ -1,4 +1,4 @@
-# FluxRT Go - Example configuration
+# TideRT Go - Example configuration
 # Copy to config.yaml and adjust for your environment
 #
 # Any value can come from the environment: ${NAME}, or ${NAME:-default}.
@@ -6,7 +6,7 @@
 # the start, so secrets and URLs stay out of the file and are never empty.
 # Quote the reference ("${NAME}") when the value may hold ":" or "#".
 # $${NAME} writes ${NAME} as is. Comment lines are not read.
-# FLUXRT_SECTION__KEY variables still override single values.
+# TIDE_SECTION__KEY variables still override single values.
 
 # The developer API (/v1): your product talks to its agents through it.
 public_api:
@@ -34,12 +34,12 @@ socketio:
 database:
   # Supported drivers: postgres, mysql, sqlite, sqlserver, oracle
   driver: "sqlite"
-  # dsn: ~/.fluxrt/fluxrt.db when unset; for Postgres: "postgres://user:pass@host:5432/fluxrt"
+  # dsn: ~/.tidert/tidert.db when unset; for Postgres: "postgres://user:pass@host:5432/tide"
   # Examples:
-  #   postgres:  "host=localhost user=fluxrt password=secret dbname=fluxrt port=5432 sslmode=disable"
-  #   mysql:     "fluxrt:secret@tcp(localhost:3306)/fluxrt?charset=utf8mb4&parseTime=True&loc=Local"
-  #   sqlserver: "sqlserver://fluxrt:secret@localhost:1433?database=fluxrt"
-  #   oracle:    "fluxrt/secret@localhost:1521/XE"
+  #   postgres:  "host=localhost user=tide password=secret dbname=tide port=5432 sslmode=disable"
+  #   mysql:     "tide:secret@tcp(localhost:3306)/tide?charset=utf8mb4&parseTime=True&loc=Local"
+  #   sqlserver: "sqlserver://tide:secret@localhost:1433?database=tide"
+  #   oracle:    "tide/secret@localhost:1521/XE"
   max_open_conns: 25
   max_idle_conns: 5
   conn_max_lifetime: "5m"

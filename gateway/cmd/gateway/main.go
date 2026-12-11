@@ -10,10 +10,10 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/app"
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/safego"
-	"github.com/fluxrt/fluxrt/gateway/internal/telemetry"
+	"github.com/tidert/tidert/gateway/internal/app"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/safego"
+	"github.com/tidert/tidert/gateway/internal/telemetry"
 )
 
 func main() {

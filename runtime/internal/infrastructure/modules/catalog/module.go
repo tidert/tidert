@@ -17,13 +17,13 @@ import (
 	"strings"
 	"sync"
 
-	compilercatalog "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	compilercatalog "github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
-// Connector is one entry from the FluxRT connector hub (Gmail, Slack, …) -
+// Connector is one entry from the TideRT connector hub (Gmail, Slack, …) -
 // the fields a builder agent needs to decide whether it fits and how it
 // authenticates. Kept minimal and stable; the hub is the source.
 type Connector struct {
@@ -34,7 +34,7 @@ type Connector struct {
 	AuthType    string // e.g. "oauth2", "api_key"
 }
 
-// GatewayModel is one model the FluxRT gateway serves - the id that goes in
+// GatewayModel is one model the TideRT gateway serves - the id that goes in
 // brain.model, plus what it's for and its context window. Read live from the
 // gateway, so it is always the real, current catalog.
 type GatewayModel struct {
@@ -52,10 +52,10 @@ type Resolvers struct {
 	// SearchConnectors returns hub connectors matching a free-text query
 	// (empty query = a representative sample). Nil until Setup is called.
 	SearchConnectors func(ctx context.Context, query string) ([]Connector, error)
-	// ListModels returns the models the FluxRT gateway serves for this user.
+	// ListModels returns the models the TideRT gateway serves for this user.
 	ListModels func(ctx context.Context) ([]GatewayModel, error)
 	// TestModel probes whether a model actually answers, BEFORE the agent wires
-	// it into brain.model. A FluxRT-managed model: pass just Model (the daemon
+	// it into brain.model. A TideRT-managed model: pass just Model (the daemon
 	// checks it against the gateway for this user's plan). A BYOK / custom
 	// provider: pass BaseURL (+ optional APIKey) and it pings that endpoint. Nil
 	// until Setup is called.

@@ -1,10 +1,10 @@
-module github.com/fluxrt/fluxrt/runtime/cmd/fluxrtd
+module github.com/tidert/tidert/runtime/cmd/tided
 
 go 1.27.4
 
 require (
-	github.com/fluxrt/fluxrt/harness v0.0.0-00010101000000-000000000000
-	github.com/fluxrt/fluxrt/runtime v0.0.0-00010101000000-000000000000
+	github.com/tidert/tidert/harness v0.0.0-00010101000000-000000000000
+	github.com/tidert/tidert/runtime v0.0.0-00010101000000-000000000000
 	github.com/kardianos/service v1.2.4
 	go.uber.org/automaxprocs v1.6.0
 )
@@ -273,8 +273,8 @@ require (
 )
 
 replace (
-	github.com/fluxrt/fluxrt/harness => ../../../harness
-	github.com/fluxrt/fluxrt/runtime => ../../
+	github.com/tidert/tidert/harness => ../../../harness
+	github.com/tidert/tidert/runtime => ../../
 )
 
 replace github.com/mark3labs/mcp-go => github.com/maximhq/mcp-go v0.0.0-20261102181017-b7da3bc145a1

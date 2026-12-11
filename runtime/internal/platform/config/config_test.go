@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestConfig_DefaultsAreApplied(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 
 	cfg, err := config.Load("")
 	if err != nil {
@@ -47,7 +47,7 @@ func TestConfig_DefaultsAreApplied(t *testing.T) {
 }
 
 func TestConfig_YAMLFileOverridesDefaults(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 server:
   host: 0.0.0.0
@@ -58,7 +58,7 @@ sessions:
   fsync: false
 auth:
   enabled: true
-  issuer: https://auth.fluxrt.dev
+  issuer: https://auth.tidert.dev
   dev_mode: false
 `)
 	cfg, err := config.Load(path)
@@ -84,7 +84,7 @@ auth:
 	if !cfg.Auth.Enabled {
 		t.Error("Auth.Enabled should be true after YAML override")
 	}
-	if cfg.Auth.Issuer != "https://auth.fluxrt.dev" {
+	if cfg.Auth.Issuer != "https://auth.tidert.dev" {
 		t.Errorf("Auth.Issuer = %q", cfg.Auth.Issuer)
 	}
 	if cfg.Auth.DevMode {
@@ -99,17 +99,17 @@ auth:
 }
 
 func TestConfig_EnvVarOverridesYAML(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 server:
   port: 9090
 sessions:
   num_shards: 64
 `)
-	t.Setenv("FLUXRT_SERVER__PORT", "12345")
-	t.Setenv("FLUXRT_SESSIONS__NUM_SHARDS", "128")
-	t.Setenv("FLUXRT_AUTH__ENABLED", "true")
-	t.Setenv("FLUXRT_AUTH__JWKS_URL", "https://auth.example.com/.well-known/jwks.json")
+	t.Setenv("TIDE_SERVER__PORT", "12345")
+	t.Setenv("TIDE_SESSIONS__NUM_SHARDS", "128")
+	t.Setenv("TIDE_AUTH__ENABLED", "true")
+	t.Setenv("TIDE_AUTH__JWKS_URL", "https://auth.example.com/.well-known/jwks.json")
 
 	cfg, err := config.Load(path)
 	if err != nil {
@@ -127,16 +127,16 @@ sessions:
 }
 
 func TestConfig_EnvVarFormat(t *testing.T) {
-	clearFluxRTEnv(t)
-	t.Setenv("FLUXRT_DATABASE__DSN", "postgres://prod-db:5432/fluxrt")
-	t.Setenv("FLUXRT_LOGGING__LEVEL", "debug")
-	t.Setenv("FLUXRT_WORKERS__LLM__COUNT", "8")
+	clearTideRTEnv(t)
+	t.Setenv("TIDE_DATABASE__DSN", "postgres://prod-db:5432/tide")
+	t.Setenv("TIDE_LOGGING__LEVEL", "debug")
+	t.Setenv("TIDE_WORKERS__LLM__COUNT", "8")
 
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Database.DSN != "postgres://prod-db:5432/fluxrt" {
+	if cfg.Database.DSN != "postgres://prod-db:5432/tide" {
 		t.Errorf("DSN = %q", cfg.Database.DSN)
 	}
 	if cfg.Logging.Level != "debug" {
@@ -148,7 +148,7 @@ func TestConfig_EnvVarFormat(t *testing.T) {
 }
 
 func TestConfig_MissingFileIsNotFatal(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	cfg, err := config.Load(filepath.Join(t.TempDir(), "does-not-exist.yaml"))
 	if err != nil {
 		t.Fatalf("missing file returned error: %v", err)
@@ -159,7 +159,7 @@ func TestConfig_MissingFileIsNotFatal(t *testing.T) {
 }
 
 func TestConfig_InvalidYAMLErrors(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, "server:\n  port: \"unterminated string\n")
 	_, err := config.Load(path)
 	if err == nil {
@@ -171,7 +171,7 @@ func TestConfig_InvalidYAMLErrors(t *testing.T) {
 }
 
 func TestConfig_DurationTypeCoercion(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 server:
   read_timeout: 90s
@@ -199,9 +199,9 @@ sessions:
 }
 
 func TestConfig_DurationFromEnvVar(t *testing.T) {
-	clearFluxRTEnv(t)
-	t.Setenv("FLUXRT_SERVER__READ_TIMEOUT", "120s")
-	t.Setenv("FLUXRT_SESSIONS__FLUSH_INTERVAL", "5ms")
+	clearTideRTEnv(t)
+	t.Setenv("TIDE_SERVER__READ_TIMEOUT", "120s")
+	t.Setenv("TIDE_SESSIONS__FLUSH_INTERVAL", "5ms")
 
 	cfg, err := config.Load("")
 	if err != nil {
@@ -216,11 +216,11 @@ func TestConfig_DurationFromEnvVar(t *testing.T) {
 }
 
 func TestConfig_SliceFields(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 server:
   cors_origins:
-    - https://app.fluxrt.dev
+    - https://app.tidert.dev
     - https://staging.example.com
 modules:
   enabled:
@@ -235,7 +235,7 @@ modules:
 	if len(cfg.Server.CORSOrigins) != 2 {
 		t.Fatalf("CORSOrigins len = %d", len(cfg.Server.CORSOrigins))
 	}
-	if cfg.Server.CORSOrigins[0] != "https://app.fluxrt.dev" {
+	if cfg.Server.CORSOrigins[0] != "https://app.tidert.dev" {
 		t.Errorf("CORSOrigins[0] = %q", cfg.Server.CORSOrigins[0])
 	}
 	if len(cfg.Modules.Enabled) != 3 {
@@ -244,7 +244,7 @@ modules:
 }
 
 func TestConfig_MapFields(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 llm:
   providers:
@@ -272,7 +272,7 @@ llm:
 }
 
 func TestConfig_BoolCoercion(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 
 	t.Run("yaml_true_false", func(t *testing.T) {
 		path := writeTempYAML(t, `
@@ -299,9 +299,9 @@ auth:
 	})
 
 	t.Run("env_true_false", func(t *testing.T) {
-		t.Setenv("FLUXRT_SESSIONS__FSYNC", "false")
-		t.Setenv("FLUXRT_AUTH__ENABLED", "true")
-		t.Setenv("FLUXRT_AUTH__JWKS_URL", "https://auth.example.com/.well-known/jwks.json")
+		t.Setenv("TIDE_SESSIONS__FSYNC", "false")
+		t.Setenv("TIDE_AUTH__ENABLED", "true")
+		t.Setenv("TIDE_AUTH__JWKS_URL", "https://auth.example.com/.well-known/jwks.json")
 		cfg, err := config.Load("")
 		if err != nil {
 			t.Fatalf("Load: %v", err)
@@ -316,7 +316,7 @@ auth:
 }
 
 func TestConfig_NumericRanges(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, `
 sessions:
   queue_cap_per_shard: 1048576
@@ -340,7 +340,7 @@ runtime:
 }
 
 func TestConfig_MultiEnvironmentLayering(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	base := writeTempYAML(t, `
 server:
   port: 8000
@@ -349,13 +349,13 @@ auth:
   dev_mode: true
 database:
   driver: sqlite
-  dsn: fluxrt.db
+  dsn: tide.db
 `)
-	t.Setenv("FLUXRT_AUTH__ENABLED", "true")
-	t.Setenv("FLUXRT_AUTH__DEV_MODE", "false")
-	t.Setenv("FLUXRT_AUTH__JWKS_URL", "https://auth.example.test/.well-known/jwks.json")
-	t.Setenv("FLUXRT_DATABASE__DRIVER", "postgres")
-	t.Setenv("FLUXRT_DATABASE__DSN", "postgres://prod/fluxrt?sslmode=require")
+	t.Setenv("TIDE_AUTH__ENABLED", "true")
+	t.Setenv("TIDE_AUTH__DEV_MODE", "false")
+	t.Setenv("TIDE_AUTH__JWKS_URL", "https://auth.example.test/.well-known/jwks.json")
+	t.Setenv("TIDE_DATABASE__DRIVER", "postgres")
+	t.Setenv("TIDE_DATABASE__DSN", "postgres://prod/tide?sslmode=require")
 
 	cfg, err := config.Load(base)
 	if err != nil {
@@ -376,7 +376,7 @@ database:
 }
 
 func TestConfig_EmptyYAMLFileUsesDefaults(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := writeTempYAML(t, "")
 	cfg, err := config.Load(path)
 	if err != nil {
@@ -399,11 +399,11 @@ func writeTempYAML(t *testing.T, content string) string {
 	return path
 }
 
-func clearFluxRTEnv(t *testing.T) {
+func clearTideRTEnv(t *testing.T) {
 	t.Helper()
 	saved := map[string]string{}
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "FLUXRT_") {
+		if !strings.HasPrefix(kv, "TIDE_") {
 			continue
 		}
 		eq := strings.IndexByte(kv, '=')
@@ -423,19 +423,19 @@ func clearFluxRTEnv(t *testing.T) {
 }
 
 func TestLoad_TheProductScopesSettingDoesNotCollideWithAConfigKey(t *testing.T) {
-	clearFluxRTEnv(t)
-	scopes := `{"ava":{"hosts":["app.example.com"],"apps":["ava"],"tables":["shop_*"]},"workspace":{"hosts":["fluxrt.dev"]}}`
-	t.Setenv("FLUXRT_PRODUCT_SCOPES", scopes)
-	t.Setenv("FLUXRT_ADMIN_REQUIRE_MFA", "true")
-	t.Setenv("FLUXRT_SUPPORT_TELEGRAM_TOKEN", "x")
-	t.Setenv("FLUXRT_SUPPORT_TELEGRAM_CHAT", "1")
-	t.Setenv("FLUXRT_LAUNCH_SINCE", "2026-10-20")
-	t.Setenv("FLUXRT_LAUNCH_SUMMARY_HOUR", "19")
+	clearTideRTEnv(t)
+	scopes := `{"ava":{"hosts":["app.example.com"],"apps":["ava"],"tables":["shop_*"]},"workspace":{"hosts":["tidert.dev"]}}`
+	t.Setenv("TIDE_PRODUCT_SCOPES", scopes)
+	t.Setenv("TIDE_ADMIN_REQUIRE_MFA", "true")
+	t.Setenv("TIDE_SUPPORT_TELEGRAM_TOKEN", "x")
+	t.Setenv("TIDE_SUPPORT_TELEGRAM_CHAT", "1")
+	t.Setenv("TIDE_LAUNCH_SINCE", "2026-10-20")
+	t.Setenv("TIDE_LAUNCH_SUMMARY_HOUR", "19")
 	if _, err := config.Load(""); err != nil {
 		t.Fatalf("the daemon starts with its product scopes set: %v", err)
 	}
-	t.Setenv("FLUXRT_MODULES", scopes)
+	t.Setenv("TIDE_MODULES", scopes)
 	if _, err := config.Load(""); err == nil {
-		t.Fatal("FLUXRT_MODULES lands on the modules config key and stops the daemon (outage of 14/10): it must never be used for this")
+		t.Fatal("TIDE_MODULES lands on the modules config key and stops the daemon (outage of 14/10): it must never be used for this")
 	}
 }

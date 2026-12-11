@@ -25,7 +25,7 @@ check, plus a parallel guard for MCP tool arguments.
 ## Disk layout
 
 ```
-~/.fluxrt/
+~/.tide/
   workspaces/{app_id}/{session_id}/      # daemon-private (state.json, baselines)
   workdirs/{app_id}/{user_id}/{slug}/    # agent workdir (shared across sessions of one project)
 ```
@@ -47,7 +47,7 @@ holds files the agent must never see (state, baselines, SDK state).
 | Absolute path inside `<workdir>` | Allowed. |
 | Absolute path outside `<workdir>` AND not in an allowed extra root | **Rejected**. |
 | Symlink inside the workdir pointing outside | **Rejected** (symlinks are resolved before the check runs). |
-| Daemon secrets (`master.key`, `server.key`, `credentials.json`, `fluxrt.db`, `~/.fluxrt/{kv,sessions,state,logs}/`, `~/.claude/.credentials.json`) | **Always rejected**, even when `unrestricted: true`. |
+| Daemon secrets (`master.key`, `server.key`, `credentials.json`, `tide.db`, `~/.tide/{kv,sessions,state,logs}/`, `~/.claude/.credentials.json`) | **Always rejected**, even when `unrestricted: true`. |
 | Write/edit/delete under a declared `mounts` root | **Rejected** - a mount is read-only (`read`/`glob`/`grep` work, nothing else does). |
 
 ## YAML knobs
@@ -74,7 +74,7 @@ Declaring `allowed_paths` on one module lifts the same root for
 every agent-facing module in the app, not just that one.
 
 An `allowed_paths` entry can also point at another installed app's
-own bundle directory - `app:fluxrt-docs/docs` rather than a
+own bundle directory - `app:tide-docs/docs` rather than a
 literal absolute path, which would only be correct on the one
 machine it was typed on (desktop, server, and self-hosted installs
 all put apps under different roots).
@@ -108,17 +108,17 @@ or scope a search to just that folder with the `mount` param:
 with a clear error - there is no way to make a mount writable today.
 
 `path` is always relative to this app's own install directory (never
-the whole install directory itself, and never `.fluxrt`, `app.yaml`
+the whole install directory itself, and never `.tide`, `app.yaml`
 or `app.frc` - the compiler rejects all of those at build time). Use
 the same `app:<app_id>/<rel>` form as `allowed_paths` to mount a
 folder from a **different** installed app's bundle instead - the real
 use case being an app that wants read access to another app's shipped
-docs, e.g. the FluxRT Docs app's own `docs/` corpus:
+docs, e.g. the TideRT Docs app's own `docs/` corpus:
 
 ```yaml
 mounts:
-  - name: fluxrt_docs
-    path: "app:fluxrt-docs/docs"
+  - name: tide_docs
+    path: "app:tide-docs/docs"
 ```
 
 `name` must be unique among an app's own mounts. `mode` is reserved

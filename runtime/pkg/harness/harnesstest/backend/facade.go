@@ -3,7 +3,7 @@
 // Package backend is the part of internal/infrastructure/embeddings/backend a harness may use.
 package backend
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend"
 
 type Backend = backend.Backend
 

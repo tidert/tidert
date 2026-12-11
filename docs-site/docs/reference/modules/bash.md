@@ -31,7 +31,7 @@ Tool, at a glance: `run`.
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -47,7 +47,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:

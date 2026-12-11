@@ -214,7 +214,7 @@ func TestNative_CloneReplace(t *testing.T) {
 		t.Fatalf("cloned file missing: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(wd, metaDir, "state.json")); err != nil {
-		t.Fatalf(".fluxrt state was wrongly removed: %v", err)
+		t.Fatalf(".tide state was wrongly removed: %v", err)
 	}
 	kept, _ := filepath.Glob(filepath.Join(wd, metaDir, "replaced", "*", "old-scaffold.txt"))
 	if len(kept) != 1 {

@@ -50,7 +50,7 @@ func compileProvider(t *testing.T, body string) []string {
 	return msgs
 }
 
-// Each of these installs cleanly and then never fires. fluxrt-background drops
+// Each of these installs cleanly and then never fires. tide-background drops
 // a provider it cannot arm and carries on, so nothing tells the author their
 // nine o'clock job will not happen.
 func TestChannelProvider_RefusedWhenItCouldNeverFire(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func (m *MetaDispatcher) handleFunction(ctx context.Context, name string, call runtime.ToolInvocation) runtime.ToolOutcome {

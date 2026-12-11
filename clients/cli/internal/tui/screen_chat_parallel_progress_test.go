@@ -3,7 +3,7 @@ package tui
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func parallelChip(s *ChatScreen, callID string) (client.Message, bool) {

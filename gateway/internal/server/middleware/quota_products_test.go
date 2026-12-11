@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/products"
 )
 
 func TestAProductSubscriberIsCheckedOnTheProductOnly(t *testing.T) {
-	cat, _ := products.ParseCatalog(`[{"id":"zuri","apps":["fluxrt-craft"],"tiers":[{"id":"pro","credits":500}]}]`)
+	cat, _ := products.ParseCatalog(`[{"id":"zuri","apps":["tide-craft"],"tiers":[{"id":"pro","credits":500}]}]`)
 	store := products.NewStore(nil, cat)
 	now := time.Now()
 	sub := products.Subscription{UserID: "u1", Product: "zuri", Tier: "pro", Status: "active", PeriodStart: now.Add(-time.Hour), PeriodEnd: now.Add(time.Hour)}
@@ -35,15 +35,15 @@ func TestAProductSubscriberIsCheckedOnTheProductOnly(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := call("fluxrt-craft"); rec.Code != 200 || seen == nil {
+	if rec := call("tide-craft"); rec.Code != 200 || seen == nil {
 		t.Fatal("the site agent runs on the product subscription")
 	}
-	if call("fluxrt-chat"); seen != nil {
+	if call("tide-chat"); seen != nil {
 		t.Fatal("other agents stay on the account plan")
 	}
 	got, _ := store.Subscription("u1", "zuri")
 	store.Record(got, 1)
-	rec := call("fluxrt-craft")
+	rec := call("tide-craft")
 	var body struct {
 		Error  struct{ Code string } `json:"error"`
 		Detail struct{ Code string } `json:"detail"`

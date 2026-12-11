@@ -18,14 +18,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/serviceauth"
+	"github.com/tidert/tidert/runtime/internal/transport/serviceauth"
 
 	"github.com/gorilla/websocket"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/daemonclient"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/audiosocket"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice/transport/twilio"
+	"github.com/tidert/tidert/runtime/internal/application/background/daemonclient"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/application/voice/transport/audiosocket"
+	"github.com/tidert/tidert/runtime/internal/application/voice/transport/twilio"
 )
 
 const voiceContext = "You are on a live voice call. Reply in one or two short, spoken sentences. No markdown, no lists, no emojis."
@@ -52,27 +52,27 @@ type config struct {
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config{
-		BaseURL:       env("FLUXRT_VOICE_BASE_URL", "http://127.0.0.1:8000"),
+		BaseURL:       env("TIDE_VOICE_BASE_URL", "http://127.0.0.1:8000"),
 		Token:         loadToken(),
-		AppID:         os.Getenv("FLUXRT_VOICE_APP_ID"),
-		EntryAgent:    os.Getenv("FLUXRT_VOICE_ENTRY_AGENT"),
-		Transport:     env("FLUXRT_VOICE_TRANSPORT", "asterisk"),
-		AsteriskAddr:  env("FLUXRT_VOICE_ASTERISK_ADDR", ":9092"),
-		TwilioAddr:    env("FLUXRT_VOICE_TWILIO_ADDR", ":9093"),
-		Rate:          atoiOr(os.Getenv("FLUXRT_VOICE_RATE"), 8000),
-		Engine:        env("FLUXRT_VOICE_ENGINE", "pipeline"),
-		RealtimeModel: os.Getenv("FLUXRT_VOICE_REALTIME_MODEL"),
-		STTModel:      env("FLUXRT_VOICE_STT_MODEL", "whisper-1"),
-		TTSModel:      env("FLUXRT_VOICE_TTS_MODEL", "tts-1"),
-		TTSVoice:      os.Getenv("FLUXRT_VOICE_TTS_VOICE"),
-		Language:      os.Getenv("FLUXRT_VOICE_LANGUAGE"),
+		AppID:         os.Getenv("TIDE_VOICE_APP_ID"),
+		EntryAgent:    os.Getenv("TIDE_VOICE_ENTRY_AGENT"),
+		Transport:     env("TIDE_VOICE_TRANSPORT", "asterisk"),
+		AsteriskAddr:  env("TIDE_VOICE_ASTERISK_ADDR", ":9092"),
+		TwilioAddr:    env("TIDE_VOICE_TWILIO_ADDR", ":9093"),
+		Rate:          atoiOr(os.Getenv("TIDE_VOICE_RATE"), 8000),
+		Engine:        env("TIDE_VOICE_ENGINE", "pipeline"),
+		RealtimeModel: os.Getenv("TIDE_VOICE_REALTIME_MODEL"),
+		STTModel:      env("TIDE_VOICE_STT_MODEL", "whisper-1"),
+		TTSModel:      env("TIDE_VOICE_TTS_MODEL", "tts-1"),
+		TTSVoice:      os.Getenv("TIDE_VOICE_TTS_VOICE"),
+		Language:      os.Getenv("TIDE_VOICE_LANGUAGE"),
 	}
 	if cfg.AppID == "" {
-		log.Error("voice: FLUXRT_VOICE_APP_ID is required")
+		log.Error("voice: TIDE_VOICE_APP_ID is required")
 		os.Exit(1)
 	}
 
-	voiceTokens = serviceauth.FromEnv("", "FLUXRT_VOICE_TOKEN")
+	voiceTokens = serviceauth.FromEnv("", "TIDE_VOICE_TOKEN")
 	client := daemonclient.New(cfg.BaseURL, cfg.Token, daemonclient.WithServiceToken(voiceTokens.Token))
 	var transport voice.Transport
 	var addr string
@@ -89,7 +89,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	if httpAddr := env("FLUXRT_VOICE_HTTP_ADDR", ":9091"); httpAddr != "" && httpAddr != "off" {
+	if httpAddr := env("TIDE_VOICE_HTTP_ADDR", ":9091"); httpAddr != "" && httpAddr != "off" {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -338,14 +338,14 @@ func (c config) token(ctx context.Context) string {
 }
 
 func loadToken() string {
-	if t := os.Getenv("FLUXRT_VOICE_TOKEN"); t != "" {
+	if t := os.Getenv("TIDE_VOICE_TOKEN"); t != "" {
 		return t
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	data, err := os.ReadFile(filepath.Join(home, ".fluxrt", "credentials.json"))
+	data, err := os.ReadFile(filepath.Join(home, ".tide", "credentials.json"))
 	if err != nil {
 		return ""
 	}

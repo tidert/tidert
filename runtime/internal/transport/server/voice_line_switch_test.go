@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestVoiceLine_ANumberHandedToAnotherAgentKeepsItsSettingsAndRingsTheNewAgent(t *testing.T) {

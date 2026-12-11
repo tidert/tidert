@@ -43,7 +43,7 @@ func TestDialStdioReal(t *testing.T) {
 		t.Fatalf("expected an 'echo' tool among %d tools", len(tools))
 	}
 
-	res, err := c.callTool(ctx, "echo", map[string]any{"message": "fluxrt-mcp-ok"})
+	res, err := c.callTool(ctx, "echo", map[string]any{"message": "tide-mcp-ok"})
 	if err != nil {
 		t.Fatalf("callTool echo: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestDialStdioReal(t *testing.T) {
 			text.WriteString(tc.Text)
 		}
 	}
-	if !strings.Contains(text.String(), "fluxrt-mcp-ok") {
+	if !strings.Contains(text.String(), "tide-mcp-ok") {
 		t.Fatalf("echo result missing payload, got %q", text.String())
 	}
 

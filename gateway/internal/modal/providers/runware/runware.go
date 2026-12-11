@@ -10,7 +10,7 @@ import (
 	runware "github.com/maximhq/bifrost/core/providers/runware"
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 const pollInterval = 3 * time.Second

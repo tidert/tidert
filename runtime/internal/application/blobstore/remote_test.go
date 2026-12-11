@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore"
 )
 
 func TestRemote_NothingStaysOnTheServerAndOldBlobsStillRead(t *testing.T) {

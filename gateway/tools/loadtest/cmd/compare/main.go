@@ -15,7 +15,7 @@
 //	./compare \
 //	  --a-target https://gateway.example.com/v1/chat/completions \
 //	  --a-model  claude-sonnet-4-6 \
-//	  --a-auth   "Bearer $FLUXRT_TOKEN" \
+//	  --a-auth   "Bearer $TIDE_TOKEN" \
 //	  --b-target https://openrouter.ai/api/v1/chat/completions \
 //	  --b-model  anthropic/claude-sonnet-4 \
 //	  --b-auth   "Bearer $OPENROUTER_KEY" \

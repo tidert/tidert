@@ -3,7 +3,7 @@ package routing
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/credentials"
 )
 
 // fakeHealth is a HealthOracle stub for tests.

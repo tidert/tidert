@@ -3,7 +3,7 @@
 // Package schema is the part of internal/application/compiler/schema a harness may use.
 package schema
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 
 const ActionCompactContext = schema.ActionCompactContext
 const ActionGate = schema.ActionGate

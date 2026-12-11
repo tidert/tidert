@@ -3,7 +3,7 @@ package server
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 var leadModules = []string{"tasks", "scheduler"}

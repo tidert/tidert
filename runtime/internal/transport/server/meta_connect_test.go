@@ -17,7 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestMetaConnect_ABusinessKeepsItsWhatsAppBusinessAppWhenItConnectsTheSameNumber(t *testing.T) {
@@ -38,7 +38,7 @@ func TestMetaConnect_ABusinessKeepsItsWhatsAppBusinessAppWhenItConnectsTheSameNu
 		case r.Method == http.MethodGet && r.URL.Path == "/waba-2/phone_numbers":
 			_, _ = io.WriteString(w, `{"data":[{"id":"777"}]}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/777":
-			_, _ = io.WriteString(w, `{"display_phone_number":"+33 7 67 38 59 83","verified_name":"FluxRT","platform_type":"NOT_APPLICABLE","status":"CONNECTED"}`)
+			_, _ = io.WriteString(w, `{"display_phone_number":"+33 7 67 38 59 83","verified_name":"TideRT","platform_type":"NOT_APPLICABLE","status":"CONNECTED"}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/waba-2/subscribed_apps":
 			_, _ = io.WriteString(w, `{"success":true}`)
 		default:

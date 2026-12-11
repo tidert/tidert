@@ -50,7 +50,7 @@ which is the safest way to get data that matters, like a balance or orders.
 
 You set your project's plans with `PUT /api/published-projects/{project_id}/plans/{key}`: for example *Free*,
 5 messages a day, and *Premium*, unlimited with the `pdf` feature. The first one
-is the plan every new user gets. FluxRT counts the messages and stops a user at
+is the plan every new user gets. TideRT counts the messages and stops a user at
 their limit before the agent runs; the chat tells them when it resets.
 
 Move a user to a plan, for a time if you want, when they pay on your side:

@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func Emit(ctx context.Context, eventType string, data map[string]any) {

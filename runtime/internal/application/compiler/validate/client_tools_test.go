@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func clientToolsApp(tools ...schema.ClientTool) *schema.AppDefinition {

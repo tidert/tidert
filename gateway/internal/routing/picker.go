@@ -30,8 +30,8 @@ package routing
 import (
 	"math/rand/v2"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
 )
 
 // HealthOracle is what the picker needs from a *routehealth.Store. The

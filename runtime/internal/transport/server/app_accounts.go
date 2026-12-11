@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // endUserProfile: what an app's code may know of the person it runs for, when
@@ -35,7 +35,7 @@ func (d *Daemon) endUserProfile(ctx context.Context, userID string) map[string]a
 	if u.Kind == publicapi.UserToken {
 		p["external_id"] = u.ExternalID
 	}
-	// Only a sign-in FluxRT ran proves the address; the creator's server may
+	// Only a sign-in TideRT ran proves the address; the creator's server may
 	// name any e-mail when it mints a token.
 	if u.Email != "" {
 		p["email_verified"] = u.Kind == publicapi.UserManaged

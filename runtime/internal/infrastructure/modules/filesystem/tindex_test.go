@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	csindex "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/index"
+	csindex "github.com/tidert/tidert/runtime/internal/infrastructure/csearch/index"
 )
 
 func buildIndexNow(t *testing.T, root string) *tindex {

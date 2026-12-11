@@ -3,7 +3,7 @@
 // Package catalog is the part of internal/application/compiler/catalog a harness may use.
 package catalog
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
 
 type DirSource = catalog.DirSource
 type ManifestSource = catalog.ManifestSource

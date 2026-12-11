@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/safego"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/safego"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
 )
 
 var keepaliveTickInterval = 30 * time.Second

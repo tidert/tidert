@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/config"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/server"
+	"github.com/tidert/tidert/harness/hostwire"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/config"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/server"
 )
 
 var (
@@ -33,12 +33,12 @@ func buildWorkerBinaryForD5(t *testing.T) string {
 			d5BinErr = err
 			return
 		}
-		exe := filepath.Join(dir, "fluxrt-worker")
+		exe := filepath.Join(dir, "tide-worker")
 		if runtime.GOOS == "windows" {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		if err := cmd.Run(); err != nil {
@@ -48,7 +48,7 @@ func buildWorkerBinaryForD5(t *testing.T) string {
 		d5BinDir = dir
 	})
 	if d5BinErr != nil {
-		t.Fatalf("build fluxrt-worker: %v", d5BinErr)
+		t.Fatalf("build tide-worker: %v", d5BinErr)
 	}
 	return d5BinDir
 }
@@ -88,7 +88,7 @@ func TestLive_WorkerPool_DispatchesViaProxy(t *testing.T) {
 			BinaryPath:   filepath.Join(binDir, workerExeName()),
 			StartTimeout: 15 * time.Second,
 			Env: map[string]string{
-				"FLUXRT_MODULE_FILESYSTEM_CONFIG": string(fsConfig),
+				"TIDE_MODULE_FILESYSTEM_CONFIG": string(fsConfig),
 			},
 		},
 	}
@@ -191,9 +191,9 @@ func TestLive_WorkerPool_FallsBackToInProc_IfPoolSpawnFails(t *testing.T) {
 
 func workerExeName() string {
 	if runtime.GOOS == "windows" {
-		return "fluxrt-worker.exe"
+		return "tide-worker.exe"
 	}
-	return "fluxrt-worker"
+	return "tide-worker"
 }
 
 func pickEphemeralPort(t *testing.T) int {

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/embeddings"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	bkend "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/backend"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/harness/internal/runtime/context/embeddings"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	bkend "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/backend"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func largeUniverse(n int) (univ []policy.AvailableAction, anchors map[string]string) {

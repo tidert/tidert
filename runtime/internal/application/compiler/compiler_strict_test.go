@@ -5,16 +5,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/platform/hostenv"
 )
 
 func TestStrictMode_CatchesMissingEnvVar(t *testing.T) {
 	hostenv.Allow(true, nil)
 	t.Cleanup(func() { hostenv.Allow(false, nil) })
 	fixPath := filepath.Join("testdata", "invalid_strict", "missing_env_var")
-	envName := "THIS_ENV_VAR_DOES_NOT_EXIST_FLUXRT_STRICT_TEST"
+	envName := "THIS_ENV_VAR_DOES_NOT_EXIST_TIDE_STRICT_TEST"
 
 	if _, ok := os.LookupEnv(envName); ok {
 		t.Skipf("test prerequisite : %s must be unset", envName)

@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health/grpc_health_v1"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 var (
@@ -31,7 +31,7 @@ var (
 func buildLLMWorker(t *testing.T) string {
 	t.Helper()
 	workerOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-worker-llm-*")
+		dir, err := os.MkdirTemp("", "tide-worker-llm-*")
 		if err != nil {
 			workerErr = err
 			return
@@ -41,7 +41,7 @@ func buildLLMWorker(t *testing.T) string {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-llm")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker-llm")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		if err := cmd.Run(); err != nil {
@@ -120,7 +120,7 @@ func TestIntegration_WorkerLLM_ListProvidersViaRPC(t *testing.T) {
 		if p.Name == "anthropic" {
 			hasAnthropic = true
 		}
-		if p.Name == "fluxrt" {
+		if p.Name == "tide" {
 			hasGateway = true
 		}
 	}
@@ -128,7 +128,7 @@ func TestIntegration_WorkerLLM_ListProvidersViaRPC(t *testing.T) {
 		t.Error("missing 'anthropic' provider in worker response")
 	}
 	if !hasGateway {
-		t.Error("missing 'fluxrt' gateway provider")
+		t.Error("missing 'tide' gateway provider")
 	}
 }
 

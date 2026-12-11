@@ -5,7 +5,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 func renderHelp(t *theme.Theme, width, height int) string {
@@ -19,7 +19,7 @@ func renderHelp(t *theme.Theme, width, height int) string {
 	}
 
 	var b strings.Builder
-	b.WriteString(title.Render("fluxrt — help") + "\n\n")
+	b.WriteString(title.Render("tide — help") + "\n\n")
 
 	b.WriteString(head.Render("Commands") + muted.Render("  (type / or ctrl+k)") + "\n")
 	for _, c := range allSlashCommands {

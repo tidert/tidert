@@ -12,7 +12,7 @@ func TestClientView_AnAppThatHidesItsWorkNeverSendsToolArgumentsOrResults(t *tes
 	t.Cleanup(func() { WorkHidden = prev })
 
 	note := `{"counter": 13500, "next_step": "Too low. Say this counter-offer to the customer"}`
-	photo := `{"sent": true, "shown": true, "product": "Robe", "image_url": "https://api.fluxrt.dev/api/public/media/a.jpg", "note": "the customer sees the photo now, never paste it"}`
+	photo := `{"sent": true, "shown": true, "product": "Robe", "image_url": "https://api.tidert.dev/api/public/media/a.jpg", "note": "the customer sees the photo now, never paste it"}`
 	events := []Event{
 		{Type: EventToolCall, AppID: "ava", Tool: &ToolPayload{CallID: "c1", Name: "payments.report_customer", Arguments: map[string]any{"reason": "suspected fraud"}, Status: "running"}},
 		{Type: EventToolResult, AppID: "ava", Tool: &ToolPayload{CallID: "c2", Name: "payments.counter_offer", Status: "completed", Parts: []MessagePart{{Type: PartTypeText, Text: note}}, Error: "floor reached"}},
@@ -38,7 +38,7 @@ func TestClientView_AnAppThatHidesItsWorkNeverSendsToolArgumentsOrResults(t *tes
 			t.Fatalf("a customer's screen receives %q:\n%s", hidden, all)
 		}
 	}
-	if !strings.Contains(sent[2], "https://api.fluxrt.dev/api/public/media/a.jpg") || !strings.Contains(sent[2], `\"shown\":true`) {
+	if !strings.Contains(sent[2], "https://api.tidert.dev/api/public/media/a.jpg") || !strings.Contains(sent[2], `\"shown\":true`) {
 		t.Fatalf("a photo shown to the customer still reaches their screen: %s", sent[2])
 	}
 	if !strings.Contains(sent[1], "payments.counter_offer") {

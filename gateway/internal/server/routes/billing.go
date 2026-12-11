@@ -12,10 +12,10 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stripe/stripe-go/v82"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/billing"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 // BillingHandler serves the user-facing Stripe endpoints (/v1/billing/*)

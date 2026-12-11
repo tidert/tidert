@@ -3,6 +3,6 @@
 // Package jsonrepair is the part of internal/infrastructure/llm/jsonrepair a harness may use.
 package jsonrepair
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/jsonrepair"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/llm/jsonrepair"
 
 var Strings = jsonrepair.Strings

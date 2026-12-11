@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/errclass"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/errclass"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 type EventSink interface {

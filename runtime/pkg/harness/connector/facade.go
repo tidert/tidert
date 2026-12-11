@@ -3,6 +3,6 @@
 // Package connector is the part of internal/infrastructure/connector a harness may use.
 package connector
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/connector"
 
 const ModuleID = connector.ModuleID

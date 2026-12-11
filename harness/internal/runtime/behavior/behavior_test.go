@@ -3,7 +3,7 @@ package behavior
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func ruleActive(defs []ruleDef, id string) bool {

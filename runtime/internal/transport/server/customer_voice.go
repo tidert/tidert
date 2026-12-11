@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 const (
@@ -56,7 +56,7 @@ var countryVoiceLanguage = map[string]string{
 }
 
 // voiceNoteLanguage is the language imposed on a contact's voice note: the server's country decides
-// (FLUXRT_DEFAULT_COUNTRY: a server in Côte d'Ivoire gets French whatever the owner's app is set to), else the owner's
+// (TIDE_DEFAULT_COUNTRY: a server in Côte d'Ivoire gets French whatever the owner's app is set to), else the owner's
 // language, else none and the transcription detects it. Left to guess on a short note in Ivorian French, it wrote
 // German or Turkish and the agent got nonsense.
 func (d *Daemon) voiceNoteLanguage(ctx context.Context, userID string) string {

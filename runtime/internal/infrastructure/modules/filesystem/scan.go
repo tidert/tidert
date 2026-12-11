@@ -38,7 +38,7 @@ func isSkipped(name, absPath string) bool {
 
 	if name == "git" {
 		parent := filepath.Base(filepath.Dir(absPath))
-		if parent == ".fluxrt" {
+		if parent == ".tide" {
 			return true
 		}
 	}
@@ -53,7 +53,7 @@ func IsNoiseDir(name string) bool {
 func isProtectedFile(absPath string) bool {
 	parent := filepath.Base(filepath.Dir(absPath))
 	base := filepath.Base(absPath)
-	return parent == ".fluxrt" && base == "settings.yaml"
+	return parent == ".tide" && base == "settings.yaml"
 }
 
 type grepMatch struct {

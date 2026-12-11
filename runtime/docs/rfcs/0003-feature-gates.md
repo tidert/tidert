@@ -10,7 +10,7 @@ carried in the code and in the configuration:
 
 - a feature that is not stable sits behind a **gate**, declared once in Go with its level, the release that added it,
   the team that owns it and one sentence on what it does;
-- an operator turns gates on or off with `features:` in the configuration file or `FLUXRT_FEATURES__<NAME>`;
+- an operator turns gates on or off with `features:` in the configuration file or `TIDE_FEATURES__<NAME>`;
 - the level sets the default, and the configuration is checked at start: a misspelt gate stops the daemon.
 
 ## 2. Motivation
@@ -50,7 +50,7 @@ Rules checked by `Register`, which panics at start so a mistake never reaches a 
 - `Since`, `Owner` and `Description` are set; `Owner` is a team of MAINTAINERS.md;
 - a name is registered once.
 
-Rules checked by `Configure`, which `fluxrtd` calls before anything else is built:
+Rules checked by `Configure`, which `tided` calls before anything else is built:
 
 - a name the binary does not know is an error that lists the known gates, and nothing of that configuration is applied;
 - turning off a stable gate is an error.
@@ -67,7 +67,7 @@ features:
 ```
 
 ```
-FLUXRT_FEATURES__PARALLEL_PLANNING=true
+TIDE_FEATURES__PARALLEL_PLANNING=true
 ```
 
 The environment wins over the file, as for every other setting. At start the daemon logs every gate that is on and not
@@ -95,7 +95,7 @@ later.
 
 - **One setting per feature, as today.** No common default rule, no check of misspelt names, no list of what is on.
 - **Gates read from the database or a remote service**, as in hosted flag products. That adds a network or disk read
-  to a turn, and a daemon would behave differently from what its configuration file says. Products built on FluxRT can
+  to a turn, and a daemon would behave differently from what its configuration file says. Products built on TideRT can
   still flip gates per deployment through their own configuration.
 - **Build tags.** They need a separate binary per combination, and an operator cannot try a feature without
   rebuilding.

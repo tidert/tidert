@@ -10,9 +10,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/backend"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/loader"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/backend"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/loader"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
 )
 
 type Mode string
@@ -55,7 +55,7 @@ var ErrModelLoading = errors.New("embeddings: the model is still being downloade
 func NewManager(baseDir string, mode Mode, quantized bool, log *slog.Logger) *Manager {
 	if baseDir == "" {
 		home, _ := os.UserHomeDir()
-		baseDir = filepath.Join(home, ".fluxrt", "models")
+		baseDir = filepath.Join(home, ".tide", "models")
 	}
 	if mode == "" {
 		mode = ModeAuto
@@ -92,7 +92,7 @@ func ResolveModelDir(configuredBaseDir string) string {
 	baseDir := configuredBaseDir
 	if baseDir == "" {
 		home, _ := os.UserHomeDir()
-		baseDir = filepath.Join(home, ".fluxrt", "models")
+		baseDir = filepath.Join(home, ".tide", "models")
 	}
 	return filepath.Join(baseDir, DefaultModel)
 }

@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func buildWith(t *testing.T, mutate func(*config.Config)) error {
 	t.Helper()
-	t.Setenv("FLUXRT_GATEWAY_DB_MAX_CONNS", "4")
+	t.Setenv("TIDE_GATEWAY_DB_MAX_CONNS", "4")
 	cfg := config.Load()
 	cfg.DatabaseURL = dbtest.DSN(t)
 	cfg.MasterKey = strings.Repeat("ab", 32)

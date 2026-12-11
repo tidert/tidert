@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
+	"github.com/tidert/tidert/runtime/internal/application/identity"
 )
 
 func benchSession(b *testing.B) (*appMgrHarness, string) {

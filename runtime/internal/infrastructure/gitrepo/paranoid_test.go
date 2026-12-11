@@ -53,7 +53,7 @@ func TestParanoid_ConcurrentWritesSameRepo(t *testing.T) {
 		t.Fatalf("expected a clean tree after all commits, still pending: %+v", ch)
 	}
 
-	gitDir := filepath.Join(dir, ".fluxrt", "git")
+	gitDir := filepath.Join(dir, ".tide", "git")
 	runGit(t, gitDir, dir, "fsck", "--full", "--strict")
 
 	out := runGit(t, gitDir, dir, "ls-tree", "-r", "--name-only", "HEAD")
@@ -103,7 +103,7 @@ func TestParanoid_CorruptShadowNeverPanics(t *testing.T) {
 		if _, err := r.EnsureBaseline(); err != nil {
 			t.Fatal(err)
 		}
-		gitDir := filepath.Join(dir, ".fluxrt", "git")
+		gitDir := filepath.Join(dir, ".tide", "git")
 		if err := os.WriteFile(filepath.Join(gitDir, "HEAD"), []byte("ref: refs/heads/\x00\x00garbage"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -129,7 +129,7 @@ func TestParanoid_CorruptShadowNeverPanics(t *testing.T) {
 		if _, err := r.Commit("a", []string{"a.txt"}); err != nil {
 			t.Fatal(err)
 		}
-		gitDir := filepath.Join(dir, ".fluxrt", "git")
+		gitDir := filepath.Join(dir, ".tide", "git")
 		_ = os.RemoveAll(filepath.Join(gitDir, "objects"))
 		assertNoPanic(t, func() {
 			if r2, err := Open(dir); err == nil && r2 != nil {

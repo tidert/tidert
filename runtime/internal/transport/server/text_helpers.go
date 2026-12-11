@@ -3,7 +3,7 @@ package server
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/strutil"
+	"github.com/tidert/tidert/runtime/internal/platform/strutil"
 )
 
 func cut(s string, n int) string {

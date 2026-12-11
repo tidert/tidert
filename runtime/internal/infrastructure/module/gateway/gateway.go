@@ -11,13 +11,13 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
-const EnvGatewayAddr = "FLUXRT_SERVICE_GATEWAY_ADDR"
+const EnvGatewayAddr = "TIDE_SERVICE_GATEWAY_ADDR"
 
-const EnvGatewaySecret = "FLUXRT_SERVICE_GATEWAY_SECRET"
+const EnvGatewaySecret = "TIDE_SERVICE_GATEWAY_SECRET"
 
 type EmbedFunc func(ctx context.Context, req *embeddings.EmbedRequest) (*embeddings.EmbedResponse, error)
 

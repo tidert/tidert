@@ -13,7 +13,7 @@ import (
 	lkproto "github.com/livekit/protocol/livekit"
 	lksdk "github.com/livekit/server-sdk-go/v2"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestVoiceRooms_ACallerGetsARoomForTheirOwnSessionWithTheAgentAlreadyInside(t *testing.T) {

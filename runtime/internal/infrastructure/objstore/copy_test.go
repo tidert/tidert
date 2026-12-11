@@ -6,14 +6,14 @@ import (
 	"io"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore/objstoretest"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore/objstoretest"
 )
 
 func TestCopy_AWholeBucketMovesToOurOwnServersAndBack(t *testing.T) {
 	ctx := context.Background()
 	f := objstoretest.New()
 	defer f.Close()
-	r2, err := NewS3(Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "fluxrt-images")
+	r2, err := NewS3(Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "tide-images")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,26 +67,26 @@ func TestCopy_AWholeBucketMovesToOurOwnServersAndBack(t *testing.T) {
 	// And back, the same way.
 	back := objstoretest.New()
 	defer back.Close()
-	other, _ := NewS3(Config{Endpoint: back.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "fluxrt-images")
+	other, _ := NewS3(Config{Endpoint: back.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "tide-images")
 	if rep, err := Copy(ctx, own, other, "", 4, true); err != nil || rep.Copied != 3 {
 		t.Fatalf("from our servers to any S3 store: %+v %v", rep, err)
 	}
 }
 
 func TestFromEnv_NeutralNamesAndTheR2NamesOfBefore(t *testing.T) {
-	for _, k := range []string{"FLUXRT_OBJECTS_ENDPOINT", "FLUXRT_R2_ENDPOINT", "FLUXRT_R2_ACCOUNT_ID", "FLUXRT_OBJECTS_REGION",
-		"FLUXRT_OBJECTS_ACCESS_KEY_ID", "FLUXRT_R2_ACCESS_KEY_ID", "FLUXRT_OBJECTS_SECRET_ACCESS_KEY", "FLUXRT_R2_SECRET_ACCESS_KEY",
-		"FLUXRT_OBJECTS_PUBLIC_BUCKET", "FLUXRT_R2_PUBLIC_BUCKET", "FLUXRT_OBJECTS_PRIVATE_BUCKET", "FLUXRT_R2_PRIVATE_BUCKET"} {
+	for _, k := range []string{"TIDE_OBJECTS_ENDPOINT", "TIDE_R2_ENDPOINT", "TIDE_R2_ACCOUNT_ID", "TIDE_OBJECTS_REGION",
+		"TIDE_OBJECTS_ACCESS_KEY_ID", "TIDE_R2_ACCESS_KEY_ID", "TIDE_OBJECTS_SECRET_ACCESS_KEY", "TIDE_R2_SECRET_ACCESS_KEY",
+		"TIDE_OBJECTS_PUBLIC_BUCKET", "TIDE_R2_PUBLIC_BUCKET", "TIDE_OBJECTS_PRIVATE_BUCKET", "TIDE_R2_PRIVATE_BUCKET"} {
 		t.Setenv(k, "")
 	}
-	t.Setenv("FLUXRT_OBJECTS_ENDPOINT", "https://objects.fluxrt.internal")
-	t.Setenv("FLUXRT_OBJECTS_REGION", "us-east-1")
-	t.Setenv("FLUXRT_OBJECTS_ACCESS_KEY_ID", "k")
-	t.Setenv("FLUXRT_OBJECTS_SECRET_ACCESS_KEY", "s")
-	t.Setenv("FLUXRT_OBJECTS_PUBLIC_BUCKET", "images")
-	t.Setenv("FLUXRT_R2_PRIVATE_BUCKET", "media")
+	t.Setenv("TIDE_OBJECTS_ENDPOINT", "https://objects.tide.internal")
+	t.Setenv("TIDE_OBJECTS_REGION", "us-east-1")
+	t.Setenv("TIDE_OBJECTS_ACCESS_KEY_ID", "k")
+	t.Setenv("TIDE_OBJECTS_SECRET_ACCESS_KEY", "s")
+	t.Setenv("TIDE_OBJECTS_PUBLIC_BUCKET", "images")
+	t.Setenv("TIDE_R2_PRIVATE_BUCKET", "media")
 	c, ok := FromEnv()
-	if !ok || c.Endpoint != "https://objects.fluxrt.internal" || c.Region != "us-east-1" || c.PrivateBucket != "media" {
+	if !ok || c.Endpoint != "https://objects.tide.internal" || c.Region != "us-east-1" || c.PrivateBucket != "media" {
 		t.Fatalf("our own store is configured by its endpoint, the R2 names still read: %+v", c)
 	}
 }

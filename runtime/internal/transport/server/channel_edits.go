@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func chanEditsOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_EDITS")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_EDITS")), "on")
 }
 
 func (d *Daemon) editNote(sid, key, text string, deleted bool) (string, bool) {

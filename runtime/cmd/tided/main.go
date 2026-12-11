@@ -7,38 +7,38 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/harness/hostwire"
+	"github.com/tidert/tidert/harness/hostwire"
 
 	"github.com/kardianos/service"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/singleton"
+	"github.com/tidert/tidert/runtime/internal/platform/singleton"
 	_ "go.uber.org/automaxprocs"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/memwatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/pathutil"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/version"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/memwatch"
+	"github.com/tidert/tidert/runtime/internal/platform/pathutil"
+	"github.com/tidert/tidert/runtime/internal/platform/version"
+	"github.com/tidert/tidert/runtime/internal/transport/server"
 
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/decide"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/imagetool"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/phone"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/previewshot"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/web"
-	_ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/workspace"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/connector"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/appdb"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/browser"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/catalog"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/decide"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/imagetool"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/lsp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/phone"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/previewshot"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/scheduler"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/web"
+	_ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/workspace"
 )
 
 type program struct {
@@ -94,14 +94,14 @@ func (p *program) Start(service.Service) error {
 	p.cancel = cancel
 	p.done = make(chan struct{})
 	home, _ := os.UserHomeDir()
-	memwatch.Start(ctx, memwatch.FromEnv(filepath.Join(home, ".fluxrt")), nil)
+	memwatch.Start(ctx, memwatch.FromEnv(filepath.Join(home, ".tide")), nil)
 
 	go func() {
 		defer close(p.done)
 		if err := d.Start(ctx); err != nil && ctx.Err() == nil {
 			_ = p.logger.Errorf("daemon stopped with error: %v", err)
 			// Leave, so that the service manager sees the failure and restarts.
-			fmt.Fprintln(os.Stderr, "fluxrtd:", err)
+			fmt.Fprintln(os.Stderr, "tided:", err)
 			os.Exit(1)
 		}
 	}()
@@ -130,11 +130,11 @@ func main() {
 	// whose home is not the user's, so the installer has to name the profile it
 	// installed for. Recorded in the service's environment and honoured on every
 	// later start.
-	dataDir := flag.String("data", "", "Data directory to serve (defaults to ~/.fluxrt)")
+	dataDir := flag.String("data", "", "Data directory to serve (defaults to ~/.tide)")
 	showVersion := flag.Bool("version", false, "Print version and exit")
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("fluxrtd " + version.String())
+		fmt.Println("tided " + version.String())
 		return
 	}
 	action := flag.Arg(0)
@@ -150,9 +150,9 @@ func main() {
 	}
 
 	svcConfig := &service.Config{
-		Name:             "fluxrtd",
-		DisplayName:      "FluxRT Daemon",
-		Description:      "FluxRT declarative AI agent daemon.",
+		Name:             "tided",
+		DisplayName:      "TideRT Daemon",
+		Description:      "TideRT declarative AI agent daemon.",
 		Arguments:        []string{"-config", absConfig, "run"},
 		WorkingDirectory: filepath.Dir(absConfig),
 		Option: service.KeyValue{
@@ -199,13 +199,13 @@ func main() {
 			fmt.Fprintf(os.Stderr, "status: %v\n", err)
 			os.Exit(1)
 		}
-		fmt.Printf("fluxrtd: %s\n", statusText(st))
+		fmt.Printf("tided: %s\n", statusText(st))
 	case "install", "uninstall", "start", "stop", "restart":
 		if err := service.Control(s, action); err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", action, err)
 			os.Exit(1)
 		}
-		fmt.Printf("fluxrtd: %s ok\n", action)
+		fmt.Printf("tided: %s ok\n", action)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q (install|uninstall|start|stop|restart|status|run|key)\n", action)
 		os.Exit(2)

@@ -1,12 +1,12 @@
-# FluxRT Go - Makefile
+# TideRT Go - Makefile
 # Local dev: build for the current platform only.
 # Cross-platform releases: use GoReleaser (goreleaser release).
 
-BINARY_DAEMON := fluxrtd
+BINARY_DAEMON := tided
 # The core, the default harness and the daemon are separate Go modules.
-MODULES := . ../harness cmd/fluxrtd
-BINARY_CLI    := fluxrt
-PKG           := github.com/fluxrt/fluxrt
+MODULES := . ../harness cmd/tided
+BINARY_CLI    := tide
+PKG           := github.com/tidert/tidert
 VERSION       := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILD_DATE    := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS       := -s -w \
@@ -22,10 +22,10 @@ else
 	EXT :=
 endif
 
-WORKERS  := fluxrt-worker fluxrt-worker-llm fluxrt-worker-embeddings fluxrt-worker-tokenizer
-SERVICES := fluxrt-background fluxrt-voice
+WORKERS  := tide-worker tide-worker-llm tide-worker-embeddings tide-worker-tokenizer
+SERVICES := tide-background tide-voice
 ALL_BINS := $(BINARY_DAEMON) $(BINARY_CLI) $(WORKERS) $(SERVICES)
-DIST     := dist/fluxrt-$(VERSION)
+DIST     := dist/tide-$(VERSION)
 
 .PHONY: all
 all: tidy build
@@ -42,7 +42,7 @@ vendor:
 build: build-daemon build-cli build-workers build-services
 
 VOICE_ROOMS ?= 0
-OPUS_ROOT ?= $(HOME)/.fluxrt/tools/opus/root
+OPUS_ROOT ?= $(HOME)/.tide/tools/opus/root
 DAEMON_TAGS := treesitter
 DAEMON_ENV :=
 ifeq ($(VOICE_ROOMS),1)
@@ -52,22 +52,22 @@ endif
 
 .PHONY: build-daemon
 build-daemon:
-	$(DAEMON_ENV) $(GO) build -C cmd/fluxrtd $(GOFLAGS) -tags "$(DAEMON_TAGS)" -ldflags "$(LDFLAGS)" -o $(CURDIR)/bin/$(BINARY_DAEMON)$(EXT) .
+	$(DAEMON_ENV) $(GO) build -C cmd/tided $(GOFLAGS) -tags "$(DAEMON_TAGS)" -ldflags "$(LDFLAGS)" -o $(CURDIR)/bin/$(BINARY_DAEMON)$(EXT) .
 
 .PHONY: build-cli
 build-cli:
-	$(GO) build $(GOFLAGS) -ldflags "-s -w" -o bin/$(BINARY_CLI)$(EXT) ./cmd/fluxrt
+	$(GO) build $(GOFLAGS) -ldflags "-s -w" -o bin/$(BINARY_CLI)$(EXT) ./cmd/tide
 
 # Directory holding libtokenizers.a (daulet/tokenizers native lib), linked
 # statically into the tokenizer worker for the `localtok` HF-tokenizer backend.
 # Defaults to the local dev install; CI overrides it to the path it downloads
 # the pinned release into.
-TOKENIZERS_LIB_DIR ?= $(HOME)/.fluxrt/tools/lib
+TOKENIZERS_LIB_DIR ?= $(HOME)/.tide/tools/lib
 
 .PHONY: build-workers
 build-workers:
 	@for w in $(WORKERS); do \
-		if [ "$$w" = "fluxrt-worker-tokenizer" ] && [ -f "$(TOKENIZERS_LIB_DIR)/libtokenizers.a" ]; then \
+		if [ "$$w" = "tide-worker-tokenizer" ] && [ -f "$(TOKENIZERS_LIB_DIR)/libtokenizers.a" ]; then \
 			echo "building $$w with localtok (lib: $(TOKENIZERS_LIB_DIR))"; \
 			CGO_ENABLED=1 CGO_LDFLAGS="-L$(TOKENIZERS_LIB_DIR)" \
 				$(GO) build $(GOFLAGS) -tags "treesitter localtok" -ldflags "$(LDFLAGS)" -o bin/$$w$(EXT) ./cmd/$$w || exit 1; \
@@ -122,7 +122,7 @@ install-tools:
 
 .PHONY: docker-build
 docker-build:
-	docker build -f Dockerfile -t fluxrt:$(VERSION) ..
+	docker build -f Dockerfile -t tide:$(VERSION) ..
 
 .PHONY: help
 .PHONY: bench
@@ -140,7 +140,7 @@ help:
 	@echo "  run            - Build and run daemon"
 	@echo "  test           - Run tests with race detector"
 	@echo "  test-coverage  - Generate coverage report"
-	@echo "  bench          - FluxRT vs LangGraph, same agent and mock model (bench/README.md)"
+	@echo "  bench          - TideRT vs LangGraph, same agent and mock model (bench/README.md)"
 	@echo "  lint           - Run vet + golangci-lint"
 	@echo "  clean          - Remove build artifacts"
 

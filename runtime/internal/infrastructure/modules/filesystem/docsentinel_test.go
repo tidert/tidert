@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/docstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/docstore"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 func seedDoc(t *testing.T, root string) string {

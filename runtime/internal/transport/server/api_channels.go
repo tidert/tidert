@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -186,10 +186,10 @@ func (d *Daemon) webhookBaseURL() string {
 			return u
 		}
 	}
-	if u := strings.TrimRight(strings.TrimSpace(os.Getenv("FLUXRT_BG_PUBLIC_URL")), "/"); u != "" {
+	if u := strings.TrimRight(strings.TrimSpace(os.Getenv("TIDE_BG_PUBLIC_URL")), "/"); u != "" {
 		return u
 	}
-	if addr := strings.TrimSpace(os.Getenv("FLUXRT_BG_HTTP_ADDR")); addr != "" {
+	if addr := strings.TrimSpace(os.Getenv("TIDE_BG_HTTP_ADDR")); addr != "" {
 		if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
 			return strings.TrimRight(addr, "/")
 		}
@@ -207,7 +207,7 @@ func (d *Daemon) webhookInternalBaseURL() string {
 			return u
 		}
 	}
-	if addr := strings.TrimSpace(os.Getenv("FLUXRT_BG_HTTP_ADDR")); addr != "" {
+	if addr := strings.TrimSpace(os.Getenv("TIDE_BG_HTTP_ADDR")); addr != "" {
 		if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
 			return strings.TrimRight(addr, "/")
 		}

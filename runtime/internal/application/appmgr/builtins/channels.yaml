@@ -8,7 +8,7 @@
 apps:
   # - fondations (légères, embarquées) -
   chat:                  { server: true,  hub: true,  provision: builtin }
-  # Sert le dock « Ask AI » / bouton "Build with AI" de FluxRT Studio
+  # Sert le dock « Ask AI » / bouton "Build with AI" de TideRT Studio
   # (embed/chat?app=builder-assistant) : sans server:true elle n'existe que
   # sur les daemons où quelqu'un l'a installée à la main (ex: en local), et
   # le dock tombe sur une app absente -> "app_not_found" côté daemon, que le
@@ -18,7 +18,7 @@ apps:
   # Powers the Embed tab's "AI stylist": a hidden one_shot agent invoked to turn
   # a brief (+ optional site URL) into a chat-widget theme. Without server:true
   # it never installs in prod and the invoke returns app_not_found -> the client
-  # shows "This version of FluxRT is out of date." hub:false - internal only.
+  # shows "This version of TideRT is out of date." hub:false - internal only.
   embed-stylist:         { server: true,  hub: false, provision: builtin }
   # Fundi, the Studio's builder: /agents/studio-builder.
   studio-builder:        { server: true,  hub: false, provision: builtin }

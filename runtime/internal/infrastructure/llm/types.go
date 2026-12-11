@@ -57,7 +57,7 @@ type ContentPart struct {
 	Thumbnail string `json:"thumbnail,omitempty"`
 	// Detail is OpenAI's per-image vision fidelity hint (low/high/auto) - see
 	// internal/infrastructure/llm/bifrost/content_blocks.go, which forwards it to bifrost's
-	// own ChatInputImage.Detail (that field already existed there; FluxRT
+	// own ChatInputImage.Detail (that field already existed there; TideRT
 	// never populated it).
 	Detail       string        `json:"detail,omitempty"`
 	CacheControl *CacheControl `json:"cache_control,omitempty"`

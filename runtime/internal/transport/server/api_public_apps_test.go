@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 func newPublicAppsHarness(t *testing.T) *appMgrHarness {
@@ -112,7 +112,7 @@ func TestIsPubliclyVisible(t *testing.T) {
 		{"builtin source", &appmgr.App{Enabled: true, Source: "builtin://chat"}, true},
 		{"disabled", &appmgr.App{Enabled: false, Source: "builtin://chat"}, false},
 		{"local source", &appmgr.App{Enabled: true, Source: "/home/ada/my-app"}, false},
-		{"hub source", &appmgr.App{Enabled: true, Source: "https://hub.fluxrt.dev/x"}, false},
+		{"hub source", &appmgr.App{Enabled: true, Source: "https://hub.tidert.dev/x"}, false},
 		{"owned", &appmgr.App{Enabled: true, Source: "builtin://chat", OwnerUserID: "alice"}, false},
 		{"debug", &appmgr.App{Enabled: true, Source: "builtin://chat", Visibility: appmgr.VisibilityDebug}, false},
 		{"empty visibility", &appmgr.App{Enabled: true, Source: "builtin://chat", Visibility: ""}, true},

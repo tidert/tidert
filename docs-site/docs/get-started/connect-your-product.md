@@ -9,7 +9,7 @@ sidebar_position: 3
 The whole path of a real product, on your machine: a small shop with its own
 customers, its own tools over MCP, an approval card it writes itself, and its
 own chat page. The example lives in
-[`runtime/examples/connect-your-product`](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product);
+[`runtime/examples/connect-your-product`](https://github.com/tidert/tidert/tree/main/runtime/examples/connect-your-product);
 the CI runs it end to end on every change, with a mock model.
 
 A small shop plugs in an assistant the way a real product does, with nothing
@@ -54,8 +54,8 @@ export SHOP_CLIENT_SECRET_SHA256=$(printf %s "$SHOP_CLIENT_SECRET" | sha256sum |
 # The shop runs on this machine. With auth on, the runtime refuses MCP servers
 # on local or private addresses (an SSRF guard); turn it off for this example
 # only. On a server, keep it on and name a private host in
-# FLUXRT_MCP_PRIVATE_HOSTS instead.
-export FLUXRT_EGRESS_GUARD=0
+# TIDE_MCP_PRIVATE_HOSTS instead.
+export TIDE_EGRESS_GUARD=0
 
 # The model the agent runs on.
 export MODEL_BASE_URL=https://api.openai.com/v1 MODEL=gpt-4.1-mini MODEL_API_KEY=sk-...
@@ -70,7 +70,7 @@ go run ./examples/connect-your-product/shop
 Terminal 2, the runtime:
 
 ```bash
-./bin/fluxrtd -config examples/connect-your-product/runtime.yaml run
+./bin/tided -config examples/connect-your-product/runtime.yaml run
 ```
 
 Open <http://127.0.0.1:3000>, sign in as Alice, and try:

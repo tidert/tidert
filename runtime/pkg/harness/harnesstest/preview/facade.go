@@ -3,4 +3,4 @@
 // Package preview is the part of internal/infrastructure/modules/preview a harness may use.
 package preview
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/preview"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/preview"

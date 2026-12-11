@@ -13,8 +13,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 type ChatScreen struct {
@@ -1652,7 +1652,7 @@ func friendlyError(reason string) string {
 	low := strings.ToLower(reason)
 	switch {
 	case strings.Contains(low, "401") && (strings.Contains(low, "provider") || strings.Contains(low, "gateway") || strings.Contains(low, "bifrost")):
-		return "gateway rejected your token (401) — run `fluxrt login` to renew"
+		return "gateway rejected your token (401) — run `tide login` to renew"
 	case strings.Contains(low, "context deadline exceeded"), strings.Contains(low, "timeout"):
 		return "LLM call timed out — try again, or check the gateway"
 	case strings.Contains(low, "connection refused"), strings.Contains(low, "no such host"):

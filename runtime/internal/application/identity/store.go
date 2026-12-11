@@ -12,7 +12,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 var (
@@ -26,7 +26,7 @@ const maxHandleLen = 32
 
 var reservedHandles = map[string]bool{
 	"all": true, "tous": true, "here": true, "everyone": true, "channel": true,
-	"team": true, "me": true, "you": true, "human": true, "system": true, "fluxrt": true,
+	"team": true, "me": true, "you": true, "human": true, "system": true, "tide": true,
 }
 
 func NormalizeHandle(s string) string {

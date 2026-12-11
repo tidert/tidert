@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Runs the same agent on FluxRT and on LangGraph against the same mock model,
+# Runs the same agent on TideRT and on LangGraph against the same mock model,
 # at several concurrency levels, and prints one table.
 #
 #   bench/run.sh                     # both runtimes, c = 1 10 100
-#   ONLY=fluxrt bench/run.sh       # one runtime
+#   ONLY=tide bench/run.sh       # one runtime
 #   LEVELS="1 50" TURNS=5 bench/run.sh
 #   LATENCY=200ms bench/run.sh       # each model call takes 200 ms
 #
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-WORK=${WORK:-$(mktemp -d -t fluxrt-bench-XXXX)}
+WORK=${WORK:-$(mktemp -d -t tide-bench-XXXX)}
 LEVELS=${LEVELS:-"1 10 100"}
 TURNS=${TURNS:-5}
 LATENCY=${LATENCY:-0s}
@@ -69,12 +69,12 @@ run_levels() { # target, url, pids, extra args...
   done
 }
 
-# ---------------------------------------------------------------- FluxRT
+# ---------------------------------------------------------------- TideRT
 if [ "$ONLY" != "langgraph" ]; then
-  say "FluxRT on :$DG_PORT"
+  say "TideRT on :$DG_PORT"
   DG="http://127.0.0.1:$DG_PORT"
   mkdir -p "$WORK/dg/app/bench-agent"
-  sed "s|__MOCK_URL__|$MOCK|" "$ROOT/bench/fluxrt/bench-agent/app.yaml" >"$WORK/dg/app/bench-agent/app.yaml"
+  sed "s|__MOCK_URL__|$MOCK|" "$ROOT/bench/tide/bench-agent/app.yaml" >"$WORK/dg/app/bench-agent/app.yaml"
   cat >"$WORK/dg/config.yaml" <<EOF
 server:
   host: "127.0.0.1"
@@ -87,7 +87,7 @@ public_api:
   enabled: true
 database:
   driver: sqlite
-  dsn: "$WORK/dg/fluxrt.db"
+  dsn: "$WORK/dg/tide.db"
 sessions:
   root: "$WORK/dg/sessions"
 apps:
@@ -96,9 +96,9 @@ logging:
   level: warn
 EOF
   T0=$(date +%s%N)
-  # The API limits each key (FLUXRT_API_REQUESTS_PER_MIN, 600 by default): lifted, or it is what
+  # The API limits each key (TIDE_API_REQUESTS_PER_MIN, 600 by default): lifted, or it is what
   # gets measured. LangGraph has no such limit.
-  FLUXRT_API_REQUESTS_PER_MIN=100000000 "$ROOT/bin/fluxrtd" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/fluxrtd.log" 2>&1 &
+  TIDE_API_REQUESTS_PER_MIN=100000000 "$ROOT/bin/tided" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/tided.log" 2>&1 &
   DG_PID=$!
   PIDS+=($DG_PID)
   wait_http "$DG/ready" 60
@@ -111,16 +111,16 @@ EOF
   KEY=$(curl -fsS "${H[@]}" -X POST "$DG/api/published-projects/$PROJECT/keys" -d '{"kind":"sk"}' | jq -r '.key // empty')
   [ -n "$KEY" ] || { echo "could not create a project key" >&2; exit 1; }
 
-  say "FluxRT: warm-up"
-  "$WORK/load" -target fluxrt -url "$DG" -key "$KEY" -c 4 -turns 2 -convs 8 >/dev/null
-  say "FluxRT: idle memory $(awk '/VmRSS/{printf "%.0f MB", $2/1024}' /proc/$DG_PID/status 2>/dev/null || echo n/a) (daemon only)"
-  run_levels fluxrt "$DG" "$DG_PID" -key "$KEY"
-  check_calls FluxRT
+  say "TideRT: warm-up"
+  "$WORK/load" -target tide -url "$DG" -key "$KEY" -c 4 -turns 2 -convs 8 >/dev/null
+  say "TideRT: idle memory $(awk '/VmRSS/{printf "%.0f MB", $2/1024}' /proc/$DG_PID/status 2>/dev/null || echo n/a) (daemon only)"
+  run_levels tide "$DG" "$DG_PID" -key "$KEY"
+  check_calls TideRT
   kill "$DG_PID" 2>/dev/null || true
 fi
 
 # ---------------------------------------------------------------- LangGraph
-if [ "$ONLY" != "fluxrt" ]; then
+if [ "$ONLY" != "tide" ]; then
   say "LangGraph on :$LG_PORT"
   LG="http://127.0.0.1:$LG_PORT"
   if [ ! -x "$WORK/venv/bin/uvicorn" ]; then
@@ -138,7 +138,7 @@ if [ "$ONLY" != "fluxrt" ]; then
   say "LangGraph: warm-up"
   "$WORK/load" -target langgraph -url "$LG" -c 4 -turns 2 -convs 8 >/dev/null
   run_levels langgraph "$LG" "$LG_PID"
-  check_calls "FluxRT + LangGraph"
+  check_calls "TideRT + LangGraph"
   kill "$LG_PID" 2>/dev/null || true
 fi
 

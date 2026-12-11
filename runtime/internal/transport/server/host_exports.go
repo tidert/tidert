@@ -3,10 +3,10 @@ package server
 import (
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // Host pieces a harness can be tested against without the whole daemon.

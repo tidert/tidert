@@ -9,13 +9,13 @@ import (
 	"os/exec"
 	"path/filepath"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 // RunGit runs the real git CLI against workdir/.git ONLY, with the workdir as
 // the work tree. GIT_DIR/GIT_WORK_TREE are pinned so git can never discover or
-// touch the daemon's internal shadow store (.fluxrt/git) — that stays the
-// private baseline for the change/diff view. `.fluxrt/` is also kept in the
+// touch the daemon's internal shadow store (.tide/git) — that stays the
+// private baseline for the change/diff view. `.tide/` is also kept in the
 // repo's exclude so `git add -A` never stages it.
 //
 // When a token is supplied it is injected per-invocation, scoped to github.com,

@@ -18,65 +18,65 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/eventbus"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/credentials"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/decide"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/diskguard"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/dispatch"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/mediagen"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulescope"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/provision"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/publicapi"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/skills"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/userskills"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/usersnippets"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/cgjail"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcpservers"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/middlewareplugin"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/gateway"
-	appdbmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/appdb"
-	bashmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/bash"
-	catalogmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/database"
-	httpmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/http"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	phonemod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/phone"
-	vcsmod "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/vcs"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/tokenizer"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/errsink"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/http"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/realtime/socketio"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/httplimit"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/bgtask"
+	"github.com/tidert/tidert/runtime/internal/application/blobstore"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/contextsvc"
+	"github.com/tidert/tidert/runtime/internal/application/core/eventbus"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/application/credentials"
+	"github.com/tidert/tidert/runtime/internal/application/decide"
+	"github.com/tidert/tidert/runtime/internal/application/diskguard"
+	"github.com/tidert/tidert/runtime/internal/application/dispatch"
+	"github.com/tidert/tidert/runtime/internal/application/hooks"
+	"github.com/tidert/tidert/runtime/internal/application/mediagen"
+	"github.com/tidert/tidert/runtime/internal/application/modulescope"
+	"github.com/tidert/tidert/runtime/internal/application/modulesettings"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/provision"
+	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/skills"
+	"github.com/tidert/tidert/runtime/internal/application/userskills"
+	"github.com/tidert/tidert/runtime/internal/application/usersnippets"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/cgjail"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/mcphub"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/mcpservers"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/middlewareplugin"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/gateway"
+	appdbmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/appdb"
+	bashmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/bash"
+	catalogmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/catalog"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/database"
+	httpmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/http"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	phonemod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/phone"
+	vcsmod "github.com/tidert/tidert/runtime/internal/infrastructure/modules/vcs"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/tokenizer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/errsink"
+	"github.com/tidert/tidert/runtime/internal/platform/hostenv"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/internal/transport/http"
+	"github.com/tidert/tidert/runtime/internal/transport/realtime/socketio"
+	"github.com/tidert/tidert/runtime/internal/transport/server/httplimit"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
+	"github.com/tidert/tidert/runtime/pkg/module"
 	"github.com/lmittmann/tint"
 	"gorm.io/gorm"
 )
@@ -264,9 +264,9 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		return nil, fmt.Errorf("bootstrap: migrate: %w", err)
 	}
 	db.TrustAbsence(gdb)
-	scope, err := modulescope.Parse(os.Getenv("FLUXRT_PRODUCT_SCOPES"))
+	scope, err := modulescope.Parse(os.Getenv("TIDE_PRODUCT_SCOPES"))
 	if err != nil {
-		logger.Error("module scope: FLUXRT_PRODUCT_SCOPES is not valid JSON, nothing is observed", "err", err.Error())
+		logger.Error("module scope: TIDE_PRODUCT_SCOPES is not valid JSON, nothing is observed", "err", err.Error())
 		scope = nil
 	}
 	if scope != nil {
@@ -379,7 +379,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 			authVal = &JWTAuthValidator{Verifier: jwtVerifier, DevMode: cfg.Auth.DevMode}
 		}
 		if cfg.Auth.Issuer != "" {
-			startRevocationFeed(revocationFeedURL(cfg.Auth.JWKSURL, os.Getenv("FLUXRT_AUTH_URL")), logger)
+			startRevocationFeed(revocationFeedURL(cfg.Auth.JWKSURL, os.Getenv("TIDE_AUTH_URL")), logger)
 		}
 	}
 	var gatewayTokens *GatewayTokens
@@ -458,8 +458,8 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		appSecrets = newPersistedSecretStore(gdb, sealer)
 	}
 
-	if cfg.Apps.Hub.DaemonKey != "" && os.Getenv("FLUXRT_DAEMON_KEY") == "" {
-		_ = os.Setenv("FLUXRT_DAEMON_KEY", cfg.Apps.Hub.DaemonKey)
+	if cfg.Apps.Hub.DaemonKey != "" && os.Getenv("TIDE_DAEMON_KEY") == "" {
+		_ = os.Setenv("TIDE_DAEMON_KEY", cfg.Apps.Hub.DaemonKey)
 	}
 
 	d := &Daemon{
@@ -514,7 +514,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	// errors.db); the admin dashboard is served by the web client, which reads
 	// that file. A failure to open it is non-fatal — capture degrades to a no-op.
 	if home, herr := os.UserHomeDir(); herr == nil {
-		if es, eerr := errsink.New(filepath.Join(home, ".fluxrt", "errors.db"), logger); eerr == nil {
+		if es, eerr := errsink.New(filepath.Join(home, ".tide", "errors.db"), logger); eerr == nil {
 			d.errsink = es
 			// Route every recovered goroutine panic into the error store so the
 			// admin dashboard sees them, not just the log. Capture is nil-safe
@@ -621,7 +621,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.D
 		if err != nil {
 			return nil, nil, sessionstore.Paths{}, fmt.Errorf("resolve session root: %w", err)
 		}
-		root = filepath.Join(home, ".fluxrt", "sessions")
+		root = filepath.Join(home, ".tide", "sessions")
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, nil, sessionstore.Paths{}, fmt.Errorf("mkdir session root: %w", err)
@@ -664,7 +664,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger) (*sessionstore.D
 
 func manifestDirsFor() []string {
 	out := []string{}
-	if v := os.Getenv("FLUXRT_MANIFESTS"); v != "" {
+	if v := os.Getenv("TIDE_MANIFESTS"); v != "" {
 		out = append(out, v)
 	}
 	if exe, err := os.Executable(); err == nil {
@@ -967,7 +967,7 @@ func (d *Daemon) buildEngine() {
 
 	compactor := newContextCompactor(d.sessionStore, d.appMgr, d.llmClient, d.logger)
 	compactor.pin = contextPinInstruction()
-	compactor.userReserve = envPositiveInt("FLUXRT_CONTEXT_USER_RESERVE", 0)
+	compactor.userReserve = envPositiveInt("TIDE_CONTEXT_USER_RESERVE", 0)
 	compactor.touch = d.touchContext
 	compactor.touchSync = d.touchContextSync
 	compactor.credResolver = d.credResolver
@@ -993,7 +993,7 @@ func (d *Daemon) buildEngine() {
 			slider := newSummarySlider(d.sessionStore, compactor, d.llmClient, d.logger, workers)
 			d.summarySlider = slider
 			compactor.slide = true
-			compactor.slideKeep = envFloat("FLUXRT_CONTEXT_SLIDE_KEEP", 0.75)
+			compactor.slideKeep = envFloat("TIDE_CONTEXT_SLIDE_KEEP", 0.75)
 			compactor.prepare = slider.Touch
 			host.PrepareSummary = slider.Touch
 		}

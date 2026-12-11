@@ -9,14 +9,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/background"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 // APIKeysHandler exposes the CRUD endpoints for personal API keys.
 // Mounted under /v1/api-keys/* by server.go ONLY when the feature flag
-// FLUXRT_GATEWAY_API_KEYS_ENABLED is on. If disabled, the routes
+// TIDE_GATEWAY_API_KEYS_ENABLED is on. If disabled, the routes
 // are never registered → clients get 404, never 500.
 //
 // All endpoints require a valid Authorization Bearer (JWT or another

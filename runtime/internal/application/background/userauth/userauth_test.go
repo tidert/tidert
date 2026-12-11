@@ -235,7 +235,7 @@ func TestSeparateSessions_TheBackgroundOpensItsOwnSessionOnceForATokenItSharedWi
 	_ = s.Upsert(ctx, UserToken{UserID: "dead", RefreshToken: "RT-dead"})
 	mgr := NewManager(s, NewClient(auth.URL))
 
-	n, err := mgr.SeparateSessions(ctx, "fluxrt-background")
+	n, err := mgr.SeparateSessions(ctx, "tide-background")
 	if err != nil || n != 1 || forks.Load() != 1 {
 		t.Fatalf("only the token shared with the daemon gets a session of its own: %d %v %d", n, err, forks.Load())
 	}
@@ -244,7 +244,7 @@ func TestSeparateSessions_TheBackgroundOpensItsOwnSessionOnceForATokenItSharedWi
 			t.Fatalf("%s holds %q, want %q", user, row.RefreshToken, want)
 		}
 	}
-	if n, _ := mgr.SeparateSessions(ctx, "fluxrt-background"); n != 0 || forks.Load() != 1 {
+	if n, _ := mgr.SeparateSessions(ctx, "tide-background"); n != 0 || forks.Load() != 1 {
 		t.Fatal("a second start forks nothing more")
 	}
 	_ = mgr.Save(ctx, "new", "RT-forked-by-daemon")

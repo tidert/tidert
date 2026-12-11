@@ -3,7 +3,7 @@ package server
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func eventText(m *sessionstore.MessagePayload) string {

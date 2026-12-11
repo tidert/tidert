@@ -116,7 +116,7 @@ func TestTerminalSnapshot(t *testing.T) {
 }
 
 func TestContextDisabled(t *testing.T) {
-	t.Setenv("FLUXRT_BASH_CONTEXT", "0")
+	t.Setenv("TIDE_BASH_CONTEXT", "0")
 	m := newGoShellModule(t)
 	d := runCmd(t, m, `echo hi > x.txt`)
 	if len(d.FilesChanged) != 0 || d.DurationMs != 0 || d.Git != nil {

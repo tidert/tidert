@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	modalconfig "github.com/fluxrt/fluxrt/gateway/internal/modal/config"
+	modalconfig "github.com/tidert/tidert/gateway/internal/modal/config"
 )
 
 func TestDefaults_TheGatewayNeverProxiesMediaToItself(t *testing.T) {
-	for _, k := range []string{"FLUXRT_GATEWAY_ADDR", "FLUXRT_GATEWAY_MODAL_PROXY_URL", "FLUXRT_MODAL_ADDR"} {
+	for _, k := range []string{"TIDE_GATEWAY_ADDR", "TIDE_GATEWAY_MODAL_PROXY_URL", "TIDE_MODAL_ADDR"} {
 		t.Setenv(k, "")
 	}
 	c := Load()

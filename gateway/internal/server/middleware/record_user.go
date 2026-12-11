@@ -3,8 +3,8 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/directory"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/directory"
 )
 
 // RecordUser notes in the user directory who made the request, with the

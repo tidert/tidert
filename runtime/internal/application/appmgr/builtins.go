@@ -14,7 +14,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 //go:embed all:builtins
@@ -47,7 +47,7 @@ func (m *gormManager) fetchBuiltin(name string) (string, error) {
 	if _, err := fs.Stat(sub, "app.yaml"); err != nil {
 		return "", fmt.Errorf("%w: built-in %q has no app.yaml", ErrBadSource, name)
 	}
-	dir, err := os.MkdirTemp("", "fluxrt-builtin-"+name+"-*")
+	dir, err := os.MkdirTemp("", "tide-builtin-"+name+"-*")
 	if err != nil {
 		return "", err
 	}

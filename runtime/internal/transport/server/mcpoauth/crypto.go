@@ -81,7 +81,7 @@ func loadOrCreateKey(path string) ([32]byte, error) {
 
 func DefaultKeyPath() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".fluxrt", "server.key")
+		return filepath.Join(home, ".tide", "server.key")
 	}
-	return filepath.Join(".fluxrt", "server.key")
+	return filepath.Join(".tide", "server.key")
 }

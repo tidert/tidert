@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func channelFolderPath(p string) string {
@@ -73,7 +73,7 @@ func ensureChannelFolders(ch *schema.ChannelBlock, wd string) {
 	if ch == nil || wd == "" || len(ch.Folders) == 0 {
 		return
 	}
-	marker := filepath.Join(wd, ".fluxrt", "folders.json")
+	marker := filepath.Join(wd, ".tide", "folders.json")
 	made := map[string]bool{}
 	if raw, err := os.ReadFile(marker); err == nil {
 		_ = json.Unmarshal(raw, &made)

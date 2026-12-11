@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestPreviewBaseURL_UsesPublicBaseURLWhenConfigured(t *testing.T) {
@@ -12,12 +12,12 @@ func TestPreviewBaseURL_UsesPublicBaseURLWhenConfigured(t *testing.T) {
 			Server: config.Server{
 				Host:          "127.0.0.1",
 				Port:          8000,
-				PublicBaseURL: "https://api.fluxrt.dev/",
+				PublicBaseURL: "https://api.tidert.dev/",
 			},
 		},
 	}
-	if got := d.previewBaseURL(); got != "https://api.fluxrt.dev" {
-		t.Fatalf("previewBaseURL() = %q, want %q", got, "https://api.fluxrt.dev")
+	if got := d.previewBaseURL(); got != "https://api.tidert.dev" {
+		t.Fatalf("previewBaseURL() = %q, want %q", got, "https://api.tidert.dev")
 	}
 }
 

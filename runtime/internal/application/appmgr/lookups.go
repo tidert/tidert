@@ -10,15 +10,15 @@ import (
 	"path/filepath"
 	"time"
 
-	persistdb "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+	persistdb "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/codegen"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/codegen"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func (m *gormManager) List(ctx context.Context, includeDisabled bool) ([]App, error) {
@@ -296,7 +296,7 @@ func (m *gormManager) CheckUpdate(ctx context.Context, appID, userJWT string) (*
 	}
 	out := &UpdateInfo{AppID: appID, CurrentVersion: row.Version}
 	client := m.hubClient()
-	v, err := m.hubLatest(ctx, client, "fluxrt", appID, userJWT)
+	v, err := m.hubLatest(ctx, client, "tide", appID, userJWT)
 	if err != nil {
 		m.cfg.Logger.Debug("appmgr: hub check-update miss",
 			slog.String("app_id", appID), slog.String("err", err.Error()))

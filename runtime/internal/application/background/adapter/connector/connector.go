@@ -1,11 +1,11 @@
-// Package connector is the fluxrt-background adapter that turns Connector Hub
+// Package connector is the tide-background adapter that turns Connector Hub
 // events into agent activations. It is the trigger-side twin of the tools path:
 // it polls the Hub's generic /rpc/triggers/poll for an (user, app, trigger) and
 // emits each normalized event into the standard activation pipeline (filter →
 // route → reply → deliver), which wakes the agent through daemonclient.
 //
 // Two properties keep the daemon decharged and the whole thing generic to every
-// connector: (1) ALL polling runs here in fluxrt-background — the daemon is
+// connector: (1) ALL polling runs here in tide-background — the daemon is
 // only ever called (by the pipeline) when a real event fires; (2) the incremental
 // CURSOR is owned by the Hub, so this adapter is stateless — it never persists
 // anything, and adding a new trigger is a Hub schema entry, never code here.
@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 // Provider is one armed connector trigger, bound to a user + app. Name is the

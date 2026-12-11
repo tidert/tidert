@@ -17,7 +17,7 @@ RUN apt-get update \
 COPY --from=builder /out/gateway /out/gateway-modal /usr/local/bin/
 USER gateway
 WORKDIR /data
-ENV FLUXRT_GATEWAY_ADDR=:8002
+ENV TIDE_GATEWAY_ADDR=:8002
 EXPOSE 8002
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 CMD curl -fs http://127.0.0.1:8002/healthz || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--"]

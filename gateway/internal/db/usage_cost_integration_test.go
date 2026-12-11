@@ -5,8 +5,8 @@ package db_test
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func TestIntegration_AMediaUsageKeepsItsCostWithoutABreakdown(t *testing.T) {

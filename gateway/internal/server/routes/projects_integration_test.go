@@ -15,8 +15,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 func newProjectsServer(t *testing.T) (*db.Pool, context.Context, *auth.APIKeyVerifier, func(p *auth.Principal, method, path, body string) (int, map[string]any)) {

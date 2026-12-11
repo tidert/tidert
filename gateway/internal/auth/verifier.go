@@ -54,7 +54,7 @@ type Verifier struct {
 	adminKey []byte
 
 	// apiKey is the optional personal-API-key verifier. nil means the
-	// feature is disabled — tokens that look like "sk-fluxrt-*" fall
+	// feature is disabled — tokens that look like "sk-tide-*" fall
 	// through to the JWT path and get rejected as malformed JWTs (=401).
 	// When set, Verify dispatches on the prefix BEFORE doing any JWT
 	// work. Strict additive: never touches the JWT code path.

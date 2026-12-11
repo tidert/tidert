@@ -101,7 +101,7 @@ func download(ctx context.Context, target string, f File, log Logger) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "fluxrt-worker-embeddings/1.0")
+	req.Header.Set("User-Agent", "tide-worker-embeddings/1.0")
 
 	resp, err := httpClient.Do(req)
 	if err != nil {

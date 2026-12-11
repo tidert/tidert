@@ -3,7 +3,7 @@
     Builds the daemon, CLI and every worker into one deployable bundle.
 
 .DESCRIPTION
-    fluxrtd resolves its worker binaries alongside its own executable, so the
+    tided resolves its worker binaries alongside its own executable, so the
     whole bundle must be deployed as a single folder. This script produces that
     folder (and a .zip) under dist/.
 
@@ -25,16 +25,16 @@ $goarch = (& go env GOARCH).Trim()
 $ext = if ($goos -eq "windows") { ".exe" } else { "" }
 $ldflags = "-s -w"
 
-$bundle = Join-Path $OutDir "fluxrt-$Version-$goos-$goarch"
+$bundle = Join-Path $OutDir "tide-$Version-$goos-$goarch"
 if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
 New-Item -ItemType Directory -Force -Path $bundle | Out-Null
 
 $cmds = [ordered]@{
-    "fluxrtd"                  = "./cmd/fluxrtd"
-    "fluxrt"                   = "./cmd/fluxrt"
-    "fluxrt-worker"            = "./cmd/fluxrt-worker"
-    "fluxrt-worker-llm"        = "./cmd/fluxrt-worker-llm"
-    "fluxrt-worker-embeddings" = "./cmd/fluxrt-worker-embeddings"
+    "tided"                  = "./cmd/tided"
+    "tide"                   = "./cmd/tide"
+    "tide-worker"            = "./cmd/tide-worker"
+    "tide-worker-llm"        = "./cmd/tide-worker-llm"
+    "tide-worker-embeddings" = "./cmd/tide-worker-embeddings"
 }
 
 foreach ($name in $cmds.Keys) {
@@ -60,5 +60,5 @@ Write-Host "Bundle:  $bundle"
 Write-Host "Archive: $zip"
 Write-Host ""
 Write-Host "Deploy the whole folder, then from an elevated shell:"
-Write-Host "  .\fluxrtd$ext -config <path-to>\config.yaml install"
-Write-Host "  .\fluxrtd$ext start"
+Write-Host "  .\tided$ext -config <path-to>\config.yaml install"
+Write-Host "  .\tided$ext start"

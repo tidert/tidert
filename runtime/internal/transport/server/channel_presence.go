@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const chanPresenceTimeout = 10 * time.Second
 
 func chanPresenceOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_PRESENCE")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_PRESENCE")), "on")
 }
 
 func (d *Daemon) waPresence(line models.WhatsAppLine, customer, inID string) {

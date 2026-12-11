@@ -9,12 +9,12 @@ aggressively. Typical real-world wins on networked services: **+5 % to
 
 The gateway exposes `pprof` via the standard runtime hooks (already
 mounted under `/metrics` for Prometheus; CPU profile is on a separate
-debug endpoint when `FLUXRT_GATEWAY_PPROF=1` is set).
+debug endpoint when `TIDE_GATEWAY_PPROF=1` is set).
 
 ```bash
 # 1. Run the gateway under a realistic workload (load test, mirrored
 #    prod traffic, etc.) for at least 30 s with profiling enabled.
-FLUXRT_GATEWAY_PPROF=1 ./gateway-go &
+TIDE_GATEWAY_PPROF=1 ./gateway-go &
 
 # 2. Capture 60 s of CPU profile.
 curl -o cpu.pprof http://localhost:8002/debug/pprof/profile?seconds=60

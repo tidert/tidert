@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/usersnippets"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/usersnippets"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func newSnippetsHarness(t *testing.T) *chi.Mux {

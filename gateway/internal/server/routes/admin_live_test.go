@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
 )
 
 // The live view exists because the old one lied: it grouped the last five

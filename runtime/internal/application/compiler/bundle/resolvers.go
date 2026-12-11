@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/expr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/expr"
 )
 
 func PromptResolver(b *Bundle) expr.Resolver {

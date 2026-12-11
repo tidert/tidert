@@ -31,7 +31,7 @@ func parseKafkaOpts(opts map[string]any) kafkaOpts {
 	o.Topic = optString(opts, "topic")
 	o.Group = optString(opts, "group_id")
 	if o.Group == "" {
-		o.Group = "fluxrt-indexer"
+		o.Group = "tide-indexer"
 	}
 	o.IDField = optString(opts, "id_field")
 	for _, f := range optStrings(opts, "text_fields") {

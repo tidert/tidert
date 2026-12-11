@@ -100,7 +100,7 @@ message (the page, the selection) reaches your tools in
 
 With authentication on, the runtime refuses MCP servers on local or private
 addresses, so an agent cannot be pointed at your internal services. Name the
-private hosts you trust in `FLUXRT_MCP_PRIVATE_HOSTS`. `FLUXRT_EGRESS_GUARD=0`
+private hosts you trust in `TIDE_MCP_PRIVATE_HOSTS`. `TIDE_EGRESS_GUARD=0`
 turns the guard off; keep that for a laptop.
 
 ## Third-party servers

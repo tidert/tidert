@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func injectAlwaysAppYAML(model string) string {
@@ -27,7 +27,7 @@ runtime:
     - id: inject_always
       "on": turn_start
       condition: { type: always }
-      action: { type: inject_message, content: "FLUXRT-INJECT-ALWAYS", role: user }
+      action: { type: inject_message, content: "TIDE-INJECT-ALWAYS", role: user }
 
 agents:
   - id: assistant
@@ -61,12 +61,12 @@ runtime:
       "on": turn_start
       priority: 10
       condition: { type: always }
-      action: { type: inject_message, content: "FLUXRT-INJECT-ONE", role: user }
+      action: { type: inject_message, content: "TIDE-INJECT-ONE", role: user }
     - id: inject_second
       "on": turn_start
       priority: 20
       condition: { type: always }
-      action: { type: inject_message, content: "FLUXRT-INJECT-TWO", role: user }
+      action: { type: inject_message, content: "TIDE-INJECT-TWO", role: user }
 
 agents:
   - id: assistant
@@ -99,7 +99,7 @@ runtime:
     - id: on_session_start
       "on": session_start
       condition: { type: always }
-      action: { type: inject_message, content: "FLUXRT-SESSION-START", role: user }
+      action: { type: inject_message, content: "TIDE-SESSION-START", role: user }
 
 agents:
   - id: assistant
@@ -132,7 +132,7 @@ runtime:
     - id: inject_on_keyword
       "on": turn_start
       condition: { type: content_contains, keyword: "PINEAPPLE" }
-      action: { type: inject_message, content: "FLUXRT-INJECT-KEYWORD", role: user }
+      action: { type: inject_message, content: "TIDE-INJECT-KEYWORD", role: user }
 
 agents:
   - id: assistant
@@ -153,8 +153,8 @@ tools:
 }
 
 func TestLive_HTTPe2e_InjectMessageAndContentContainsViaYAML(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live inject/content_contains e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live inject/content_contains e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)
@@ -174,8 +174,8 @@ func TestLive_HTTPe2e_InjectMessageAndContentContainsViaYAML(t *testing.T) {
 	installHookApp(t, p, filepath.Join(srcRoot, "hook-session-start"))
 	installHookApp(t, p, filepath.Join(srcRoot, "hook-inject-keyword"))
 
-	const markAlways = "FLUXRT-INJECT-ALWAYS"
-	const markKeyword = "FLUXRT-INJECT-KEYWORD"
+	const markAlways = "TIDE-INJECT-ALWAYS"
+	const markKeyword = "TIDE-INJECT-KEYWORD"
 
 	sidA := createSessionFor(t, p, "hook-inject-always", "always")
 	postMessageFor(t, p, "hook-inject-always", sidA, "Say hi.")
@@ -194,11 +194,11 @@ func TestLive_HTTPe2e_InjectMessageAndContentContainsViaYAML(t *testing.T) {
 		dumpSessionEvents(t, p.d.SessionStore(), sidM)
 		t.Fatal("inject-multi : no assistant reply")
 	}
-	if !userMessageContains(t, p.d.SessionStore(), sidM, "FLUXRT-INJECT-ONE") {
+	if !userMessageContains(t, p.d.SessionStore(), sidM, "TIDE-INJECT-ONE") {
 		dumpSessionEvents(t, p.d.SessionStore(), sidM)
 		t.Errorf("first of two inject_message hooks was dropped (multi-inject regression)")
 	}
-	if !userMessageContains(t, p.d.SessionStore(), sidM, "FLUXRT-INJECT-TWO") {
+	if !userMessageContains(t, p.d.SessionStore(), sidM, "TIDE-INJECT-TWO") {
 		dumpSessionEvents(t, p.d.SessionStore(), sidM)
 		t.Errorf("second of two inject_message hooks was dropped (multi-inject regression)")
 	}
@@ -209,7 +209,7 @@ func TestLive_HTTPe2e_InjectMessageAndContentContainsViaYAML(t *testing.T) {
 		dumpSessionEvents(t, p.d.SessionStore(), sidSS)
 		t.Fatal("session-start : no assistant reply")
 	}
-	if !userMessageContains(t, p.d.SessionStore(), sidSS, "FLUXRT-SESSION-START") {
+	if !userMessageContains(t, p.d.SessionStore(), sidSS, "TIDE-SESSION-START") {
 		dumpSessionEvents(t, p.d.SessionStore(), sidSS)
 		t.Errorf("session_start hook did NOT fire on the first turn (newly-wired event dead in prod)")
 	}

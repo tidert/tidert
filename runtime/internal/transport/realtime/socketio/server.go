@@ -14,7 +14,7 @@ import (
 	socket "github.com/zishang520/socket.io/servers/socket/v3"
 	siotypes "github.com/zishang520/socket.io/v3/pkg/types"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
 )
 
 type Options struct {
