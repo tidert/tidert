@@ -188,19 +188,26 @@ func focusTools(in runtime.ContextRequest, e *cacheEntry, tools []llm.ToolSpec) 
 	if injection.Mode(e.mode) != injection.ModeFocused {
 		return tools, nil, nil
 	}
-	var core []string
-	budget := injection.DefaultFocusBudget
-	if in.App != nil && in.App.Definition != nil && in.App.Definition.Runtime != nil && in.App.Definition.Runtime.ToolFocus != nil {
-		f := in.App.Definition.Runtime.ToolFocus
-		core = f.Core
-		if f.Budget > 0 {
-			budget = f.Budget
-		}
-	}
+	core, budget := focusOf(in)
 	picked, unknown := injection.Focus(e.focus, core, in.Focus, budget)
 	loaded = make([]llm.ToolSpec, 0, len(tools)+len(picked))
 	loaded = append(append(loaded, tools...), picked...)
 	return loaded, e.reachable, unknown
+}
+
+func focusOf(in runtime.ContextRequest) ([]string, int) {
+	var core []string
+	budget := 0
+	if in.App != nil && in.App.Definition != nil && in.App.Definition.Runtime != nil && in.App.Definition.Runtime.ToolFocus != nil {
+		core, budget = in.App.Definition.Runtime.ToolFocus.Core, in.App.Definition.Runtime.ToolFocus.Budget
+	}
+	if in.Agent != nil && in.Agent.ToolFocus != nil {
+		core, budget = in.Agent.ToolFocus.Core, in.Agent.ToolFocus.Budget
+	}
+	if budget <= 0 {
+		budget = injection.DefaultFocusBudget
+	}
+	return core, budget
 }
 
 func focusSkills(in runtime.ContextRequest) ([]prompt.CapabilityBody, []string) {

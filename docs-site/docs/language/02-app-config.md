@@ -113,6 +113,35 @@ Each agent has identity (`id`, `role`, ...), `brain`, `system_prompt`,
 module grants, and related fields from `schema.Agent`. Brain backends
 are resolved by the LLM stack (OpenAI-compatible, Anthropic, ...).
 
+### The tools an agent sees first
+
+With `runtime.tool_injection: focused`, an agent starts each turn with a
+short list of tools, its core, and finds the others with `search_tools`.
+`runtime.tool_focus` sets that core for the whole app:
+
+```yaml
+runtime:
+  tool_injection: focused
+  tool_focus:
+    core: [search_entities, open_page]
+    budget: 12000          # tokens the loaded tools may take
+```
+
+An agent that does different work can have its own core. It replaces the
+app's for that agent only, so a coordinator keeps a short list while a
+specialist sees its own tools at once and never searches for them:
+
+```yaml
+agents:
+  - id: mail_writer
+    role: specialist
+    tool_focus:
+      core: [find_deal, get_deal_communication_context, gmail_get_thread, gmail_create_draft]
+```
+
+Without a budget, an agent's core uses the default budget. An agent only
+ever sees the tools its capabilities grant it, whatever its core names.
+
 ## `tools`
 
 ```yaml

@@ -101,6 +101,7 @@ schema internal/application/compiler/schema
 	StateTrackingConfig
 	StateTrackingCounterConfig
 	TemplateBlock
+	ToolFocus
 	ToolInjection
 	ToolInjectionCompactDirect
 	ToolInjectionDirect

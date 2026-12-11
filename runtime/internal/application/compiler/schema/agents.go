@@ -22,6 +22,7 @@ type Agent struct {
 	Pool              *AgentPoolConfig   `yaml:"pool,omitempty" json:"pool,omitempty"`
 	Instructions      *InstructionsBlock `yaml:"instructions,omitempty" json:"instructions,omitempty"`
 	Context           *ContextBlock      `yaml:"context,omitempty" json:"context,omitempty"`
+	ToolFocus         *ToolFocus         `yaml:"tool_focus,omitempty" json:"tool_focus,omitempty"`
 	Hooks             []Hook             `yaml:"hooks,omitempty" json:"hooks,omitempty"`
 }
 
