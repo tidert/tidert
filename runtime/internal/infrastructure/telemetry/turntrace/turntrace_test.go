@@ -1,6 +1,7 @@
 package turntrace
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -9,6 +10,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
@@ -167,4 +169,33 @@ func TestTurnTrace_TheTurnsReachTheCollectorNamedByTheStandardVariables(t *testi
 	if got, _ := auth.Load().(string); got != "write-token" {
 		t.Fatalf("authorization header = %q", got)
 	}
+}
+
+func TestTurnResourceTakesTheStandardOTelVariables(t *testing.T) {
+	t.Setenv("OTEL_SERVICE_NAME", "")
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "")
+	res, err := turnResource(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resourceValue(res, "service.name"); got != "tide" {
+		t.Fatalf("default service.name = %q, want tide", got)
+	}
+
+	t.Setenv("OTEL_SERVICE_NAME", "agents")
+	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "deployment.environment.name=staging,service.version=1.2.3")
+	res, err = turnResource(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"service.name": "agents", "deployment.environment.name": "staging", "service.version": "1.2.3"} {
+		if got := resourceValue(res, key); got != want {
+			t.Fatalf("%s = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func resourceValue(res *resource.Resource, key string) string {
+	v, _ := res.Set().Value(attribute.Key(key))
+	return v.Emit()
 }

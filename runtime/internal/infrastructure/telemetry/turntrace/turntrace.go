@@ -42,13 +42,14 @@ func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(
 	if err != nil {
 		return nil, err
 	}
-	service := strings.TrimSpace(os.Getenv("OTEL_SERVICE_NAME"))
-	if service == "" {
-		service = "tide"
+	res, err := turnResource(ctx)
+	if err != nil {
+		return nil, err
 	}
+	service, _ := res.Set().Value(semconv.ServiceNameKey)
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter, sdktrace.WithMaxQueueSize(queueSize)),
-		sdktrace.WithResource(resource.NewSchemaless(semconv.ServiceName(service))),
+		sdktrace.WithResource(res),
 	)
 	rec := NewRecorder(provider.Tracer("tide/turns"))
 	sub, err := sessions.SubscribeAll(rec.Observe)
@@ -57,12 +58,19 @@ func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(
 		return nil, err
 	}
 	if logger != nil {
-		logger.Info("turntrace: agent turns are exported as OpenTelemetry traces", slog.String("service", service))
+		logger.Info("turntrace: agent turns are exported as OpenTelemetry traces", slog.String("service", service.Emit()))
 	}
 	return func(ctx context.Context) error {
 		sub.Cancel()
 		return provider.Shutdown(ctx)
 	}, nil
+}
+
+func turnResource(ctx context.Context) (*resource.Resource, error) {
+	return resource.New(ctx,
+		resource.WithAttributes(semconv.ServiceName("tide")),
+		resource.WithFromEnv(),
+	)
 }
 
 type openTurn struct {
