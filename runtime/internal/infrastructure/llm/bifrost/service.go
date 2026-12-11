@@ -134,6 +134,7 @@ func (s *Service) Chat(ctx context.Context, req *llm.ChatRequest) (*llm.ChatResp
 	defer cancel()
 	defer releaseRouteInfo(route)
 	breq := s.buildChatRequest(req)
+	keepCacheMarkersOnWire(bctx, breq)
 	logLLMRequest(req, breq)
 	resp, berr := s.client.ChatCompletionRequest(bctx, breq)
 	if berr != nil {
@@ -170,6 +171,7 @@ func (s *Service) ChatStream(ctx context.Context, req *llm.ChatRequest, sink llm
 	defer bcancel()
 	defer releaseRouteInfo(route)
 	breq := s.buildChatRequest(req)
+	keepCacheMarkersOnWire(bctx, breq)
 	logLLMRequest(req, breq)
 	gwStart := time.Now()
 	stream, berr := s.client.ChatCompletionStreamRequest(bctx, breq)
