@@ -149,6 +149,33 @@ message and is deleted with its parent: both answer `409 subagent_conversation`.
 The parent's events say when a run starts and ends: `agent.started`,
 `agent.progress` each time it calls the model or a tool, `agent.ended`.
 
+### Every sub-agent on one stream
+
+To follow what the sub-agents do (their messages, tool calls, approvals)
+without one connection per run, open the parent's events with
+`agents=all`:
+
+```bash
+curl -N "https://agents.example.com/v1/conversations/34428ad3-…/events?agents=all&until=settled" \
+  -H "Authorization: Bearer sk_..." -H "Runtime-User: user_482"
+```
+
+The stream carries the parent's events as usual, and every event of its
+sub-agents, at any depth, in the order they happened. A sub-agent's event
+adds `conversation` (its `sub_` id) and `path` (the runs from the parent
+down to it), and has no `id:` line:
+
+```
+event: tool.call
+data: {"seq":4,"conversation":"sub_MzQ0Mjhh…","path":["writer#3fa9c1d2e4"],"name":"gmail_create_draft",…}
+```
+
+`since` and `Last-Event-ID` are the parent's sequence numbers: on resume,
+the stream sends the parent's events after it and the sub-agents' events
+written since that point. `until=settled` ends on the parent's turn end or
+approval request, after the sub-agent events that came before it; a
+sub-agent's own turn end never ends the stream.
+
 ## Stop, decide, delete
 
 | Call | |
