@@ -17,6 +17,7 @@ type DiskFlusherConfig struct {
 	FlushInterval    time.Duration
 	Fsync            bool
 	FDCachePerShard  int
+	SyncParallel     int
 	PerSidQuotaPct   int
 	OnWriteError     func(err error, sid string)
 }
@@ -62,6 +63,7 @@ func NewDiskFlusher(cfg DiskFlusherConfig) (*DiskFlusher, error) {
 			flushInterval:   cfg.FlushInterval,
 			fsync:           cfg.Fsync,
 			fdCacheCap:      cfg.FDCachePerShard,
+			syncParallel:    cfg.SyncParallel,
 			perSidQuotaPct:  cfg.PerSidQuotaPct,
 			writeErrHandler: cfg.OnWriteError,
 		})

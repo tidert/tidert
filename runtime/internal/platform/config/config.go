@@ -446,6 +446,7 @@ type Sessions struct {
 	BatchMax               int           `koanf:"batch_max"`
 	FlushInterval          time.Duration `koanf:"flush_interval"`
 	FDCachePerShard        int           `koanf:"fd_cache_per_shard"`
+	SyncParallel           int           `koanf:"sync_parallel"`
 	PerSidQuotaPct         int           `koanf:"per_sid_quota_pct"`
 	Fsync                  bool          `koanf:"fsync"`
 	MaxStatesInMemory      int           `koanf:"max_states_in_memory"`
@@ -612,6 +613,7 @@ func Defaults() Config {
 			BatchMax:               500,
 			FlushInterval:          25 * time.Millisecond,
 			FDCachePerShard:        512,
+			SyncParallel:           32,
 			PerSidQuotaPct:         12,
 			Fsync:                  true,
 			MaxStatesInMemory:      100_000,
@@ -747,6 +749,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Sessions.NumShards < 1 {
 		return fmt.Errorf("config: sessions.num_shards must be >= 1 (got %d)", c.Sessions.NumShards)
+	}
+	if c.Sessions.SyncParallel < 1 {
+		return fmt.Errorf("config: sessions.sync_parallel must be >= 1 (got %d)", c.Sessions.SyncParallel)
 	}
 	if c.Database.Driver == "" {
 		return fmt.Errorf("config: database.driver is required")

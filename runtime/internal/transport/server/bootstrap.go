@@ -633,6 +633,7 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(ses
 		FlushInterval:    cfg.Sessions.FlushInterval,
 		Fsync:            cfg.Sessions.Fsync,
 		FDCachePerShard:  cfg.Sessions.FDCachePerShard,
+		SyncParallel:     cfg.Sessions.SyncParallel,
 		PerSidQuotaPct:   cfg.Sessions.PerSidQuotaPct,
 		OnWriteError: func(err error, sid string) {
 			logger.Error("sessionstore: write failed",

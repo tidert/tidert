@@ -5,16 +5,17 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func setupDurableBusT(t *testing.T) (*Bus, Paths, func()) {
+func setupDurableBusT(t *testing.T, tune ...func(*DiskFlusherConfig)) (*Bus, Paths, func()) {
 	t.Helper()
 	paths := NewPaths(t.TempDir())
-	flusher, err := NewDiskFlusher(DiskFlusherConfig{
+	cfg := DiskFlusherConfig{
 		Paths:            paths,
 		NumShards:        8,
 		QueueCapPerShard: 8192,
@@ -23,7 +24,11 @@ func setupDurableBusT(t *testing.T) (*Bus, Paths, func()) {
 		FDCachePerShard:  64,
 		PerSidQuotaPct:   80,
 		Fsync:            true,
-	})
+	}
+	for _, f := range tune {
+		f(&cfg)
+	}
+	flusher, err := NewDiskFlusher(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,4 +231,115 @@ func TestAppendDurable_ConcurrentWritersShareDiskRounds(t *testing.T) {
 		t.Fatalf("%d concurrent writers cost %d disk syncs: each waited for its own round", writers, n)
 	}
 	t.Logf("%d concurrent writers, %d disk syncs", writers, syncs.Load())
+}
+
+func appendToNewSessions(t *testing.T, bus *Bus, n int) {
+	t.Helper()
+	var wg sync.WaitGroup
+	errs := make([]error, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = bus.AppendDurable(context.Background(), msgEvent(fmt.Sprintf("s-new-%03d", i), "hello"))
+		}()
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("session %d: %v", i, err)
+		}
+	}
+}
+
+func TestDurableWrite_ADirectoryIsSyncedOncePerBatch(t *testing.T) {
+	bus, _, cleanup := setupDurableBusT(t, func(c *DiskFlusherConfig) { c.NumShards = 1; c.FlushInterval = 50 * time.Millisecond })
+	defer cleanup()
+	var dirSyncs atomic.Int64
+	syncObserver = func(f *os.File) {
+		if st, err := f.Stat(); err == nil && st.IsDir() {
+			dirSyncs.Add(1)
+		}
+	}
+	t.Cleanup(func() { syncObserver = nil })
+	const n = 64
+	appendToNewSessions(t, bus, n)
+	syncObserver = nil
+	if got := dirSyncs.Load(); got >= 3*n {
+		t.Fatalf("%d new sessions cost %d directory syncs: the shared directories were synced once per session", n, got)
+	}
+	t.Logf("%d new sessions, %d directory syncs", n, dirSyncs.Load())
+}
+
+func TestDurableWrite_SyncsOfOneBatchRunInParallel(t *testing.T) {
+	bus, _, cleanup := setupDurableBusT(t, func(c *DiskFlusherConfig) {
+		c.NumShards = 1
+		c.FlushInterval = 50 * time.Millisecond
+		c.SyncParallel = 8
+	})
+	defer cleanup()
+	var inFlight, peak atomic.Int64
+	syncObserver = func(*os.File) {
+		now := inFlight.Add(1)
+		for {
+			p := peak.Load()
+			if now <= p || peak.CompareAndSwap(p, now) {
+				break
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+		inFlight.Add(-1)
+	}
+	t.Cleanup(func() { syncObserver = nil })
+	appendToNewSessions(t, bus, 32)
+	syncObserver = nil
+	if peak.Load() < 2 {
+		t.Fatalf("with sync_parallel 8, at most %d sync ran at once", peak.Load())
+	}
+}
+
+func TestDurableWrite_AFileClosedBeforeItsSyncIsStillSynced(t *testing.T) {
+	bus, paths, cleanup := setupDurableBusT(t, func(c *DiskFlusherConfig) {
+		c.NumShards = 1
+		c.FDCachePerShard = 2
+		c.FlushInterval = 50 * time.Millisecond
+	})
+	defer cleanup()
+	model := newDiskModel(t, paths.Root)
+	syncObserver = model.observe
+	t.Cleanup(func() { syncObserver = nil })
+	const n = 16
+	appendToNewSessions(t, bus, n)
+	syncObserver = nil
+	dst := t.TempDir()
+	model.image(t, model.now(), dst)
+	for i := range n {
+		sid := fmt.Sprintf("s-new-%03d", i)
+		res, err := Load(NewPaths(dst), sid, LoadOptions{Mode: JSONLStrict})
+		if err != nil || len(res.State.Messages) != 1 {
+			t.Fatalf("after a power cut, confirmed session %s is lost (err %v)", sid, err)
+		}
+	}
+}
+
+func TestDurableWrite_APanickingSyncFailsItsWriterInsteadOfConfirmingIt(t *testing.T) {
+	bus, _, cleanup := setupDurableBusT(t, func(c *DiskFlusherConfig) { c.SyncParallel = 4 })
+	defer cleanup()
+	if _, err := bus.AppendDurable(context.Background(), msgEvent("s-first", "ok")); err != nil {
+		t.Fatal(err)
+	}
+	syncObserver = func(f *os.File) {
+		if strings.Contains(f.Name(), "s-doomed") {
+			panic("disk driver bug")
+		}
+	}
+	t.Cleanup(func() { syncObserver = nil })
+	_, err := bus.AppendDurable(context.Background(), msgEvent("s-doomed", "lost?"))
+	syncObserver = nil
+	if err == nil {
+		t.Fatal("a write whose sync panicked was confirmed as durable")
+	}
+	if _, err := bus.AppendDurable(context.Background(), msgEvent("s-after", "ok")); err != nil {
+		t.Fatalf("the journal stopped working after a panicking sync: %v", err)
+	}
 }

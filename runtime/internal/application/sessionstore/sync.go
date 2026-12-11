@@ -31,16 +31,13 @@ func syncFile(f *os.File) error {
 	return nil
 }
 
-// syncDirsUp syncs dir and each directory above it up to root included, so a
-// path created under root is found after a power cut.
-func syncDirsUp(dir, root string) error {
+func dirsUp(dir, root string) []string {
 	root = filepath.Clean(root)
+	var out []string
 	for d := filepath.Clean(dir); ; d = filepath.Dir(d) {
-		if err := syncDir(d); err != nil {
-			return err
-		}
+		out = append(out, d)
 		if d == root || filepath.Dir(d) == d {
-			return nil
+			return out
 		}
 	}
 }
