@@ -11,8 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
-	"github.com/fluxrt/fluxrt/clients/cli/internal/tui"
+	"github.com/tidert/tidert/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/tui"
 )
 
 func NewChat() *cobra.Command {
@@ -58,11 +58,11 @@ func pickChatApp(apps []client.App, requested string) (client.App, error) {
 				return app, nil
 			}
 		}
-		return client.App{}, fmt.Errorf("app %q is not installed; install it with: fluxrt install <dir>", requested)
+		return client.App{}, fmt.Errorf("app %q is not installed; install it with: tide install <dir>", requested)
 	}
 	switch len(apps) {
 	case 0:
-		return client.App{}, fmt.Errorf("no app is installed; install one with: fluxrt install <dir>")
+		return client.App{}, fmt.Errorf("no app is installed; install one with: tide install <dir>")
 	case 1:
 		return apps[0], nil
 	}
@@ -71,7 +71,7 @@ func pickChatApp(apps []client.App, requested string) (client.App, error) {
 		ids = append(ids, app.AppID)
 	}
 	sort.Strings(ids)
-	return client.App{}, fmt.Errorf("several apps are installed (%s); name one: fluxrt chat <app-id>", strings.Join(ids, ", "))
+	return client.App{}, fmt.Errorf("several apps are installed (%s); name one: tide chat <app-id>", strings.Join(ids, ", "))
 }
 
 func runChat(ctx context.Context, appID, resumeSessionID, workdir string) error {

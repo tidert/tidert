@@ -71,7 +71,7 @@ func TestVerifier_EachIssuerIsCheckedWithItsOwnKeysAndAudience(t *testing.T) {
 	if err != nil || p.UserID != "user-1" || len(p.Roles) != 0 {
 		t.Fatalf("a runtime token for the gateway is accepted: %v %+v", err, p)
 	}
-	if _, err := v.Verify(runtime.sign(t, "rt", jwt.MapClaims{"aud": "fluxrt", "sub": "user-2"})); err == nil {
+	if _, err := v.Verify(runtime.sign(t, "rt", jwt.MapClaims{"aud": "tide", "sub": "user-2"})); err == nil {
 		t.Fatal("a runtime token meant for the runtime itself is refused")
 	}
 	if _, err := v.Verify(runtime.sign(t, "rt", jwt.MapClaims{"sub": "user-3"})); err == nil {

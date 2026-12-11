@@ -3,9 +3,9 @@ package runtime
 import (
 	"encoding/json"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
 )
 
 // maxPromotedPerTurn bounds how many found tools one turn adds to the offered list, so a turn of searches cannot grow
@@ -15,7 +15,7 @@ const maxPromotedPerTurn = 8
 // promoteFound offers directly, from the next round on, the reachable tools the agent found or ran indirectly in this
 // round: a search_tools or get_tool hit, an execute_tool target. Called directly, a tool gets its parameters as the
 // JSON object the model writes natively; through execute_tool it gets them as a string the model must escape, and
-// large ones broke (2026-12-07: four Venues automations arrived with a brace too many or too few, and the agent
+// large ones broke (four automations in production arrived with a brace too many or too few, and the agent
 // retried them in the same turn). promoted counts the tools this turn already added.
 func promoteFound(tools, reachable []llm.ToolSpec, calls []llm.ChatToolCall, outcomes []ToolOutcome, promoted int) ([]llm.ToolSpec, int) {
 	if len(reachable) == 0 || promoted >= maxPromotedPerTurn {

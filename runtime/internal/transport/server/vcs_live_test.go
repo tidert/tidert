@@ -7,7 +7,7 @@
 // and skips unless you provide your own throwaway repo + token in the shell —
 // the token never appears in code and is never seen by anyone but your shell:
 //
-//	FLUXRT_GH_TOKEN=ghp_xxx FLUXRT_GH_REPO=you/throwaway \
+//	TIDE_GH_TOKEN=ghp_xxx TIDE_GH_REPO=you/throwaway \
 //	  go test -tags livegithub ./internal/transport/server/ -run TestLiveGitHubPR -v
 //
 // It cleans up after itself: it closes the PR it opened and deletes the branch.
@@ -20,14 +20,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
 )
 
 func TestLiveGitHubPR(t *testing.T) {
-	token := os.Getenv("FLUXRT_GH_TOKEN")
-	repo := os.Getenv("FLUXRT_GH_REPO") // "owner/name"
+	token := os.Getenv("TIDE_GH_TOKEN")
+	repo := os.Getenv("TIDE_GH_REPO") // "owner/name"
 	if token == "" || repo == "" {
-		t.Skip("set FLUXRT_GH_TOKEN and FLUXRT_GH_REPO (a throwaway repo) to run the live test")
+		t.Skip("set TIDE_GH_TOKEN and TIDE_GH_REPO (a throwaway repo) to run the live test")
 	}
 	ctx := context.Background()
 	wd := t.TempDir()
@@ -40,17 +40,17 @@ func TestLiveGitHubPR(t *testing.T) {
 	t.Logf("cloned %s (default branch %q)", repo, base)
 
 	// 2) New feature branch.
-	branch := fmt.Sprintf("fluxrt-e2e-%d", time.Now().Unix())
+	branch := fmt.Sprintf("tide-e2e-%d", time.Now().Unix())
 	if err := gitrepo.NativeCheckoutBranch(wd, branch); err != nil {
 		t.Fatalf("checkout branch: %v", err)
 	}
 
 	// 3) A real change, then a real commit + push over HTTPS.
 	stamp := time.Now().Format(time.RFC3339)
-	if err := os.WriteFile(wd+"/FLUXRT_E2E.md", []byte("FluxRT Code E2E "+stamp+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(wd+"/TIDE_E2E.md", []byte("TideRT Code E2E "+stamp+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	head, committed, err := gitrepo.NativeSync(ctx, wd, token, "fluxrt: e2e test commit", "", "", branch)
+	head, committed, err := gitrepo.NativeSync(ctx, wd, token, "tide: e2e test commit", "", "", branch)
 	if err != nil {
 		t.Fatalf("commit+push: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestLiveGitHubPR(t *testing.T) {
 	// 4) The REAL production PR call.
 	d := &Daemon{}
 	url, number, err := d.githubOpenPR(ctx, token, repo, branch, base,
-		"FluxRT Code E2E", "Automated end-to-end test — safe to close.")
+		"TideRT Code E2E", "Automated end-to-end test — safe to close.")
 	if err != nil {
 		t.Fatalf("open PR: %v", err)
 	}

@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
 )
 
 func TestEnforceGlobalCost_NilTrackerPassesThrough(t *testing.T) {

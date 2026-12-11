@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the fluxrt daemon + CLI + workers on Linux, WITH the treesitter
+# Build the tide daemon + CLI + workers on Linux, WITH the treesitter
 # code-intel (grep call-graph enrichment + full repo-map).
 #
 # This is the Linux equivalent of build.ps1.
@@ -24,7 +24,7 @@ for arg in "$@"; do
   esac
 done
 
-PKG='github.com/fluxrt/fluxrt'
+PKG='github.com/tidert/tidert'
 VERSION=$(git describe --tags --always --dirty 2>/dev/null || true)
 [ -z "$VERSION" ] && VERSION='dev'
 DATE=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
@@ -36,19 +36,19 @@ export CGO_ENABLED=1
 
 # Stop running daemon/workers unless --no-stop (avoids file-lock issues).
 if [ "$NO_STOP" = false ]; then
-  pkill -f 'fluxrtd|fluxrt-worker|fluxrt-background' 2>/dev/null || true
+  pkill -f 'tided|tide-worker|tide-background' 2>/dev/null || true
   sleep 0.6
 fi
 
 mkdir -p bin
 
 TARGETS=(
-  "bin/fluxrtd|./cmd/fluxrtd|${BASE_TAGS}"
-  "bin/fluxrt-worker|./cmd/fluxrt-worker|${BASE_TAGS}"
-  "bin/fluxrt-worker-llm|./cmd/fluxrt-worker-llm|${BASE_TAGS}"
-  "bin/fluxrt-worker-embeddings|./cmd/fluxrt-worker-embeddings|${BASE_TAGS} onnx"
-  "bin/fluxrt-worker-tokenizer|./cmd/fluxrt-worker-tokenizer|${BASE_TAGS}"
-  "bin/fluxrt-background|./cmd/fluxrt-background|${BASE_TAGS}"
+  "bin/tided|./cmd/tided|${BASE_TAGS}"
+  "bin/tide-worker|./cmd/tide-worker|${BASE_TAGS}"
+  "bin/tide-worker-llm|./cmd/tide-worker-llm|${BASE_TAGS}"
+  "bin/tide-worker-embeddings|./cmd/tide-worker-embeddings|${BASE_TAGS} onnx"
+  "bin/tide-worker-tokenizer|./cmd/tide-worker-tokenizer|${BASE_TAGS}"
+  "bin/tide-background|./cmd/tide-background|${BASE_TAGS}"
 )
 
 for entry in "${TARGETS[@]}"; do
@@ -61,12 +61,12 @@ for entry in "${TARGETS[@]}"; do
   fi
 done
 
-echo -e "\033[36mbuilding bin/fluxrt (the CLI, from clients/cli)\033[0m"
-go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/fluxrt" ./cmd/fluxrt
+echo -e "\033[36mbuilding bin/tide (the CLI, from clients/cli)\033[0m"
+go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/tide" ./cmd/tide
 
 echo -e "\033[32mOK - daemon + CLI + workers built (embeddings: +onnx, version: ${VERSION})\033[0m"
 
 if [ "$RUN" = true ]; then
-  ./bin/fluxrtd -config ./config.yaml &
+  ./bin/tided -config ./config.yaml &
   echo -e "\033[32mlaunched daemon (-config ./config.yaml)\033[0m"
 fi

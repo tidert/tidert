@@ -14,12 +14,12 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func (d *Daemon) listApprovals(w http.ResponseWriter, r *http.Request) {

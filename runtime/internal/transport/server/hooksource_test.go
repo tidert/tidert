@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/hooks"
 )
 
 type stubApps struct {

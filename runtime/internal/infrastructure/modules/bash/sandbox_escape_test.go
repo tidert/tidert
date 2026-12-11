@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func resetSandboxProbe() {
@@ -24,7 +24,7 @@ func resetSandboxProbe() {
 func sandboxedModule(t *testing.T) (*Module, string) {
 	t.Helper()
 	t.Setenv(SandboxEnv, "bwrap")
-	t.Setenv("FLUXRT_TEST_DAEMON_SECRET", "s3cr3t-must-never-leak")
+	t.Setenv("TIDE_TEST_DAEMON_SECRET", "s3cr3t-must-never-leak")
 	resetSandboxProbe()
 	if err := sandboxReady(); err != nil {
 		t.Skipf("bubblewrap cannot start here: %v", err)
@@ -181,8 +181,8 @@ func TestSandbox_EveryLaunchPathIsInside(t *testing.T) {
 func TestSandbox_NoResourceLimitsNoCommand(t *testing.T) {
 	m := testModule(t)
 	t.Setenv(SandboxEnv, "bwrap")
-	t.Setenv("FLUXRT_CGROUP_REQUIRED", "1")
-	t.Setenv("FLUXRT_CGROUP_JAILS", "")
+	t.Setenv("TIDE_CGROUP_REQUIRED", "1")
+	t.Setenv("TIDE_CGROUP_JAILS", "")
 	resetSandboxProbe()
 	defer resetSandboxProbe()
 	ctx := tool.WithIdentity(context.Background(), tool.Identity{AppID: "app", SessionID: "s8"})
@@ -248,8 +248,8 @@ func TestSandbox_EveryAgentHasTheNetworkUnlessTheOperatorNamesTheOnlyOnes(t *tes
 	if !networkFor("studio-builder") || !networkFor("any-app") {
 		t.Fatal("an agent without a list has no network")
 	}
-	t.Setenv(SandboxNetAppsEnv, "fluxrt-craft, fluxrt-code")
-	if !networkFor("fluxrt-craft") || networkFor("studio-builder") {
+	t.Setenv(SandboxNetAppsEnv, "tide-craft, tide-code")
+	if !networkFor("tide-craft") || networkFor("studio-builder") {
 		t.Fatal("an operator's list is not respected")
 	}
 	t.Setenv(SandboxNetAppsEnv, "*")

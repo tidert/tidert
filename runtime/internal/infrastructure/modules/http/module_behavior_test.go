@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
 )
 
 func mustInit(t *testing.T, allowPrivate bool) *Module {
@@ -300,7 +300,7 @@ func TestDownloadResumesAfterConnectionDrop(t *testing.T) {
 	downloadRetryBackoff = func(int) time.Duration { return 5 * time.Millisecond }
 	defer func() { downloadRetryBackoff = oldBackoff }()
 
-	payload := []byte(strings.Repeat("fluxrt-resume-payload-", 400)) // ~9.6KB
+	payload := []byte(strings.Repeat("tide-resume-payload-", 400)) // ~9.6KB
 	var requests atomic.Int32
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -628,8 +628,8 @@ func TestInlineBearerAuth(t *testing.T) {
 }
 
 func TestLiveDownloadPublicPNG(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_HTTP") != "1" {
-		t.Skip("set FLUXRT_LIVE_HTTP=1 for real-network download probe")
+	if os.Getenv("TIDE_LIVE_HTTP") != "1" {
+		t.Skip("set TIDE_LIVE_HTTP=1 for real-network download probe")
 	}
 	dir := t.TempDir()
 	out := filepath.Join(dir, "live.png")

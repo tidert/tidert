@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 type knowledgeCall struct{ user, app string }
@@ -33,7 +33,7 @@ func knowledgeHits(t *testing.T, out runtime.ToolOutcome) []KnowledgeHit {
 
 func knowledgeInvocation(sessionID string) runtime.ToolInvocation {
 	return runtime.ToolInvocation{
-		Name: "knowledge.search", AppID: "fluxrt-code", UserID: "alice", SessionID: sessionID,
+		Name: "knowledge.search", AppID: "tide-code", UserID: "alice", SessionID: sessionID,
 		Args: map[string]any{"query": "release process", "top_k": 2},
 	}
 }
@@ -41,8 +41,8 @@ func knowledgeInvocation(sessionID string) runtime.ToolInvocation {
 func TestKnowledge_NormalAgentSearchesOnlyItsOwnBases(t *testing.T) {
 	var calls []knowledgeCall
 	byApp := map[string][]KnowledgeHit{
-		"fluxrt-code": {{Text: "own", Source: "a.md", Score: 0.4}},
-		"channel-x":   {{Text: "channel", Source: "b.md", Score: 0.9}},
+		"tide-code": {{Text: "own", Source: "a.md", Score: 0.4}},
+		"channel-x": {{Text: "channel", Source: "b.md", Score: 0.9}},
 	}
 	for name, m := range map[string]*MetaDispatcher{
 		"no hook":             {KnowledgeSearch: recordingSearcher(&calls, byApp)},
@@ -50,7 +50,7 @@ func TestKnowledge_NormalAgentSearchesOnlyItsOwnBases(t *testing.T) {
 	} {
 		calls = nil
 		hits := knowledgeHits(t, m.handleKnowledge(context.Background(), knowledgeInvocation("solo")))
-		if len(calls) != 1 || calls[0] != (knowledgeCall{"alice", "fluxrt-code"}) {
+		if len(calls) != 1 || calls[0] != (knowledgeCall{"alice", "tide-code"}) {
 			t.Fatalf("%s: a normal agent must search exactly its own bases, got %v", name, calls)
 		}
 		if len(hits) != 1 || hits[0].Text != "own" {
@@ -63,12 +63,12 @@ func TestKnowledge_ChannelMemberAlsoSearchesTheChannelsBases(t *testing.T) {
 	var calls []knowledgeCall
 	m := &MetaDispatcher{
 		KnowledgeSearch: recordingSearcher(&calls, map[string][]KnowledgeHit{
-			"fluxrt-code": {{Text: "own", Source: "a.md", Score: 0.4}},
-			"channel-x":   {{Text: "channel best", Source: "b.md", Score: 0.9}, {Text: "channel low", Source: "c.md", Score: 0.1}},
+			"tide-code": {{Text: "own", Source: "a.md", Score: 0.4}},
+			"channel-x": {{Text: "channel best", Source: "b.md", Score: 0.9}, {Text: "channel low", Source: "c.md", Score: 0.1}},
 		}),
 		KnowledgeScopes: func(sid string) []string {
 			if sid == "member" {
-				return []string{"channel-x", "fluxrt-code"}
+				return []string{"channel-x", "tide-code"}
 			}
 			return nil
 		},

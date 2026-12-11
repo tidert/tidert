@@ -46,7 +46,7 @@ tools:
     default_policy: auto
 
 ui:
-  greeting: "Bienvenue ! Je suis ton assistant FluxRT."
+  greeting: "Bienvenue ! Je suis ton assistant TideRT."
 ```
 
 ## 2 · One-shot task
@@ -87,8 +87,8 @@ tools:
 ```
 
 ```bash
-fluxrt install hello-oneshot.yaml
-fluxrt chat hello-oneshot
+tide install hello-oneshot.yaml
+tide chat hello-oneshot
 ```
 
 Type `Say hello in 3 languages` as your message.
@@ -396,7 +396,7 @@ is no `reassign` tool param in this build.
 ## 9 · Background mode with channel providers
 
 A daemon app that sweeps an inbox folder every 10 minutes and
-emits an hourly summary. FluxRT has no file watcher: polling on
+emits an hourly summary. TideRT has no file watcher: polling on
 a cron is how you pick up new files today. See
 [Channels](40-channels.md) for the adapters that arm.
 
@@ -822,8 +822,8 @@ agents:
         keep_recent: 20
         auto_compact: true
     system_prompt: |
-      Tu es connecté au workspace Notion de l'utilisateur.
-      Tu peux rechercher, lire et modifier ses pages et bases de données.
+      You are connected to the user's Notion workspace.
+      You can search, read and edit their pages and databases.
 
 tools:
   modules:

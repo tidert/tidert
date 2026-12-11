@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/dbaccess"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func pgDSN() string {

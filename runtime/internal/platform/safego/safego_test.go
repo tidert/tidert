@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type seenPanic struct {

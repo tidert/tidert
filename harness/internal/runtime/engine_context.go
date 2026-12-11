@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/ctxinject"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/internal/runtime/context/ctxinject"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func (e *Engine) contextSectionsText(in TurnInput, agent *schema.Agent, app *appmgr.RuntimeApp, snap sessionstore.SessionSnapshot) string {

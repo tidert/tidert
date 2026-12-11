@@ -11,9 +11,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
-	"github.com/fluxrt/fluxrt/clients/cli/internal/render"
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/render"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 type Messages struct {

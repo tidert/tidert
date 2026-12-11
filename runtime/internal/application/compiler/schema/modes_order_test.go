@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func TestRuntimeBlock_ModesOrderSurvivesJSON(t *testing.T) {

@@ -3,6 +3,6 @@
 // Package repomap is the part of internal/application/repomap a harness may use.
 package repomap
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
+import "github.com/tidert/tidert/runtime/internal/application/repomap"
 
 var Get = repomap.Get

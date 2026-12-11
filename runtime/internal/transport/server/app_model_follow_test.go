@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func followApp(appID, model string, follows bool) *appmgr.RuntimeApp {

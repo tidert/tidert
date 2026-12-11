@@ -5,7 +5,7 @@ title: Context management
 
 # Context management
 
-Model context windows are finite. FluxRT helps you keep long
+Model context windows are finite. TideRT helps you keep long
 chats under the limit with **compaction** settings in YAML.
 
 ## What fills the context
@@ -102,7 +102,7 @@ Each entry picks exactly one content source:
   `code_index` (a generated map of the working directory - only produces
   anything when one is set), `memory_index` (the persistent file-memory
   directive and its current contents - only meaningful when the agent
-  actually has a workdir to keep `.fluxrt/memory/` in).
+  actually has a workdir to keep `.tide/memory/` in).
 - **`text`** - a fixed string, verbatim.
 - **`template`** - a string with `{{path}}` placeholders resolved against
   `user.*`, `app.*`, `agent.*`, `session.*`, `env.*`, plus `date`, `time`,
@@ -160,7 +160,7 @@ runtime:
         keep_last: 10
 ```
 
-If you already declare a `compact_context` hook, FluxRT does
+If you already declare a `compact_context` hook, TideRT does
 not add a second auto-compact hook on top.
 
 There's a second, separate compaction check besides the hook:

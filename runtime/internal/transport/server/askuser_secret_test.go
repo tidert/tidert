@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
 )
 
 func TestSecretOutcome_TrustsStoreNeverTheAnswer(t *testing.T) {

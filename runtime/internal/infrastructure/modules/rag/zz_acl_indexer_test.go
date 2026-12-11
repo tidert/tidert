@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestProbe_ACL_IndexerContext_DocsInvisible(t *testing.T) {

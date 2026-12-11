@@ -17,14 +17,14 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/docextract"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/repomap"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/docextract"
+	"github.com/tidert/tidert/runtime/internal/application/repomap"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/platform/flexjson"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Config struct {
@@ -44,7 +44,7 @@ type Config struct {
 // cross-app path resolves to.
 type Mount struct {
 	Name string `json:"name" yaml:"name" jsonschema:"title=Name,description=Referenced as mount:<name>/... in read/glob/grep calls. Must be unique among this app's mounts."`
-	Path string `json:"path" yaml:"path" jsonschema:"title=Path,description=A folder relative to this app's own install directory (e.g. \"knowledge\") - never .fluxrt/app.yaml/app.frc, never an absolute path or one escaping the bundle. Or app:<app_id>/<rel> to reach another installed app's bundle folder instead."`
+	Path string `json:"path" yaml:"path" jsonschema:"title=Path,description=A folder relative to this app's own install directory (e.g. \"knowledge\") - never .tide/app.yaml/app.frc, never an absolute path or one escaping the bundle. Or app:<app_id>/<rel> to reach another installed app's bundle folder instead."`
 	Mode string `json:"mode" yaml:"mode" jsonschema:"title=Mode,enum=read_only,default=read_only,description=read_only is the only supported mode today - read/glob/grep work, write/edit/multi_edit/delete are rejected for any path under this mount."`
 }
 

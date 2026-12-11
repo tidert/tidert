@@ -81,7 +81,7 @@ func (p *Pending) Wait(ctx context.Context, timeout time.Duration) Resolution {
 
 	// The wait ends ParkMargin before the turn that waits: a wait cut by the turn's deadline is cancelled and the
 	// person can no longer answer, while one that ends by its timeout parks the request, answerable later. With the
-	// approval timeout equal to the turn's (one hour), every long wait was cancelled (production, 2026-12-03 and 12-06).
+	// approval timeout equal to the turn's (one hour), every long wait was cancelled.
 	if deadline, ok := ctx.Deadline(); ok {
 		left := time.Until(deadline) - ParkMargin
 		if left < time.Millisecond {

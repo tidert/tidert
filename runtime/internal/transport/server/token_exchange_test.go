@@ -17,7 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 const (
@@ -50,7 +50,7 @@ func newExchangeBench(t *testing.T, keyFile string) *exchangeBench {
 	exchange, err := NewTokenExchange(config.TokenExchange{
 		Enabled:  true,
 		Issuer:   "https://runtime.example.com",
-		Audience: "fluxrt",
+		Audience: "tide",
 		TokenTTL: 10 * time.Minute,
 		KeyFile:  keyFile,
 		Clients: []config.ExchangeClient{
@@ -91,7 +91,7 @@ func exchangeForm(subjectToken string) url.Values {
 		"grant_type":         {"urn:ietf:params:oauth:grant-type:token-exchange"},
 		"subject_token":      {subjectToken},
 		"subject_token_type": {"urn:ietf:params:oauth:token-type:jwt"},
-		"audience":           {"fluxrt"},
+		"audience":           {"tide"},
 	}
 }
 
@@ -120,7 +120,7 @@ func TestTokenExchange_AHostBackendTradesItsUsersTokenForARuntimeToken(t *testin
 	if c.Raw["azp"] != exchangeClientID || c.Issuer != "https://runtime.example.com" {
 		t.Fatalf("the token names the client that asked for it and the daemon as issuer: %v", c.Raw)
 	}
-	if aud, _ := jwt.MapClaims(c.Raw).GetAudience(); len(aud) != 1 || aud[0] != "fluxrt" {
+	if aud, _ := jwt.MapClaims(c.Raw).GetAudience(); len(aud) != 1 || aud[0] != "tide" {
 		t.Fatalf("the token is for the runtime only: aud=%v", aud)
 	}
 }

@@ -10,14 +10,14 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func NewList() *cobra.Command {
 	var includeDisabled bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List installed fluxrt apps",
+		Short: "List installed tide apps",
 		Long:  "Show every app the daemon knows about. Use --all to include disabled apps.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runList(cmd.Context(), cmd.OutOrStdout(), includeDisabled)
@@ -35,7 +35,7 @@ func runList(ctx context.Context, out io.Writer, includeDisabled bool) error {
 	url, err := client.DiscoverAndPing(ctx, 0)
 	if err != nil {
 		if client.IsUnreachable(err) {
-			return fmt.Errorf("%w\n\nIs the daemon running ? Try: fluxrtd -config config.yaml", err)
+			return fmt.Errorf("%w\n\nIs the daemon running ? Try: tided -config config.yaml", err)
 		}
 		return err
 	}
@@ -50,7 +50,7 @@ func runList(ctx context.Context, out io.Writer, includeDisabled bool) error {
 		return fmt.Errorf("list apps : %w", err)
 	}
 	if len(apps) == 0 {
-		fmt.Fprintln(out, "no apps installed (try : fluxrt install <source>)")
+		fmt.Fprintln(out, "no apps installed (try : tide install <source>)")
 		return nil
 	}
 	renderAppsTable(out, apps)

@@ -3,7 +3,7 @@
 // Package sessionstore is the part of internal/application/sessionstore a harness may use.
 package sessionstore
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+import "github.com/tidert/tidert/runtime/internal/application/sessionstore"
 
 type AgentPayload = sessionstore.AgentPayload
 type AllowedToolPayload = sessionstore.AllowedToolPayload

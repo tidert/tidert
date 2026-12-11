@@ -9,7 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"io"
 	"os"
 	"os/exec"

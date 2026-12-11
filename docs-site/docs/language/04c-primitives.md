@@ -46,7 +46,7 @@ This is the supported "watcher" surface.
 
 ## `scheduler.schedule`
 
-Recurring wake-up of **this session** via fluxrt-background.
+Recurring wake-up of **this session** via tide-background.
 See [scheduler](../reference/modules/scheduler.md).
 
 ## Related

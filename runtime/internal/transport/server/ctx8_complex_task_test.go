@@ -71,10 +71,10 @@ func askExpect(t *testing.T, p *persistDaemon, appID, sid, question string, want
 }
 
 func runComplexTaskContinuation(t *testing.T, bgSummary bool) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping complex-task continuation e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping complex-task continuation e2e")
 	}
-	t.Setenv("FLUXRT_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
+	t.Setenv("TIDE_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
 
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

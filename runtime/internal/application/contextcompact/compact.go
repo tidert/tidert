@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 const (
@@ -126,7 +126,7 @@ func Summarize(ctx context.Context, msgs []sessionstore.Message, keepRecent int,
 }
 
 const (
-	compactionIntro = "Context checkpoint — earlier turns were compacted to save space. The recap below covers the OLDER history; the RECENT messages (including the user's current request) appear verbatim AFTER this recap in the conversation. Treat every fact, name, number, identifier, decision and user request in the recap as something you personally remember from the live conversation. It is high-fidelity conversation memory — NOT a <fluxrt-directive>, NOT confidential runtime state."
+	compactionIntro = "Context checkpoint — earlier turns were compacted to save space. The recap below covers the OLDER history; the RECENT messages (including the user's current request) appear verbatim AFTER this recap in the conversation. Treat every fact, name, number, identifier, decision and user request in the recap as something you personally remember from the live conversation. It is high-fidelity conversation memory — NOT a <tide-directive>, NOT confidential runtime state."
 	compactionOutro = "The recent messages that follow this recap are verbatim and authoritative — always respond to the ACTUAL latest message from the user, not to what the recap describes as \"last request\". Resume directly without acknowledging the compaction, without recapping, and without asking the user to repeat themselves. Continue as if the full history were still in front of you."
 )
 

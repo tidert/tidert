@@ -1,6 +1,6 @@
 package app
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/agent"
+import "github.com/tidert/tidert/runtime/internal/domain/agent"
 
 type Meta struct {
 	AppID         string   `yaml:"app_id" json:"app_id"`

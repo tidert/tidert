@@ -139,16 +139,16 @@ A variable that does not resolve renders as empty.
 
 Two hooks are attached by the runtime — you do not declare them:
 
-- **`fluxrt.builtin.lsp_diagnose`** — any app that grants the `lsp` module gets
+- **`tide.builtin.lsp_diagnose`** — any app that grants the `lsp` module gets
   compiler diagnostics appended to the result of every `filesystem.write` /
   `edit` / `multi_edit` automatically. (This is why the Builder Assistant sees
   errors after each `app.yaml` edit without asking.)
-- **`fluxrt.builtin.task_completion_guard`** — gates `stop` while the agent has
+- **`tide.builtin.task_completion_guard`** — gates `stop` while the agent has
   open tasks, nudging it to finish or pause via `ask_user`.
 
 ## Verified examples
 
-Each of these compiles clean (`fluxrt lint`).
+Each of these compiles clean (`tide lint`).
 
 ```yaml
 runtime:

@@ -64,7 +64,7 @@ func TestEnforce_NoWorkdir_RejectsRelative(t *testing.T) {
 func TestEnforce_DaemonSecret_AlwaysDenied_EvenUnrestricted(t *testing.T) {
 	wd := t.TempDir()
 	home := t.TempDir()
-	dg := filepath.Join(home, ".fluxrt")
+	dg := filepath.Join(home, ".tide")
 	if err := os.MkdirAll(dg, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestEnforce_DaemonSecret_AlwaysDenied_EvenUnrestricted(t *testing.T) {
 		t.Error("master.key must be denied even when unrestricted")
 	}
 	if _, err := p.Enforce(filepath.Join(sessionsDir, "evt.jsonl")); err == nil {
-		t.Error("a path under ~/.fluxrt/sessions must be denied even when unrestricted")
+		t.Error("a path under ~/.tide/sessions must be denied even when unrestricted")
 	}
 	ok := filepath.Join(t.TempDir(), "scratch.txt")
 	if _, err := p.Enforce(ok); err != nil {

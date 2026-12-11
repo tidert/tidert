@@ -22,7 +22,7 @@ context:
       priority: 45
 ```
 
-Every turn, the runtime reads `.fluxrt/memory/` under the session
+Every turn, the runtime reads `.tide/memory/` under the session
 workdir, injects its contents as a `<system-reminder>`, and appends a
 directive telling the agent to write durable facts back into that
 folder. The agent builds its own knowledge base across sessions.
@@ -44,7 +44,7 @@ is set.
 | `identity` | App / agent identity |
 | `environment` / `env` | Environment values |
 | `code_index` | Repository map of the workdir |
-| `memory_index` | `.fluxrt/memory/` + the file-memory write directive |
+| `memory_index` | `.tide/memory/` + the file-memory write directive |
 
 ## Other places durable knowledge lives
 

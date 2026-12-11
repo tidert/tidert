@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/config"
 )
 
 func TestMetrics_RandomPathsDoNotGrowTheMetrics(t *testing.T) {
@@ -35,7 +35,7 @@ func TestMetrics_ClosedUnlessATokenOrTheOperatorOpensThem(t *testing.T) {
 	if code, _ := guarded.do("GET", "/metrics", nil, "Authorization", "Bearer wrong"); code != 401 {
 		t.Fatalf("with a wrong token: %d", code)
 	}
-	if code, out := guarded.do("GET", "/metrics", nil, "Authorization", "Bearer scrape-secret"); code != 200 || !strings.Contains(string(out), "fluxrt_gateway_") {
+	if code, out := guarded.do("GET", "/metrics", nil, "Authorization", "Bearer scrape-secret"); code != 200 || !strings.Contains(string(out), "tide_gateway_") {
 		t.Fatalf("with the token: %d", code)
 	}
 	if code, _ := guarded.do("POST", "/metrics", nil, "Authorization", "Bearer scrape-secret"); code != 405 {

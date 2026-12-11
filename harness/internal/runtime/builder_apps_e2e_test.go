@@ -4,8 +4,8 @@ package runtime_test
 // and runtime.Engine (LLM stubbed) - proves the daemon actually runs what
 // the builder produces, not just that it compiles.
 //
-// Fixtures: pre-generated into /tmp/fluxrt-proof and
-// /tmp/fluxrt-wildcard-deny-proof by builder/src/foundation/ir.ts.
+// Fixtures: pre-generated into /tmp/tide-proof and
+// /tmp/tide-wildcard-deny-proof by builder/src/foundation/ir.ts.
 
 import (
 	"context"
@@ -15,30 +15,30 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/catalog"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/compiler"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/catalog"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/compiler"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 
-	// Same blank imports as cmd/fluxrtd (see compiler_fixtures_test.go):
+	// Same blank imports as cmd/tided (see compiler_fixtures_test.go):
 	// the builder fixtures must be judged against the real production catalog.
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/bash"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/browser"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/database"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/http"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/lsp"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/mcp"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/rag"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/scheduler"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/web"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/workspace"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/bash"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/browser"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/database"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/filesystem"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/http"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/lsp"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/mcp"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/rag"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/scheduler"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/web"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/workspace"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/approval"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/approval"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func repoManifestsDirForRuntime(t *testing.T) string {
@@ -132,7 +132,7 @@ func loadBuilderApp(t *testing.T, dir string) *appmgr.RuntimeApp {
 // TestBuilderApp_FlowEndToEnd: agent -> tool -> parallel(2 branches) ->
 // approval -> decision -> terminal actually runs to completion.
 func TestBuilderApp_FlowEndToEnd(t *testing.T) {
-	app := loadBuilderApp(t, "/tmp/fluxrt-proof")
+	app := loadBuilderApp(t, "/tmp/tide-proof")
 
 	apps := &stubApps{app: app}
 	base := newProjectingSessions("sess-1")
@@ -204,7 +204,7 @@ func TestBuilderApp_FlowEndToEnd(t *testing.T) {
 // approval as "reject", proving the decision node's routing genuinely
 // branches on the real approval outcome rather than always taking one path.
 func TestBuilderApp_FlowEndToEnd_Rejected(t *testing.T) {
-	app := loadBuilderApp(t, "/tmp/fluxrt-proof")
+	app := loadBuilderApp(t, "/tmp/tide-proof")
 
 	apps := &stubApps{app: app}
 	base := newProjectingSessions("sess-2")
@@ -241,7 +241,7 @@ func TestBuilderApp_FlowEndToEnd_Rejected(t *testing.T) {
 // because it forgot to wire e.PolicyEvaluator - nil skips all enforcement,
 // same as every other test here; the real daemon always wires it.)
 func TestBuilderApp_WildcardGrantDoesNotBypassDeny(t *testing.T) {
-	app := loadBuilderApp(t, "/tmp/fluxrt-wildcard-deny-proof")
+	app := loadBuilderApp(t, "/tmp/tide-wildcard-deny-proof")
 
 	apps := &stubApps{app: app}
 	sess := newProjectingSessions("sess-3")

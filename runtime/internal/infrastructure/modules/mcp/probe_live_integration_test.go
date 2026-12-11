@@ -87,7 +87,7 @@ func TestRegistryBrowse_HundredsNotJustCatalog(t *testing.T) {
 		t.Fatalf("want >=200 unique registry servers, got %d (pages=%d)", len(seen), pages)
 	}
 	if cat := len(CatalogList()); len(seen) <= cat {
-		t.Fatalf("registry unique=%d not larger than fluxrt catalog=%d", len(seen), cat)
+		t.Fatalf("registry unique=%d not larger than tide catalog=%d", len(seen), cat)
 	}
 	t.Logf("registry browse unique=%d catalog=%d", len(seen), len(CatalogList()))
 }

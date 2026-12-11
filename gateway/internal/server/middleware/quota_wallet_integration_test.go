@@ -21,10 +21,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 func newGatePool(t *testing.T) (*db.Pool, context.Context) {

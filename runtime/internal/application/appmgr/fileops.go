@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
 )
 
 func copyDirVerbatim(src, dst string) error {
@@ -50,7 +50,7 @@ func copyDirVerbatim(src, dst string) error {
 	})
 }
 
-// stashScratch moves an existing .fluxrt-work/ out of `dest` before a verbatim
+// stashScratch moves an existing .tide-work/ out of `dest` before a verbatim
 // copy wipes it, and returns a func that moves it back afterward. This is what
 // makes the agent's scratch survive a reinstall/republish. Best-effort: if there
 // is nothing to stash, or a move fails, the returned func is a safe no-op and the
@@ -126,7 +126,7 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 }
 
 func writeVisibilityMarker(bundleDir, visibility string) error {
-	dir := filepath.Join(bundleDir, ".fluxrt")
+	dir := filepath.Join(bundleDir, ".tide")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

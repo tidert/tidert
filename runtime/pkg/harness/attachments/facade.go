@@ -3,7 +3,7 @@
 // Package attachments is the part of internal/application/attachments a harness may use.
 package attachments
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/attachments"
+import "github.com/tidert/tidert/runtime/internal/application/attachments"
 
 const Dir = attachments.Dir
 

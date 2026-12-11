@@ -4,7 +4,7 @@ id: tools
 
 # Tools
 
-FluxRT agents call tools through a discovery architecture. The
+TideRT agents call tools through a discovery architecture. The
 `context_builder` module builds the tool index
 at bootstrap, the runtime picks one of three injection modes based
 on toolset size, and the LLM either receives full schemas, compact
@@ -210,7 +210,7 @@ LLM already has the real tools (or their names) up front.
 ## Tool name sanitization
 
 OpenAI-compatible APIs require function names to match
-`^[a-zA-Z0-9_-]+$`. FluxRT uses dotted FQNs internally
+`^[a-zA-Z0-9_-]+$`. TideRT uses dotted FQNs internally
 (`filesystem.read`); the runtime sanitizes both directions:
 
 - **Outbound** (to API): `filesystem.read` → `filesystem__read`

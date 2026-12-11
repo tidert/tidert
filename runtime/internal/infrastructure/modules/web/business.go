@@ -15,9 +15,9 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (

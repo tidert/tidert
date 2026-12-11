@@ -3,8 +3,8 @@ package policy
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 // ConnectorModuleID is the single module id every Connector Hub tool lives

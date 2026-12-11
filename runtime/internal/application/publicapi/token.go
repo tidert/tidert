@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// End-user tokens are short-lived, FluxRT-signed bearer tokens ("eut_…") an
+// End-user tokens are short-lived, TideRT-signed bearer tokens ("eut_…") an
 // end user's frontend presents. They are minted by the creator's server (sk_
 // exchange) or for a guest (pk_ + an allowed origin), never by the end user.
 
@@ -36,7 +36,7 @@ type EndUserClaims struct {
 // daemon secret, so no other token type can ever pass as an end-user token.
 func DeriveTokenKey(secret []byte) []byte {
 	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte("fluxrt/public-api/end-user-token/v1"))
+	mac.Write([]byte("tide/public-api/end-user-token/v1"))
 	return mac.Sum(nil)
 }
 

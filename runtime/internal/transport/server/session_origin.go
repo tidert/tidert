@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 const sessionOriginChannel = "channel"

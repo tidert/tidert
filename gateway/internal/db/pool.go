@@ -90,10 +90,10 @@ func New(ctx context.Context, dsn string) (*Pool, error) {
 	// (managed or self-hosted). 200 covers ~5K req/s steady-state on the gateway
 	// because the credential + model + plan caches absorb ~95% of reads.
 	// For a smaller Postgres or one shared with other services, lower
-	// via FLUXRT_GATEWAY_DB_MAX_CONNS; for >10K req/s put PgBouncer
+	// via TIDE_GATEWAY_DB_MAX_CONNS; for >10K req/s put PgBouncer
 	// or pgcat in front and crank this to 800+.
 	maxConns := int32(200)
-	if v := os.Getenv("FLUXRT_GATEWAY_DB_MAX_CONNS"); v != "" {
+	if v := os.Getenv("TIDE_GATEWAY_DB_MAX_CONNS"); v != "" {
 		var n int
 		if _, err := fmt.Sscanf(v, "%d", &n); err == nil && n > 0 {
 			maxConns = int32(n)
@@ -114,7 +114,7 @@ func New(ctx context.Context, dsn string) (*Pool, error) {
 
 	pgxCfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
 		// RLS policies on gateway_* tables read current_setting('app.is_admin').
-		// The "app" namespace matches the SQL helper fluxrt_is_admin() defined
+		// The "app" namespace matches the SQL helper tide_is_admin() defined
 		// in the migrations. We run as the table owner so RLS would bypass
 		// regardless, but we keep the session var correct for any future role.
 		_, err := conn.Exec(ctx, "SET app.is_admin = 'true'")

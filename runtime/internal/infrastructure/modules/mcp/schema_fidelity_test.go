@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func TestServerSchemas_ReachTheModelWhole(t *testing.T) {

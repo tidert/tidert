@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const prefsFile = ".fluxrt/cli.json"
+const prefsFile = ".tide/cli.json"
 
 type prefs struct {
 	Theme string `json:"theme,omitempty"`

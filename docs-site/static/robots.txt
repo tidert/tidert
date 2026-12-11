@@ -9,4 +9,4 @@ Disallow: /404
 Disallow: /search
 Disallow: /*?_=*
 
-Sitemap: https://docs.fluxrt.dev/sitemap.xml
+Sitemap: https://docs.tidert.dev/sitemap.xml

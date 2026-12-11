@@ -6,7 +6,7 @@ sidebar_position: 22
 
 # App Composition
 
-Three ways to combine FluxRT apps. Each serves a different
+Three ways to combine TideRT apps. Each serves a different
 shape of workflow.
 
 | Pattern | Mechanism | When to use |
@@ -41,9 +41,9 @@ calling agent as a normal tool result.
 
 ### Constraints
 
-- Install the target first: `fluxrt install target.yaml`.
+- Install the target first: `tide install target.yaml`.
 - The target must be `runtime.mode: one_shot`.
-- Both apps must be available in the same FluxRT instance.
+- Both apps must be available in the same TideRT instance.
 - `call_app` is a meta-tool - it bypasses the capability gate
   chain entirely, so `max_risk_level`/`grant`/`deny` don't apply
   to it (see [Security architecture](11-security.md#what-never-reaches-the-gate-chain-at-all)).

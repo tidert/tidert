@@ -22,15 +22,15 @@ import (
 // with many daemon instances (a user is always bound to one instance anyway).
 
 func connectorsHubBase() string {
-	return strings.TrimRight(os.Getenv("FLUXRT_CONNECTORS_URL"), "/")
+	return strings.TrimRight(os.Getenv("TIDE_CONNECTORS_URL"), "/")
 }
 
 // hubProxy issues a request to the Hub with the service secret, returning the
 // raw body + status so the daemon stays a transparent pass-through.
 func hubProxy(ctx context.Context, method, path string, body []byte) (int, []byte, error) {
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET"))
+	secret := strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET"))
 	if secret == "" || connectorsHubBase() == "" {
-		return 0, nil, fmt.Errorf("no connector hub is configured (FLUXRT_CONNECTORS_URL, FLUXRT_CONNECTORS_SECRET)")
+		return 0, nil, fmt.Errorf("no connector hub is configured (TIDE_CONNECTORS_URL, TIDE_CONNECTORS_SECRET)")
 	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

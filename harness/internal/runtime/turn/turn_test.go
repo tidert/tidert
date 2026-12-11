@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/errclass"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/harness/internal/runtime/turn"
+	"github.com/tidert/tidert/runtime/pkg/harness/errclass"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 type fakeSink struct {

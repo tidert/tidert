@@ -7,7 +7,7 @@ import (
 
 	schemas "github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 func TestVideoOutputsToParts_PrefersInlineURL(t *testing.T) {

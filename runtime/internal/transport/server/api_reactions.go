@@ -10,7 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm/clause"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // Emoji reactions: a user's reactions within one session, keyed by

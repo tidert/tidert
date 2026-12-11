@@ -2,7 +2,7 @@ package docextract
 
 import (
 	"context"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"strings"
 	"sync"
 	"time"

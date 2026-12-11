@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func copyCorpus(t *testing.T, src string) string {
@@ -76,7 +76,7 @@ type benchCase struct {
 }
 
 func TestGrepBench_EveryQueryFindsWhatANaiveScanFinds(t *testing.T) {
-	src := os.Getenv("FLUXRT_GREP_CORPUS")
+	src := os.Getenv("TIDE_GREP_CORPUS")
 	if src == "" {
 		src = filepath.Join("..", "..", "..", "..", "docs-site", "docs")
 	}
@@ -95,7 +95,7 @@ func TestGrepBench_EveryQueryFindsWhatANaiveScanFinds(t *testing.T) {
 		{"vérifié", "", false},
 		{"identify", "*.md", false},
 		{"identify\\(", "*.md", false},
-		{"fluxrtChat.identify", "", false},
+		{"tideChat.identify", "", false},
 		{"embed.js", "", false},
 		{"data-layout", "", false},
 		{"user|users|utilisateur", "*.md", false},
@@ -226,9 +226,9 @@ func head(s []string, n int) []string {
 }
 
 func TestGrepBench_DumpForComparison(t *testing.T) {
-	out := os.Getenv("FLUXRT_GREP_DUMP")
+	out := os.Getenv("TIDE_GREP_DUMP")
 	if out == "" {
-		t.Skip("set FLUXRT_GREP_DUMP")
+		t.Skip("set TIDE_GREP_DUMP")
 	}
 	src := filepath.Join("..", "..", "..", "..", "docs-site", "docs")
 	team := t.TempDir()
@@ -236,7 +236,7 @@ func TestGrepBench_DumpForComparison(t *testing.T) {
 	m := New()
 	_ = m.Init(t.Context(), map[string]any{"workspace": team})
 	ctx := mountCtx(team, docs, "docs", t.TempDir())
-	raw, _ := os.ReadFile(os.Getenv("FLUXRT_GREP_QUERIES"))
+	raw, _ := os.ReadFile(os.Getenv("TIDE_GREP_QUERIES"))
 	var lines []string
 	for _, q := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		parts := strings.SplitN(q, "\t", 3)

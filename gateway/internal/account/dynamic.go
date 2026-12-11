@@ -8,7 +8,7 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/credentials"
 )
 
 // KnownProviders lists Bifrost-native provider slugs the gateway can dispatch

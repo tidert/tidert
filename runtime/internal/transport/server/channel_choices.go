@@ -21,7 +21,7 @@ const chanChoicesRule = "CHOICES: when you ask the customer to pick among a few 
 var chanChoicesLine = regexp.MustCompile(`(?m)^[ \t]*\[\[([^\[\]\n]{1,600})\]\][ \t]*$`)
 
 func chanChoicesOn() bool {
-	return strings.EqualFold(strings.TrimSpace(os.Getenv("FLUXRT_CHANNEL_CHOICES")), "on")
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TIDE_CHANNEL_CHOICES")), "on")
 }
 
 func splitChoices(text string) (string, []string) {

@@ -5,10 +5,10 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/parse"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/position"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/parse"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/position"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func Check(file string, doc *yaml.Node, def *schema.AppDefinition, bag *diagnostic.Bag) {

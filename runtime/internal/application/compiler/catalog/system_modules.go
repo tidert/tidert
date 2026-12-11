@@ -1,8 +1,8 @@
 package catalog
 
 import (
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const askUserPrompt = `ask_user is HOW YOU TALK TO THE USER while you work. It is not a last resort — it is your live conversation channel. Use it literally to speak to them: to clarify what they meant, to propose options, to confirm before a risky step, to collect the details you need, to report a fork and let them choose. Calling it does NOT end the turn — it suspends the turn until they reply, then you continue with their answer. So you can have a real back-and-forth WITHOUT stopping. When in doubt, ALWAYS ask.

@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 func BenchmarkDispatch_FastPath(b *testing.B) {

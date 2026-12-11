@@ -12,10 +12,10 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func declaringManager(t *testing.T, gdb *gorm.DB, root string, dirs ...string) appmgr.Manager {

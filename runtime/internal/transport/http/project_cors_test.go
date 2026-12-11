@@ -12,7 +12,7 @@ func projectCORSServer(projectOrigins ...string) *Server {
 		allowed[o] = true
 	}
 	s := New(Options{
-		CORSOrigins:   []string{"https://fluxrt.dev", "http://localhost:3000"},
+		CORSOrigins:   []string{"https://tidert.dev", "http://localhost:3000"},
 		ProjectOrigin: func(o string) bool { return allowed[o] },
 	}, nil)
 	s.Router().Get("/ping", func(w nethttp.ResponseWriter, _ *nethttp.Request) { w.WriteHeader(nethttp.StatusOK) })
@@ -33,8 +33,8 @@ func TestProjectCORS_ProjectOriginAdmittedWithoutCredentials(t *testing.T) {
 }
 
 func TestProjectCORS_StaticOriginsUnchangedEvenIfAProjectClaimsThem(t *testing.T) {
-	s := projectCORSServer("https://fluxrt.dev")
-	for _, origin := range []string{"https://fluxrt.dev", "http://localhost:3000"} {
+	s := projectCORSServer("https://tidert.dev")
+	for _, origin := range []string{"https://tidert.dev", "http://localhost:3000"} {
 		for _, method := range []string{nethttp.MethodGet, nethttp.MethodOptions} {
 			rec := corsRequest(s, method, origin)
 			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != origin {
@@ -64,11 +64,11 @@ func TestStaticOriginAllowed_MirrorsTheLibrary(t *testing.T) {
 	}{
 		{nil, "https://any.site", true},
 		{[]string{"*"}, "https://any.site", true},
-		{[]string{"https://fluxrt.dev"}, "https://FLUXRT.dev", true},
-		{[]string{"https://fluxrt.dev"}, "https://fluxrt.dev.evil", false},
-		{[]string{"https://*.fluxrt.dev"}, "https://app.fluxrt.dev", true},
-		{[]string{"https://*.fluxrt.dev"}, "https://fluxrt.dev", false},
-		{[]string{"https://*.fluxrt.dev"}, "https://evil.com/.fluxrt.dev", true},
+		{[]string{"https://tidert.dev"}, "https://TIDERT.dev", true},
+		{[]string{"https://tidert.dev"}, "https://tidert.dev.evil", false},
+		{[]string{"https://*.tidert.dev"}, "https://app.tidert.dev", true},
+		{[]string{"https://*.tidert.dev"}, "https://tidert.dev", false},
+		{[]string{"https://*.tidert.dev"}, "https://evil.com/.tidert.dev", true},
 	}
 	for _, c := range cases {
 		if got := staticOriginAllowed(c.list, c.origin); got != c.want {
@@ -76,15 +76,15 @@ func TestStaticOriginAllowed_MirrorsTheLibrary(t *testing.T) {
 		}
 	}
 	// Same verdict as the library itself on a real request.
-	lib := New(Options{CORSOrigins: []string{"https://*.fluxrt.dev", "https://fluxrt.dev"}}, nil)
+	lib := New(Options{CORSOrigins: []string{"https://*.tidert.dev", "https://tidert.dev"}}, nil)
 	lib.Router().Get("/ping", func(w nethttp.ResponseWriter, _ *nethttp.Request) {})
-	for _, o := range []string{"https://app.fluxrt.dev", "https://fluxrt.dev", "https://evil.example", "https://fluxrt.dev.evil"} {
+	for _, o := range []string{"https://app.tidert.dev", "https://tidert.dev", "https://evil.example", "https://tidert.dev.evil"} {
 		req := httptest.NewRequest(nethttp.MethodGet, "/ping", nil)
 		req.Header.Set("Origin", o)
 		rec := httptest.NewRecorder()
 		lib.Router().ServeHTTP(rec, req)
 		libSays := rec.Header().Get("Access-Control-Allow-Origin") != ""
-		if mine := staticOriginAllowed([]string{"https://*.fluxrt.dev", "https://fluxrt.dev"}, o); mine != libSays {
+		if mine := staticOriginAllowed([]string{"https://*.tidert.dev", "https://tidert.dev"}, o); mine != libSays {
 			t.Errorf("%s: mirror=%v library=%v", o, mine, libSays)
 		}
 	}

@@ -14,9 +14,9 @@ recommended.
 
 | Need | Use |
 |------|-----|
-| Log in from the terminal | `fluxrt login` (CLI) |
-| Check who you're signed in as | `fluxrt whoami` (CLI) |
-| Pair a daemon with a hosted FluxRT account | Via cloud pairing config |
+| Log in from the terminal | `tide login` (CLI) |
+| Check who you're signed in as | `tide whoami` (CLI) |
+| Pair a daemon with a hosted TideRT account | Via cloud pairing config |
 
 For direct HTTP integration outside of the SDKs, contact your
 daemon administrator.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 func trapModule(t *testing.T) (*Module, context.Context, string) {

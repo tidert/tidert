@@ -7,7 +7,7 @@ id: background-sessions
 Background apps activate without a live chat turn. State is held in
 background sessions (per user / app), routed by
 [channel providers](40-channels.md), and executed by
-fluxrt-background + the daemon.
+tide-background + the daemon.
 
 ## Session limits
 

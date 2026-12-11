@@ -3,8 +3,8 @@ package runtime
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func text(s string) []sessionstore.MessagePart {
@@ -13,13 +13,13 @@ func text(s string) []sessionstore.MessagePart {
 
 func TestPromoteFound_ATooFoundBySearchIsOfferedDirectlyNextRound(t *testing.T) {
 	offered := []llm.ToolSpec{{Name: "context_builder__search_tools"}, {Name: "context_builder__execute_tool"}}
-	reachable := []llm.ToolSpec{{Name: "mcp_venues__save_automation"}, {Name: "mcp_venues__check_automation"}, {Name: "mcp_venues__find_costs"}}
+	reachable := []llm.ToolSpec{{Name: "mcp_shop__save_automation"}, {Name: "mcp_shop__check_automation"}, {Name: "mcp_shop__find_costs"}}
 	calls := []llm.ChatToolCall{
 		{Name: "context_builder.search_tools", Arguments: map[string]any{"query": "save an automation"}},
-		{Name: "context_builder.execute_tool", Arguments: map[string]any{"name": "mcp_venues.find_costs", "params": map[string]any{}}},
+		{Name: "context_builder.execute_tool", Arguments: map[string]any{"name": "mcp_shop.find_costs", "params": map[string]any{}}},
 	}
 	outcomes := []ToolOutcome{
-		{Status: "completed", Parts: text(`{"hits":[{"name":"mcp_venues.save_automation"},{"name":"mcp_venues.check_automation"}],"returned":2}`)},
+		{Status: "completed", Parts: text(`{"hits":[{"name":"mcp_shop.save_automation"},{"name":"mcp_shop.check_automation"}],"returned":2}`)},
 		{Status: "completed", Parts: text(`{"ok":true}`)},
 	}
 	got, n := promoteFound(offered, reachable, calls, outcomes, 0)

@@ -8,7 +8,7 @@ The previous tutorials kept the entire app in one YAML. That's
 fine until the system prompt grows past a few paragraphs, or you
 want reusable workflows triggered by slash commands.
 
-A FluxRT **bundle** is a directory: the `app.yaml` plus
+A TideRT **bundle** is a directory: the `app.yaml` plus
 structured siblings (prompts, skills, behavior profiles, fragments,
 assets, widgets). The compiler resolves cross-references at compile
 time using template namespaces like `{{prompt.X}}` and
@@ -129,11 +129,11 @@ yourself (`make build-cli`), not in the CLI most users download.
 With the repo cloned:
 
 ```bash
-fluxrt lint examples/bundle-bot/app.yaml
-fluxrt compile examples/bundle-bot
+tide lint examples/bundle-bot/app.yaml
+tide compile examples/bundle-bot
 ```
 
-Otherwise, `fluxrt install examples/bundle-bot/app.yaml`
+Otherwise, `tide install examples/bundle-bot/app.yaml`
 against a running daemon gets you the same compiler diagnostics.
 
 Three things happen at compile time:
@@ -206,7 +206,7 @@ placeholder in the runtime prompt.
 | `{{prompt.X}}`       | `prompts/X.md`    | File content (raw markdown)                                            |
 | `{{skill.X}}`        | `skills/X.md`     | File content (also exposed as a slash command via `dev.skills`)        |
 | `{{behavior.X}}`     | `behavior/X.yaml` | Parsed YAML profile loaded by the [behaviour engine](../language/43-behavior.md) |
-| `{{asset.X}}`        | `assets/X`        | URL served for that asset in the FluxRT UI                |
+| `{{asset.X}}`        | `assets/X`        | URL served for that asset in the TideRT UI                |
 | `{{asset_b64.X}}`    | `assets/X`        | `data:<mime>;base64,...` data URI (small files only)                     |
 | `{{include:path}}`   | `<bundle>/path`   | Parsed YAML fragment inlined into the parent structure                 |
 
@@ -218,10 +218,10 @@ form) once a file grows past icon-sized.
 
 ## Locale-aware prompts
 
-The compiler reads the `FLUXRT_LOCALE` environment variable.
+The compiler reads the `TIDE_LOCALE` environment variable.
 When set, the resolver prefers `prompts/system.<locale>.md` over
 `prompts/system.md`. Drop a French translation in `system.fr.md`,
-compile with `FLUXRT_LOCALE=fr`, and the same YAML serves both
+compile with `TIDE_LOCALE=fr`, and the same YAML serves both
 audiences without templating logic in the prompt.
 
 ## Auto-loaded directories
@@ -245,7 +245,7 @@ This is documented in detail in
 
 The daemon caches an app's compiled definition in memory after the
 first load - editing a bundle file on disk doesn't get picked up by
-itself. Run `fluxrt app-reload <app-id>` after saving changes to
+itself. Run `tide app-reload <app-id>` after saving changes to
 `prompts/`, `skills/`, or the manifest itself; the next agent turn
 after that reflects the new content.
 

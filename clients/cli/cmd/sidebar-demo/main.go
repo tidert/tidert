@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 const railW = 30
@@ -56,8 +56,8 @@ func rail(t *theme.Theme, header func(label, right string) string) string {
 	agent := lipgloss.NewStyle().Foreground(lipgloss.Color(t.Accent)).Bold(true)
 
 	lines := []string{
-		pri.Render("fluxrt-cli"),
-		mut.Render("~/proj/fluxrt"),
+		pri.Render("tide-cli"),
+		mut.Render("~/proj/tide"),
 		"",
 		header("tasks", ""),
 		ok.Render(" ✓ ") + txt.Faint(true).Strikethrough(true).Render("parse config"),

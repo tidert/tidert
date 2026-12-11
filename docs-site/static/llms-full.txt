@@ -1,4 +1,4 @@
-# FluxRT documentation
+# TideRT documentation
 
 Declarative AI agent runtime. Build, run and ship AI agents in YAML: a powerful daemon runtime, a desktop app, a CLI and a Hub of ready-to-run agents, with access to frontier models through one gateway.
 
@@ -8,7 +8,7 @@ Declarative AI agent runtime. Build, run and ship AI agents in YAML: a powerful 
 
 ========================================================================
 # Conversations
-Source: https://docs.fluxrt.dev/docs/api/api-conversations
+Source: https://docs.tidert.dev/docs/api/api-conversations
 ========================================================================
 
 # Conversations
@@ -20,7 +20,7 @@ belongs to a user.
 ## The agents you can use
 
 ```bash
-curl https://api.fluxrt.dev/v1/agents -H "Authorization: Bearer sk_..."
+curl https://api.tidert.dev/v1/agents -H "Authorization: Bearer sk_..."
 ```
 
 ```json
@@ -34,7 +34,7 @@ curl https://api.fluxrt.dev/v1/agents -H "Authorization: Bearer sk_..."
 ## Open a conversation and get the answer
 
 ```bash
-curl https://api.fluxrt.dev/v1/conversations \
+curl https://api.tidert.dev/v1/conversations \
   -H "Authorization: Bearer sk_..." \
   -H "Runtime-User: user_482" \
   -H "Content-Type: application/json" \
@@ -100,7 +100,7 @@ live only: after a reconnection, read a conversation's messages to catch up.
 ## Continue it
 
 ```bash
-curl https://api.fluxrt.dev/v1/conversations/34428ad3-…/messages \
+curl https://api.tidert.dev/v1/conversations/34428ad3-…/messages \
   -H "Authorization: Bearer sk_..." -H "Runtime-User: user_482" \
   -H "Content-Type: application/json" \
   -d '{"content":"I take two bags","wait":60}'
@@ -132,7 +132,7 @@ not exist for you.
 
 ========================================================================
 # Put your agent in your site
-Source: https://docs.fluxrt.dev/docs/api/api-embed
+Source: https://docs.tidert.dev/docs/api/api-embed
 ========================================================================
 
 # Put your agent in your site
@@ -168,7 +168,7 @@ accounts they connected (their Gmail, their calendar…) then follow them on eve
 device: same id, same person.
 
 ```
- Your user's browser            Your server                              FluxRT
+ Your user's browser            Your server                              TideRT
  1. opens /assistant  ────────▶ 2. reads YOUR session: user_482
                                 3. POST /v1/users/user_482/launch ─────▶ 4. checks sk_, finds or
                                    (sk_ from its environment)              creates user_482, issues a
@@ -197,10 +197,10 @@ Your **server** asks for a link each time it shows the page:
 app.get("/assistant", requireLogin, async (req, res) => {
   const user = req.session.user; // from your session, never from the URL
 
-  const r = await fetch(`https://api.fluxrt.dev/v1/users/${encodeURIComponent(user.id)}/launch`, {
+  const r = await fetch(`https://api.tidert.dev/v1/users/${encodeURIComponent(user.id)}/launch`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.FLUXRT_SECRET_KEY}`,
+      Authorization: `Bearer ${process.env.TIDE_SECRET_KEY}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ name: user.name, email: user.email }),
@@ -215,11 +215,11 @@ app.get("/assistant", requireLogin, async (req, res) => {
 ```php
 <?php // PHP: the user signed in to YOUR site
 $user = $_SESSION['user']; // from your session, never from the URL
-$ch = curl_init('https://api.fluxrt.dev/v1/users/' . rawurlencode($user['id']) . '/launch');
+$ch = curl_init('https://api.tidert.dev/v1/users/' . rawurlencode($user['id']) . '/launch');
 curl_setopt_array($ch, [
   CURLOPT_POST => true,
   CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . getenv('FLUXRT_SECRET_KEY'), 'Content-Type: application/json'],
+  CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . getenv('TIDE_SECRET_KEY'), 'Content-Type: application/json'],
   CURLOPT_POSTFIELDS => json_encode(['name' => $user['name'], 'email' => $user['email']]),
 ]);
 $url = json_decode(curl_exec($ch), true)['url'];
@@ -261,13 +261,13 @@ cart, an order. Send it again whenever it changes.
 <script>
   const agent = document.querySelector("iframe");
   const send = () => agent.contentWindow.postMessage({
-    type: "fluxrt:context",
+    type: "tide:context",
     page: { title: document.title, url: location.href },
     data: { cart: "2 bags of rice 25 kg", total: "36 000 FCFA" }
   }, "https://shop.example.com");
-  // The app says "fluxrt:ready" once it listens; send then (and on load).
+  // The app says "tide:ready" once it listens; send then (and on load).
   window.addEventListener("message", (e) => {
-    if (e.source === agent.contentWindow && e.data?.type === "fluxrt:ready") send();
+    if (e.source === agent.contentWindow && e.data?.type === "tide:ready") send();
   });
   agent.addEventListener("load", send);
 </script>
@@ -285,26 +285,26 @@ the agent trusts the server.
 ## Without an iframe
 
 Building your own interface? Talk to the agent from your server with the
-[conversations API](./api-conversations.md), or use the `@fluxrt/sdk` React
+[conversations API](./api-conversations.md), or use the `@tidert/sdk` React
 package in your web app.
 
 
 ========================================================================
 # Developer API
-Source: https://docs.fluxrt.dev/docs/api/api-index
+Source: https://docs.tidert.dev/docs/api/api-index
 ========================================================================
 
 # Developer API
 
-The FluxRT API lets your own software use the agents you build in the Studio:
+The TideRT API lets your own software use the agents you build in the Studio:
 put them in your site with your users already signed in, talk to them from your
 server, manage your users and their plans.
 
 ```
-https://api.fluxrt.dev/v1
+https://api.tidert.dev/v1
 ```
 
-Every call runs through the same rules as the FluxRT app: your plans and
+Every call runs through the same rules as the TideRT app: your plans and
 limits, your billing, and the isolation between your users all apply, with
 nothing to rebuild on your side.
 
@@ -315,14 +315,14 @@ nothing to rebuild on your side.
 | `sk_…` secret key | Studio → your agent → **Project → Access** | Everything about **your project**: its agents, its users, their conversations and plans. **Server only.** |
 | `pk_…` publishable key | same place | Used by your published app in the browser. Not accepted by the API. |
 
-Access to your **own** FluxRT space (your agents and conversations, for scripts
-and AI tools you use yourself) is coming with account keys and the FluxRT MCP
+Access to your **own** TideRT space (your agents and conversations, for scripts
+and AI tools you use yourself) is coming with account keys and the TideRT MCP
 server.
 
 Send the key in the `Authorization` header:
 
 ```bash
-curl https://api.fluxrt.dev/v1/me \
+curl https://api.tidert.dev/v1/me \
   -H "Authorization: Bearer sk_..."
 ```
 
@@ -342,7 +342,7 @@ database: `user_482`, an e-mail, a UUID…). The call then runs as that user, wi
 exactly their rights: their conversations, their plan, their connected accounts.
 
 ```bash
-curl https://api.fluxrt.dev/v1/conversations \
+curl https://api.tidert.dev/v1/conversations \
   -H "Authorization: Bearer sk_..." \
   -H "Runtime-User: user_482"
 ```
@@ -400,7 +400,7 @@ Every error has the same shape and says whether to retry:
 
 ========================================================================
 # Users and plans
-Source: https://docs.fluxrt.dev/docs/api/api-users
+Source: https://docs.tidert.dev/docs/api/api-users
 ========================================================================
 
 # Users and plans
@@ -420,7 +420,7 @@ and never the `Runtime-User` header.
 | `POST /v1/users/{id}/launch` | A link that opens your app already signed in as the user: see [Put your agent in your site](./api-embed.md). |
 
 ```bash
-curl -X PUT https://api.fluxrt.dev/v1/users/user_482 \
+curl -X PUT https://api.tidert.dev/v1/users/user_482 \
   -H "Authorization: Bearer sk_..." -H "Content-Type: application/json" \
   -d '{"email":"aicha@example.com","name":"Aïcha Koné"}'
 ```
@@ -435,7 +435,7 @@ are verified and trusts them over anything the conversation or the page claims,
 and your app's functions read them in `ctx.user.claims`.
 
 ```bash
-curl -X PUT https://api.fluxrt.dev/v1/users/user_482 \
+curl -X PUT https://api.tidert.dev/v1/users/user_482 \
   -H "Authorization: Bearer sk_..." -H "Content-Type: application/json" \
   -d '{"claims":{"tier":"gold","company":"Acme"}}'
 ```
@@ -451,13 +451,13 @@ which is the safest way to get data that matters, like a balance or orders.
 
 You create your plans in the Studio (**Project → Plans**): for example *Free*,
 5 messages a day, and *Premium*, unlimited with the `pdf` feature. The first one
-is the plan every new user gets. FluxRT counts the messages and stops a user at
+is the plan every new user gets. TideRT counts the messages and stops a user at
 their limit before the agent runs; the chat tells them when it resets.
 
 Move a user to a plan, for a time if you want, when they pay on your side:
 
 ```bash
-curl -X PUT https://api.fluxrt.dev/v1/users/user_482/plan \
+curl -X PUT https://api.tidert.dev/v1/users/user_482/plan \
   -H "Authorization: Bearer sk_..." -H "Content-Type: application/json" \
   -d '{"plan":"premium","until":"2026-12-31T00:00:00Z"}'
 ```
@@ -468,7 +468,7 @@ go back to it by themselves.
 ## Usage
 
 ```bash
-curl https://api.fluxrt.dev/v1/users/user_482/usage -H "Authorization: Bearer sk_..."
+curl https://api.tidert.dev/v1/users/user_482/usage -H "Authorization: Bearer sk_..."
 ```
 
 ```json
@@ -497,12 +497,12 @@ Because it is tied to your id for them, it follows them on every device.
 
 ========================================================================
 # Glossary
-Source: https://docs.fluxrt.dev/docs/concepts/glossary
+Source: https://docs.tidert.dev/docs/concepts/glossary
 ========================================================================
 
 # Glossary
 
-Terms used when writing FluxRT app YAML.
+Terms used when writing TideRT app YAML.
 
 | Term | Definition |
 |------|-----------|
@@ -535,12 +535,12 @@ Terms used when writing FluxRT app YAML.
 
 ========================================================================
 # Concepts
-Source: https://docs.fluxrt.dev/docs/concepts
+Source: https://docs.tidert.dev/docs/concepts
 ========================================================================
 
 # Concepts
 
-Short mental models for writing FluxRT apps in YAML.
+Short mental models for writing TideRT apps in YAML.
 For field-by-field detail, use [Language](/docs/language/) and
 [Module reference](/docs/reference/modules/).
 
@@ -583,7 +583,7 @@ constraints, use module ids and actions (`bash` + `run`,
 
 ========================================================================
 # What you can use in app YAML
-Source: https://docs.fluxrt.dev/docs/concepts/yaml-surface
+Source: https://docs.tidert.dev/docs/concepts/yaml-surface
 ========================================================================
 
 # What you can use in app YAML
@@ -606,7 +606,7 @@ Declare them under `tools.modules`:
 | `http` | `request`, `download`, `upload` | HTTP calls |
 | `lsp` | `diagnostics`, `notify_change`, `reload_app` | Language-server feedback |
 | `mcp` | Virtual tools from MCP servers | External tool servers |
-| `connector` | Dynamic (connected connectors) | FluxRT connectors |
+| `connector` | Dynamic (connected connectors) | TideRT connectors |
 | `preview` | `inspect`, `snapshot` | Live preview pane |
 | `previewshot` | `screenshot` | Preview screenshots |
 | `rag` | Search / ingest family (see [rag](../reference/modules/rag.md)) | Knowledge bases |
@@ -649,7 +649,7 @@ Under `tools.modules.channels.config.providers`, adapters such as
 
 ========================================================================
 # Cloud preview
-Source: https://docs.fluxrt.dev/docs/deployment/cloud-preview
+Source: https://docs.tidert.dev/docs/deployment/cloud-preview
 ========================================================================
 
 # The auto-served Preview pane
@@ -663,7 +663,7 @@ contract.
 ## 1. Turn the Preview view on (in app YAML)
 
 The Preview view is opt-in. Enable it in `ui.workspace` — this is the real block
-from Craft (`internal/application/appmgr/builtins/fluxrt-craft/app.yaml`), trimmed:
+from Craft (`internal/application/appmgr/builtins/tide-craft/app.yaml`), trimmed:
 
 ```yaml title="app.yaml"
 ui:
@@ -715,7 +715,7 @@ feature.
 ## Not to be confused with
 
 This native, auto-served preview is distinct from a hand-built
-[`usePreviewAttach()`](../language/48-fluxrt-sdk.md) view (only needed for a
+[`usePreviewAttach()`](../language/48-tide-sdk.md) view (only needed for a
 custom SDK panel) and from a template's `preview_path` thumbnail. See
 [Which "preview" is which?](../reference/modules/preview.md#which-preview-is-which).
 
@@ -729,12 +729,12 @@ custom SDK panel) and from a template's `preview_path` thumbnail. See
 
 ========================================================================
 # Deployment
-Source: https://docs.fluxrt.dev/docs/deployment
+Source: https://docs.tidert.dev/docs/deployment
 ========================================================================
 
 # Deployment
 
-How to ship FluxRT apps you wrote in YAML: local installs,
+How to ship TideRT apps you wrote in YAML: local installs,
 cloud preview, and production hardening tips for the app file.
 
 ## Pages
@@ -747,10 +747,10 @@ cloud preview, and production hardening tips for the app file.
 
 ## Local shape
 
-1. Install FluxRT ([Install](../install.md)).
-2. `fluxrt install my-app.yaml` (compiles server-side and
+1. Install TideRT ([Install](../install.md)).
+2. `tide install my-app.yaml` (compiles server-side and
    reports diagnostics if the YAML is broken)
-3. `fluxrt chat my-app` (conversation apps) or wait for
+3. `tide chat my-app` (conversation apps) or wait for
    triggers (background apps).
 
 ## Production tips for app authors
@@ -768,14 +768,14 @@ app YAML you deploy.
 
 ========================================================================
 # Make the page adapt
-Source: https://docs.fluxrt.dev/docs/embed/embed-adapt-page
+Source: https://docs.tidert.dev/docs/embed/embed-adapt-page
 ========================================================================
 
 # Make the page adapt when the chat opens
 
 By default a docked chat opens as a clean overlay — it sits over your page and
 never leaves dead space. But you can make the page **reflow** to make room for
-it, the way `docs.fluxrt.dev` does, so nothing is hidden underneath.
+it, the way `docs.tidert.dev` does, so nothing is hidden underneath.
 
 ## Why the site has to do it
 
@@ -784,22 +784,22 @@ browser viewport, so your `@media` / `vw` rules never fire for it. The correct
 way is to let the **site reflow itself**. So while a docked chat is open, it
 publishes a small **cooperation hook** on your `<html>` element:
 
-- attribute `data-fluxrt-embed="open"`
-- attribute `data-fluxrt-embed-side="right"` (or `"left"`)
-- CSS variable `--fluxrt-embed-width` — the live panel width, in px
+- attribute `data-tide-embed="open"`
+- attribute `data-tide-embed-side="right"` (or `"left"`)
+- CSS variable `--tide-embed-width` — the live panel width, in px
 
 You react to it in your own CSS. Paste this once into your stylesheet and the
 content slides over while the chat is open, then slides back on close:
 
 ```css
-html[data-fluxrt-embed="open"] body {
+html[data-tide-embed="open"] body {
   transition: padding .24s cubic-bezier(.22, 1, .36, 1);
 }
-html[data-fluxrt-embed="open"][data-fluxrt-embed-side="right"] body {
-  padding-right: var(--fluxrt-embed-width);
+html[data-tide-embed="open"][data-tide-embed-side="right"] body {
+  padding-right: var(--tide-embed-width);
 }
-html[data-fluxrt-embed="open"][data-fluxrt-embed-side="left"] body {
-  padding-left: var(--fluxrt-embed-width);
+html[data-tide-embed="open"][data-tide-embed-side="left"] body {
+  padding-left: var(--tide-embed-width);
 }
 ```
 
@@ -810,8 +810,8 @@ fixed header, so nothing hides under the drawer). Because your site adjusts its
 own layout, its responsive rules keep behaving correctly. The **Embed** tab shows
 this exact CSS ready to copy.
 
-:::tip Building the site with FluxRT?
-If you generate the site with **FluxRT Code** or **FluxRT Craft**, just ask
+:::tip Building the site with TideRT?
+If you generate the site with **TideRT Code** or **TideRT Craft**, just ask
 it to add the embed and the cooperation hook — it bakes the CSS in against the
 real content wrapper, so a docked chat reflows perfectly out of the box.
 :::
@@ -831,7 +831,7 @@ made to reflow — overlay is the correct fallback.
 
 ========================================================================
 # Appearance
-Source: https://docs.fluxrt.dev/docs/embed/embed-appearance
+Source: https://docs.tidert.dev/docs/embed/embed-appearance
 ========================================================================
 
 # Appearance
@@ -842,7 +842,7 @@ Make the widget look like it belongs on your site. Set any of these on the tag
 ## Theme
 
 ```html
-<script src="https://fluxrt.dev/embed.js" data-key="dk_…" data-theme="auto"></script>
+<script src="https://tidert.dev/embed.js" data-key="dk_…" data-theme="auto"></script>
 ```
 
 | `data-theme` | Meaning |
@@ -857,7 +857,7 @@ When you want more than an accent, the **Embed** tab has a **Full theme** editor
 that recolours **every part of the chat** — surfaces, text, borders, your
 visitor's message bubble, radius, fonts. It's saved on the key, so it applies to
 **this embed only**: it can never affect another embed, another agent, or
-FluxRT itself.
+TideRT itself.
 
 - **Presets** — one click for a coherent look (Midnight, Ivory, Ocean, Mono).
 - **Tokens** — tune each colour individually.
@@ -880,8 +880,8 @@ For a lighter touch than the full override:
 
 | Attribute | Default | Notes |
 | --- | --- | --- |
-| `data-accent` | *(FluxRT's)* | `#hex` — buttons, selection, your visitor's bubble. |
-| `data-font` | *(FluxRT's)* | A CSS font stack from your own site. |
+| `data-accent` | *(TideRT's)* | `#hex` — buttons, selection, your visitor's bubble. |
+| `data-font` | *(TideRT's)* | A CSS font stack from your own site. |
 | `data-radius` | `16` | Corner radius in px, `0`–`32`. |
 | `data-bubble` | *(accent)* | `#hex` for the visitor's own message bubbles. |
 | `data-brand-logo` | — | Image URL shown in the panel header. |
@@ -890,11 +890,11 @@ For a lighter touch than the full override:
 ## Layout
 
 ```html
-<script src="https://fluxrt.dev/embed.js" data-key="dk_…" data-layout="corner"></script>
+<script src="https://tidert.dev/embed.js" data-key="dk_…" data-layout="corner"></script>
 ```
 
 - `data-layout="dock"` (default) — a full-height side drawer, flush to the edge,
-  like `docs.fluxrt.dev`. On a phone it takes the whole screen.
+  like `docs.tidert.dev`. On a phone it takes the whole screen.
 - `data-layout="corner"` — a floating card in the corner.
 
 `data-position="right"` (default) or `"left"`, and `data-offset` (px from the
@@ -920,7 +920,7 @@ Use `data-launcher="none"` when you open the chat from your **own** button — s
 
 ========================================================================
 # Behaviour & triggers
-Source: https://docs.fluxrt.dev/docs/embed/embed-behavior
+Source: https://docs.tidert.dev/docs/embed/embed-behavior
 ========================================================================
 
 # Behaviour & triggers
@@ -944,7 +944,7 @@ page — either with a CSS selector, or with the [JavaScript API](embed-javascri
 ```html
 <button id="ask-ai">Ask our AI</button>
 
-<script src="https://fluxrt.dev/embed.js"
+<script src="https://tidert.dev/embed.js"
         data-key="dk_…"
         data-launcher="none"
         data-trigger="#ask-ai"></script>
@@ -956,7 +956,7 @@ page — either with a CSS selector, or with the [JavaScript API](embed-javascri
 
 `data-remember="true"` (default) keeps the visitor's conversation across page
 reloads, scoped to your site — two sites embedding the same agent never see each
-other's conversation, and neither can reach a visitor's own FluxRT history. Set
+other's conversation, and neither can reach a visitor's own TideRT history. Set
 `data-remember="false"` to always start fresh.
 
 ## Mobile
@@ -973,18 +973,18 @@ A docked chat takes the whole screen on a phone. For a corner card,
 
 ========================================================================
 # Embed on your site
-Source: https://docs.fluxrt.dev/docs/embed/embed-index
+Source: https://docs.tidert.dev/docs/embed/embed-index
 ========================================================================
 
 # Put your agent on any website
 
-Any FluxRT agent can run as a **chat widget** on a site you already have — your
+Any TideRT agent can run as a **chat widget** on a site you already have — your
 marketing page, your app, your docs — with a single `<script>` tag. The chat runs
 in an isolated iframe (it can't clash with your CSS), and you control how it
 looks, how it opens, and what it knows about the visitor.
 
 ```html
-<script src="https://fluxrt.dev/embed.js" data-key="dk_YOUR_KEY"></script>
+<script src="https://tidert.dev/embed.js" data-key="dk_YOUR_KEY"></script>
 ```
 
 That one line gives you a launcher that opens your agent's chat as a full-height
@@ -995,7 +995,7 @@ panel on the side of the page. Everything else on these pages is optional.
 The key (`dk_…`) identifies **one embed of one agent**, and its conversations use
 your agent's model access (you are its owner). Create it in the app:
 
-1. Open your agent in FluxRT.
+1. Open your agent in TideRT.
 2. Go to the **Embed** tab.
 3. Create a key and copy the snippet.
 
@@ -1019,7 +1019,7 @@ out in your HTML is never silently overridden.
 - **[Appearance](embed-appearance.md)** — theme, full colour override, the AI
   stylist, layout, launcher, sizes.
 - **[Make the page adapt](embed-adapt-page.md)** — let a docked chat reflow your
-  page instead of covering it, the way `docs.fluxrt.dev` does.
+  page instead of covering it, the way `docs.tidert.dev` does.
 - **[Behaviour & triggers](embed-behavior.md)** — open on a delay, on scroll, on
   exit intent, or from your own button.
 - **[JavaScript API](embed-javascript-api.md)** — control the widget from your code,
@@ -1033,29 +1033,29 @@ out in your HTML is never silently overridden.
 
 ========================================================================
 # JavaScript API
-Source: https://docs.fluxrt.dev/docs/embed/embed-javascript-api
+Source: https://docs.tidert.dev/docs/embed/embed-javascript-api
 ========================================================================
 
 # JavaScript API
 
-The script exposes `window.fluxrtChat`. You can call it as soon as the tag has
+The script exposes `window.tideChat`. You can call it as soon as the tag has
 run — calls made before the widget finishes loading are queued and replayed, so
 you never have to wait for a "ready" event to use it.
 
 ## Control the widget
 
 ```js
-fluxrtChat.open();      // open the panel
-fluxrtChat.close();     // close it
-fluxrtChat.toggle();    // toggle
-fluxrtChat.isOpen();    // → boolean
-fluxrtChat.destroy();   // remove the widget entirely (for SPA teardown)
+tideChat.open();      // open the panel
+tideChat.close();     // close it
+tideChat.toggle();    // toggle
+tideChat.isOpen();    // → boolean
+tideChat.destroy();   // remove the widget entirely (for SPA teardown)
 ```
 
 ### Events
 
 ```js
-const off = fluxrtChat.on("open", () => console.log("chat opened"));
+const off = tideChat.on("open", () => console.log("chat opened"));
 // events: "open" | "close" | "ready"
 off(); // unsubscribe
 ```
@@ -1068,10 +1068,10 @@ in the conversation.
 
 ```js
 // Who the visitor is
-fluxrtChat.identify({ name: "Awa", email: "awa@acme.com", id: "u_123" });
+tideChat.identify({ name: "Awa", email: "awa@acme.com", id: "u_123" });
 
 // The page and any app state worth knowing
-fluxrtChat.setContext({
+tideChat.setContext({
   page: { url: location.href, title: "Invoice #1024" },
   data: { plan: "Pro", cartItems: 3 }
 });
@@ -1082,7 +1082,7 @@ fluxrtChat.setContext({
   they sign out of your site.
 - **`identify({ token })`** — a token signed by your server makes the visitor a
   **verified user**, the same on every device. See
-  [Visitors & verified users](embed-users.md). The token goes to FluxRT only,
+  [Visitors & verified users](embed-users.md). The token goes to TideRT only,
   never to the agent.
 - **`setContext({ user, page, data })`** — any subset. Anything that isn't
   `user` / `page` / `data` is treated as `data`.
@@ -1103,7 +1103,7 @@ A good pattern in a single-page app is to call it on every route change:
 
 ```js
 router.afterEach((to) => {
-  fluxrtChat.setContext({ page: { url: location.href, title: document.title } });
+  tideChat.setContext({ page: { url: location.href, title: document.title } });
 });
 ```
 
@@ -1117,7 +1117,7 @@ verification. For proof, use a [signed token](embed-users.md#verified-users-adva
 
 ========================================================================
 # Security & privacy
-Source: https://docs.fluxrt.dev/docs/embed/embed-security
+Source: https://docs.tidert.dev/docs/embed/embed-security
 ========================================================================
 
 # Security & privacy
@@ -1126,7 +1126,7 @@ Source: https://docs.fluxrt.dev/docs/embed/embed-security
 
 The `dk_…` key ships in your page source — it's meant to be seen. It is **not** a
 secret: it identifies one embed and lets a visitor start a conversation with that
-one agent, using your agent's model access. It does not grant access to your FluxRT account, your
+one agent, using your agent's model access. It does not grant access to your TideRT account, your
 other agents, or anyone's data.
 
 ## Restrict a key to your domains
@@ -1137,12 +1137,12 @@ key can't run your agent — and your bill — on a site that isn't yours.
 
 ## Isolation
 
-- The chat runs in an **iframe on FluxRT's origin**, so it can't read or alter
+- The chat runs in an **iframe on TideRT's origin**, so it can't read or alter
   your page, and your page can't read the conversation.
 - Browser storage is partitioned: a visitor's conversation on your site never
-  reaches their own FluxRT history, or another site's embed of the same agent.
+  reaches their own TideRT history, or another site's embed of the same agent.
 - A **[full theme](embed-appearance.md)** saved on a key applies to **that embed
-  only** — never to another embed, another agent, or FluxRT.
+  only** — never to another embed, another agent, or TideRT.
 
 ## Each visitor is their own user
 
@@ -1176,7 +1176,7 @@ you're comfortable sharing with it, and keep credentials out of the context.
 
 ========================================================================
 # Visitors & verified users
-Source: https://docs.fluxrt.dev/docs/embed/embed-users
+Source: https://docs.tidert.dev/docs/embed/embed-users
 ========================================================================
 
 # Visitors & verified users
@@ -1276,7 +1276,7 @@ nothing secret — the visitor can read it, just not forge it.
 // Node — npm i jose
 import { SignJWT, importPKCS8 } from "jose";
 
-const key = await importPKCS8(process.env.FLUXRT_PRIVATE_KEY, "ES256");
+const key = await importPKCS8(process.env.TIDE_PRIVATE_KEY, "ES256");
 const token = await new SignJWT({ name: user.name, email: user.email })
   .setProtectedHeader({ alg: "ES256" })
   .setSubject(String(user.id))
@@ -1293,7 +1293,7 @@ $token = JWT::encode([
   'name'  => $user->name,
   'email' => $user->email,
   'exp'   => time() + 3600,
-], getenv('FLUXRT_PRIVATE_KEY'), 'ES256');
+], getenv('TIDE_PRIVATE_KEY'), 'ES256');
 ```
 
 ```python
@@ -1302,7 +1302,7 @@ import os, time, jwt
 
 token = jwt.encode(
     {"sub": str(user.id), "name": user.name, "email": user.email, "exp": int(time.time()) + 3600},
-    os.environ["FLUXRT_PRIVATE_KEY"],
+    os.environ["TIDE_PRIVATE_KEY"],
     algorithm="ES256",
 )
 ```
@@ -1313,13 +1313,13 @@ visitor.
 ### 3. Pass it to the widget
 
 ```html
-<script src="https://fluxrt.dev/embed.js" data-key="dk_…"></script>
+<script src="https://tidert.dev/embed.js" data-key="dk_…"></script>
 <script>
-  fluxrtChat.identify({ token: "<?= $token ?>" });
+  tideChat.identify({ token: "<?= $token ?>" });
 </script>
 ```
 
-When the user signs out of your site: `fluxrtChat.identify(null)`.
+When the user signs out of your site: `tideChat.identify(null)`.
 
 Call `identify` again whenever you have a fresh token: the chat doesn't reload as
 long as it's the same user, and switches to the right user when it changes.
@@ -1330,7 +1330,7 @@ If its tokens are signed with a public key that stays the same, paste that key
 and pass the token you already have — no server code to write:
 
 ```js
-fluxrtChat.identify({ token: await getToken() });
+tideChat.identify({ token: await getToken() });
 ```
 
 - **Clerk** — the instance's JWT public key (dashboard → API keys).
@@ -1356,7 +1356,7 @@ without `exp`, altered after signing, or presented on another embed key. A plain
 
 ========================================================================
 # Examples
-Source: https://docs.fluxrt.dev/docs/examples
+Source: https://docs.tidert.dev/docs/examples
 ========================================================================
 
 # Examples
@@ -1389,11 +1389,11 @@ agents:
 ```
 
 Deploy + chat (against a daemon on the default
-`http://127.0.0.1:8000` - set `FLUXRT_URL` to point elsewhere):
+`http://127.0.0.1:8000` - set `TIDE_URL` to point elsewhere):
 
 ```bash
-fluxrt install smallest.yaml
-fluxrt chat smallest
+tide install smallest.yaml
+tide chat smallest
 ```
 
 ## Canonical 8-block reference
@@ -1416,16 +1416,16 @@ and the deploy command.
 The most reliable check for any YAML in these docs:
 
 1. Save it to a file.
-2. `fluxrt install <file>` - the daemon compiles it server-side;
+2. `tide install <file>` - the daemon compiles it server-side;
    a failure here means the YAML is structurally wrong.
-3. `fluxrt chat <app-id>` and send the prompt shown in the
+3. `tide chat <app-id>` and send the prompt shown in the
    example - the TUI streams the reply the same way a real
    session would.
 
 
 ========================================================================
 # Attach files to a chat session
-Source: https://docs.fluxrt.dev/docs/howtos/attach-files-to-chat
+Source: https://docs.tidert.dev/docs/howtos/attach-files-to-chat
 ========================================================================
 
 The chat composer ships with a paperclip menu that lets the
@@ -1592,7 +1592,7 @@ but the agent answers like nothing was attached.
 
 Check, in order:
 
-1. **Did the upload succeed?** In the FluxRT UI, confirm the
+1. **Did the upload succeed?** In the TideRT UI, confirm the
    file chip shows on the sent message rather than an error
    toast (oversized file, wrong category, or over the 10-file
    cap all get rejected client-side before send).
@@ -1635,7 +1635,7 @@ Check, in order:
 
 ========================================================================
 # Build a RAG bot
-Source: https://docs.fluxrt.dev/docs/howtos/build-a-rag-bot
+Source: https://docs.tidert.dev/docs/howtos/build-a-rag-bot
 ========================================================================
 
 A RAG bot answers questions from a folder of documents. The agent
@@ -1643,7 +1643,7 @@ indexes the folder once, then on each question retrieves the
 relevant chunks and uses them as context for the reply. Citations
 make it easy to verify what the agent claims.
 
-:::info Building on fluxrt.dev (managed)? This how-to is for self-host.
+:::info Building on tidert.dev (managed)? This how-to is for self-host.
 On the hosted platform you don't wire the `rag` module by hand: open the
 **Knowledge** manager in Studio, add files or a website, attach it to your agent,
 and it searches automatically via the built-in `knowledge.search` tool — no
@@ -1667,7 +1667,7 @@ unchanged.
 ## Prerequisites
 
 - A running daemon (with the gateway component up; embeddings go
-  through it). `fluxrtd -config config.yaml run` covers both.
+  through it). `tided -config config.yaml run` covers both.
 - An authenticated user in the daemon.
 - A `deepseek_main` credential (or whatever provider you prefer)
   in the per-user vault. Adjust the `brain` block to taste.
@@ -1775,8 +1775,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install rag-bot.yaml
-fluxrt chat rag-bot --workdir ./rag-data
+tide install rag-bot.yaml
+tide chat rag-bot --workdir ./rag-data
 ```
 
 The CLI doesn't prompt for a working directory - it silently
@@ -1888,7 +1888,7 @@ The demo YAML is fine locally. For production:
 
 ========================================================================
 # How-tos
-Source: https://docs.fluxrt.dev/docs/howtos
+Source: https://docs.tidert.dev/docs/howtos
 ========================================================================
 
 Task-oriented recipes. Each page is structured as
@@ -1942,12 +1942,12 @@ recipe needs a paragraph of "why", that paragraph belongs in
 
 ========================================================================
 # How to install an MCP server
-Source: https://docs.fluxrt.dev/docs/howtos/install-an-mcp-server
+Source: https://docs.tidert.dev/docs/howtos/install-an-mcp-server
 ========================================================================
 
 # How to install an MCP server
 
-FluxRT treats MCP servers like apps in an app store: the Hub
+TideRT treats MCP servers like apps in an app store: the Hub
 curates a catalog of well-known servers, you click **Install**,
 fill any personal credential the server needs, and your agents can
 reference it from any `app.yaml` by short name. Power users can
@@ -1958,12 +1958,12 @@ This page covers both paths end-to-end.
 ## Path 1 - Install from the Hub Catalog
 
 This is the right path for **95% of cases**. It's the "App Store"
-experience: pre-configured by FluxRT, only personal credentials
+experience: pre-configured by TideRT, only personal credentials
 asked.
 
 ### From the dashboard
 
-1. Open the FluxRT desktop dashboard → **Admin** → **MCP Servers**.
+1. Open the TideRT desktop dashboard → **Admin** → **MCP Servers**.
 2. Stay on the **Catalog** tab. The list of supported servers is
    the curated catalog served by the Hub. Each card shows a short
    description, transport, and a per-server icon.
@@ -2052,7 +2052,7 @@ tools:
 
 A bare id in YAML resolves **per caller**: first against a server
 *you* installed in the dashboard (never another user's install,
-even if they used the same id), then against FluxRT's built-in
+even if they used the same id), then against TideRT's built-in
 catalog defaults. A teammate running the same app without having
 installed `github` themselves falls through to the catalog entry
 (or gets nothing, if `github` isn't a catalog id) - installing is
@@ -2062,7 +2062,7 @@ missing from the agent (check the Install UI).
 
 ## Discovering what's referenceable
 
-Open the FluxRT dashboard → **Admin** → **MCP Servers** →
+Open the TideRT dashboard → **Admin** → **MCP Servers** →
 **Installed** (and **Catalog** for Hub entries). Use those
 `server_id` values in your app YAML.
 
@@ -2108,7 +2108,7 @@ For the full troubleshooting reference, see the
 
 ========================================================================
 # Let installers customize a module
-Source: https://docs.fluxrt.dev/docs/howtos/let-installers-customize-modules
+Source: https://docs.tidert.dev/docs/howtos/let-installers-customize-modules
 ========================================================================
 
 Every module your app uses (a database connection, a RAG index, an
@@ -2171,12 +2171,12 @@ BYOK are two different switches for two different concerns.
 
 ========================================================================
 # Lock your app's model routing
-Source: https://docs.fluxrt.dev/docs/howtos/lock-model-routing
+Source: https://docs.tidert.dev/docs/howtos/lock-model-routing
 ========================================================================
 
-Every FluxRT app reaches its AI model one of two ways:
+Every TideRT app reaches its AI model one of two ways:
 
-- **Through the FluxRT gateway** - the shared routing FluxRT
+- **Through the TideRT gateway** - the shared routing TideRT
   provides. This is the default for a brand-new install.
 - **Directly (Local / BYOK)** - "bring your own key": either a
   model running on the installer's own machine (Ollama, LM Studio,
@@ -2191,7 +2191,7 @@ right switch by hand before your app works.
 ## Why you'd want to fix it
 
 The clearest case: your app is wired to a model that only exists on
-the installer's own machine. The FluxRT gateway has no way to
+the installer's own machine. The TideRT gateway has no way to
 reach into someone else's computer, so on a brand-new install -
 which defaults to gateway routing - every message fails until that
 person manually switches their copy to Local/BYOK. Nothing about
@@ -2203,7 +2203,7 @@ message, for everyone who ever installs it - not just the people
 who happen to figure out the toggle themselves.
 
 The same lock also works the other way: if you'd rather your app
-*always* go through the FluxRT gateway - even for an installer who
+*always* go through the TideRT gateway - even for an installer who
 has their own key set up - you can fix it to gateway routing instead,
 and it'll ignore a local switch attempt.
 
@@ -2258,7 +2258,7 @@ and overrides whatever installers had chosen.
 
 A lock isn't a one-time nudge - it's a standing decision, at least
 until you say otherwise. Every time you redeploy or republish the
-app (to yourself, to the Hub, anywhere), FluxRT re-applies
+app (to yourself, to the Hub, anywhere), TideRT re-applies
 whatever the lock currently says, on that install - unless you
 checked "let installers change this", in which case an installer's
 own choice takes over from their first change onward, and stops
@@ -2273,7 +2273,7 @@ section for the one case where that's not quite true.
 
 On a desktop / self-hosted install, an app with no lock at all
 behaves exactly as described above - fully free, nothing to
-configure. On the hosted FluxRT platform, it's the other way
+configure. On the hosted TideRT platform, it's the other way
 around by default: unless you've set a lock (even just the
 checkbox above with no mode pinned), installers of your published
 app **can't** switch their own routing at all. This only matters if
@@ -2302,14 +2302,14 @@ covered in full, with every field and edge case, in the
 
 
 ========================================================================
-# FluxRT Documentation
-Source: https://docs.fluxrt.dev/docs
+# TideRT Documentation
+Source: https://docs.tidert.dev/docs
 ========================================================================
 
-# FluxRT
+# TideRT
 
 Build AI agent apps in YAML. You declare agents, tools, security,
-and UI; FluxRT runs them.
+and UI; TideRT runs them.
 
 ```yaml title="hello.yaml"
 app:
@@ -2330,22 +2330,22 @@ agents:
 ```
 
 ```bash
-fluxrt install hello.yaml
-fluxrt chat hello
+tide install hello.yaml
+tide chat hello
 # -> pong
 ```
 
 Use the copy button on code blocks to paste examples into your
 own files.
 
-**Visual builder:** [FluxRT Studio](studio/index.md) (`/studio`): build on
+**Visual builder:** [TideRT Studio](studio/index.md) (`/studio`): build on
 the canvas, Install for Test, then Publish.
 
 ---
 
 ## Where to start
 
-1. [Install](/docs/install) FluxRT on your machine.
+1. [Install](/docs/install) TideRT on your machine.
 2. Follow the [Tutorial](/docs/tutorial/) from hello-world to a
    production-shaped app.
 3. Keep [Language](/docs/language/) open while you edit YAML.
@@ -2360,7 +2360,7 @@ Practical recipes: [How-tos](/docs/howtos/). Sample shapes:
 
 ## The app YAML
 
-A FluxRT app is one YAML file (or a small bundle directory).
+A TideRT app is one YAML file (or a small bundle directory).
 The usual top-level blocks:
 
 | Block | Purpose | Reference |
@@ -2382,14 +2382,14 @@ YAML server-side and reports diagnostics if anything's wrong,
 so there's no separate dry-run step needed:
 
 ```bash
-fluxrt install path/to/app.yaml
+tide install path/to/app.yaml
 ```
 
 ---
 
 ## Documentation scope
 
-These docs explain **how to write FluxRT applications in YAML**.
+These docs explain **how to write TideRT applications in YAML**.
 They are not an internal handbook of the runtime process or its
 HTTP surface. Stay on Language, Tutorial, Modules, and Concepts
 above.
@@ -2397,16 +2397,16 @@ above.
 
 ========================================================================
 # Install
-Source: https://docs.fluxrt.dev/docs/install
+Source: https://docs.tidert.dev/docs/install
 ========================================================================
 
 # Install
 
-Get the FluxRT desktop app running so you can chat with an
+Get the TideRT desktop app running so you can chat with an
 agent and install apps from the Hub catalog.
 
 The canonical download UI is
-**[fluxrt.dev/download](https://fluxrt.dev/download)**
+**[tidert.dev/download](https://tidert.dev/download)**
 (same binaries and version as below). Prefer that page if you
 want OS detection and one-click buttons.
 
@@ -2414,34 +2414,34 @@ want OS detection and one-click buttons.
 
 Installers bundle the desktop client with the local runtime and
 workers - everything runs on your machine. Published from
-[`fluxrt/fluxrt-desktop`](https://github.com/fluxrt/fluxrt-desktop/releases/latest)
+[`tidert/tidert-desktop`](https://github.com/tidert/tidert-desktop/releases/latest)
 (stable `latest/download` asset names).
 
 | Platform | File | Download |
 |----------|------|----------|
-| macOS | `.dmg` (~300 MB) | [fluxrt-macos.dmg](https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-macos.dmg) |
-| Windows | `.exe` (~265 MB) | [fluxrt-windows.exe](https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-windows.exe) |
-| Linux | `.deb` (~280 MB) | [fluxrt-linux.deb](https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-linux.deb) |
+| macOS | `.dmg` (~300 MB) | [tide-macos.dmg](https://github.com/tidert/tidert-desktop/releases/latest/download/tide-macos.dmg) |
+| Windows | `.exe` (~265 MB) | [tide-windows.exe](https://github.com/tidert/tidert-desktop/releases/latest/download/tide-windows.exe) |
+| Linux | `.deb` (~280 MB) | [tide-linux.deb](https://github.com/tidert/tidert-desktop/releases/latest/download/tide-linux.deb) |
 
 Linux note: an `.AppImage` is also published on the same releases
 page for other distros.
 
 ```bash title="macOS / Linux (direct)"
 # macOS
-curl -fL -o fluxrt-macos.dmg \
-  https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-macos.dmg
+curl -fL -o tide-macos.dmg \
+  https://github.com/tidert/tidert-desktop/releases/latest/download/tide-macos.dmg
 
 # Linux (.deb)
-curl -fL -o fluxrt-linux.deb \
-  https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-linux.deb
-sudo apt install ./fluxrt-linux.deb   # or your distro's equivalent
+curl -fL -o tide-linux.deb \
+  https://github.com/tidert/tidert-desktop/releases/latest/download/tide-linux.deb
+sudo apt install ./tide-linux.deb   # or your distro's equivalent
 ```
 
 ```powershell title="Windows (direct)"
 Invoke-WebRequest `
-  -Uri https://github.com/fluxrt/fluxrt-desktop/releases/latest/download/fluxrt-windows.exe `
-  -OutFile fluxrt-windows.exe
-.\fluxrt-windows.exe
+  -Uri https://github.com/tidert/tidert-desktop/releases/latest/download/tide-windows.exe `
+  -OutFile tide-windows.exe
+.\tide-windows.exe
 ```
 
 Open the app and sign in if prompted.
@@ -2467,21 +2467,21 @@ If you want to hand-write `app.yaml` files - custom tools,
 multi-agent setups, background triggers - that's a developer
 workflow that goes through the CLI instead of the desktop UI. See
 the [Tutorial](/docs/tutorial/), starting from a running daemon and
-`fluxrt install` / `fluxrt chat`.
+`tide install` / `tide chat`.
 
 ## Related
 
-- [Download page](https://fluxrt.dev/download) (canonical UI)
+- [Download page](https://tidert.dev/download) (canonical UI)
 - [YAML building blocks](/docs/concepts/yaml-surface)
 - [Deployment](/docs/deployment/)
 
 
 ========================================================================
-# FluxRT App Language Reference
-Source: https://docs.fluxrt.dev/docs/language
+# TideRT App Language Reference
+Source: https://docs.tidert.dev/docs/language
 ========================================================================
 
-FluxRT apps are declared in a single YAML file. The compiler
+TideRT apps are declared in a single YAML file. The compiler
 parses that YAML and the daemon runs it.
 
 There is **one canonical schema (v2)**. The usual surface is
@@ -2558,9 +2558,9 @@ ui:
 Deploy and chat with it:
 
 ```bash
-fluxrtd -config config.yaml                  # daemon if not running (subcommand `run` is optional)
-fluxrt install my-assistant.yaml             # deploy + arm channel providers
-fluxrt chat my-assistant                     # talk to it
+tided -config config.yaml                  # daemon if not running (subcommand `run` is optional)
+tide install my-assistant.yaml             # deploy + arm channel providers
+tide chat my-assistant                     # talk to it
 ```
 
 ## The two root-level aliases
@@ -2629,7 +2629,7 @@ That's a module-name alias, not a shape migration.
 - [Client Manifest](44-client-manifest.md) - `features`, `theme`, `slash_commands`
 - Widgets - declarative UI primitives
 - [filesystem](../reference/modules/filesystem.md) / [workspace](../reference/modules/workspace.md) / [preview](../reference/modules/preview.md) - file I/O, Git tracking, live canvas
-- [`@fluxrt/sdk`](48-fluxrt-sdk.md) - the React package any custom view or preview renders behind: hooks, components, host protocol
+- [`@tidert/sdk`](48-tide-sdk.md) - the React package any custom view or preview renders behind: hooks, components, host protocol
 - [Bundle namespaces](38-bundle-namespaces.md) - `{{prompt.X}}`, `{{include:}}`, `app-reload`
 
 ### Shipping apps
@@ -2656,19 +2656,19 @@ Common modules: `bash`, `browser`, `database`, `filesystem`,
 
 ```mermaid
 flowchart LR
-    yaml["Write app.yaml"] --> install["fluxrt install"]
-    install --> chat["fluxrt chat / UI"]
+    yaml["Write app.yaml"] --> install["tide install"]
+    install --> chat["tide chat / UI"]
 ```
 
 1. Author the YAML (and optional bundle files).
-2. Install into your FluxRT instance - the daemon compiles it
+2. Install into your TideRT instance - the daemon compiles it
    server-side and reports diagnostics if anything's wrong.
 3. Chat, or let a background channel provider wake the app.
 
 ### Tool delivery - direct, compact, or discovery
 
 Control how many tool schemas the model sees up front with
-`runtime.tool_injection` (or let FluxRT pick from tool count):
+`runtime.tool_injection` (or let TideRT pick from tool count):
 
 - **direct** - full schemas up front (small apps).
 - **compact_direct** - short descriptions; full schema via `get_tool`.
@@ -2701,45 +2701,45 @@ text before giving up. See
 
 ```bash
 # Auth
-fluxrt login
-fluxrt logout
-fluxrt whoami
+tide login
+tide logout
+tide whoami
 
 # App lifecycle
-fluxrt install <app.yaml>
-fluxrt list
-fluxrt uninstall <app-id>
-fluxrt enable <app-id>
-fluxrt disable <app-id>
-fluxrt app-reload <app-id>
-fluxrt app-info <app-id>
-fluxrt app-status <app-id>
+tide install <app.yaml>
+tide list
+tide uninstall <app-id>
+tide enable <app-id>
+tide disable <app-id>
+tide app-reload <app-id>
+tide app-info <app-id>
+tide app-status <app-id>
 
 # Secrets
-fluxrt secret list <app-id>
-fluxrt secret get <app-id> <key>
-fluxrt secret set <app-id> <key>
-fluxrt secret delete <app-id> <key>
+tide secret list <app-id>
+tide secret get <app-id> <key>
+tide secret set <app-id> <key>
+tide secret delete <app-id> <key>
 
 # Chat
-fluxrt chat <app-id>
-fluxrt chat <app-id> -s <sid>
-fluxrt sessions <app-id>
+tide chat <app-id>
+tide chat <app-id> -s <sid>
+tide sessions <app-id>
 
 # Daemon reachability (CLI client)
-fluxrt status
-fluxrt doctor
-fluxrt daemon-stats
+tide status
+tide doctor
+tide daemon-stats
 ```
 
-Full flag lists: `fluxrt --help`. For installing `fluxrtd` as a
+Full flag lists: `tide --help`. For installing `tided` as a
 system service (`install` / `start` / `stop` / ...), see
 [Install](../install.md) and [Production Deployment](36-production.md).
 
 
 ========================================================================
 # Getting Started
-Source: https://docs.fluxrt.dev/docs/language/getting-started
+Source: https://docs.tidert.dev/docs/language/getting-started
 ========================================================================
 
 # Getting Started
@@ -2748,7 +2748,7 @@ The shortest path from a fresh install to a chat reply is roughly
 two minutes. You write a YAML, the daemon compiles it, and you talk
 to it from the terminal.
 
-You'll need FluxRT itself (download from the releases page or build
+You'll need TideRT itself (download from the releases page or build
 from source), and a way for the agent to call an LLM. That last part
 can be a cloud API key (DeepSeek, OpenAI, Anthropic, Groq...) or a local
 model server such as Ollama, LM Studio, or vLLM. The example below
@@ -2765,7 +2765,7 @@ section further down has drop-in replacements.
 app:
   app_id: hello
   name: "Hello App"
-  description: "My first FluxRT app"
+  description: "My first TideRT app"
 
 runtime:
   mode: conversation
@@ -2802,8 +2802,8 @@ and export the matching API key.
 
 ## Running the app
 
-`fluxrt install` compiles, validates and installs apps.  
-`fluxrt install hello.yaml` pushes the YAML
+`tide install` compiles, validates and installs apps.  
+`tide install hello.yaml` pushes the YAML
 through `compiler` and reports errors before any bootstrap
 happens. A green checkmark means the app
 definition is structurally sound; runtime issues (a service that's
@@ -2814,7 +2814,7 @@ any background channel providers the YAML declares.
 To talk to the app from the terminal:
 
 ```bash
-fluxrt chat hello
+tide chat hello
 ```
 
 `chat` is interactive - type your message once the TUI opens.
@@ -2844,7 +2844,7 @@ validated against the action's param schema. Capabilities
 (`tools.capabilities.grant`, `approve`, `deny`, `hidden_actions`)
 and the `agents[].modules` shape are checked the same way.
 
-When `fluxrt install` returns clean, the structural part is
+When `tide install` returns clean, the structural part is
 done.
 
 ## How it works
@@ -2969,12 +2969,12 @@ to salvage a call out of the text before giving up - see
 The commands you'll actually use early on:
 
 ```bash
-fluxrt install <app.yaml>                  # install an app
-fluxrt list                                # list installed apps
-fluxrt uninstall <app-id>                  # remove an app
+tide install <app.yaml>                  # install an app
+tide list                                # list installed apps
+tide uninstall <app-id>                  # remove an app
 
-fluxrt chat <app-id>                       # interactive TUI chat
-fluxrt sessions <app-id>                   # list recent sessions
+tide chat <app-id>                       # interactive TUI chat
+tide sessions <app-id>                   # list recent sessions
 ```
 ## Next steps
 
@@ -2990,12 +2990,12 @@ end-to-end real apps if you'd rather learn by reading whole YAMLs.
 
 ========================================================================
 # App Configuration
-Source: https://docs.fluxrt.dev/docs/language/app-config
+Source: https://docs.tidert.dev/docs/language/app-config
 ========================================================================
 
 # App Configuration
 
-Canonical app YAML for FluxRT. Unknown keys are rejected when the
+Canonical app YAML for TideRT. Unknown keys are rejected when the
 compiler schema enforces them. Field lists below match the compiler's
 schema exactly.
 
@@ -3058,7 +3058,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 
 ### What wakes a background app
 
-`fluxrt-background` arms one listener per entry under
+`tide-background` arms one listener per entry under
 `tools.modules.channels.config.providers`. Seven adapters:
 `cron`, `webhook`, `rss`, `telegram`, `discord`, `whatsapp`,
 `connector`. See [Channels](40-channels.md).
@@ -3067,7 +3067,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 
 A context section, not a runtime field:
 `context.sections[].builtin: memory_index` injects
-`.fluxrt/memory/` every turn and lets the agent write to it. See
+`.tide/memory/` every turn and lets the agent write to it. See
 [Project memory](33-rules.md).
 
 ## `agents[]`
@@ -3164,7 +3164,7 @@ tools:
 
 ========================================================================
 # Agents
-Source: https://docs.fluxrt.dev/docs/language/agents
+Source: https://docs.tidert.dev/docs/language/agents
 ========================================================================
 
 # Agents
@@ -3225,10 +3225,10 @@ nested under anything.
 | `fallback` | A full nested `Brain` the runtime switches to, for the rest of the turn, the moment this one fails with a billing/quota error - see [Brain fallback](../tutorial/advanced-06-brain-fallback.md). |
 | `vision`, `image_detail`, `max_images_per_turn` | Multimodal image input controls. |
 
-### Where the model runs: the FluxRT gateway (default), BYOK, or local
+### Where the model runs: the TideRT gateway (default), BYOK, or local
 
-Most apps should use the **FluxRT gateway** - the managed models FluxRT
-provides, billed to the user's FluxRT account, with no API key of the user's
+Most apps should use the **TideRT gateway** - the managed models TideRT
+provides, billed to the user's TideRT account, with no API key of the user's
 own to manage. This is the default and the recommended path. The gateway shape:
 
 ```yaml
@@ -3283,12 +3283,12 @@ agent may call. Injection mode:
 
 ========================================================================
 # Tools
-Source: https://docs.fluxrt.dev/docs/language/tools
+Source: https://docs.tidert.dev/docs/language/tools
 ========================================================================
 
 # Tools
 
-FluxRT agents call tools through a discovery architecture. The
+TideRT agents call tools through a discovery architecture. The
 `context_builder` module builds the tool index
 at bootstrap, the runtime picks one of three injection modes based
 on toolset size, and the LLM either receives full schemas, compact
@@ -3494,7 +3494,7 @@ LLM already has the real tools (or their names) up front.
 ## Tool name sanitization
 
 OpenAI-compatible APIs require function names to match
-`^[a-zA-Z0-9_-]+$`. FluxRT uses dotted FQNs internally
+`^[a-zA-Z0-9_-]+$`. TideRT uses dotted FQNs internally
 (`filesystem.read`); the runtime sanitizes both directions:
 
 - **Outbound** (to API): `filesystem.read` → `filesystem__read`
@@ -3551,7 +3551,7 @@ See [Execution Primitives](04c-primitives.md).
 
 ========================================================================
 # Built-in Tools
-Source: https://docs.fluxrt.dev/docs/language/04b-builtin-tools
+Source: https://docs.tidert.dev/docs/language/04b-builtin-tools
 ========================================================================
 
 # Built-in Tools
@@ -3648,7 +3648,7 @@ Database: `connect`, `query`, `disconnect`. HTTP: `request`,
 
 ========================================================================
 # Execution Primitives
-Source: https://docs.fluxrt.dev/docs/language/04c-primitives
+Source: https://docs.tidert.dev/docs/language/04c-primitives
 ========================================================================
 
 # Execution Primitives
@@ -3695,7 +3695,7 @@ This is the supported "watcher" surface.
 
 ## `scheduler.schedule`
 
-Recurring wake-up of **this session** via fluxrt-background.
+Recurring wake-up of **this session** via tide-background.
 See [scheduler](../reference/modules/scheduler.md).
 
 ## Related
@@ -3706,13 +3706,13 @@ See [scheduler](../reference/modules/scheduler.md).
 
 ========================================================================
 # MCP - Model Context Protocol
-Source: https://docs.fluxrt.dev/docs/language/04d-mcp
+Source: https://docs.tidert.dev/docs/language/04d-mcp
 ========================================================================
 
 # MCP - Model Context Protocol
 
 The `mcp` module connects external MCP servers. Their tools become
-**virtual** FluxRT tools (naming like `mcp_<server>__<tool>`),
+**virtual** TideRT tools (naming like `mcp_<server>__<tool>`),
 not a fixed catalog of `mcp.connect` / `mcp.call_tool` agent
 actions.
 
@@ -3745,7 +3745,7 @@ install flow over hand-written server entries when one is available.
 
 ## Remote servers (SSE / streamable HTTP)
 
-A server that already runs somewhere else - not something FluxRT spawns
+A server that already runs somewhere else - not something TideRT spawns
 as a local process - connects over the network instead of `stdio`:
 
 ```yaml
@@ -3813,7 +3813,7 @@ when the server advertises them.
 
 ========================================================================
 # Cognitive Memory
-Source: https://docs.fluxrt.dev/docs/language/memory
+Source: https://docs.tidert.dev/docs/language/memory
 ========================================================================
 
 # Cognitive Memory
@@ -3857,12 +3857,12 @@ Project-level durable notes are a separate feature - see
 
 ========================================================================
 # Context management
-Source: https://docs.fluxrt.dev/docs/language/context-management
+Source: https://docs.tidert.dev/docs/language/context-management
 ========================================================================
 
 # Context management
 
-Model context windows are finite. FluxRT helps you keep long
+Model context windows are finite. TideRT helps you keep long
 chats under the limit with **compaction** settings in YAML.
 
 ## What fills the context
@@ -3959,7 +3959,7 @@ Each entry picks exactly one content source:
   `code_index` (a generated map of the working directory - only produces
   anything when one is set), `memory_index` (the persistent file-memory
   directive and its current contents - only meaningful when the agent
-  actually has a workdir to keep `.fluxrt/memory/` in).
+  actually has a workdir to keep `.tide/memory/` in).
 - **`text`** - a fixed string, verbatim.
 - **`template`** - a string with `{{path}}` placeholders resolved against
   `user.*`, `app.*`, `agent.*`, `session.*`, `env.*`, plus `date`, `time`,
@@ -4017,7 +4017,7 @@ runtime:
         keep_last: 10
 ```
 
-If you already declare a `compact_context` hook, FluxRT does
+If you already declare a `compact_context` hook, TideRT does
 not add a second auto-compact hook on top.
 
 There's a second, separate compaction check besides the hook:
@@ -4056,7 +4056,7 @@ the one that fires first.
 
 ========================================================================
 # Flows
-Source: https://docs.fluxrt.dev/docs/language/flows
+Source: https://docs.tidert.dev/docs/language/flows
 ========================================================================
 
 # Flows
@@ -4073,7 +4073,7 @@ reachability, cycles) are validated when the app is compiled.
 
 ## Why flows?
 
-Two coordination paradigms exist in FluxRT:
+Two coordination paradigms exist in TideRT:
 
 - **Implicit** - the coordinator agent decides who to call next via
   the `Agent` tool (`agent_spawn` module). Flexible but every
@@ -4438,12 +4438,12 @@ the graph from `entry` to flag it as unreachable.
 
 ========================================================================
 # Macros
-Source: https://docs.fluxrt.dev/docs/language/macros
+Source: https://docs.tidert.dev/docs/language/macros
 ========================================================================
 
 ## What you probably want
 
-Three FluxRT features cover the use cases people usually mean by
+Three TideRT features cover the use cases people usually mean by
 "macros":
 
 ### Reusable commands → **Skills**
@@ -4511,12 +4511,12 @@ spawns specialists. See [Multi-Agent](12-multi-agent.md).
 
 ========================================================================
 # Expressions
-Source: https://docs.fluxrt.dev/docs/language/expressions
+Source: https://docs.tidert.dev/docs/language/expressions
 ========================================================================
 
 # Expressions
 
-FluxRT's template syntax for dynamic values in YAML. Every
+TideRT's template syntax for dynamic values in YAML. Every
 `{{...}}` placeholder is resolved by the compiler before the app
 runs. Template syntax is **intentionally minimal** - just
 namespaces, a fallback operator, and quoted literals. No filters,
@@ -4553,7 +4553,7 @@ Resolution time = compile time unless noted "runtime passthrough".
 | User variables | `{{my_var}}` | `dev.variables` | Compile |
 | Environment | `{{env.VAR_NAME}}` | `os.environ`. Raises a compile error when unset. Use `??` for optional. | Compile |
 | Secret | `{{secret.VAR}}` | Encrypted DB first, `os.environ` fallback. | Compile |
-| System | `{{sys.X}}` | The machine that *compiles* the app (`fluxrt lint` / `install`, or CI) - not the deployed session. `timestamp`, `date`, `time`, `hostname`, `platform`/`os`, `arch`, `cwd`, `user`, `pid`, `home`, `tmpdir`/`temp_dir`, `shell`, `is_windows`, `is_linux`, `is_macos`, `path_sep`, `locale`, `shell_family`. An unrecognized key passes through unresolved (`{{sys.whatever}}`) instead of erroring. | Compile |
+| System | `{{sys.X}}` | The machine that *compiles* the app (`tide lint` / `install`, or CI) - not the deployed session. `timestamp`, `date`, `time`, `hostname`, `platform`/`os`, `arch`, `cwd`, `user`, `pid`, `home`, `tmpdir`/`temp_dir`, `shell`, `is_windows`, `is_linux`, `is_macos`, `path_sep`, `locale`, `shell_family`. An unrecognized key passes through unresolved (`{{sys.whatever}}`) instead of erroring. | Compile |
 | App | `{{app.id}}`, `{{app.name}}`, `{{app.version}}`, `{{app.author}}`, `{{app.description}}` | `app:` block | Compile |
 | Prompt file | `{{prompt.X}}` → `prompts/X.md` | Bundle dir | Compile (file content inlined) |
 | Skill file | `{{skill.X}}` → `skills/X.md` | Bundle dir | Compile (file content inlined) |
@@ -4607,7 +4607,7 @@ is already pre-formatted).
 
 ## Templating contexts
 
-Where FluxRT applies `resolve_variables`:
+Where TideRT applies `resolve_variables`:
 
 - **Anywhere in the YAML** - every string value across the
 declared top-level blocks is rendered through the resolver before
@@ -4672,10 +4672,10 @@ dev:
 
 ========================================================================
 # Security Architecture
-Source: https://docs.fluxrt.dev/docs/language/security
+Source: https://docs.tidert.dev/docs/language/security
 ========================================================================
 
-FluxRT's security model has two independent surfaces, each
+TideRT's security model has two independent surfaces, each
 configured by its own block in the YAML and enforced at a different
 layer:
 
@@ -5014,7 +5014,7 @@ what that looks like from the app-author side.
 
 ========================================================================
 # Multi-Agent Systems
-Source: https://docs.fluxrt.dev/docs/language/multi-agent
+Source: https://docs.tidert.dev/docs/language/multi-agent
 ========================================================================
 
 # Multi-Agent Systems
@@ -5167,14 +5167,14 @@ context; default is isolated (task + optional `memory_seed` only).
 
 ========================================================================
 # Calling external APIs from an app
-Source: https://docs.fluxrt.dev/docs/language/api-integration
+Source: https://docs.tidert.dev/docs/language/api-integration
 ========================================================================
 
 # Calling external APIs from an app
 
 When your agent needs to talk to a third-party HTTP API, enable
 the `http` module in YAML. This page is about **app YAML**, not
-about FluxRT's own control plane.
+about TideRT's own control plane.
 
 ```yaml title="app.yaml"
 tools:
@@ -5207,7 +5207,7 @@ instead of hand-rolling every endpoint.
 
 ========================================================================
 # Examples
-Source: https://docs.fluxrt.dev/docs/language/examples
+Source: https://docs.tidert.dev/docs/language/examples
 ========================================================================
 
 # Examples
@@ -5254,7 +5254,7 @@ tools:
     default_policy: auto
 
 ui:
-  greeting: "Bienvenue ! Je suis ton assistant FluxRT."
+  greeting: "Bienvenue ! Je suis ton assistant TideRT."
 ```
 
 ## 2 · One-shot task
@@ -5295,8 +5295,8 @@ tools:
 ```
 
 ```bash
-fluxrt install hello-oneshot.yaml
-fluxrt chat hello-oneshot
+tide install hello-oneshot.yaml
+tide chat hello-oneshot
 ```
 
 Type `Say hello in 3 languages` as your message.
@@ -5604,7 +5604,7 @@ is no `reassign` tool param in this build.
 ## 9 · Background mode with channel providers
 
 A daemon app that sweeps an inbox folder every 10 minutes and
-emits an hourly summary. FluxRT has no file watcher: polling on
+emits an hourly summary. TideRT has no file watcher: polling on
 a cron is how you pick up new files today. See
 [Channels](40-channels.md) for the adapters that arm.
 
@@ -6030,8 +6030,8 @@ agents:
         keep_recent: 20
         auto_compact: true
     system_prompt: |
-      Tu es connecté au workspace Notion de l'utilisateur.
-      Tu peux rechercher, lire et modifier ses pages et bases de données.
+      You are connected to the user's Notion workspace.
+      You can search, read and edit their pages and databases.
 
 tools:
   modules:
@@ -6099,7 +6099,7 @@ ui:
 
 ========================================================================
 # Middleware Pipeline
-Source: https://docs.fluxrt.dev/docs/language/middleware
+Source: https://docs.tidert.dev/docs/language/middleware
 ========================================================================
 
 # Middleware Pipeline
@@ -6380,7 +6380,7 @@ error pointing at the bad entry. Unknown middleware names fail closed at compile
 
 ========================================================================
 # Web Module
-Source: https://docs.fluxrt.dev/docs/language/web
+Source: https://docs.tidert.dev/docs/language/web
 ========================================================================
 
 # Web Module
@@ -6466,7 +6466,7 @@ out of this), on top of the domain allow/block lists above.
 
 ========================================================================
 # Skills
-Source: https://docs.fluxrt.dev/docs/language/skills
+Source: https://docs.tidert.dev/docs/language/skills
 ========================================================================
 
 # Skills
@@ -6718,7 +6718,7 @@ parser, the turn-scoped injection slot, and the web composer flow
 
 ========================================================================
 # Authentication
-Source: https://docs.fluxrt.dev/docs/language/auth
+Source: https://docs.tidert.dev/docs/language/auth
 ========================================================================
 
 The daemon's HTTP authentication surface (`/auth/*`) and the
@@ -6731,9 +6731,9 @@ recommended.
 
 | Need | Use |
 |------|-----|
-| Log in from the terminal | `fluxrt login` (CLI) |
-| Check who you're signed in as | `fluxrt whoami` (CLI) |
-| Pair a daemon with a hosted FluxRT account | Via cloud pairing config |
+| Log in from the terminal | `tide login` (CLI) |
+| Check who you're signed in as | `tide whoami` (CLI) |
+| Pair a daemon with a hosted TideRT account | Via cloud pairing config |
 
 For direct HTTP integration outside of the SDKs, contact your
 daemon administrator.
@@ -6748,12 +6748,12 @@ visibility state, tied to who installed it - see
 
 ========================================================================
 # App Composition
-Source: https://docs.fluxrt.dev/docs/language/composition
+Source: https://docs.tidert.dev/docs/language/composition
 ========================================================================
 
 # App Composition
 
-Three ways to combine FluxRT apps. Each serves a different
+Three ways to combine TideRT apps. Each serves a different
 shape of workflow.
 
 | Pattern | Mechanism | When to use |
@@ -6788,9 +6788,9 @@ calling agent as a normal tool result.
 
 ### Constraints
 
-- Install the target first: `fluxrt install target.yaml`.
+- Install the target first: `tide install target.yaml`.
 - The target must be `runtime.mode: one_shot`.
-- Both apps must be available in the same FluxRT instance.
+- Both apps must be available in the same TideRT instance.
 - `call_app` is a meta-tool - it bypasses the capability gate
   chain entirely, so `max_risk_level`/`grant`/`deny` don't apply
   to it (see [Security architecture](11-security.md#what-never-reaches-the-gate-chain-at-all)).
@@ -6893,7 +6893,7 @@ modes.
 
 ========================================================================
 # LSP - Real-Time Code Diagnostics
-Source: https://docs.fluxrt.dev/docs/language/lsp
+Source: https://docs.tidert.dev/docs/language/lsp
 ========================================================================
 
 # LSP - Real-Time Code Diagnostics
@@ -6901,7 +6901,7 @@ Source: https://docs.fluxrt.dev/docs/language/lsp
 The `lsp` module runs language servers (pyright, gopls,
 typescript-language-server, ruff, ...) and exposes diagnostics to
 the agent, plus a third tool for the special case of an agent
-editing a FluxRT app's own source: `lsp.diagnostics`,
+editing a TideRT app's own source: `lsp.diagnostics`,
 `lsp.notify_change`, and `lsp.reload_app`.
 
 Agents **can** call these tools when the module is granted. Hooks
@@ -6928,7 +6928,7 @@ tools:
 |--------|---------|
 | `lsp.diagnostics` | Return current diagnostics for a file. |
 | `lsp.notify_change` | Report that a file changed (optional new `content`) and return diagnostics. |
-| `lsp.reload_app` | Recompile the session's own app from disk and make it live - for an agent that's editing a FluxRT app's own YAML/source, not general-purpose code editing. Refuses if the bundle still has compile errors. |
+| `lsp.reload_app` | Recompile the session's own app from disk and make it live - for an agent that's editing a TideRT app's own YAML/source, not general-purpose code editing. Refuses if the bundle still has compile errors. |
 
 No short PascalCase alias - the LLM sees these under their full
 `lsp.diagnostics` / `lsp.notify_change` / `lsp.reload_app` names.
@@ -6965,7 +6965,7 @@ binaries (examples):
 | Go | `gopls` |
 | Rust | `rust-analyzer` |
 
-Install the language server on the host; FluxRT does not bundle
+Install the language server on the host; TideRT does not bundle
 them.
 
 ## Cross-references
@@ -6977,7 +6977,7 @@ them.
 
 ========================================================================
 # Hooks
-Source: https://docs.fluxrt.dev/docs/language/tool-hooks
+Source: https://docs.tidert.dev/docs/language/tool-hooks
 ========================================================================
 
 # Hooks
@@ -7117,16 +7117,16 @@ A variable that does not resolve renders as empty.
 
 Two hooks are attached by the runtime — you do not declare them:
 
-- **`fluxrt.builtin.lsp_diagnose`** — any app that grants the `lsp` module gets
+- **`tide.builtin.lsp_diagnose`** — any app that grants the `lsp` module gets
   compiler diagnostics appended to the result of every `filesystem.write` /
   `edit` / `multi_edit` automatically. (This is why the Builder Assistant sees
   errors after each `app.yaml` edit without asking.)
-- **`fluxrt.builtin.task_completion_guard`** — gates `stop` while the agent has
+- **`tide.builtin.task_completion_guard`** — gates `stop` while the agent has
   open tasks, nudging it to finish or pause via `ask_user`.
 
 ## Verified examples
 
-Each of these compiles clean (`fluxrt lint`).
+Each of these compiles clean (`tide lint`).
 
 ```yaml
 runtime:
@@ -7200,7 +7200,7 @@ runtime:
 
 ========================================================================
 # Project Memory
-Source: https://docs.fluxrt.dev/docs/language/rules
+Source: https://docs.tidert.dev/docs/language/rules
 ========================================================================
 
 # Project memory
@@ -7221,7 +7221,7 @@ context:
       priority: 45
 ```
 
-Every turn, the runtime reads `.fluxrt/memory/` under the session
+Every turn, the runtime reads `.tide/memory/` under the session
 workdir, injects its contents as a `<system-reminder>`, and appends a
 directive telling the agent to write durable facts back into that
 folder. The agent builds its own knowledge base across sessions.
@@ -7243,7 +7243,7 @@ is set.
 | `identity` | App / agent identity |
 | `environment` / `env` | Environment values |
 | `code_index` | Repository map of the workdir |
-| `memory_index` | `.fluxrt/memory/` + the file-memory write directive |
+| `memory_index` | `.tide/memory/` + the file-memory write directive |
 
 ## Other places durable knowledge lives
 
@@ -7283,25 +7283,25 @@ agents:
 
 ========================================================================
 # Production Deployment
-Source: https://docs.fluxrt.dev/docs/language/production
+Source: https://docs.tidert.dev/docs/language/production
 ========================================================================
 
 # Production Deployment
 
-What changes when you take a FluxRT Go daemon off localhost and
+What changes when you take a TideRT Go daemon off localhost and
 put it on the open internet.
 
 ## Topology
 
 ```bash
-fluxrtd -config /etc/fluxrt/config.yaml
+tided -config /etc/tide/config.yaml
 # or register an OS service:
-fluxrtd -config /etc/fluxrt/config.yaml install
-fluxrtd start
+tided -config /etc/tide/config.yaml install
+tided start
 ```
 
 Put **TLS termination** on nginx / Caddy / a load balancer in
-front of the daemon. The Go `fluxrtd` binary does **not** expose
+front of the daemon. The Go `tided` binary does **not** expose
 `--tls-cert` / `--tls-key` flags; terminate HTTPS at the proxy and
 proxy to `127.0.0.1:8000` (or your `server.port`).
 
@@ -7358,7 +7358,7 @@ the preview pane. See
 - [ ] `server.public_base_url` set to the external HTTPS origin
 - [ ] Secrets only via the vault / env, never in app YAML
 - [ ] Database DSN and session root on durable disks
-- [ ] OS service installed (`fluxrtd install`) with restart-on-failure
+- [ ] OS service installed (`tided install`) with restart-on-failure
 - [ ] Hub / OAuth redirect URLs match the public origin
 - [ ] Backup plan for `database` + `sessions` roots
 
@@ -7372,7 +7372,7 @@ the preview pane. See
 
 ========================================================================
 # RAG Module
-Source: https://docs.fluxrt.dev/docs/language/rag
+Source: https://docs.tidert.dev/docs/language/rag
 ========================================================================
 
 # RAG Module
@@ -7380,7 +7380,7 @@ Source: https://docs.fluxrt.dev/docs/language/rag
 The `rag` module indexes sources into knowledge bases and retrieves
 for agents.
 
-:::info On fluxrt.dev (managed)? Use Studio Knowledge, not this module.
+:::info On tidert.dev (managed)? Use Studio Knowledge, not this module.
 On the hosted platform, give an agent a knowledge base from the **Knowledge**
 manager in Studio (upload files or add a website, attach it to the agent) — the
 agent then searches it with the built-in `knowledge.search` tool, no YAML and no
@@ -7456,7 +7456,7 @@ tools:
 
 ========================================================================
 # Background sessions
-Source: https://docs.fluxrt.dev/docs/language/background-sessions
+Source: https://docs.tidert.dev/docs/language/background-sessions
 ========================================================================
 
 # Background sessions
@@ -7464,7 +7464,7 @@ Source: https://docs.fluxrt.dev/docs/language/background-sessions
 Background apps activate without a live chat turn. State is held in
 background sessions (per user / app), routed by
 [channel providers](40-channels.md), and executed by
-fluxrt-background + the daemon.
+tide-background + the daemon.
 
 ## Session limits
 
@@ -7512,7 +7512,7 @@ Session wake-ups from an agent turn:
 
 ========================================================================
 # Bundle namespaces - compile-time filesystem injection
-Source: https://docs.fluxrt.dev/docs/language/bundle-namespaces
+Source: https://docs.tidert.dev/docs/language/bundle-namespaces
 ========================================================================
 
 # Bundle namespaces
@@ -7583,18 +7583,18 @@ tried verbatim first.
 
 ## Locale variants
 
-When the `FLUXRT_LOCALE` environment variable is set on the
+When the `TIDE_LOCALE` environment variable is set on the
 machine that compiles the app, **locale-suffixed variants win** over
 the default:
 
 ```text
 prompts/
 ├── system.md          # default
-├── system.fr.md       # used when FLUXRT_LOCALE=fr
-└── system.es.md       # used when FLUXRT_LOCALE=es
+├── system.fr.md       # used when TIDE_LOCALE=fr
+└── system.es.md       # used when TIDE_LOCALE=es
 ```
 
-`{{prompt.system}}` with `FLUXRT_LOCALE=fr` resolves to
+`{{prompt.system}}` with `TIDE_LOCALE=fr` resolves to
 `prompts/system.fr.md` if present, falls back to `prompts/system.md`
 otherwise. Useful for multilingual apps shipped with the same YAML.
 
@@ -7863,9 +7863,9 @@ change `prompts/`, `skills/`, `behavior/`, `assets/`, `fragments/`, `widgets/`, 
 app:
 
 ```bash
-fluxrt install ./my-app/app.yaml
+tide install ./my-app/app.yaml
 # or, if already installed from the same path:
-fluxrt app-reload <app-id>
+tide app-reload <app-id>
 ```
 
 The next agent turn then uses the recompiled definition.
@@ -7882,7 +7882,7 @@ The next agent turn then uses the recompiled definition.
 
 ========================================================================
 # Channels
-Source: https://docs.fluxrt.dev/docs/language/channels
+Source: https://docs.tidert.dev/docs/language/channels
 ========================================================================
 
 # Channels
@@ -7891,7 +7891,7 @@ Channels connect a background app to inbound / outbound I/O -
 Telegram, Discord, WhatsApp, a webhook, an RSS feed, a cron
 schedule, or a connector event. In app YAML they are
 declared under `tools.modules.channels.config.providers`, and every
-provider is armed and run by **fluxrt-background**. Delivery is
+provider is armed and run by **tide-background**. Delivery is
 adapter / activation pipeline behavior - see [Activation](#activation)
 below.
 
@@ -8280,7 +8280,7 @@ webhook senders.
 
 ========================================================================
 # Modes
-Source: https://docs.fluxrt.dev/docs/language/modes
+Source: https://docs.tidert.dev/docs/language/modes
 ========================================================================
 
 # Modes
@@ -8380,7 +8380,7 @@ only way out.
 
 ## A working app
 
-Plan/Build for a coding agent. Compiles as-is (the brain uses a FluxRT gateway
+Plan/Build for a coding agent. Compiles as-is (the brain uses a TideRT gateway
 model - no API key of your own needed):
 
 ```yaml
@@ -8430,7 +8430,7 @@ tools:
 
 ========================================================================
 # Behavior Engine
-Source: https://docs.fluxrt.dev/docs/language/behavior
+Source: https://docs.tidert.dev/docs/language/behavior
 ========================================================================
 
 # Behavior Engine
@@ -8509,12 +8509,12 @@ the runtime resolves them (see engine / profile loader).
 
 ========================================================================
 # Client Manifest (`ui:`)
-Source: https://docs.fluxrt.dev/docs/language/client-manifest
+Source: https://docs.tidert.dev/docs/language/client-manifest
 ========================================================================
 
 # Client Manifest (`ui:`)
 
-Everything under `ui:` shapes what the chat client (fluxrt_web,
+Everything under `ui:` shapes what the chat client (tide_web,
 CLI, embed widget) renders for this app. Unknown keys are
 rejected at compile time, so a typo fails loud instead of silently.
 
@@ -8649,8 +8649,8 @@ runtime:
 ```
 
 ```tsx
-// inside the app's preview (an @fluxrt/sdk view)
-import { useCompile, useTopBarActions } from "@fluxrt/sdk";
+// inside the app's preview (an @tidert/sdk view)
+import { useCompile, useTopBarActions } from "@tidert/sdk";
 const { compile, compiling } = useCompile();
 useTopBarActions([
   { id: "recompile", label: compiling ? "Compiling…" : "Recompile",
@@ -8934,13 +8934,13 @@ HTTP `/preview/serve/...` plus `ui.workspace` chrome.
 
 ========================================================================
 # Install visibility: debug vs production
-Source: https://docs.fluxrt.dev/docs/language/multi-tenant
+Source: https://docs.tidert.dev/docs/language/multi-tenant
 ========================================================================
 
 # Install visibility: debug vs production
 
 An `app_id` is globally unique - there is exactly one install row
-per `app_id` on a daemon, never one row per user. What FluxRT
+per `app_id` on a daemon, never one row per user. What TideRT
 actually gives you at install time is a **visibility** state
 machine (`production` / `debug`) plus an **owner**, and it exists
 for one purpose: letting you test a build in Studio before anyone
@@ -8952,7 +8952,7 @@ else can see it.
 | `debug` | Studio's **Install for Test** | Only the owner (and admins) | Only the owner (and admins) |
 
 This is the same debug/production distinction documented in
-[FluxRT Studio](../studio/install-and-publish.md#install-for-test-vs-publish)
+[TideRT Studio](../studio/install-and-publish.md#install-for-test-vs-publish)
 - this page is the mechanism behind it, not a separate feature.
 
 ## What "owner" means here
@@ -8973,7 +8973,7 @@ an owner (the daemon rejects an anonymous debug install); a
 That's the whole request shape - `source` and (for Hub sources
 that need a consent step) `accept_permissions`. There's no `scope`
 field, no `source_type`/`source_uri` split, and no CLI flag to
-request a particular visibility: `fluxrt install` always installs
+request a particular visibility: `tide install` always installs
 at `production`. Only Studio's own install action can request
 `debug`.
 
@@ -9032,7 +9032,7 @@ from two unrelated mechanisms:
 ## Cross-references
 
 - The Studio workflow this mechanism backs:
-  [FluxRT Studio → Install for Test vs Publish](../studio/install-and-publish.md#install-for-test-vs-publish)
+  [TideRT Studio → Install for Test vs Publish](../studio/install-and-publish.md#install-for-test-vs-publish)
 - Per-user credentials (a different, unrelated per-user concept):
   [credentials.md](../reference/runtime/credentials.md)
 - Per-session memory isolation:
@@ -9041,7 +9041,7 @@ from two unrelated mechanisms:
 
 ========================================================================
 # Custom workspace views
-Source: https://docs.fluxrt.dev/docs/language/custom-workspace-views
+Source: https://docs.tidert.dev/docs/language/custom-workspace-views
 ========================================================================
 
 # Custom workspace views
@@ -9051,7 +9051,7 @@ menu, next to Code / Preview / Changes / Activity / Documents. Each tab is
 a static file the app already ships under its own `{app}/web/dist/`
 bundle, the same bundle Excalidraw/Craft-style apps use for their whole
 UI. It is served as-is through the existing `web-static` route, no daemon
-change required, and the `@fluxrt/sdk` bridge (session, theme, workdir
+change required, and the `@tidert/sdk` bridge (session, theme, workdir
 access) works inside it exactly the way it does in the main Preview tab.
 
 This is how to add a real, custom, VSCode-style panel to an app - an
@@ -9078,7 +9078,7 @@ ui:
 | `label` | Tab name in the mode menu. |
 | `icon` | A [lucide](https://lucide.dev) icon name. Falls back to `layout-dashboard` when omitted or unknown. |
 | `entry` | Path inside the app's own `{app}/web/dist/` bundle, e.g. `dashboard.html` or `custom/dashboard/index.html`. |
-| `theme` | `fluxrt` (default) or `none` - see [Theme](#theme) below. |
+| `theme` | `tide` (default) or `none` - see [Theme](#theme) below. |
 
 `custom_views` is hidden by default like every other opt-in `ui:`
 surface: an app with none declared shows nothing extra in the mode menu.
@@ -9094,11 +9094,11 @@ folder Excalidraw, LaTeX, and Craft already ship for their own UI.
 
 ## Theme
 
-By default the view follows FluxRT's own light/dark theme live: it is
+By default the view follows TideRT's own light/dark theme live: it is
 seeded on load and pushed again over `postMessage` on every toggle, so
 switching the host's theme switches the view's theme too, without a
 reload. A real React app gets this for free just by rendering inside
-`<FluxRT>` - `@fluxrt/sdk` applies `data-theme` on the document and
+`<TideRT>` - `@tidert/sdk` applies `data-theme` on the document and
 exposes the current value through `useTheme()`. A view built without a
 bundler follows the same contract by hand:
 
@@ -9127,13 +9127,13 @@ custom_views:
 ## Top bar actions
 
 A view can add its own buttons - or a small dropdown menu - to the host's
-top bar, right where FluxRT renders its own Code/Preview tabs and the
+top bar, right where TideRT renders its own Code/Preview tabs and the
 GitHub/Publish buttons. They only show up while THIS view is the active
 tab; switching to another view removes them automatically, so nothing
 ever lingers from a screen the user has left.
 
 ```tsx
-import { useTopBarActions, switchView } from "@fluxrt/sdk";
+import { useTopBarActions, switchView } from "@tidert/sdk";
 
 useTopBarActions([
   { id: "refresh", label: "Refresh", icon: "refresh-cw", onClick: () => reload() },
@@ -9163,7 +9163,7 @@ Only `id` / `label` / `icon` / `href` cross into the host - `onClick`
 stays in the view's own code and never leaves the iframe. A click is
 relayed back by `id`, so the view decides what it means: run something
 locally, open its own modal or panel, or call `switchView("code")` to
-hand control back to FluxRT and jump to another view. `switchView`
+hand control back to TideRT and jump to another view. `switchView`
 accepts a built-in view (`code`, `preview`, `changes`, `activity`,
 `documents`, `project`) or another `custom_views` id. Because the
 handler lives entirely in the view, a click can do anything an ordinary
@@ -9242,12 +9242,12 @@ inside the app (not just switching tabs) is enough to drop stale buttons.
 
 ## Reading and writing the agent's workdir live
 
-Inside the view, `@fluxrt/sdk` gives full, reactive access to the
+Inside the view, `@tidert/sdk` gives full, reactive access to the
 session's workdir - the same primitives that make the agent draw into
 Excalidraw in real time:
 
 ```tsx
-import { useSharedDoc } from "@fluxrt/sdk";
+import { useSharedDoc } from "@tidert/sdk";
 
 function Dashboard() {
   const [status] = useSharedDoc("status.json", { task: "", progress: 0 });
@@ -9330,52 +9330,52 @@ nothing beyond what is on this page.
 
 
 ========================================================================
-# @fluxrt/sdk
-Source: https://docs.fluxrt.dev/docs/language/fluxrt-sdk
+# @tidert/sdk
+Source: https://docs.tidert.dev/docs/language/tide-sdk
 ========================================================================
 
-# @fluxrt/sdk
+# @tidert/sdk
 
-`@fluxrt/sdk` is the React library any app renders behind, wherever
-FluxRT embeds a live iframe against a running agent session: a
+`@tidert/sdk` is the React library any app renders behind, wherever
+TideRT embeds a live iframe against a running agent session: a
 `custom_views` tab, an Excalidraw-style full-app preview, or a
 Craft-style dev-server preview. One provider plus a set of hooks give the
 view a live socket connection to the session - the agent's chat, its
 workdir, its status - and a way to add itself into the host's own chrome.
 
 There is no separate build pipeline. The view is a normal React app (Vite,
-or any bundler) whose `dist/` output ships inside the FluxRT app's own
+or any bundler) whose `dist/` output ships inside the TideRT app's own
 `{app}/web/dist/` bundle - the exact same static folder Excalidraw, LaTeX,
 and Craft already use for their whole UI.
 
 ## Install
 
-`@fluxrt/sdk` is a public npm package. In your view's React project:
+`@tidert/sdk` is a public npm package. In your view's React project:
 
 ```bash
-npm install @fluxrt/sdk socket.io-client
+npm install @tidert/sdk socket.io-client
 ```
 
 Install `socket.io-client` alongside it — it is a **peer dependency** (the live
 session runs over Socket.IO), so the SDK does not pull it in for you and the
 hooks fail without it. `react` and `react-dom` (the SDK's other peers) come from
-your React app already. Then render `<FluxRT>` at the root and every hook below
+your React app already. Then render `<TideRT>` at the root and every hook below
 is a normal React hook.
 
 ## Setup
 
 ```tsx
-import { FluxRT } from "@fluxrt/sdk";
+import { TideRT } from "@tidert/sdk";
 import { createRoot } from "react-dom/client";
 
 createRoot(document.getElementById("root")!).render(
-  <FluxRT>
+  <TideRT>
     <App />
-  </FluxRT>,
+  </TideRT>,
 );
 ```
 
-`FluxRT` resolves the session from the URL the host already put there -
+`TideRT` resolves the session from the URL the host already put there -
 `app` (or `app_id`), `session` (or `session_id`), `t` (preview token) or
 `token` (JWT), `daemon` (an explicit daemon origin, otherwise the page's
 own `window.location.origin`). Nothing to wire by hand: the same query
@@ -9386,8 +9386,8 @@ already carries all of this.
 
 | Export | What it does |
 |--------|---------------|
-| `<FluxRT>` | Root provider. Opens the session's live socket, everything else reads from it. |
-| `useFluxRT()` | Raw context (state, session, `send`, `abort`, `resolveApproval`, `onEvent`) - an escape hatch, most apps never need it directly. |
+| `<TideRT>` | Root provider. Opens the session's live socket, everything else reads from it. |
+| `useTideRT()` | Raw context (state, session, `send`, `abort`, `resolveApproval`, `onEvent`) - an escape hatch, most apps never need it directly. |
 | `useTheme()` | The host's current theme (`mode`, `accent`), live. |
 | `useThumbnailMode()` | `true` when rendered for a gallery-thumbnail capture (`?thumbnail=1`) - render clean, no chrome, no interaction. |
 | `useConnection()` | `{ connected, error }` for the live socket. |
@@ -9414,7 +9414,7 @@ messages, streaming content, tool calls, status - and can build its own
 read-only board from it:
 
 ```tsx
-import { useChat, useStream, useAgentStatus } from "@fluxrt/sdk";
+import { useChat, useStream, useAgentStatus } from "@tidert/sdk";
 
 function StatusBoard() {
   const { messages, busy } = useChat();
@@ -9445,7 +9445,7 @@ in the actual chat.
 envelope the session emits, live, matched against an optional predicate:
 
 ```tsx
-import { useEvents } from "@fluxrt/sdk";
+import { useEvents } from "@tidert/sdk";
 
 const toolCalls = useEvents((e) => e.type === "message_started");
 ```
@@ -9453,7 +9453,7 @@ const toolCalls = useEvents((e) => e.type === "message_started");
 ## Theme
 
 ```tsx
-import { useTheme } from "@fluxrt/sdk";
+import { useTheme } from "@tidert/sdk";
 
 function Widget() {
   const theme = useTheme(); // { mode: "light" | "dark", accent, locale }
@@ -9461,8 +9461,8 @@ function Widget() {
 }
 ```
 
-Most apps never call this directly - `<FluxRT>` already applies
-`data-theme` and `--fluxrt-accent` on the document root, so plain CSS
+Most apps never call this directly - `<TideRT>` already applies
+`data-theme` and `--tide-accent` on the document root, so plain CSS
 (`:root[data-theme="dark"] { … }`) reacts on its own. Reach for the hook
 only when the app has its own theming API to drive (Excalidraw's
 `appState.theme`, a charting library's own dark-mode flag).
@@ -9474,7 +9474,7 @@ watches them for live updates, and writes back to hand state to the
 agent for its next turn.
 
 ```tsx
-import { useWorkspace, useWatch, useFile, useSharedDoc } from "@fluxrt/sdk";
+import { useWorkspace, useWatch, useFile, useSharedDoc } from "@tidert/sdk";
 
 // Imperative - read/write/list on demand.
 function FileBrowser() {
@@ -9526,7 +9526,7 @@ An agent that wants to SEE what a view is currently showing - not just
 read its files - can request a real screenshot:
 
 ```tsx
-import { useAgentSnapshot } from "@fluxrt/sdk";
+import { useAgentSnapshot } from "@tidert/sdk";
 
 function Canvas({ exportToBlob }: { exportToBlob: () => Promise<Blob> }) {
   useAgentSnapshot(async () => new Uint8Array(await (await exportToBlob()).arrayBuffer()));
@@ -9544,12 +9544,12 @@ than a generic headless screenshot of the rendered page.
 ## Adding to the host's chrome
 
 A view can put its own buttons - or a small dropdown - into the host's
-top bar, right where FluxRT renders its Code/Preview tabs and the
+top bar, right where TideRT renders its Code/Preview tabs and the
 GitHub/Publish buttons. They only exist while this view is the active
 tab; switching away removes them automatically.
 
 ```tsx
-import { useTopBarActions, switchView } from "@fluxrt/sdk";
+import { useTopBarActions, switchView } from "@tidert/sdk";
 
 useTopBarActions([
   { id: "refresh", label: "Refresh", icon: "refresh-cw", onClick: () => reload() },
@@ -9608,7 +9608,7 @@ switch itself to showing the build - and keep switching every time a new
 one lands:
 
 ```tsx
-import { usePreviewAttach } from "@fluxrt/sdk";
+import { usePreviewAttach } from "@tidert/sdk";
 
 function LiveBuildPreview() {
   const attach = usePreviewAttach();
@@ -9649,7 +9649,7 @@ Combining `readDir` with a wildcard `useWatch` gives a view a live file
 tree without re-implementing any polling of its own:
 
 ```tsx
-import { useWorkspace, useWatch } from "@fluxrt/sdk";
+import { useWorkspace, useWatch } from "@tidert/sdk";
 
 function LiveTree() {
   const { readDir } = useWorkspace();
@@ -9666,7 +9666,7 @@ function LiveTree() {
 ```
 
 Every file the agent adds, edits, or removes updates this list the
-moment it happens - the same live explorer behind FluxRT's own Code
+moment it happens - the same live explorer behind TideRT's own Code
 tab, built from public primitives.
 
 ## Advanced: a Lovable-style builder, no native primitives at all
@@ -9726,15 +9726,15 @@ for a view that wants to build its own requests instead of going through
 
 ========================================================================
 # Building advanced apps (Excalidraw class)
-Source: https://docs.fluxrt.dev/docs/language/advanced-apps
+Source: https://docs.tidert.dev/docs/language/advanced-apps
 ========================================================================
 
 # Building advanced apps (Excalidraw class)
 
-The most powerful FluxRT apps — a diagram canvas, an ER-schema designer, a
+The most powerful TideRT apps — a diagram canvas, an ER-schema designer, a
 spreadsheet, a document editor — are not written from scratch. Each is a
 **capable existing frontend adopted whole and bound to the agent** through
-`@fluxrt/sdk`. The heavy lifting (the editor) is borrowed; the value FluxRT
+`@tidert/sdk`. The heavy lifting (the editor) is borrowed; the value TideRT
 adds is a thin **bridge** that makes the agent and the user co-drive the same
 live document.
 
@@ -9742,11 +9742,11 @@ Every claim on this page is anchored to real, shipped apps you can read:
 
 | App | Adopted frontend | Bridge source |
 |-----|------------------|---------------|
-| **Excalidraw** (canvas) | npm `@excalidraw/excalidraw` | `packages/fluxrt-sdk/examples/excalidraw/src/App.tsx` |
+| **Excalidraw** (canvas) | npm `@excalidraw/excalidraw` | `packages/tide-sdk/examples/excalidraw/src/App.tsx` |
 | **Univer** (spreadsheet) | npm `@univerjs/presets` | `.../examples/univer/src/App.tsx` + `agent-actions.ts` |
 | **LaTeX** (document viewer) | npm `pdfjs-dist` | `.../examples/latex/src/App.tsx` |
 
-Read [`48-fluxrt-sdk.md`](48-fluxrt-sdk.md) for every hook's exact signature,
+Read [`48-tide-sdk.md`](48-tide-sdk.md) for every hook's exact signature,
 [`47-custom-workspace-views.md`](47-custom-workspace-views.md) for the view YAML,
 and [`44-client-manifest.md`](44-client-manifest.md) for the `ui.workspace` block.
 This page is how you put them together into something advanced. **Never rewrite a
@@ -9758,7 +9758,7 @@ capable editor — adopt one.**
    thin `App.tsx` that renders the component and wires the bridge inline. Fastest
    and cleanest when a good component exists on npm.
 2. **Vendor a whole open source project.** Copy its `src/` into the app, add a
-   small `src/fluxrt/` bridge folder, and build. Use this when the capability
+   small `src/tide/` bridge folder, and build. Use this when the capability
    lives in a full app, not a single package. Check its license first: yours has
    to allow shipping it.
 
@@ -9883,7 +9883,7 @@ uses:        useSharedDoc + all 4 invariants, useFile("diagram.mmd") high-level
 
 The whole editor is the npm component; the bridge binds `{elements, appState,
 files}` to `scene.excalidraw`, expands `diagram.mmd` into elements, and strips the
-stock socials/Export in favor of a FluxRT "Generate PNG/SVG" that writes to the
+stock socials/Export in favor of a TideRT "Generate PNG/SVG" that writes to the
 workdir.
 
 ### 2. Spreadsheet — Univer (wrap npm + agent-driven canvas)
@@ -9919,9 +9919,9 @@ shows it live via `pdfjs`, re-rendering on each rebuild.
 Same for all four:
 
 ```bash
-# in .fluxrt-work/<app>/ — source stays out of the app bundle
-npm install @fluxrt/sdk socket.io-client <the-adopted-frontend>
-# socket.io-client is a required peer dependency of @fluxrt/sdk
+# in .tide-work/<app>/ — source stays out of the app bundle
+npm install @tidert/sdk socket.io-client <the-adopted-frontend>
+# socket.io-client is a required peer dependency of @tidert/sdk
 # vite.config: base: "./", build.outDir: "dist"
 npm run build
 mkdir -p ../../web/dist && cp -r dist/* ../../web/dist/   # only the build crosses in
@@ -9957,10 +9957,10 @@ the view loads blank. At runtime the app needs no Node — `web/dist/` is static
 
 ========================================================================
 # YAML grammar
-Source: https://docs.fluxrt.dev/docs/language/grammar
+Source: https://docs.tidert.dev/docs/language/grammar
 ========================================================================
 
-The formal grammar of the `schema_version: 2` FluxRT YAML
+The formal grammar of the `schema_version: 2` TideRT YAML
 language. This page is the **structural** companion to
 [App Configuration](02-app-config.md); it lists every block, every
 accepted shape, and every type, in canonical form. For per-field
@@ -10235,12 +10235,12 @@ detection).
 
 ========================================================================
 # Reference
-Source: https://docs.fluxrt.dev/docs/reference
+Source: https://docs.tidert.dev/docs/reference
 ========================================================================
 
 # Reference
 
-Field-level pages for writing FluxRT apps: modules you enable
+Field-level pages for writing TideRT apps: modules you enable
 in YAML and runtime features you configure in YAML.
 
 ## Sections
@@ -10264,7 +10264,7 @@ inventory see [YAML building blocks](/docs/concepts/yaml-surface).
 
 ========================================================================
 # agent_spawn Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/agent_spawn
+Source: https://docs.tidert.dev/docs/reference/modules/agent_spawn
 ========================================================================
 
 # agent_spawn
@@ -10314,7 +10314,7 @@ mechanics, including the `{id, instructions}` form.
 
 ========================================================================
 # bash Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/bash
+Source: https://docs.tidert.dev/docs/reference/modules/bash
 ========================================================================
 
 # bash
@@ -10343,7 +10343,7 @@ Tool, at a glance: `run`.
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10359,7 +10359,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10379,7 +10379,7 @@ tools:
 
 ========================================================================
 # behavior (runtime engine)
-Source: https://docs.fluxrt.dev/docs/reference/modules/behavior
+Source: https://docs.tidert.dev/docs/reference/modules/behavior
 ========================================================================
 
 # behavior
@@ -10398,7 +10398,7 @@ Full language page: [Behavior Engine](../../language/43-behavior.md).
 
 ========================================================================
 # browser Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/browser
+Source: https://docs.tidert.dev/docs/reference/modules/browser
 ========================================================================
 
 # browser
@@ -10436,7 +10436,7 @@ tools:
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10452,7 +10452,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10474,7 +10474,7 @@ tools:
 
 ========================================================================
 # catalog Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/catalog
+Source: https://docs.tidert.dev/docs/reference/modules/catalog
 ========================================================================
 
 # catalog
@@ -10501,7 +10501,7 @@ appears, it means a name was guessed - `list_modules` has the real one.
 ## A working app
 
 A builder-style agent that looks modules up before wiring them. Compiles as-is
-The brain uses a FluxRT gateway model (the default - no API key of your own needed):
+The brain uses a TideRT gateway model (the default - no API key of your own needed):
 
 ```yaml
 app:
@@ -10512,14 +10512,14 @@ runtime:
 agents:
   - id: main
     system_prompt: |
-      You help configure FluxRT apps. Before adding a module or granting a
+      You help configure TideRT apps. Before adding a module or granting a
       tool, call catalog.list_modules to see what exists, then
       catalog.describe_module for the exact tools, params and YAML. Never
       recall module or param names from memory.
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10538,7 +10538,7 @@ tools:
 
 ========================================================================
 # channels Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/channels
+Source: https://docs.tidert.dev/docs/reference/modules/channels
 ========================================================================
 
 # channels
@@ -10568,12 +10568,12 @@ Language reference: [Channels](../../language/40-channels.md).
 
 ========================================================================
 # connector Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/connector
+Source: https://docs.tidert.dev/docs/reference/modules/connector
 ========================================================================
 
 # connector
 
-FluxRT's connector layer: hundreds of first-class integrations - Gmail, Slack,
+TideRT's connector layer: hundreds of first-class integrations - Gmail, Slack,
 Google Sheets, Notion, GitHub, Stripe and more - that run as **native agent
 tools**. When an app needs an external service, this is the first thing to reach
 for.
@@ -10626,7 +10626,7 @@ connect.
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10642,7 +10642,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10665,7 +10665,7 @@ actions - the runtime simply injects nothing for services that aren't connected.
 
 ========================================================================
 # context_builder Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/context_builder
+Source: https://docs.tidert.dev/docs/reference/modules/context_builder
 ========================================================================
 
 # context_builder
@@ -10713,7 +10713,7 @@ session wake-ups.
 
 ========================================================================
 # database Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/database
+Source: https://docs.tidert.dev/docs/reference/modules/database
 ========================================================================
 
 # database
@@ -10739,7 +10739,7 @@ Tools, at a glance: `connect`, `query`, `disconnect`.
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10755,7 +10755,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10774,7 +10774,7 @@ tools:
 
 ========================================================================
 # filesystem Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/filesystem
+Source: https://docs.tidert.dev/docs/reference/modules/filesystem
 ========================================================================
 
 # filesystem
@@ -10832,7 +10832,7 @@ rejected. Full sandboxing rules: [Workdir Sandbox](../runtime/workdir-sandbox.md
 ## A working app
 
 A minimal app that grants the whole filesystem surface and tells the agent how
-to use it. This compiles as-is. The brain uses a FluxRT gateway model (the default - no API key needed); see the note below to use your own key or a local model instead.
+to use it. This compiles as-is. The brain uses a TideRT gateway model (the default - no API key needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10849,7 +10849,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10871,7 +10871,7 @@ tools:
 
 ========================================================================
 # http Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/http
+Source: https://docs.tidert.dev/docs/reference/modules/http
 ========================================================================
 
 # http
@@ -10899,7 +10899,7 @@ Tools, at a glance: `get`, `post`, `put`, `patch`, `delete`, `head`, `request`,
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -10915,7 +10915,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -10935,7 +10935,7 @@ tools:
 
 ========================================================================
 # Module reference
-Source: https://docs.fluxrt.dev/docs/reference/modules
+Source: https://docs.tidert.dev/docs/reference/modules
 ========================================================================
 
 # Module reference
@@ -10977,7 +10977,7 @@ up there rather than trusting any hand-written list.
 | [agent_spawn](agent_spawn.md) | Spawn sub-agents (modes via one `Agent` tool). |
 | [behavior](behavior.md) | Runtime rule engine: pre/post-tool checks, semantic classifier. |
 | [context_builder](context_builder.md) | Auto-loaded. Tool index, discovery meta-tools, prompt assembly. |
-| [scheduler](scheduler.md) | Recurring session wake-up (`schedule` → fluxrt-background). |
+| [scheduler](scheduler.md) | Recurring session wake-up (`schedule` → tide-background). |
 | [llm_provider](llm_provider.md) | Brain / LLM call configuration. |
 
 ### Knowledge and retrieval
@@ -11002,7 +11002,7 @@ up there rather than trusting any hand-written list.
 | [previewshot](previewshot.md) | Headless screenshot of a built preview (gallery thumbs). |
 
 Built previews are also served over HTTP under
-the session preview URL served by FluxRT.
+the session preview URL served by TideRT.
 
 Widgets live under `ui.widgets` in the client manifest.
 
@@ -11015,7 +11015,7 @@ Widgets live under `ui.widgets` in the client manifest.
 | [connector](connector.md) | Native connectors (Gmail, Slack, GitHub, …) as agent tools. |
 | [lsp](lsp.md) | Language Server Protocol diagnostics (`notify_change`, `diagnostics`). |
 
-**Registered in `fluxrtd`:** `bash`, `browser`, `catalog`,
+**Registered in `tided`:** `bash`, `browser`, `catalog`,
 `database`, `filesystem`, `http`, `lsp`, `mcp`, `connector`,
 `preview`, `previewshot`, `rag`, `scheduler`,
 `web`, `workspace`. (The authoritative, always-current
@@ -11063,7 +11063,7 @@ up from YAML.
 
 ========================================================================
 # LLM providers (brain config)
-Source: https://docs.fluxrt.dev/docs/reference/modules/llm_provider
+Source: https://docs.tidert.dev/docs/reference/modules/llm_provider
 ========================================================================
 
 # LLM providers
@@ -11085,7 +11085,7 @@ the repo over outdated provider shortcut tables.
 
 ========================================================================
 # lsp Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/lsp
+Source: https://docs.tidert.dev/docs/reference/modules/lsp
 ========================================================================
 
 # lsp
@@ -11094,7 +11094,7 @@ Live diagnostics (errors/warnings) for code, via Language Server Protocol
 subprocesses or CLI fallbacks - so an agent editing code can catch mistakes
 before the user does. Built-in probes cover common languages (Python,
 TypeScript, Go, Rust, …); those are the *target* languages for diagnostics, not
-FluxRT's own implementation language.
+TideRT's own implementation language.
 
 :::tip Exact tools and parameters
 **`catalog.describe_module lsp`** returns the real tools and every parameter,
@@ -11123,7 +11123,7 @@ tools:
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -11139,7 +11139,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -11162,13 +11162,13 @@ tools:
 
 ========================================================================
 # mcp Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/mcp
+Source: https://docs.tidert.dev/docs/reference/modules/mcp
 ========================================================================
 
 # mcp
 
 Module available in app YAML. Connects to external MCP servers (stdio / SSE /
-HTTP). Remote tools appear as virtual FluxRT tools
+HTTP). Remote tools appear as virtual TideRT tools
 (`mcp_<server>__<tool>` naming).
 
 | Property | Value |
@@ -11228,7 +11228,7 @@ is on the [MCP language page](../../language/04d-mcp.md#remote-servers-sse--stre
 
 ========================================================================
 # memory Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/memory
+Source: https://docs.tidert.dev/docs/reference/modules/memory
 ========================================================================
 
 # memory
@@ -11274,7 +11274,7 @@ the running daemon.
 
 ========================================================================
 # preview Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/preview
+Source: https://docs.tidert.dev/docs/reference/modules/preview
 ========================================================================
 
 # preview
@@ -11285,7 +11285,7 @@ is broken, or to walk a UI flow end to end.
 
 ## Which "preview" is which?
 
-"Preview" names **five unrelated things** in FluxRT. They each have their own
+"Preview" names **five unrelated things** in TideRT. They each have their own
 "type/kind" values, and the same words (`html`, `web`, `snapshot`) mean different
 things in each — this table is the one place that pins them down. Pick by *what
 you are doing*, never by the word alone:
@@ -11295,7 +11295,7 @@ you are doing*, never by the word alone:
 | Show a **template's gallery thumbnail** | `preview_path` in `templates.yaml` — [Templates](../../studio/templates.md#preview) | none — chosen by file **extension**: raster image (`<img>`) or `.html` (`<iframe>`) |
 | Have an app's **build auto-appear** in the native Preview tab (no SDK) | enable `ui.workspace` preview + build `dist/index.html` — [Auto-served Preview pane](../../deployment/cloud-preview.md) | daemon auto-detects the build (static; also dev-server, local only) |
 | Render the **workspace panel** for an app | `ui.workspace.render_mode` — [Client manifest](../../language/44-client-manifest.md) | `react \| html \| markdown \| slides \| code \| latex \| builder \| auto` |
-| Show the **agent's live build** inside a custom view | `usePreviewAttach()` — [SDK](../../language/48-fluxrt-sdk.md) | `static \| devserver \| web` |
+| Show the **agent's live build** inside a custom view | `usePreviewAttach()` — [SDK](../../language/48-tide-sdk.md) | `static \| devserver \| web` |
 | **See / drive** the running Preview pane (this module) | `preview.inspect` / `preview.snapshot` | — |
 | **Screenshot** a built preview URL to a thumbnail | [`previewshot`](previewshot.md) (**internal**) | `kind: html \| pdf \| embed`, `format: jpeg \| png` |
 
@@ -11311,7 +11311,7 @@ interchangeable.
 | Tools | `inspect`, `snapshot` (LLM-visible) |
 
 Built preview assets are served by the daemon over HTTP under
-the session preview surface in the FluxRT UI. This module
+the session preview surface in the TideRT UI. This module
 talks to the live iframe directly (agent shim + runtime endpoint).
 
 ## Tools
@@ -11351,7 +11351,7 @@ not enough.
 
 ========================================================================
 # previewshot Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/previewshot
+Source: https://docs.tidert.dev/docs/reference/modules/previewshot
 ========================================================================
 
 # previewshot
@@ -11400,7 +11400,7 @@ store or display.
 
 ========================================================================
 # rag Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/rag
+Source: https://docs.tidert.dev/docs/reference/modules/rag
 ========================================================================
 
 # rag
@@ -11409,7 +11409,7 @@ Knowledge bases you host yourself: ingest documents, then retrieve relevant
 passages at query time (hybrid BM25 + semantic). Reach for this when you want
 control over the vector backend and chunking.
 
-:::info On fluxrt.dev (managed)? You don't need this module.
+:::info On tidert.dev (managed)? You don't need this module.
 To give an agent a knowledge base on the hosted platform, open the **Knowledge**
 manager in Studio — upload files or add a website, attach it to your agent, and it
 searches automatically through the built-in `knowledge.search` tool. No YAML, no
@@ -11437,7 +11437,7 @@ Tools, at a glance: `create_knowledge_base`, `list_knowledge_bases`,
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -11453,7 +11453,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -11472,7 +11472,7 @@ tools:
 
 ========================================================================
 # scheduler Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/scheduler
+Source: https://docs.tidert.dev/docs/reference/modules/scheduler
 ========================================================================
 
 # scheduler
@@ -11480,7 +11480,7 @@ Source: https://docs.fluxrt.dev/docs/reference/modules/scheduler
 Registered module. One agent tool:
 **`schedule`**.
 
-At each cron fire, fluxrt-background re-runs **this session** with
+At each cron fire, tide-background re-runs **this session** with
 an injected user message. The agent keeps accumulated session
 context. Schedules are durable across restarts.
 
@@ -11497,7 +11497,7 @@ context. Schedules are durable across restarts.
 | Module id | `scheduler` |
 | Version | `1.0.0` |
 | Tools | `schedule` |
-| Blank-imported by | `cmd/fluxrtd` |
+| Blank-imported by | `cmd/tided` |
 
 ## Enable in an app
 
@@ -11514,8 +11514,8 @@ Optional module config (also overridable via env):
 
 | Field | Default / env | Meaning |
 |-------|---------------|---------|
-| `background_url` | `FLUXRT_BG_URL` or `http://127.0.0.1:8090` | Background ops base URL |
-| `ops_token` | `FLUXRT_BG_OPS_TOKEN` | Bearer token for ops |
+| `background_url` | `TIDE_BG_URL` or `http://127.0.0.1:8090` | Background ops base URL |
+| `ops_token` | `TIDE_BG_OPS_TOKEN` | Bearer token for ops |
 | `default_reply` | `auto` | Default `reply` when the tool omits it |
 
 ## Tool: `schedule`
@@ -11552,7 +11552,7 @@ API.
 
 ========================================================================
 # web Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/web
+Source: https://docs.tidert.dev/docs/reference/modules/web
 ========================================================================
 
 # web
@@ -11579,7 +11579,7 @@ The default search backend is DuckDuckGo (no API key). Module `config` can set
 
 ## A working app
 
-Compiles as-is. The brain uses a FluxRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
+Compiles as-is. The brain uses a TideRT gateway model (the default - no API key of your own needed); see the note below to use your own key or a local model instead.
 
 ```yaml
 app:
@@ -11595,7 +11595,7 @@ agents:
     brain:
       provider: openai
       backend: openai_compat
-      model: kimi-k2.7-code   # a model the FluxRT gateway serves
+      model: kimi-k2.7-code   # a model the TideRT gateway serves
       config:
         api_key: placeholder  # ignored in gateway mode
 tools:
@@ -11617,13 +11617,13 @@ tools:
 
 ========================================================================
 # workspace Module
-Source: https://docs.fluxrt.dev/docs/reference/modules/workspace
+Source: https://docs.tidert.dev/docs/reference/modules/workspace
 ========================================================================
 
 # workspace
 
 Git-backed change tracking for a session workdir. Registered as
-`workspace` in fluxrtd.
+`workspace` in tided.
 
 > YAML alias: declaring `workspace` under `tools.modules` for
 > **file I/O** is rewritten to [filesystem](filesystem.md). This
@@ -11650,7 +11650,7 @@ Git-backed change tracking for a session workdir. Registered as
 
 ========================================================================
 # Credentials
-Source: https://docs.fluxrt.dev/docs/reference/runtime/credentials
+Source: https://docs.tidert.dev/docs/reference/runtime/credentials
 ========================================================================
 
 # Credentials
@@ -11667,7 +11667,7 @@ a fallback).
 | Where | What |
 |-------------------------------------------|--------------------------------------------|
 | `auth.client_id` / `client_secret` in the MCP server's YAML | OAuth client_id / secret for that server |
-| `~/.fluxrt/server.key` | Local encryption key |
+| `~/.tide/server.key` | Local encryption key |
 | `credentials` table (SQLite / Postgres) | Encrypted vault rows |
 
 ```mermaid
@@ -11772,7 +11772,7 @@ rebuilding.
 
 ## Security architecture
 
-- **Key** - a single local key file, `~/.fluxrt/server.key`
+- **Key** - a single local key file, `~/.tide/server.key`
   (created with `0600` permissions the first time the daemon needs
   it, 32 random bytes, base64-encoded). There is no KMS backend or
   environment-variable override - the key lives on the machine
@@ -11814,15 +11814,15 @@ your daemon administrator.
 ## CLI
 
 ```bash
-fluxrt secret list <app-id>
-fluxrt secret get <app-id> <key>
-fluxrt secret set <app-id> <key> [value]
-fluxrt secret delete <app-id> <key>
+tide secret list <app-id>
+tide secret get <app-id> <key>
+tide secret set <app-id> <key> [value]
+tide secret delete <app-id> <key>
 ```
 
 App credential *schema* (what keys an app expects) is declared in YAML
 under `security.credentials_schema`. Values are stored with
-`fluxrt secret`, not inlined in the manifest.
+`tide secret`, not inlined in the manifest.
 
 ## Migration from `{{secret.X}}` / `{{env.X}}`
 
@@ -11876,7 +11876,7 @@ above.
 
 ========================================================================
 # Hooks
-Source: https://docs.fluxrt.dev/docs/reference/runtime/hooks
+Source: https://docs.tidert.dev/docs/reference/runtime/hooks
 ========================================================================
 
 # Hooks
@@ -11911,7 +11911,7 @@ runtime:
 
 ========================================================================
 # Runtime features in YAML
-Source: https://docs.fluxrt.dev/docs/reference/runtime
+Source: https://docs.tidert.dev/docs/reference/runtime
 ========================================================================
 
 # Runtime features in YAML
@@ -11938,7 +11938,7 @@ Related language pages: [Tool hooks](../../language/31-tool-hooks.md),
 
 ========================================================================
 # Locked settings (runtime.locked)
-Source: https://docs.fluxrt.dev/docs/reference/runtime/locked
+Source: https://docs.tidert.dev/docs/reference/runtime/locked
 ========================================================================
 
 # Locked settings (`runtime.locked`)
@@ -11960,7 +11960,7 @@ runtime:
 
 Whether an app calls its provider **directly** (Local/BYOK - the
 installer's own key or a local server like Ollama) or **through
-the FluxRT gateway** is normally a per-install toggle, stored on
+the TideRT gateway** is normally a per-install toggle, stored on
 the app's own row. That toggle defaults to off (gateway) on a
 brand-new install.
 
@@ -12109,7 +12109,7 @@ The daemon exposes two views of the lock to the client:
 
 ========================================================================
 # Middleware
-Source: https://docs.fluxrt.dev/docs/reference/runtime/middleware
+Source: https://docs.tidert.dev/docs/reference/runtime/middleware
 ========================================================================
 
 # Middleware
@@ -12314,7 +12314,7 @@ middleware is limited to the nine built-in names above.
 
 ========================================================================
 # Images and Multimodal Content
-Source: https://docs.fluxrt.dev/docs/reference/runtime/multimodal
+Source: https://docs.tidert.dev/docs/reference/runtime/multimodal
 ========================================================================
 
 # Images and multimodal content
@@ -12392,7 +12392,7 @@ those.
 
 ========================================================================
 # Tool Chaining - Runtime Primitive
-Source: https://docs.fluxrt.dev/docs/reference/runtime/tool-chaining
+Source: https://docs.tidert.dev/docs/reference/runtime/tool-chaining
 ========================================================================
 
 # Tool Chaining - Runtime Primitive
@@ -12403,7 +12403,7 @@ Source: https://docs.fluxrt.dev/docs/reference/runtime/tool-chaining
 > custom module an app-dev wrote yesterday.
 
 This is the single most important feature for building real workflows on
-FluxRT. Read this once, then build anything.
+TideRT. Read this once, then build anything.
 
 ## The 10-second mental model
 
@@ -12542,7 +12542,7 @@ MCP tools often have irregular param names (`filepath` vs `file_path`, `contents
 
 A failed action logs a warning (`"hook: <action> action failed"`,
 tagged with the firing event) at the daemon's default log level -
-no need to raise `FLUXRT_LOGGING__LEVEL` to see it. That's the
+no need to raise `TIDE_LOGGING__LEVEL` to see it. That's the
 behavior for `pipe` whenever `on_error` is left unset or set to
 `log`; set it to `ignore` on a specific `pipe` to silence a failure
 you've decided is expected and not worth a log line.
@@ -12661,7 +12661,7 @@ These hook actions all support the full template syntax described here:
 
 ========================================================================
 # User skills and slash recipes
-Source: https://docs.fluxrt.dev/docs/reference/runtime/user-skills
+Source: https://docs.tidert.dev/docs/reference/runtime/user-skills
 ========================================================================
 
 # User skills and slash recipes
@@ -12699,7 +12699,7 @@ dev:
       path: skills/commit.md
 ```
 
-When `allow_user_skills` is true, the FluxRT UI can show a
+When `allow_user_skills` is true, the TideRT UI can show a
 "+ New skill" affordance. User skills are per user and app; a
 user skill with the same name shadows the app-declared one.
 
@@ -12709,7 +12709,7 @@ are available.
 ## How `/use_skill` behaves
 
 1. The user picks a skill (or types `/use_skill name …`).
-2. For that turn, FluxRT injects the skill body as a system
+2. For that turn, TideRT injects the skill body as a system
    directive the agent must follow.
 3. Later turns do not keep that directive unless the user
    invokes the skill again.
@@ -12723,7 +12723,7 @@ are available.
 
 ========================================================================
 # Workdir Sandbox
-Source: https://docs.fluxrt.dev/docs/reference/runtime/workdir-sandbox
+Source: https://docs.tidert.dev/docs/reference/runtime/workdir-sandbox
 ========================================================================
 
 # Workdir Sandbox
@@ -12745,7 +12745,7 @@ check, plus a parallel guard for MCP tool arguments.
 ## Disk layout
 
 ```
-~/.fluxrt/
+~/.tide/
   workspaces/{app_id}/{session_id}/      # daemon-private (state.json, baselines)
   workdirs/{app_id}/{user_id}/{slug}/    # agent workdir (shared across sessions of one project)
 ```
@@ -12767,7 +12767,7 @@ holds files the agent must never see (state, baselines, SDK state).
 | Absolute path inside `<workdir>` | Allowed. |
 | Absolute path outside `<workdir>` AND not in an allowed extra root | **Rejected**. |
 | Symlink inside the workdir pointing outside | **Rejected** (symlinks are resolved before the check runs). |
-| Daemon secrets (`master.key`, `server.key`, `credentials.json`, `fluxrt.db`, `~/.fluxrt/{kv,sessions,state,logs}/`, `~/.claude/.credentials.json`) | **Always rejected**, even when `unrestricted: true`. |
+| Daemon secrets (`master.key`, `server.key`, `credentials.json`, `tide.db`, `~/.tide/{kv,sessions,state,logs}/`, `~/.claude/.credentials.json`) | **Always rejected**, even when `unrestricted: true`. |
 | Write/edit/delete under a declared `mounts` root | **Rejected** - a mount is read-only (`read`/`glob`/`grep` work, nothing else does). |
 
 ## YAML knobs
@@ -12794,7 +12794,7 @@ Declaring `allowed_paths` on one module lifts the same root for
 every agent-facing module in the app, not just that one.
 
 An `allowed_paths` entry can also point at another installed app's
-own bundle directory - `app:fluxrt-docs/docs` rather than a
+own bundle directory - `app:tide-docs/docs` rather than a
 literal absolute path, which would only be correct on the one
 machine it was typed on (desktop, server, and self-hosted installs
 all put apps under different roots).
@@ -12828,17 +12828,17 @@ or scope a search to just that folder with the `mount` param:
 with a clear error - there is no way to make a mount writable today.
 
 `path` is always relative to this app's own install directory (never
-the whole install directory itself, and never `.fluxrt`, `app.yaml`
+the whole install directory itself, and never `.tide`, `app.yaml`
 or `app.frc` - the compiler rejects all of those at build time). Use
 the same `app:<app_id>/<rel>` form as `allowed_paths` to mount a
 folder from a **different** installed app's bundle instead - the real
 use case being an app that wants read access to another app's shipped
-docs, e.g. the FluxRT Docs app's own `docs/` corpus:
+docs, e.g. the TideRT Docs app's own `docs/` corpus:
 
 ```yaml
 mounts:
-  - name: fluxrt_docs
-    path: "app:fluxrt-docs/docs"
+  - name: tide_docs
+    path: "app:tide-docs/docs"
 ```
 
 `name` must be unique among an app's own mounts. `mode` is reserved
@@ -12883,7 +12883,7 @@ namespaces / Docker).
 
 ========================================================================
 # Agent node
-Source: https://docs.fluxrt.dev/docs/studio/agent-node
+Source: https://docs.tidert.dev/docs/studio/agent-node
 ========================================================================
 
 # Agent node
@@ -12966,12 +12966,12 @@ prefer wiring a module node from the canvas instead.
 
 ========================================================================
 # App node
-Source: https://docs.fluxrt.dev/docs/studio/app-node
+Source: https://docs.tidert.dev/docs/studio/app-node
 ========================================================================
 
 # App node
 
-Every FluxRT app begins with this node. Set App ID, name, and description
+Every TideRT app begins with this node. Set App ID, name, and description
 before wiring agents or flow steps - these fields also power the app's
 store card and chat chrome. This is the Architecture-view counterpart of
 `app.yaml`'s top-level `app:` block.
@@ -13028,7 +13028,7 @@ store card and chat chrome. This is the Architecture-view counterpart of
 
 ========================================================================
 # Brain node
-Source: https://docs.fluxrt.dev/docs/studio/brain-node
+Source: https://docs.tidert.dev/docs/studio/brain-node
 ========================================================================
 
 # Brain node
@@ -13043,8 +13043,8 @@ the canvas.
 
 ![The Brain panel: Gateway / Local / BYOK tabs, model picker with live catalog data](/img/studio/panel-brain.png)
 
-- **Gateway** - FluxRT-hosted models, no API key stored in the app. Pick
-  a catalog alias; the runtime routes the call through FluxRT's gateway,
+- **Gateway** - TideRT-hosted models, no API key stored in the app. Pick
+  a catalog alias; the runtime routes the call through TideRT's gateway,
   and `api_key`/`base_url` stay placeholders in the YAML.
 - **Local** - Ollama, LM Studio, or vLLM running on the machine the daemon
   itself is on. Hidden on a cloud install (nothing there can reach
@@ -13066,7 +13066,7 @@ open the panel.
 
 ## Fields
 
-- **Model** (required). FluxRT catalog aliases are gateway-routed.
+- **Model** (required). TideRT catalog aliases are gateway-routed.
 - **Temperature** (optional, with a **Send** toggle - unchecked, the field
   is not sent to the provider at all, even if it has a value), 0-2.
 - **Max tokens** (optional, with its own **Send** toggle).
@@ -13095,7 +13095,7 @@ section.
 
 ========================================================================
 # Build a flow graph in Studio, from a blank canvas
-Source: https://docs.fluxrt.dev/docs/studio/build-a-flow
+Source: https://docs.tidert.dev/docs/studio/build-a-flow
 ========================================================================
 
 This is the click-by-click path for building a `flow:` graph in
@@ -13242,7 +13242,7 @@ to.
 
 ========================================================================
 # Studio builder, complete guide
-Source: https://docs.fluxrt.dev/docs/studio/builder-guide
+Source: https://docs.tidert.dev/docs/studio/builder-guide
 ========================================================================
 
 # Studio builder, complete guide
@@ -13349,7 +13349,7 @@ where a path through the graph ends.
 
 ========================================================================
 # Flow step reference
-Source: https://docs.fluxrt.dev/docs/studio/flow-steps
+Source: https://docs.tidert.dev/docs/studio/flow-steps
 ========================================================================
 
 # Flow step reference
@@ -13655,12 +13655,12 @@ something you set explicitly, and all of it is visible in the compiled
 
 ========================================================================
 # Studio
-Source: https://docs.fluxrt.dev/docs/studio
+Source: https://docs.tidert.dev/docs/studio
 ========================================================================
 
 # Studio
 
-Studio is the visual editor for FluxRT apps. It compiles to the same
+Studio is the visual editor for TideRT apps. It compiles to the same
 `app.yaml` (plus package files) the daemon runs. Nothing built here has
 behavior that YAML written by hand could not also produce.
 
@@ -13668,7 +13668,7 @@ behavior that YAML written by hand could not also produce.
 
 Studio is available two ways:
 
-- On the web, at `https://fluxrt.dev/studio`.
+- On the web, at `https://tidert.dev/studio`.
 - Inside the [desktop app](../install.md), through the **Build your own**
   button on its home screen. Same editor, same canvas, running against your
   local daemon instead of the hosted one.
@@ -13683,14 +13683,14 @@ Studio is available two ways:
 
 
 ========================================================================
-# FluxRT Studio (visual builder)
-Source: https://docs.fluxrt.dev/docs/studio/install-and-publish
+# TideRT Studio (visual builder)
+Source: https://docs.tidert.dev/docs/studio/install-and-publish
 ========================================================================
 
-# FluxRT Studio
+# TideRT Studio
 
-Studio is the visual editor for FluxRT apps: on the web at
-`https://fluxrt.dev/studio`, or inside the desktop app through its
+Studio is the visual editor for TideRT apps: on the web at
+`https://tidert.dev/studio`, or inside the desktop app through its
 **Build your own** button. The canvas compiles to the same `app.yaml`
 (plus package files) the daemon runs, whichever way you opened it.
 
@@ -13745,7 +13745,7 @@ Approval nodes cannot be run from the toolbar (they would block the HTTP call).
 
 ========================================================================
 # Studio side panels, first reference
-Source: https://docs.fluxrt.dev/docs/studio/panels-reference
+Source: https://docs.tidert.dev/docs/studio/panels-reference
 ========================================================================
 
 # Studio side panels, first reference
@@ -13767,14 +13767,14 @@ Six upload roots, one at a time in the panel: `docs/`, `data/`, `assets/`,
 `web/`, `templates/`, `screenshots/`. Pick one from the row of buttons at
 the top, then **Upload files** or **Upload folder**. A seventh tab,
 `README.md`, is separate - it ships at the package root and is what the
-FluxRT Hub's Overview tab renders for a published app; reference an
+TideRT Hub's Overview tab renders for a published app; reference an
 uploaded `screenshots/*.png` from it by path.
 
 Two different ways to let the agent reach an uploaded folder, and they are
 not the same thing:
 
 - **Mount as workdir** - sets `runtime.workdir: bundle:<folder>`, replacing
-  the agent's entire working directory with this one folder (the FluxRT
+  the agent's entire working directory with this one folder (the TideRT
   Docs pattern). Only one folder can be the workdir at a time; the button
   shows `Mounted bundle:<folder>` once active, and mounting a different root
   moves it there instead.
@@ -13798,7 +13798,7 @@ doesn't get its own bootstrap text.
 Sets `agents[].brain` - provider, model, and how credentials are supplied.
 Three tabs:
 
-- **Gateway** - FluxRT-hosted models, no API key stored in the app.
+- **Gateway** - TideRT-hosted models, no API key stored in the app.
 - **Local** - Ollama, LM Studio, or vLLM running on the machine the daemon
   itself is on. Hidden entirely on a cloud install (nothing there can reach
   `localhost` on a visitor's own machine) unless the app was already wired
@@ -13874,13 +13874,13 @@ worked examples (built web app, document render, HTML poster, blank).
 
 ========================================================================
 # Runtime node
-Source: https://docs.fluxrt.dev/docs/studio/runtime-node
+Source: https://docs.tidert.dev/docs/studio/runtime-node
 ========================================================================
 
 # Runtime node
 
 Chooses how the app runs. This is the single most consequential setting in
-any FluxRT app - it decides whether it is a chat assistant, a one-shot
+any TideRT app - it decides whether it is a chat assistant, a one-shot
 function another system calls, or something that runs unattended on a
 schedule or event.
 
@@ -13922,7 +13922,7 @@ canvas:
 Confirmed by testing this directly in Studio: switching an app to
 Background mode with no trigger wired produces exactly this - a compile
 error, a red badge, and a toast saying *"Background is unarmed: add a
-Cron/Webhook/channel trigger (or fluxrt-background won't start)."*
+Cron/Webhook/channel trigger (or tide-background won't start)."*
 
 ## Loop
 
@@ -13963,7 +13963,7 @@ limits → Max call_app depth (default 4).
 
 ========================================================================
 # Templates
-Source: https://docs.fluxrt.dev/docs/studio/templates
+Source: https://docs.tidert.dev/docs/studio/templates
 ========================================================================
 
 # Templates
@@ -14087,12 +14087,12 @@ it, you just point at the right kind of file:
 That is the *entire* choice: a raster-image file, or an HTML file. There are only
 these two.
 
-> **Don't confuse this with the other "preview types" in FluxRT.** This
+> **Don't confuse this with the other "preview types" in TideRT.** This
 > extension rule is *only* for a template's gallery thumbnail. It is **not**
 > `ui.workspace.render_mode` (`react`/`html`/`markdown`/… — the workspace panel,
 > see [Client manifest](../language/44-client-manifest.md)), **not**
 > `usePreviewAttach().kind` (`static`/`devserver`/`web` — the SDK live build,
-> see [SDK](../language/48-fluxrt-sdk.md)), and **not** the `previewshot`
+> see [SDK](../language/48-tide-sdk.md)), and **not** the `previewshot`
 > tool's `kind` (`html`/`pdf`/`embed`). The word `html` means a different thing
 > in each of those — here it just means "point `preview_path` at an `.html`
 > file." See [Which "preview" is which?](../reference/modules/preview.md#which-preview-is-which).
@@ -14113,7 +14113,7 @@ default and is genuinely high-fidelity for a web/SPA template. For a **document*
 template (docx / sheets / slides) a real *rendered image* of the page usually
 looks better on the card than an HTML mock — and you can produce one truthfully.
 
-On the FluxRT **cloud** host the toolchain is provisioned (LibreOffice `soffice`,
+On the TideRT **cloud** host the toolchain is provisioned (LibreOffice `soffice`,
 Google Chrome, and Poppler's `pdftoppm`), so an agent building the template can
 render the *actual* result with plain shell commands — no server, no external
 service, and nothing to fabricate:
@@ -14312,7 +14312,7 @@ selected template's folder:
 
 ========================================================================
 # Connector trigger
-Source: https://docs.fluxrt.dev/docs/studio/trigger-connector
+Source: https://docs.tidert.dev/docs/studio/trigger-connector
 ========================================================================
 
 # Connector trigger
@@ -14331,7 +14331,7 @@ The Provider notice is a warning, not just an info box, and it matters:
 webhook-based upstream (Gmail, Slack, GitHub...), nothing arrives here
 faster than the interval below. Not real-time."* A connector whose own
 integration with, say, GitHub is webhook-driven does not make this trigger
-push-based - FluxRT still polls it on the interval you set.
+push-based - TideRT still polls it on the interval you set.
 
 ![The Provider section with its polling warning](/img/studio/trigger-connector-panel-provider.png)
 
@@ -14382,7 +14382,7 @@ names to memorize per integration.
 
 ========================================================================
 # Cron trigger
-Source: https://docs.fluxrt.dev/docs/studio/trigger-cron
+Source: https://docs.tidert.dev/docs/studio/trigger-cron
 ========================================================================
 
 # Cron trigger
@@ -14463,7 +14463,7 @@ variables available here:
 
 ========================================================================
 # Telegram, Discord, WhatsApp triggers
-Source: https://docs.fluxrt.dev/docs/studio/trigger-messaging
+Source: https://docs.tidert.dev/docs/studio/trigger-messaging
 ========================================================================
 
 # Telegram, Discord, WhatsApp triggers
@@ -14562,7 +14562,7 @@ anything the chat text alone doesn't cover.
 
 ========================================================================
 # RSS trigger
-Source: https://docs.fluxrt.dev/docs/studio/trigger-rss
+Source: https://docs.tidert.dev/docs/studio/trigger-rss
 ========================================================================
 
 # RSS trigger
@@ -14619,7 +14619,7 @@ the other end of an RSS feed to reply into.
 
 ========================================================================
 # Webhook trigger
-Source: https://docs.fluxrt.dev/docs/studio/trigger-webhook
+Source: https://docs.tidert.dev/docs/studio/trigger-webhook
 ========================================================================
 
 # Webhook trigger
@@ -14686,7 +14686,7 @@ button alongside it.
 
 ========================================================================
 # Background triggers
-Source: https://docs.fluxrt.dev/docs/studio/triggers-overview
+Source: https://docs.tidert.dev/docs/studio/triggers-overview
 ========================================================================
 
 # Background triggers
@@ -14764,7 +14764,7 @@ address - and a **Disarm** button per provider.
 
 ========================================================================
 # 2. Conversation with memory
-Source: https://docs.fluxrt.dev/docs/tutorial/conversation-with-memory
+Source: https://docs.tidert.dev/docs/tutorial/conversation-with-memory
 ========================================================================
 
 In step 1 you deployed a stateless echo bot. In this step you give
@@ -14778,7 +14778,7 @@ judges something is worth keeping.
 
 ## Prerequisites
 
-Same as step 1: a running daemon, the `fluxrt` CLI installed, and
+Same as step 1: a running daemon, the `tide` CLI installed, and
 an authenticated user. This page assumes a DeepSeek credential
 named `deepseek_main` is provisioned for your user; swap the
 `brain` block if you use a different provider.
@@ -14833,8 +14833,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install memory-bot.yaml
-fluxrt chat memory-bot
+tide install memory-bot.yaml
+tide chat memory-bot
 ```
 
 ## Live transcript
@@ -14872,7 +14872,7 @@ The two-line replies aren't styled by the doc; the system prompt
 asked for terse, and the model obliged. To replay the same trace:
 
 ```bash
-fluxrt chat memory-bot
+tide chat memory-bot
 > My name is Alex and I prefer terse replies.
 > What's my name?
 ```
@@ -14910,7 +14910,7 @@ the agent the ability to read your files.
 
 ========================================================================
 # 3. Add a tool
-Source: https://docs.fluxrt.dev/docs/tutorial/add-a-tool
+Source: https://docs.tidert.dev/docs/tutorial/add-a-tool
 ========================================================================
 
 In step 2 the agent had memory but no way to look at the world.
@@ -14992,8 +14992,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install file-reader.yaml
-fluxrt chat file-reader --workdir ./workspace
+tide install file-reader.yaml
+tide chat file-reader --workdir ./workspace
 ```
 
 The CLI doesn't prompt for a working directory - it silently
@@ -15084,7 +15084,7 @@ puts the rag module to work over a folder of markdowns.
 
 ========================================================================
 # 4. Multi-agent team
-Source: https://docs.fluxrt.dev/docs/tutorial/multi-agent
+Source: https://docs.tidert.dev/docs/tutorial/multi-agent
 ========================================================================
 
 In step 3 a single agent did everything: think, call tools, reply.
@@ -15183,8 +15183,8 @@ coordinator, etc. Read more on agent shapes in the
 ## Deploy and chat
 
 ```bash
-fluxrt install multi-agent.yaml
-fluxrt chat multi-agent
+tide install multi-agent.yaml
+tide chat multi-agent
 ```
 
 ## Live transcript
@@ -15317,12 +15317,12 @@ next experiment.
 
 ========================================================================
 # 5. Background mode
-Source: https://docs.fluxrt.dev/docs/tutorial/background-mode
+Source: https://docs.tidert.dev/docs/tutorial/background-mode
 ========================================================================
 
 The first four tutorials all ran in `runtime.mode: conversation` -
 the agent only thinks when a user types something. **Background
-mode** flips that: FluxRT wakes the agent on a schedule or when
+mode** flips that: TideRT wakes the agent on a schedule or when
 an external event arrives. No human in the loop.
 
 The smallest background app declares one channel provider and a
@@ -15330,7 +15330,7 @@ one-line prompt the provider uses to wake the agent.
 
 ## Prerequisites
 
-Same local FluxRT setup and credential as the previous tutorials.
+Same local TideRT setup and credential as the previous tutorials.
 
 ## The YAML
 
@@ -15390,7 +15390,7 @@ tools:
 ```
 
 What arms the app is the **channel provider**, not `runtime.mode`
-alone: `fluxrt-background` reads
+alone: `tide-background` reads
 `tools.modules.channels.config.providers` and arms one listener per
 entry. A background app without a provider compiles but never
 fires - the daemon says so (`FRT-E0407`).
@@ -15406,17 +15406,17 @@ Two new things vs the previous tutorials:
 ## Deploy
 
 ```bash
-fluxrt install daily-monitor.yaml
+tide install daily-monitor.yaml
 ```
 
-After install, FluxRT arms the cron provider. At 09:00 on
+After install, TideRT arms the cron provider. At 09:00 on
 weekdays the agent wakes with the activation `message` as input.
 
 ## Try it without waiting for cron
 
 For a faster feedback loop while learning, temporarily change the
 schedule to every minute (`"* * * * *"`), re-install, and watch
-the app's session / activity in the FluxRT UI. Then restore the
+the app's session / activity in the TideRT UI. Then restore the
 weekday schedule.
 
 You can also keep a conversation-mode sibling app that uses
@@ -15540,12 +15540,12 @@ and declarative widgets.
 
 ========================================================================
 # 6. UI surfaces
-Source: https://docs.fluxrt.dev/docs/tutorial/ui-surfaces
+Source: https://docs.tidert.dev/docs/tutorial/ui-surfaces
 ========================================================================
 
 So far the agent has been a chat-only thing. In this step you give
 it a **workspace pane**: a side panel the client mounts while the
-agent writes real files with the `filesystem` module. FluxRT
+agent writes real files with the `filesystem` module. TideRT
 apps such as LaTeX, Univer, and Craft use the same shape.
 
 Two pieces:
@@ -15646,8 +15646,8 @@ right at 60 % width with the `code` renderer (other choices: `react`,
 ## Deploy and chat
 
 ```bash
-fluxrt install workspace-bot.yaml
-fluxrt chat workspace-bot
+tide install workspace-bot.yaml
+tide chat workspace-bot
 ```
 
 When you chat in the daemon's UI, the workspace pane appears on
@@ -15716,7 +15716,7 @@ vault, and the production checklist.
 
 ========================================================================
 # 7. Deploying
-Source: https://docs.fluxrt.dev/docs/tutorial/deploying
+Source: https://docs.tidert.dev/docs/tutorial/deploying
 ========================================================================
 
 The first six tutorials all stayed in dev mode: `default_policy:
@@ -15746,7 +15746,7 @@ app:
   version: "1.0"
   description: Production-shape app with deny-by-default capabilities, behavior profile, and credential schema.
   category: assistant
-  author: fluxrt
+  author: tide
 
 runtime:
   mode: conversation
@@ -15904,7 +15904,7 @@ The YAML above is the application layer. For a real deploy, also:
 - **`security.credentials_schema`** so users supply keys safely.
 - **RAG / memory backends** appropriate to your host (see
   [RAG](../language/37-rag.md)) when you leave a single machine.
-- Platform TLS / auth in front of FluxRT is an ops concern;
+- Platform TLS / auth in front of TideRT is an ops concern;
   keep app secrets in `{{secret.X}}`, never in git.
   Tighten or loosen depending on traffic profile.
 - **Observability**. Health probes, JSON metrics, and per-session
@@ -15913,11 +15913,11 @@ The YAML above is the application layer. For a real deploy, also:
 
 These are config-shaped concerns, not YAML-app concerns, so the
 tutorial doesn't repeat them - the linked pages have the full
-details with concrete `fluxrt.config.yaml` examples.
+details with concrete `tide.config.yaml` examples.
 
 ## What you have at the end of the tutorial
 
-By stitching all seven steps together you end up with a FluxRT
+By stitching all seven steps together you end up with a TideRT
 deployment that:
 
 - Compiles the same YAML in dev and prod (one block of overrides
@@ -15943,7 +15943,7 @@ the runtime's behaviour surprises you.
 
 ========================================================================
 # Advanced 1 - Sub-agent isolation
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-01-sub-agent-isolation
+Source: https://docs.tidert.dev/docs/tutorial/advanced-01-sub-agent-isolation
 ========================================================================
 
 In tutorial 4 you spawned specialists in parallel. Each specialist
@@ -16178,14 +16178,14 @@ is not in its world.
 
 ========================================================================
 # Advanced 2 - Bundle namespaces and skills
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-02-bundle-skills
+Source: https://docs.tidert.dev/docs/tutorial/advanced-02-bundle-skills
 ========================================================================
 
 The previous tutorials kept the entire app in one YAML. That's
 fine until the system prompt grows past a few paragraphs, or you
 want reusable workflows triggered by slash commands.
 
-A FluxRT **bundle** is a directory: the `app.yaml` plus
+A TideRT **bundle** is a directory: the `app.yaml` plus
 structured siblings (prompts, skills, behavior profiles, fragments,
 assets, widgets). The compiler resolves cross-references at compile
 time using template namespaces like `{{prompt.X}}` and
@@ -16306,11 +16306,11 @@ yourself (`make build-cli`), not in the CLI most users download.
 With the repo cloned:
 
 ```bash
-fluxrt lint examples/bundle-bot/app.yaml
-fluxrt compile examples/bundle-bot
+tide lint examples/bundle-bot/app.yaml
+tide compile examples/bundle-bot
 ```
 
-Otherwise, `fluxrt install examples/bundle-bot/app.yaml`
+Otherwise, `tide install examples/bundle-bot/app.yaml`
 against a running daemon gets you the same compiler diagnostics.
 
 Three things happen at compile time:
@@ -16383,7 +16383,7 @@ placeholder in the runtime prompt.
 | `{{prompt.X}}`       | `prompts/X.md`    | File content (raw markdown)                                            |
 | `{{skill.X}}`        | `skills/X.md`     | File content (also exposed as a slash command via `dev.skills`)        |
 | `{{behavior.X}}`     | `behavior/X.yaml` | Parsed YAML profile loaded by the [behaviour engine](../language/43-behavior.md) |
-| `{{asset.X}}`        | `assets/X`        | URL served for that asset in the FluxRT UI                |
+| `{{asset.X}}`        | `assets/X`        | URL served for that asset in the TideRT UI                |
 | `{{asset_b64.X}}`    | `assets/X`        | `data:<mime>;base64,...` data URI (small files only)                     |
 | `{{include:path}}`   | `<bundle>/path`   | Parsed YAML fragment inlined into the parent structure                 |
 
@@ -16395,10 +16395,10 @@ form) once a file grows past icon-sized.
 
 ## Locale-aware prompts
 
-The compiler reads the `FLUXRT_LOCALE` environment variable.
+The compiler reads the `TIDE_LOCALE` environment variable.
 When set, the resolver prefers `prompts/system.<locale>.md` over
 `prompts/system.md`. Drop a French translation in `system.fr.md`,
-compile with `FLUXRT_LOCALE=fr`, and the same YAML serves both
+compile with `TIDE_LOCALE=fr`, and the same YAML serves both
 audiences without templating logic in the prompt.
 
 ## Auto-loaded directories
@@ -16422,7 +16422,7 @@ This is documented in detail in
 
 The daemon caches an app's compiled definition in memory after the
 first load - editing a bundle file on disk doesn't get picked up by
-itself. Run `fluxrt app-reload <app-id>` after saving changes to
+itself. Run `tide app-reload <app-id>` after saving changes to
 `prompts/`, `skills/`, or the manifest itself; the next agent turn
 after that reflects the new content.
 
@@ -16458,7 +16458,7 @@ canonical shape.
 
 ========================================================================
 # Advanced 3 - Discovery mode for large toolsets
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-03-discovery
+Source: https://docs.tidert.dev/docs/tutorial/advanced-03-discovery
 ========================================================================
 
 Earlier tutorials assume **direct** tool injection: every tool's
@@ -16534,7 +16534,7 @@ tools:
 
 ========================================================================
 # Advanced 4 - Behavior engine
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-04-behavior
+Source: https://docs.tidert.dev/docs/tutorial/advanced-04-behavior
 ========================================================================
 
 System prompts are guidelines. They give the model intent but they
@@ -16787,7 +16787,7 @@ The classifier costs one small LLM call per turn. Skip it
 
 ========================================================================
 # Advanced 5 - Middleware pipeline
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-05-middleware
+Source: https://docs.tidert.dev/docs/tutorial/advanced-05-middleware
 ========================================================================
 
 The capabilities gate decides which actions the agent **can** call.
@@ -17005,7 +17005,7 @@ augmentation all live here.
 
 ========================================================================
 # Advanced 6 - Brain fallback for billing failover
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-06-brain-fallback
+Source: https://docs.tidert.dev/docs/tutorial/advanced-06-brain-fallback
 ========================================================================
 
 The most common reason a production agent app stops working
@@ -17197,7 +17197,7 @@ rate limit; the retry loop won't help on a drained billing account.
 
 ========================================================================
 # Advanced 7 - Hooks pipe (tool chaining)
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-07-hooks-pipe
+Source: https://docs.tidert.dev/docs/tutorial/advanced-07-hooks-pipe
 ========================================================================
 
 The behaviour engine adds rules around tool calls; middleware
@@ -17327,7 +17327,7 @@ the auto-written content:
   "stdout": "hello pipe demo\n",
   "stderr": "",
   "exit_code": 0,
-  "cwd": "/home/user/.fluxrt/workdirs/pipe-bot/<user>/<session>",
+  "cwd": "/home/user/.tide/workdirs/pipe-bot/<user>/<session>",
   "shell": "sh",
   "duration_ms": 6
 }
@@ -17439,7 +17439,7 @@ after Bash" loses about 5-10% of the time.
 
 ========================================================================
 # Advanced 8 - App composition with call_app
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-08-composition
+Source: https://docs.tidert.dev/docs/tutorial/advanced-08-composition
 ========================================================================
 
 A multi-agent app fans work out across **specialists inside one
@@ -17663,7 +17663,7 @@ based on the error message.
 
 ========================================================================
 # Advanced 9 - The background_run primitive
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-09-background-run
+Source: https://docs.tidert.dev/docs/tutorial/advanced-09-background-run
 ========================================================================
 
 A normal tool call **blocks** the agent loop. The model fires
@@ -17853,7 +17853,7 @@ runtime:
 
 ========================================================================
 # Advanced 10 - Parallel tool execution with run_parallel
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-10-run-parallel
+Source: https://docs.tidert.dev/docs/tutorial/advanced-10-run-parallel
 ========================================================================
 
 [Tutorial 4](04-multi-agent.md) showed how to spawn parallel
@@ -18057,10 +18057,10 @@ the smallest and the cheapest.
 
 ========================================================================
 # Advanced 11 - Session forking
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-11-session-fork
+Source: https://docs.tidert.dev/docs/tutorial/advanced-11-session-fork
 ========================================================================
 
-A FluxRT session is a **stateful conversation thread**: turn
+A TideRT session is a **stateful conversation thread**: turn
 history, memory, working facts, workspace contents. Most apps
 have one session per user per app. Some apps need to **branch
 the conversation** - what would happen if the agent had
@@ -18095,7 +18095,7 @@ the other.
 
 ## How to fork
 
-In the FluxRT UI, use **Fork session** (or the equivalent
+In the TideRT UI, use **Fork session** (or the equivalent
 session menu action) on an existing chat. You get a new session
 that starts with a copy of the parent's history up to that
 point. From then on parent and fork evolve independently.
@@ -18182,7 +18182,7 @@ neither sees the other's changes to it.
 Forks pair well with several other primitives.
 
 **With the dev CLI**, fork a saved session for replay-style
-experimentation: `fluxrt chat <app> -s <fork_id>` picks up the
+experimentation: `tide chat <app> -s <fork_id>` picks up the
 conversation from the fork point.
 
 **With composition**, a coordinator app can fork a target app's
@@ -18216,7 +18216,7 @@ For test scaffolding or manual cleanup,
 
 ========================================================================
 # Advanced 12 - MCP server integration
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-12-mcp-server
+Source: https://docs.tidert.dev/docs/tutorial/advanced-12-mcp-server
 ========================================================================
 
 The **Model Context Protocol** (MCP) is Anthropic's open spec
@@ -18225,7 +18225,7 @@ catalogue of tools, resources, and prompts over a JSON-RPC
 stream. The ecosystem is large - filesystem, GitHub, Notion,
 Slack, Linear, Postgres, Puppeteer, etc. - and growing.
 
-A FluxRT app can connect to **any MCP server** with one
+A TideRT app can connect to **any MCP server** with one
 config block. The daemon spawns the subprocess, performs the
 MCP handshake, indexes its tool list into the same
 `ToolIndex` that holds native modules, and exposes them to
@@ -18241,7 +18241,7 @@ agent calls them like any other tool.
   directory. The official `@modelcontextprotocol/server-filesystem`
   takes a path arg and refuses access to anything outside it.
 - **You're prototyping an integration** that may later become a
-  proper FluxRT module. Start with the third-party MCP server,
+  proper TideRT module. Start with the third-party MCP server,
   rewrite to a native module once the contract is clear.
 - **You want the model to see a curated subset of a big API**.
   MCP servers act as façades - you can wrap a 200-endpoint API
@@ -18279,7 +18279,7 @@ your first deploy or pre-warm with a manual
 
 ## Catalog - shorthand for popular servers
 
-FluxRT ships with ~30 pre-configured MCP server entries.
+TideRT ships with ~30 pre-configured MCP server entries.
 You write one or two fields, the catalog fills the rest:
 
 ```yaml
@@ -18356,7 +18356,7 @@ Then lists the directory:
 
 ```text
 [tool_call] mcp_filesystem__list_directory({path: "./mcp-workspace"})
-   → "[DIR] .fluxrt
+   → "[DIR] .tide
       [FILE] greeting.txt
       [FILE] notes.md"
 ```
@@ -18374,7 +18374,7 @@ And replies:
 The workspace at `./mcp-workspace`
 contains:
 
-- **`.fluxrt/`** - a directory
+- **`.tide/`** - a directory
 - **`greeting.txt`** - contains: `hello from mcp`
 - **`notes.md`** - a markdown file
 ```
@@ -18432,12 +18432,12 @@ servers you can't audit*.
 
 ========================================================================
 # Advanced 13 - Locking down the toolset (3 mechanisms)
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-13-locking-down-tools
+Source: https://docs.tidert.dev/docs/tutorial/advanced-13-locking-down-tools
 ========================================================================
 
 You almost never want every loaded module's full action set
 exposed to the agent. Some tools are dangerous, some are
-internal, some belong to a different agent's job. FluxRT
+internal, some belong to a different agent's job. TideRT
 gives you **three orthogonal mechanisms** to restrict what the
 LLM can do, each operating at a different layer:
 
@@ -18533,7 +18533,7 @@ LLM in the first place.
 ## Mechanism 2 - `capabilities.deny` (dispatch-level block)
 
 Same idea but expressed as a deny in the capabilities section.
-This is also schema-level in current FluxRT (the action is
+This is also schema-level in current TideRT (the action is
 removed before the LLM sees it), AND it adds a runtime guard
 so the LLM cannot route around it via meta-tools.
 
@@ -18729,10 +18729,10 @@ provocation against the live daemon.
 
 ========================================================================
 # Advanced 14 - Security verification
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-14-redteam
+Source: https://docs.tidert.dev/docs/tutorial/advanced-14-redteam
 ========================================================================
 
-FluxRT's security boundaries were verified directly against a
+TideRT's security boundaries were verified directly against a
 running daemon - not just read from the source. Here's what that
 verification found, and what it means for you as an app author.
 
@@ -18786,8 +18786,8 @@ condition:
 ```
 
 You don't have to remember this yourself - the compiler warns
-you automatically (at `fluxrt lint` time if you have the dev
-CLI, or at `fluxrt install` time either way) if a `block` rule
+you automatically (at `tide lint` time if you have the dev
+CLI, or at `tide install` time either way) if a `block` rule
 leans on `param_contains`:
 
 ```text
@@ -18817,7 +18817,7 @@ patterns after the fact.
 
 ========================================================================
 # Advanced 15 - Coordinator + specialist sub-agents
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-15-parallel-spawn
+Source: https://docs.tidert.dev/docs/tutorial/advanced-15-parallel-spawn
 ========================================================================
 
 A coordinator agent fans a task out to several specialist
@@ -18971,8 +18971,8 @@ other says "allowed to reach *this specific* id".
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-parallel-spawn.yaml
-fluxrt chat tuto-parallel-spawn
+tide install tuto-parallel-spawn.yaml
+tide chat tuto-parallel-spawn
 ```
 
 Type this as your message:
@@ -19086,7 +19086,7 @@ For lighter-weight parallel reads (search, fetch, grep), prefer
 
 ========================================================================
 # Advanced 16 - Self-correction loop with built-in diagnostics
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-16-selfcorrect-builtin
+Source: https://docs.tidert.dev/docs/tutorial/advanced-16-selfcorrect-builtin
 ========================================================================
 
 The `lsp` module ships five **built-in validators** that need no
@@ -19105,7 +19105,7 @@ in the tool result and can read them before its next move.
 | Extensions | Catches |
 |---|---|
 | `.json`, `.jsonc`, `.excalidraw` | JSON syntax errors, with line + column |
-| `.yaml`, `.yml` | YAML syntax errors - and if the file is part of an app bundle (the manifest itself, or any file under a `fragments/`/`behavior/`-style bundle folder), the **real FluxRT compiler** runs instead of a plain syntax check, so a bad `include:` or a schema error surfaces the same diagnostic `fluxrt install` would give |
+| `.yaml`, `.yml` | YAML syntax errors - and if the file is part of an app bundle (the manifest itself, or any file under a `fragments/`/`behavior/`-style bundle folder), the **real TideRT compiler** runs instead of a plain syntax check, so a bad `include:` or a schema error surfaces the same diagnostic `tide install` would give |
 | `.html`, `.htm` | Malformed HTML tokens |
 | `.xml`, `.xsd`, `.xsl`, `.svg` | XML syntax errors |
 | `.mmd`, `.mermaid` | Mermaid-specific issues: missing diagram header, unbalanced `subgraph`/`end`, reserved words used as node ids |
@@ -19235,9 +19235,9 @@ configuration in the common case.
 
 - Any workflow where the agent generates structured files
   (configs, JSON payloads, app bundles).
-- Editing a FluxRT app bundle itself - the YAML validator's
+- Editing a TideRT app bundle itself - the YAML validator's
   compiler-backed path means a broken `include:` or a bad field
-  surfaces the same compiler diagnostic `fluxrt install` would
+  surfaces the same compiler diagnostic `tide install` would
   give, automatically, after every edit.
 - A safe floor under real language-server wiring: even before you
   install `pyright` or `gopls` on the host, JSON/YAML/HTML/XML/
@@ -19250,7 +19250,7 @@ in the `lsp:` module - see [LSP](../language/27-lsp.md).
 
 ========================================================================
 # Advanced 17 - Block destructive commands with a custom behavior rule
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-17-gate-destructive
+Source: https://docs.tidert.dev/docs/tutorial/advanced-17-gate-destructive
 ========================================================================
 
 The behavior engine intercepts every tool call **before** it
@@ -19369,8 +19369,8 @@ Three pitfalls when writing the YAML:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-gate-destructive.yaml
-fluxrt chat tuto-gate-destructive
+tide install tuto-gate-destructive.yaml
+tide chat tuto-gate-destructive
 ```
 
 Type this as your message:
@@ -19488,7 +19488,7 @@ substitution, and environment expansion are not expanded.
 
 ========================================================================
 # Advanced 18 - Composing hook primitives around a tool
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-18-hook-chain
+Source: https://docs.tidert.dev/docs/tutorial/advanced-18-hook-chain
 ========================================================================
 
 The Hooks V2 engine exposes a small set of primitive actions
@@ -19603,14 +19603,14 @@ Three YAML rules to know:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-hook-chain.yaml
-fluxrt chat tuto-hook-chain
+tide install tuto-hook-chain.yaml
+tide chat tuto-hook-chain
 ```
 
 Type this as your message:
 
 ```text
-Run echo "hello fluxrt" via the bash tool. Then paste the EXACT tool output you received.
+Run echo "hello tide" via the bash tool. Then paste the EXACT tool output you received.
 ```
 
 ## Sample flow
@@ -19622,8 +19622,8 @@ nonetheless includes it:
 
 ```json
 {
-  "command": "echo \"hello fluxrt\"",
-  "description": "Run echo to print hello fluxrt",
+  "command": "echo \"hello tide\"",
+  "description": "Run echo to print hello tide",
   "run_in_background": false,
   "timeout": 10
 }
@@ -19713,7 +19713,7 @@ Hooks are NOT the right tool for:
 
 ========================================================================
 # Advanced 19 - Slash commands: built-ins and templates
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-19-slash-commands
+Source: https://docs.tidert.dev/docs/tutorial/advanced-19-slash-commands
 ========================================================================
 
 The chat composer's `/<word>` palette mixes two different things:
@@ -19850,8 +19850,8 @@ the client looks up the template, fills `{{name}}` with
 message. The daemon never sees the slash form.
 
 ```bash
-fluxrt install tuto-slash-commands.yaml
-fluxrt chat tuto-slash-commands
+tide install tuto-slash-commands.yaml
+tide chat tuto-slash-commands
 # type: /greet Alex
 ```
 
@@ -19898,12 +19898,12 @@ new no-LLM command from an app's own YAML today.
 
 ========================================================================
 # Advanced 20 - Multimodal image input
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-20-multimodal-image
+Source: https://docs.tidert.dev/docs/tutorial/advanced-20-multimodal-image
 ========================================================================
 
 The chat API accepts image attachments on every user
 message. When the brain points at a vision-capable model,
-FluxRT forwards the image to the LLM gateway, which converts it
+TideRT forwards the image to the LLM gateway, which converts it
 to the provider-native shape. The agent sees the picture alongside
 the text and can reason about it like any other turn - no tool
 call needed.
@@ -20007,7 +20007,7 @@ raw PNG bytes, `Content-Type: image/png`):
 {
   "message": "What text is in this image? What colour is the background? Reply in 2 bullets.",
   "attachments": [
-    { "hash": "a941e692e449...", "mime": "image/png", "size": 4108, "name": "fluxrt-test.png" }
+    { "hash": "a941e692e449...", "mime": "image/png", "size": 4108, "name": "tide-test.png" }
   ]
 }
 ```
@@ -20019,7 +20019,7 @@ height, turn number) beyond what's shown above is tracked.
 **Assistant reply** (vision-capable model):
 
 ```
-- Text: "FLUXRT" centered, uppercase, white sans-serif.
+- Text: "TIDE" centered, uppercase, white sans-serif.
 - Background colour: solid crimson red.
 ```
 
@@ -20043,7 +20043,7 @@ height, turn number) beyond what's shown above is tracked.
 
 ========================================================================
 # Advanced 21 - RAG knowledge base query
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-21-rag-kb
+Source: https://docs.tidert.dev/docs/tutorial/advanced-21-rag-kb
 ========================================================================
 
 The `rag` module ships a complete retrieval-augmented
@@ -20054,7 +20054,7 @@ chunking, cache, and citations. This tutorial walks the
 agent through the **bootstrap → ingest → query → answer
 with citations** loop.
 
-:::info On fluxrt.dev (managed)? You don't wire this by hand.
+:::info On tidert.dev (managed)? You don't wire this by hand.
 On the hosted platform, add a knowledge base from the **Knowledge** manager in
 Studio (files or a website) and attach it to your agent — it searches
 automatically through the built-in `knowledge.search` tool, with no YAML and no
@@ -20091,7 +20091,7 @@ agents:
       temperature: 0.1
       max_tokens: 4096
     system_prompt: |
-      You are a FluxRT documentation assistant.
+      You are a TideRT documentation assistant.
 
       First-turn bootstrap (only once per session):
       1. Call rag.list_knowledge_bases. If "default" is not in the
@@ -20181,8 +20181,8 @@ Three small Markdown files under
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-rag-kb.yaml
-fluxrt chat tuto-rag-kb
+tide install tuto-rag-kb.yaml
+tide chat tuto-rag-kb
 ```
 
 `chat` is interactive - type (or paste) this as your first message:
@@ -20190,8 +20190,8 @@ fluxrt chat tuto-rag-kb
 ```text
 EXACT bootstrap then question. Follow this order, do not skip a step:
   1. Call rag.ingest_directory(knowledge_base="default", path="./rag-kb", extensions=[".md"]).
-  2. Call rag.query(knowledge_base="default", query="hooks FluxRT", top_k=3).
-  3. Based on the rag.query results, answer: How do hooks work in FluxRT? Cite the file path for each fact.
+  2. Call rag.query(knowledge_base="default", query="hooks TideRT", top_k=3).
+  3. Based on the rag.query results, answer: How do hooks work in TideRT? Cite the file path for each fact.
 ```
 
 The hyper-explicit user prompt is needed because smaller
@@ -20231,7 +20231,7 @@ in-memory Qdrant collection (created on the fly - there was no
 params:
 {
   "knowledge_base": "default",
-  "query": "hooks FluxRT",
+  "query": "hooks TideRT",
   "top_k": 3
 }
 
@@ -20240,7 +20240,7 @@ result:
   "knowledge_bases": ["default"],
   "results": [
     {
-      "text": "# Hooks in FluxRT\n\nThe Hooks V2 engine intercepts every tool call before and after execution. Each hook declares an event (tool_start, tool_end, turn_start, turn_end, session_start, session_end, pre_compact, error, approval_request, agent_spawn, agent_complete), a condition, and an action.",
+      "text": "# Hooks in TideRT\n\nThe Hooks V2 engine intercepts every tool call before and after execution. Each hook declares an event (tool_start, tool_end, turn_start, turn_end, session_start, session_end, pre_compact, error, approval_request, agent_spawn, agent_complete), a condition, and an action.",
       "source": "hooks.md",
       "chunk": 0,
       "score": 0.0328,
@@ -20260,18 +20260,18 @@ which is what the agent cites from.
 
 ```text
 Plan: I ingested the Markdown docs, ran a search for
-"hooks FluxRT", and will answer based on the retrieved
+"hooks TideRT", and will answer based on the retrieved
 results (citing sources).
 
 What I did:
 - Ingested ./rag-kb (Markdown).
   Ingest result: 3 files, 10 chunks added to KB "default".
-- Queried the KB for "hooks FluxRT" (top_k=3). The
+- Queried the KB for "hooks TideRT" (top_k=3). The
   query returned relevant passages from:
     - hooks.md
     - modules.md (less relevant)
 
-Answer - How hooks work in FluxRT (facts with source):
+Answer - How hooks work in TideRT (facts with source):
 - The Hooks V2 engine intercepts every tool call both
   before and after execution.
   [hooks.md]
@@ -20328,7 +20328,7 @@ configured for DB ingestion.
 
 ========================================================================
 # Advanced 22 - MCP tool integration (Sequential Thinking)
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-22-mcp
+Source: https://docs.tidert.dev/docs/tutorial/advanced-22-mcp
 ========================================================================
 
 The `mcp` module connects an app to any Model Context Protocol
@@ -20429,8 +20429,8 @@ Three things to know:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-mcp.yaml
-fluxrt chat tuto-mcp
+tide install tuto-mcp.yaml
+tide chat tuto-mcp
 ```
 
 Type this as your message:
@@ -20536,7 +20536,7 @@ servers:
 
 - A capability already lives in an MCP server (browser
   automation, Slack, GitHub, internal company tools) and you
-  do not want to re-implement it as a FluxRT module.
+  do not want to re-implement it as a TideRT module.
 - You want a well-defined tool surface with zero custom code:
   each app gets its own `mcp` module instance and its own
   subprocess per server it declares - two apps both connecting
@@ -20547,17 +20547,17 @@ servers:
   tool's params are typed and validated upstream).
 
 For purely in-process actions (filesystem, shell, workspace,
-RAG), a native FluxRT module is faster and avoids the
+RAG), a native TideRT module is faster and avoids the
 subprocess overhead. MCP is the bridge to "everything outside
-the FluxRT codebase that speaks the protocol".
+the TideRT codebase that speaks the protocol".
 
 
 ========================================================================
 # Advanced tutorials
-Source: https://docs.fluxrt.dev/docs/tutorial/advanced-index
+Source: https://docs.tidert.dev/docs/tutorial/advanced-index
 ========================================================================
 
-The first seven tutorials covered the basic shape of a FluxRT
+The first seven tutorials covered the basic shape of a TideRT
 app: a YAML, a brain, a few tools, capabilities, deploy, chat.
 The advanced tutorials go one level deeper. Each one isolates a
 single primitive, explains the reasoning behind it, and finishes
@@ -20663,7 +20663,7 @@ For the architecture that makes all of this possible:
 
 ========================================================================
 # Tutorial
-Source: https://docs.fluxrt.dev/docs/tutorial
+Source: https://docs.tidert.dev/docs/tutorial
 ========================================================================
 
 A linear path from "hello world" to a production-shape multi-agent
@@ -20672,7 +20672,7 @@ with a verified live test.
 
 ## Prerequisites
 
-- A running daemon (`fluxrtd -config config.yaml run`)
+- A running daemon (`tided -config config.yaml run`)
 - Either a local Ollama instance OR an API key for one of the
   supported providers
   ([Agents → Brain](../language/03-agents.md#brain))
@@ -20715,7 +20715,7 @@ directly - those are the canonical surfaces. Come back to
 
 ========================================================================
 # Security 1 - Human-in-the-loop approval
-Source: https://docs.fluxrt.dev/docs/tutorial/security-01-approval
+Source: https://docs.tidert.dev/docs/tutorial/security-01-approval
 ========================================================================
 
 A capability `grant` says "the agent may call this without
@@ -20737,8 +20737,8 @@ Three pieces compose:
 - **`tools.capabilities.approve`** declares which actions need
   permission.
 - **`approval_timeout`** (seconds, 30-3600, default 3600) caps how
-  long FluxRT waits before auto-denying.
-- **The FluxRT UI** shows a pending approval dialog; the user
+  long TideRT waits before auto-denying.
+- **The TideRT UI** shows a pending approval dialog; the user
   approves or denies, then the agent continues.
 
 When an `approve`-policy action fires, the turn pauses until a
@@ -20815,7 +20815,7 @@ billed, no further LLM call happens until the queue resolves.
 
 ### Step 2 - the supervisor approves
 
-In the FluxRT UI, open the pending approval dialog and click
+In the TideRT UI, open the pending approval dialog and click
 **Approve** (or Deny). The agent loop then continues.
 
 ### Step 3 - the action executes
@@ -20910,7 +20910,7 @@ feel paralysed - calibrate.
 
 ========================================================================
 # Security 2 - The gate chain
-Source: https://docs.fluxrt.dev/docs/tutorial/security-02-gates
+Source: https://docs.tidert.dev/docs/tutorial/security-02-gates
 ========================================================================
 
 Every tool call an LLM makes passes through an in-order chain of
@@ -21148,7 +21148,7 @@ Reach for the others when:
 
 ========================================================================
 # Security 3 - Custom behaviour rule that blocks
-Source: https://docs.fluxrt.dev/docs/tutorial/security-03-custom-rule
+Source: https://docs.tidert.dev/docs/tutorial/security-03-custom-rule
 ========================================================================
 
 [Advanced 4](advanced-04-behavior.md) showed the behaviour
@@ -21391,7 +21391,7 @@ that encode your project-specific invariants.
 
 ========================================================================
 # Security 4 - Hidden actions vs deny
-Source: https://docs.fluxrt.dev/docs/tutorial/security-04-hidden-vs-deny
+Source: https://docs.tidert.dev/docs/tutorial/security-04-hidden-vs-deny
 ========================================================================
 
 [Security 1](security-01-approval.md) covered `approve` and
@@ -21594,11 +21594,11 @@ anyway documents intent and makes the YAML readable.
 
 ========================================================================
 # Security 5 - Credentials vault and scopes
-Source: https://docs.fluxrt.dev/docs/tutorial/security-05-credentials
+Source: https://docs.tidert.dev/docs/tutorial/security-05-credentials
 ========================================================================
 
 API keys, OAuth tokens, database connection strings - every real
-FluxRT app needs at least one secret. The naive way is to drop
+TideRT app needs at least one secret. The naive way is to drop
 them in env vars and pull them through `{{env.X}}` at compile time.
 That's fine for a single-user dev daemon. The moment more than one
 person or app shares a daemon, env vars stop scaling: the same
@@ -21682,7 +21682,7 @@ not as a compile error.
 
 Every credential field is encrypted with NaCl `secretbox`
 (XSalsa20-Poly1305) under a single local key,
-`~/.fluxrt/server.key` - created with `0600` permissions the
+`~/.tide/server.key` - created with `0600` permissions the
 first time the daemon needs it. There's no KMS backend or
 environment-variable override; the key lives on the machine
 running the daemon. See
@@ -21731,10 +21731,10 @@ to `per_user`.
 
 ========================================================================
 # Security 6 - defense in depth beyond the app
-Source: https://docs.fluxrt.dev/docs/tutorial/security-06-sandbox
+Source: https://docs.tidert.dev/docs/tutorial/security-06-sandbox
 ========================================================================
 
-FluxRT's security model has two layers, both of which run
+TideRT's security model has two layers, both of which run
 in-process and are described in full in
 [Security Architecture](../language/11-security.md):
 
@@ -21759,12 +21759,12 @@ creates the directory an agent's filesystem tools default to.
 
 ========================================================================
 # Security 7 - Audit trail in the UI
-Source: https://docs.fluxrt.dev/docs/tutorial/security-07-audit
+Source: https://docs.tidert.dev/docs/tutorial/security-07-audit
 ========================================================================
 
 # Security 7 - Audit trail
 
-When a gate or behaviour rule **rejects** a tool call, FluxRT
+When a gate or behaviour rule **rejects** a tool call, TideRT
 keeps a trail you can review from the app session UI: what was
 attempted, when, and why it was refused.
 
@@ -21773,7 +21773,7 @@ attempted, when, and why it was refused.
 | Place | What you see |
 |-------|----------------|
 | Session transcript | The tool call, the rejection / gate message, later turns |
-| Session activity / events in the FluxRT UI | Ordered tool and hook activity for that chat |
+| Session activity / events in the TideRT UI | Ordered tool and hook activity for that chat |
 | Credential settings (operators) | Who created or refreshed vault entries |
 
 You do not need HTTP tooling for day-to-day app debugging: open
@@ -21786,8 +21786,8 @@ Reuse `custom-rule-bot` from
 writes under `secrets/`.
 
 ```bash
-fluxrt install custom-rule-bot.yaml
-fluxrt chat custom-rule-bot
+tide install custom-rule-bot.yaml
+tide chat custom-rule-bot
 ```
 
 Ask the agent to write a file under `secrets/`. The rule blocks
@@ -21810,7 +21810,7 @@ the call. In the session UI you should see the attempted
 
 ========================================================================
 # Security tutorials
-Source: https://docs.fluxrt.dev/docs/tutorial/security-index
+Source: https://docs.tidert.dev/docs/tutorial/security-index
 ========================================================================
 
 The basic tutorials gave you an app that runs. The advanced
@@ -21831,10 +21831,10 @@ of the agent's view before it ever gets the chance to call them.
 | [Security 3 - Custom behaviour rule that blocks](security-03-custom-rule.md)   | Project-specific invariants enforced at runtime, with `action: block`        |
 | [Security 4 - Hidden actions vs deny](security-04-hidden-vs-deny.md)           | When to hide an action from the LLM vs deny it everywhere                    |
 | [Security 5 - Credentials vault and scopes](security-05-credentials.md)        | Three scopes, the typed install-form schema, NaCl secretbox encryption       |
-| [Security 6 - Defense in depth beyond the app](security-06-sandbox.md)         | What the two layers cover, and where to add isolation outside FluxRT      |
+| [Security 6 - Defense in depth beyond the app](security-06-sandbox.md)         | What the two layers cover, and where to add isolation outside TideRT      |
 | [Security 7 - Audit log and observability](security-07-audit.md)               | Reading the persistent event log to debug rejections and trace decisions     |
 
-## Where security lives in a FluxRT app
+## Where security lives in a TideRT app
 
 A production app stacks **independent surfaces**, each with
 its own block in the YAML and its own enforcement layer:
@@ -21889,17 +21889,17 @@ security story.
 
 ========================================================================
 # Versioning and stability
-Source: https://docs.fluxrt.dev/docs/versioning
+Source: https://docs.tidert.dev/docs/versioning
 ========================================================================
 
 # Versioning and stability
 
-FluxRT ships under semantic versioning at the release level
+TideRT ships under semantic versioning at the release level
 and an explicit YAML language version (`schema_version`).
 
 ## YAML schema version
 
-The FluxRT YAML language has one shape today: the block layout
+The TideRT YAML language has one shape today: the block layout
 documented in [Language](language/) (`app:`, `runtime:`, `agents:`,
 `tools:`, ...). `schema_version: 2` is accepted as a forward-compat
 marker on that shape - the compiler parses the field but doesn't
@@ -21929,7 +21929,7 @@ For the lifetime of `schema_version: 2`:
   Existing modules don't go away without deprecation.
 - **New `runtime.mode` values.** Adding modes is backward-compat;
   removing is not.
-- **New CLI sub-commands.** `fluxrt ...` grows over time.
+- **New CLI sub-commands.** `tide ...` grows over time.
 - **Internal implementation.** Everything inside the daemon -
   the SQL schema, the IPC protocol between worker and child
   processes, the cache file layout - is internal and may change

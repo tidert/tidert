@@ -20,7 +20,7 @@ in the tool result and can read them before its next move.
 | Extensions | Catches |
 |---|---|
 | `.json`, `.jsonc`, `.excalidraw` | JSON syntax errors, with line + column |
-| `.yaml`, `.yml` | YAML syntax errors - and if the file is part of an app bundle (the manifest itself, or any file under a `fragments/`/`behavior/`-style bundle folder), the **real FluxRT compiler** runs instead of a plain syntax check, so a bad `include:` or a schema error surfaces the same diagnostic `fluxrt install` would give |
+| `.yaml`, `.yml` | YAML syntax errors - and if the file is part of an app bundle (the manifest itself, or any file under a `fragments/`/`behavior/`-style bundle folder), the **real TideRT compiler** runs instead of a plain syntax check, so a bad `include:` or a schema error surfaces the same diagnostic `tide install` would give |
 | `.html`, `.htm` | Malformed HTML tokens |
 | `.xml`, `.xsd`, `.xsl`, `.svg` | XML syntax errors |
 | `.mmd`, `.mermaid` | Mermaid-specific issues: missing diagram header, unbalanced `subgraph`/`end`, reserved words used as node ids |
@@ -150,9 +150,9 @@ configuration in the common case.
 
 - Any workflow where the agent generates structured files
   (configs, JSON payloads, app bundles).
-- Editing a FluxRT app bundle itself - the YAML validator's
+- Editing a TideRT app bundle itself - the YAML validator's
   compiler-backed path means a broken `include:` or a bad field
-  surfaces the same compiler diagnostic `fluxrt install` would
+  surfaces the same compiler diagnostic `tide install` would
   give, automatically, after every edit.
 - A safe floor under real language-server wiring: even before you
   install `pyright` or `gopls` on the host, JSON/YAML/HTML/XML/

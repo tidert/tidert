@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type authFor map[string]string

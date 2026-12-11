@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/wiring"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime/context/wiring"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 type moduleActions struct {

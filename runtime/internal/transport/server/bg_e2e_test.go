@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/bgtask"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/bgtask"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {

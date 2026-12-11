@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/jsonrepair"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm/jsonrepair"
 )
 
 func stringField(m map[string]any, keys ...string) string {

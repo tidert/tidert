@@ -1,6 +1,6 @@
 package catalog
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+import "github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 
 func defaultProviders() []string {
 	extra := []string{"openrouter", "minimax", "featherless", "claude_code"}

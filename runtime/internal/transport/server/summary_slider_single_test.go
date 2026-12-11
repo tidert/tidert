@@ -6,7 +6,7 @@ import (
 )
 
 func TestSlider_ARangeOfOneMessageDoesNotStopLaterSegments(t *testing.T) {
-	t.Setenv("FLUXRT_CONTEXT_SLIDE_ESTIMATE_MS", "1")
+	t.Setenv("TIDE_CONTEXT_SLIDE_ESTIMATE_MS", "1")
 	bus := newCompactorTestBus(t)
 	sid := "slide-single"
 	llm := &fakeLLM{reply: "SEGMENT-SUMMARY"}

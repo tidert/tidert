@@ -5,7 +5,7 @@ id: multi-tenant
 # Install visibility: debug vs production
 
 An `app_id` is globally unique - there is exactly one install row
-per `app_id` on a daemon, never one row per user. What FluxRT
+per `app_id` on a daemon, never one row per user. What TideRT
 actually gives you at install time is a **visibility** state
 machine (`production` / `debug`) plus an **owner**, and it exists
 for one purpose: letting you test a build before anyone else can
@@ -36,7 +36,7 @@ an owner (the daemon rejects an anonymous debug install); a
 That's the whole request shape - `source` and (for Hub sources
 that need a consent step) `accept_permissions`. There's no `scope`
 field, no `source_type`/`source_uri` split, and no CLI flag to
-request a particular visibility: `fluxrt install` always installs
+request a particular visibility: `tide install` always installs
 at `production`. Only a test install requests `debug`.
 
 ## The debug → production lifecycle

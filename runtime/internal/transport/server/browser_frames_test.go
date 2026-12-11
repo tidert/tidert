@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/eventbus"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/application/core/eventbus"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
 )
 
 func TestBrowserFrames_FromEitherBrowserModuleReachTheSessionUnderOneName(t *testing.T) {

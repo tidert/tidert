@@ -4,10 +4,10 @@ id: advanced-apps
 
 # Building advanced apps (Excalidraw class)
 
-The most powerful FluxRT apps — a diagram canvas, an ER-schema designer, a
+The most powerful TideRT apps — a diagram canvas, an ER-schema designer, a
 spreadsheet, a document editor — are not written from scratch. Each is a
 **capable existing frontend adopted whole and bound to the agent** through
-`@fluxrt/sdk`. The heavy lifting (the editor) is borrowed; the value FluxRT
+`@tidert/sdk`. The heavy lifting (the editor) is borrowed; the value TideRT
 adds is a thin **bridge** that makes the agent and the user co-drive the same
 live document.
 
@@ -15,11 +15,11 @@ Every claim on this page is anchored to real, shipped apps you can read:
 
 | App | Adopted frontend | Bridge source |
 |-----|------------------|---------------|
-| **Excalidraw** (canvas) | npm `@excalidraw/excalidraw` | `packages/fluxrt-sdk/examples/excalidraw/src/App.tsx` |
+| **Excalidraw** (canvas) | npm `@excalidraw/excalidraw` | `packages/tide-sdk/examples/excalidraw/src/App.tsx` |
 | **Univer** (spreadsheet) | npm `@univerjs/presets` | `.../examples/univer/src/App.tsx` + `agent-actions.ts` |
 | **LaTeX** (document viewer) | npm `pdfjs-dist` | `.../examples/latex/src/App.tsx` |
 
-Read [`48-fluxrt-sdk.md`](48-fluxrt-sdk.md) for every hook's exact signature,
+Read [`48-tide-sdk.md`](48-tide-sdk.md) for every hook's exact signature,
 [`47-custom-workspace-views.md`](47-custom-workspace-views.md) for the view YAML,
 and [`44-client-manifest.md`](44-client-manifest.md) for the `ui.workspace` block.
 This page is how you put them together into something advanced. **Never rewrite a
@@ -31,7 +31,7 @@ capable editor — adopt one.**
    thin `App.tsx` that renders the component and wires the bridge inline. Fastest
    and cleanest when a good component exists on npm.
 2. **Vendor a whole open source project.** Copy its `src/` into the app, add a
-   small `src/fluxrt/` bridge folder, and build. Use this when the capability
+   small `src/tide/` bridge folder, and build. Use this when the capability
    lives in a full app, not a single package. Check its license first: yours has
    to allow shipping it.
 
@@ -156,7 +156,7 @@ uses:        useSharedDoc + all 4 invariants, useFile("diagram.mmd") high-level
 
 The whole editor is the npm component; the bridge binds `{elements, appState,
 files}` to `scene.excalidraw`, expands `diagram.mmd` into elements, and strips the
-stock socials/Export in favor of a FluxRT "Generate PNG/SVG" that writes to the
+stock socials/Export in favor of a TideRT "Generate PNG/SVG" that writes to the
 workdir.
 
 ### 2. Spreadsheet — Univer (wrap npm + agent-driven canvas)
@@ -192,9 +192,9 @@ shows it live via `pdfjs`, re-rendering on each rebuild.
 Same for all four:
 
 ```bash
-# in .fluxrt-work/<app>/ — source stays out of the app bundle
-npm install @fluxrt/sdk socket.io-client <the-adopted-frontend>
-# socket.io-client is a required peer dependency of @fluxrt/sdk
+# in .tide-work/<app>/ — source stays out of the app bundle
+npm install @tidert/sdk socket.io-client <the-adopted-frontend>
+# socket.io-client is a required peer dependency of @tidert/sdk
 # vite.config: base: "./", build.outDir: "dist"
 npm run build
 mkdir -p ../../web/dist && cp -r dist/* ../../web/dist/   # only the build crosses in

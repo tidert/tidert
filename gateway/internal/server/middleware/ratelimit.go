@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
 )
 
 func RateLimit(rl *ratelimit.Limiter) func(http.Handler) http.Handler {

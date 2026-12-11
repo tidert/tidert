@@ -31,7 +31,7 @@ app:
   version: "1.0"
   description: Production-shape app with deny-by-default capabilities, behavior profile, and credential schema.
   category: assistant
-  author: fluxrt
+  author: tide
 
 runtime:
   mode: conversation
@@ -189,7 +189,7 @@ The YAML above is the application layer. For a real deploy, also:
 - **`security.credentials_schema`** so users supply keys safely.
 - **RAG / memory backends** appropriate to your host (see
   [RAG](../language/37-rag.md)) when you leave a single machine.
-- Platform TLS / auth in front of FluxRT is an ops concern;
+- Platform TLS / auth in front of TideRT is an ops concern;
   keep app secrets in `{{secret.X}}`, never in git.
   Tighten or loosen depending on traffic profile.
 - **Observability**. Health probes, JSON metrics, and per-session
@@ -198,11 +198,11 @@ The YAML above is the application layer. For a real deploy, also:
 
 These are config-shaped concerns, not YAML-app concerns, so the
 tutorial doesn't repeat them - the linked pages have the full
-details with concrete `fluxrt.config.yaml` examples.
+details with concrete `tide.config.yaml` examples.
 
 ## What you have at the end of the tutorial
 
-By stitching all seven steps together you end up with a FluxRT
+By stitching all seven steps together you end up with a TideRT
 deployment that:
 
 - Compiles the same YAML in dev and prod (one block of overrides

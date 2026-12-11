@@ -3,7 +3,7 @@ package memwatch
 import (
 	"context"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"log/slog"
 	"net"
 	"net/http"
@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	envPprofAddr = "FLUXRT_PPROF_ADDR"
-	envThreshold = "FLUXRT_MEMWATCH_MB"
-	envDir       = "FLUXRT_MEMWATCH_DIR"
+	envPprofAddr = "TIDE_PPROF_ADDR"
+	envThreshold = "TIDE_MEMWATCH_MB"
+	envDir       = "TIDE_MEMWATCH_DIR"
 	growthFactor = 1.5
 	minInterval  = time.Minute
 	pollEvery    = 5 * time.Second

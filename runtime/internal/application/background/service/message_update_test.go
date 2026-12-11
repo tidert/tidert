@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 // The dashboard's live "edit the message for future runs" control hits this

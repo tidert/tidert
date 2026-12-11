@@ -6,7 +6,7 @@ sidebar_label: "Advanced 20: Image input"
 
 The chat API accepts image attachments on every user
 message. When the brain points at a vision-capable model,
-FluxRT forwards the image to the LLM gateway, which converts it
+TideRT forwards the image to the LLM gateway, which converts it
 to the provider-native shape. The agent sees the picture alongside
 the text and can reason about it like any other turn - no tool
 call needed.
@@ -110,7 +110,7 @@ raw PNG bytes, `Content-Type: image/png`):
 {
   "message": "What text is in this image? What colour is the background? Reply in 2 bullets.",
   "attachments": [
-    { "hash": "a941e692e449...", "mime": "image/png", "size": 4108, "name": "fluxrt-test.png" }
+    { "hash": "a941e692e449...", "mime": "image/png", "size": 4108, "name": "tide-test.png" }
   ]
 }
 ```
@@ -122,7 +122,7 @@ height, turn number) beyond what's shown above is tracked.
 **Assistant reply** (vision-capable model):
 
 ```
-- Text: "FLUXRT" centered, uppercase, white sans-serif.
+- Text: "TIDE" centered, uppercase, white sans-serif.
 - Background colour: solid crimson red.
 ```
 

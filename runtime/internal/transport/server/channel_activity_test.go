@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func notificationKinds(t *testing.T, rt *fakeRealtime) []string {
@@ -36,8 +36,8 @@ func TestFanUserNotification_TurnStartedSkipsChannelMembers(t *testing.T) {
 	b.IsChannelMember = func(sid string) bool { return sid == "member" }
 
 	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "solo", AppID: "chat", UserID: "u"})
-	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "member", AppID: "fluxrt-code", UserID: "u"})
-	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventTurnEnded, SessionID: "member", AppID: "fluxrt-code", UserID: "u", Turn: &sessionstore.TurnPayload{Status: "done"}})
+	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventTurnStarted, SessionID: "member", AppID: "tide-code", UserID: "u"})
+	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventTurnEnded, SessionID: "member", AppID: "tide-code", UserID: "u", Turn: &sessionstore.TurnPayload{Status: "done"}})
 
 	got := notificationKinds(t, rt)
 	if len(got) != 2 || got[0] != "turn_started" || got[1] != "turn_done" {
@@ -68,7 +68,7 @@ func TestChannelMirror_IdleArrivesAfterTheReplyIsInTheChannel(t *testing.T) {
 	d := newChannelConnectorDaemon(t, nil)
 	d.envelopeBuilder = sessionstore.NewEnvelopeBuilder("inst", nil)
 	if _, err := d.sessionStore.AppendDurable(context.Background(), sessionstore.Event{
-		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "fluxrt-code", UserID: "alice",
+		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "tide-code", UserID: "alice",
 		Message: &sessionstore.MessagePayload{Role: "assistant", Content: "mirrored reply"},
 	}); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestChannelMirror_CarriesTheAgentsImagesAndVideos(t *testing.T) {
 		}},
 	} {
 		if _, err := d.sessionStore.AppendDurable(ctx, sessionstore.Event{
-			Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "fluxrt-code", UserID: "alice", Message: m,
+			Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "tide-code", UserID: "alice", Message: m,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestChannelMirror_MediaOnlyReplyIsStillPosted(t *testing.T) {
 	d.rt = newFakeRealtime()
 	ctx := context.Background()
 	if _, err := d.sessionStore.AppendDurable(ctx, sessionstore.Event{
-		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "fluxrt-code", UserID: "alice",
+		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "tide-code", UserID: "alice",
 		Message: &sessionstore.MessagePayload{Role: "assistant", Parts: []sessionstore.MessagePart{{Type: sessionstore.PartTypeImage, Blob: &sessionstore.BlobRef{Hash: "bb22"}}}},
 	}); err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestChannelMirror_APassStaysOutOfTheChannelAndIsRecorded(t *testing.T) {
 	rt := newFakeRealtime()
 	d.rt = rt
 	if _, err := d.sessionStore.AppendDurable(context.Background(), sessionstore.Event{
-		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "fluxrt-code", UserID: "alice",
+		Type: sessionstore.EventAssistantMessage, SessionID: "member-sess", AppID: "tide-code", UserID: "alice",
 		Message: &sessionstore.MessagePayload{Role: "assistant", Content: "[[pass]] this is about design, not code"},
 	}); err != nil {
 		t.Fatal(err)
@@ -225,9 +225,9 @@ func TestChannelMirror_APassStaysOutOfTheChannelAndIsRecorded(t *testing.T) {
 func TestFanUserNotification_EachNotificationOfASessionHasItsOwnID(t *testing.T) {
 	rt := newFakeRealtime()
 	b := NewSocketIOBridge(rt, nil, sessionstore.NewEnvelopeBuilder("inst", nil), sessionstore.Paths{}, NullAuth{}, nil)
-	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalRequest, Seq: 10, SessionID: "member", AppID: "fluxrt-code", UserID: "u", Approval: &sessionstore.ApprovalPayload{Reason: "shell"}})
-	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalGranted, Seq: 11, SessionID: "member", AppID: "fluxrt-code", UserID: "u"})
-	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalRequest, Seq: 14, SessionID: "member", AppID: "fluxrt-code", UserID: "u", Approval: &sessionstore.ApprovalPayload{Reason: "shell"}})
+	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalRequest, Seq: 10, SessionID: "member", AppID: "tide-code", UserID: "u", Approval: &sessionstore.ApprovalPayload{Reason: "shell"}})
+	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalGranted, Seq: 11, SessionID: "member", AppID: "tide-code", UserID: "u"})
+	b.fanUserNotification(&sessionstore.Event{Type: sessionstore.EventApprovalRequest, Seq: 14, SessionID: "member", AppID: "tide-code", UserID: "u", Approval: &sessionstore.ApprovalPayload{Reason: "shell"}})
 
 	rt.mu.Lock()
 	defer rt.mu.Unlock()

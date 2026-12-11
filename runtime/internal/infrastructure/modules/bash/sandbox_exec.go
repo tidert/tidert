@@ -13,7 +13,7 @@ import (
 var errNetworkFilterUnset = errors.New("code with network access is disabled: the server's internal services are not shielded from the sandbox (" + SandboxProbeAddrEnv + " unset)")
 
 // SandboxedCommand prepares path/args to run in the isolated sandbox when the
-// server enables it (FLUXRT_SANDBOX=bwrap): dir is the only writable place,
+// server enables it (TIDE_SANDBOX=bwrap): dir is the only writable place,
 // ro are extra read-only paths, the network is on when asked, and resource
 // limits apply. Without the sandbox (development) it runs as is, with env only.
 // release frees the limits once the command has ended.

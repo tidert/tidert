@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 func get(a *Adapter, path string) *httptest.ResponseRecorder {

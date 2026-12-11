@@ -14,13 +14,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/account"
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/background"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 // slugIDRe is the canonical shape for IDs that travel as DB primary
@@ -612,7 +612,7 @@ type credentialWrite struct {
 }
 
 // resolveCredentialSecret expands the {raw_value | secret_data | secret} input
-// into the canonical secret_data map. Mirrors fluxrt_gateway.admin_writable_routes._resolve_secret_data.
+// into the canonical secret_data map. Mirrors tide_gateway.admin_writable_routes._resolve_secret_data.
 func resolveCredentialSecret(ctx context.Context, pool *db.Pool, providerSlug string, b credentialWrite) (map[string]string, *errResp) {
 	if len(b.SecretData) > 0 {
 		return b.SecretData, nil

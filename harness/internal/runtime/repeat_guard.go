@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 const repeatLimit = 3

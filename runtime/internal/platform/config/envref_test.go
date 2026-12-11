@@ -31,7 +31,7 @@ func TestExpandEnvRefs_RefusesAnUnsetVariable(t *testing.T) {
 }
 
 // A deployment lists its issuers in the file and keeps their URLs in the
-// environment: what FLUXRT_* overrides cannot express (they set one value).
+// environment: what TIDE_* overrides cannot express (they set one value).
 func TestLoad_ExpandsTheEnvironmentInLists(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "runtime.yaml")

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"log/slog"
 	"net/http"
 	"os"
@@ -164,7 +164,7 @@ func startRevocationFeed(url string, logger *slog.Logger) {
 		return
 	}
 	cutoffsURL := strings.TrimSuffix(url, "/auth/revocations") + "/internal/sessions/cutoffs"
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_INTERNAL_EVENTS_SECRET"))
+	secret := strings.TrimSpace(os.Getenv("TIDE_INTERNAL_EVENTS_SECRET"))
 	client := &http.Client{Timeout: 15 * time.Second}
 	go func() {
 		defer safego.Recover("server.startRevocationFeed")

@@ -14,13 +14,13 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/core/servicebus"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/proxy"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/core/servicebus"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/proxy"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 // product is an MCP server of a host application: it writes a card when the

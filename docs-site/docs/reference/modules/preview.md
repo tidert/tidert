@@ -13,7 +13,7 @@ is broken, or to walk a UI flow end to end.
 
 ## Which "preview" is which?
 
-"Preview" names **five unrelated things** in FluxRT. They each have their own
+"Preview" names **five unrelated things** in TideRT. They each have their own
 "type/kind" values, and the same words (`html`, `web`, `snapshot`) mean different
 things in each — this table is the one place that pins them down. Pick by *what
 you are doing*, never by the word alone:
@@ -23,7 +23,7 @@ you are doing*, never by the word alone:
 | Show a **template's gallery thumbnail** | `preview_path` in `templates.yaml` | none — chosen by file **extension**: raster image (`<img>`) or `.html` (`<iframe>`) |
 | Have an app's **build auto-appear** in the native Preview tab (no SDK) | enable `ui.workspace` preview + build `dist/index.html` — [Auto-served Preview pane](../../deployment/cloud-preview.md) | daemon auto-detects the build (static; also dev-server, local only) |
 | Render the **workspace panel** for an app | `ui.workspace.render_mode` — [Client manifest](../../language/44-client-manifest.md) | `react \| html \| markdown \| slides \| code \| latex \| builder \| auto` |
-| Show the **agent's live build** inside a custom view | `usePreviewAttach()` — [SDK](../../language/48-fluxrt-sdk.md) | `static \| devserver \| web` |
+| Show the **agent's live build** inside a custom view | `usePreviewAttach()` — [SDK](../../language/48-tide-sdk.md) | `static \| devserver \| web` |
 | **See / drive** the running Preview pane (this module) | `preview.inspect` / `preview.snapshot` | — |
 | **Screenshot** a built preview URL to a thumbnail | [`previewshot`](previewshot.md) (**internal**) | `kind: html \| pdf \| embed`, `format: jpeg \| png` |
 
@@ -39,7 +39,7 @@ interchangeable.
 | Tools | `inspect`, `snapshot` (LLM-visible) |
 
 Built preview assets are served by the daemon over HTTP under
-the session preview surface in the FluxRT UI. This module
+the session preview surface in the TideRT UI. This module
 talks to the live iframe directly (agent shim + runtime endpoint).
 
 ## Tools

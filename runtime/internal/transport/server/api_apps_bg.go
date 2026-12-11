@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	bgchannels "github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulesettings"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	bgchannels "github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/service"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/modulesettings"
 )
 
 var channelCredentialField = map[string]string{
@@ -103,7 +103,7 @@ func (d *Daemon) purgeTriggersFromBackground(ctx context.Context, appID string) 
 	}
 	opsTok := strings.TrimSpace(d.cfg.Background.OpsToken)
 	if opsTok == "" {
-		opsTok = strings.TrimSpace(os.Getenv("FLUXRT_BG_OPS_TOKEN"))
+		opsTok = strings.TrimSpace(os.Getenv("TIDE_BG_OPS_TOKEN"))
 	}
 	if opsTok != "" {
 		req.Header.Set("Authorization", "Bearer "+opsTok)
@@ -195,8 +195,8 @@ func (d *Daemon) pushTriggersAs(ctx context.Context, app *appmgr.App, owner, ref
 	client := &http.Client{Timeout: 10 * time.Second}
 	opsTok := strings.TrimSpace(d.cfg.Background.OpsToken)
 	if opsTok == "" {
-		// Same secret the managed BG process reads (FLUXRT_BG_OPS_TOKEN).
-		opsTok = strings.TrimSpace(os.Getenv("FLUXRT_BG_OPS_TOKEN"))
+		// Same secret the managed BG process reads (TIDE_BG_OPS_TOKEN).
+		opsTok = strings.TrimSpace(os.Getenv("TIDE_BG_OPS_TOKEN"))
 	}
 
 	for name, pc := range chanCfg.Providers {
@@ -304,7 +304,7 @@ func (d *Daemon) backgroundSessionToken(ctx context.Context, owner, refreshToken
 	if base == "" {
 		return ""
 	}
-	res, err := userauth.NewClient(base).Fork(ctx, refreshToken, "fluxrt-background")
+	res, err := userauth.NewClient(base).Fork(ctx, refreshToken, "tide-background")
 	if err != nil {
 		d.gwJWTWarn("background: no session of its own for this owner, its triggers wait for the next sign-in", "user_id", owner, "err", err.Error())
 		return ""

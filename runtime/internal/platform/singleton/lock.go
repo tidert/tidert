@@ -29,7 +29,7 @@ type ErrAlreadyRunning struct {
 }
 
 func (e *ErrAlreadyRunning) Error() string {
-	return fmt.Sprintf("another fluxrtd is already running (lock held on %s)", e.Path)
+	return fmt.Sprintf("another tided is already running (lock held on %s)", e.Path)
 }
 
 // Acquire takes the machine-wide daemon lock, or reports who holds it.
@@ -37,7 +37,7 @@ func Acquire(dir string) (*Lock, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("singleton: prepare %s: %w", dir, err)
 	}
-	path := filepath.Join(dir, "fluxrtd.lock")
+	path := filepath.Join(dir, "tided.lock")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return nil, fmt.Errorf("singleton: open %s: %w", path, err)

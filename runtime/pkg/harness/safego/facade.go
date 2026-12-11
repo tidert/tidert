@@ -3,7 +3,7 @@
 // Package safego is the part of internal/platform/safego a harness may use.
 package safego
 
-import "github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+import "github.com/tidert/tidert/runtime/internal/platform/safego"
 
 var Go = safego.Go
 var Recover = safego.Recover

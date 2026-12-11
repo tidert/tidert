@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 func TestInstallOpts_ProductionCannotBeHijackedByReinstall(t *testing.T) {

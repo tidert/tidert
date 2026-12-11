@@ -7,10 +7,10 @@ import (
 )
 
 const (
-	JailsEnv    = "FLUXRT_CGROUP_JAILS"
-	LimitsEnv   = "FLUXRT_CGROUP_LIMITS"
-	EnvelopeEnv = "FLUXRT_CGROUP_ENVELOPE"
-	RequiredEnv = "FLUXRT_CGROUP_REQUIRED"
+	JailsEnv    = "TIDE_CGROUP_JAILS"
+	LimitsEnv   = "TIDE_CGROUP_LIMITS"
+	EnvelopeEnv = "TIDE_CGROUP_ENVELOPE"
+	RequiredEnv = "TIDE_CGROUP_REQUIRED"
 	cgroupFS    = "/sys/fs/cgroup"
 )
 

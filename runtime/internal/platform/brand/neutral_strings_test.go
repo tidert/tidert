@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-var productNameInString = regexp.MustCompile(`"[^"\n]*(FluxRT|X-FluxRT-|fluxrt-gateway|fluxrt_signin|approve_in_fluxrt|@fluxrt\.)[^"\n]*"`)
+var productNameInString = regexp.MustCompile(`"[^"\n]*(TideRT|X-TideRT-|tide-gateway|tide_signin|approve_in_tide|@tide\.)[^"\n]*"`)
 
 var formerNamesKeptOnPurpose = map[string]bool{
 	"internal/brand/headers.go":        true,

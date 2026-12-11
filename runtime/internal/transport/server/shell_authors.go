@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 )
 
 var shellScanSkip = map[string]bool{
-	"node_modules": true, ".git": true, ".fluxrt": true, "dist": true, "build": true, "out": true,
+	"node_modules": true, ".git": true, ".tide": true, "dist": true, "build": true, "out": true,
 	".next": true, ".vite": true, ".cache": true, "__pycache__": true, ".venv": true, "venv": true,
 }
 

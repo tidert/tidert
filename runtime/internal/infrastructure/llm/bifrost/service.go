@@ -18,10 +18,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
-var llmRequestLog = os.Getenv("FLUXRT_LOG_LLM_REQUEST") == "1"
+var llmRequestLog = os.Getenv("TIDE_LOG_LLM_REQUEST") == "1"
 
 // initialPool is how many request objects are made up front; the pool grows with
 // the load.
@@ -242,7 +242,7 @@ const videoPollTimeout = 10 * time.Minute
 // through bifrost to the resolved provider's own video API (only OpenAI,
 // Azure, Gemini, Vertex, Runway, Replicate, and Runware actually implement
 // it; every other provider returns bifrost's own clean "not supported"
-// error, not a FluxRT-side restriction). Gateway-mode video generation is
+// error, not a TideRT-side restriction). Gateway-mode video generation is
 // unchanged and still goes through mediagen.Client, which the gateway
 // service (the gateway) fronts on its own - this function is BYOK-only, called
 // from harness/internal/runtime/engine.go's generateMedia only when req.BYOK.
@@ -426,14 +426,14 @@ func (s *Service) ListProviders(ctx context.Context, _ *llm.ListProvidersRequest
 		"anthropic", "openai", "azure", "bedrock", "cohere", "mistral",
 		"gemini", "vertex", "groq", "fireworks", "perplexity", "cerebras",
 		"ollama", "vllm", "openrouter", "huggingface", "xai", "sgl",
-		"nebius", "parasail", "replicate", "fluxrt",
+		"nebius", "parasail", "replicate", "tide",
 	}
 	out := &llm.ListProvidersResponse{Providers: make([]llm.ProviderInfo, 0, len(names))}
 	for _, name := range names {
 		out.Providers = append(out.Providers, llm.ProviderInfo{
 			Name:         name,
 			Modalities:   []string{"chat", "embed"},
-			GatewayReady: name == "fluxrt",
+			GatewayReady: name == "tide",
 		})
 	}
 	return out, nil

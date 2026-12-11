@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 type pct struct{ p50, p95, p99, p999 time.Duration }

@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 func (p *Provider) Decide(ctx context.Context, model, apiKey string, req modal.DecideRequest) (*modal.DecideResponse, error) {

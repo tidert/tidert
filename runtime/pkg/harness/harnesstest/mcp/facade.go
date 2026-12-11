@@ -3,7 +3,7 @@
 // Package mcp is the part of internal/infrastructure/modules/mcp a harness may use.
 package mcp
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
 
 type Module = mcp.Module
 

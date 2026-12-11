@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/glamour/ansi"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 type rendererKey struct {

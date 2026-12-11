@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func TestParamToSchema_KeepsADeclaredSchema(t *testing.T) {

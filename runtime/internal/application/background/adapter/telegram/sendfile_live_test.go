@@ -9,7 +9,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 // TestSendFile_Live exercises the REAL Telegram Bot API. It is skipped unless
@@ -42,8 +42,8 @@ func TestSendFile_Live(t *testing.T) {
 		t.Fatalf("png encode: %v", err)
 	}
 	if err := ad.SendFile(ctx, ref, adapter.OutboundFile{
-		Filename: "fluxrt-test.png", ContentType: "image/png",
-		Data: buf.Bytes(), Caption: "FluxRT outbox test — image (inline photo)",
+		Filename: "tide-test.png", ContentType: "image/png",
+		Data: buf.Bytes(), Caption: "TideRT outbox test — image (inline photo)",
 	}); err != nil {
 		t.Fatalf("send photo: %v", err)
 	}
@@ -51,8 +51,8 @@ func TestSendFile_Live(t *testing.T) {
 
 	if err := ad.SendFile(ctx, ref, adapter.OutboundFile{
 		Filename: "report.txt", ContentType: "text/plain",
-		Data:    []byte("Hello from FluxRT outbox delivery.\nThis is a test document.\n"),
-		Caption: "FluxRT outbox test — document",
+		Data:    []byte("Hello from TideRT outbox delivery.\nThis is a test document.\n"),
+		Caption: "TideRT outbox test — document",
 	}); err != nil {
 		t.Fatalf("send document: %v", err)
 	}

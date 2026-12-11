@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-const CredentialsFile = ".fluxrt/credentials.json"
+const CredentialsFile = ".tide/credentials.json"
 
-const CredentialsEnv = "FLUXRT_DEV_JWT"
+const CredentialsEnv = "TIDE_DEV_JWT"
 
 type Credentials struct {
 	AccessToken  string  `json:"access_token"`

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
 )
 
 // Toggling a webhook trigger off in the dashboard used to only flip a DB

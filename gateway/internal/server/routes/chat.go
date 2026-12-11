@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/wire"
+	"github.com/tidert/tidert/gateway/internal/wire"
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
@@ -20,22 +20,22 @@ import (
 	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/account"
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
-	"github.com/fluxrt/fluxrt/gateway/internal/messagenorm"
-	"github.com/fluxrt/fluxrt/gateway/internal/metrics"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/products"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
-	"github.com/fluxrt/fluxrt/gateway/internal/responsecache"
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
-	"github.com/fluxrt/fluxrt/gateway/internal/routing"
-	"github.com/fluxrt/fluxrt/gateway/internal/truncation"
-	"github.com/fluxrt/fluxrt/gateway/internal/usage"
+	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/messagenorm"
+	"github.com/tidert/tidert/gateway/internal/metrics"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/responsecache"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/routing"
+	"github.com/tidert/tidert/gateway/internal/truncation"
+	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
 type openAIChatRequest struct {
@@ -85,8 +85,7 @@ type openAIChatMessage struct {
 	// Tool-use plumbing. WITHOUT these the gateway silently strips
 	// `tool_calls` from the assistant turn and `tool_call_id` from the
 	// tool-result turn — the LLM sees no history of the previous call
-	// and re-emits the same tool call indefinitely. (Real bug, see
-	// 2026-05-28.)
+	// and re-emits the same tool call indefinitely.
 	ToolCalls  []map[string]any `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
 }
@@ -430,7 +429,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"detail": map[string]any{
-				"code":            "model_not_provided_by_fluxrt",
+				"code":            "model_not_provided_by_tide",
 				"category":        "configuration",
 				"provider":        string(provider),
 				"model":           req.Model,
@@ -2062,7 +2061,7 @@ func userIDFromCtx(r *http.Request) string {
 	if ok && p != nil && p.UserID != "" {
 		return p.UserID
 	}
-	// Auth-off mode (FLUXRT_GATEWAY_AUTH_DISABLED=1, tests + local
+	// Auth-off mode (TIDE_GATEWAY_AUTH_DISABLED=1, tests + local
 	// dev): no Principal in context. Honour an explicit X-Runtime-
 	// User-Id header so quota/plan routing, usage events and audit
 	// tagging still work. The Caddy reverse-proxy strips this header
@@ -2075,7 +2074,7 @@ func userIDFromCtx(r *http.Request) string {
 }
 
 // attachAPIKeyID stamps e.APIKeyID when the request was authenticated
-// via a personal API key (sk-fluxrt-*) rather than a JWT session -
+// via a personal API key (sk-tide-*) rather than a JWT session -
 // auth.APIKeyVerifier puts the key's UUID in Principal.JTI (see
 // internal/auth/apikey_verifier.go). This is what /v1/api-keys/{id}/stats
 // and /admin/api-keys aggregate against; without it those endpoints can

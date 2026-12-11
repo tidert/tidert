@@ -37,7 +37,7 @@ type Config struct {
 	Features   map[string]bool `koanf:"features"`
 }
 
-// PublicAPI gates FluxRT-as-a-backend (published projects, end users, pk_/sk_
+// PublicAPI gates TideRT-as-a-backend (published projects, end users, pk_/sk_
 // keys). Off by default: with it off, none of its routes or auth paths exist.
 type PublicAPI struct {
 	Enabled bool `koanf:"enabled"`
@@ -383,7 +383,7 @@ type TrustedIssuer struct {
 	// organization (e.g. app_metadata.org_id). When set, a token without it is
 	// refused. The tenant is namespaced like the user.
 	TenantClaim string `koanf:"tenant_claim"`
-	// TrustClaims lets the issuer's FluxRT claims count on the daemon:
+	// TrustClaims lets the issuer's TideRT claims count on the daemon:
 	// roles and permissions (an admin acts on the host), plan, scopes,
 	// delegation (act, agents, apps). Off: only the standard identity claims
 	// (iss, sub, aud, exp, iat, nbf, jti, azp, email, name) are kept.
@@ -525,25 +525,25 @@ type Logging struct {
 
 // DataDirEnv names the data directory explicitly, for the one case where the
 // home directory is the wrong answer: a Windows service runs as LocalSystem, so
-// "~/.fluxrt" would resolve to the system profile and the daemon would serve
+// "~/.tide" would resolve to the system profile and the daemon would serve
 // an empty database while the user's own apps and sessions sat untouched next
 // door. The installer records the real profile here when it registers the
 // service.
-const DataDirEnv = "FLUXRT_DATA_DIR"
+const DataDirEnv = "TIDE_DATA_DIR"
 
 func defaultDataDir() string {
 	if d := strings.TrimSpace(os.Getenv(DataDirEnv)); d != "" {
 		return d
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".fluxrt")
+		return filepath.Join(home, ".tide")
 	}
-	return ".fluxrt"
+	return ".tide"
 }
 
 func defaultAppsRoot() string     { return filepath.Join(defaultDataDir(), "apps") }
 func defaultSessionsRoot() string { return filepath.Join(defaultDataDir(), "sessions") }
-func defaultDSN() string          { return filepath.Join(defaultDataDir(), "fluxrt.db") }
+func defaultDSN() string          { return filepath.Join(defaultDataDir(), "tide.db") }
 
 func Defaults() Config {
 	return Config{
@@ -586,7 +586,7 @@ func Defaults() Config {
 			JWTLeeway:           60 * time.Second,
 			DevMode:             false,
 			TokenExchange: TokenExchange{
-				Audience: "fluxrt",
+				Audience: "tide",
 				TokenTTL: 10 * time.Minute,
 				KeyFile:  filepath.Join(defaultDataDir(), "auth", "exchange-signing-key.pem"),
 			},
@@ -696,8 +696,8 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
-	envProvider := env.Provider("FLUXRT_", ".", func(s string) string {
-		return strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(s, "FLUXRT_")), "__", ".")
+	envProvider := env.Provider("TIDE_", ".", func(s string) string {
+		return strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(s, "TIDE_")), "__", ".")
 	})
 	if err := k.Load(envProvider, nil); err != nil {
 		return nil, fmt.Errorf("config: load env: %w", err)

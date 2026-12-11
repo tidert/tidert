@@ -33,7 +33,7 @@ func NewCipher(masterRaw string) (*Cipher, error) {
 func decodeMasterKey(raw string) ([]byte, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return nil, errors.New("credentials: FLUXRT_GATEWAY_MASTER_KEY is empty")
+		return nil, errors.New("credentials: TIDE_GATEWAY_MASTER_KEY is empty")
 	}
 	candidates := [][]byte{[]byte(raw)}
 	if h, err := hex.DecodeString(raw); err == nil {

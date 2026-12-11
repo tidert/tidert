@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func waitForAssistantCount(t *testing.T, bus *sessionstore.Bus, sid string, want int, timeout time.Duration) bool {
@@ -72,8 +72,8 @@ tools:
 }
 
 func TestLive_HTTPe2e_ContextCompactionViaYAML(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live compaction e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live compaction e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

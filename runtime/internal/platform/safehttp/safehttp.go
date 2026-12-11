@@ -108,9 +108,9 @@ func Client(timeout time.Duration, allowPrivate bool, checkRedirect func(*http.R
 	return &http.Client{Timeout: timeout, Transport: Transport(allowPrivate), CheckRedirect: checkRedirect}
 }
 
-const EgressGuardEnv = "FLUXRT_EGRESS_GUARD"
+const EgressGuardEnv = "TIDE_EGRESS_GUARD"
 
-const PrivateHostsEnv = "FLUXRT_MCP_PRIVATE_HOSTS"
+const PrivateHostsEnv = "TIDE_MCP_PRIVATE_HOSTS"
 
 func EgressGuarded() bool { return os.Getenv(EgressGuardEnv) == "1" }
 

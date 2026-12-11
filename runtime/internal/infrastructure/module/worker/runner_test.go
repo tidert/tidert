@@ -15,9 +15,9 @@ import (
 
 	"google.golang.org/grpc"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/module/service"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/module/service"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 )
 
 var (
@@ -29,7 +29,7 @@ var (
 func buildWorkerBinary(t *testing.T) string {
 	t.Helper()
 	workerBinOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-worker-bin-*")
+		dir, err := os.MkdirTemp("", "tide-worker-bin-*")
 		if err != nil {
 			workerBinErr = err
 			return
@@ -39,7 +39,7 @@ func buildWorkerBinary(t *testing.T) string {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		if err := cmd.Run(); err != nil {
@@ -49,7 +49,7 @@ func buildWorkerBinary(t *testing.T) string {
 		workerBinPath = exe
 	})
 	if workerBinErr != nil {
-		t.Fatalf("build fluxrt-worker: %v", workerBinErr)
+		t.Fatalf("build tide-worker: %v", workerBinErr)
 	}
 	return workerBinPath
 }
@@ -79,7 +79,7 @@ func spawnPool(t *testing.T, kind worker.Kind, modules string, count int) (*work
 		Count:        count,
 		StartTimeout: 10 * time.Second,
 		Env: map[string]string{
-			"FLUXRT_WORKER_MODULES": modules,
+			"TIDE_WORKER_MODULES": modules,
 		},
 	}); err != nil {
 		t.Fatalf("spawn: %v", err)
@@ -154,7 +154,7 @@ func TestWorker_EmptyModulesListMeansNothing(t *testing.T) {
 
 func TestWorker_InvokeFilesystemRead_RoundTrip(t *testing.T) {
 	tmp := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tmp, "hello.txt"), []byte("fluxrt-worker-live"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "hello.txt"), []byte("tide-worker-live"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -175,8 +175,8 @@ func TestWorker_InvokeFilesystemRead_RoundTrip(t *testing.T) {
 		Binary: exe,
 		Count:  1,
 		Env: map[string]string{
-			"FLUXRT_WORKER_MODULES":           "filesystem",
-			"FLUXRT_MODULE_FILESYSTEM_CONFIG": cfg,
+			"TIDE_WORKER_MODULES":           "filesystem",
+			"TIDE_MODULE_FILESYSTEM_CONFIG": cfg,
 		},
 		StartTimeout: 10 * time.Second,
 	}); err != nil {
@@ -208,7 +208,7 @@ func TestWorker_InvokeFilesystemRead_RoundTrip(t *testing.T) {
 		t.Errorf("DurationMs negative : %d", resp.DurationMs)
 	}
 	gotData, _ := json.Marshal(resp.Result.Data)
-	if !contains([]string{string(gotData)}, "fluxrt-worker-live") {
+	if !contains([]string{string(gotData)}, "tide-worker-live") {
 		t.Errorf("expected file content in Result.Data ; got %s", gotData)
 	}
 }
@@ -246,8 +246,8 @@ func TestWorker_ConcurrentInvokes(t *testing.T) {
 	if err := m.Spawn(ctx, worker.Spec{
 		Kind: "pool-concurrent", Binary: exe, Count: 1,
 		Env: map[string]string{
-			"FLUXRT_WORKER_MODULES":           "filesystem",
-			"FLUXRT_MODULE_FILESYSTEM_CONFIG": cfg,
+			"TIDE_WORKER_MODULES":           "filesystem",
+			"TIDE_MODULE_FILESYSTEM_CONFIG": cfg,
 		},
 		StartTimeout: 10 * time.Second,
 	}); err != nil {

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/models"
 	"io"
 	"net/http"
 	"os"
@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/routehealth"
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/background"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 // instanceID names the process answering. The live counters below live in one
@@ -31,7 +31,7 @@ import (
 //
 // Resolved once - a hostname lookup has no business on a request.
 var instanceIDOnce = sync.OnceValue(func() string {
-	if v := strings.TrimSpace(os.Getenv("FLUXRT_INSTANCE_ID")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("TIDE_INSTANCE_ID")); v != "" {
 		return v
 	}
 	if hn, err := os.Hostname(); err == nil && hn != "" {
@@ -941,7 +941,7 @@ var sensitiveRuntimeFlags = []map[string]any{
 		"description": "Cross-worker quota coordination. Empty = single-process mode."},
 	{"key": "database_url", "group": "core",
 		"label":       "Database URL",
-		"description": "Async SQLAlchemy URL. Same Postgres as fluxrt-auth."},
+		"description": "Async SQLAlchemy URL. Same Postgres as tide-auth."},
 	{"key": "auth_jwks_url", "group": "core",
 		"label":       "Auth JWKS URL",
 		"description": "Where the gateway pulls public keys for JWT verification."},
@@ -1037,13 +1037,13 @@ func (h *AdminHandler) RuntimeSettings(w http.ResponseWriter, r *http.Request) {
 		raw := ""
 		switch key {
 		case "database_url":
-			raw = os.Getenv("FLUXRT_GATEWAY_DATABASE_URL")
+			raw = os.Getenv("TIDE_GATEWAY_DATABASE_URL")
 		case "auth_jwks_url":
-			raw = os.Getenv("FLUXRT_GATEWAY_AUTH_JWKS_URL")
+			raw = os.Getenv("TIDE_GATEWAY_AUTH_JWKS_URL")
 		case "cache_redis_url":
-			raw = os.Getenv("FLUXRT_GATEWAY_CACHE_REDIS_URL")
+			raw = os.Getenv("TIDE_GATEWAY_CACHE_REDIS_URL")
 		case "quota_redis_url":
-			raw = os.Getenv("FLUXRT_GATEWAY_QUOTA_REDIS_URL")
+			raw = os.Getenv("TIDE_GATEWAY_QUOTA_REDIS_URL")
 		}
 		row := make(map[string]any, len(spec)+2)
 		for k, v := range spec {

@@ -5,8 +5,8 @@ import (
 	"math"
 	"regexp"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
 )
 
 const maxExactInteger = 1 << 53

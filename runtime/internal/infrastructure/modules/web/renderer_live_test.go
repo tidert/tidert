@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 // Live end-to-end test against the REAL Cloudflare Browser Rendering API,
@@ -17,13 +17,13 @@ import (
 // Skipped unless creds are provided, so it is safe to commit and never runs in
 // CI without a token:
 //
-//	FLUXRT_CF_ACCOUNT=<account-id> FLUXRT_CF_TOKEN=<api-token> \
+//	TIDE_CF_ACCOUNT=<account-id> TIDE_CF_TOKEN=<api-token> \
 //	  go test ./internal/infrastructure/modules/web/ -run TestLive_CloudflareFetch -v
 func TestLive_CloudflareFetch(t *testing.T) {
-	acct := os.Getenv("FLUXRT_CF_ACCOUNT")
-	token := os.Getenv("FLUXRT_CF_TOKEN")
+	acct := os.Getenv("TIDE_CF_ACCOUNT")
+	token := os.Getenv("TIDE_CF_TOKEN")
 	if acct == "" || token == "" {
-		t.Skip("set FLUXRT_CF_ACCOUNT and FLUXRT_CF_TOKEN to run the live Cloudflare renderer test")
+		t.Skip("set TIDE_CF_ACCOUNT and TIDE_CF_TOKEN to run the live Cloudflare renderer test")
 	}
 
 	m := &Module{}
@@ -77,10 +77,10 @@ func TestLive_CloudflareFetch(t *testing.T) {
 // Here we just prove the renderer path returns non-empty rendered HTML for a
 // JS-driven page (React docs), which a naive scrape often gets as an empty shell.
 func TestLive_CloudflareRendersJSPage(t *testing.T) {
-	acct := os.Getenv("FLUXRT_CF_ACCOUNT")
-	token := os.Getenv("FLUXRT_CF_TOKEN")
+	acct := os.Getenv("TIDE_CF_ACCOUNT")
+	token := os.Getenv("TIDE_CF_TOKEN")
 	if acct == "" || token == "" {
-		t.Skip("set FLUXRT_CF_ACCOUNT and FLUXRT_CF_TOKEN to run the live Cloudflare renderer test")
+		t.Skip("set TIDE_CF_ACCOUNT and TIDE_CF_TOKEN to run the live Cloudflare renderer test")
 	}
 	m := &Module{}
 	if err := m.Init(context.Background(), map[string]any{

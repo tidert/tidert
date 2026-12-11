@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/catalog"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/compiler"
-	_ "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/filesystem"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/catalog"
+	"github.com/tidert/tidert/runtime/pkg/harness/harnesstest/compiler"
+	_ "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/filesystem"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func compileFlowYAML(t *testing.T, yaml string) *schema.AppDefinition {

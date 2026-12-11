@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func newChannelConnectorDaemon(t *testing.T, toolsByApp map[string][]string) *Daemon {
@@ -29,11 +29,11 @@ func newChannelConnectorDaemon(t *testing.T, toolsByApp map[string][]string) *Da
 		t.Fatalf("migrate: %v", err)
 	}
 	mkSession(t, d, "chan-sess", "alice", "channel-x")
-	mkSession(t, d, "member-sess", "alice", "fluxrt-code")
-	mkSession(t, d, "solo-sess", "alice", "fluxrt-code")
+	mkSession(t, d, "member-sess", "alice", "tide-code")
+	mkSession(t, d, "solo-sess", "alice", "tide-code")
 	if err := d.gdb.Create(&models.ChannelMemberSession{
 		ChannelSession: "chan-sess", Handle: "code", Principal: "alice",
-		MemberApp: "fluxrt-code", MemberSession: "member-sess", CreatedAt: time.Now().UTC(),
+		MemberApp: "tide-code", MemberSession: "member-sess", CreatedAt: time.Now().UTC(),
 	}).Error; err != nil {
 		t.Fatalf("seed member: %v", err)
 	}
@@ -49,8 +49,8 @@ func newChannelConnectorDaemon(t *testing.T, toolsByApp map[string][]string) *Da
 		_ = json.NewEncoder(w).Encode(map[string]any{"tools": tools})
 	}))
 	t.Cleanup(hub.Close)
-	t.Setenv("FLUXRT_CONNECTORS_URL", hub.URL)
-	t.Setenv("FLUXRT_CONNECTORS_SECRET", "s")
+	t.Setenv("TIDE_CONNECTORS_URL", hub.URL)
+	t.Setenv("TIDE_CONNECTORS_SECRET", "s")
 	client, ok := connector.NewClient()
 	if !ok {
 		t.Fatal("connector client not configured")
@@ -80,12 +80,12 @@ func TestChannelAppForSession(t *testing.T) {
 
 func TestConnectorAppForCall_NormalSessionUnchanged(t *testing.T) {
 	d := newChannelConnectorDaemon(t, map[string][]string{
-		"fluxrt-code": {"gmail.send"},
-		"channel-x":   {"slack.post"},
+		"tide-code": {"gmail.send"},
+		"channel-x": {"slack.post"},
 	})
 	ctx := context.Background()
 	for _, action := range []string{"gmail.send", "slack.post", "unknown.tool"} {
-		if got := d.connectorAppForCall(ctx, "solo-sess", "fluxrt-code", "alice", action); got != "fluxrt-code" {
+		if got := d.connectorAppForCall(ctx, "solo-sess", "tide-code", "alice", action); got != "tide-code" {
 			t.Fatalf("normal session %s must stay on its app, got %q", action, got)
 		}
 	}
@@ -93,17 +93,17 @@ func TestConnectorAppForCall_NormalSessionUnchanged(t *testing.T) {
 
 func TestConnectorAppForCall_MemberPrefersOwnAppThenChannel(t *testing.T) {
 	d := newChannelConnectorDaemon(t, map[string][]string{
-		"fluxrt-code": {"gmail.send"},
-		"channel-x":   {"slack.post", "gmail.send"},
+		"tide-code": {"gmail.send"},
+		"channel-x": {"slack.post", "gmail.send"},
 	})
 	ctx := context.Background()
-	if got := d.connectorAppForCall(ctx, "member-sess", "fluxrt-code", "alice", "gmail.send"); got != "fluxrt-code" {
+	if got := d.connectorAppForCall(ctx, "member-sess", "tide-code", "alice", "gmail.send"); got != "tide-code" {
 		t.Fatalf("a tool the member app grants stays on the member app, got %q", got)
 	}
-	if got := d.connectorAppForCall(ctx, "member-sess", "fluxrt-code", "alice", "slack.post"); got != "channel-x" {
+	if got := d.connectorAppForCall(ctx, "member-sess", "tide-code", "alice", "slack.post"); got != "channel-x" {
 		t.Fatalf("a tool only the channel grants runs under the channel app, got %q", got)
 	}
-	if got := d.connectorAppForCall(ctx, "member-sess", "fluxrt-code", "alice", "unknown.tool"); got != "fluxrt-code" {
+	if got := d.connectorAppForCall(ctx, "member-sess", "tide-code", "alice", "unknown.tool"); got != "tide-code" {
 		t.Fatalf("an ungranted tool keeps the member app, got %q", got)
 	}
 }
@@ -125,9 +125,9 @@ func TestGetChannelMembers_ExactMappingOwnerOnly(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 	for _, row := range []models.ChannelMemberSession{
-		{ChannelSession: sid, Handle: "code", Principal: "alice", MemberApp: "fluxrt-code", MemberSession: "m-code", CreatedAt: time.Now().UTC()},
+		{ChannelSession: sid, Handle: "code", Principal: "alice", MemberApp: "tide-code", MemberSession: "m-code", CreatedAt: time.Now().UTC()},
 		{ChannelSession: sid, Handle: "chat", Principal: "alice", MemberApp: "chat", MemberSession: "m-chat", CreatedAt: time.Now().UTC()},
-		{ChannelSession: "other-thread", Handle: "code", Principal: "alice", MemberApp: "fluxrt-code", MemberSession: "m-thread", CreatedAt: time.Now().UTC()},
+		{ChannelSession: "other-thread", Handle: "code", Principal: "alice", MemberApp: "tide-code", MemberSession: "m-thread", CreatedAt: time.Now().UTC()},
 	} {
 		if err := h.daemon.gdb.Create(&row).Error; err != nil {
 			t.Fatalf("seed: %v", err)

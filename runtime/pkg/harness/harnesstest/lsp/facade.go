@@ -3,4 +3,4 @@
 // Package lsp is the part of internal/infrastructure/modules/lsp a harness may use.
 package lsp
 
-import _ "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/lsp"
+import _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/lsp"

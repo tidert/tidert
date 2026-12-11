@@ -10,10 +10,10 @@ import (
 )
 
 func TestLive_StreamReceivesFinal(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE") != "1" {
-		t.Skip("set FLUXRT_LIVE=1 to run the live streaming test")
+	if os.Getenv("TIDE_LIVE") != "1" {
+		t.Skip("set TIDE_LIVE=1 to run the live streaming test")
 	}
-	base := os.Getenv("FLUXRT_URL")
+	base := os.Getenv("TIDE_URL")
 	if base == "" {
 		base = "http://127.0.0.1:8000"
 	}
@@ -21,7 +21,7 @@ func TestLive_StreamReceivesFinal(t *testing.T) {
 	if err != nil || creds == nil {
 		t.Fatalf("load credentials: %v", err)
 	}
-	appID := os.Getenv("FLUXRT_APP")
+	appID := os.Getenv("TIDE_APP")
 	if appID == "" {
 		appID = "approve-probe"
 	}

@@ -63,7 +63,7 @@ func TestWorkdirHasContent_IgnoresMeta(t *testing.T) {
 		t.Fatal(err)
 	}
 	if workdirHasContent(wd) {
-		t.Fatal(".git/.fluxrt should not count as trackable content")
+		t.Fatal(".git/.tide should not count as trackable content")
 	}
 	if err := os.WriteFile(filepath.Join(wd, "app.tsx"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)

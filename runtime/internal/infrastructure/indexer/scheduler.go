@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/robfig/cron/v3"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type scheduler struct {

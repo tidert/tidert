@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime"
+	"github.com/tidert/tidert/harness/internal/runtime"
 )
 
 type askRecord struct{ app, agent, session string }
@@ -33,13 +33,13 @@ func TestAskAgent_ToResolvesTheIdentityInTheCallersWorkspace(t *testing.T) {
 		IdentityResolver: func(_ context.Context, userID, handle string) (string, string, error) {
 			asked = append(asked, userID+"|"+handle)
 			if handle == "@lea" {
-				return "fluxrt-code", "reviewer", nil
+				return "tide-code", "reviewer", nil
 			}
 			return "", "", errors.New("not found")
 		},
 	}
 	out := m.handleAskAgent(context.Background(), askCall(map[string]any{"to": "@lea"}))
-	if out.Status != "completed" || len(rec.asks) != 1 || rec.asks[0] != (askRecord{"fluxrt-code", "reviewer", ""}) {
+	if out.Status != "completed" || len(rec.asks) != 1 || rec.asks[0] != (askRecord{"tide-code", "reviewer", ""}) {
 		t.Fatalf("@lea must reach its app and agent: %+v %+v", out, rec.asks)
 	}
 	if len(asked) != 1 || asked[0] != "alice|@lea" {
@@ -57,8 +57,8 @@ func TestAskAgent_AppIDStillWorksExactlyAsBefore(t *testing.T) {
 		AgentMessenger:   rec,
 		IdentityResolver: func(context.Context, string, string) (string, string, error) { calls++; return "x", "", nil },
 	}
-	m.handleAskAgent(context.Background(), askCall(map[string]any{"app_id": "fluxrt-docx", "to": "@lea"}))
-	if calls != 0 || len(rec.asks) != 1 || rec.asks[0].app != "fluxrt-docx" {
+	m.handleAskAgent(context.Background(), askCall(map[string]any{"app_id": "tide-docx", "to": "@lea"}))
+	if calls != 0 || len(rec.asks) != 1 || rec.asks[0].app != "tide-docx" {
 		t.Fatalf("an explicit app_id wins and never consults the directory: calls=%d asks=%+v", calls, rec.asks)
 	}
 	noDir := &MetaDispatcher{AgentMessenger: &recordingMessenger{}}

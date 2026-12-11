@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/meta"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/subagent"
+	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/subagent"
 )
 
 type liveAgentAdapter struct{ m *subagent.Manager }

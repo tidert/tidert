@@ -4,7 +4,7 @@ title: Security Architecture
 sidebar_position: 11
 ---
 
-FluxRT's security model has two independent surfaces, each
+TideRT's security model has two independent surfaces, each
 configured by its own block in the YAML and enforced at a different
 layer:
 

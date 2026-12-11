@@ -26,7 +26,7 @@ var (
 func buildDummyWorker(t *testing.T) string {
 	t.Helper()
 	dummyOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-worker-dummy-*")
+		dir, err := os.MkdirTemp("", "tide-worker-dummy-*")
 		if err != nil {
 			dummyErr = err
 			return
@@ -36,7 +36,7 @@ func buildDummyWorker(t *testing.T) string {
 			exe += ".exe"
 		}
 		cmd := exec.Command("go", "build", "-o", exe,
-			"github.com/fluxrt/fluxrt/runtime/cmd/fluxrt-worker-dummy")
+			"github.com/tidert/tidert/runtime/cmd/tide-worker-dummy")
 		cmd.Stdout = io.Discard
 		cmd.Stderr = io.Discard
 		if err := cmd.Run(); err != nil {

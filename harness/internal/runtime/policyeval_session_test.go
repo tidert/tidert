@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 type specLookup map[string]*tool.Spec
@@ -18,7 +18,7 @@ func (s specLookup) LookupToolSpec(_, _, module, action string) *tool.Spec {
 func restrictedApp(caps *schema.CapabilitiesConfig) (*appmgr.RuntimeApp, *schema.Agent) {
 	agent := &schema.Agent{ID: "main", Modules: schema.AgentModules{{ID: "filesystem"}}}
 	app := &appmgr.RuntimeApp{
-		Meta:       &appmgr.App{AppID: "fluxrt-research", Enabled: true},
+		Meta:       &appmgr.App{AppID: "tide-research", Enabled: true},
 		Definition: &schema.AppDefinition{Tools: &schema.ToolsBlock{Capabilities: caps}},
 	}
 	return app, agent
@@ -37,7 +37,7 @@ func evaluatorFor(sessions map[string][]string) *DefaultPolicyEvaluator {
 
 func eval(e *DefaultPolicyEvaluator, app *appmgr.RuntimeApp, agent *schema.Agent, sid, module, action string) bool {
 	d := e.Evaluate(context.Background(), EvaluateInput{
-		AppID: "fluxrt-research", SessionID: sid, UserID: "alice",
+		AppID: "tide-research", SessionID: sid, UserID: "alice",
 		Module: module, Action: action, App: app, Agent: agent,
 	})
 	if d.IsBlocking() {

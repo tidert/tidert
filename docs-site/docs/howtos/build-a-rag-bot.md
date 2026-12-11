@@ -25,7 +25,7 @@ unchanged.
 ## Prerequisites
 
 - A running daemon (with the gateway component up; embeddings go
-  through it). `fluxrtd -config config.yaml run` covers both.
+  through it). `tided -config config.yaml run` covers both.
 - An authenticated user in the daemon.
 - A `deepseek_main` credential (or whatever provider you prefer)
   in the per-user vault. Adjust the `brain` block to taste.
@@ -133,8 +133,8 @@ ui:
 ## Deploy and chat
 
 ```bash
-fluxrt install rag-bot.yaml
-fluxrt chat rag-bot --workdir ./rag-data
+tide install rag-bot.yaml
+tide chat rag-bot --workdir ./rag-data
 ```
 
 The CLI doesn't prompt for a working directory - it silently

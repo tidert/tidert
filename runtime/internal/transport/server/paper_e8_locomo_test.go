@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/bifrost"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm/bifrost"
 )
 
 type e8Turn struct {
@@ -148,11 +148,11 @@ func e8Recall(logged []e8Logged, cutoff uint64, question string, budget int) str
 }
 
 func TestPaperE8_LoCoMo(t *testing.T) {
-	path := os.Getenv("FLUXRT_PAPER_E8")
+	path := os.Getenv("TIDE_PAPER_E8")
 	data := os.Getenv("E8_DATA")
 	token := os.Getenv("E6_GATEWAY_TOKEN")
 	if path == "" || data == "" || token == "" {
-		t.Skip("set FLUXRT_PAPER_E8=<csv path>, E8_DATA=<locomo10.json> and E6_GATEWAY_TOKEN to run the public-benchmark experiment")
+		t.Skip("set TIDE_PAPER_E8=<csv path>, E8_DATA=<locomo10.json> and E6_GATEWAY_TOKEN to run the public-benchmark experiment")
 	}
 	raw, err := os.ReadFile(data)
 	if err != nil {
@@ -191,7 +191,7 @@ func TestPaperE8_LoCoMo(t *testing.T) {
 	model.summaryThink = e1Env("E6_SUMMARY_THINK_TOKENS", 0)
 	model.gateway = os.Getenv("E6_GATEWAY_URL")
 	if model.gateway == "" {
-		model.gateway = "https://gateway.fluxrt.dev/v1"
+		model.gateway = "https://gateway.tidert.dev/v1"
 	}
 
 	f, err := os.Create(path)

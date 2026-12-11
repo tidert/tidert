@@ -22,7 +22,7 @@ var safeEnvKeys = map[string]bool{
 }
 
 var blockedEnvKeys = map[string]bool{
-	"FLUXRT_DB_URL": true, "FLUXRT_SECRET_KEY": true, "DATABASE_URL": true,
+	"TIDE_DB_URL": true, "TIDE_SECRET_KEY": true, "DATABASE_URL": true,
 	"DB_PASSWORD": true, "AWS_SECRET_ACCESS_KEY": true, "PRIVATE_KEY": true, "SSL_KEY": true,
 }
 

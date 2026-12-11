@@ -3,7 +3,7 @@ package bifrost
 import (
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
 const recapSentinel = "<recap>"

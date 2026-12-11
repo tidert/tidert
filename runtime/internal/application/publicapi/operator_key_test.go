@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// `fluxrtd key create --agent shop-assistant`: the key works at once, for
+// `tided key create --agent shop-assistant`: the key works at once, for
 // those agents only.
 func TestCreateOperatorKey_AKeyThatWorksForItsAgents(t *testing.T) {
 	s := newTestStore(t)

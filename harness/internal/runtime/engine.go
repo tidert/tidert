@@ -18,31 +18,31 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/behavior"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/prompt"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/flow"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/projectsettings"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/turn"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/adapter"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/approval"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/attachments"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/docextract"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/errclass"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/hooks"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
-	coremw "github.com/fluxrt/fluxrt/runtime/pkg/harness/middleware"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/ports"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/safego"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/toolname"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/workdir"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/harness/internal/runtime/behavior"
+	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/harness/internal/runtime/flow"
+	"github.com/tidert/tidert/harness/internal/runtime/projectsettings"
+	"github.com/tidert/tidert/harness/internal/runtime/turn"
+	"github.com/tidert/tidert/runtime/pkg/harness/adapter"
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/approval"
+	"github.com/tidert/tidert/runtime/pkg/harness/attachments"
+	"github.com/tidert/tidert/runtime/pkg/harness/contextcompact"
+	"github.com/tidert/tidert/runtime/pkg/harness/contextsvc"
+	"github.com/tidert/tidert/runtime/pkg/harness/docextract"
+	"github.com/tidert/tidert/runtime/pkg/harness/errclass"
+	"github.com/tidert/tidert/runtime/pkg/harness/hooks"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	coremw "github.com/tidert/tidert/runtime/pkg/harness/middleware"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/ports"
+	"github.com/tidert/tidert/runtime/pkg/harness/safego"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/workdir"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type AppLookup interface {
@@ -385,7 +385,7 @@ func (e *Engine) buildAssistantParts(ctx context.Context, resp *llm.ChatResponse
 // separate from MediaGenerator/LLMChat rather than widening either: BYOK
 // video calls the resolved provider directly (needs req's BYOK/APIKey/
 // BaseURL), while MediaGenerator's gateway path only ever needs a bearer
-// JWT for FluxRT's own gateway.
+// JWT for TideRT's own gateway.
 type VideoGenerator interface {
 	GenerateVideo(ctx context.Context, req *llm.VideoRequest) (*llm.VideoResponse, error)
 }
@@ -648,7 +648,7 @@ func (e *Engine) seedTemplateWorkdir(in TurnInput, app *appmgr.RuntimeApp, tpl *
 	if entries, err := os.ReadDir(dst); err == nil {
 		for _, e := range entries {
 			name := e.Name()
-			// Dot-entries (.fluxrt) and the upload-created `attachments/` don't
+			// Dot-entries (.tide) and the upload-created `attachments/` don't
 			// count as "the user already has a project" — a first message WITH a
 			// file attached must still seed the template, or the app loses its
 			// whole engine (export, presenter).
@@ -1061,7 +1061,7 @@ func (e *Engine) runPhases(
 		var resolved bool
 		apiKey, baseURL, resolved = e.resolveByokAuth(ctx, agent.Brain, in.UserID)
 		// Without a key the call goes out unauthenticated and comes back a bare
-		// "provider API error (status 401)", which reads as an expired FluxRT
+		// "provider API error (status 401)", which reads as an expired TideRT
 		// session and sends the user to log in again. A base_url alone does not
 		// save it. Say what is actually missing instead.
 		if !resolved && apiKey == "" {
@@ -2051,7 +2051,7 @@ func interruptMarker(cause error) string {
 		}
 	}
 	// Wrap in a runtime directive: the model still reads it (to continue where it
-	// was cut off), but the chat UI hides it like every other <fluxrt-directive>.
+	// was cut off), but the chat UI hides it like every other <tide-directive>.
 	return "\n\n" + wrapRuntimeDirective("interrupted", "info",
 		"Response interrupted before completion — "+reason+". Continue from this point if the task is unfinished.")
 }

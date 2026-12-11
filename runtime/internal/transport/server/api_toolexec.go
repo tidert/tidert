@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
 	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 type toolExecRequest struct {

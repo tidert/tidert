@@ -1,13 +1,13 @@
 ---
 id: index
-title: FluxRT Documentation
+title: TideRT Documentation
 slug: /
 ---
 
-# FluxRT
+# TideRT
 
 Build AI agent apps in YAML. You declare agents, tools, security,
-and UI; FluxRT runs them.
+and UI; TideRT runs them.
 
 ```yaml title="hello.yaml"
 app:
@@ -28,22 +28,22 @@ agents:
 ```
 
 ```bash
-fluxrt install hello.yaml
-fluxrt chat hello
+tide install hello.yaml
+tide chat hello
 # -> pong
 ```
 
 Use the copy button on code blocks to paste examples into your
 own files.
 
-**Plug in your product:** [Connect your product](https://github.com/fluxrt/fluxrt/tree/main/runtime/examples/connect-your-product),
+**Plug in your product:** [Connect your product](https://github.com/tidert/tidert/tree/main/runtime/examples/connect-your-product),
 then [Plug in your interface](api/api-your-interface.md).
 
 ---
 
 ## Where to start
 
-1. [Install](/docs/install) FluxRT on your machine.
+1. [Install](/docs/install) TideRT on your machine.
 2. Follow the [Tutorial](/docs/tutorial/) from hello-world to a
    production-shaped app.
 3. Keep [Language](/docs/language/) open while you edit YAML.
@@ -58,7 +58,7 @@ Practical recipes: [How-tos](/docs/howtos/). Sample shapes:
 
 ## The app YAML
 
-A FluxRT app is one YAML file (or a small bundle directory).
+A TideRT app is one YAML file (or a small bundle directory).
 The usual top-level blocks:
 
 | Block | Purpose | Reference |
@@ -80,14 +80,14 @@ YAML server-side and reports diagnostics if anything's wrong,
 so there's no separate dry-run step needed:
 
 ```bash
-fluxrt install path/to/app.yaml
+tide install path/to/app.yaml
 ```
 
 ---
 
 ## Documentation scope
 
-These docs explain **how to write FluxRT applications in YAML**.
+These docs explain **how to write TideRT applications in YAML**.
 They are not an internal handbook of the runtime process or its
 HTTP surface. Stay on Language, Tutorial, Modules, and Concepts
 above.

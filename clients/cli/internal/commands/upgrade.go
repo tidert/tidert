@@ -23,7 +23,7 @@ func NewUpgrade() *cobra.Command {
 	var checkOnly bool
 	cmd := &cobra.Command{
 		Use:   "upgrade",
-		Short: "Check for and apply fluxrt updates",
+		Short: "Check for and apply tide updates",
 		Long: "Detect the latest release on GitHub, compare with the installed " +
 			"version, download and install the bundle if a newer version is available.",
 		Args: cobra.NoArgs,
@@ -38,20 +38,20 @@ func NewUpgrade() *cobra.Command {
 func runUpgrade(ctx context.Context, checkOnly bool) error {
 	current := Version
 	if current == "dev" {
-		fmt.Println("fluxrt upgrade: development build — skipping update check")
+		fmt.Println("tide upgrade: development build — skipping update check")
 		return nil
 	}
 	if !strings.HasPrefix(current, "v") {
 		current = "v" + current
 	}
 
-	repo := selfupdate.NewRepositorySlug("fluxrt", "fluxrt")
+	repo := selfupdate.NewRepositorySlug("tide", "tide")
 	latest, found, err := selfupdate.DetectLatest(ctx, repo)
 	if err != nil {
 		return fmt.Errorf("checking for updates: %w", err)
 	}
 	if !found {
-		fmt.Println("No releases found for fluxrt/fluxrt")
+		fmt.Println("No releases found for tidert/tidert")
 		return nil
 	}
 
@@ -62,7 +62,7 @@ func runUpgrade(ctx context.Context, checkOnly bool) error {
 
 	cmp := semver.Compare(latestVer, current)
 	if cmp <= 0 {
-		fmt.Printf("fluxrt %s is up to date\n", Version)
+		fmt.Printf("tide %s is up to date\n", Version)
 		return nil
 	}
 
@@ -72,15 +72,15 @@ func runUpgrade(ctx context.Context, checkOnly bool) error {
 	}
 
 	versionDir := strings.TrimPrefix(latestVer, "v")
-	assetName := fmt.Sprintf("fluxrt-%s-%s-%s.tar.gz", versionDir, runtime.GOOS, runtime.GOARCH)
-	downloadURL := fmt.Sprintf("https://github.com/fluxrt/fluxrt/releases/download/%s/%s", latestVer, assetName)
+	assetName := fmt.Sprintf("tide-%s-%s-%s.tar.gz", versionDir, runtime.GOOS, runtime.GOARCH)
+	downloadURL := fmt.Sprintf("https://github.com/tidert/tidert/releases/download/%s/%s", latestVer, assetName)
 
 	instDir, err := installDir()
 	if err != nil {
 		return fmt.Errorf("install directory: %w", err)
 	}
 
-	tmpDir, err := os.MkdirTemp("", "fluxrt-upgrade-*")
+	tmpDir, err := os.MkdirTemp("", "tide-upgrade-*")
 	if err != nil {
 		return fmt.Errorf("temp dir: %w", err)
 	}
@@ -115,7 +115,7 @@ func runUpgrade(ctx context.Context, checkOnly bool) error {
 		return fmt.Errorf("bin links: %w", err)
 	}
 
-	fmt.Printf("fluxrt %s installed in %s\n", latestVer, verDir)
+	fmt.Printf("tide %s installed in %s\n", latestVer, verDir)
 	fmt.Println("Binaries updated.")
 
 	restartDaemon()
@@ -126,20 +126,20 @@ func runUpgrade(ctx context.Context, checkOnly bool) error {
 func installDir() (string, error) {
 	if runtime.GOOS == "windows" {
 		if local := os.Getenv("LOCALAPPDATA"); local != "" {
-			return filepath.Join(local, "fluxrt"), nil
+			return filepath.Join(local, "tide"), nil
 		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".local", "fluxrt"), nil
+	return filepath.Join(home, ".local", "tide"), nil
 }
 
 func userBinDir() (string, error) {
 	if runtime.GOOS == "windows" {
 		if local := os.Getenv("LOCALAPPDATA"); local != "" {
-			return filepath.Join(local, "fluxrt", "bin"), nil
+			return filepath.Join(local, "tide", "bin"), nil
 		}
 	}
 	home, err := os.UserHomeDir()
@@ -166,7 +166,7 @@ func ensureBinLinks(instDir string) error {
 	}
 
 	currentLink := filepath.Join(instDir, "current")
-	for _, name := range []string{"fluxrtd", "fluxrt", "fluxrt-gateway"} {
+	for _, name := range []string{"tided", "tide", "tide-gateway"} {
 		target := filepath.Join(currentLink, exe(name))
 		dst := filepath.Join(binDir, exe(name))
 		if _, err := os.Stat(target); err != nil {
@@ -277,31 +277,31 @@ func extractTarball(src, dst string) error {
 func restartDaemon() {
 	switch runtime.GOOS {
 	case "linux":
-		out, err := exec.Command("systemctl", "--user", "is-active", "fluxrtd").Output()
+		out, err := exec.Command("systemctl", "--user", "is-active", "tided").Output()
 		if err == nil && strings.TrimSpace(string(out)) == "active" {
-			if exec.Command("systemctl", "--user", "restart", "fluxrtd").Run() == nil {
-				fmt.Println("→ Restarted fluxrtd (systemd)")
+			if exec.Command("systemctl", "--user", "restart", "tided").Run() == nil {
+				fmt.Println("→ Restarted tided (systemd)")
 			}
 		}
 	case "darwin":
 		uid := fmt.Sprintf("%d", os.Getuid())
-		svc := "gui/" + uid + "/fluxrtd"
+		svc := "gui/" + uid + "/tided"
 		if _, err := exec.Command("launchctl", "print", svc).Output(); err == nil {
 			exec.Command("launchctl", "bootout", svc).Run()
-			plist := filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", "fluxrtd.plist")
+			plist := filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", "tided.plist")
 			if _, err := os.Stat(plist); err == nil {
 				if exec.Command("launchctl", "bootstrap", "gui/"+uid, plist).Run() == nil {
-					fmt.Println("→ Restarted fluxrtd (launchd)")
+					fmt.Println("→ Restarted tided (launchd)")
 				}
 			}
 		}
 	case "windows":
-		out, _ := exec.Command("sc", "query", "fluxrtd").Output()
+		out, _ := exec.Command("sc", "query", "tided").Output()
 		if strings.Contains(string(out), "RUNNING") {
-			exec.Command("sc", "stop", "fluxrtd").Run()
+			exec.Command("sc", "stop", "tided").Run()
 			time.Sleep(2 * time.Second)
-			if exec.Command("sc", "start", "fluxrtd").Run() == nil {
-				fmt.Println("→ Restarted fluxrtd (Windows SCM)")
+			if exec.Command("sc", "start", "tided").Run() == nil {
+				fmt.Println("→ Restarted tided (Windows SCM)")
 			}
 		}
 	}

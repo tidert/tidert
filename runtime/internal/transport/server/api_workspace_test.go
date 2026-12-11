@@ -47,13 +47,13 @@ func TestWorkspace_IsBinaryContent(t *testing.T) {
 }
 
 func TestWorkspace_IsShadowRel(t *testing.T) {
-	shadow := []string{".fluxrt", ".fluxrt/git/HEAD", "./.fluxrt/objects/ab", ".fluxrt\\git\\HEAD"}
+	shadow := []string{".tide", ".tide/git/HEAD", "./.tide/objects/ab", ".tide\\git\\HEAD"}
 	for _, p := range shadow {
 		if !isShadowRel(p) {
 			t.Errorf("isShadowRel(%q) = false, want true", p)
 		}
 	}
-	ok := []string{"src/main.go", ".fluxrtrc", ".gitignore", "a/.fluxrt-notes.md", "package.json"}
+	ok := []string{"src/main.go", ".tiderc", ".gitignore", "a/.tide-notes.md", "package.json"}
 	for _, p := range ok {
 		if isShadowRel(p) {
 			t.Errorf("isShadowRel(%q) = true, want false", p)
@@ -107,7 +107,7 @@ func TestWorkspace_FileRoute_Isolation(t *testing.T) {
 
 	mustWrite(t, filepath.Join(wd, "hello.txt"), "hi there")
 	mustWrite(t, filepath.Join(wd, "sub", "nested.go"), "package sub\n")
-	mustWrite(t, filepath.Join(wd, ".fluxrt", "git", "HEAD"), "ref: refs/heads/master\n")
+	mustWrite(t, filepath.Join(wd, ".tide", "git", "HEAD"), "ref: refs/heads/master\n")
 	if err := os.WriteFile(filepath.Join(wd, "bin.dat"), []byte{0x00, 0x01, 0x02, 'X'}, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestWorkspace_FileRoute_Isolation(t *testing.T) {
 		t.Fatalf("binary not flagged: binary=%v content=%q", got.Payload.Binary, got.Payload.Content)
 	}
 
-	if code, _ = h.do(t, "GET", base+".fluxrt%2Fgit%2FHEAD", "user-A", ""); code != http.StatusForbidden {
+	if code, _ = h.do(t, "GET", base+".tide%2Fgit%2FHEAD", "user-A", ""); code != http.StatusForbidden {
 		t.Fatalf("shadow path: expected 403, got %d", code)
 	}
 

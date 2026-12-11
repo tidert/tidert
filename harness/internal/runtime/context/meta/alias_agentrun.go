@@ -1,8 +1,8 @@
 package meta
 
-import "github.com/fluxrt/fluxrt/runtime/pkg/harness"
+import "github.com/tidert/tidert/runtime/pkg/harness"
 
-// Moved to github.com/fluxrt/fluxrt/runtime/pkg/harness; these names keep the callers compiling unchanged.
+// Moved to github.com/tidert/tidert/runtime/pkg/harness; these names keep the callers compiling unchanged.
 type AgentDirectoryEntry = harness.AgentDirectoryEntry
 type AgentManager = harness.AgentManager
 type AgentMessenger = harness.AgentMessenger

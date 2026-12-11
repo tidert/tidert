@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/models"
 )
 
 type fakeModels map[string]models.Model

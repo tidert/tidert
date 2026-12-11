@@ -38,7 +38,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 const (

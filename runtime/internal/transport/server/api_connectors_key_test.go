@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 func TestConnectKey_RelaysTheSignedInUsersKeyToTheHub(t *testing.T) {
@@ -32,8 +32,8 @@ func TestConnectKey_RelaysTheSignedInUsersKeyToTheHub(t *testing.T) {
 		_, _ = w.Write([]byte(`{"connected":true}`))
 	}))
 	defer hub.Close()
-	t.Setenv("FLUXRT_CONNECTORS_URL", hub.URL)
-	t.Setenv("FLUXRT_CONNECTORS_SECRET", "svc-secret")
+	t.Setenv("TIDE_CONNECTORS_URL", hub.URL)
+	t.Setenv("TIDE_CONNECTORS_SECRET", "svc-secret")
 	d := &Daemon{}
 
 	call := func(user, body string) (int, string) {

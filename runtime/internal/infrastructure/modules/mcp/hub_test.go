@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/mcphub"
 )
 
 func TestResolveInstallHub_SplitsSecrets(t *testing.T) {
@@ -52,11 +52,11 @@ func TestResolveInstallHub_OAuthAuthType(t *testing.T) {
 }
 
 func TestResolveInstallHub_Hosted(t *testing.T) {
-	hosted := "https://hosted.fluxrt.dev/mcp/slack"
+	hosted := "https://hosted.tidert.dev/mcp/slack"
 	e := mcphub.FeaturedEntry{
 		ServerID: "slack", DisplayName: "Slack", Transport: "stdio", Command: "npx",
 		HostedURL:      &hosted,
-		FluxRTProvided: map[string]string{"Authorization": "Bearer managed-token"},
+		TideRTProvided: map[string]string{"Authorization": "Bearer managed-token"},
 	}
 	res, ok := ResolveInstallHub(context.Background(), e, nil)
 	if !ok {
@@ -69,7 +69,7 @@ func TestResolveInstallHub_Hosted(t *testing.T) {
 		t.Fatalf("auth_type=%q want hosted", res.AuthType)
 	}
 	if res.Secrets["Authorization"] != "Bearer managed-token" {
-		t.Fatalf("fluxrt_provided not carried: %#v", res.Secrets)
+		t.Fatalf("tide_provided not carried: %#v", res.Secrets)
 	}
 }
 

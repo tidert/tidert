@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func buildTextHistory(n int) []sessionstore.Message {

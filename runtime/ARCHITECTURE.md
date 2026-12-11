@@ -4,15 +4,15 @@ This page is the map of the code: what each part does, where it lives, and the p
 
 ## The processes
 
-FluxRT runs as a daemon and a few worker processes it starts and supervises itself. You start the daemon; it starts the rest.
+TideRT runs as a daemon and a few worker processes it starts and supervises itself. You start the daemon; it starts the rest.
 
 | Binary | Source | Role |
 |---|---|---|
-| `fluxrtd` | `cmd/fluxrtd` | The daemon: HTTP API, sessions, apps, approvals, streaming, and the harness it runs |
-| `fluxrt-worker-llm` | `cmd/fluxrt-worker-llm` | Calls the model providers, over a local socket from the daemon |
-| `fluxrt-worker` | `cmd/fluxrt-worker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
-| `fluxrt-worker-embeddings`, `-tokenizer`, `fluxrt-voice`, `fluxrt-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
-| `fluxrt` | `cmd/fluxrt`, `clients/cli` | The command-line client |
+| `tided` | `cmd/tided` | The daemon: HTTP API, sessions, apps, approvals, streaming, and the harness it runs |
+| `tide-worker-llm` | `cmd/tide-worker-llm` | Calls the model providers, over a local socket from the daemon |
+| `tide-worker` | `cmd/tide-worker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
+| `tide-worker-embeddings`, `-tokenizer`, `tide-voice`, `tide-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
+| `tide` | `cmd/tide`, `clients/cli` | The command-line client |
 
 Workers are found next to the daemon's own binary, so a release is one folder. The gateway (`gateway/`) is a separate Go module: an LLM and MCP gateway that holds provider keys and tracks quotas and costs per customer.
 
@@ -28,7 +28,7 @@ The code under `internal/` is split in layers. Each one may import only the laye
 | Infrastructure | `internal/infrastructure` | Models, persistence, tool modules, workers, MCP, search | transport |
 | Transport | `internal/transport` | HTTP API, realtime, service auth | |
 
-The agent loop is a harness behind the public contract `pkg/harness` (`Factory`, `Host`, `Harness`). The default one lives outside the runtime, in the Go module `github.com/fluxrt/fluxrt/harness` at the root of the repository; the core module does not require it, and the archtest fails if the core imports it. A harness reaches the runtime only through `pkg/harness`: the packages under it re-export the part of the runtime a harness may use, the ones under `pkg/harness/harnesstest` what its tests may use. `pkg/harness/surface.txt` lists that surface; `go generate ./pkg/harness` rewrites the facades from it. Go's `internal` rule keeps the harness from reaching past it. The daemon, `cmd/fluxrtd`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
+The agent loop is a harness behind the public contract `pkg/harness` (`Factory`, `Host`, `Harness`). The default one lives outside the runtime, in the Go module `github.com/tidert/tidert/harness` at the root of the repository; the core module does not require it, and the archtest fails if the core imports it. A harness reaches the runtime only through `pkg/harness`: the packages under it re-export the part of the runtime a harness may use, the ones under `pkg/harness/harnesstest` what its tests may use. `pkg/harness/surface.txt` lists that surface; `go generate ./pkg/harness` rewrites the facades from it. Go's `internal` rule keeps the harness from reaching past it. The daemon, `cmd/tided`, is a third module that joins the two: it hands `hostwire.Build` to `server.Build` as the harness factory. To try another harness, give the daemon another factory.
 
 ## The path of a message
 
@@ -39,7 +39,7 @@ POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_
             └─ Engine.Run                       ../harness/internal/runtime/engine.go
                  ├─ app definition (compiled)   internal/application/appmgr → internal/application/compiler
                  ├─ session state, event log    internal/application/sessionstore
-                 ├─ model call                  internal/infrastructure/llm → fluxrt-worker-llm
+                 ├─ model call                  internal/infrastructure/llm → tide-worker-llm
                  ├─ tool call                   ../harness/internal/runtime/tooldispatcher.go
                  │    ├─ policy and approval    ../harness/internal/runtime/policyeval.go, approval_card.go
                  │    └─ module.Invoke          pkg/module (in process, or a worker via internal/infrastructure/module/proxy)
@@ -67,7 +67,7 @@ An app is a YAML manifest (`schema_version: 2`): agents, their model, the module
 A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `mcp`, `rag`, `web`, `browser`, `scheduler` and more, in `internal/infrastructure/modules/`.
 
 - A module embeds `module.Base` from `pkg/module` (the SDK, Apache-2.0), registers its tools in its constructor and itself in an `init()` function.
-- The daemon includes a module through a blank import in `cmd/fluxrtd/main.go`; a module that may run in a worker is also imported in `cmd/fluxrt-worker/main.go`.
+- The daemon includes a module through a blank import in `cmd/tided/main.go`; a module that may run in a worker is also imported in `cmd/tide-worker/main.go`.
 - An app enables it under `tools.modules` and grants its tools under `tools.capabilities.grant`.
 
 To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). For tools that live in your own product, you do not need a module: expose them over MCP and use the `mcp` module.
@@ -89,7 +89,7 @@ To write one, follow [Write a module](docs-site/docs/howtos/write-a-module.md). 
 | MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
 | Knowledge base, search | `internal/application/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
 | Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
-| Background jobs, channels | `internal/application/background`, `cmd/fluxrt-background` |
+| Background jobs, channels | `internal/application/background`, `cmd/tide-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs-site/` |
@@ -103,4 +103,4 @@ go test ./internal/infrastructure/modules/http/...
 go test -C harness -short ./internal/runtime/...
 ```
 
-Before a pull request, run `go vet ./...` and the packages your change touches. CI runs `go test -short ./...` in each of the three modules (`.`, `harness`, `cmd/fluxrtd`) and the hot-path tests on SQLite and Postgres.
+Before a pull request, run `go vet ./...` and the packages your change touches. CI runs `go test -short ./...` in each of the three modules (`.`, `harness`, `cmd/tided`) and the hot-path tests on SQLite and Postgres.

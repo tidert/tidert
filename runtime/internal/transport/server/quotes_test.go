@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func appendMsg(t *testing.T, d *Daemon, sid, app string, typ sessionstore.EventType, role, content string, extra map[string]any) uint64 {
@@ -37,7 +37,7 @@ func TestQuotes_OnlyTheOwnerCanQuoteAndTheTextComesFromTheDaemon(t *testing.T) {
 	human := appendMsg(t, d, "chan-sess", "channel-x", sessionstore.EventUserMessage, "user", "Prépare le devis pour Acme, 3 jours de dev", nil)
 	agent := appendMsg(t, d, "chan-sess", "channel-x", sessionstore.EventUserMessage, "user", "Je m'en occupe, livraison lundi",
 		map[string]any{sessionstore.AgentAuthorExtraKey: &sessionstore.AgentAuthor{Type: "agent", Handle: "@jade", App: "chat"}})
-	direct := appendMsg(t, d, "solo-sess", "fluxrt-code", sessionstore.EventAssistantMessage, "assistant", "Le bug vient de utils.py ligne 12", nil)
+	direct := appendMsg(t, d, "solo-sess", "tide-code", sessionstore.EventAssistantMessage, "assistant", "Le bug vient de utils.py ligne 12", nil)
 
 	got := d.resolveQuotes(context.Background(), "alice", []quoteRef{
 		{AppID: "channel-x", SessionID: "chan-sess", Seq: human},

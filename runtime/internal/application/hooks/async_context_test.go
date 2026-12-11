@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/hooks"
 )
 
 type toolCallerFunc func(ctx context.Context, name string, args map[string]any) (string, error)
@@ -43,7 +43,7 @@ func TestFire_AsyncActionSurvivesParentCancelAfterFireReturns(t *testing.T) {
 		Condition: schema.HookCondition{Type: schema.CondAlways},
 		Action: schema.HookAction{
 			Type:   schema.ActionModuleAction,
-			Params: map[string]any{"action": "web.search", "query": "fluxrt status"},
+			Params: map[string]any{"action": "web.search", "query": "tide status"},
 		},
 	}}, hooks.ActionDeps{Caller: realCaller})
 

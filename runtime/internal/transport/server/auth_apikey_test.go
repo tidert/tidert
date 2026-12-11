@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestExchangeAPIKey_ParsesIdentityAndCaches(t *testing.T) {
@@ -100,7 +100,7 @@ func TestExchangeAPIKey_ABusinessKeySentRawStaysLockedToItsAgent(t *testing.T) {
 	}
 	reached := false
 	guard := embedUserGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true }))
-	for _, path := range []string{"/api/company-profile", "/api/owner/alerts", "/api/identities", "/api/apps/fluxrt-code/sessions"} {
+	for _, path := range []string{"/api/company-profile", "/api/owner/alerts", "/api/identities", "/api/apps/tide-code/sessions"} {
 		reached = false
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPost, path, nil).WithContext(withClaims(context.Background(), identity.Claims))

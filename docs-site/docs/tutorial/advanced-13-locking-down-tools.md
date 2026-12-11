@@ -6,7 +6,7 @@ sidebar_label: "Advanced 13: Locking down tools"
 
 You almost never want every loaded module's full action set
 exposed to the agent. Some tools are dangerous, some are
-internal, some belong to a different agent's job. FluxRT
+internal, some belong to a different agent's job. TideRT
 gives you **three orthogonal mechanisms** to restrict what the
 LLM can do, each operating at a different layer:
 
@@ -102,7 +102,7 @@ LLM in the first place.
 ## Mechanism 2 - `capabilities.deny` (dispatch-level block)
 
 Same idea but expressed as a deny in the capabilities section.
-This is also schema-level in current FluxRT (the action is
+This is also schema-level in current TideRT (the action is
 removed before the LLM sees it), AND it adds a runtime guard
 so the LLM cannot route around it via meta-tools.
 

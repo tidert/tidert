@@ -14,17 +14,17 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/cron"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/discord"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/primitives"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/rss"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/telegram"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/webhook"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/adapter/whatsapp"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/channels"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/processor"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/background/store"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/cron"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/discord"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/primitives"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/rss"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/telegram"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/webhook"
+	"github.com/tidert/tidert/runtime/internal/application/background/adapter/whatsapp"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/application/background/processor"
+	"github.com/tidert/tidert/runtime/internal/application/background/store"
 )
 
 type appManifest struct {
@@ -56,7 +56,7 @@ func ScanApps(dir string) ([]AppChannels, error) {
 		if !e.IsDir() {
 			continue
 		}
-		if vis, err := os.ReadFile(filepath.Join(dir, e.Name(), ".fluxrt", "visibility")); err == nil {
+		if vis, err := os.ReadFile(filepath.Join(dir, e.Name(), ".tide", "visibility")); err == nil {
 			if strings.TrimSpace(string(vis)) == "debug" {
 				continue
 			}
@@ -103,7 +103,7 @@ func BuildPlan(apps []AppChannels, env func(string) string, secret func(appID, k
 		if secret != nil {
 			base := env
 			env = func(name string) string {
-				if key, ok := strings.CutPrefix(name, "FLUXRT_BG_SECRET_"); ok {
+				if key, ok := strings.CutPrefix(name, "TIDE_BG_SECRET_"); ok {
 					if v := secret(appID, key); v != "" {
 						return v
 					}
@@ -258,7 +258,7 @@ func resolveAuth(raw any, env func(string) string) any {
 			out[k] = placeholderRe.ReplaceAllStringFunc(s, func(match string) string {
 				g := placeholderRe.FindStringSubmatch(match)
 				if g[1] == "secret" {
-					return env("FLUXRT_BG_SECRET_" + g[2])
+					return env("TIDE_BG_SECRET_" + g[2])
 				}
 				return env(g[2])
 			})
@@ -392,7 +392,7 @@ func cfgStr(cfg map[string]any, key string, env func(string) string) string {
 	return placeholderRe.ReplaceAllStringFunc(s, func(m string) string {
 		g := placeholderRe.FindStringSubmatch(m)
 		if g[1] == "secret" {
-			return env("FLUXRT_BG_SECRET_" + g[2])
+			return env("TIDE_BG_SECRET_" + g[2])
 		}
 		return env(g[2])
 	})

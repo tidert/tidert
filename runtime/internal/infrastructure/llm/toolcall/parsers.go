@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/jsonrepair"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm/jsonrepair"
 )
 
 func coerceValue(s string) any {

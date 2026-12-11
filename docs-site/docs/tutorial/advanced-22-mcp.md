@@ -102,8 +102,8 @@ Three things to know:
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-mcp.yaml
-fluxrt chat tuto-mcp
+tide install tuto-mcp.yaml
+tide chat tuto-mcp
 ```
 
 Type this as your message:
@@ -209,7 +209,7 @@ servers:
 
 - A capability already lives in an MCP server (browser
   automation, Slack, GitHub, internal company tools) and you
-  do not want to re-implement it as a FluxRT module.
+  do not want to re-implement it as a TideRT module.
 - You want a well-defined tool surface with zero custom code:
   each app gets its own `mcp` module instance and its own
   subprocess per server it declares - two apps both connecting
@@ -220,6 +220,6 @@ servers:
   tool's params are typed and validated upstream).
 
 For purely in-process actions (filesystem, shell, workspace,
-RAG), a native FluxRT module is faster and avoids the
+RAG), a native TideRT module is faster and avoids the
 subprocess overhead. MCP is the bridge to "everything outside
-the FluxRT codebase that speaks the protocol".
+the TideRT codebase that speaks the protocol".

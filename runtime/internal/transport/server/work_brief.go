@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/identity"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/identity"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 // maxWorkBrief bounds what an agent reads about its job in this business. The

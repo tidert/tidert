@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var hubCloseAccount = func(ctx context.Context, uid string) error {
-	if strings.TrimSpace(os.Getenv("FLUXRT_CONNECTORS_SECRET")) == "" {
+	if strings.TrimSpace(os.Getenv("TIDE_CONNECTORS_SECRET")) == "" {
 		return nil
 	}
 	body, _ := json.Marshal(map[string]string{"user_id": uid})

@@ -17,8 +17,8 @@ import (
 	"golang.org/x/net/html"
 	yaml "gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
 )
 
 type liteBackend struct {
@@ -150,9 +150,9 @@ func validateYAML(content string) []Diagnostic {
 	return out
 }
 
-// validateAppYAML upgrades the plain YAML syntax check to the real FluxRT
-// compiler when the changed file is part of a FluxRT app bundle - the same
-// schema-aware diagnostics `fluxrt lint` produces, surfaced through the
+// validateAppYAML upgrades the plain YAML syntax check to the real TideRT
+// compiler when the changed file is part of a TideRT app bundle - the same
+// schema-aware diagnostics `tide lint` produces, surfaced through the
 // SAME notify_change/diagnostics tools and lsp_diagnose hook every other
 // language already uses, so a Builder-editing agent gets a compile error
 // back automatically after each edit, no extra tool to learn.
@@ -171,7 +171,7 @@ func validateAppYAML(path, content string) []Diagnostic {
 	}
 	res, err := compiler.New().Compile(dir)
 	if err != nil {
-		return []Diagnostic{{File: path, Line: 1, Column: 1, Severity: "error", Source: "fluxrt", Message: err.Error()}}
+		return []Diagnostic{{File: path, Line: 1, Column: 1, Severity: "error", Source: "tide", Message: err.Error()}}
 	}
 	if res.Diagnostics == nil {
 		return nil
@@ -191,7 +191,7 @@ func validateAppYAML(path, content string) []Diagnostic {
 		}
 		out = append(out, Diagnostic{
 			File: file, Line: d.Pos.Line, Column: d.Pos.Column,
-			Severity: sev, Code: string(d.Code), Source: "fluxrt",
+			Severity: sev, Code: string(d.Code), Source: "tide",
 			Message: d.Message,
 		})
 	}

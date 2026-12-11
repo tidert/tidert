@@ -12,7 +12,7 @@ type Service interface {
 	Info(ctx context.Context, req *InfoRequest) (*InfoResponse, error)
 }
 
-const ServiceName = "fluxrt.embeddings.v1.EmbeddingsService"
+const ServiceName = "tide.embeddings.v1.EmbeddingsService"
 
 const (
 	MethodEmbed  = "Embed"

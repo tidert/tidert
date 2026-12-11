@@ -67,7 +67,7 @@ func TestParity_StatusMatchesGitCLI(t *testing.T) {
 	}
 
 	ours := changeSet(t, r)
-	gitDir := filepath.Join(dir, ".fluxrt", "git")
+	gitDir := filepath.Join(dir, ".tide", "git")
 	theirs := parsePorcelain(runGit(t, gitDir, dir, "status", "--porcelain", "--untracked-files=all"))
 
 	if len(ours) != len(theirs) {
@@ -79,8 +79,8 @@ func TestParity_StatusMatchesGitCLI(t *testing.T) {
 		}
 	}
 	for p := range theirs {
-		if strings.HasPrefix(p, ".fluxrt") {
-			t.Fatalf("git CLI saw .fluxrt metadata (info/exclude not honoured): %q", p)
+		if strings.HasPrefix(p, ".tide") {
+			t.Fatalf("git CLI saw .tide metadata (info/exclude not honoured): %q", p)
 		}
 	}
 }
@@ -122,7 +122,7 @@ func TestParity_NumstatMatchesGitCLI(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gitDir := filepath.Join(dir, ".fluxrt", "git")
+			gitDir := filepath.Join(dir, ".tide", "git")
 			gi, gd := parseNumstat(runGit(t, gitDir, dir, "diff", "--numstat", "--", "f.txt"))
 			if ins != gi || del != gd {
 				t.Fatalf("numstat mismatch: ours=%d/%d git=%d/%d", ins, del, gi, gd)

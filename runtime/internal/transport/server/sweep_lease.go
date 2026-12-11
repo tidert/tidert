@@ -11,7 +11,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// sweepLease makes a timed sweep run on one machine at a time when several serve FluxRT: two machines must
+// sweepLease makes a timed sweep run on one machine at a time when several serve TideRT: two machines must
 // never send a customer the same payment reminder twice, bill a call twice, or reconcile a payment twice. The
 // machine holding the lease renews it at each turn; if it stops, another takes the sweep over once the lease
 // runs out.

@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
 )
 
 func TestRateLimitByIP_TrustProxyHeadersOff(t *testing.T) {

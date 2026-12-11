@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/indexer"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/indexer"
 )
 
 func TestFileSource_IncrementalViaService(t *testing.T) {

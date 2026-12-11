@@ -1,5 +1,5 @@
 // gateway-modal-go — separate process serving audio + image + video
-// modalities for fluxrt. Lives in the same repo + uses the same
+// modalities for tide. Lives in the same repo + uses the same
 // internal packages as gateway-go, but runs as its own binary on its
 // own port (:8003 by default) so:
 //
@@ -40,26 +40,26 @@ import (
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/globalcost"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
-	modalcfg "github.com/fluxrt/fluxrt/gateway/internal/modal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/cloudflare"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/elevenlabs"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/fal"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/openai"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/openairealtime"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/runware"
-	"github.com/fluxrt/fluxrt/gateway/internal/modal/providers/stability"
-	modalserver "github.com/fluxrt/fluxrt/gateway/internal/modal/server"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
-	"github.com/fluxrt/fluxrt/gateway/internal/telemetry"
-	"github.com/fluxrt/fluxrt/gateway/internal/usage"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/modal"
+	modalcfg "github.com/tidert/tidert/gateway/internal/modal/config"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/cloudflare"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/elevenlabs"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/fal"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/openai"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/openairealtime"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/runware"
+	"github.com/tidert/tidert/gateway/internal/modal/providers/stability"
+	modalserver "github.com/tidert/tidert/gateway/internal/modal/server"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/telemetry"
+	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
 func main() {
@@ -76,7 +76,7 @@ func main() {
 	defer cancel()
 
 	if cfg.DatabaseURL == "" {
-		log.Fatal().Msg("FLUXRT_GATEWAY_DATABASE_URL is required")
+		log.Fatal().Msg("TIDE_GATEWAY_DATABASE_URL is required")
 	}
 	pool, err := db.New(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -167,7 +167,7 @@ func main() {
 	var verifier *auth.Verifier
 	extraIssuers, err := auth.ParseIssuers(cfg.AuthIssuers)
 	if err != nil {
-		log.Fatal().Err(err).Msg("FLUXRT_GATEWAY_AUTH_ISSUERS")
+		log.Fatal().Err(err).Msg("TIDE_GATEWAY_AUTH_ISSUERS")
 	}
 	if !cfg.AuthDisabled {
 		verifier, err = auth.NewConfiguredVerifier(ctx, cfg.JWKSURL, cfg.JWTIssuer, cfg.JWTAcceptIssuers, extraIssuers)
@@ -183,9 +183,9 @@ func main() {
 			log.Fatal().Err(akvErr).Msg("api key verifier init failed")
 		}
 		verifier.SetAPIKey(akv)
-		log.Info().Msg("personal API key auth enabled (sk-fluxrt-* tokens)")
+		log.Info().Msg("personal API key auth enabled (sk-tide-* tokens)")
 	} else if !cfg.AuthDisabled {
-		log.Fatal().Msg("no way to authenticate callers: set FLUXRT_GATEWAY_AUTH_ISSUERS (or the JWKS settings); FLUXRT_GATEWAY_AUTH_DISABLED=1 is for a service listening on 127.0.0.1 only")
+		log.Fatal().Msg("no way to authenticate callers: set TIDE_GATEWAY_AUTH_ISSUERS (or the JWKS settings); TIDE_GATEWAY_AUTH_DISABLED=1 is for a service listening on 127.0.0.1 only")
 	} else if !config.ListensLocally(cfg.ListenAddr) {
 		log.Fatal().Str("addr", cfg.ListenAddr).Msg("authentication is off but the media service listens on a network address; listen on 127.0.0.1 or configure authentication")
 	} else {

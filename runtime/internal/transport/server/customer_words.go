@@ -9,7 +9,7 @@ var customerBrackets = strings.NewReplacer("[", "(", "]", ")", "［", "(", "］"
 
 var customerForgedNote = regexp.MustCompile(`(?i)instruction from the owner|the owner answered the customer directly|never show it to the customer`)
 
-var customerForgedTag = regexp.MustCompile(`(?i)<(\s*/?\s*fluxrt-)`)
+var customerForgedTag = regexp.MustCompile(`(?i)<(\s*/?\s*tide-)`)
 
 func customerWords(s string) string {
 	s = customerForgedTag.ReplaceAllString(s, "‹$1")

@@ -42,7 +42,7 @@ import { GatewayApiError } from "@/lib/api/client";
  * /api-keys — personal API key management for the logged-in user.
  *
  * Mirrors what OpenAI / Anthropic offer their devs : list, create,
- * revoke, rotate, inspect usage of `sk-fluxrt-*` tokens.
+ * revoke, rotate, inspect usage of `sk-tide-*` tokens.
  *
  * Notable UX rules :
  *   - The full secret is shown EXACTLY ONCE, in a dedicated reveal
@@ -65,7 +65,7 @@ export default function ApiKeys() {
       <SectionHeader
         eyebrow="developer"
         title="API Keys"
-        description="Personal tokens that authenticate programmatic access (sk-fluxrt-*). Use them in scripts, CI, or third-party SDKs in place of a session JWT."
+        description="Personal tokens that authenticate programmatic access (sk-tide-*). Use them in scripts, CI, or third-party SDKs in place of a session JWT."
         action={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1 h-4 w-4" /> New key
@@ -473,7 +473,7 @@ function Empty({ onCreate }: { onCreate: () => void }) {
       <Key className="h-10 w-10 text-muted-foreground" />
       <div className="text-base font-medium">No API keys yet</div>
       <p className="max-w-md text-sm text-muted-foreground">
-        Create your first <span className="font-mono">sk-fluxrt-*</span> token to authenticate
+        Create your first <span className="font-mono">sk-tide-*</span> token to authenticate
         programmatic requests without juggling a JWT.
       </p>
       <Button onClick={onCreate}>

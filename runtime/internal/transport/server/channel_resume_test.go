@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func awaiting(t *testing.T, d *Daemon, handle, sid string, since time.Time) {
 	t.Helper()
 	if err := d.gdb.Create(&models.ChannelMemberSession{
-		ChannelSession: "chan-sess", Handle: handle, Principal: "alice", MemberApp: "fluxrt-code",
+		ChannelSession: "chan-sess", Handle: handle, Principal: "alice", MemberApp: "tide-code",
 		MemberSession: sid, AwaitingSince: &since, CreatedAt: time.Now().UTC(),
 	}).Error; err != nil {
 		t.Fatal(err)

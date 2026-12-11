@@ -3,7 +3,7 @@ package server
 import (
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 // trustedIssuers turns the auth config into the issuers the daemon trusts and
@@ -28,7 +28,7 @@ func trustedIssuers(cfg *config.Config, logger *slog.Logger) ([]TrustedIssuer, [
 	}
 	if cfg.Auth.Issuer != "" {
 		trusted = append(trusted, TrustedIssuer{
-			ID:           "fluxrt",
+			ID:           "tide",
 			Issuer:       cfg.Auth.Issuer,
 			Audience:     cfg.Auth.Audience,
 			UserIDClaim:  cfg.Auth.UserIDClaim,

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/config"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 type createdKey struct {

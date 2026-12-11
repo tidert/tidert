@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fluxrt-logo-dark.svg">
-    <img alt="FluxRT" src="docs/assets/fluxrt-logo-light.svg" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tide-logo-dark.svg">
+    <img alt="TideRT" src="docs/assets/tide-logo-light.svg" width="360">
   </picture>
 </p>
 
@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="https://docs.fluxrt.dev">Documentation</a> ·
+  <a href="https://docs.tidert.dev">Documentation</a> ·
   <a href="runtime/examples">Examples</a> ·
   <a href="runtime/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -32,7 +32,7 @@ Your product exposes its tools over MCP and its users through token exchange; it
 From a clone to a conversation with your own agent in five minutes. You need Go 1.27+, `make`, and a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
 
 ```bash
-git clone https://github.com/fluxrt/fluxrt.git && cd fluxrt
+git clone https://github.com/tidert/tidert.git && cd tide
 ```
 
 **1. Start the runtime.** It listens on `127.0.0.1:8000`; leave it running.
@@ -44,9 +44,9 @@ make -C runtime build run
 **2. Build the CLI** in a second terminal. It is its own module and step 1 does not build it.
 
 ```bash
-cd clients/cli && go build -o bin/fluxrt ./cmd/fluxrt
+cd clients/cli && go build -o bin/tide ./cmd/tide
 export PATH="$PWD/bin:$PATH" && cd ../..
-fluxrt status
+tide status
 ```
 
 **3. Describe an agent.** Save this as `my-app/app.yaml`:
@@ -78,10 +78,10 @@ agents:
 **4. Install it, give it its key, talk to it.**
 
 ```bash
-fluxrtd lint my-app                         # optional: check the app before installing it
-fluxrt install ./my-app
-fluxrt secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
-fluxrt chat my-app
+tided lint my-app                         # optional: check the app before installing it
+tide install ./my-app
+tide secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
+tide chat my-app
 ```
 
 Next: give the agent tools ([a taste of an app](#a-taste-of-an-app)), connect your own product ([Connect your product](runtime/examples/connect-your-product)), or browse [`runtime/examples`](runtime/examples).
@@ -94,9 +94,9 @@ Next: give the agent tools ([a taste of an app](#a-taste-of-an-app)), connect yo
 
 Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk to your agents at http://127.0.0.1:8000.
 
-## Why FluxRT
+## Why TideRT
 
-**A finished backend, not a framework.** A framework gives you a loop. FluxRT gives you the server, end-user auth, conversation storage, recovery after a crash, approvals, quotas, streaming and channels, together.
+**A finished backend, not a framework.** A framework gives you a loop. TideRT gives you the server, end-user auth, conversation storage, recovery after a crash, approvals, quotas, streaming and channels, together.
 
 **Agents in a manifest.** Model, roles, sub-agents, tools and the actions that need a person's approval are declared in one file, kept in Git, reviewed and deployed like the rest of your code.
 
@@ -119,7 +119,7 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 | 5. Ask for approval | A sensitive action waits for the user's decision in the product's UI | `/v1/conversations/{id}/approvals` |
 | 6. Go further | WhatsApp, Telegram or voice, knowledge base | Channels, knowledge |
 
-Run the whole path on your machine with [Connect your product](runtime/examples/connect-your-product): a shop with its own users, its tools over MCP, an approval card and its own chat page. To start without an identity provider, `fluxrtd key create --agent <app_id>` gives an API key in one command.
+Run the whole path on your machine with [Connect your product](runtime/examples/connect-your-product): a shop with its own users, its tools over MCP, an approval card and its own chat page. To start without an identity provider, `tided key create --agent <app_id>` gives an API key in one command.
 
 ## A taste of an app
 
@@ -153,40 +153,40 @@ agents:
       You are a helpful assistant with filesystem, shell, and HTTP tools.
 ```
 
-Install it with `fluxrt install`, set its key with `fluxrt secret set`, and talk to it. Extend with modules, skills, cron, RAG, channels, and more as you grow.
+Install it with `tide install`, set its key with `tide secret set`, and talk to it. Extend with modules, skills, cron, RAG, channels, and more as you grow.
 
 ## Configuration
 
 Copy `runtime/config.example.yaml` to `runtime/config.yaml`, then tune ports, database, and workers.
 
-Environment overrides use the `FLUXRT_` prefix and `__` for nesting:
+Environment overrides use the `TIDE_` prefix and `__` for nesting:
 
 ```bash
-FLUXRT_SERVER__PORT=9000
-FLUXRT_DATABASE__URL=postgres://user:pass@localhost/fluxrt
+TIDE_SERVER__PORT=9000
+TIDE_DATABASE__URL=postgres://user:pass@localhost/tide
 ```
 
 ## The CLI
 
-`fluxrt` is the terminal client: it installs apps, manages their secrets and chats with them over the daemon's HTTP API. It lives in [`clients/cli`](clients/cli), its own Go module; `make build` in `runtime/` does not build it.
+`tide` is the terminal client: it installs apps, manages their secrets and chats with them over the daemon's HTTP API. It lives in [`clients/cli`](clients/cli), its own Go module; `make build` in `runtime/` does not build it.
 
-> `runtime/bin/fluxrt` is a different binary with the same name: the app developer tool (`lint`, `compile`, `inspect`).
+> `runtime/bin/tide` is a different binary with the same name: the app developer tool (`lint`, `compile`, `inspect`).
 
 ```bash
-cd clients/cli && go build -o bin/fluxrt ./cmd/fluxrt
+cd clients/cli && go build -o bin/tide ./cmd/tide
 export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
 ```
 
 | Command | What it does |
 |---|---|
-| `fluxrt status`, `fluxrt doctor` | Is the daemon reachable; are the prerequisites there |
-| `fluxrt install <path>` | Install an app from its folder (or one `app.yaml`), or upgrade it after raising its `version` |
-| `fluxrt secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
-| `fluxrt chat <app>` | Chat with an app in the terminal |
-| `fluxrt list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |
-| `fluxrt enable`, `disable`, `uninstall [--purge]` | Manage an app's lifecycle |
+| `tide status`, `tide doctor` | Is the daemon reachable; are the prerequisites there |
+| `tide install <path>` | Install an app from its folder (or one `app.yaml`), or upgrade it after raising its `version` |
+| `tide secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
+| `tide chat <app>` | Chat with an app in the terminal |
+| `tide list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |
+| `tide enable`, `disable`, `uninstall [--purge]` | Manage an app's lifecycle |
 
-**Signing in.** A local daemon starts with authentication off (`auth.enabled: false`): no login is needed, and any caller may install from a path on the daemon's machine. When the daemon has authentication on, run `fluxrt login --auth-url <your identity server>` (or set `FLUXRT_AUTH_URL`) first; installing from a path is then reserved to administrators. The CLI finds the daemon on its own; set `FLUXRT_URL` to point it at another one.
+**Signing in.** A local daemon starts with authentication off (`auth.enabled: false`): no login is needed, and any caller may install from a path on the daemon's machine. When the daemon has authentication on, run `tide login --auth-url <your identity server>` (or set `TIDE_AUTH_URL`) first; installing from a path is then reserved to administrators. The CLI finds the daemon on its own; set `TIDE_URL` to point it at another one.
 
 ## How the repository is laid out
 
@@ -194,15 +194,15 @@ Three parts, each on its own, each with its own build and tests:
 
 | Directory | What it is | Go module |
 |---|---|---|
-| [`runtime/`](runtime) | The agent runtime: the daemon `fluxrtd`, its workers, the app language, the built-in modules and the SDK (`runtime/pkg`). How it works inside: [runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) | `github.com/fluxrt/fluxrt/runtime` |
-| [`gateway/`](gateway) | The model gateway: providers, keys, quotas, usage and costs | `github.com/fluxrt/fluxrt/gateway` |
+| [`runtime/`](runtime) | The agent runtime: the daemon `tided`, its workers, the app language, the built-in modules and the SDK (`runtime/pkg`). How it works inside: [runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) | `github.com/tidert/tidert/runtime` |
+| [`gateway/`](gateway) | The model gateway: providers, keys, quotas, usage and costs | `github.com/tidert/tidert/gateway` |
 | [`dashboard/`](dashboard) | The gateway's web dashboard | (TypeScript) |
 
 Around them: [`clients/`](clients) (the CLI), [`deploy/`](deploy) (the quickstart that starts all three), [`docs-site/`](docs-site) (the documentation). The runtime and the gateway import nothing from each other: they talk over HTTP.
 
 ## What ships in the runtime
 
-- **fluxrtd**: the daemon that owns apps, sessions, and the HTTP / realtime surface
+- **tided**: the daemon that owns apps, sessions, and the HTTP / realtime surface
 - **Workers**: LLM, embeddings, and general workers as separate processes next to the daemon
 - **CLI**: operate the runtime from the terminal
 - **Modules**: filesystem, shell, HTTP, MCP, memory, RAG, cron, workspace, and more
@@ -211,28 +211,28 @@ Around them: [`clients/`](clients) (the CLI), [`deploy/`](deploy) (the quickstar
 
 ## Deploy
 
-FluxRT is a multi-process system. The daemon resolves workers beside its own binary, so keep the bundle together.
+TideRT is a multi-process system. The daemon resolves workers beside its own binary, so keep the bundle together.
 
 ```bash
-make -C runtime dist               # Linux / macOS / CI  -> runtime/dist/fluxrt-<version>/
+make -C runtime dist               # Linux / macOS / CI  -> runtime/dist/tide-<version>/
 ```
 
 ```powershell
 pwsh runtime/scripts/package.ps1   # Windows amd64 bundle (+ zip)
 ```
 
-Install as a service: `deploy/systemd/fluxrtd.service` and
-`deploy/systemd/fluxrt.env.example` are a starting point for Linux; or, from an
+Install as a service: `deploy/systemd/tided.service` and
+`deploy/systemd/tide.env.example` are a starting point for Linux; or, from an
 elevated shell:
 
 ```bash
-fluxrtd -config /etc/fluxrt/config.yaml install
-fluxrtd start
-fluxrtd status
-fluxrtd stop
-fluxrtd uninstall
+tided -config /etc/tide/config.yaml install
+tided start
+tided status
+tided stop
+tided uninstall
 
-fluxrtd run    # foreground (dev)
+tided run    # foreground (dev)
 ```
 
 ## Support and services
@@ -252,7 +252,7 @@ Free to use, embed and modify in your own products, commercial ones included.
 
 | Part | Licence |
 |---|---|
-| Runtime (`runtime/`) and gateway (`gateway/`) | [FSL-1.1-ALv2](LICENSE): everything is allowed except offering FluxRT as a competing agent runtime or hosted service. Each version becomes Apache-2.0 two years after its release. |
+| Runtime (`runtime/`) and gateway (`gateway/`) | [FSL-1.1-ALv2](LICENSE): everything is allowed except offering TideRT as a competing agent runtime or hosted service. Each version becomes Apache-2.0 two years after its release. |
 | Module and middleware SDK (`runtime/pkg/`), CLI and clients (`clients/`), dashboard (`dashboard/`), examples (`runtime/examples/`) | [Apache-2.0](runtime/pkg/LICENSE) |
 
 [LICENSING.md](LICENSING.md) answers the usual questions; [NOTICE](NOTICE) lists third-party components.

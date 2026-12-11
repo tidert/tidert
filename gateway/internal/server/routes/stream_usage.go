@@ -5,7 +5,7 @@ import (
 
 	"github.com/maximhq/bifrost/core/schemas"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/truncation"
+	"github.com/tidert/tidert/gateway/internal/truncation"
 )
 
 // generatedText keeps what a stream sent the client, so a stream that ends

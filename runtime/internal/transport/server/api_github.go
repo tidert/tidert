@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/gitrepo"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
 	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/gitrepo"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 )
 
 const githubProviderKey = "github"
@@ -38,7 +38,7 @@ type githubLinkState struct {
 }
 
 func githubLinkPath(workdir string) string {
-	return filepath.Join(workdir, ".fluxrt", "github.json")
+	return filepath.Join(workdir, ".tide", "github.json")
 }
 
 func readGithubLink(workdir string) *githubLinkState {
@@ -89,7 +89,7 @@ func (d *Daemon) githubBindAndPush(w http.ResponseWriter, r *http.Request, wd, t
 	}
 	ctx, cancel := longGitOp(w, r, 30*time.Minute)
 	defer cancel()
-	head, _, serr := gitrepo.NativeSync(ctx, wd, token, "fluxrt: initial commit", name, email, branch)
+	head, _, serr := gitrepo.NativeSync(ctx, wd, token, "tide: initial commit", name, email, branch)
 	if serr != nil {
 		writeError(w, http.StatusBadGateway, "git_push_failed", serr.Error())
 		return
@@ -113,9 +113,9 @@ func (d *Daemon) githubBindAndPush(w http.ResponseWriter, r *http.Request, wd, t
 }
 
 // githubToken returns the caller's stored GitHub token. When it fails, callers
-// reply 409 (not 401): "GitHub not linked" is app state, not a FluxRT auth
+// reply 409 (not 401): "GitHub not linked" is app state, not a TideRT auth
 // failure — a 401 makes the web transport treat the session as expired and pop
-// the sign-in dialog, which looped the connect button into the FluxRT login.
+// the sign-in dialog, which looped the connect button into the TideRT login.
 func (d *Daemon) githubToken(r *http.Request) (string, error) {
 	if tok := d.githubTokenFor(r.Context(), userIDOf(r.Context())); tok != "" {
 		return tok, nil
@@ -152,15 +152,15 @@ func (d *Daemon) githubTokenFor(ctx context.Context, userID string) string {
 func (d *Daemon) githubOAuthCredsCtx(ctx context.Context) (clientID, clientSecret string) {
 	if d.mcpHub != nil {
 		if sys, err := d.mcpHub.PiecesSystemConfig(ctx, githubProviderKey); err == nil && sys != nil {
-			clientID, _ = sys.FluxRTProvided["oauth_client_id"].(string)
-			clientSecret, _ = sys.FluxRTProvided["oauth_client_secret"].(string)
+			clientID, _ = sys.TideRTProvided["oauth_client_id"].(string)
+			clientSecret, _ = sys.TideRTProvided["oauth_client_secret"].(string)
 		}
 	}
 	if clientID == "" {
-		clientID = os.Getenv("FLUXRT_GITHUB_CLIENT_ID")
+		clientID = os.Getenv("TIDE_GITHUB_CLIENT_ID")
 	}
 	if clientSecret == "" {
-		clientSecret = os.Getenv("FLUXRT_GITHUB_CLIENT_SECRET")
+		clientSecret = os.Getenv("TIDE_GITHUB_CLIENT_SECRET")
 	}
 	return clientID, clientSecret
 }
@@ -601,7 +601,7 @@ func (d *Daemon) githubPush(w http.ResponseWriter, r *http.Request) {
 		_ = readJSONLenient(r, &req)
 		msg := strings.TrimSpace(req.Message)
 		if msg == "" {
-			msg = "fluxrt: workspace sync"
+			msg = "tide: workspace sync"
 		}
 		name, email := "", ""
 		if login, lerr := githubLogin(token); lerr == nil {

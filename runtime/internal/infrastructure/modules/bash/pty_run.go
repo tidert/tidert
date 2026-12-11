@@ -9,7 +9,7 @@ import (
 	"time"
 
 	gopty "github.com/aymanbagabas/go-pty"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 var ansiEscape = regexp.MustCompile(

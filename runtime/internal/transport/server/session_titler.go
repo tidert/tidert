@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	coremw "github.com/fluxrt/fluxrt/runtime/internal/application/core/middleware"
+	coremw "github.com/tidert/tidert/runtime/internal/application/core/middleware"
 	"os"
 	"sort"
 	"strings"
@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const (
@@ -43,7 +43,7 @@ type sessionTitleInput struct {
 	actions                              []string
 }
 
-var sessionTitlesOff = sync.OnceValue(func() bool { return titlesOff(os.Getenv("FLUXRT_SESSION_TITLES")) })
+var sessionTitlesOff = sync.OnceValue(func() bool { return titlesOff(os.Getenv("TIDE_SESSION_TITLES")) })
 
 func titlesOff(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {

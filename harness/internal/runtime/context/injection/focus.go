@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 const DefaultFocusBudget = 10000

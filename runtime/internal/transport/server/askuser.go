@@ -6,12 +6,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
 	"github.com/google/uuid"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy/approval"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 type askUserBridge struct {

@@ -100,8 +100,8 @@ coordinator, etc. Read more on agent shapes in the
 ## Deploy and chat
 
 ```bash
-fluxrt install multi-agent.yaml
-fluxrt chat multi-agent
+tide install multi-agent.yaml
+tide chat multi-agent
 ```
 
 ## Live transcript

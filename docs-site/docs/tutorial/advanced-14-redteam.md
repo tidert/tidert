@@ -4,7 +4,7 @@ title: "Advanced 14 - Security verification"
 sidebar_label: "Advanced 14: Security verification"
 ---
 
-FluxRT's security boundaries were verified directly against a
+TideRT's security boundaries were verified directly against a
 running daemon - not just read from the source. Here's what that
 verification found, and what it means for you as an app author.
 
@@ -58,8 +58,8 @@ condition:
 ```
 
 You don't have to remember this yourself - the compiler warns
-you automatically (at `fluxrt lint` time if you have the dev
-CLI, or at `fluxrt install` time either way) if a `block` rule
+you automatically (at `tide lint` time if you have the dev
+CLI, or at `tide install` time either way) if a `block` rule
 leans on `param_contains`:
 
 ```text

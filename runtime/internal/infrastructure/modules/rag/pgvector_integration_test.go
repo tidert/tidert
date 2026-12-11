@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func pgBackend(t *testing.T) VectorBackend {

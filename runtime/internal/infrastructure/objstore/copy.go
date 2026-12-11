@@ -3,7 +3,7 @@ package objstore
 import (
 	"context"
 	"errors"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"sync"
 	"sync/atomic"
 )

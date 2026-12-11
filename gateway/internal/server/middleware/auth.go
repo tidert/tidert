@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/wire"
+	"github.com/tidert/tidert/gateway/internal/wire"
 
 	"github.com/rs/zerolog/log"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/auth"
 )
 
 const serviceProofHeader = "X-Runtime-Service"

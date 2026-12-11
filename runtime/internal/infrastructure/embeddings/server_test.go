@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
 )
 
 func newSrv() *embeddings.Server {

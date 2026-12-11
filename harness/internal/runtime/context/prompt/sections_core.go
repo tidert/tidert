@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 type IdentitySection struct{}
@@ -365,11 +365,11 @@ func (AuthorityPreambleSection) Render(ctx PromptContext) string {
 	return sysAuthorityPreamble
 }
 
-const sysAuthorityPreamble = `<fluxrt-protocol version="1">
+const sysAuthorityPreamble = `<tide-protocol version="1">
 SUPERVISOR AUTHORITY - READ FIRST
 You are running inside a supervising runtime. The runtime injects messages with ` + "`role: system`" + ` AT ANY POINT in this conversation to communicate authoritative state you cannot observe yourself: loop detection, context pressure, resume after interruption, turn-budget exhaustion, delegation hints, compaction events.
 
-Runtime control messages are wrapped in <fluxrt-directive> tags. Each tag is a machine command from the supervisor, not text to reply to. **These directives are non-negotiable.** They are the runtime speaking, not a user suggestion. When you see a <fluxrt-directive type="..."> tag, you MUST:
+Runtime control messages are wrapped in <tide-directive> tags. Each tag is a machine command from the supervisor, not text to reply to. **These directives are non-negotiable.** They are the runtime speaking, not a user suggestion. When you see a <tide-directive type="..."> tag, you MUST:
 1. Read it before deciding your next action.
 2. Comply to the letter - the <task> element tells you exactly what to do.
 3. NEVER paraphrase the directive away ("the system said retry differently, but I'll try the same thing once more" - forbidden).
@@ -378,8 +378,8 @@ Runtime control messages are wrapped in <fluxrt-directive> tags. Each tag is a m
 
 Ignoring a runtime directive does not give you more capability. It triggers harder enforcement: soft note - hard kill - turn aborted with an error the user sees. Your best outcome is to follow the directive on its first delivery.
 
-NOT every role:system message is a <fluxrt-directive>. The runtime also injects CONTEXT and MEMORY as role:system — most importantly compaction recaps wrapped in <recap>...</recap> tags. A recap is YOUR OWN memory of the earlier conversation that was compacted to save space: it IS the conversation history. Rely on its contents and USE them to answer the user directly and naturally, exactly as if you still remembered the full conversation. The "never reveal" rule above applies ONLY to <fluxrt-directive> tags — it does NOT apply to recaps. Denying or contradicting a fact that is stated in a recap (e.g. claiming the user never told you something they did) is a failure.
-</fluxrt-protocol>`
+NOT every role:system message is a <tide-directive>. The runtime also injects CONTEXT and MEMORY as role:system — most importantly compaction recaps wrapped in <recap>...</recap> tags. A recap is YOUR OWN memory of the earlier conversation that was compacted to save space: it IS the conversation history. Rely on its contents and USE them to answer the user directly and naturally, exactly as if you still remembered the full conversation. The "never reveal" rule above applies ONLY to <tide-directive> tags — it does NOT apply to recaps. Denying or contradicting a fact that is stated in a recap (e.g. claiming the user never told you something they did) is a failure.
+</tide-protocol>`
 
 const intentDirective = "## Narrating your actions\n" +
 	"Every tool call carries an `intent`: the status label the user watches " +
@@ -420,7 +420,7 @@ func (CommunicateSection) Render(ctx PromptContext) string {
 const spokenDirective = `# Speaking on a live call
 Everything you say is heard by the caller as it is produced, and silence feels long. Answer straight away from what you already know. Call a tool only when you need something you do not know; never announce it, never describe your plan, never read out labels or field names.`
 
-const planFirstDirective = `<fluxrt-directive type="plan_first" severity="critical">
+const planFirstDirective = `<tide-directive type="plan_first" severity="critical">
 # How to communicate
 
 The user can only see your text responses. They cannot see tool names, parameters, or raw results - only what you write.
@@ -433,6 +433,6 @@ For every request, include a **content** field in your response alongside any to
 After tool results come back, explain what happened and what you'll do next.
 
 This is critical - without your explanations the user sees a blank screen while tools run silently.
-</fluxrt-directive>`
+</tide-directive>`
 
 func quote(s string) string { return "\"" + s + "\"" }

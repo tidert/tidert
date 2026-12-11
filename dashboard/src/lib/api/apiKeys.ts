@@ -1,7 +1,7 @@
 /**
  * TanStack Query hooks for the gateway's personal API key surface
  * (``/v1/api-keys/*``). The dashboard uses these so a logged-in user
- * can mint, rotate and revoke their own ``sk-fluxrt-*`` tokens
+ * can mint, rotate and revoke their own ``sk-tide-*`` tokens
  * without leaving the UI.
  *
  * Notes:

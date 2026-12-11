@@ -15,7 +15,7 @@ var envRef = regexp.MustCompile(`\$?\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
 
 // expandEnvRefs puts environment values into a config file, so a deployment
 // keeps its secrets and URLs in the environment and the file holds the rest,
-// lists included (issuers, clients), which FLUXRT_* overrides cannot express.
+// lists included (issuers, clients), which TIDE_* overrides cannot express.
 // A reference without a default whose variable is unset or empty stops the
 // load: a runtime must not start with an empty issuer or secret. Comment lines
 // are left as they are. A value goes in as written: quote the reference in

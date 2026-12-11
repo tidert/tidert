@@ -12,16 +12,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/cgjail"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/cgjail"
 )
 
 const (
-	SandboxEnv          = "FLUXRT_SANDBOX"
-	SandboxNetAppsEnv   = "FLUXRT_SANDBOX_NETWORK_APPS"
-	SandboxLimitsEnv    = "FLUXRT_SANDBOX_LIMITS"
-	SandboxProbeAddrEnv = "FLUXRT_SANDBOX_PROBE_ADDR"
+	SandboxEnv          = "TIDE_SANDBOX"
+	SandboxNetAppsEnv   = "TIDE_SANDBOX_NETWORK_APPS"
+	SandboxLimitsEnv    = "TIDE_SANDBOX_LIMITS"
+	SandboxProbeAddrEnv = "TIDE_SANDBOX_PROBE_ADDR"
 	sandboxHome         = "/tmp/home"
 	sandboxID           = "1000"
 	sandboxPath         = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -136,7 +136,7 @@ func jailEnv(env []string, j *jail) []string {
 	}
 	out = append(out, "HOME="+sandboxHome, "TMPDIR=/tmp", "XDG_CACHE_HOME="+sandboxHome+"/.cache", "USER=agent", "LOGNAME=agent", "PATH="+jailPath(env, j))
 	if j.company != "" {
-		out = append(out, "FLUXRT_COMPANY_FILES="+j.company)
+		out = append(out, "TIDE_COMPANY_FILES="+j.company)
 	}
 	return out
 }
@@ -283,7 +283,7 @@ var (
 
 func identityFiles() (string, string, bool) {
 	identityOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "fluxrt-sandbox-identity-")
+		dir, err := os.MkdirTemp("", "tide-sandbox-identity-")
 		if err != nil {
 			return
 		}
@@ -311,7 +311,7 @@ func seccompFile() (string, error) {
 			seccompErr = err
 			return
 		}
-		dir, err := os.MkdirTemp("", "fluxrt-sandbox-seccomp-")
+		dir, err := os.MkdirTemp("", "tide-sandbox-seccomp-")
 		if err != nil {
 			seccompErr = err
 			return

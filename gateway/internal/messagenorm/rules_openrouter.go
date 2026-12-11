@@ -3,7 +3,7 @@ package messagenorm
 // OpenRouter quirks:
 //   - `HTTP-Referer` and `X-Title` credit the calling app on OpenRouter's
 //     rankings. Optional: sent only when the developer names their app
-//     (FLUXRT_GATEWAY_APP_URL / FLUXRT_GATEWAY_APP_NAME).
+//     (TIDE_GATEWAY_APP_URL / TIDE_GATEWAY_APP_NAME).
 //   - Accepts a `provider` object in the body for routing preferences
 //     (preserve as-is, no normalisation needed).
 //   - The model name often carries a vendor prefix (e.g.

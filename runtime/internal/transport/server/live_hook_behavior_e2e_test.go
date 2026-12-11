@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func hookBehaviorAppYAML(model string) string {
@@ -67,8 +67,8 @@ tools:
 }
 
 func TestLive_HTTPe2e_HookGateAndTransformViaYAML(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping live hook-behavior e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping live hook-behavior e2e")
 	}
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

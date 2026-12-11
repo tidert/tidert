@@ -3,11 +3,11 @@ package server
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 var defaultAdminOnly = []string{
-	"fluxrt-sales", "fluxrt-marketing", "fluxrt-legal", "fluxrt-recruiting", "fluxrt-seo",
+	"tide-sales", "tide-marketing", "tide-legal", "tide-recruiting", "tide-seo",
 	"commercial", "marketing", "seo", "juriste", "recrutement",
 }
 

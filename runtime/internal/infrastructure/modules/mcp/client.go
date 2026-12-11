@@ -13,12 +13,12 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safehttp"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/platform/safehttp"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const (
-	clientName    = "fluxrt"
+	clientName    = "tide"
 	clientVersion = "1.0.0"
 )
 

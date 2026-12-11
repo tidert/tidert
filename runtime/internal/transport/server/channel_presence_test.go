@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func presenceServer(t *testing.T) (*httptest.Server, func() map[string]map[string]any) {
@@ -51,7 +51,7 @@ func presenceServer(t *testing.T) (*httptest.Server, func() map[string]map[strin
 }
 
 func TestChannelPresence_TheCustomerSeesTheirMessageReadAndTheAgentTyping(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_PRESENCE", "on")
+	t.Setenv("TIDE_CHANNEL_PRESENCE", "on")
 	srv, seen := presenceServer(t)
 	t.Setenv("WHATSAPP_API_BASE", srv.URL)
 	d := sarahHarness(t).daemon
@@ -63,7 +63,7 @@ func TestChannelPresence_TheCustomerSeesTheirMessageReadAndTheAgentTyping(t *tes
 }
 
 func TestChannelPresence_SwitchedOffNothingIsSent(t *testing.T) {
-	t.Setenv("FLUXRT_CHANNEL_PRESENCE", "")
+	t.Setenv("TIDE_CHANNEL_PRESENCE", "")
 	srv, seen := presenceServer(t)
 	t.Setenv("WHATSAPP_API_BASE", srv.URL)
 	d := sarahHarness(t).daemon

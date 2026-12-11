@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore/objstoretest"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore/objstoretest"
 )
 
 func exercise(t *testing.T, s Store) {
@@ -61,7 +61,7 @@ func TestDir_KeepsObjectsExactly(t *testing.T) {
 func TestR2_KeepsObjectsExactlyAndSignsEveryCall(t *testing.T) {
 	f := objstoretest.New()
 	defer f.Close()
-	s, err := NewR2(Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "fluxrt-images")
+	s, err := NewR2(Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "tide-images")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestR2_KeepsObjectsExactlyAndSignsEveryCall(t *testing.T) {
 	if f.Signed == 0 {
 		t.Fatal("every call to R2 is signed")
 	}
-	if _, ok := f.Object("fluxrt-images", "p/abc"); ok {
+	if _, ok := f.Object("tide-images", "p/abc"); ok {
 		t.Fatal("the deleted object left the bucket")
 	}
 
@@ -78,7 +78,7 @@ func TestR2_KeepsObjectsExactlyAndSignsEveryCall(t *testing.T) {
 		t.Fatalf("a signed upload address: %v %v", put, err)
 	}
 	u, _ := url.Parse(put)
-	if u.Query().Get("X-Amz-Signature") == "" || u.Query().Get("X-Amz-Expires") != "600" || !strings.HasSuffix(u.Path, "/fluxrt-images/p/direct") {
+	if u.Query().Get("X-Amz-Signature") == "" || u.Query().Get("X-Amz-Expires") != "600" || !strings.HasSuffix(u.Path, "/tide-images/p/direct") {
 		t.Fatalf("the upload address is signed, short-lived and names the bucket and key: %s", put)
 	}
 	req, _ := http.NewRequest(http.MethodPut, put, strings.NewReader("hello"))
@@ -87,7 +87,7 @@ func TestR2_KeepsObjectsExactlyAndSignsEveryCall(t *testing.T) {
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("a phone sends the file straight to the bucket: %v %v", res, err)
 	}
-	if b, _ := f.Object("fluxrt-images", "p/direct"); string(b) != "hello" {
+	if b, _ := f.Object("tide-images", "p/direct"); string(b) != "hello" {
 		t.Fatal("the direct upload landed in the bucket")
 	}
 	get, err := s.PresignGet(context.Background(), "p/direct", time.Minute, GetAs{ContentType: "image/jpeg", ContentDisposition: "inline"})
@@ -97,21 +97,21 @@ func TestR2_KeepsObjectsExactlyAndSignsEveryCall(t *testing.T) {
 }
 
 func TestOpen_LocalWithoutR2(t *testing.T) {
-	for _, k := range []string{"FLUXRT_R2_ACCOUNT_ID", "FLUXRT_R2_ACCESS_KEY_ID", "FLUXRT_R2_SECRET_ACCESS_KEY", "FLUXRT_R2_PUBLIC_BUCKET", "FLUXRT_R2_PRIVATE_BUCKET", "FLUXRT_R2_ENDPOINT"} {
+	for _, k := range []string{"TIDE_R2_ACCOUNT_ID", "TIDE_R2_ACCESS_KEY_ID", "TIDE_R2_SECRET_ACCESS_KEY", "TIDE_R2_PUBLIC_BUCKET", "TIDE_R2_PRIVATE_BUCKET", "TIDE_R2_ENDPOINT"} {
 		t.Setenv(k, "")
 	}
 	b, err := Open(t.TempDir())
 	if err != nil || b.Public.Remote() || b.Private.Remote() {
 		t.Fatalf("without R2, two local directories: %v", err)
 	}
-	t.Setenv("FLUXRT_R2_ACCOUNT_ID", "acc")
-	t.Setenv("FLUXRT_R2_ACCESS_KEY_ID", "k")
-	t.Setenv("FLUXRT_R2_SECRET_ACCESS_KEY", "s")
-	t.Setenv("FLUXRT_R2_PUBLIC_BUCKET", "fluxrt-images")
-	t.Setenv("FLUXRT_R2_PRIVATE_BUCKET", "fluxrt-media")
-	t.Setenv("FLUXRT_IMAGES_PUBLIC_URL", "https://img.fluxrt.dev/")
+	t.Setenv("TIDE_R2_ACCOUNT_ID", "acc")
+	t.Setenv("TIDE_R2_ACCESS_KEY_ID", "k")
+	t.Setenv("TIDE_R2_SECRET_ACCESS_KEY", "s")
+	t.Setenv("TIDE_R2_PUBLIC_BUCKET", "tide-images")
+	t.Setenv("TIDE_R2_PRIVATE_BUCKET", "tide-media")
+	t.Setenv("TIDE_IMAGES_PUBLIC_URL", "https://img.tidert.dev/")
 	b, err = Open(t.TempDir())
-	if err != nil || !b.Public.Remote() || !b.Private.Remote() || b.PublicURL != "https://img.fluxrt.dev" {
+	if err != nil || !b.Public.Remote() || !b.Private.Remote() || b.PublicURL != "https://img.tidert.dev" {
 		t.Fatalf("with R2 configured, both buckets are remote: %+v %v", b, err)
 	}
 }

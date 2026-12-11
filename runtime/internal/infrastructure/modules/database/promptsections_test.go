@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
 )
 
 type promptTestAppMgr struct {

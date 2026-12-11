@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/brand"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/tidert/tidert/runtime/internal/platform/brand"
 )
 
 func TestRevocations_ARevokedTokenStopsOpeningSessionsOnceTheFeedIsRead(t *testing.T) {
@@ -64,7 +64,7 @@ func TestRevocations_ARevokedTokenStopsOpeningSessionsOnceTheFeedIsRead(t *testi
 	if _, err := v.Verify(context.Background(), stolen); !errors.Is(err, ErrJWTRevoked) {
 		t.Fatal("while the feed is down, what was revoked stays revoked")
 	}
-	if got := revocationFeedURL("https://auth.fluxrt.dev/.well-known/jwks.json", ""); got != "https://auth.fluxrt.dev/auth/revocations" {
+	if got := revocationFeedURL("https://auth.tidert.dev/.well-known/jwks.json", ""); got != "https://auth.tidert.dev/auth/revocations" {
 		t.Fatalf("the feed lives next to the keys: %s", got)
 	}
 }

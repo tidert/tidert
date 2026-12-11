@@ -3,6 +3,6 @@
 // Package db is the part of internal/infrastructure/persistence/db a harness may use.
 package db
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/db"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/persistence/db"
 
 var IsBackground = db.IsBackground

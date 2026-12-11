@@ -20,12 +20,12 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	mcp "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/mcp"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/server/mcpoauth"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	mcp "github.com/tidert/tidert/runtime/internal/infrastructure/modules/mcp"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const realToken = "REALTOKEN-xyz"

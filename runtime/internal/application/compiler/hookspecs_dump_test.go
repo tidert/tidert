@@ -6,8 +6,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 type hookParamOut struct {

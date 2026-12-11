@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/bulkhead"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/bulkhead"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
 )
 
 type ctFixture struct {
@@ -152,11 +152,11 @@ func TestIntegration_CountTokens_ResolvesAliasAndCallsAnthropic(t *testing.T) {
 	f := newCTFixture(t)
 	f.seedProvider("anthropic", "anthropic")
 	credID := f.seedCredential("anthropic", "sk-real-test-key")
-	f.seedRoute("fluxrt-claude-alias", credID, "claude-real-model-id", upstream.URL)
+	f.seedRoute("tide-claude-alias", credID, "claude-real-model-id", upstream.URL)
 
 	h := newCTHandler(f.creds, f.mdl)
 	code, out := doCountTokens(t, h, countTokensRequest{
-		Alias:    "fluxrt-claude-alias",
+		Alias:    "tide-claude-alias",
 		Provider: "anthropic",
 		Text:     "hello world",
 	})

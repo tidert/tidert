@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/ratelimit"
+	"github.com/tidert/tidert/gateway/internal/ratelimit"
 )
 
 // RateLimitByIP throttles by client IP BEFORE the JWT verifier runs. The

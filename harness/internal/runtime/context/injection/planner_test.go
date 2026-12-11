@@ -3,11 +3,11 @@ package injection_test
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/injection"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	"github.com/tidert/tidert/harness/internal/runtime/context/injection"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 func makeUniverse(n int) []policy.AvailableAction {

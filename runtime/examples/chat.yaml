@@ -1,5 +1,5 @@
-# Minimal FluxRT app: one agent backed by Claude with read-only filesystem access.
-# Schema matches packages/fluxrt/core/app/schema.py (AppDefinition v2).
+# Minimal TideRT app: one agent backed by Claude with read-only filesystem access.
+# Schema matches packages/tide/core/app/schema.py (AppDefinition v2).
 schema_version: 2
 
 app:

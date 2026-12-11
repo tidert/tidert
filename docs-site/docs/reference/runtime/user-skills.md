@@ -40,7 +40,7 @@ dev:
       path: skills/commit.md
 ```
 
-When `allow_user_skills` is true, the FluxRT UI can show a
+When `allow_user_skills` is true, the TideRT UI can show a
 "+ New skill" affordance. User skills are per user and app; a
 user skill with the same name shadows the app-declared one.
 
@@ -50,7 +50,7 @@ are available.
 ## How `/use_skill` behaves
 
 1. The user picks a skill (or types `/use_skill name …`).
-2. For that turn, FluxRT injects the skill body as a system
+2. For that turn, TideRT injects the skill body as a system
    directive the agent must follow.
 3. Later turns do not keep that directive unless the user
    invokes the skill again.

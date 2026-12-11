@@ -11,9 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/blobstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/objstore/objstoretest"
+	"github.com/tidert/tidert/runtime/internal/application/blobstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/objstore/objstoretest"
 )
 
 func withURLParams(r *http.Request, kv ...string) *http.Request {
@@ -29,7 +29,7 @@ func TestObjects_AFileOfTheBucketIsReadThereNeverThroughTheServer(t *testing.T) 
 	d := h.daemon
 	f := objstoretest.New()
 	defer f.Close()
-	bucket, err := objstore.NewR2(objstore.Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "fluxrt-media")
+	bucket, err := objstore.NewR2(objstore.Config{Endpoint: f.Server.URL, AccessKeyID: "k", SecretAccessKey: "s"}, "tide-media")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestObjects_AFileOfTheBucketIsReadThereNeverThroughTheServer(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, ok := f.Object("fluxrt-media", "m/"+ref.Hash); !ok || !bytes.Equal(b, photo) {
+	if b, ok := f.Object("tide-media", "m/"+ref.Hash); !ok || !bytes.Equal(b, photo) {
 		t.Fatal("the customer's photo is in the private bucket, intact")
 	}
 

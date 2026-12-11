@@ -3,7 +3,7 @@ package lsp
 import (
 	"context"
 	"fmt"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"path/filepath"
 	"strings"

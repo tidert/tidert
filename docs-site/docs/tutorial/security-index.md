@@ -22,10 +22,10 @@ of the agent's view before it ever gets the chance to call them.
 | [Security 3 - Custom behaviour rule that blocks](security-03-custom-rule.md)   | Project-specific invariants enforced at runtime, with `action: block`        |
 | [Security 4 - Hidden actions vs deny](security-04-hidden-vs-deny.md)           | When to hide an action from the LLM vs deny it everywhere                    |
 | [Security 5 - Credentials vault and scopes](security-05-credentials.md)        | Three scopes, the typed install-form schema, NaCl secretbox encryption       |
-| [Security 6 - Defense in depth beyond the app](security-06-sandbox.md)         | What the two layers cover, and where to add isolation outside FluxRT      |
+| [Security 6 - Defense in depth beyond the app](security-06-sandbox.md)         | What the two layers cover, and where to add isolation outside TideRT      |
 | [Security 7 - Audit log and observability](security-07-audit.md)               | Reading the persistent event log to debug rejections and trace decisions     |
 
-## Where security lives in a FluxRT app
+## Where security lives in a TideRT app
 
 A production app stacks **independent surfaces**, each with
 its own block in the YAML and its own enforcement layer:

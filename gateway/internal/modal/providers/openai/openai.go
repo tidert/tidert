@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/modal"
+	"github.com/tidert/tidert/gateway/internal/modal"
 )
 
 const defaultBaseURL = "https://api.openai.com"

@@ -3,8 +3,8 @@ package validate
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func runMounts(mounts []any) *diagnostic.Bag {
@@ -23,7 +23,7 @@ func runMounts(mounts []any) *diagnostic.Bag {
 func TestCheckFilesystemMountsValid(t *testing.T) {
 	bag := runMounts([]any{
 		map[string]any{"name": "knowledge", "path": "knowledge"},
-		map[string]any{"name": "docs", "path": "app:fluxrt-docs/docs"},
+		map[string]any{"name": "docs", "path": "app:tide-docs/docs"},
 	})
 	if n := len(bag.Errors()); n != 0 {
 		t.Fatalf("valid mounts produced %d errors: %v", n, bag.Errors())
@@ -44,7 +44,7 @@ func TestCheckFilesystemMountsErrors(t *testing.T) {
 		{"escapes via ..", []any{map[string]any{"name": "a", "path": "../escape"}}},
 		{"absolute path", []any{map[string]any{"name": "a", "path": "/etc"}}},
 		{"whole install dir", []any{map[string]any{"name": "a", "path": "."}}},
-		{"reserved .fluxrt", []any{map[string]any{"name": "a", "path": ".fluxrt"}}},
+		{"reserved .tide", []any{map[string]any{"name": "a", "path": ".tide"}}},
 		{"reserved app.yaml", []any{map[string]any{"name": "a", "path": "app.yaml"}}},
 		{"reserved app.frc", []any{map[string]any{"name": "a", "path": "app.frc"}}},
 	}

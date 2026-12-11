@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/expr"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/expr"
 )
 
 type RequiredSecretRef struct {
@@ -18,7 +18,7 @@ type RequiredSecretRef struct {
 }
 
 func requiredSecretsPath(bundleDir string) string {
-	return filepath.Join(bundleDir, ".fluxrt", "required_secrets.json")
+	return filepath.Join(bundleDir, ".tide", "required_secrets.json")
 }
 
 func writeRequiredSecretsMarker(bundleDir string, refs []expr.RefUse) error {
@@ -51,7 +51,7 @@ func writeRequiredSecretsMarker(bundleDir string, refs []expr.RefUse) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(bundleDir, ".fluxrt")
+	dir := filepath.Join(bundleDir, ".tide")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

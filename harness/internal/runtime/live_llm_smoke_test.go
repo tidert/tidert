@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	dgruntime "github.com/fluxrt/fluxrt/harness/internal/runtime"
+	dgruntime "github.com/tidert/tidert/harness/internal/runtime"
 )
 
 func TestLive_SmokeReplies(t *testing.T) {

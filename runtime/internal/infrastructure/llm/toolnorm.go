@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/llm/toolcall"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/llm/toolcall"
 )
 
 func NormalizeTextToolCalls(r *ChatResponse) {

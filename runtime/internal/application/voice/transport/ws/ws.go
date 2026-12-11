@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/voice"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
 	"github.com/gorilla/websocket"
+	"github.com/tidert/tidert/runtime/internal/application/voice"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 const defaultRate = 8000

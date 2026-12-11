@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/policy"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/connector"
+	"github.com/tidert/tidert/runtime/internal/application/policy"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/connector"
 )
 
 // hubToolCatalog surfaces the Connector Hub's tools to the runtime, per (user,

@@ -27,10 +27,10 @@ type settleEntry struct {
 
 var settling sync.Map
 
-// customerSettle is the wait after a customer's message, FLUXRT_CUSTOMER_SETTLE_MS when set (0 answers at once);
+// customerSettle is the wait after a customer's message, TIDE_CUSTOMER_SETTLE_MS when set (0 answers at once);
 // none in tests, which expect the turn at once.
 func customerSettle() time.Duration {
-	if v := os.Getenv("FLUXRT_CUSTOMER_SETTLE_MS"); v != "" {
+	if v := os.Getenv("TIDE_CUSTOMER_SETTLE_MS"); v != "" {
 		if ms, err := strconv.Atoi(v); err == nil && ms >= 0 {
 			return time.Duration(ms) * time.Millisecond
 		}

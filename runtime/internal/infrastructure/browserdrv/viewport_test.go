@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 // Drives a real Chromium: the page must lay out at the size the preview pane
-// asked for. Opt-in (FLUXRT_BROWSER_TEST=1): it launches a browser.
+// asked for. Opt-in (TIDE_BROWSER_TEST=1): it launches a browser.
 func TestSetViewportResizesTheRealPage(t *testing.T) {
-	if os.Getenv("FLUXRT_BROWSER_TEST") != "1" {
-		t.Skip("set FLUXRT_BROWSER_TEST=1 to drive a real browser")
+	if os.Getenv("TIDE_BROWSER_TEST") != "1" {
+		t.Skip("set TIDE_BROWSER_TEST=1 to drive a real browser")
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html")

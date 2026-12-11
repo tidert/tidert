@@ -138,8 +138,8 @@ the client looks up the template, fills `{{name}}` with
 message. The daemon never sees the slash form.
 
 ```bash
-fluxrt install tuto-slash-commands.yaml
-fluxrt chat tuto-slash-commands
+tide install tuto-slash-commands.yaml
+tide chat tuto-slash-commands
 # type: /greet Alex
 ```
 

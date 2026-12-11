@@ -8,7 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
 )
 
 var yamlUnmarshalerType = reflect.TypeOf((*yaml.Unmarshaler)(nil)).Elem()
@@ -25,7 +25,7 @@ var permissiveStructs = map[string]struct{}{
 // never did anything, so they warn and name the block that does the job.
 var redirectedFields = map[string]string{
 	"runtime.project_memory": "not a runtime field. Durable project memory is a context section: " +
-		"`context.sections[].builtin: memory_index` for a writable .fluxrt/memory/ folder, " +
+		"`context.sections[].builtin: memory_index` for a writable .tide/memory/ folder, " +
 		"or `context.sections[].file:` to inject one fixed file",
 	"runtime.scheduler": "not a runtime field. Use the `scheduler` module (tool `schedule`) " +
 		"or a `cron` provider under tools.modules.channels",

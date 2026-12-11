@@ -3,7 +3,7 @@
 // Package tool is the part of internal/domain/tool a harness may use.
 package tool
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
+import "github.com/tidert/tidert/runtime/internal/domain/tool"
 
 type ParamSpec = tool.ParamSpec
 type Result = tool.Result

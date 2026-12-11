@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 type LLMModel struct {
@@ -182,7 +182,7 @@ func (s *Store) fetchModelsRecipe(ctx context.Context, rec modelsRecipe, fields 
 		return nil
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "fluxrt-daemon")
+	req.Header.Set("User-Agent", "tide-daemon")
 	for _, line := range strings.Split(rec.authTemplate, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {

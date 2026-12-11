@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/clientpage"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/pageview"
+	"github.com/tidert/tidert/runtime/internal/application/clientpage"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/pageview"
 )
 
 func newModule(t *testing.T, cfg map[string]any) *Module {
@@ -104,7 +104,7 @@ func TestBudgetIsConfigurableAndDefaulted(t *testing.T) {
 func TestTheVisitorsPageWinsOverOurOwnBrowser(t *testing.T) {
 	// Where there is a page the visitor already has open, that is the one to
 	// drive: their session, their site, and they watch it happen. Our own
-	// browser is the fallback for a chat inside FluxRT with no host page.
+	// browser is the fallback for a chat inside TideRT with no host page.
 	const sid = "sess-browser-test"
 	defer clientpage.Detach(sid)
 

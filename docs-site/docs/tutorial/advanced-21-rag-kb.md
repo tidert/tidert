@@ -41,7 +41,7 @@ agents:
       temperature: 0.1
       max_tokens: 4096
     system_prompt: |
-      You are a FluxRT documentation assistant.
+      You are a TideRT documentation assistant.
 
       First-turn bootstrap (only once per session):
       1. Call rag.list_knowledge_bases. If "default" is not in the
@@ -131,8 +131,8 @@ Three small Markdown files under
 ## Deploy and run
 
 ```bash
-fluxrt install tuto-rag-kb.yaml
-fluxrt chat tuto-rag-kb
+tide install tuto-rag-kb.yaml
+tide chat tuto-rag-kb
 ```
 
 `chat` is interactive - type (or paste) this as your first message:
@@ -140,8 +140,8 @@ fluxrt chat tuto-rag-kb
 ```text
 EXACT bootstrap then question. Follow this order, do not skip a step:
   1. Call rag.ingest_directory(knowledge_base="default", path="./rag-kb", extensions=[".md"]).
-  2. Call rag.query(knowledge_base="default", query="hooks FluxRT", top_k=3).
-  3. Based on the rag.query results, answer: How do hooks work in FluxRT? Cite the file path for each fact.
+  2. Call rag.query(knowledge_base="default", query="hooks TideRT", top_k=3).
+  3. Based on the rag.query results, answer: How do hooks work in TideRT? Cite the file path for each fact.
 ```
 
 The hyper-explicit user prompt is needed because smaller
@@ -181,7 +181,7 @@ in-memory Qdrant collection (created on the fly - there was no
 params:
 {
   "knowledge_base": "default",
-  "query": "hooks FluxRT",
+  "query": "hooks TideRT",
   "top_k": 3
 }
 
@@ -190,7 +190,7 @@ result:
   "knowledge_bases": ["default"],
   "results": [
     {
-      "text": "# Hooks in FluxRT\n\nThe Hooks V2 engine intercepts every tool call before and after execution. Each hook declares an event (tool_start, tool_end, turn_start, turn_end, session_start, session_end, pre_compact, error, approval_request, agent_spawn, agent_complete), a condition, and an action.",
+      "text": "# Hooks in TideRT\n\nThe Hooks V2 engine intercepts every tool call before and after execution. Each hook declares an event (tool_start, tool_end, turn_start, turn_end, session_start, session_end, pre_compact, error, approval_request, agent_spawn, agent_complete), a condition, and an action.",
       "source": "hooks.md",
       "chunk": 0,
       "score": 0.0328,
@@ -210,18 +210,18 @@ which is what the agent cites from.
 
 ```text
 Plan: I ingested the Markdown docs, ran a search for
-"hooks FluxRT", and will answer based on the retrieved
+"hooks TideRT", and will answer based on the retrieved
 results (citing sources).
 
 What I did:
 - Ingested ./rag-kb (Markdown).
   Ingest result: 3 files, 10 chunks added to KB "default".
-- Queried the KB for "hooks FluxRT" (top_k=3). The
+- Queried the KB for "hooks TideRT" (top_k=3). The
   query returned relevant passages from:
     - hooks.md
     - modules.md (less relevant)
 
-Answer - How hooks work in FluxRT (facts with source):
+Answer - How hooks work in TideRT (facts with source):
 - The Hooks V2 engine intercepts every tool call both
   before and after execution.
   [hooks.md]

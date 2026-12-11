@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func TestLoadOrCreateOpsToken_PersistsAndIsIdempotent(t *testing.T) {
@@ -40,7 +40,7 @@ func TestLoadOrCreateOpsToken_PersistsAndIsIdempotent(t *testing.T) {
 
 func TestStartBackgroundSupervisor_AutoProvisionsOpsTokenWhenUnset(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("FLUXRT_BG_OPS_TOKEN", "")
+	t.Setenv("TIDE_BG_OPS_TOKEN", "")
 
 	d := &Daemon{
 		cfg: &config.Config{

@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 var Version = "dev"
@@ -16,10 +16,10 @@ var Version = "dev"
 func NewVersion() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Show fluxrt CLI version",
+		Short: "Show tide CLI version",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			fmt.Fprintf(cmd.OutOrStdout(), "fluxrt %s %s/%s\n", Version, runtime.GOOS, runtime.GOARCH)
+			fmt.Fprintf(cmd.OutOrStdout(), "tide %s %s/%s\n", Version, runtime.GOOS, runtime.GOARCH)
 			return nil
 		},
 	}
@@ -40,7 +40,7 @@ func NewStatus() *cobra.Command {
 			ctx := cmd.Context()
 			if err := c.Ping(ctx); err != nil {
 				fmt.Fprintf(cmd.OutOrStdout(), "daemon NOT reachable at %s\n", url)
-				fmt.Fprintf(cmd.OutOrStdout(), "Is it running? Try: fluxrtd -config config.yaml run\n")
+				fmt.Fprintf(cmd.OutOrStdout(), "Is it running? Try: tided -config config.yaml run\n")
 				return nil
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "daemon is running at %s\n", url)
@@ -59,10 +59,10 @@ func NewDoctor() *cobra.Command {
 			out := cmd.OutOrStdout()
 			allOK := true
 
-			fmt.Fprintln(out, "FluxRT Doctor")
+			fmt.Fprintln(out, "TideRT Doctor")
 			fmt.Fprintln(out, "---------------")
 
-			fmt.Fprintf(out, "CLI:       fluxrt %s %s/%s\n", Version, runtime.GOOS, runtime.GOARCH)
+			fmt.Fprintf(out, "CLI:       tide %s %s/%s\n", Version, runtime.GOOS, runtime.GOARCH)
 
 			url := client.Discover()
 			c, err := client.New(client.Options{BaseURL: url})
@@ -71,7 +71,7 @@ func NewDoctor() *cobra.Command {
 				allOK = false
 			} else if err := c.Ping(ctx); err != nil {
 				fmt.Fprintf(out, "Daemon:    NOT REACHABLE at %s\n", url)
-				fmt.Fprintf(out, "           Is it running? Try: fluxrtd -config config.yaml run\n")
+				fmt.Fprintf(out, "           Is it running? Try: tided -config config.yaml run\n")
 				allOK = false
 			} else {
 				fmt.Fprintf(out, "Daemon:    running at %s\n", url)

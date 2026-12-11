@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func clearGatewayAccessCache() {
@@ -101,9 +101,9 @@ func TestResolveGatewayJWT_ImpersonationSoftFallback(t *testing.T) {
 
 func TestAuthBaseURL_FromJWKS(t *testing.T) {
 	d := &Daemon{cfg: &config.Config{Auth: config.Auth{
-		JWKSURL: "https://auth.fluxrt.dev/.well-known/jwks.json",
+		JWKSURL: "https://auth.tidert.dev/.well-known/jwks.json",
 	}}}
-	if got := d.authBaseURL(); got != "https://auth.fluxrt.dev" {
+	if got := d.authBaseURL(); got != "https://auth.tidert.dev" {
 		t.Fatalf("got %q", got)
 	}
 }

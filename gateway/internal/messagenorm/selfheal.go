@@ -62,7 +62,7 @@ var validationPatterns = []validationPattern{
 // or "" if the error is unrelated (auth, quota, content policy, ...).
 //
 // Operator side-effect: if non-empty, the caller MUST bump the
-// `fluxrt_gateway_provider_validation_rejects_total{provider, pattern}`
+// `tide_gateway_provider_validation_rejects_total{provider, pattern}`
 // counter so dashboards highlight which quirk is hitting prod.
 //
 // Hot-path cost: at most len(validationPatterns) substring matches

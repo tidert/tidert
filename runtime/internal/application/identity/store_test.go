@@ -9,7 +9,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func newStore(t *testing.T) (*Store, *gorm.DB) {
@@ -33,7 +33,7 @@ func TestNormalizeHandle(t *testing.T) {
 		"Ça--va!!":        "ca-va",
 		"Ñandú 2":         "nandu-2",
 		"---":             "",
-		"fluxrt-code":     "fluxrt-code",
+		"tide-code":       "tide-code",
 	} {
 		if got := NormalizeHandle(in); got != want {
 			t.Errorf("NormalizeHandle(%q) = %q, want %q", in, got, want)
@@ -53,7 +53,7 @@ func TestNormalizeHandle(t *testing.T) {
 func TestCreate_HandleIsUniquePerWorkspaceEvenOnceArchived(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	lea, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "Léa", Name: "Léa Martin", AppID: "fluxrt-code"})
+	lea, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "Léa", Name: "Léa Martin", AppID: "tide-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,13 +88,13 @@ func TestResolveAndListStayInsideTheCallersWorkspaces(t *testing.T) {
 	if err := db.Create(&models.TeamMember{TeamID: "acme", UserID: "alice", Status: "active"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "fluxrt-code"}); err != nil {
+	if _, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "tide-code"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Create(ctx, "alice", TeamScope("acme"), Input{Handle: "marc", Name: "Marc", AppID: "fluxrt-code"}); err != nil {
+	if _, err := s.Create(ctx, "alice", TeamScope("acme"), Input{Handle: "marc", Name: "Marc", AppID: "tide-code"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Create(ctx, "bob", UserScope("bob"), Input{Handle: "sofia", Name: "Sofia", AppID: "fluxrt-sites"}); err != nil {
+	if _, err := s.Create(ctx, "bob", UserScope("bob"), Input{Handle: "sofia", Name: "Sofia", AppID: "tide-sites"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, h := range []string{"@Léa", "marc"} {
@@ -117,7 +117,7 @@ func TestResolveAndListStayInsideTheCallersWorkspaces(t *testing.T) {
 func TestArchiveHidesButNeverDeletes(t *testing.T) {
 	s, db := newStore(t)
 	ctx := context.Background()
-	lea, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "fluxrt-code"})
+	lea, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "tide-code"})
 	if _, err := s.SetArchived(ctx, "alice", lea.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestArchiveHidesButNeverDeletes(t *testing.T) {
 func TestUpdateKeepsTheHandle(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	lea, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "fluxrt-code"})
+	lea, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "lea", Name: "Léa", AppID: "tide-code"})
 	name, title, blank := "Léa Martin", "Tech lead", "  "
 	got, err := s.Update(ctx, "alice", lea.ID, Patch{Name: &name, Title: &title})
 	if err != nil || got.Name != "Léa Martin" || got.Title != "Tech lead" || got.Handle != "lea" {
@@ -162,8 +162,8 @@ func TestEnsureDefaults_OneIdentityPerAppIdempotentWithFreeHandles(t *testing.T)
 		t.Fatal(err)
 	}
 	apps := []AppDefault{
-		{AppID: "fluxrt-code", AppName: "Code", Name: "FluxRT Code", Handle: "code", Title: "Developer"},
-		{AppID: "fluxrt-docx", AppName: "Docx"},
+		{AppID: "tide-code", AppName: "Code", Name: "TideRT Code", Handle: "code", Title: "Developer"},
+		{AppID: "tide-docx", AppName: "Docx"},
 		{AppID: "chat", AppName: "Chat", Name: "Chat", Handle: "all"},
 	}
 	for i := 0; i < 2; i++ {
@@ -178,26 +178,26 @@ func TestEnsureDefaults_OneIdentityPerAppIdempotentWithFreeHandles(t *testing.T)
 			byApp[r.AppID] = append(byApp[r.AppID], r)
 		}
 	}
-	if len(byApp) != 3 || len(byApp["fluxrt-code"]) != 1 || len(byApp["chat"]) != 1 {
+	if len(byApp) != 3 || len(byApp["tide-code"]) != 1 || len(byApp["chat"]) != 1 {
 		t.Fatalf("exactly one default identity per app, even when run twice: %v", byApp)
 	}
-	if h := byApp["fluxrt-code"][0].Handle; h != "code-2" {
+	if h := byApp["tide-code"][0].Handle; h != "code-2" {
 		t.Fatalf("a taken suggested handle gets a free variant, got %q", h)
 	}
 	if h := byApp["chat"][0].Handle; h != "chat" {
 		t.Fatalf("a reserved suggestion falls back to the name, got %q", h)
 	}
-	if byApp["fluxrt-code"][0].Title != "Developer" {
+	if byApp["tide-code"][0].Title != "Developer" {
 		t.Fatal("the YAML identity's title is kept")
 	}
-	docx := byApp["fluxrt-docx"][0]
+	docx := byApp["tide-docx"][0]
 	if docx.Name == "Docx" || len(strings.Fields(docx.Name)) != 1 || len(docx.Name) > 5 || docx.Handle != NormalizeHandle(docx.Name) {
 		t.Fatalf("an app without a YAML identity gets a short one-word name that is also its handle, got %q @%s", docx.Name, docx.Handle)
 	}
 	if want := "dicebear:avataaars-" + profileOf(docx.Name) + ":" + docx.Handle; profileOf(docx.Name) == "" || docx.Avatar != want {
 		t.Fatalf("the face matches the name's profile, got %q want %q", docx.Avatar, want)
 	}
-	if byApp["fluxrt-code"][0].Avatar != "" {
+	if byApp["tide-code"][0].Avatar != "" {
 		t.Fatal("a YAML identity keeps its own avatar choice")
 	}
 }
@@ -205,9 +205,9 @@ func TestEnsureDefaults_OneIdentityPerAppIdempotentWithFreeHandles(t *testing.T)
 func TestEnsureDefaults_FillsTheFaceOfAlreadyNamedDefaultsOnlyWhenEmpty(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	named, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "omar", Name: "Omar", AppID: "fluxrt-code", IsDefault: true})
-	chosen, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "hana", Name: "Hana Kim", Avatar: "dicebear:avataaars:g1-3", AppID: "fluxrt-docx", IsDefault: true})
-	if err := s.EnsureDefaults(ctx, "alice", []AppDefault{{AppID: "fluxrt-code", AppName: "Code"}, {AppID: "fluxrt-docx", AppName: "Docx"}}); err != nil {
+	named, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "omar", Name: "Omar", AppID: "tide-code", IsDefault: true})
+	chosen, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "hana", Name: "Hana Kim", Avatar: "dicebear:avataaars:g1-3", AppID: "tide-docx", IsDefault: true})
+	if err := s.EnsureDefaults(ctx, "alice", []AppDefault{{AppID: "tide-code", AppName: "Code"}, {AppID: "tide-docx", AppName: "Docx"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.Get(ctx, "alice", named.ID); got.Avatar != "dicebear:avataaars-m:omar" || got.Name != "Omar" {
@@ -221,8 +221,8 @@ func TestEnsureDefaults_FillsTheFaceOfAlreadyNamedDefaultsOnlyWhenEmpty(t *testi
 func TestEnsureDefaults_ShortensUntouchedLegacyFullNames(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	old, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "yuki", Name: "Yuki Tanaka", Avatar: "dicebear:avataaars-f:yuki", AppID: "fluxrt-code", IsDefault: true})
-	if err := s.EnsureDefaults(ctx, "alice", []AppDefault{{AppID: "fluxrt-code", AppName: "Code"}}); err != nil {
+	old, _ := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "yuki", Name: "Yuki Tanaka", Avatar: "dicebear:avataaars-f:yuki", AppID: "tide-code", IsDefault: true})
+	if err := s.EnsureDefaults(ctx, "alice", []AppDefault{{AppID: "tide-code", AppName: "Code"}}); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := s.Get(ctx, "alice", old.ID)
@@ -234,15 +234,15 @@ func TestEnsureDefaults_ShortensUntouchedLegacyFullNames(t *testing.T) {
 func TestEnsureDefaults_GivesRealNamesToUntouchedAppNamedDefaults(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	old, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "code", Name: "Code", AppID: "fluxrt-code", IsDefault: true})
+	old, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "code", Name: "Code", AppID: "tide-code", IsDefault: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "docx", Name: "Docx", Title: "Writer", AppID: "fluxrt-docx", IsDefault: true})
+	edited, err := s.Create(ctx, "alice", UserScope("alice"), Input{Handle: "docx", Name: "Docx", Title: "Writer", AppID: "tide-docx", IsDefault: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	apps := []AppDefault{{AppID: "fluxrt-code", AppName: "Code"}, {AppID: "fluxrt-docx", AppName: "Docx"}, {AppID: "fluxrt-sheets", AppName: "Sheets"}}
+	apps := []AppDefault{{AppID: "tide-code", AppName: "Code"}, {AppID: "tide-docx", AppName: "Docx"}, {AppID: "tide-sheets", AppName: "Sheets"}}
 	if err := s.EnsureDefaults(ctx, "alice", apps); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestEnsureDefaults_GivesRealNamesToUntouchedAppNamedDefaults(t *testing.T) 
 func TestEnsureDefaults_TheAppsDeclaredFaceWinsOverTheAutomaticOne(t *testing.T) {
 	s, _ := newStore(t)
 	ctx := context.Background()
-	apps := []AppDefault{{AppID: "fluxrt-code", AppName: "Code"}}
+	apps := []AppDefault{{AppID: "tide-code", AppName: "Code"}}
 	if err := s.EnsureDefaults(ctx, "alice", apps); err != nil {
 		t.Fatal(err)
 	}

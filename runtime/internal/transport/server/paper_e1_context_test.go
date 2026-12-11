@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 type e1Mode struct {
@@ -243,9 +243,9 @@ func e1Session(t *testing.T, rig *e1Rig, mode e1Mode, summary, agent time.Durati
 }
 
 func TestPaperE1_ContextPressure(t *testing.T) {
-	path := os.Getenv("FLUXRT_PAPER_E1")
+	path := os.Getenv("TIDE_PAPER_E1")
 	if path == "" {
-		t.Skip("set FLUXRT_PAPER_E1=<csv path> to run the paper's context-pressure experiment")
+		t.Skip("set TIDE_PAPER_E1=<csv path> to run the paper's context-pressure experiment")
 	}
 	sessions := e1Env("E1_SESSIONS", 20)
 	turns := e1Env("E1_TURNS", 60)

@@ -66,7 +66,7 @@ func numberedSlice(lines []string, start, end int) string {
 
 func atomicWrite(abs string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(abs)
-	tmp, err := os.CreateTemp(dir, ".fluxrt-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".tide-*.tmp")
 	if err != nil {
 		return err
 	}

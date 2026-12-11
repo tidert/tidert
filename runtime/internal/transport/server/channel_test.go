@@ -5,19 +5,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestChannelMemberDef_Resolves(t *testing.T) {
 	def := &schema.AppDefinition{Channel: &schema.ChannelBlock{
 		Members: []schema.ChannelMember{
-			{Handle: "code", AppID: "fluxrt-code"},
-			{Handle: "slides", AppID: "fluxrt-slides"},
+			{Handle: "code", AppID: "tide-code"},
+			{Handle: "slides", AppID: "tide-slides"},
 		},
 	}}
-	if m := channelMemberDef(def, "slides"); m == nil || m.AppID != "fluxrt-slides" {
-		t.Fatalf("expected slides→fluxrt-slides, got %+v", m)
+	if m := channelMemberDef(def, "slides"); m == nil || m.AppID != "tide-slides" {
+		t.Fatalf("expected slides→tide-slides, got %+v", m)
 	}
 	if channelMemberDef(def, "ghost") != nil {
 		t.Fatal("unknown handle must resolve to nil")
@@ -82,7 +82,7 @@ func TestEnsureChannelMemberSession_Idempotent(t *testing.T) {
 	}
 	if err := d.gdb.Create(&models.ChannelMemberSession{
 		ChannelSession: "c1", Handle: "code", Principal: "userA",
-		MemberApp: "fluxrt-code", MemberSession: "ms-1", CreatedAt: time.Now().UTC(),
+		MemberApp: "tide-code", MemberSession: "ms-1", CreatedAt: time.Now().UTC(),
 	}).Error; err != nil {
 		t.Fatalf("seed: %v", err)
 	}

@@ -7,7 +7,7 @@ import (
 )
 
 func TestSettle_ABurstOfMessagesGetsOneAnswerOnTheLatest(t *testing.T) {
-	t.Setenv("FLUXRT_CUSTOMER_SETTLE_MS", "60")
+	t.Setenv("TIDE_CUSTOMER_SETTLE_MS", "60")
 	var mu sync.Mutex
 	var started []uint64
 	start := func(seq uint64) { mu.Lock(); started = append(started, seq); mu.Unlock() }
@@ -35,7 +35,7 @@ func TestSettle_ABurstOfMessagesGetsOneAnswerOnTheLatest(t *testing.T) {
 }
 
 func TestSettle_ACustomerWhoNeverStopsIsStillAnsweredInTime(t *testing.T) {
-	t.Setenv("FLUXRT_CUSTOMER_SETTLE_MS", "3000")
+	t.Setenv("TIDE_CUSTOMER_SETTLE_MS", "3000")
 	done := make(chan uint64, 1)
 	startTurnSettled("chatty", 1, func(seq uint64) { done <- seq })
 	e, _ := settling.Load("chatty")
@@ -58,7 +58,7 @@ func TestSettle_NoWaitInTestsUnlessAsked(t *testing.T) {
 	if customerSettle() != 0 {
 		t.Fatal("tests answer at once")
 	}
-	t.Setenv("FLUXRT_CUSTOMER_SETTLE_MS", "0")
+	t.Setenv("TIDE_CUSTOMER_SETTLE_MS", "0")
 	ran := false
 	startTurnSettled("now", 1, func(uint64) { ran = true })
 	if !ran {

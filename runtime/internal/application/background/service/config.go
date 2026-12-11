@@ -33,35 +33,35 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	opsToken := os.Getenv("FLUXRT_BG_OPS_TOKEN")
+	opsToken := os.Getenv("TIDE_BG_OPS_TOKEN")
 	if opsToken == "" {
 		if tok, err := loadOrCreateOpsToken(defaultOpsTokenPath()); err == nil {
 			opsToken = tok
 		}
 	}
 	return Config{
-		DBDriver:   env("FLUXRT_BG_DB_DRIVER", "sqlite"),
-		DBDSN:      env("FLUXRT_BG_DB_DSN", "fluxrt-background.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"),
-		HTTPAddr:   env("FLUXRT_BG_HTTP_ADDR", "127.0.0.1:8090"),
-		Workers:    envInt("FLUXRT_BG_WORKERS", 16),
-		LeaseTTL:   time.Duration(envInt("FLUXRT_BG_LEASE_TTL_SEC", 120)) * time.Second,
-		DaemonURL:  env("FLUXRT_BG_DAEMON_URL", "http://127.0.0.1:8000"),
-		ServiceJWT: os.Getenv("FLUXRT_BG_SERVICE_JWT"),
-		AuthURL:    env("FLUXRT_BG_AUTH_URL", ""),
-		AppsDir:    env("FLUXRT_BG_APPS_DIR", defaultAppsDir()),
-		RescanSec:  envInt("FLUXRT_BG_RESCAN_SEC", 60),
+		DBDriver:   env("TIDE_BG_DB_DRIVER", "sqlite"),
+		DBDSN:      env("TIDE_BG_DB_DSN", "tide-background.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"),
+		HTTPAddr:   env("TIDE_BG_HTTP_ADDR", "127.0.0.1:8090"),
+		Workers:    envInt("TIDE_BG_WORKERS", 16),
+		LeaseTTL:   time.Duration(envInt("TIDE_BG_LEASE_TTL_SEC", 120)) * time.Second,
+		DaemonURL:  env("TIDE_BG_DAEMON_URL", "http://127.0.0.1:8000"),
+		ServiceJWT: os.Getenv("TIDE_BG_SERVICE_JWT"),
+		AuthURL:    env("TIDE_BG_AUTH_URL", ""),
+		AppsDir:    env("TIDE_BG_APPS_DIR", defaultAppsDir()),
+		RescanSec:  envInt("TIDE_BG_RESCAN_SEC", 60),
 		OpsToken:   opsToken,
 
-		PauseAfterFailures: envInt("FLUXRT_BG_PAUSE_AFTER_FAILURES", 5),
-		TestTriggerTTL:     time.Duration(envInt("FLUXRT_BG_TEST_TRIGGER_TTL_SEC", 3600)) * time.Second,
+		PauseAfterFailures: envInt("TIDE_BG_PAUSE_AFTER_FAILURES", 5),
+		TestTriggerTTL:     time.Duration(envInt("TIDE_BG_TEST_TRIGGER_TTL_SEC", 3600)) * time.Second,
 	}
 }
 
 func defaultOpsTokenPath() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".fluxrt", "bg-ops.token")
+		return filepath.Join(home, ".tide", "bg-ops.token")
 	}
-	return filepath.Join(".fluxrt", "bg-ops.token")
+	return filepath.Join(".tide", "bg-ops.token")
 }
 
 func loadOrCreateOpsToken(path string) (string, error) {
@@ -93,14 +93,14 @@ func loadOrCreateOpsToken(path string) (string, error) {
 }
 
 func defaultAppsDir() string {
-	if dir := os.Getenv("FLUXRT_DATA_DIR"); dir != "" {
+	if dir := os.Getenv("TIDE_DATA_DIR"); dir != "" {
 		return filepath.Join(dir, "apps")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "apps"
 	}
-	return filepath.Join(home, ".fluxrt", "apps")
+	return filepath.Join(home, ".tide", "apps")
 }
 
 func env(k, def string) string {

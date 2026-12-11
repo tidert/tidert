@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings/models"
 )
 
 type Deterministic struct {

@@ -8,7 +8,7 @@ The shortest path from a fresh install to a chat reply is roughly
 two minutes. You write a YAML, the daemon compiles it, and you talk
 to it from the terminal.
 
-You'll need FluxRT itself (download from the releases page or build
+You'll need TideRT itself (download from the releases page or build
 from source), and a way for the agent to call an LLM. That last part
 can be a cloud API key (DeepSeek, OpenAI, Anthropic, Groq...) or a local
 model server such as Ollama, LM Studio, or vLLM. The example below
@@ -25,7 +25,7 @@ section further down has drop-in replacements.
 app:
   app_id: hello
   name: "Hello App"
-  description: "My first FluxRT app"
+  description: "My first TideRT app"
 
 runtime:
   mode: conversation
@@ -62,8 +62,8 @@ and export the matching API key.
 
 ## Running the app
 
-`fluxrt install` compiles, validates and installs apps.  
-`fluxrt install hello.yaml` pushes the YAML
+`tide install` compiles, validates and installs apps.  
+`tide install hello.yaml` pushes the YAML
 through `compiler` and reports errors before any bootstrap
 happens. A green checkmark means the app
 definition is structurally sound; runtime issues (a service that's
@@ -74,7 +74,7 @@ any background channel providers the YAML declares.
 To talk to the app from the terminal:
 
 ```bash
-fluxrt chat hello
+tide chat hello
 ```
 
 `chat` is interactive - type your message once the TUI opens.
@@ -104,7 +104,7 @@ validated against the action's param schema. Capabilities
 (`tools.capabilities.grant`, `approve`, `deny`, `hidden_actions`)
 and the `agents[].modules` shape are checked the same way.
 
-When `fluxrt install` returns clean, the structural part is
+When `tide install` returns clean, the structural part is
 done.
 
 ## How it works
@@ -229,12 +229,12 @@ to salvage a call out of the text before giving up - see
 The commands you'll actually use early on:
 
 ```bash
-fluxrt install <app.yaml>                  # install an app
-fluxrt list                                # list installed apps
-fluxrt uninstall <app-id>                  # remove an app
+tide install <app.yaml>                  # install an app
+tide list                                # list installed apps
+tide uninstall <app-id>                  # remove an app
 
-fluxrt chat <app-id>                       # interactive TUI chat
-fluxrt sessions <app-id>                   # list recent sessions
+tide chat <app-id>                       # interactive TUI chat
+tide sessions <app-id>                   # list recent sessions
 ```
 ## Next steps
 

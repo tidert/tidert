@@ -4,7 +4,7 @@ Status: draft (2026-12-08). Implementation: five changes, each usable on its own
 
 ## 1. Summary
 
-A deployment runs one `fluxrtd` today. Its sessions are written to its own disk, and much of what it knows lives
+A deployment runs one `tided` today. Its sessions are written to its own disk, and much of what it knows lives
 in its memory. This RFC lets several instances serve one deployment behind a plain load balancer:
 
 - each session has one **owner** instance at a time, recorded in the database with a lease;
@@ -141,7 +141,7 @@ The flushers already batch writes (`sessions.batch_max`, `sessions.flush_interva
 inherits the same number of round trips per batch, not per event. Before this backend is the default for
 multi-instance deployments, `scripts/bench-gate.sh` gets an append-throughput case for each backend.
 
-Existing file-backed sessions move with a one-time command (`fluxrt sessions import`). It reads each session
+Existing file-backed sessions move with a one-time command (`tide sessions import`). It reads each session
 directory and writes its events and latest snapshot.
 
 ## 7. Cache freshness across instances
@@ -149,8 +149,8 @@ directory and writes its events and latest snapshot.
 Today `db.TableVersion(table)` changes only when this process writes. The caches that the hot path reads compare
 versions to decide whether to reload. The change keeps that contract and adds a source of bumps:
 
-- after a commit that wrote table `t`, the writer sends `NOTIFY fluxrt_tables, 't'`;
-- each instance keeps one `LISTEN fluxrt_tables` connection and bumps its local counter for `t` on each
+- after a commit that wrote table `t`, the writer sends `NOTIFY tide_tables, 't'`;
+- each instance keeps one `LISTEN tide_tables` connection and bumps its local counter for `t` on each
   notification;
 - while that connection is down, and once when it comes back, the instance bumps every table. A missed
   notification costs a reload, never a stale read.
@@ -181,7 +181,7 @@ behaviour.
 Each step ships on its own, keeps single-instance deployments unchanged, and comes with its tests.
 
 1. **Session log interface.** `Log` and `BlobStore`, the `files` implementations (today's code moved behind them),
-   then the `postgres` log and `fluxrt sessions import`. Tests: today's sessionstore suite runs against both
+   then the `postgres` log and `tide sessions import`. Tests: today's sessionstore suite runs against both
    backends; a crash-recovery test runs on Postgres.
 2. **Cache freshness.** `NOTIFY`/`LISTEN` on table versions. Test: two daemons on one Postgres; a write on one
    refreshes a cache on the other within one notification, and in full after a dropped listener.

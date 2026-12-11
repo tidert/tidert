@@ -1,8 +1,8 @@
 """The benchmark agent built the usual way with LangGraph.
 
 A FastAPI server, a LangGraph ReAct agent, a SQLite checkpointer so that a
-conversation survives a restart (FluxRT keeps its sessions on disk too), and
-one HTTP tool. The model is the same mock as for FluxRT.
+conversation survives a restart (TideRT keeps its sessions on disk too), and
+one HTTP tool. The model is the same mock as for TideRT.
 
     uvicorn server:app --host 127.0.0.1 --port 8200
 """

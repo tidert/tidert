@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/embeddings"
-	"github.com/fluxrt/fluxrt/harness/internal/runtime/context/index"
-	bkend "github.com/fluxrt/fluxrt/runtime/pkg/harness/harnesstest/backend"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/policy"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/tool"
+	"github.com/tidert/tidert/harness/internal/runtime/context/embeddings"
+	"github.com/tidert/tidert/harness/internal/runtime/context/index"
+	bkend "github.com/tidert/tidert/runtime/pkg/harness/harnesstest/backend"
+	"github.com/tidert/tidert/runtime/pkg/harness/policy"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
 type onnxClient struct{ be bkend.Backend }
@@ -32,13 +32,13 @@ func (c onnxClient) Embed(ctx context.Context, texts []string) ([]embeddings.Vec
 
 func onnxModelDir(t *testing.T) string {
 	t.Helper()
-	dir := os.Getenv("FLUXRT_EMBED_MODEL_DIR")
+	dir := os.Getenv("TIDE_EMBED_MODEL_DIR")
 	if dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			t.Skipf("no home dir: %v", err)
 		}
-		dir = filepath.Join(home, ".fluxrt", "models", "paraphrase-multilingual-MiniLM-L12-v2")
+		dir = filepath.Join(home, ".tide", "models", "paraphrase-multilingual-MiniLM-L12-v2")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "model.onnx")); err != nil {
 		t.Skipf("model.onnx not present (%s)", dir)

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
 )
 
 func TestSessionPath_FilesResolveInTheSessionAndNeverOutsideIt(t *testing.T) {

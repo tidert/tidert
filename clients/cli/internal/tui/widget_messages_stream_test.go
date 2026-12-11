@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/theme"
+	"github.com/tidert/tidert/clients/cli/internal/theme"
 )
 
 func TestStreamingToolLine_UsesChipVerb(t *testing.T) {

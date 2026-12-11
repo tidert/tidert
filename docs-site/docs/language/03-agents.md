@@ -60,10 +60,10 @@ nested under anything.
 | `fallback` | A full nested `Brain` the runtime switches to, for the rest of the turn, the moment this one fails with a billing/quota error - see [Brain fallback](../tutorial/advanced-06-brain-fallback.md). |
 | `vision`, `image_detail`, `max_images_per_turn` | Multimodal image input controls. |
 
-### Where the model runs: the FluxRT gateway (default), BYOK, or local
+### Where the model runs: the TideRT gateway (default), BYOK, or local
 
-Most apps should use the **FluxRT gateway** - the managed models FluxRT
-provides, billed to the user's FluxRT account, with no API key of the user's
+Most apps should use the **TideRT gateway** - the managed models TideRT
+provides, billed to the user's TideRT account, with no API key of the user's
 own to manage. This is the default and the recommended path. The gateway shape:
 
 ```yaml

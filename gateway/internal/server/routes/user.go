@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/auth"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/models"
-	"github.com/fluxrt/fluxrt/gateway/internal/quota"
+	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 type UserHandler struct {
@@ -33,7 +33,7 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, errPayload("internal_error", err.Error()))
 		return
 	}
-	// `?view=internal` toggles the enriched shape used by FluxRT-native
+	// `?view=internal` toggles the enriched shape used by TideRT-native
 	// clients (web dashboard, Flutter, internal apps). Adds:
 	//   - provider_slug, real_model_id     (which upstream actually serves)
 	//   - capabilities {streaming, tools,  derived from kind + metadata
@@ -72,20 +72,20 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 			"id":      m.Alias,
 			"object":  "model",
 			"created": 0,
-			// All models surface as `owned_by: "fluxrt"` to external
+			// All models surface as `owned_by: "tide"` to external
 			// clients — the internal provider routing (claude_code,
 			// opencode, featherless, openai, …) is gateway-private by
 			// default. Matches the OpenRouter / Helicone pattern: the
 			// aggregator hides its backend choices unless explicitly
 			// asked via ?view=internal. The /admin/models endpoint
 			// always exposes the real provider_slug for operator tools.
-			"owned_by":           "fluxrt",
+			"owned_by":           "tide",
 			"max_context_tokens": m.MaxContextTokens,
 			// max_output_tokens is the per-request output ceiling.
 			// 0 = unknown / no cap surfaced. Clients should treat it
 			// as advisory; the upstream is still the source of truth.
 			"max_output_tokens": m.MaxOutputTokens,
-			// FluxRT extensions — non-OpenAI clients ignore unknown
+			// TideRT extensions — non-OpenAI clients ignore unknown
 			// fields. `kind` is the modality bucket (chat | audio |
 			// image | video | realtime | embedding); `categories` is
 			// the tier set (free / pro / enterprise) covered by an
@@ -93,7 +93,7 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 			"kind":       kind,
 			"categories": cats,
 			"pricing":    pricing,
-			// FluxRT is itself a provider now: publish the description
+			// TideRT is itself a provider now: publish the description
 			// and the reasoning contract so any client (SDK, daemon, third
 			// party) can render + drive the model without hard-coding
 			// per-model quirks. All advisory, non-secret.
@@ -124,7 +124,7 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 // (no reliable name heuristic across providers).
 //
 // The flags are advisory — the gateway does NOT enforce them on
-// dispatch; they let FluxRT-native UIs render appropriate icons
+// dispatch; they let TideRT-native UIs render appropriate icons
 // and feature toggles without round-tripping a separate capability
 // endpoint.
 // reasoningTypeOrNone normalises the reasoning control style for clients:
@@ -746,7 +746,7 @@ func decodeUsageCursor(cursor string) (time.Time, int64, bool) {
 // request, not aggregated - newest first. Same auth/scope as the rest of
 // /v1/usage/*, so it works identically for a JWT session (the web
 // dashboard) and an API-key principal (an external client auditing its
-// own spend, e.g. from /embed - FluxRT itself is an LLM provider now).
+// own spend, e.g. from /embed - TideRT itself is an LLM provider now).
 //
 // Keyset-paginated on (created_at, id), backed by
 // idx_gue_user_created(user_id, created_at DESC, id DESC): stays

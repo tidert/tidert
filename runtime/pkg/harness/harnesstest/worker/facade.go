@@ -3,7 +3,7 @@
 // Package worker is the part of internal/infrastructure/worker a harness may use.
 package worker
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/worker"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/worker"
 
 var NewManager = worker.NewManager
 

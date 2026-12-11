@@ -3,7 +3,7 @@
 // Package dbaccess is the part of internal/infrastructure/dbaccess a harness may use.
 package dbaccess
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/dbaccess"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/dbaccess"
 
 type ConnConfig = dbaccess.ConnConfig
 

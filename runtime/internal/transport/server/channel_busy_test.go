@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness"
+	"github.com/tidert/tidert/runtime/pkg/harness"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 )
 
 func TestChannelBusy_AnotherConversationIsAnsweredWithoutStoppingTheWork(t *testing.T) {
@@ -22,7 +22,7 @@ func TestChannelBusy_AnotherConversationIsAnsweredWithoutStoppingTheWork(t *test
 	d.gdb.Model(&models.ChannelMemberSession{}).Where("channel_session = ?", "chan-sess").Update("delivered_at", now)
 	if err := d.gdb.Create(&models.ChannelMemberSession{
 		ChannelSession: "thread-sess", Handle: "code", Principal: "alice",
-		MemberApp: "fluxrt-code", MemberSession: "member-sess", CreatedAt: now,
+		MemberApp: "tide-code", MemberSession: "member-sess", CreatedAt: now,
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestChannelBusy_AnotherConversationIsAnsweredWithoutStoppingTheWork(t *test
 	if status, _ := d.ReplyToAgent(ctx, "alice", "other-app", "", asks[0].MessageID, "x"); status != "denied" {
 		t.Fatal("only the agent it was sent to answers it")
 	}
-	status, err := d.ReplyToAgent(ctx, "alice", "fluxrt-code", "", asks[0].MessageID, "Il est dans Projets/Site/Code/public.")
+	status, err := d.ReplyToAgent(ctx, "alice", "tide-code", "", asks[0].MessageID, "Il est dans Projets/Site/Code/public.")
 	if err != nil || status != "posted" {
 		t.Fatalf("the answer is posted: %s %v", status, err)
 	}

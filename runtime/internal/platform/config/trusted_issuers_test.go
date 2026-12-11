@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func hostIssuer() config.TrustedIssuer {
@@ -23,7 +23,7 @@ func hostIssuer() config.TrustedIssuer {
 }
 
 func TestConfig_TrustedIssuersLoadFromYAML(t *testing.T) {
-	clearFluxRTEnv(t)
+	clearTideRTEnv(t)
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	yaml := `
 auth:

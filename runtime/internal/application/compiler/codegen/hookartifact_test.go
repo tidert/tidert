@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 // Reproduces the real .frc write/read path (Encode/Decode, not just plain
@@ -31,7 +31,7 @@ func TestEncodeDecode_HookActionParamsSurvive(t *testing.T) {
 					Type: schema.ActionModuleAction,
 					Params: map[string]any{
 						"action": "web.search",
-						"params": map[string]any{"query": "fluxrt status"},
+						"params": map[string]any{"query": "tide status"},
 					},
 				},
 			}},

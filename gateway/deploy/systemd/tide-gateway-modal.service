@@ -1,0 +1,22 @@
+[Unit]
+Description=TideRT Gateway Modal (speech, images, video, realtime) on 127.0.0.1:8003
+After=network-online.target tide-gateway.service
+Wants=network-online.target
+
+[Service]
+# Same user and same env file as tide-gateway: gateway-modal reads the
+# TIDE_GATEWAY_* settings (DATABASE_URL, MASTER_KEY, JWKS_URL...) to
+# resolve models and credentials exactly like the gateway does.
+User=tide
+EnvironmentFile=/etc/tidert/tidert.env
+
+# Local only: the gateway proxies /v1/audio, /v1/images and /v1/videos to
+# TIDE_GATEWAY_MODAL_PROXY_URL (default http://127.0.0.1:8003).
+Environment=TIDE_MODAL_ADDR=127.0.0.1:8003
+ExecStart=/opt/tide-gateway/gateway-modal
+
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -3,7 +3,7 @@
 // Package module is the part of internal/domain/module a harness may use.
 package module
 
-import "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+import "github.com/tidert/tidert/runtime/internal/domain/module"
 
 type Manifest = module.Manifest
 type Module = module.Module

@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/strutil"
-	"github.com/fluxrt/fluxrt/runtime/internal/transport/apihttp"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/platform/strutil"
+	"github.com/tidert/tidert/runtime/internal/transport/apihttp"
 )
 
 type opsClient struct {
@@ -157,8 +157,8 @@ func (d *Daemon) emitNotification(owner, kind, title, sessionID, appID string, p
 }
 
 func (d *Daemon) dispatchAuthEvent(eventKey, toUserID string, variables map[string]any) {
-	authURL := strings.TrimRight(os.Getenv("FLUXRT_AUTH_URL"), "/")
-	secret := strings.TrimSpace(os.Getenv("FLUXRT_INTERNAL_EVENTS_SECRET"))
+	authURL := strings.TrimRight(os.Getenv("TIDE_AUTH_URL"), "/")
+	secret := strings.TrimSpace(os.Getenv("TIDE_INTERNAL_EVENTS_SECRET"))
 	if authURL == "" || secret == "" || strings.TrimSpace(toUserID) == "" {
 		return
 	}

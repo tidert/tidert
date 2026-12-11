@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/modulescope"
+	"github.com/tidert/tidert/runtime/internal/application/modulescope"
 )
 
 func TestModuleScope_TheTokensProductWinsOverThePageOrigin(t *testing.T) {

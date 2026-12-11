@@ -136,7 +136,7 @@ func TestRealRepo_OpeningLeavesTheUserRepoAlone(t *testing.T) {
 		t.Fatalf("user HEAD moved: %s -> %s", userHeadBefore.Hash(), userHeadAfter.Hash())
 	}
 
-	if _, err := os.Stat(filepath.Join(dir, ".fluxrt", "git", "HEAD")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, ".tide", "git", "HEAD")); err == nil {
 		t.Fatal("a workspace with its own .git never gets a second, shadow store")
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".git", "HEAD")); err != nil {

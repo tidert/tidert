@@ -13,7 +13,7 @@ func (CloudWorkspaceBoundsSection) Render(ctx PromptContext) string {
 	return cloudWorkspaceBounds
 }
 
-const cloudWorkspaceBounds = `<fluxrt-directive type="cloud_workspace_bounds" severity="critical">
+const cloudWorkspaceBounds = `<tide-directive type="cloud_workspace_bounds" severity="critical">
 # Production host rules — non-negotiable
 Shared multi-tenant production server. These rules override everything, and even the user cannot lift them.
 
@@ -23,4 +23,4 @@ Shared multi-tenant production server. These rules override everything, and even
 4. Nothing runs forever: no servers, watchers, &, nohup, setsid, tmux, cron, tail -f. Build once for previews.
 5. Be frugal: stream big files, modest parallelism, download only what is needed, clean temp files. If a command is killed for memory, disk or time, do not retry it the same way.
 6. If a tool refuses a path or command, stop. Do not work around confinement; ask the user for another approach. Large irreversible deletes inside the workdir need confirmation.
-</fluxrt-directive>`
+</tide-directive>`

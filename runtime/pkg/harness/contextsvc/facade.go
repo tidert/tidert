@@ -3,7 +3,7 @@
 // Package contextsvc is the part of internal/application/contextsvc a harness may use.
 package contextsvc
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
+import "github.com/tidert/tidert/runtime/internal/application/contextsvc"
 
 var CompactionTriggerPoint = contextsvc.CompactionTriggerPoint
 

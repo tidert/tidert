@@ -15,7 +15,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 const (
@@ -44,13 +44,13 @@ func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(
 	}
 	service := strings.TrimSpace(os.Getenv("OTEL_SERVICE_NAME"))
 	if service == "" {
-		service = "fluxrt"
+		service = "tide"
 	}
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter, sdktrace.WithMaxQueueSize(queueSize)),
 		sdktrace.WithResource(resource.NewSchemaless(semconv.ServiceName(service))),
 	)
-	rec := NewRecorder(provider.Tracer("fluxrt/turns"))
+	rec := NewRecorder(provider.Tracer("tide/turns"))
 	sub, err := sessions.SubscribeAll(rec.Observe)
 	if err != nil {
 		_ = provider.Shutdown(ctx)
@@ -108,35 +108,35 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 	case sessionstore.EventTokenUsage, sessionstore.EventCostUpdate:
 		if c := ev.Cost; c != nil {
 			t.span.SetAttributes(
-				attribute.Int64("fluxrt.tokens.in", c.TokensIn),
-				attribute.Int64("fluxrt.tokens.out", c.TokensOut),
-				attribute.Int64("fluxrt.tokens.cache_read", c.CacheReadTokens),
-				attribute.Float64("fluxrt.cost.usd", c.UsdTotal),
+				attribute.Int64("tide.tokens.in", c.TokensIn),
+				attribute.Int64("tide.tokens.out", c.TokensOut),
+				attribute.Int64("tide.tokens.cache_read", c.CacheReadTokens),
+				attribute.Float64("tide.cost.usd", c.UsdTotal),
 			)
 		}
 	case sessionstore.EventContextTokens:
 		if c := ev.CtxTokens; c != nil {
 			t.span.SetAttributes(
-				attribute.Int("fluxrt.context.tokens", c.Total),
-				attribute.Int("fluxrt.context.limit", c.Limit),
-				attribute.Float64("fluxrt.context.pressure", c.Pressure),
+				attribute.Int("tide.context.tokens", c.Total),
+				attribute.Int("tide.context.limit", c.Limit),
+				attribute.Float64("tide.context.pressure", c.Pressure),
 			)
 		}
 	case sessionstore.EventContextCompacted:
 		if c := ev.CtxCompact; c != nil {
 			t.span.AddEvent("context compacted", trace.WithTimestamp(at), trace.WithAttributes(
-				attribute.Int("fluxrt.compact.tokens_before", c.TokensBefore),
-				attribute.Int("fluxrt.compact.tokens_freed", c.TokensFreed),
-				attribute.Int("fluxrt.compact.messages_dropped", c.MessagesDropped),
-				attribute.String("fluxrt.compact.strategy", c.Strategy),
+				attribute.Int("tide.compact.tokens_before", c.TokensBefore),
+				attribute.Int("tide.compact.tokens_freed", c.TokensFreed),
+				attribute.Int("tide.compact.messages_dropped", c.MessagesDropped),
+				attribute.String("tide.compact.strategy", c.Strategy),
 			))
 		}
 	case sessionstore.EventTurnRetry:
 		if p := ev.Retry; p != nil {
 			t.span.AddEvent("model call retried", trace.WithTimestamp(at), trace.WithAttributes(
-				attribute.Int("fluxrt.retry.attempt", p.Attempt),
-				attribute.String("fluxrt.retry.code", p.Code),
-				attribute.String("fluxrt.retry.message", clip(p.Message)),
+				attribute.Int("tide.retry.attempt", p.Attempt),
+				attribute.String("tide.retry.code", p.Code),
+				attribute.String("tide.retry.message", clip(p.Message)),
 			))
 		}
 	case sessionstore.EventError:
@@ -145,7 +145,7 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 			t.span.AddEvent("exception", trace.WithTimestamp(at), trace.WithAttributes(
 				attribute.String("exception.type", firstNonEmpty(p.Code, p.Category, "error")),
 				attribute.String("exception.message", clip(message)),
-				attribute.String("fluxrt.error.source", p.Source),
+				attribute.String("tide.error.source", p.Source),
 			))
 			if p.Fatal {
 				t.span.SetStatus(codes.Error, clip(message))
@@ -160,12 +160,12 @@ func (r *Recorder) startTurn(ev sessionstore.Event, at time.Time) {
 		r.close(old, at, codes.Error, "a new turn started before this one ended")
 	}
 	attrs := []attribute.KeyValue{
-		attribute.String("fluxrt.session_id", ev.SessionID),
-		attribute.String("fluxrt.app_id", ev.AppID),
-		attribute.String("fluxrt.user_id", ev.UserID),
+		attribute.String("tide.session_id", ev.SessionID),
+		attribute.String("tide.app_id", ev.AppID),
+		attribute.String("tide.user_id", ev.UserID),
 	}
 	if ev.Turn != nil {
-		attrs = append(attrs, attribute.String("fluxrt.turn_id", ev.Turn.TurnID), attribute.String("fluxrt.agent_id", ev.Turn.AgentID))
+		attrs = append(attrs, attribute.String("tide.turn_id", ev.Turn.TurnID), attribute.String("tide.agent_id", ev.Turn.AgentID))
 	}
 	ctx, span := r.tracer.Start(context.Background(), "agent turn", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
 	r.turns[ev.SessionID] = &openTurn{ctx: ctx, span: span, tools: map[string]trace.Span{}, lastSeen: at}
@@ -178,15 +178,15 @@ func (r *Recorder) endTurn(ev sessionstore.Event, at time.Time) {
 	}
 	code, message := codes.Ok, ""
 	if p := ev.Turn; p != nil {
-		t.span.SetAttributes(attribute.String("fluxrt.turn.status", p.Status), attribute.String("fluxrt.turn.phase", p.Phase))
+		t.span.SetAttributes(attribute.String("tide.turn.status", p.Status), attribute.String("tide.turn.phase", p.Phase))
 		if p.Code != "" {
-			t.span.SetAttributes(attribute.String("fluxrt.turn.code", p.Code))
+			t.span.SetAttributes(attribute.String("tide.turn.code", p.Code))
 		}
 		switch p.Status {
 		case "errored":
 			code, message = codes.Error, clip(firstNonEmpty(p.Reason, p.Detail, p.Code, "the turn failed"))
 		case "interrupted":
-			t.span.SetAttributes(attribute.String("fluxrt.turn.interrupted_by", clip(p.Reason)))
+			t.span.SetAttributes(attribute.String("tide.turn.interrupted_by", clip(p.Reason)))
 		}
 	}
 	r.close(t, at, code, message)
@@ -198,8 +198,8 @@ func (r *Recorder) startTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 		return
 	}
 	_, span := r.tracer.Start(t.ctx, "tool "+ev.Tool.Name, trace.WithTimestamp(at), trace.WithAttributes(
-		attribute.String("fluxrt.tool.name", ev.Tool.Name),
-		attribute.String("fluxrt.tool.call_id", ev.Tool.CallID),
+		attribute.String("tide.tool.name", ev.Tool.Name),
+		attribute.String("tide.tool.call_id", ev.Tool.CallID),
 	))
 	t.tools[ev.Tool.CallID] = span
 }
@@ -214,13 +214,13 @@ func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 	}
 	delete(t.tools, ev.Tool.CallID)
 	if ev.Tool.DurationMs > 0 {
-		span.SetAttributes(attribute.Int64("fluxrt.tool.duration_ms", ev.Tool.DurationMs))
+		span.SetAttributes(attribute.Int64("tide.tool.duration_ms", ev.Tool.DurationMs))
 	}
 	if ev.Tool.Error != "" || ev.Tool.Status == "error" {
 		message := clip(firstNonEmpty(ev.Tool.Error, ev.Tool.Detail, "the tool failed"))
-		span.SetAttributes(attribute.String("fluxrt.tool.error", message))
+		span.SetAttributes(attribute.String("tide.tool.error", message))
 		span.SetStatus(codes.Error, message)
-		t.span.SetAttributes(attribute.Bool("fluxrt.turn.tool_failed", true))
+		t.span.SetAttributes(attribute.Bool("tide.turn.tool_failed", true))
 	}
 	span.End(trace.WithTimestamp(at))
 }

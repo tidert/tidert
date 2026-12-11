@@ -31,7 +31,7 @@ type Config struct {
 	// APIKeysEnabled toggles the personal-API-key auth path. When false
 	// (default), Authorization: Bearer is JWT-only — exactly like the
 	// gateway has always behaved. When true, tokens with the
-	// "sk-fluxrt-" prefix are dispatched to the APIKeyVerifier
+	// "sk-tide-" prefix are dispatched to the APIKeyVerifier
 	// instead of the JWT verifier; everything else (JWT path) is
 	// unchanged. Designed as a strict additive feature flag.
 	APIKeysEnabled       bool
@@ -48,7 +48,7 @@ type Config struct {
 
 	// TLS: when both files are set and readable the gateway serves
 	// HTTPS, otherwise it falls back to plain HTTP. Production Linux
-	// deploy: certs from /etc/fluxrt/tls/ via Let's Encrypt + a
+	// deploy: certs from /etc/tide/tls/ via Let's Encrypt + a
 	// systemd reload-hook on cert rotation.
 	TLSCertFile string
 	TLSKeyFile  string
@@ -109,78 +109,78 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		ListenAddr:          getString("FLUXRT_GATEWAY_ADDR", ":8002"),
-		LogLevel:            getString("FLUXRT_GATEWAY_LOG_LEVEL", "info"),
-		ShutdownGracePeriod: getDuration("FLUXRT_GATEWAY_SHUTDOWN_GRACE_S", 15),
-		ReadHeaderTimeout:   getDuration("FLUXRT_GATEWAY_READ_HEADER_S", 10),
-		ReadTimeout:         getDuration("FLUXRT_GATEWAY_READ_S", 60),
-		WriteTimeout:        getDuration("FLUXRT_GATEWAY_WRITE_S", 600),
-		IdleTimeout:         getDuration("FLUXRT_GATEWAY_IDLE_S", 300),
-		RequestIdleTimeout:  getDuration("FLUXRT_GATEWAY_REQUEST_IDLE_S", 120),
+		ListenAddr:          getString("TIDE_GATEWAY_ADDR", ":8002"),
+		LogLevel:            getString("TIDE_GATEWAY_LOG_LEVEL", "info"),
+		ShutdownGracePeriod: getDuration("TIDE_GATEWAY_SHUTDOWN_GRACE_S", 15),
+		ReadHeaderTimeout:   getDuration("TIDE_GATEWAY_READ_HEADER_S", 10),
+		ReadTimeout:         getDuration("TIDE_GATEWAY_READ_S", 60),
+		WriteTimeout:        getDuration("TIDE_GATEWAY_WRITE_S", 600),
+		IdleTimeout:         getDuration("TIDE_GATEWAY_IDLE_S", 300),
+		RequestIdleTimeout:  getDuration("TIDE_GATEWAY_REQUEST_IDLE_S", 120),
 		// 20 MB: a single vision turn carries a base64 screenshot (Craft desktop
 		// preview, ~1.3x inflation) on top of the full conversation, which blew
 		// past the old 4 MB cap → "failed to read body: request body too large".
-		MaxRequestBytes: getInt64("FLUXRT_GATEWAY_MAX_REQUEST_BYTES", 20*1024*1024),
+		MaxRequestBytes: getInt64("TIDE_GATEWAY_MAX_REQUEST_BYTES", 20*1024*1024),
 		// Pre-allocated sync.Pool for hot Bifrost objects. NOT a concurrency
 		// cap (Bifrost grows the pool on demand) — sizing it large just
 		// reduces GC pressure under sustained load. 5000 covers a comfortable
 		// 5K req/s working set on a single instance.
-		BifrostPoolSize:  getInt("FLUXRT_GATEWAY_BIFROST_POOL_SIZE", 5000),
-		UserRPS:          getFloat("FLUXRT_GATEWAY_USER_RPS", 5000),
-		UserBurst:        getInt("FLUXRT_GATEWAY_USER_BURST", 10000),
-		JWKSURL:          getString("FLUXRT_GATEWAY_AUTH_JWKS_URL", ""),
-		JWTIssuer:        getString("FLUXRT_GATEWAY_AUTH_ISSUER", "fluxrt"),
-		JWTAcceptIssuers: parseJSONStringList(getString("FLUXRT_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
-		AuthIssuers:      getString("FLUXRT_GATEWAY_AUTH_ISSUERS", ""),
-		AdminKey:         getString("FLUXRT_GATEWAY_ADMIN_KEY", ""),
-		AuthDisabled:     getString("FLUXRT_GATEWAY_AUTH_DISABLED", "") == "1",
+		BifrostPoolSize:  getInt("TIDE_GATEWAY_BIFROST_POOL_SIZE", 5000),
+		UserRPS:          getFloat("TIDE_GATEWAY_USER_RPS", 5000),
+		UserBurst:        getInt("TIDE_GATEWAY_USER_BURST", 10000),
+		JWKSURL:          getString("TIDE_GATEWAY_AUTH_JWKS_URL", ""),
+		JWTIssuer:        getString("TIDE_GATEWAY_AUTH_ISSUER", "tide"),
+		JWTAcceptIssuers: parseJSONStringList(getString("TIDE_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
+		AuthIssuers:      getString("TIDE_GATEWAY_AUTH_ISSUERS", ""),
+		AdminKey:         getString("TIDE_GATEWAY_ADMIN_KEY", ""),
+		AuthDisabled:     getString("TIDE_GATEWAY_AUTH_DISABLED", "") == "1",
 		// Off by default — additive feature flag, opt-in. Set to "1" to
-		// turn on personal API keys (sk-fluxrt-* tokens).
-		APIKeysEnabled:       getString("FLUXRT_GATEWAY_API_KEYS_ENABLED", "") == "1",
-		DatabaseURL:          getString("FLUXRT_GATEWAY_DATABASE_URL", ""),
-		MasterKey:            getString("FLUXRT_GATEWAY_MASTER_KEY", ""),
-		CredentialTTLSeconds: getInt("FLUXRT_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
+		// turn on personal API keys (sk-tide-* tokens).
+		APIKeysEnabled:       getString("TIDE_GATEWAY_API_KEYS_ENABLED", "") == "1",
+		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
+		MasterKey:            getString("TIDE_GATEWAY_MASTER_KEY", ""),
+		CredentialTTLSeconds: getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
 		CORSAllowOrigins: parseJSONStringList(getString(
-			"FLUXRT_GATEWAY_CORS_ALLOW_ORIGINS",
+			"TIDE_GATEWAY_CORS_ALLOW_ORIGINS",
 			"http://localhost:5173,http://localhost:3000,http://localhost:8080,"+
 				"http://localhost:8081,http://localhost:8082,"+
 				"http://127.0.0.1:5173,http://127.0.0.1:8080,"+
 				"http://127.0.0.1:8081,http://127.0.0.1:8082",
 		)),
-		AppURL:        getString("FLUXRT_GATEWAY_APP_URL", ""),
-		MetricsToken:  getString("FLUXRT_GATEWAY_METRICS_TOKEN", ""),
-		MetricsPublic: getString("FLUXRT_GATEWAY_METRICS_PUBLIC", "") == "1",
-		AppName:       getString("FLUXRT_GATEWAY_APP_NAME", ""),
+		AppURL:        getString("TIDE_GATEWAY_APP_URL", ""),
+		MetricsToken:  getString("TIDE_GATEWAY_METRICS_TOKEN", ""),
+		MetricsPublic: getString("TIDE_GATEWAY_METRICS_PUBLIC", "") == "1",
+		AppName:       getString("TIDE_GATEWAY_APP_NAME", ""),
 
-		TLSCertFile: getString("FLUXRT_GATEWAY_TLS_CERT_FILE", ""),
-		TLSKeyFile:  getString("FLUXRT_GATEWAY_TLS_KEY_FILE", ""),
+		TLSCertFile: getString("TIDE_GATEWAY_TLS_CERT_FILE", ""),
+		TLSKeyFile:  getString("TIDE_GATEWAY_TLS_KEY_FILE", ""),
 
 		// PProf endpoints exposed under /debug/pprof/* for capturing CPU
 		// profiles to feed into Profile-Guided Optimization. Off by
 		// default — never leave on in prod (information disclosure +
 		// DoS surface).
-		PProfEnabled: getString("FLUXRT_GATEWAY_PPROF", "") == "1",
+		PProfEnabled: getString("TIDE_GATEWAY_PPROF", "") == "1",
 
-		PreAuthIPRPS:      getFloat("FLUXRT_GATEWAY_PREAUTH_IP_RPS", 200),
-		PreAuthIPBurst:    getInt("FLUXRT_GATEWAY_PREAUTH_IP_BURST", 400),
-		TrustProxyHeaders: getString("FLUXRT_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
+		PreAuthIPRPS:      getFloat("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
+		PreAuthIPBurst:    getInt("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
+		TrustProxyHeaders: getString("TIDE_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
 
-		GlobalCostCapUSD: getFloat("FLUXRT_GATEWAY_GLOBAL_COST_CAP_USD", 0),
-		GlobalCostPeriod: getString("FLUXRT_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
+		GlobalCostCapUSD: getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
+		GlobalCostPeriod: getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
 
-		PriceCatalogs:      getString("FLUXRT_GATEWAY_PRICE_CATALOGS", ""),
-		PriceCheckInterval: getDuration("FLUXRT_GATEWAY_PRICE_CHECK_S", 6*3600),
-		PriceDriftPercent:  getFloat("FLUXRT_GATEWAY_PRICE_DRIFT_PERCENT", 5),
+		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", ""),
+		PriceCheckInterval: getDuration("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),
+		PriceDriftPercent:  getFloat("TIDE_GATEWAY_PRICE_DRIFT_PERCENT", 5),
 
 		// Default targets the local modal binary on :8003. Disable the
 		// proxy by setting the env var to the empty string.
-		ModalProxyURL: getString("FLUXRT_GATEWAY_MODAL_PROXY_URL", "http://127.0.0.1:8003"),
+		ModalProxyURL: getString("TIDE_GATEWAY_MODAL_PROXY_URL", "http://127.0.0.1:8003"),
 
-		StripeSecretKey:         getString("FLUXRT_GATEWAY_STRIPE_SECRET_KEY", ""),
-		StripeWebhookSecret:     getString("FLUXRT_GATEWAY_STRIPE_WEBHOOK_SECRET", ""),
-		StripeReconcileInterval: getDuration("FLUXRT_GATEWAY_STRIPE_RECONCILE_S", 900),
-		Products:                getString("FLUXRT_GATEWAY_PRODUCTS", ""),
-		GatewayServiceSecret:    getString("FLUXRT_GATEWAY_SERVICE_SECRET", ""),
+		StripeSecretKey:         getString("TIDE_GATEWAY_STRIPE_SECRET_KEY", ""),
+		StripeWebhookSecret:     getString("TIDE_GATEWAY_STRIPE_WEBHOOK_SECRET", ""),
+		StripeReconcileInterval: getDuration("TIDE_GATEWAY_STRIPE_RECONCILE_S", 900),
+		Products:                getString("TIDE_GATEWAY_PRODUCTS", ""),
+		GatewayServiceSecret:    getString("TIDE_GATEWAY_SERVICE_SECRET", ""),
 	}
 }
 

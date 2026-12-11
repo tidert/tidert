@@ -12,7 +12,7 @@
 # Usage (from your dev machine):
 #   GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
 #     -pgo=auto -o gateway-go ./cmd/gateway
-#   scp gateway-go deploy/install-linux.sh deploy/systemd/fluxrt-gateway.service root@VPS:/tmp/
+#   scp gateway-go deploy/install-linux.sh deploy/systemd/tide-gateway.service root@VPS:/tmp/
 #   ssh root@VPS bash /tmp/install-linux.sh
 #
 # Or pull-mode (machine fetches itself):
@@ -21,11 +21,11 @@
 
 set -euo pipefail
 
-INSTALL_DIR="${INSTALL_DIR:-/opt/fluxrt-gateway}"
-ETC_DIR="${ETC_DIR:-/etc/fluxrt}"
-LOG_DIR="${LOG_DIR:-/var/log/fluxrt}"
-SERVICE_USER="${SERVICE_USER:-fluxrt}"
-SERVICE_FILE="/etc/systemd/system/fluxrt-gateway.service"
+INSTALL_DIR="${INSTALL_DIR:-/opt/tide-gateway}"
+ETC_DIR="${ETC_DIR:-/etc/tide}"
+LOG_DIR="${LOG_DIR:-/var/log/tide}"
+SERVICE_USER="${SERVICE_USER:-tide}"
+SERVICE_FILE="/etc/systemd/system/tide-gateway.service"
 
 # Where this script lives — we look for gateway-go + unit file next
 # to it, so the script can be dropped into /tmp with the binary.
@@ -68,10 +68,10 @@ install_binary() {
 }
 
 install_unit() {
-    local src="${SCRIPT_DIR}/fluxrt-gateway.service"
+    local src="${SCRIPT_DIR}/tide-gateway.service"
     if [[ ! -f "${src}" ]]; then
         # Fall back to deploy/systemd path if running from repo root.
-        src="${SCRIPT_DIR}/../deploy/systemd/fluxrt-gateway.service"
+        src="${SCRIPT_DIR}/../deploy/systemd/tide-gateway.service"
     fi
     if [[ ! -f "${src}" ]]; then
         echo "ERROR: systemd unit not found near script" >&2
@@ -89,53 +89,53 @@ install_env_template() {
     fi
     echo "==> creating env template at ${target}"
     cat >"${target}" <<'EOF'
-# gateway-go runtime config. Restart `fluxrt-gateway` after edits.
-# Keep this file 0640 owned by root:fluxrt.
+# gateway-go runtime config. Restart `tide-gateway` after edits.
+# Keep this file 0640 owned by root:tide.
 
 # --- bind ---
-FLUXRT_GATEWAY_ADDR=:8002
+TIDE_GATEWAY_ADDR=:8002
 
 # --- TLS (only if you terminate TLS at the gateway itself; if Caddy
 #         is in front, leave these empty)
-# FLUXRT_GATEWAY_TLS_CERT_FILE=/etc/letsencrypt/live/gateway.example.com/fullchain.pem
-# FLUXRT_GATEWAY_TLS_KEY_FILE=/etc/letsencrypt/live/gateway.example.com/privkey.pem
+# TIDE_GATEWAY_TLS_CERT_FILE=/etc/letsencrypt/live/gateway.example.com/fullchain.pem
+# TIDE_GATEWAY_TLS_KEY_FILE=/etc/letsencrypt/live/gateway.example.com/privkey.pem
 
 # --- database (your Postgres) ---
-FLUXRT_GATEWAY_DATABASE_URL=postgres://USER:PASS@HOST:5432/fluxrt_auth_prod?ssl=require
-FLUXRT_GATEWAY_DB_MAX_CONNS=200
+TIDE_GATEWAY_DATABASE_URL=postgres://USER:PASS@HOST:5432/tide_auth_prod?ssl=require
+TIDE_GATEWAY_DB_MAX_CONNS=200
 
 # --- credentials encryption (32 random bytes base64) ---
-FLUXRT_GATEWAY_MASTER_KEY=REPLACE_ME_WITH_32_RANDOM_BYTES_B64URL
+TIDE_GATEWAY_MASTER_KEY=REPLACE_ME_WITH_32_RANDOM_BYTES_B64URL
 
 # --- auth (JWT verification) ---
-FLUXRT_GATEWAY_AUTH_JWKS_URL=https://auth.example.com/.well-known/jwks.json
-FLUXRT_GATEWAY_AUTH_ISSUER=fluxrt
-FLUXRT_GATEWAY_AUTH_ACCEPT_ISSUERS=["https://auth.example.com"]
+TIDE_GATEWAY_AUTH_JWKS_URL=https://auth.example.com/.well-known/jwks.json
+TIDE_GATEWAY_AUTH_ISSUER=tide
+TIDE_GATEWAY_AUTH_ACCEPT_ISSUERS=["https://auth.example.com"]
 
 # --- per-IP rate limit (pre-auth) ---
-FLUXRT_GATEWAY_PREAUTH_IP_RPS=200
-FLUXRT_GATEWAY_PREAUTH_IP_BURST=400
-FLUXRT_GATEWAY_TRUST_PROXY_HEADERS=1
+TIDE_GATEWAY_PREAUTH_IP_RPS=200
+TIDE_GATEWAY_PREAUTH_IP_BURST=400
+TIDE_GATEWAY_TRUST_PROXY_HEADERS=1
 
 # --- per-user rate limit ---
-FLUXRT_GATEWAY_USER_RPS=5000
-FLUXRT_GATEWAY_USER_BURST=10000
+TIDE_GATEWAY_USER_RPS=5000
+TIDE_GATEWAY_USER_BURST=10000
 
 # --- global cost ceiling (0 = disabled) ---
-# FLUXRT_GATEWAY_GLOBAL_COST_CAP_USD=500
-# FLUXRT_GATEWAY_GLOBAL_COST_PERIOD=monthly
+# TIDE_GATEWAY_GLOBAL_COST_CAP_USD=500
+# TIDE_GATEWAY_GLOBAL_COST_PERIOD=monthly
 
 # --- bifrost worker pool ---
-FLUXRT_GATEWAY_BIFROST_POOL_SIZE=5000
+TIDE_GATEWAY_BIFROST_POOL_SIZE=5000
 
 # --- pprof (off by default; turn on briefly for PGO captures) ---
-# FLUXRT_GATEWAY_PPROF=1
+# TIDE_GATEWAY_PPROF=1
 
 # --- CORS allowed origins ---
-FLUXRT_GATEWAY_CORS_ALLOW_ORIGINS=http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:8081,http://localhost:8082,http://127.0.0.1:5173,http://127.0.0.1:8080,http://127.0.0.1:8081,http://127.0.0.1:8082
+TIDE_GATEWAY_CORS_ALLOW_ORIGINS=http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:8081,http://localhost:8082,http://127.0.0.1:5173,http://127.0.0.1:8080,http://127.0.0.1:8081,http://127.0.0.1:8082
 
 # --- log level ---
-FLUXRT_GATEWAY_LOG_LEVEL=info
+TIDE_GATEWAY_LOG_LEVEL=info
 EOF
     chmod 0640 "${target}"
     chown "root:${SERVICE_USER}" "${target}"
@@ -145,7 +145,7 @@ EOF
 enable_service() {
     echo "==> reloading systemd + enabling service"
     systemctl daemon-reload
-    systemctl enable fluxrt-gateway >/dev/null
+    systemctl enable tide-gateway >/dev/null
 }
 
 main() {
@@ -163,9 +163,9 @@ main() {
     echo ""
     echo " Next:"
     echo "   1. Edit ${ETC_DIR}/gateway.env with your real DB / master_key."
-    echo "   2. Start:    sudo systemctl start fluxrt-gateway"
-    echo "   3. Status:   sudo systemctl status fluxrt-gateway"
-    echo "   4. Logs:     sudo journalctl -u fluxrt-gateway -f"
+    echo "   2. Start:    sudo systemctl start tide-gateway"
+    echo "   3. Status:   sudo systemctl status tide-gateway"
+    echo "   4. Logs:     sudo journalctl -u tide-gateway -f"
     echo "   5. Health:   curl http://127.0.0.1:8002/healthz"
     echo ""
     echo " Caddy reverse proxy entry (in /etc/caddy/Caddyfile):"

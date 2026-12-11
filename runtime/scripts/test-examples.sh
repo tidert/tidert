@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile every YAML example from fluxrt-bridge against our Go compiler and
+# Compile every YAML example from tide-bridge against our Go compiler and
 # produce a categorized report.
 #
 # Skipped:
@@ -8,9 +8,9 @@
 #     are not shipped by the Python daemon either (plugin / MCP only).
 set -u
 
-BRIDGE="${BRIDGE:-C:/Users/ASUS/Documents/fluxrt-bridge}"
-BIN="${BIN:-bin/fluxrt.exe}"
-OUT_DIR="${OUT_DIR:-/tmp/fluxrt-tests}"
+BRIDGE="${BRIDGE:-C:/Users/ASUS/Documents/tide-bridge}"
+BIN="${BIN:-bin/tide.exe}"
+OUT_DIR="${OUT_DIR:-/tmp/tide-tests}"
 IGNORE="${IGNORE:-scripts/testignore.txt}"
 
 rm -rf "$OUT_DIR"
@@ -43,7 +43,7 @@ is_ignored() {
 }
 
 files=$(find "$BRIDGE/examples" -name "*.yaml" -o -name "*.yml" 2>/dev/null
-        find "$BRIDGE/packages/fluxrt/builtins" -name "app.yaml" 2>/dev/null)
+        find "$BRIDGE/packages/tide/builtins" -name "app.yaml" 2>/dev/null)
 
 for f in $files; do
     if ! grep -qE '^app:' "$f"; then

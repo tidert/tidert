@@ -204,7 +204,7 @@ func detectScript(ctx context.Context, tess, img string) string {
 	return ""
 }
 func ocrLangArg(ctx context.Context, tess, img string) string {
-	for _, env := range []string{"FLUXRT_OCR_LANGS", "FLUXRT_KB_OCR_LANGS"} {
+	for _, env := range []string{"TIDE_OCR_LANGS", "TIDE_KB_OCR_LANGS"} {
 		if forced := strings.TrimSpace(os.Getenv(env)); forced != "" {
 			return forced
 		}

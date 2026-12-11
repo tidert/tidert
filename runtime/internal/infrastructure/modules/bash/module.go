@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/workdir"
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/tool"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/eventemitter"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/flexjson"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
-	"github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/application/workdir"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/eventemitter"
+	"github.com/tidert/tidert/runtime/internal/platform/flexjson"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
 type Config struct {
@@ -50,17 +50,17 @@ type Config struct {
 	// one user can't hog every global slot. Fair-use baseline for everyone today;
 	// a plan overrides it per-tier tomorrow. 0/unset = no per-user cap (only the
 	// global one applies) → desktop unaffected. Env override:
-	// FLUXRT_MAX_CONCURRENT_BUILDS_PER_USER.
+	// TIDE_MAX_CONCURRENT_BUILDS_PER_USER.
 	MaxConcurrentBuildsPerUser int `json:"max_concurrent_builds_per_user" yaml:"max_concurrent_builds_per_user"`
 
 	// AllowDevServers lets agents start long-running dev/preview servers and
 	// watchers. nil = allowed (desktop: the user's own machine). A shared server
-	// turns it off (config or FLUXRT_BASH_ALLOW_DEV_SERVERS=false): agents then
+	// turns it off (config or TIDE_BASH_ALLOW_DEV_SERVERS=false): agents then
 	// build once and the workspace serves the build output.
 	AllowDevServers *bool `json:"allow_dev_servers" yaml:"allow_dev_servers"`
 
 	// BackgroundMaxSeconds caps how long a background command may run.
-	// 0 = no cap (desktop). Env: FLUXRT_BASH_BACKGROUND_MAX_SECONDS.
+	// 0 = no cap (desktop). Env: TIDE_BASH_BACKGROUND_MAX_SECONDS.
 	BackgroundMaxSeconds int `json:"background_max_seconds" yaml:"background_max_seconds"`
 }
 
@@ -214,7 +214,7 @@ var runToolPrompt = "Dedicated tools exist for file operations when granted - `r
 	"• Non-interactive flags: `npm install --yes`, `pip install --quiet`, `apt-get install -y`\n" +
 	"• Check before destroying: state what `rm -rf`, `git reset --hard`, `git push --force` will do\n" +
 	"• Never exfiltrate secrets or pipe credentials to the network\n" +
-	"• `$FLUXRT_WORKDIR` always holds the absolute session workdir — anchor file paths to it (`python \"$FLUXRT_WORKDIR/document.docx\"`). The shell auto-returns to the workdir if a prior command drifted the cwd outside it; `cd` into subdirs of the workdir still persists across calls."
+	"• `$TIDE_WORKDIR` always holds the absolute session workdir — anchor file paths to it (`python \"$TIDE_WORKDIR/document.docx\"`). The shell auto-returns to the workdir if a prior command drifted the cwd outside it; `cd` into subdirs of the workdir still persists across calls."
 
 var runToolPromptPowerShell = "Dedicated tools exist for file operations when granted - `read`, `grep`, `glob`, `edit`/`write` - " +
 	"they render better in the UI and avoid accidental corruption. The shell is for running programs and driving the system.\n" +
@@ -337,13 +337,13 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 		m.cfg.PromptWaitSecs = 15
 	}
 	// Size the build semaphore. Precedence: explicit config > env > 0. The env
-	// FLUXRT_MAX_CONCURRENT_BUILDS is the cloud-only switch — the bundled
+	// TIDE_MAX_CONCURRENT_BUILDS is the cloud-only switch — the bundled
 	// desktop daemon never sets it, so desktop stays uncapped by construction.
 	// 0/unset = uncapped (nil sem); -1 = auto = one slot per CPU (auto-rises on
 	// upgrade); N>0 = exactly N.
 	n := m.cfg.MaxConcurrentBuilds
 	if n == 0 {
-		if v := strings.TrimSpace(os.Getenv("FLUXRT_MAX_CONCURRENT_BUILDS")); v != "" {
+		if v := strings.TrimSpace(os.Getenv("TIDE_MAX_CONCURRENT_BUILDS")); v != "" {
 			if parsed, err := strconv.Atoi(v); err == nil {
 				n = parsed
 			}
@@ -360,7 +360,7 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 	// Per-account cap: config wins, else env, else 0 (off).
 	pu := m.cfg.MaxConcurrentBuildsPerUser
 	if pu == 0 {
-		if v := strings.TrimSpace(os.Getenv("FLUXRT_MAX_CONCURRENT_BUILDS_PER_USER")); v != "" {
+		if v := strings.TrimSpace(os.Getenv("TIDE_MAX_CONCURRENT_BUILDS_PER_USER")); v != "" {
 			if parsed, err := strconv.Atoi(v); err == nil {
 				pu = parsed
 			}
@@ -371,14 +371,14 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 	}
 
 	if m.cfg.AllowDevServers == nil {
-		if v := strings.TrimSpace(os.Getenv("FLUXRT_BASH_ALLOW_DEV_SERVERS")); v != "" {
+		if v := strings.TrimSpace(os.Getenv("TIDE_BASH_ALLOW_DEV_SERVERS")); v != "" {
 			if parsed, err := strconv.ParseBool(v); err == nil {
 				m.cfg.AllowDevServers = &parsed
 			}
 		}
 	}
 	if m.cfg.BackgroundMaxSeconds == 0 {
-		if v := strings.TrimSpace(os.Getenv("FLUXRT_BASH_BACKGROUND_MAX_SECONDS")); v != "" {
+		if v := strings.TrimSpace(os.Getenv("TIDE_BASH_BACKGROUND_MAX_SECONDS")); v != "" {
 			if parsed, err := strconv.Atoi(v); err == nil && parsed > 0 {
 				m.cfg.BackgroundMaxSeconds = parsed
 			}
@@ -386,7 +386,7 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 	}
 
 	prefer := m.cfg.Shell
-	if env := strings.TrimSpace(os.Getenv("FLUXRT_BASH_PATH")); env != "" {
+	if env := strings.TrimSpace(os.Getenv("TIDE_BASH_PATH")); env != "" {
 		prefer = env
 	}
 
@@ -445,7 +445,7 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 
 func (m *Module) finalizeInit() {
 	m.collectCtx = true
-	if v := strings.TrimSpace(os.Getenv("FLUXRT_BASH_CONTEXT")); v == "0" || strings.EqualFold(v, "false") || strings.EqualFold(v, "off") {
+	if v := strings.TrimSpace(os.Getenv("TIDE_BASH_CONTEXT")); v == "0" || strings.EqualFold(v, "false") || strings.EqualFold(v, "off") {
 		m.collectCtx = false
 	}
 	m.envInfo = m.terminalSnapshot()
@@ -952,19 +952,19 @@ func errorDetail(stderr, stdout string) string {
 	return d
 }
 
-// withSkillsEnv appends FLUXRT_WORKDIR (workdir anchor) and FLUXRT_SKILLS (the
+// withSkillsEnv appends TIDE_WORKDIR (workdir anchor) and TIDE_SKILLS (the
 // app's skills directory) to a bash environment, so scripts can reference both
 // reliably. The docx/pdf/pptx skills load their vendored libraries by
-// `process.env.FLUXRT_SKILLS + "/docx/vendor/docx.cjs"`; without this the agent had
+// `process.env.TIDE_SKILLS + "/docx/vendor/docx.cjs"`; without this the agent had
 // to guess the path and the require failed on the first try.
 func withSkillsEnv(env []string, dir, appDir string) []string {
 	if dir != "" {
-		env = append(env, "FLUXRT_WORKDIR="+dir)
+		env = append(env, "TIDE_WORKDIR="+dir)
 	}
 	if appDir != "" {
 		skills := filepath.Join(appDir, "skills")
 		if st, err := os.Stat(skills); err == nil && st.IsDir() {
-			env = append(env, "FLUXRT_SKILLS="+skills)
+			env = append(env, "TIDE_SKILLS="+skills)
 		}
 	}
 	return env
@@ -978,8 +978,8 @@ func (m *Module) getShell(key, dir, appDir string, j *jail) (*shell, error) {
 	}
 	// Always-available absolute anchors to the session workdir and the app's
 	// skills dir, so scripts and skills can reference files reliably regardless
-	// of the current cwd (e.g. python "$FLUXRT_WORKDIR/document.docx", or
-	// node "$FLUXRT_SKILLS/docx/vendor/docx.cjs").
+	// of the current cwd (e.g. python "$TIDE_WORKDIR/document.docx", or
+	// node "$TIDE_SKILLS/docx/vendor/docx.cjs").
 	env := withSkillsEnv(buildEnv(m.cfg.EnvAllow), dir, appDir)
 	sh, err := newShellResilient(m.kind, m.path, dir, env, m.cfg.MaxOutput, j)
 	if err != nil {

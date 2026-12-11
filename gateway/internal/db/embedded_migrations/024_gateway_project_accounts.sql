@@ -1,6 +1,6 @@
 -- 024_gateway_project_accounts.sql
 --
--- Published projects (FluxRT as a backend): each project bills its end users
+-- Published projects (TideRT as a backend): each project bills its end users
 -- on its OWN prepaid USD balance, under its own identity "proj_<project id>",
 -- never on the creator's plan. A project has NO plan and no gateway_user_plans
 -- row: its balance lives here, served and drained like the overage wallet, and

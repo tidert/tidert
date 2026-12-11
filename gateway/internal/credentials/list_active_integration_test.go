@@ -24,10 +24,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/categories"
-	"github.com/fluxrt/fluxrt/gateway/internal/credentials"
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
-	"github.com/fluxrt/fluxrt/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/categories"
+	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 // ── Container setup ────────────────────────────────────────────────
@@ -62,7 +62,7 @@ func newFixture(t *testing.T) *testFixture {
 	return &testFixture{ctx: ctx, t: t, pool: pool, cipher: cipher, creds: repo, cats: cats}
 }
 
-// bootstrapSchema mirrors the alembic-managed schema fluxrt-bridge
+// bootstrapSchema mirrors the alembic-managed schema tide-bridge
 // ships in prod. Tests need it because the gateway-go embedded
 // migrations only patch / extend the base schema, never create it.
 

@@ -9,17 +9,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextcompact"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 func contextHotPathSlide() bool {
-	return strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_CONTEXT_HOT_PATH"))) == "slide"
+	return strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_CONTEXT_HOT_PATH"))) == "slide"
 }
 
 func contextPinInstruction() bool {
-	return strings.ToLower(strings.TrimSpace(os.Getenv("FLUXRT_CONTEXT_PIN_INSTRUCTION"))) == "on"
+	return strings.ToLower(strings.TrimSpace(os.Getenv("TIDE_CONTEXT_PIN_INSTRUCTION"))) == "on"
 }
 
 func envPositiveInt(key string, def int) int {
@@ -67,11 +67,11 @@ func newSummarySlider(store *sessionstore.Bus, compactor *contextCompactor, clie
 		compactor: compactor,
 		llm:       client,
 		logger:    logger,
-		passes:    envPositiveInt("FLUXRT_CONTEXT_SLIDE_PASSES", 4),
-		start:     envFloat("FLUXRT_CONTEXT_SLIDE_START", 0.5),
-		minRange:  envPositiveInt("FLUXRT_CONTEXT_SLIDE_MIN_MESSAGES", 2),
+		passes:    envPositiveInt("TIDE_CONTEXT_SLIDE_PASSES", 4),
+		start:     envFloat("TIDE_CONTEXT_SLIDE_START", 0.5),
+		minRange:  envPositiveInt("TIDE_CONTEXT_SLIDE_MIN_MESSAGES", 2),
 		timeout:   3 * time.Minute,
-		estimate0: time.Duration(envPositiveInt("FLUXRT_CONTEXT_SLIDE_ESTIMATE_MS", 10000)) * time.Millisecond,
+		estimate0: time.Duration(envPositiveInt("TIDE_CONTEXT_SLIDE_ESTIMATE_MS", 10000)) * time.Millisecond,
 		sem:       make(chan struct{}, workers),
 		sessions:  map[string]*slideState{},
 		jwts:      map[string]string{},

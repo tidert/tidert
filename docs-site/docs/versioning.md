@@ -5,12 +5,12 @@ title: Versioning and stability
 
 # Versioning and stability
 
-FluxRT ships under semantic versioning at the release level
+TideRT ships under semantic versioning at the release level
 and an explicit YAML language version (`schema_version`).
 
 ## YAML schema version
 
-The FluxRT YAML language has one shape today: the block layout
+The TideRT YAML language has one shape today: the block layout
 documented in [Language](language/) (`app:`, `runtime:`, `agents:`,
 `tools:`, ...). `schema_version: 2` is accepted as a forward-compat
 marker on that shape - the compiler parses the field but doesn't
@@ -40,7 +40,7 @@ For the lifetime of `schema_version: 2`:
   Existing modules don't go away without deprecation.
 - **New `runtime.mode` values.** Adding modes is backward-compat;
   removing is not.
-- **New CLI sub-commands.** `fluxrt ...` grows over time.
+- **New CLI sub-commands.** `tide ...` grows over time.
 - **Internal implementation.** Everything inside the daemon -
   the SQL schema, the IPC protocol between worker and child
   processes, the cache file layout - is internal and may change
@@ -102,7 +102,7 @@ features:
 or with an environment variable, which wins over the file:
 
 ```
-FLUXRT_FEATURES__PARALLEL_PLANNING=true
+TIDE_FEATURES__PARALLEL_PLANNING=true
 ```
 
 A name the daemon does not know stops it at start, with the list of the gates it has. At start the daemon logs every

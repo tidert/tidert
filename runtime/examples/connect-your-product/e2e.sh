@@ -12,7 +12,7 @@ export SHOP_CLIENT_SECRET=$(openssl rand -hex 32)
 export SHOP_CLIENT_SECRET_SHA256=$(printf %s "$SHOP_CLIENT_SECRET" | sha256sum | cut -d' ' -f1)
 # The shop runs on this machine; with auth on, the runtime refuses local
 # addresses unless the egress guard is off (see README).
-export FLUXRT_EGRESS_GUARD=0
+export TIDE_EGRESS_GUARD=0
 export MODEL=mock MODEL_API_KEY=mock MODEL_BASE_URL=http://127.0.0.1:9101/v1
 
 wait_for() {
@@ -33,7 +33,7 @@ go build -o "$work/shop" ./$here/shop
 "$work/shop" >"$work/shop.log" 2>&1 &
 wait_for http://127.0.0.1:9101/v1/models
 wait_for http://127.0.0.1:3000/.well-known/jwks.json
-FLUXRT_LOGGING__LEVEL=${E2E_LOG_LEVEL:-info} ./bin/fluxrtd -config $here/runtime.yaml run >"$work/runtime.log" 2>&1 &
+TIDE_LOGGING__LEVEL=${E2E_LOG_LEVEL:-info} ./bin/tided -config $here/runtime.yaml run >"$work/runtime.log" 2>&1 &
 wait_for http://127.0.0.1:8000/health
 
 # ask <customer>: signs in, asks about their orders, prints the turn's events.

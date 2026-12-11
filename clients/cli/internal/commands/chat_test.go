@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 func TestPickChatApp(t *testing.T) {
@@ -20,7 +20,7 @@ func TestPickChatApp(t *testing.T) {
 	if _, err := pickChatApp(two, ""); err == nil || !strings.Contains(err.Error(), "my-app, shop") {
 		t.Fatalf("several apps without an id lists them: %v", err)
 	}
-	if _, err := pickChatApp(one, "missing"); err == nil || !strings.Contains(err.Error(), "fluxrt install") {
+	if _, err := pickChatApp(one, "missing"); err == nil || !strings.Contains(err.Error(), "tide install") {
 		t.Fatalf("an app that is not installed says how to install it: %v", err)
 	}
 	if _, err := pickChatApp(nil, ""); err == nil || !strings.Contains(err.Error(), "no app is installed") {

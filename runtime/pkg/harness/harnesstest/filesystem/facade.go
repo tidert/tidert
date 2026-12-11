@@ -3,6 +3,6 @@
 // Package filesystem is the part of internal/infrastructure/modules/filesystem a harness may use.
 package filesystem
 
-import "github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/filesystem"
+import "github.com/tidert/tidert/runtime/internal/infrastructure/modules/filesystem"
 
 var New = filesystem.New

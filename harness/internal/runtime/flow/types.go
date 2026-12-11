@@ -1,6 +1,6 @@
 package flow
 
-import "github.com/fluxrt/fluxrt/runtime/pkg/harness/sessionstore"
+import "github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 
 type FlowResult struct {
 	Content      string

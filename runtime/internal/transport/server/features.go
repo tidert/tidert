@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/feature"
+	"github.com/tidert/tidert/runtime/pkg/feature"
 )
 
 func configureFeatures(settings map[string]bool, logger *slog.Logger) error {

@@ -3,7 +3,7 @@
 // Package policy is the part of internal/application/policy a harness may use.
 package policy
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/policy"
+import "github.com/tidert/tidert/runtime/internal/application/policy"
 
 type AgentModuleAccess = policy.AgentModuleAccess
 type AvailableAction = policy.AvailableAction

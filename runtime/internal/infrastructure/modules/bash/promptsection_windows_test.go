@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	domainmodule "github.com/fluxrt/fluxrt/runtime/internal/domain/module"
+	domainmodule "github.com/tidert/tidert/runtime/internal/domain/module"
 )
 
 func TestPromptSection_WindowsDialect(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 func (d *Daemon) orphanApproval(sid, approvalID string) (tool string, params map[string]any, ok bool) {
@@ -24,7 +24,7 @@ func (d *Daemon) orphanApproval(sid, approvalID string) (tool string, params map
 }
 
 func orphanApprovalNote(summary string, granted bool) string {
-	return "<fluxrt-directive type=\"approval_resume\" severity=\"high\">\n<task>" + orphanApprovalText(summary, granted) + "</task>\n</fluxrt-directive>"
+	return "<tide-directive type=\"approval_resume\" severity=\"high\">\n<task>" + orphanApprovalText(summary, granted) + "</task>\n</tide-directive>"
 }
 
 func orphanApprovalText(summary string, granted bool) string {
@@ -165,8 +165,8 @@ func (d *Daemon) reaskOrphanQuestion(ctx context.Context, sid, userID, jwt strin
 	if _, err := d.sessionStore.AppendDurable(ctxB, sessionstore.Event{
 		Type: sessionstore.EventSystemMessage, SessionID: sid, AppID: appID, UserID: userID,
 		Message: &sessionstore.MessagePayload{
-			Role: "system", Content: "<fluxrt-directive type=\"question_resume\" severity=\"high\">\n<task>You asked the user: \"" + question +
-				"\". The service restarted before they could answer, so they never saw your card. Ask it again now with the same tool, the same way, then wait for their answer.</task>\n</fluxrt-directive>",
+			Role: "system", Content: "<tide-directive type=\"question_resume\" severity=\"high\">\n<task>You asked the user: \"" + question +
+				"\". The service restarted before they could answer, so they never saw your card. Ask it again now with the same tool, the same way, then wait for their answer.</task>\n</tide-directive>",
 			Extra: map[string]any{"source": "question_resume", "position": "append"},
 		},
 	}); err != nil {
@@ -186,5 +186,5 @@ func orphanQuestionNote(question string, answered bool, answer string) string {
 	default:
 		task = "You asked the user: \"" + question + "\". They chose not to answer" + map[bool]string{true: ": \"" + answer + "\"", false: ""}[strings.TrimSpace(answer) != ""] + ". Carry on without it, or explain what you need instead."
 	}
-	return "<fluxrt-directive type=\"question_resume\" severity=\"high\">\n<task>" + task + "</task>\n</fluxrt-directive>"
+	return "<tide-directive type=\"question_resume\" severity=\"high\">\n<task>" + task + "</task>\n</tide-directive>"
 }

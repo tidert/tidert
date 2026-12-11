@@ -11,7 +11,7 @@ func labelManifest() Manifest {
 	m := layoutManifest()
 	m.Layout.Grid = &GridSpec{Field: "cell", CellW: 200, CellH: 80, GutterX: 100, GutterY: 100, DefaultW: 200, DefaultH: 80}
 	m.Layout.Label = &LabelSpec{Field: "label", TextKey: "text", In: "elements", Type: "text", Align: "center", VAlign: "middle", FontSize: 20}
-	m.RootDefaults = map[string]any{"type": "excalidraw", "version": float64(2), "source": "fluxrt"}
+	m.RootDefaults = map[string]any{"type": "excalidraw", "version": float64(2), "source": "tide"}
 	m.Defaults = &Defaults{
 		TypeField: "type",
 		ByType:    map[string]map[string]any{"text": {"fontFamily": float64(1), "lineHeight": 1.25}},

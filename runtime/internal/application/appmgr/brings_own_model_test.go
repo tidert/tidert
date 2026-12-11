@@ -3,7 +3,7 @@ package appmgr
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 func TestAnAppThatNamesItsOwnModelKeyOrServerBringsItsOwnModel(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/hooks"
+	"github.com/tidert/tidert/runtime/internal/application/hooks"
 )
 
 func TestBuiltin_JSON(t *testing.T) {

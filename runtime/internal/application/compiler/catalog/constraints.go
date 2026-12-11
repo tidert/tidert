@@ -1,6 +1,6 @@
 package catalog
 
-import "github.com/fluxrt/fluxrt/runtime/pkg/module"
+import "github.com/tidert/tidert/runtime/pkg/module"
 
 var builtinConstraints = map[string]module.ConstraintType{
 	"allowed_commands": module.ConstraintStringList,

@@ -3,6 +3,6 @@
 // Package tokencount is the part of internal/application/tokencount a harness may use.
 package tokencount
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/tokencount"
+import "github.com/tidert/tidert/runtime/internal/application/tokencount"
 
 var OfflineExactCount = tokencount.OfflineExactCount

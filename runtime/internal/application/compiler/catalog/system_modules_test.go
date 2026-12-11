@@ -3,7 +3,7 @@ package catalog_test
 import (
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/catalog"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/catalog"
 )
 
 func TestSystemModulesSeeded(t *testing.T) {

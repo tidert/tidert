@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/embeddings"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 func TestProbe_CrossAppSharedKB(t *testing.T) {

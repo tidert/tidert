@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/pkg/harness/schema"
+	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 )
 
 func sampleData() Data {
@@ -184,16 +184,16 @@ func TestRender_FileSingle(t *testing.T) {
 func TestRender_FileMultiple(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("agents rule"), 0600)
-	os.WriteFile(filepath.Join(dir, "FLUXRT.md"), []byte("fluxrt rule"), 0600)
+	os.WriteFile(filepath.Join(dir, "TIDE.md"), []byte("tide rule"), 0600)
 	d := sampleData()
 	d.Session["workdir"] = dir
 	out := Render([]schema.ContextSection{
-		{ID: "mem", File: "AGENTS.md", Files: []string{"FLUXRT.md"}, Priority: 1},
+		{ID: "mem", File: "AGENTS.md", Files: []string{"TIDE.md"}, Priority: 1},
 	}, d)
-	if !strings.Contains(out, "agents rule") || !strings.Contains(out, "fluxrt rule") {
+	if !strings.Contains(out, "agents rule") || !strings.Contains(out, "tide rule") {
 		t.Fatalf("multi-file content missing: %q", out)
 	}
-	if !strings.Contains(out, "## AGENTS.md") || !strings.Contains(out, "## FLUXRT.md") {
+	if !strings.Contains(out, "## AGENTS.md") || !strings.Contains(out, "## TIDE.md") {
 		t.Fatal("multi-file must add per-file headers")
 	}
 	if !strings.Contains(out, "<system-reminder>") {
@@ -242,7 +242,7 @@ func TestRender_FileAbsolutePath(t *testing.T) {
 
 func TestRender_Dir(t *testing.T) {
 	dir := t.TempDir()
-	memDir := filepath.Join(dir, ".fluxrt", "memory")
+	memDir := filepath.Join(dir, ".tide", "memory")
 	os.MkdirAll(memDir, 0755)
 	os.WriteFile(filepath.Join(memDir, "MEMORY.md"), []byte("# Index\n- conventions"), 0600)
 	os.WriteFile(filepath.Join(memDir, "conventions.md"), []byte("Always write tests."), 0600)
@@ -250,7 +250,7 @@ func TestRender_Dir(t *testing.T) {
 	d := sampleData()
 	d.Session["workdir"] = dir
 	out := Render([]schema.ContextSection{
-		{ID: "mem", Dir: ".fluxrt/memory", Priority: 1},
+		{ID: "mem", Dir: ".tide/memory", Priority: 1},
 	}, d)
 	if !strings.Contains(out, "# Index") {
 		t.Fatal("MEMORY.md must appear first")
@@ -270,7 +270,7 @@ func TestRender_DirOptionalMissing(t *testing.T) {
 	d := sampleData()
 	d.Session["workdir"] = t.TempDir()
 	out := Render([]schema.ContextSection{
-		{Dir: ".fluxrt/memory", Optional: true},
+		{Dir: ".tide/memory", Optional: true},
 		{Text: "kept"},
 	}, d)
 	if strings.Contains(out, "system-reminder") {
@@ -283,7 +283,7 @@ func TestRender_DirOptionalMissing(t *testing.T) {
 
 func TestBuiltin_MemoryIndex(t *testing.T) {
 	dir := t.TempDir()
-	memDir := filepath.Join(dir, ".fluxrt", "memory")
+	memDir := filepath.Join(dir, ".tide", "memory")
 	os.MkdirAll(memDir, 0755)
 	os.WriteFile(filepath.Join(memDir, "MEMORY.md"), []byte("# Memory Index\n- fact1"), 0600)
 	os.WriteFile(filepath.Join(memDir, "fact1.md"), []byte("Always test."), 0600)
@@ -293,12 +293,12 @@ func TestBuiltin_MemoryIndex(t *testing.T) {
 		{Builtin: "memory_index"},
 	}, d)
 	if !strings.Contains(out, "Memory Index") || !strings.Contains(out, "Always test") {
-		t.Fatalf("memory_index must load .fluxrt/memory/: %q", out)
+		t.Fatalf("memory_index must load .tide/memory/: %q", out)
 	}
 	if !strings.Contains(out, "<system-reminder>") {
 		t.Fatal("memory content must be wrapped in system-reminder")
 	}
-	if !strings.Contains(out, "fluxrt-directive") {
+	if !strings.Contains(out, "tide-directive") {
 		t.Fatal("memory_index must always emit the writing directive")
 	}
 }
@@ -309,8 +309,8 @@ func TestBuiltin_MemoryIndexEmitsDirectiveEvenWhenEmpty(t *testing.T) {
 	out := Render([]schema.ContextSection{
 		{Builtin: "memory_index"},
 	}, d)
-	if !strings.Contains(out, "fluxrt-directive") {
-		t.Fatal("directive must be emitted even when .fluxrt/memory/ does not exist yet")
+	if !strings.Contains(out, "tide-directive") {
+		t.Fatal("directive must be emitted even when .tide/memory/ does not exist yet")
 	}
 	if !strings.Contains(out, "Persistent file memory") {
 		t.Fatal("directive must contain memory instructions")
@@ -333,7 +333,7 @@ func TestRender_WritableDir(t *testing.T) {
 	if !strings.Contains(out, "keep this") {
 		t.Fatal("writable dir must still load file content")
 	}
-	if !strings.Contains(out, "fluxrt-directive") {
+	if !strings.Contains(out, "tide-directive") {
 		t.Fatal("writable:true must inject writing directive")
 	}
 	if !strings.Contains(out, "my-memory") {
@@ -352,7 +352,7 @@ func TestRender_WritableFile(t *testing.T) {
 	if !strings.Contains(out, "note content") {
 		t.Fatal("writable file must still load content")
 	}
-	if !strings.Contains(out, "fluxrt-directive") {
+	if !strings.Contains(out, "tide-directive") {
 		t.Fatal("writable:true must inject writing directive")
 	}
 }
@@ -365,7 +365,7 @@ func TestRender_NotWritableNoDirective(t *testing.T) {
 	out := Render([]schema.ContextSection{
 		{File: "AGENTS.md"},
 	}, d)
-	if strings.Contains(out, "fluxrt-directive") {
+	if strings.Contains(out, "tide-directive") {
 		t.Fatal("read-only file section must NOT inject writing directive")
 	}
 }

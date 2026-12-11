@@ -5,18 +5,18 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/diagnostic"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 )
 
 // reservedMountNames are bundle-internal paths a mount can never be pointed
-// at, however it's spelled - FluxRT's own config/state, never app content.
+// at, however it's spelled - TideRT's own config/state, never app content.
 // Mirrors the runtime-side guard in internal/transport/server/workdir_source.go
 // (resolveMounts' reservedBundleNames), kept as defense in depth: this is
 // the check that actually stops a bad mount before it ever compiles, the
 // runtime one only protects a bundle compiled before this existed.
 var reservedMountNames = map[string]bool{
-	".fluxrt":  true,
+	".tide":    true,
 	"app.yaml": true,
 	"app.frc":  true,
 }
@@ -25,7 +25,7 @@ var reservedMountNames = map[string]bool{
 // each entry's Path must stay inside the bundle (no "..", no absolute path)
 // unless it uses the app:<id>/<rel> cross-app form (whose target app can
 // only be checked at runtime - see workdir_source.go - since other apps'
-// bundles aren't known at compile time), must not point at FluxRT's own
+// bundles aren't known at compile time), must not point at TideRT's own
 // bundle-internal files, and every Name must be unique.
 func CheckFilesystemMounts(file string, def *schema.AppDefinition, bag *diagnostic.Bag) {
 	if def.Tools == nil {

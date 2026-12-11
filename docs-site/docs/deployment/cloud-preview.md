@@ -14,7 +14,7 @@ contract.
 ## 1. Turn the Preview view on (in app YAML)
 
 The Preview view is opt-in. Enable it in `ui.workspace` — this is the real block
-from Craft (`internal/application/appmgr/builtins/fluxrt-craft/app.yaml`), trimmed:
+from Craft (`internal/application/appmgr/builtins/tide-craft/app.yaml`), trimmed:
 
 ```yaml title="app.yaml"
 ui:
@@ -66,7 +66,7 @@ feature.
 ## Not to be confused with
 
 This native, auto-served preview is distinct from a hand-built
-[`usePreviewAttach()`](../language/48-fluxrt-sdk.md) view (only needed for a
+[`usePreviewAttach()`](../language/48-tide-sdk.md) view (only needed for a
 custom SDK panel) and from a template's `preview_path` thumbnail. See
 [Which "preview" is which?](../reference/modules/preview.md#which-preview-is-which).
 

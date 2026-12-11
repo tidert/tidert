@@ -2,7 +2,7 @@
 id: yaml-surface
 title: What you can use in app YAML
 sidebar_label: YAML building blocks
-description: Modules, tools, and primitives available when writing a FluxRT app.
+description: Modules, tools, and primitives available when writing a TideRT app.
 ---
 
 # What you can use in app YAML
@@ -25,7 +25,7 @@ Declare them under `tools.modules`:
 | `http` | `request`, `download`, `upload` | HTTP calls |
 | `lsp` | `diagnostics`, `notify_change`, `reload_app` | Language-server feedback |
 | `mcp` | Virtual tools from MCP servers | External tool servers |
-| `connector` | Dynamic (connected connectors) | FluxRT connectors |
+| `connector` | Dynamic (connected connectors) | TideRT connectors |
 | `preview` | `inspect`, `snapshot` | Live preview pane |
 | `previewshot` | `screenshot` | Preview screenshots |
 | `rag` | Search / ingest family (see [rag](../reference/modules/rag.md)) | Knowledge bases |

@@ -10,7 +10,7 @@ import (
 	"regexp/syntax"
 	"sort"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/csearch/sparse"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/csearch/sparse"
 )
 
 type matcher struct {

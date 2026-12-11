@@ -3,7 +3,7 @@
 // Package embeddings is the part of internal/application/embeddings a harness may use.
 package embeddings
 
-import "github.com/fluxrt/fluxrt/runtime/internal/application/embeddings"
+import "github.com/tidert/tidert/runtime/internal/application/embeddings"
 
 var Cosine = embeddings.Cosine
 var CosineNormalized = embeddings.CosineNormalized

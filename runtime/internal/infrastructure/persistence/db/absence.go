@@ -35,7 +35,7 @@ var absenceColumns = map[string][]string{
 	"managed_mcp_servers":     {"user_id"},
 }
 
-const absencePlugin = "fluxrt:absence"
+const absencePlugin = "tide:absence"
 
 type absenceFilter struct {
 	root    *gorm.DB

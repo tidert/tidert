@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/modules/rag"
-	pkgmodule "github.com/fluxrt/fluxrt/runtime/pkg/module"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/modules/rag"
+	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
 
 const (

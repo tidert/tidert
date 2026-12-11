@@ -3,8 +3,8 @@ package mcp
 import (
 	"context"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/infrastructure/mcphub"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/mcphub"
 )
 
 func featuredToCatalogEntry(e mcphub.FeaturedEntry) catalogEntry {
@@ -62,7 +62,7 @@ func ResolveInstallHub(ctx context.Context, e mcphub.FeaturedEntry, credentials 
 		return Resolution{
 			ServerID: e.ServerID, DisplayName: firstNonEmpty(e.DisplayName, e.ServerID), Source: "hub",
 			Transport: "streamable_http", URL: *e.HostedURL,
-			Secrets: e.FluxRTProvided, AuthType: "hosted",
+			Secrets: e.TideRTProvided, AuthType: "hosted",
 		}, true
 	}
 	entry := featuredToCatalogEntry(e)

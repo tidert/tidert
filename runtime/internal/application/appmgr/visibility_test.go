@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
 )
 
 func writeVisApp(t *testing.T, appID string) string {
@@ -98,7 +98,7 @@ func TestPromote_DebugToProduction(t *testing.T) {
 
 func readVisibilityMarker(t *testing.T, root, appID string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, appID, ".fluxrt", "visibility"))
+	b, err := os.ReadFile(filepath.Join(root, appID, ".tide", "visibility"))
 	if err != nil {
 		t.Fatalf("read marker: %v", err)
 	}

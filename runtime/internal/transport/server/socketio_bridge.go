@@ -10,11 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/compiler/schema"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/contextsvc"
-	"github.com/fluxrt/fluxrt/runtime/internal/application/sessionstore"
-	"github.com/fluxrt/fluxrt/runtime/internal/domain/ports"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	"github.com/tidert/tidert/runtime/internal/application/contextsvc"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/domain/ports"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 type AuthValidator interface {
@@ -619,7 +619,7 @@ func (b *SocketIOBridge) handleSendMessage(ctx context.Context, c ports.Realtime
 		return err
 	}
 	if strings.HasPrefix(st.userID, embedUserPrefix) {
-		if !publicFormLimiter.allow("vmsg:"+st.userID, envLimit("FLUXRT_VISITOR_MESSAGES_PER_10MIN", 30), 10*time.Minute) {
+		if !publicFormLimiter.allow("vmsg:"+st.userID, envLimit("TIDE_VISITOR_MESSAGES_PER_10MIN", 30), 10*time.Minute) {
 			b.actionsRejected.Add(1)
 			return errors.New("send_message: too many messages")
 		}

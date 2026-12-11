@@ -35,7 +35,7 @@ func TestExpandNamespaces_MissingValuesNeverLeaveAHole(t *testing.T) {
 		t.Fatalf("a line whose value is missing is dropped, a default fills in: %q", got)
 	}
 
-	if got := ExpandNamespaces("{{#if company.website}}Site : {{company.website}}{{/if}}Suite", Data{Company: map[string]any{"website": "https://fluxrt.dev"}}, "company"); got != "Site : https://fluxrt.devSuite" {
+	if got := ExpandNamespaces("{{#if company.website}}Site : {{company.website}}{{/if}}Suite", Data{Company: map[string]any{"website": "https://tidert.dev"}}, "company"); got != "Site : https://tidert.devSuite" {
 		t.Fatalf("a block shows when its value is set: %q", got)
 	}
 	lines := "Début\n{{#if company.city}}- Ville : {{company.city}}{{/if}}\n{{#if company.zip}}- Code : {{company.zip}}{{/if}}\n- Fin"

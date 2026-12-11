@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/clients/cli/internal/client"
+	"github.com/tidert/tidert/clients/cli/internal/client"
 )
 
 type routeKey struct{ Method, Path string }
@@ -317,7 +317,7 @@ func TestLoadCredentials_FromFile(t *testing.T) {
 	t.Setenv(client.CredentialsEnv, "")
 	_ = os.Unsetenv(client.CredentialsEnv)
 
-	credsDir := filepath.Join(dir, ".fluxrt")
+	credsDir := filepath.Join(dir, ".tide")
 	if err := os.MkdirAll(credsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

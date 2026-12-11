@@ -46,10 +46,10 @@ tools:
 }
 
 func runDecisionReversal(t *testing.T, bgSummary bool) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping decision-reversal e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping decision-reversal e2e")
 	}
-	t.Setenv("FLUXRT_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
+	t.Setenv("TIDE_CONTEXT_BG_SUMMARY", map[bool]string{true: "1", false: "0"}[bgSummary])
 
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)
@@ -98,8 +98,8 @@ func TestLive_CTX8_DecisionReversal_Legacy(t *testing.T) { runDecisionReversal(t
 func TestLive_CTX8_DecisionReversal_Prepared(t *testing.T) { runDecisionReversal(t, true) }
 
 func TestLive_CTX8_ConcurrentIsolation(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping concurrent-isolation e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping concurrent-isolation e2e")
 	}
 
 	jwt := httpE2EReadJWT(t)
@@ -208,10 +208,10 @@ tools:
 }
 
 func TestLive_CTX8_ToolResultSurvivesCompaction(t *testing.T) {
-	if os.Getenv("FLUXRT_LIVE_LLM") != "1" {
-		t.Skip("FLUXRT_LIVE_LLM not set — skipping tool-result-survives-compaction e2e")
+	if os.Getenv("TIDE_LIVE_LLM") != "1" {
+		t.Skip("TIDE_LIVE_LLM not set — skipping tool-result-survives-compaction e2e")
 	}
-	t.Setenv("FLUXRT_CONTEXT_BG_SUMMARY", "0")
+	t.Setenv("TIDE_CONTEXT_BG_SUMMARY", "0")
 
 	jwt := httpE2EReadJWT(t)
 	binDir := buildHTTPE2EBinaries(t)

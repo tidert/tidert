@@ -6,7 +6,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/hostenv"
+	"github.com/tidert/tidert/runtime/internal/platform/hostenv"
 )
 
 func EnvResolver() Resolver {

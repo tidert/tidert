@@ -3,7 +3,7 @@ package toolcall
 import "testing"
 
 func TestReactAction(t *testing.T) {
-	in := "Thought: I should look it up.\nAction: web.search\nAction Input: {\"query\": \"fluxrt\"}\nObservation:"
+	in := "Thought: I should look it up.\nAction: web.search\nAction Input: {\"query\": \"tide\"}\nObservation:"
 	r := Extract(in)
 	if r.Format != "react_action" {
 		t.Fatalf("format=%q", r.Format)
@@ -11,7 +11,7 @@ func TestReactAction(t *testing.T) {
 	if len(r.Calls) != 1 || r.Calls[0].Name != "web.search" {
 		t.Fatalf("calls=%+v", r.Calls)
 	}
-	if r.Calls[0].Arguments["query"] != "fluxrt" {
+	if r.Calls[0].Arguments["query"] != "tide" {
 		t.Fatalf("args=%v", r.Calls[0].Arguments)
 	}
 }

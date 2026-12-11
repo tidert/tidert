@@ -7,16 +7,16 @@ import (
 
 func TestBrand_NeutralUntilTheOperatorNamesIt(t *testing.T) {
 	Set("", "", "")
-	t.Setenv("FLUXRT_SERVER__BRAND_NAME", "")
-	t.Setenv("FLUXRT_SERVER__GIT_AUTHOR_NAME", "")
-	t.Setenv("FLUXRT_SERVER__GIT_AUTHOR_EMAIL", "")
+	t.Setenv("TIDE_SERVER__BRAND_NAME", "")
+	t.Setenv("TIDE_SERVER__GIT_AUTHOR_NAME", "")
+	t.Setenv("TIDE_SERVER__GIT_AUTHOR_EMAIL", "")
 	n, e := GitAuthor()
 	for _, s := range []string{Name(), n, e} {
-		if strings.Contains(strings.ToLower(s), "fluxrt") {
+		if strings.Contains(strings.ToLower(s), "tide") {
 			t.Fatalf("a default names a product: %q", s)
 		}
 	}
-	t.Setenv("FLUXRT_SERVER__BRAND_NAME", "Acme")
+	t.Setenv("TIDE_SERVER__BRAND_NAME", "Acme")
 	if Name() != "Acme" {
 		t.Fatalf("a worker reads the brand from its environment: %q", Name())
 	}

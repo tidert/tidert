@@ -47,6 +47,6 @@ func TestProviderWithUnwiredAdapterIsRefused(t *testing.T) {
 func TestProviderWithAWiredAdapterCompiles(t *testing.T) {
 	msgs := compileYAMLBody(t, triggerYAML("adapter: webhook"))
 	if hasMsg(msgs, "adapter") {
-		t.Fatalf("webhook is wired by fluxrt-background: %v", msgs)
+		t.Fatalf("webhook is wired by tide-background: %v", msgs)
 	}
 }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/fluxrt/fluxrt/runtime/internal/application/appmgr"
-	"github.com/fluxrt/fluxrt/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/application/appmgr"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
 
 func ctxAs(userID string, roles ...string) context.Context {
@@ -52,7 +52,7 @@ func TestReadAppSource_AdminReachesAnyApp(t *testing.T) {
 
 func TestReadAppSource_OwnerlessAppNeedsAdmin(t *testing.T) {
 	d := daemonWithAuth(true)
-	builtin := &appmgr.App{AppID: "fluxrt-docs"}
+	builtin := &appmgr.App{AppID: "tide-docs"}
 
 	if d.canReadAppSource(ctxAs("alice"), builtin) {
 		t.Error("an app with no owner must not fall to whoever asks first")

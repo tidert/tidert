@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/fluxrt/fluxrt/gateway/internal/db"
 	"github.com/rs/zerolog/log"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 // Category is the in-memory representation of a row in

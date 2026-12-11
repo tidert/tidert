@@ -22,7 +22,7 @@ const path = require("path");
 const https = require("https");
 
 // ── Config ──────────────────────────────────────────────────────────
-const HOST = "docs.fluxrt.dev";
+const HOST = "docs.tidert.dev";
 const KEY = "c11f8d572b64c0a76384be916e6c850d";
 const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
 const ENDPOINT = "https://api.indexnow.org/indexnow";
