@@ -31,6 +31,7 @@ type contextCompactor struct {
 	llm          chatLLM
 	logger       *slog.Logger
 	credResolver *credentials.Resolver
+	appSecrets   appSecretGetter
 	touch        func(sessionID string)
 	touchSync    func(sessionID string)
 	modelWindow  func(model string) int
@@ -210,7 +211,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			}
 		}
 		if !applied {
-			s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sessionID, agentID: agentID, byok: byok, userJWT: llm.UserJWTFromContext(ctx), logger: c.logger, resolver: c.credResolver, userID: snap.UserID,
+			s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sessionID, agentID: agentID, byok: byok, userJWT: llm.UserJWTFromContext(ctx), logger: c.logger, resolver: c.credResolver, secrets: c.appSecrets, userID: snap.UserID,
 				customer: c.customerOf != nil && c.customerOf(ctx, sessionID) != ""}
 			prior := ""
 			if snap.ContextCompaction != nil {
@@ -607,6 +608,7 @@ type llmSummarizer struct {
 	userJWT   string
 	logger    *slog.Logger
 	resolver  *credentials.Resolver
+	secrets   appSecretGetter
 	userID    string
 	// customer: a conversation with one customer of a business, summarized for the agent who goes on with them.
 	customer bool
@@ -633,7 +635,7 @@ func (s *llmSummarizer) Summarize(ctx context.Context, dropped []sessionstore.Me
 	}
 	var apiKey, baseURL string
 	if s.byok {
-		apiKey, baseURL = embeddedBrainAuth(s.brain)
+		apiKey, baseURL = embeddedBrainAuth(s.brain, s.secrets, s.appID, s.userID)
 		if s.resolver != nil && s.userID != "" {
 			if uk, ub, ok := s.resolver.Lookup(ctx, s.userID, s.brain.Provider); ok {
 				apiKey = uk
@@ -865,7 +867,13 @@ func exactMessageTokens(msgs []sessionstore.Message) int {
 	return total
 }
 
-func embeddedBrainAuth(b schema.Brain) (apiKey, baseURL string) {
+type appSecretGetter interface {
+	GetForUser(userID, appID, key string) (string, bool)
+}
+
+var appSecretRef = regexp.MustCompile(`^\{\{\s*secret\.([A-Za-z0-9_]+)\s*\}\}$`)
+
+func embeddedBrainAuth(b schema.Brain, secrets appSecretGetter, appID, userID string) (apiKey, baseURL string) {
 	if s, ok := b.Config["api_key"].(string); ok && s != "" {
 		apiKey = s
 	}
@@ -877,6 +885,14 @@ func embeddedBrainAuth(b schema.Brain) (apiKey, baseURL string) {
 				apiKey = s
 			}
 		}
+	}
+	if ref := appSecretRef.FindStringSubmatch(strings.TrimSpace(apiKey)); ref != nil {
+		apiKey = ""
+		if secrets != nil && userID != "" {
+			apiKey, _ = secrets.GetForUser(userID, appID, ref[1])
+		}
+	} else if strings.HasPrefix(apiKey, "{{") && strings.HasSuffix(apiKey, "}}") {
+		apiKey = ""
 	}
 	if s, ok := b.Config["base_url"].(string); ok && s != "" {
 		baseURL = s

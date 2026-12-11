@@ -221,6 +221,7 @@ func (m *summaryMaintainer) prepare(sid string) {
 		userJWT:   m.takeJWT(sid),
 		logger:    m.logger,
 		resolver:  m.compactor.credResolver,
+		secrets:   m.compactor.appSecrets,
 		userID:    snap.UserID,
 		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
 	}
@@ -304,6 +305,7 @@ func (m *summaryMaintainer) recoverFromLog(sid string, snap sessionstore.Session
 		userJWT:   m.takeJWT(sid),
 		logger:    m.logger,
 		resolver:  m.compactor.credResolver,
+		secrets:   m.compactor.appSecrets,
 		userID:    snap.UserID,
 		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
 	}

@@ -209,3 +209,26 @@ func mustSnap(t *testing.T, bus *sessionstore.Bus, sid string) sessionstore.Sess
 	}
 	return st.Snapshot()
 }
+
+type userSecrets map[string]string
+
+func (u userSecrets) GetForUser(userID, appID, key string) (string, bool) {
+	v, ok := u[userID+":"+appID+"/"+key]
+	return v, ok
+}
+
+func TestEmbeddedBrainAuth_TitlesAndSummariesUseTheUsersAppSecret(t *testing.T) {
+	brain := schema.Brain{Provider: "openai", Config: map[string]any{"api_key": "{{secret.OPENAI_API_KEY}}", "base_url": "https://api.openai.com/v1"}}
+	secrets := userSecrets{"u1:my-app/OPENAI_API_KEY": "sk-from-tide-secret-set"}
+
+	if key, base := embeddedBrainAuth(brain, secrets, "my-app", "u1"); key != "sk-from-tide-secret-set" || base != "https://api.openai.com/v1" {
+		t.Fatalf("got (%q, %q), want the user's app secret and the app's base_url", key, base)
+	}
+	if key, _ := embeddedBrainAuth(brain, secrets, "my-app", "u2"); key != "" {
+		t.Fatalf("u2 got key %q, want none: the secret is u1's", key)
+	}
+	unset := schema.Brain{Provider: "openai", Config: map[string]any{"api_key": "{{env.OPENAI_API_KEY}}"}}
+	if key, _ := embeddedBrainAuth(unset, secrets, "my-app", "u1"); key != "" {
+		t.Fatalf("an unresolved placeholder went out as the key: %q", key)
+	}
+}

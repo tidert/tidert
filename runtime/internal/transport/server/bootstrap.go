@@ -966,6 +966,7 @@ func (d *Daemon) buildEngine() {
 	compactor.touch = d.touchContext
 	compactor.touchSync = d.touchContextSync
 	compactor.credResolver = d.credResolver
+	compactor.appSecrets = daemonAppSecrets{store: d.ensureSecretStore()}
 	compactor.modelWindow = d.gatewayModelWindow
 	compactor.customerOf = d.customerOwner
 	compactor.recount = func(sid string) {
