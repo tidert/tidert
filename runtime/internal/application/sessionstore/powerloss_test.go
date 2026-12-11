@@ -245,13 +245,25 @@ func TestPowerLoss_EveryConfirmedEventSurvives(t *testing.T) {
 }
 
 func TestPowerLoss_ConcurrentWritersLoseNoConfirmedEvent(t *testing.T) {
-	bus, paths, stop := setupDurableBusT(t)
+	for _, tc := range []struct {
+		name string
+		tune func(*DiskFlusherConfig)
+	}{
+		{"serial syncs", func(c *DiskFlusherConfig) { c.SyncParallel = 1 }},
+		{"parallel syncs, tiny file cache", func(c *DiskFlusherConfig) { c.SyncParallel = 8; c.FDCachePerShard = 2 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) { powerLossConcurrentWriters(t, tc.tune) })
+	}
+}
+
+func powerLossConcurrentWriters(t *testing.T, tune func(*DiskFlusherConfig)) {
+	bus, paths, stop := setupDurableBusT(t, tune)
 	ctx := context.Background()
 	model := newDiskModel(t, paths.Root)
 	syncObserver = model.observe
 	t.Cleanup(func() { syncObserver = nil })
 
-	sids := []string{"s-busy-1", "s-busy-2"}
+	sids := []string{"s-busy-1", "s-busy-2", "s-busy-3", "s-busy-4", "s-busy-5"}
 	var mu sync.Mutex
 	var done []confirmed
 	var wg sync.WaitGroup

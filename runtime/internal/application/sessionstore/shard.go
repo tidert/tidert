@@ -44,6 +44,7 @@ type shardConfig struct {
 	flushInterval   time.Duration
 	fsync           bool
 	fdCacheCap      int
+	syncParallel    int
 	perSidQuotaPct  int
 	writeErrHandler func(err error, sid string)
 }
@@ -463,14 +464,105 @@ func (s *shard) writeBatch(batch []*queuedEvent) {
 	enc := encoderPool.Get().(*encodeBuf)
 	defer encoderPool.Put(enc)
 
+	if s.cfg.fsync {
+		s.cache.Hold()
+		defer s.cache.Release()
+	}
+	written := make([]*writtenGroup, 0, len(s.workerGrouped))
 	for sid, gb := range s.workerGrouped {
-		s.writeGroup(sid, gb, enc)
+		if w := s.writeGroup(sid, gb, enc); w != nil {
+			written = append(written, w)
+		}
+	}
+	if s.cfg.fsync {
+		s.syncWritten(written)
+	}
+	for _, w := range written {
+		if w.err != nil {
+			s.reportErr(w.err, w.sid)
+			s.dropped.Add(uint64(w.encoded))
+		} else {
+			s.written.Add(uint64(w.encoded))
+		}
+		signalAcks(w.acks, w.err)
 	}
 }
 
-func (s *shard) writeGroup(sid string, gb *sidBuf, enc *encodeBuf) {
+type writtenGroup struct {
+	sid     string
+	path    string
+	f       *os.File
+	acks    []chan error
+	encoded int
+	err     error
+}
+
+func (s *shard) syncWritten(written []*writtenGroup) {
+	dirs := map[string]error{}
+	for _, w := range written {
+		if _, ok := s.unnamed[w.path]; ok && w.err == nil {
+			for _, d := range dirsUp(filepath.Dir(w.path), s.cfg.paths.Root) {
+				dirs[d] = nil
+			}
+		}
+	}
+	jobs := make(chan func(), len(written)+len(dirs))
+	for _, w := range written {
+		if w.err == nil {
+			jobs <- func() { w.err = syncData(w.f) }
+		}
+	}
+	dirList := make([]string, 0, len(dirs))
+	for d := range dirs {
+		dirList = append(dirList, d)
+	}
+	dirErrs := make([]error, len(dirList))
+	for i, d := range dirList {
+		jobs <- func() { dirErrs[i] = syncDir(d) }
+	}
+	close(jobs)
+	workers := s.cfg.syncParallel
+	if workers < 1 {
+		workers = 1
+	}
+	var wg sync.WaitGroup
+	for range min(workers, len(jobs)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobs {
+				job()
+			}
+		}()
+	}
+	wg.Wait()
+	for i, d := range dirList {
+		dirs[d] = dirErrs[i]
+	}
+
+	for _, w := range written {
+		if w.err != nil {
+			w.err = fmt.Errorf("fsync %s: %w", w.path, w.err)
+			continue
+		}
+		if _, ok := s.unnamed[w.path]; !ok {
+			continue
+		}
+		for _, d := range dirsUp(filepath.Dir(w.path), s.cfg.paths.Root) {
+			if err := dirs[d]; err != nil {
+				w.err = fmt.Errorf("fsync %s: %w", d, err)
+				break
+			}
+		}
+		if w.err == nil {
+			delete(s.unnamed, w.path)
+		}
+	}
+}
+
+func (s *shard) writeGroup(sid string, gb *sidBuf, enc *encodeBuf) (w *writtenGroup) {
 	if len(gb.events) == 0 {
-		return
+		return nil
 	}
 	signalled := make([]bool, len(gb.acks))
 	defer func() {
@@ -482,46 +574,39 @@ func (s *shard) writeGroup(sid string, gb *sidBuf, enc *encodeBuf) {
 					ack <- fmt.Errorf("sessionstore: event not written: %s", msg)
 				}
 			}
+			w = nil
 		}
 	}()
 	sortBySeqWithAcks(gb)
 	okAcks := make([]chan error, 0, len(gb.acks))
 	okIdx := make([]int, 0, len(gb.acks))
 	encoded := 0
-	{
-		for i := range gb.events {
-			enc.buf.Reset()
-			if err := enc.enc.Encode(gb.events[i]); err != nil {
-				s.reportErr(err, sid)
-				s.dropped.Add(1)
-				if gb.acks[i] != nil {
-					signalled[i] = true
-					gb.acks[i] <- err
-				}
-				continue
-			}
-			gb.buf = append(gb.buf, enc.buf.Bytes()...)
+	for i := range gb.events {
+		enc.buf.Reset()
+		if err := enc.enc.Encode(gb.events[i]); err != nil {
+			s.reportErr(err, sid)
+			s.dropped.Add(1)
 			if gb.acks[i] != nil {
-				okAcks = append(okAcks, gb.acks[i])
-				okIdx = append(okIdx, i)
+				signalled[i] = true
+				gb.acks[i] <- err
 			}
-			encoded++
+			continue
 		}
+		gb.buf = append(gb.buf, enc.buf.Bytes()...)
+		if gb.acks[i] != nil {
+			okAcks = append(okAcks, gb.acks[i])
+			okIdx = append(okIdx, i)
+		}
+		encoded++
 	}
 	if len(gb.buf) == 0 {
-		return
+		return nil
 	}
-	err := s.writeSession(sid, gb.buf)
-	if err != nil {
-		s.reportErr(err, sid)
-		s.dropped.Add(uint64(encoded))
-	} else {
-		s.written.Add(uint64(encoded))
-	}
+	path, f, err := s.writeSession(sid, gb.buf)
 	for _, i := range okIdx {
 		signalled[i] = true
 	}
-	signalAcks(okAcks, err)
+	return &writtenGroup{sid: sid, path: path, f: f, acks: okAcks, encoded: encoded, err: err}
 }
 
 func signalAcks(acks []chan error, err error) {
@@ -532,41 +617,27 @@ func signalAcks(acks []chan error, err error) {
 	}
 }
 
-func (s *shard) writeSession(sid string, payload []byte) error {
+func (s *shard) writeSession(sid string, payload []byte) (string, *os.File, error) {
 	path := s.cfg.paths.EventsFile(sid)
 	f, created, err := s.cache.Get(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		dir := s.cfg.paths.SessionDir(sid)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("mkdir %s: %w", dir, err)
+			return path, nil, fmt.Errorf("mkdir %s: %w", dir, err)
 		}
 		f, created, err = s.cache.Get(path)
 	}
 	if err != nil {
-		return err
+		return path, nil, err
 	}
 	if created {
 		s.unnamed[path] = struct{}{}
 	}
 	if _, err := f.Write(payload); err != nil {
 		s.cache.Drop(path)
-		return fmt.Errorf("write %s: %w", path, err)
+		return path, nil, fmt.Errorf("write %s: %w", path, err)
 	}
-	if s.cfg.fsync {
-		if err := syncData(f); err != nil {
-			return fmt.Errorf("fsync %s: %w", path, err)
-		}
-		// A new session's file is found after a power cut only once the
-		// directories up to the root name it: synced before anyone is told the
-		// events are durable, and again until that succeeds.
-		if _, ok := s.unnamed[path]; ok {
-			if err := syncDirsUp(filepath.Dir(path), s.cfg.paths.Root); err != nil {
-				return fmt.Errorf("fsync %s: %w", filepath.Dir(path), err)
-			}
-			delete(s.unnamed, path)
-		}
-	}
-	return nil
+	return path, f, nil
 }
 
 func (s *shard) reportErr(err error, sid string) {

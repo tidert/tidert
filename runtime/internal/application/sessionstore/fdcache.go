@@ -14,6 +14,8 @@ type fdCache struct {
 	max     int
 	entries map[string]*fdEntry
 	order   *list.List
+	holding bool
+	held    []*os.File
 }
 
 type fdEntry struct {
@@ -63,7 +65,7 @@ func (c *fdCache) Get(path string) (f *os.File, created bool, err error) {
 		}
 		evictPath := back.Value.(string)
 		if e := c.entries[evictPath]; e != nil {
-			_ = e.f.Close()
+			c.closeLocked(e.f)
 			delete(c.entries, evictPath)
 		}
 		c.order.Remove(back)
@@ -78,15 +80,45 @@ func (c *fdCache) Drop(path string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if e, ok := c.entries[path]; ok {
-		_ = e.f.Close()
+		c.closeLocked(e.f)
 		c.order.Remove(e.elem)
 		delete(c.entries, path)
+	}
+}
+
+func (c *fdCache) closeLocked(f *os.File) {
+	if c.holding {
+		c.held = append(c.held, f)
+		return
+	}
+	_ = f.Close()
+}
+
+func (c *fdCache) Hold() {
+	c.mu.Lock()
+	c.holding = true
+	c.mu.Unlock()
+}
+
+func (c *fdCache) Release() {
+	c.mu.Lock()
+	held := c.held
+	c.held = nil
+	c.holding = false
+	c.mu.Unlock()
+	for _, f := range held {
+		_ = f.Close()
 	}
 }
 
 func (c *fdCache) Close() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	for _, f := range c.held {
+		_ = f.Close()
+	}
+	c.held = nil
+	c.holding = false
 	for _, e := range c.entries {
 		_ = e.f.Close()
 	}
