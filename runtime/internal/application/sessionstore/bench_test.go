@@ -310,3 +310,51 @@ func BenchmarkBuildHistory_500Events(b *testing.B) {
 		_ = BuildHistory(st.State, st.State.Messages, jres.Events, ViewOptions{IncludePayload: true, MaxEvents: 500})
 	}
 }
+
+func BenchmarkBusAppend_ManyAccountStreams(b *testing.B) {
+	const streams = 10_000
+	for _, mode := range []string{"filtered global subscriptions", "owner subscriptions"} {
+		b.Run(mode, func(b *testing.B) {
+			bus, flusher, cleanup := setupBenchBus(b)
+			defer cleanup()
+			ctx := context.Background()
+			if _, err := bus.Append(ctx, Event{Type: EventSessionStarted, SessionID: "bench", UserID: "user-0"}); err != nil {
+				b.Fatal(err)
+			}
+			for i := 0; i < streams; i++ {
+				user := fmt.Sprintf("user-%d", i)
+				var sub *Subscription
+				var err error
+				if mode == "owner subscriptions" {
+					sub, err = bus.SubscribeUser(user, func(Event) {})
+				} else {
+					sub, err = bus.SubscribeAll(func(ev Event) {
+						if ev.UserID != user {
+							return
+						}
+					})
+				}
+				if err != nil {
+					b.Fatal(err)
+				}
+				defer sub.Cancel()
+			}
+			ev := Event{Type: EventUserMessage, SessionID: "bench", Message: &MessagePayload{Role: "user", Content: "hello"}}
+			b.ResetTimer()
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, err := bus.Append(ctx, ev); err != nil {
+					b.Fatal(err)
+				}
+				if (i+1)%4096 == 0 {
+					fctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+					if err := flusher.Flush(fctx); err != nil {
+						cancel()
+						b.Fatal(err)
+					}
+					cancel()
+				}
+			}
+		})
+	}
+}

@@ -16,11 +16,12 @@ import (
 )
 
 var (
-	ErrNoSessionID       = errors.New("bus: event has empty session_id")
-	ErrBusStopped        = errors.New("bus: stopped")
-	ErrEmptySIDSubscribe = errors.New("bus: Subscribe requires a non-empty session_id; use SubscribeAll for the bridge-only global subscription")
-	ErrNilCallback       = errors.New("bus: nil callback")
-	ErrBusNotStarted     = errors.New("bus: not started; call Start first")
+	ErrNoSessionID        = errors.New("bus: event has empty session_id")
+	ErrBusStopped         = errors.New("bus: stopped")
+	ErrEmptySIDSubscribe  = errors.New("bus: Subscribe requires a non-empty session_id; use SubscribeAll for the bridge-only global subscription")
+	ErrEmptyUserSubscribe = errors.New("bus: SubscribeUser requires a non-empty user id")
+	ErrNilCallback        = errors.New("bus: nil callback")
+	ErrBusNotStarted      = errors.New("bus: not started; call Start first")
 )
 
 type BusConfig struct {
@@ -54,10 +55,11 @@ type Bus struct {
 
 	sessionLocks sync.Map
 
-	subsMu     sync.RWMutex
-	subsPerSID map[string][]*subscription
-	subsAll    []*subscription
-	nextSubID  atomic.Int64
+	subsMu      sync.RWMutex
+	subsPerSID  map[string][]*subscription
+	subsPerUser map[string][]*subscription
+	subsAll     []*subscription
+	nextSubID   atomic.Int64
 
 	appendTotal     atomic.Uint64
 	appendErrors    atomic.Uint64
@@ -141,6 +143,7 @@ type subscription struct {
 	bus  *Bus
 	id   int64
 	sid  string
+	user string
 	cb   func(Event)
 	uq   *unboundedQueue
 	done chan struct{}
@@ -201,9 +204,10 @@ func NewBus(cfg BusConfig) (*Bus, error) {
 	}
 
 	return &Bus{
-		cfg:        cfg,
-		log:        cfg.Logger,
-		subsPerSID: map[string][]*subscription{},
+		cfg:         cfg,
+		log:         cfg.Logger,
+		subsPerSID:  map[string][]*subscription{},
+		subsPerUser: map[string][]*subscription{},
 	}, nil
 }
 
@@ -298,7 +302,7 @@ func (b *Bus) Append(ctx context.Context, ev Event) (uint64, error) {
 	Apply(state, &ev)
 	b.touchSession(ev.SessionID)
 
-	b.notify(ev)
+	b.notify(ev, state.owner())
 	b.appendTotal.Add(1)
 	return ev.Seq, nil
 }
@@ -349,7 +353,7 @@ func (b *Bus) AppendBlocking(ctx context.Context, ev Event) (uint64, error) {
 	Apply(state, &ev)
 	b.touchSession(ev.SessionID)
 
-	b.notify(ev)
+	b.notify(ev, state.owner())
 	b.appendTotal.Add(1)
 	return ev.Seq, nil
 }
@@ -411,7 +415,7 @@ func (b *Bus) AppendDurableBatch(ctx context.Context, evs []Event) ([]uint64, er
 			continue
 		}
 		Apply(state, &evs[k])
-		b.notify(evs[k])
+		b.notify(evs[k], state.owner())
 		b.appendTotal.Add(1)
 		committed++
 	}
@@ -470,7 +474,7 @@ func (b *Bus) AppendDurable(ctx context.Context, ev Event) (uint64, error) {
 	Apply(state, &ev)
 	b.touchSession(ev.SessionID)
 
-	b.notify(ev)
+	b.notify(ev, state.owner())
 	b.appendTotal.Add(1)
 	return ev.Seq, nil
 }
@@ -626,7 +630,20 @@ func (b *Bus) Subscribe(sid string, cb func(Event)) (*Subscription, error) {
 	if !b.started.Load() {
 		return nil, ErrBusNotStarted
 	}
-	return b.subscribe(sid, cb), nil
+	return b.subscribe(sid, "", cb), nil
+}
+
+func (b *Bus) SubscribeUser(userID string, cb func(Event)) (*Subscription, error) {
+	if userID == "" {
+		return nil, ErrEmptyUserSubscribe
+	}
+	if cb == nil {
+		return nil, ErrNilCallback
+	}
+	if !b.started.Load() {
+		return nil, ErrBusNotStarted
+	}
+	return b.subscribe("", userID, cb), nil
 }
 
 func (b *Bus) SubscribeAll(cb func(Event)) (*Subscription, error) {
@@ -636,25 +653,29 @@ func (b *Bus) SubscribeAll(cb func(Event)) (*Subscription, error) {
 	if !b.started.Load() {
 		return nil, ErrBusNotStarted
 	}
-	return b.subscribe("", cb), nil
+	return b.subscribe("", "", cb), nil
 }
 
-func (b *Bus) subscribe(sid string, cb func(Event)) *Subscription {
+func (b *Bus) subscribe(sid, user string, cb func(Event)) *Subscription {
 	uq := newUnboundedQueue()
 	s := &subscription{
 		bus:  b,
 		id:   b.nextSubID.Add(1),
 		sid:  sid,
+		user: user,
 		cb:   cb,
 		uq:   uq,
 		done: make(chan struct{}),
 	}
 
 	b.subsMu.Lock()
-	if sid == "" {
-		b.subsAll = append(b.subsAll, s)
-	} else {
+	switch {
+	case sid != "":
 		b.subsPerSID[sid] = append(b.subsPerSID[sid], s)
+	case user != "":
+		b.subsPerUser[user] = append(b.subsPerUser[user], s)
+	default:
+		b.subsAll = append(b.subsAll, s)
 	}
 	b.subsMu.Unlock()
 
@@ -696,19 +717,29 @@ func (b *Bus) cancelSubscription(s *subscription) {
 		return
 	}
 	b.subsMu.Lock()
-	if s.sid == "" {
+	switch {
+	case s.sid != "":
+		removeKeyed(b.subsPerSID, s.sid, s.id)
+	case s.user != "":
+		removeKeyed(b.subsPerUser, s.user, s.id)
+	default:
 		b.subsAll = removeSub(b.subsAll, s.id)
-	} else {
-		if list, ok := b.subsPerSID[s.sid]; ok {
-			b.subsPerSID[s.sid] = removeSub(list, s.id)
-			if len(b.subsPerSID[s.sid]) == 0 {
-				delete(b.subsPerSID, s.sid)
-			}
-		}
 	}
 	b.subsMu.Unlock()
 	s.uq.stop()
 	close(s.done)
+}
+
+func removeKeyed(index map[string][]*subscription, key string, id int64) {
+	list, ok := index[key]
+	if !ok {
+		return
+	}
+	if list = removeSub(list, id); len(list) == 0 {
+		delete(index, key)
+	} else {
+		index[key] = list
+	}
 }
 
 func removeSub(list []*subscription, id int64) []*subscription {
@@ -721,13 +752,18 @@ func removeSub(list []*subscription, id int64) []*subscription {
 	return list
 }
 
-func (b *Bus) notify(ev Event) {
+func (b *Bus) notify(ev Event, owner string) {
 	b.subsMu.RLock()
 	perSID := append([]*subscription(nil), b.subsPerSID[ev.SessionID]...)
+	var perUser []*subscription
+	if owner != "" {
+		perUser = append(perUser, b.subsPerUser[owner]...)
+	}
 	all := append([]*subscription(nil), b.subsAll...)
 	b.subsMu.RUnlock()
 
 	b.deliverToSubs(perSID, ev)
+	b.deliverToSubs(perUser, ev)
 	b.deliverToSubs(all, ev)
 }
 
@@ -877,6 +913,9 @@ func (b *Bus) Stats() BusStats {
 	b.subsMu.RLock()
 	subs := len(b.subsAll)
 	for _, list := range b.subsPerSID {
+		subs += len(list)
+	}
+	for _, list := range b.subsPerUser {
 		subs += len(list)
 	}
 	b.subsMu.RUnlock()

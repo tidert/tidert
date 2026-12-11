@@ -2,6 +2,7 @@ package sessionstore
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,6 +29,7 @@ type SessionState struct {
 	WorkspaceFiles    map[string]*FileState
 	Todos             []Todo
 	Children          []ChildAgent
+	ownerID           atomic.Value
 	Queue             []QueueEntry
 	BackgroundTasks   []BackgroundTaskState
 	Widgets           map[string]*WidgetState
@@ -318,7 +320,14 @@ func NewSessionState(sessionID string) *SessionState {
 	}
 }
 
-func (s *SessionState) RLock()   { s.mu.RLock() }
+func (s *SessionState) RLock() { s.mu.RLock() }
+
+func (s *SessionState) owner() string {
+	if v, ok := s.ownerID.Load().(string); ok {
+		return v
+	}
+	return ""
+}
 func (s *SessionState) RUnlock() { s.mu.RUnlock() }
 
 func (s *SessionState) SeenClientMessage(id string) (uint64, bool) {

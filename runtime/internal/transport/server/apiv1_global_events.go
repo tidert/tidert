@@ -29,10 +29,7 @@ func (d *Daemon) v1StreamAll(w http.ResponseWriter, r *http.Request, owner strin
 		return
 	}
 	l := &v1Live{wake: make(chan struct{}, 1)}
-	sub, err := d.sessionStore.SubscribeAll(func(ev sessionstore.Event) {
-		if ev.UserID != owner {
-			return
-		}
+	sub, err := d.sessionStore.SubscribeUser(owner, func(ev sessionstore.Event) {
 		l.mu.Lock()
 		l.evs = append(l.evs, ev)
 		l.mu.Unlock()
