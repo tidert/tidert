@@ -3,7 +3,10 @@ package sessionstore
 import (
 	"context"
 	"fmt"
+	"os"
 	"reflect"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -161,4 +164,66 @@ func TestAppendDurableBatch_SurvivesReload(t *testing.T) {
 			t.Fatalf("event %d type = %s, want tool_result", i, ev.Type)
 		}
 	}
+}
+
+func TestAppendDurable_ConcurrentWritersShareDiskRounds(t *testing.T) {
+	bus, _, cleanup := setupDurableBusT(t)
+	defer cleanup()
+	ctx := context.Background()
+	const sid, writers = "s-shared", 200
+	if _, err := bus.AppendDurable(ctx, msgEvent(sid, "first")); err != nil {
+		t.Fatal(err)
+	}
+
+	var syncs atomic.Int64
+	syncObserver = func(*os.File) { syncs.Add(1) }
+	t.Cleanup(func() { syncObserver = nil })
+
+	seqs := make([]uint64, writers)
+	errs := make([]error, writers)
+	var wg sync.WaitGroup
+	for i := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			seqs[i], errs[i] = bus.AppendDurable(ctx, msgEvent(sid, fmt.Sprintf("w%03d", i)))
+		}()
+	}
+	wg.Wait()
+	syncObserver = nil
+
+	seen := map[uint64]bool{}
+	for i := range writers {
+		if errs[i] != nil {
+			t.Fatalf("writer %d: %v", i, errs[i])
+		}
+		if seqs[i] < 2 || seqs[i] > writers+1 || seen[seqs[i]] {
+			t.Fatalf("writer %d got seq %d: seqs must be unique and follow the first event", i, seqs[i])
+		}
+		seen[seqs[i]] = true
+	}
+	st, err := bus.State(sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.RLock()
+	msgs := tuples(st.Messages)
+	st.RUnlock()
+	if len(msgs) != writers+1 {
+		t.Fatalf("state holds %d messages, want %d", len(msgs), writers+1)
+	}
+	for k, m := range msgs {
+		if m.Seq != uint64(k+1) {
+			t.Fatalf("message %d has seq %d: the state is out of order", k, m.Seq)
+		}
+	}
+	for i := range writers {
+		if got := msgs[seqs[i]-1].Content; got != fmt.Sprintf("w%03d", i) {
+			t.Fatalf("seq %d holds %q, not writer %d's event", seqs[i], got, i)
+		}
+	}
+	if n := syncs.Load(); n > writers/4 {
+		t.Fatalf("%d concurrent writers cost %d disk syncs: each waited for its own round", writers, n)
+	}
+	t.Logf("%d concurrent writers, %d disk syncs", writers, syncs.Load())
 }
