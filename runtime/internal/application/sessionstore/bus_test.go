@@ -691,6 +691,28 @@ func TestProjection_RunUpdatesFindTheirRunAmongMany(t *testing.T) {
 	}
 }
 
+func TestProjection_LateProgressNeverReopensAnEndedRun(t *testing.T) {
+	s := NewSessionState("root")
+	Apply(s, &Event{Type: EventAgentSpawn, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000a", Status: "running"}})
+	Apply(s, &Event{Type: EventAgentResult, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000a", Status: "completed", ToolCalls: 7}})
+	Apply(s, &Event{Type: EventAgentProgress, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000a", Status: "running", ToolCalls: 5}})
+	c, _ := s.Child("w#0000000a")
+	if c.Status != "completed" || c.ToolCalls != 7 {
+		t.Fatalf("a late progress event changed an ended run: %+v", c)
+	}
+}
+
+func TestProjection_ProgressCountersNeverGoBack(t *testing.T) {
+	s := NewSessionState("root")
+	Apply(s, &Event{Type: EventAgentSpawn, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000b", Status: "running"}})
+	Apply(s, &Event{Type: EventAgentProgress, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000b", ToolCalls: 4, LLMCalls: 2, TokensOut: 90}})
+	Apply(s, &Event{Type: EventAgentProgress, SessionID: "root", Agent: &AgentPayload{RunID: "w#0000000b", ToolCalls: 3, LLMCalls: 1, TokensOut: 40}})
+	c, _ := s.Child("w#0000000b")
+	if c.ToolCalls != 4 || c.LLMCalls != 2 || c.TokensOut != 90 {
+		t.Fatalf("an older progress event lowered the counters: %+v", c)
+	}
+}
+
 func BenchmarkProjection_RunProgressAmong100kRuns(b *testing.B) {
 	s := NewSessionState("root")
 	for i := 0; i < 100_000; i++ {

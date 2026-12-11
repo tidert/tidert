@@ -363,24 +363,17 @@ func applyLocked(s *SessionState, ev *Event) {
 			return
 		}
 		c := &s.Children[i]
-		if ev.Agent.ToolCalls > 0 {
-			c.ToolCalls = ev.Agent.ToolCalls
+		if childEnded(c.Status) {
+			return
 		}
-		if ev.Agent.LLMCalls > 0 {
-			c.LLMCalls = ev.Agent.LLMCalls
-		}
+		c.ToolCalls = max(c.ToolCalls, ev.Agent.ToolCalls)
+		c.LLMCalls = max(c.LLMCalls, ev.Agent.LLMCalls)
 		if ev.Agent.TokensIn > 0 {
 			c.TokensIn = ev.Agent.TokensIn
 		}
-		if ev.Agent.TokensOut > 0 {
-			c.TokensOut = ev.Agent.TokensOut
-		}
-		if ev.Agent.Children > 0 {
-			c.Children = ev.Agent.Children
-		}
-		if ev.Agent.DurationMs > 0 {
-			c.DurationMs = ev.Agent.DurationMs
-		}
+		c.TokensOut = max(c.TokensOut, ev.Agent.TokensOut)
+		c.Children = max(c.Children, ev.Agent.Children)
+		c.DurationMs = max(c.DurationMs, ev.Agent.DurationMs)
 		if ev.Agent.CurrentTool != "" {
 			c.CurrentTool = ev.Agent.CurrentTool
 		}
@@ -810,4 +803,12 @@ func reindexQueue(s *SessionState) {
 		s.Queue[i].Position = pos
 		pos++
 	}
+}
+
+func childEnded(status string) bool {
+	switch status {
+	case "completed", "errored", "cancelled":
+		return true
+	}
+	return false
 }
