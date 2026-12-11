@@ -10,7 +10,7 @@
 
 ```bash
 git clone https://github.com/tidert/tidert.git
-cd tide/runtime                    # the gateway is in gateway/, its dashboard in dashboard/
+cd tidert/runtime                    # the gateway is in gateway/, its dashboard in dashboard/
 cp config.example.yaml config.yaml   # tune ports + database
 make tidy
 make build

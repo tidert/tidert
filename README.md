@@ -10,7 +10,7 @@
 <p align="center">
   <a href="LICENSING.md"><img alt="License: FSL-1.1-ALv2" src="https://img.shields.io/badge/license-FSL--1.1--ALv2-4F46E5"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
-  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-0D1117?logo=linux&logoColor=white">
+  <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-0D1117">
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Your product exposes its tools over MCP and its users through token exchange; it
 From a clone to a conversation with your own agent in five minutes. You need Go 1.27+, `make`, and a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
 
 ```bash
-git clone https://github.com/tidert/tidert.git && cd tide
+git clone https://github.com/tidert/tidert.git && cd tidert
 ```
 
 **1. Start the runtime.** It listens on `127.0.0.1:8000`; leave it running.

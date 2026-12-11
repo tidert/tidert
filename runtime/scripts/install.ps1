@@ -4,7 +4,7 @@
   Usage: iex "& { $(irm https://github.com/tidert/tidert/releases/latest/download/install.ps1) }"
 #>
 param(
-    [string]$Version = "latest"
+    [string]$Version = $(if ($env:TIDE_VERSION) { $env:TIDE_VERSION } else { "latest" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,7 +15,7 @@ function Detect-Platform {
     $os = "windows"
     $arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture) {
         "X64"   { "amd64" }
-        "Arm64" { "arm64" }
+        "Arm64" { Write-Host "  Windows on Arm runs the x64 build through its built-in emulation."; "amd64" }
         default { throw "Unsupported architecture: $([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)" }
     }
     return "${os}_${arch}"
@@ -48,20 +48,36 @@ if (Test-Path (Join-Path $InstallPath "tide.exe")) {
     Write-Host "✓ TideRT $VersionTag already installed at $InstallPath" -ForegroundColor Green
 } else {
     $Asset = "tide-${VerDir}-${os}-${arch}.tar.gz"
-    $DownloadUrl = "https://github.com/$Repo/releases/download/$VersionTag/$Asset"
-
-    Write-Host "► Downloading $Asset..." -ForegroundColor Cyan
+    $Sums = "checksums-${VerDir}.txt"
     $tmp = Join-Path $env:TEMP "tide-install"
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $Archive = Join-Path $tmp "tide.tar.gz"
+    $SumsFile = Join-Path $tmp $Sums
 
-    try {
-        Invoke-WebRequest -Uri $DownloadUrl -OutFile (Join-Path $tmp "tide.tar.gz") -UseBasicParsing
-    } catch {
-        throw "Failed to download $DownloadUrl`nCheck https://github.com/$Repo/releases for available releases."
+    if ($env:TIDE_ASSETS_DIR) {
+        Write-Host "► Using $Asset from $env:TIDE_ASSETS_DIR" -ForegroundColor Cyan
+        Copy-Item (Join-Path $env:TIDE_ASSETS_DIR $Asset) $Archive
+        Copy-Item (Join-Path $env:TIDE_ASSETS_DIR $Sums) $SumsFile
+    } else {
+        $Base = "https://github.com/$Repo/releases/download/$VersionTag"
+        Write-Host "► Downloading $Asset..." -ForegroundColor Cyan
+        try {
+            Invoke-WebRequest -Uri "$Base/$Asset" -OutFile $Archive -UseBasicParsing
+            Invoke-WebRequest -Uri "$Base/$Sums" -OutFile $SumsFile -UseBasicParsing
+        } catch {
+            throw "Failed to download $Base/$Asset`nCheck https://github.com/$Repo/releases for available releases."
+        }
     }
 
+    $line = Get-Content $SumsFile | Where-Object { ($_ -split "\s+")[1] -in @($Asset, "*$Asset") } | Select-Object -First 1
+    if (-not $line) { throw "$Asset is not listed in $Sums" }
+    $expected = ($line -split "\s+")[0].ToLower()
+    $actual = (Get-FileHash -Algorithm SHA256 $Archive).Hash.ToLower()
+    if ($expected -ne $actual) { throw "Checksum mismatch for ${Asset}: expected $expected, got $actual" }
+    Write-Host "✓ Checksum verified" -ForegroundColor Green
+
     New-Item -ItemType Directory -Force -Path $InstallPath | Out-Null
-    tar xzf (Join-Path $tmp "tide.tar.gz") -C $InstallPath --strip-components=1
+    tar xzf $Archive -C $InstallPath --strip-components=1
     Remove-Item -Recurse -Force $tmp
 
     Write-Host "✓ TideRT $VersionTag installed at $InstallPath" -ForegroundColor Green
@@ -69,7 +85,7 @@ if (Test-Path (Join-Path $InstallPath "tide.exe")) {
 
 # ── Current symlink (directory junction) ──
 $CurrentLink = Join-Path $InstallRoot "current"
-if (Test-Path $CurrentLink) { Remove-Item -Force -Recurse $CurrentLink }
+if (Test-Path $CurrentLink) { [System.IO.Directory]::Delete($CurrentLink) }
 New-Item -ItemType Junction -Path $CurrentLink -Target $InstallPath | Out-Null
 
 # ── Copy user-facing binaries to BinDir ──
@@ -108,7 +124,9 @@ if (-not (Test-Path $ConfigFile)) {
 
 # ── Service ──
 $tidedBin = Join-Path $BinDir "tided.exe"
-if (Test-Path $tidedBin) {
+if ($env:TIDE_SKIP_SERVICE -eq "1") {
+    Write-Host "► Service registration skipped (TIDE_SKIP_SERVICE=1)" -ForegroundColor Cyan
+} elseif (Test-Path $tidedBin) {
     Write-Host "► Installing Windows service..." -ForegroundColor Cyan
     & $tidedBin -config $ConfigFile install 2>$null
     if ($LASTEXITCODE -eq 0) {
