@@ -56,11 +56,11 @@ func VerifyEndUserToken(key []byte, tok string, now time.Time) (EndUserClaims, e
 	if !ok || body == "" || sig == "" {
 		return c, ErrBadToken
 	}
-	got, err := base64.RawURLEncoding.DecodeString(sig)
+	got, err := base64.RawURLEncoding.Strict().DecodeString(sig)
 	if err != nil || !hmac.Equal(got, sign(key, body)) {
 		return c, ErrBadToken
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(body)
+	payload, err := base64.RawURLEncoding.Strict().DecodeString(body)
 	if err != nil || json.Unmarshal(payload, &c) != nil || c.ProjectID == "" || c.EndUserID == "" {
 		return EndUserClaims{}, ErrBadToken
 	}
