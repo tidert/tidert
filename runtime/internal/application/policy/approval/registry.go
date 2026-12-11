@@ -103,10 +103,25 @@ func (p *Pending) Wait(ctx context.Context, timeout time.Duration) Resolution {
 	case res := <-p.ch:
 		return res
 	case <-ctx.Done():
+		if res, ok := p.taken(); ok {
+			return res
+		}
 		return Resolution{Result: ResultCancelled, Reason: ctx.Err().Error()}
 	case <-timeoutCh:
+		if res, ok := p.taken(); ok {
+			return res
+		}
 		return Resolution{Result: ResultTimeout,
 			Reason: "approval not granted within " + timeout.String()}
+	}
+}
+
+func (p *Pending) taken() (Resolution, bool) {
+	select {
+	case res := <-p.ch:
+		return res, true
+	default:
+		return Resolution{}, false
 	}
 }
 

@@ -2,6 +2,7 @@ package publicapi
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -43,5 +44,18 @@ func TestEndUserToken(t *testing.T) {
 	}
 	if string(DeriveTokenKey([]byte("daemon-secret"))) == "daemon-secret" {
 		t.Error("derived key must differ from the daemon secret")
+	}
+}
+
+func TestEndUserToken_OnlyItsOwnSpellingIsAccepted(t *testing.T) {
+	key := DeriveTokenKey([]byte("secret"))
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	for i := 0; i < 64; i++ {
+		tok := MintEndUserToken(key, EndUserClaims{ProjectID: "p", EndUserID: fmt.Sprintf("u%d", i), Exp: time.Now().Add(time.Hour).Unix()})
+		last := strings.IndexByte(alphabet, tok[len(tok)-1])
+		respelled := tok[:len(tok)-1] + string(alphabet[last^1])
+		if _, err := VerifyEndUserToken(key, respelled, time.Now()); err == nil {
+			t.Fatalf("a token spelled differently was accepted: %q for %q", respelled, tok)
+		}
 	}
 }

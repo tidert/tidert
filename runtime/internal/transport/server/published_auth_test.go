@@ -105,7 +105,7 @@ func TestPublishedAuth_InvalidTokensAreRefused(t *testing.T) {
 	valid := f.token(time.Now().Add(time.Hour))
 	cases := map[string]string{
 		"expired":  f.token(time.Now().Add(-time.Minute)),
-		"tampered": valid[:len(valid)-2] + "xx",
+		"tampered": tamperSignature(valid),
 		"foreign":  publicapi.MintEndUserToken(publicapi.DeriveTokenKey([]byte("other")), publicapi.EndUserClaims{ProjectID: f.proj.ID, EndUserID: f.user.ID, Exp: time.Now().Add(time.Hour).Unix()}),
 	}
 	for name, tok := range cases {
@@ -144,4 +144,15 @@ func TestExchangeAPIKey_RefusesAnythingButDK(t *testing.T) {
 	if !strings.HasPrefix(apiKeyPrefix, "dk_") {
 		t.Fatal("dk_ prefix changed")
 	}
+}
+
+func tamperSignature(tok string) string {
+	b := []byte(tok)
+	i := strings.LastIndexByte(tok, '.') + 1
+	if b[i] == 'A' {
+		b[i] = 'B'
+	} else {
+		b[i] = 'A'
+	}
+	return string(b)
 }
