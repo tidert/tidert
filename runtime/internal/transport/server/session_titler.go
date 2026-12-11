@@ -75,6 +75,9 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		defer sessionTitling.Delete(sessionID)
 		ctx, cancel := context.WithTimeout(llm.WithUserJWT(context.Background(), userJWT), sessionTitleTimeout)
 		defer cancel()
+		if !d.appTitlesSessions(ctx, in.appID) {
+			return
+		}
 		entries := d.appTurnMiddleware(ctx, in.appID)
 		screened, blocked := coremw.ScreenUserText(entries, in.firstUser)
 		if blocked {
@@ -96,6 +99,17 @@ func (d *Daemon) titleSessionAfterTurn(sessionID, userJWT string) {
 		sessionTitleFailures.Delete(sessionID)
 		d.applySessionTitle(ctx, sessionID, in, title)
 	})
+}
+
+func (d *Daemon) appTitlesSessions(ctx context.Context, appID string) bool {
+	if d.appMgr == nil || appID == "" {
+		return true
+	}
+	def, err := d.appMgr.GetManifest(ctx, appID)
+	if err != nil || def == nil || def.Runtime == nil || def.Runtime.SessionTitles == nil {
+		return true
+	}
+	return *def.Runtime.SessionTitles
 }
 
 func (d *Daemon) appTurnMiddleware(ctx context.Context, appID string) []schema.MiddlewareEntry {
