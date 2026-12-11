@@ -147,7 +147,7 @@ approvals, and `cancel`, which stops that sub-agent only. A run takes no new
 message and is deleted with its parent: both answer `409 subagent_conversation`.
 
 The parent's events say when a run starts and ends: `agent.started`,
-`agent.progress` every few seconds, `agent.ended`.
+`agent.progress` each time it calls the model or a tool, `agent.ended`.
 
 ## Stop, decide, delete
 

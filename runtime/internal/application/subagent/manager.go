@@ -72,6 +72,10 @@ type Manager struct {
 
 	reapStop chan struct{}
 	reapOnce sync.Once
+
+	progressMu sync.Mutex
+	progressQ  []*agentState
+	publishing bool
 }
 
 func New(logger *slog.Logger) *Manager {
@@ -187,6 +191,9 @@ type agentState struct {
 	billed       atomic.Int64
 	overBudget   atomic.Bool
 
+	mgr   *Manager
+	dirty atomic.Bool
+
 	toolCalls   atomic.Int64
 	llmCalls    atomic.Int64
 	tokensIn    atomic.Int64
@@ -210,12 +217,20 @@ func (a *agentState) AddLLMCall(promptTokens, completionTokens int) {
 		a.tokensIn.Store(int64(promptTokens))
 	}
 	a.tokensOut.Add(int64(completionTokens))
+	a.changed()
 }
 
 func (a *agentState) AddToolCall(toolName string) {
 	a.toolCalls.Add(1)
 	if toolName != "" {
 		a.currentTool.Store(toolName)
+	}
+	a.changed()
+}
+
+func (a *agentState) changed() {
+	if a.mgr != nil {
+		a.mgr.markProgress(a)
 	}
 }
 
@@ -349,13 +364,14 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 			runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
 			parentRunID: req.ParentRunID, parentCallID: req.ParentCallID, task: truncateRunes(req.Task, maxTaskShown),
 			depth: depth, fork: req.InheritContext, startedNano: m.clock().UnixNano(),
-			ctx: actx, cancel: cancel, done: make(chan struct{}),
+			ctx: actx, cancel: cancel, done: make(chan struct{}), mgr: m,
 		}
 		a.status.Store("running")
 		rt.agents[runID] = a
 		if req.ParentRunID != "" {
 			if p := rt.agents[req.ParentRunID]; p != nil {
 				p.children.Add(1)
+				p.changed()
 			}
 		}
 		runIDs[i] = runID
@@ -389,13 +405,14 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 		runID: runID, agentID: req.AgentID, rootSession: req.RootSession,
 		parentRunID: req.ParentRunID, parentCallID: req.ParentCallID, task: truncateRunes(req.Task, maxTaskShown),
 		depth: depth, fork: req.InheritContext, startedNano: m.clock().UnixNano(),
-		ctx: actx, cancel: cancel, done: make(chan struct{}),
+		ctx: actx, cancel: cancel, done: make(chan struct{}), mgr: m,
 	}
 	a.status.Store("running")
 	rt.agents[runID] = a
 	if req.ParentRunID != "" {
 		if p := rt.agents[req.ParentRunID]; p != nil {
 			p.children.Add(1)
+			p.changed()
 		}
 	}
 	rt.started++
@@ -421,37 +438,23 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest, set Settings, slots 
 		}
 	}()
 
-	tickStop := make(chan struct{})
-	go func() {
-		defer safego.Recover("agent.progressTicker")
-		ticker := time.NewTicker(5 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				m.emitProgress(a, "")
-			case <-tickStop:
-				return
-			case <-a.ctx.Done():
-				return
-			}
-		}
-	}()
-
 	if slots != nil {
 		select {
 		case slots <- struct{}{}:
 		default:
 			a.status.Store("queued")
-			m.emitProgress(a, "")
+			m.markProgress(a)
 			select {
 			case slots <- struct{}{}:
 			case <-a.ctx.Done():
 			}
+			if a.ctx.Err() == nil {
+				a.status.Store("running")
+				m.markProgress(a)
+			}
 		}
 		if a.ctx.Err() == nil {
 			defer func() { <-slots }()
-			a.status.Store("running")
 		}
 	}
 	runCtx := a.ctx
@@ -477,7 +480,6 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest, set Settings, slots 
 		})
 	}
 
-	close(tickStop)
 	a.endedNano.Store(m.clock().UnixNano())
 	a.result.Store(res)
 	status := "completed"
@@ -672,21 +674,64 @@ func (m *Manager) CancelAll(root string) int {
 	return len(cancels)
 }
 
-func (m *Manager) emitProgress(a *agentState, currentTool string) {
-	if m.sink == nil {
+func (m *Manager) markProgress(a *agentState) {
+	if m.sink == nil || !a.dirty.CompareAndSwap(false, true) {
 		return
 	}
-	durationMs := int64(0)
-	if end := a.endedNano.Load(); end > 0 {
-		durationMs = (end - a.startedNano) / int64(time.Millisecond)
-	} else {
-		durationMs = (time.Now().UnixNano() - a.startedNano) / int64(time.Millisecond)
+	m.progressMu.Lock()
+	m.progressQ = append(m.progressQ, a)
+	start := !m.publishing
+	m.publishing = true
+	m.progressMu.Unlock()
+	if start {
+		safego.Go("subagent.progress", m.publishProgress)
 	}
+}
+
+func (m *Manager) publishProgress() {
+	for {
+		m.progressMu.Lock()
+		batch := m.progressQ
+		m.progressQ = nil
+		if len(batch) == 0 {
+			m.publishing = false
+			m.progressMu.Unlock()
+			return
+		}
+		m.progressMu.Unlock()
+
+		byRoot := map[string][]sessionstore.Event{}
+		var order []string
+		for _, a := range batch {
+			a.dirty.Store(false)
+			if a.endedNano.Load() != 0 {
+				continue
+			}
+			if _, seen := byRoot[a.rootSession]; !seen {
+				order = append(order, a.rootSession)
+			}
+			byRoot[a.rootSession] = append(byRoot[a.rootSession], m.progressEvent(a))
+		}
+		for _, root := range order {
+			evs := byRoot[root]
+			if bs, ok := m.sink.(BatchSink); ok && len(evs) > 1 {
+				_, _ = bs.AppendDurableBatch(context.Background(), evs)
+				continue
+			}
+			for _, ev := range evs {
+				_, _ = m.sink.AppendDurable(context.Background(), ev)
+			}
+		}
+	}
+}
+
+func (m *Manager) progressEvent(a *agentState) sessionstore.Event {
 	status := "running"
 	if v, ok := a.status.Load().(string); ok && v != "" {
 		status = v
 	}
-	_, _ = m.sink.AppendDurable(context.Background(), sessionstore.Event{
+	tool, _ := a.currentTool.Load().(string)
+	return sessionstore.Event{
 		Type:          sessionstore.EventAgentProgress,
 		SessionID:     a.rootSession,
 		CorrelationID: a.runID,
@@ -702,16 +747,10 @@ func (m *Manager) emitProgress(a *agentState, currentTool string) {
 			TokensIn:    a.tokensIn.Load(),
 			TokensOut:   a.tokensOut.Load(),
 			Children:    a.children.Load(),
-			DurationMs:  durationMs,
-			CurrentTool: func() string {
-				if currentTool != "" {
-					return currentTool
-				}
-				v, _ := a.currentTool.Load().(string)
-				return v
-			}(),
+			DurationMs:  (m.clock().UnixNano() - a.startedNano) / int64(time.Millisecond),
+			CurrentTool: tool,
 		},
-	})
+	}
 }
 
 func (m *Manager) emit(a *agentState, status string) {

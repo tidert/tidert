@@ -84,7 +84,7 @@ nothing is lost, nothing comes twice.
 | `error` | `code`, `message`, `retryable` | The turn failed. Show your own sentence; offer to retry when `retryable`. |
 | `turn.ended` | `status`: `done`, `errored` or `interrupted` | The agent is done: hide the spinner, enable sending. |
 | `agent.started` | `run`, `agent`, `conversation`, `task` | The agent handed a task to a sub-agent: a card « Writer · Draft the reply to Lena ». |
-| `agent.progress` | `run`, `status`, `current_tool`, `tool_calls`, `duration_ms`, `usage` | Every few seconds while it works: update the card. |
+| `agent.progress` | `run`, `status`, `current_tool`, `tool_calls`, `duration_ms`, `usage` | Each time it calls the model or a tool: update the card. Nothing arrives while it waits on the model; show the elapsed time from `agent.started`. |
 | `agent.ended` | `run`, `status` (`completed`, `failed` or `cancelled`), `result`, `error`, `duration_ms`, `usage` | The sub-agent is done: close the card with its result. |
 
 `error.message` comes from the model provider or the runtime: log it, do not
