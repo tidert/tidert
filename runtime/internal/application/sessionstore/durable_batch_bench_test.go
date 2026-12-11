@@ -97,3 +97,31 @@ func BenchmarkPersistToolResults_BatchDurable(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkAppendDurable_OneWriter(b *testing.B) {
+	bus, stop := setupDurableBus(b)
+	defer stop()
+	ctx := context.Background()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := bus.AppendDurable(ctx, msgEvent("s-alone", "x")); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkAppendDurable_ManyWritersOneSession(b *testing.B) {
+	bus, stop := setupDurableBus(b)
+	defer stop()
+	ctx := context.Background()
+	b.SetParallelism(16)
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			if _, err := bus.AppendDurable(ctx, msgEvent("s-shared", "x")); err != nil {
+				b.Error(err)
+				return
+			}
+		}
+	})
+}

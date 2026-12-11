@@ -49,6 +49,8 @@ type Bus struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
+	commits sync.Map
+
 	states      sync.Map
 	lastTouch   sync.Map
 	statesCount atomic.Int64
@@ -446,6 +448,108 @@ func (b *Bus) AppendDurable(ctx context.Context, ev Event) (uint64, error) {
 		return 0, errors.New("bus: event type required")
 	}
 
+	v, ok := b.commits.Load(ev.SessionID)
+	if !ok {
+		v, _ = b.commits.LoadOrStore(ev.SessionID, &commitQueue{})
+	}
+	q := v.(*commitQueue)
+	r := &durableReq{ctx: ctx, ev: ev, done: make(chan struct{})}
+	q.mu.Lock()
+	q.pending = append(q.pending, r)
+	lead := !q.running
+	q.running = true
+	var batch []*durableReq
+	if lead {
+		batch, q.pending = q.pending, nil
+	}
+	q.mu.Unlock()
+
+	if lead && len(batch) == 1 {
+		r.seq, r.err = b.appendDurableOne(ctx, ev)
+		b.continueCommits(ev.SessionID, q)
+		return r.seq, r.err
+	}
+	if lead {
+		safego.Go("sessionstore.commit", func() { b.runCommits(ev.SessionID, q, batch) })
+	}
+	select {
+	case <-r.done:
+		return r.seq, r.err
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+
+type commitQueue struct {
+	mu      sync.Mutex
+	pending []*durableReq
+	running bool
+}
+
+type durableReq struct {
+	ctx  context.Context
+	ev   Event
+	done chan struct{}
+	seq  uint64
+	err  error
+}
+
+func (b *Bus) continueCommits(sid string, q *commitQueue) {
+	q.mu.Lock()
+	next := q.pending
+	q.pending = nil
+	if len(next) == 0 {
+		q.running = false
+		q.mu.Unlock()
+		b.commits.CompareAndDelete(sid, q)
+		return
+	}
+	q.mu.Unlock()
+	safego.Go("sessionstore.commit", func() { b.runCommits(sid, q, next) })
+}
+
+func (b *Bus) runCommits(sid string, q *commitQueue, batch []*durableReq) {
+	for len(batch) > 0 {
+		b.commitBatch(batch)
+		q.mu.Lock()
+		batch, q.pending = q.pending, nil
+		if len(batch) == 0 {
+			q.running = false
+		}
+		q.mu.Unlock()
+	}
+	b.commits.CompareAndDelete(sid, q)
+}
+
+func (b *Bus) commitBatch(batch []*durableReq) {
+	defer func() {
+		for _, r := range batch {
+			close(r.done)
+		}
+	}()
+	if len(batch) == 1 {
+		r := batch[0]
+		r.seq, r.err = b.appendDurableOne(context.WithoutCancel(r.ctx), r.ev)
+		return
+	}
+	evs := make([]Event, len(batch))
+	for i, r := range batch {
+		evs[i] = r.ev
+	}
+	seqs, err := b.AppendDurableBatch(context.WithoutCancel(batch[0].ctx), evs)
+	for i, r := range batch {
+		if i < len(seqs) && seqs[i] != 0 {
+			r.seq = seqs[i]
+			continue
+		}
+		r.err = err
+		if r.err == nil {
+			r.err = errors.New("bus: event not written")
+		}
+	}
+}
+
+func (b *Bus) appendDurableOne(ctx context.Context, ev Event) (uint64, error) {
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
 

@@ -244,6 +244,69 @@ func TestPowerLoss_EveryConfirmedEventSurvives(t *testing.T) {
 	t.Logf("%d confirmed events checked against %d power cuts", len(done), last+1)
 }
 
+func TestPowerLoss_ConcurrentWritersLoseNoConfirmedEvent(t *testing.T) {
+	bus, paths, stop := setupDurableBusT(t)
+	ctx := context.Background()
+	model := newDiskModel(t, paths.Root)
+	syncObserver = model.observe
+	t.Cleanup(func() { syncObserver = nil })
+
+	sids := []string{"s-busy-1", "s-busy-2"}
+	var mu sync.Mutex
+	var done []confirmed
+	var wg sync.WaitGroup
+	for w := range 24 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 4 {
+				sid := sids[(w+i)%len(sids)]
+				content := fmt.Sprintf("w%02d-%d", w, i)
+				seq, err := bus.AppendDurable(ctx, msgEvent(sid, content))
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				step := model.now()
+				mu.Lock()
+				done = append(done, confirmed{sid: sid, seq: seq, content: content, step: step})
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	stop()
+	syncObserver = nil
+
+	last := model.now()
+	for k := 0; k <= last; k++ {
+		dst := t.TempDir()
+		model.image(t, k, dst)
+		loaded := map[string]map[uint64]string{}
+		for _, c := range done {
+			if c.step > k {
+				continue
+			}
+			got, ok := loaded[c.sid]
+			if !ok {
+				got = map[uint64]string{}
+				res, err := Load(NewPaths(dst), c.sid, LoadOptions{Mode: JSONLStrict})
+				if err != nil {
+					t.Fatalf("power cut at step %d of %d: session %s does not load: %v", k, last, c.sid, err)
+				}
+				for _, msg := range res.State.Messages {
+					got[msg.Seq] = msg.Content
+				}
+				loaded[c.sid] = got
+			}
+			if got[c.seq] != c.content {
+				t.Fatalf("power cut at step %d of %d: %s seq %d, confirmed at step %d, is lost (have %q)", k, last, c.sid, c.seq, c.step, got[c.seq])
+			}
+		}
+	}
+	t.Logf("%d events confirmed by concurrent writers, checked against %d power cuts", len(done), last+1)
+}
+
 // Compaction moves the oldest events into a snapshot and rewrites the events
 // file without them: at no power cut may an event confirmed before or after it
 // be missing.
