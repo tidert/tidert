@@ -29,25 +29,28 @@ Your product exposes its tools over MCP and its users through token exchange; it
 
 ## Quick start
 
-From a clone to a conversation with your own agent in five minutes. You need Go 1.27+, `make`, and a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
+From nothing to a conversation with your own agent in five minutes. You need a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
+
+**1. Install.** Linux and macOS:
 
 ```bash
-git clone https://github.com/tidert/tidert.git && cd tidert
+curl -fsSL https://github.com/tidert/tidert/releases/latest/download/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-**1. Start the runtime.** It listens on `127.0.0.1:8000`; leave it running.
+Windows, in PowerShell: `iex "& { $(irm https://github.com/tidert/tidert/releases/latest/download/install.ps1) }"`. From source instead, with Go 1.27+ and `make`: `git clone https://github.com/tidert/tidert.git && cd tidert && make -C runtime build`, which puts `tided` and `tide` in `runtime/bin/`.
+
+**2. Start the runtime** and leave it running. It listens on `127.0.0.1:8000`; check from a second terminal that the CLI reaches it.
 
 ```bash
-make -C runtime build run
+tided -config ~/.tide/config.yaml run
 ```
 
-**2. Build the CLI** in a second terminal. It is its own module and step 1 does not build it.
-
 ```bash
-cd clients/cli && go build -o bin/tide ./cmd/tide
-export PATH="$PWD/bin:$PATH" && cd ../..
 tide status
 ```
+
+Port 8000 taken? Start it with `TIDE_SERVER__PORT=8100` and point the CLI at it with `export TIDE_URL=http://127.0.0.1:8100`.
 
 **3. Describe an agent.** Save this as `my-app/app.yaml`:
 

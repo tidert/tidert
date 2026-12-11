@@ -348,7 +348,7 @@ func (d *Daemon) generateSessionTitle(ctx context.Context, sessionID string, in 
 func (d *Daemon) askSessionTitle(ctx context.Context, sessionID, agentID string, in sessionTitleInput, brain schema.Brain, byok bool, prompt string) string {
 	var apiKey, baseURL string
 	if byok {
-		apiKey, baseURL = embeddedBrainAuth(brain)
+		apiKey, baseURL = embeddedBrainAuth(brain, d.compactor.appSecrets, in.appID, in.userID)
 		if d.compactor.credResolver != nil && in.userID != "" {
 			if uk, ub, ok := d.compactor.credResolver.Lookup(ctx, in.userID, brain.Provider); ok {
 				apiKey = uk

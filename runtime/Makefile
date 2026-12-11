@@ -6,7 +6,7 @@ BINARY_DAEMON := tided
 # The core, the default harness and the daemon are separate Go modules.
 MODULES := . ../harness cmd/tided
 BINARY_CLI    := tide
-PKG           := github.com/tidert/tidert
+PKG           := github.com/tidert/tidert/runtime
 VERSION       := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 BUILD_DATE    := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS       := -s -w \

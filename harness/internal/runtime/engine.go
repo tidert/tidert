@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -1059,12 +1060,17 @@ func (e *Engine) runPhases(
 	if app.Meta != nil && app.Meta.BYOK {
 
 		var resolved bool
-		apiKey, baseURL, resolved = e.resolveByokAuth(ctx, agent.Brain, in.UserID)
+		apiKey, baseURL, resolved = e.resolveByokAuth(ctx, agent.Brain, in.AppID, in.UserID)
 		// Without a key the call goes out unauthenticated and comes back a bare
 		// "provider API error (status 401)", which reads as an expired TideRT
 		// session and sends the user to log in again. A base_url alone does not
 		// save it. Say what is actually missing instead.
 		if !resolved && apiKey == "" {
+			if key := appSecretName(agent.Brain); key != "" {
+				return nil, hooks.Payload{}, fmt.Errorf(
+					"runtime: the model key %s is not set for this app; set it with: tide secret set %s %s",
+					key, in.AppID, key)
+			}
 			return nil, hooks.Payload{}, fmt.Errorf(
 				"runtime: this app uses your own keys but you have no %s credential — add one in Settings › Credentials, or turn BYOK off for this app",
 				agent.Brain.Provider)
@@ -3464,6 +3470,37 @@ func extraBody(b schema.Brain) map[string]any {
 	return extra
 }
 
+var appSecretRef = regexp.MustCompile(`^\{\{\s*secret\.([A-Za-z0-9_]+)\s*\}\}$`)
+
+func (e *Engine) appSecretKey(brain schema.Brain, appID, userID string) string {
+	if e.AppSecrets == nil || userID == "" {
+		return ""
+	}
+	key := appSecretName(brain)
+	if key == "" {
+		return ""
+	}
+	if v, ok := e.AppSecrets.GetForUser(userID, appID, key); ok {
+		return v
+	}
+	return ""
+}
+
+func appSecretName(brain schema.Brain) string {
+	ref, _ := brain.Config["api_key"].(string)
+	if ref == "" {
+		if s, ok := brain.Credential.(string); ok {
+			ref = s
+		} else if m, ok := brain.Credential.(map[string]any); ok {
+			ref, _ = m["api_key"].(string)
+		}
+	}
+	if match := appSecretRef.FindStringSubmatch(strings.TrimSpace(ref)); match != nil {
+		return match[1]
+	}
+	return ""
+}
+
 func unresolvedTemplate(s string) bool {
 	return strings.HasPrefix(s, "{{") && strings.HasSuffix(s, "}}")
 }
@@ -3496,8 +3533,11 @@ func extractEmbeddedAuth(b schema.Brain) (apiKey, baseURL string) {
 // and a stored credential for the same provider name must not silently
 // redirect it elsewhere. The credential's base_url only fills in when the
 // app left it unset.
-func (e *Engine) resolveByokAuth(ctx context.Context, brain schema.Brain, userID string) (apiKey, baseURL string, resolved bool) {
+func (e *Engine) resolveByokAuth(ctx context.Context, brain schema.Brain, appID, userID string) (apiKey, baseURL string, resolved bool) {
 	apiKey, baseURL = extractEmbeddedAuth(brain)
+	if apiKey == "" {
+		apiKey = e.appSecretKey(brain, appID, userID)
+	}
 	appBaseURL := baseURL
 	if e.CredResolver != nil {
 		if uk, ub, ok := e.CredResolver.Lookup(ctx, userID, brain.Provider); ok {
@@ -3549,7 +3589,7 @@ func (e *Engine) applyBrainFallback(ctx context.Context, in TurnInput, tr *turn.
 		req.Backend = string(fb.Backend)
 	}
 	if byok {
-		if apiKey, baseURL, _ := e.resolveByokAuth(ctx, *fb, in.UserID); apiKey != "" || baseURL != "" {
+		if apiKey, baseURL, _ := e.resolveByokAuth(ctx, *fb, in.AppID, in.UserID); apiKey != "" || baseURL != "" {
 			req.APIKey = apiKey
 			req.BaseURL = baseURL
 		}
