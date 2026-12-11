@@ -86,3 +86,46 @@ func TestV1AllEvents_AnAccountSeesItsOwnConversationsOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestV1AllEvents_CarriesEventsWrittenWithoutTheirOwner(t *testing.T) {
+	_, bus, _, paths, cleanup := setupBridge(t)
+	defer cleanup()
+	d := signingTestDaemon()
+	d.sessionStore, d.sessionPaths = bus, paths
+	d.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx := context.Background()
+	if _, err := bus.Append(ctx, sessionstore.Event{Type: sessionstore.EventSessionStarted, SessionID: "conv-ada", AppID: "shop", UserID: "ada"}); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d.v1StreamAll(w, r, "ada", false, func(string) bool { return true })
+	}))
+	defer srv.Close()
+	res, err := http.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		_, _ = bus.Append(ctx, sessionstore.Event{Type: sessionstore.EventTurnEnded, SessionID: "conv-ada", AppID: "shop", Turn: &sessionstore.TurnPayload{TurnID: "t1", Status: "completed"}})
+	}()
+	got := make(chan string, 1)
+	go func() {
+		sc := bufio.NewScanner(res.Body)
+		for sc.Scan() {
+			if v, ok := strings.CutPrefix(sc.Text(), "event: "); ok {
+				got <- v
+				return
+			}
+		}
+	}()
+	select {
+	case kind := <-got:
+		if kind != "turn.ended" {
+			t.Fatalf("first event %q, want turn.ended", kind)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("an event of ada's conversation written without a user id never reached her stream")
+	}
+}

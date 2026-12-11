@@ -318,7 +318,13 @@ func NewSessionState(sessionID string) *SessionState {
 	}
 }
 
-func (s *SessionState) RLock()   { s.mu.RLock() }
+func (s *SessionState) RLock() { s.mu.RLock() }
+
+func (s *SessionState) owner() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.UserID
+}
 func (s *SessionState) RUnlock() { s.mu.RUnlock() }
 
 func (s *SessionState) SeenClientMessage(id string) (uint64, bool) {

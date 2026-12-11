@@ -619,3 +619,83 @@ func TestBus_AnEventThatPanicsFailsOnlyItsOwnSession(t *testing.T) {
 		t.Fatalf("the store keeps working for the session that hit the bug: %v", err)
 	}
 }
+
+func TestBus_SubscribeUser_DeliversEveryEventOfTheOwnersSessionsOnly(t *testing.T) {
+	bus, _, cleanup := startBus(t, t.TempDir())
+	defer cleanup()
+	ctx := context.Background()
+	for _, s := range []struct{ sid, user string }{{"a1", "alice"}, {"a2", "alice"}, {"b1", "bob"}} {
+		if _, err := bus.Append(ctx, Event{Type: EventSessionStarted, SessionID: s.sid, UserID: s.user}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var mu sync.Mutex
+	var seen []string
+	var wg sync.WaitGroup
+	wg.Add(2)
+	sub, err := bus.SubscribeUser("alice", func(ev Event) {
+		mu.Lock()
+		seen = append(seen, ev.SessionID)
+		mu.Unlock()
+		wg.Done()
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Cancel()
+
+	for _, sid := range []string{"b1", "a1", "a2"} {
+		if _, err := bus.Append(ctx, makeUserMsg(sid, "events written without a user id")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(seen, ",") != "a1,a2" {
+		t.Fatalf("alice's subscription saw %v, want [a1 a2]", seen)
+	}
+}
+
+func TestBus_SubscribeUser_RejectsEmptyUserAndNilCallback(t *testing.T) {
+	bus, _, cleanup := startBus(t, t.TempDir())
+	defer cleanup()
+	if _, err := bus.SubscribeUser("", func(Event) {}); err == nil {
+		t.Fatal("expected an error for an empty user")
+	}
+	if _, err := bus.SubscribeUser("alice", nil); err == nil {
+		t.Fatal("expected an error for a nil callback")
+	}
+}
+
+func TestBus_AnEventReachesOnlyItsOwnersSubscribers(t *testing.T) {
+	bus, _, cleanup := startBus(t, t.TempDir())
+	defer cleanup()
+	ctx := context.Background()
+	if _, err := bus.Append(ctx, Event{Type: EventSessionStarted, SessionID: "s", UserID: "user-0"}); err != nil {
+		t.Fatal(err)
+	}
+	const users = 1000
+	delivered := make(chan struct{}, 1)
+	for i := 0; i < users; i++ {
+		owner := i == 0
+		sub, err := bus.SubscribeUser(fmt.Sprintf("user-%d", i), func(Event) {
+			if owner {
+				delivered <- struct{}{}
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer sub.Cancel()
+	}
+	before := bus.Stats().NotifyTotal
+	if _, err := bus.Append(ctx, makeUserMsg("s", "hello")); err != nil {
+		t.Fatal(err)
+	}
+	<-delivered
+	if pushed := bus.Stats().NotifyTotal - before; pushed != 1 {
+		t.Fatalf("one event was queued for %d subscribers, want 1 (its owner's)", pushed)
+	}
+}
