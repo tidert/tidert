@@ -45,6 +45,10 @@ type EventSink interface {
 	AppendDurable(ctx context.Context, ev sessionstore.Event) (uint64, error)
 }
 
+type BatchSink interface {
+	AppendDurableBatch(ctx context.Context, evs []sessionstore.Event) ([]uint64, error)
+}
+
 type SpawnRequest struct {
 	AppID        string
 	RootSession  string
@@ -115,7 +119,7 @@ func (m *Manager) maxAgents() int {
 }
 
 type rootTable struct {
-	mu     sync.Mutex
+	mu     sync.RWMutex
 	agents map[string]*agentState
 }
 
@@ -325,8 +329,8 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 	}
 	rt.mu.Unlock()
 
+	m.emitStarted(states)
 	for i, a := range states {
-		m.emit(a, "running")
 		safego.Go("subagent.runAgent", func() { m.runAgent(a, reqs[i]) })
 	}
 	return runIDs, nil
@@ -445,8 +449,8 @@ func (m *Manager) lookup(root, runID string) *agentState {
 		return nil
 	}
 	rt := v.(*rootTable)
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
+	rt.mu.RLock()
+	defer rt.mu.RUnlock()
 	return rt.agents[runID]
 }
 
@@ -478,42 +482,41 @@ func (m *Manager) WaitAll(ctx context.Context, root string, runIDs []string, tim
 		defer cancel()
 	}
 
-	type result struct {
-		idx      int
-		snapshot Snapshot
-		err      error
-	}
-
-	resCh := make(chan result, len(runIDs))
-
-	for i, id := range runIDs {
-		go func(idx int, runID string) {
-			defer safego.Recover("subagent.WaitAll")
-			var s Snapshot
-			var err error
-			// Guarantee a send even on panic: the collector below waits for
-			// exactly len(runIDs) results, so a missing send would deadlock it.
-			defer func() {
-				if r := recover(); r != nil {
-					err = fmt.Errorf("panic waiting for parallel agent run: %v", r)
-					safego.Report("agent.waitParallel", r)
-				}
-				resCh <- result{idx: idx, snapshot: s, err: err}
-			}()
-			s, err = m.Wait(ctx, root, runID, 0)
-		}(i, id)
-	}
-
+	agents := m.lookupAll(root, runIDs)
 	out := make([]Snapshot, len(runIDs))
 	var firstErr error
-	for range runIDs {
-		r := <-resCh
-		out[r.idx] = r.snapshot
-		if r.err != nil && firstErr == nil {
-			firstErr = r.err
+	for i, a := range agents {
+		if a == nil {
+			if firstErr == nil {
+				firstErr = ErrNotFound
+			}
+			continue
 		}
+		select {
+		case <-a.done:
+		case <-ctx.Done():
+			if firstErr == nil {
+				firstErr = ctx.Err()
+			}
+		}
+		out[i] = a.snapshot()
 	}
 	return out, firstErr
+}
+
+func (m *Manager) lookupAll(root string, runIDs []string) []*agentState {
+	out := make([]*agentState, len(runIDs))
+	v, ok := m.roots.Load(root)
+	if !ok {
+		return out
+	}
+	rt := v.(*rootTable)
+	rt.mu.RLock()
+	for i, id := range runIDs {
+		out[i] = rt.agents[id]
+	}
+	rt.mu.RUnlock()
+	return out
 }
 
 func (m *Manager) Status(root, runID string) (Snapshot, error) {
@@ -530,8 +533,8 @@ func (m *Manager) List(root string) []Snapshot {
 		return nil
 	}
 	rt := v.(*rootTable)
-	rt.mu.Lock()
-	defer rt.mu.Unlock()
+	rt.mu.RLock()
+	defer rt.mu.RUnlock()
 	out := make([]Snapshot, 0, len(rt.agents))
 	for _, a := range rt.agents {
 		out = append(out, a.snapshot())
@@ -659,6 +662,35 @@ func (m *Manager) emit(a *agentState, status string) {
 			slog.String("run_id", a.runID), slog.String("status", status))
 		return
 	}
+	m.append(m.eventFor(a, status))
+}
+
+func (m *Manager) emitStarted(states []*agentState) {
+	if m.sink == nil || len(states) == 0 {
+		return
+	}
+	if batch, ok := m.sink.(BatchSink); ok && len(states) > 1 {
+		evs := make([]sessionstore.Event, len(states))
+		for i, a := range states {
+			evs[i] = m.eventFor(a, "running")
+		}
+		seqs, err := batch.AppendDurableBatch(context.Background(), evs)
+		if err == nil {
+			return
+		}
+		for i := range evs {
+			if i >= len(seqs) || seqs[i] == 0 {
+				m.append(evs[i])
+			}
+		}
+		return
+	}
+	for _, a := range states {
+		m.emit(a, "running")
+	}
+}
+
+func (m *Manager) eventFor(a *agentState, status string) sessionstore.Event {
 	payload := &sessionstore.AgentPayload{
 		RunID:          a.runID,
 		ParentRunID:    a.parentRunID,
@@ -689,12 +721,15 @@ func (m *Manager) emit(a *agentState, status string) {
 			payload.DurationMs = (end - a.startedNano) / int64(time.Millisecond)
 		}
 	}
-	ev := sessionstore.Event{
+	return sessionstore.Event{
 		Type:          evType,
 		SessionID:     a.rootSession,
 		CorrelationID: a.runID,
 		Agent:         payload,
 	}
+}
+
+func (m *Manager) append(ev sessionstore.Event) {
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if _, err := m.sink.AppendDurable(context.Background(), ev); err == nil {
@@ -704,8 +739,8 @@ func (m *Manager) emit(a *agentState, status string) {
 		}
 		time.Sleep(time.Duration(attempt+1) * 50 * time.Millisecond)
 	}
-	m.logger.Warn("agent_emit_failed", slog.String("type", string(evType)),
-		slog.String("session", a.rootSession), slog.String("run_id", a.runID),
+	m.logger.Warn("agent_emit_failed", slog.String("type", string(ev.Type)),
+		slog.String("session", ev.SessionID), slog.String("run_id", ev.CorrelationID),
 		slog.Any("err", lastErr))
 }
 
