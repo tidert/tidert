@@ -72,9 +72,10 @@ runtime:
   # only to stay under a provider's rate limit or to cap spend.
   max_concurrent_llm_calls: 0
 
-  # Delegation tree caps (anti fork-bomb).
-  max_agent_depth: 8
-  max_agents_per_session: 100000
+  # Bounds on every app's sub-agents, unset by default: each app sets its own
+  # limits under runtime.sub_agents, and these only tighten them.
+  # max_agent_depth: 8
+  # max_agents_per_session: 100000
 
 workers:
   llm:

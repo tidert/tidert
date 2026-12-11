@@ -661,8 +661,6 @@ func Defaults() Config {
 			MaxConcurrentTurnsPerApp:  4096,
 			MaxConcurrentTurnsPerUser: 32,
 			Streaming:                 true,
-			MaxAgentDepth:             8,
-			MaxAgentsPerSession:       100000,
 			MaxCallAppDepth:           4,
 		},
 		Logging: Logging{

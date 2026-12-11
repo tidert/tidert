@@ -69,6 +69,25 @@ func (v *validator) checkRuntimeBounds() {
 		v.errf(diagnostic.CodeOutOfRange, "runtime.max_concurrent_activations",
 			"max_concurrent_activations must be >= 1 (got %d)", rt.MaxConcurrentActivations)
 	}
+	if sa := rt.SubAgents; sa != nil {
+		for _, f := range []struct {
+			name string
+			n    int64
+		}{{"max_parallel", int64(sa.MaxParallel)}, {"max_runs", int64(sa.MaxRuns)}, {"run_max_tokens", sa.RunMaxTokens}} {
+			if f.n < 0 {
+				v.errf(diagnostic.CodeOutOfRange, "runtime.sub_agents."+f.name,
+					"%s must be >= 0, 0 meaning no limit (got %d)", f.name, f.n)
+			}
+		}
+		if sa.MaxDepth != nil && *sa.MaxDepth < 0 {
+			v.errf(diagnostic.CodeOutOfRange, "runtime.sub_agents.max_depth",
+				"max_depth must be >= 0, 0 meaning no limit (got %d)", *sa.MaxDepth)
+		}
+		if sa.RunTimeout < 0 {
+			v.errf(diagnostic.CodeOutOfRange, "runtime.sub_agents.run_timeout",
+				"run_timeout must be >= 0 seconds, 0 meaning none (got %g)", sa.RunTimeout)
+		}
+	}
 }
 
 func (v *validator) checkBrainBounds(b schema.Brain, base string) {

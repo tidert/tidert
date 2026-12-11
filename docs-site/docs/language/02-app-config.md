@@ -65,6 +65,33 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 | `mid_turn_messages` | Mid-turn message policy |
 | `session_titles` | `false` turns off the automatic title of this app's conversations, which costs one model call per conversation. Default `true`. With it off, the client names its conversations itself |
 | `locked` | Publisher-fixed settings applied on every install (`byok` today) - see [Locked settings](../reference/runtime/locked.md) |
+| `sub_agents` | The limits of this app's sub-agents, all optional - see below |
+
+### Sub-agents
+
+The runtime sets no limit on sub-agents: each app chooses its own, and an app
+that sets none has none.
+
+```yaml
+runtime:
+  sub_agents:
+    max_depth: 2          # levels of sub-agents; 0 = no limit
+    max_parallel: 20      # runs working at once in one conversation; 0 = no limit
+    max_runs: 500         # runs one conversation may start; 0 = no limit
+    run_timeout: 120      # seconds one run may take; 0 = none
+    run_max_tokens: 200000  # tokens (in + out) one run may use; 0 = none
+```
+
+| Setting | Without it | When reached |
+| --- | --- | --- |
+| `max_depth` | Sub-agents start no sub-agents of their own (one level). | The spawn is refused; the agent reads why. |
+| `max_parallel` | Every run works at once. | Further runs wait their turn with status `queued`. |
+| `max_runs` | No limit. | The spawn (or the whole batch) is refused. |
+| `run_timeout` | No limit. | The run ends `failed`, its error naming `run_timeout`. |
+| `run_max_tokens` | No limit. | The run stops after the call that crosses it and ends `failed`, its error naming `run_max_tokens`. |
+
+The server's own `runtime.max_agent_depth` and `runtime.max_agents_per_session`
+bound every app when its operator sets them; they are unset by default.
 
 ### What wakes a background app
 

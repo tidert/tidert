@@ -17,23 +17,16 @@ import (
 )
 
 const (
-	DefaultMaxDepth         = 20
-	DefaultMaxAgentsPerRoot = 100_000
-
 	DefaultAgentRetain = 30 * time.Minute
 	maxTaskShown       = 2000
 	agentReapInterval  = 1 * time.Minute
 )
 
 var (
-	ErrNotFound = errors.New("agent: not found")
-	ErrDepth    = errors.New("agent: max delegation depth exceeded")
-	// ErrNoNestedSpawn: only the top-level agent may spawn sub-agents. A
-	// sub-agent (depth >= 1) calling agent_spawn — forked or not — is refused,
-	// so delegation stays a single flat layer under the root and can't fan out
-	// into uncontrolled recursive trees.
-	ErrNoNestedSpawn = errors.New("agent: a sub-agent cannot spawn another sub-agent")
-	ErrBudget        = errors.New("agent: per-root agent budget reached")
+	ErrNotFound      = errors.New("agent: not found")
+	ErrDepth         = errors.New("agent: max delegation depth exceeded")
+	ErrNoNestedSpawn = errors.New("agent: this app does not let a sub-agent start other sub-agents (runtime.sub_agents.max_depth)")
+	ErrBudget        = errors.New("agent: this conversation started all the sub-agents its app allows (runtime.sub_agents.max_runs)")
 	ErrNoRunner      = errors.New("agent: no runner attached")
 )
 
@@ -70,6 +63,7 @@ type Manager struct {
 
 	MaxDepth         int
 	MaxAgentsPerRoot int
+	Settings         func(appID string) Settings
 
 	RetainCompleted time.Duration
 	now             func() time.Time
@@ -104,23 +98,69 @@ func (m *Manager) retain() time.Duration {
 func (m *Manager) AttachRunner(r SubAgentRunner) { m.runner = r }
 func (m *Manager) AttachSink(s EventSink)        { m.sink = s }
 
-func (m *Manager) maxDepth() int {
-	if m.MaxDepth > 0 {
-		return m.MaxDepth
-	}
-	return DefaultMaxDepth
+type Settings struct {
+	MaxDepth     *int
+	MaxParallel  int
+	MaxRuns      int
+	RunTimeout   time.Duration
+	RunMaxTokens int64
 }
 
-func (m *Manager) maxAgents() int {
-	if m.MaxAgentsPerRoot > 0 {
-		return m.MaxAgentsPerRoot
+func (m *Manager) settings(appID string) Settings {
+	var s Settings
+	if m.Settings != nil {
+		s = m.Settings(appID)
 	}
-	return DefaultMaxAgentsPerRoot
+	if m.MaxAgentsPerRoot > 0 && (s.MaxRuns == 0 || m.MaxAgentsPerRoot < s.MaxRuns) {
+		s.MaxRuns = m.MaxAgentsPerRoot
+	}
+	return s
+}
+
+func (s Settings) allowsDepth(depth, operatorMax int) error {
+	levels := 1
+	if s.MaxDepth != nil {
+		levels = *s.MaxDepth
+	}
+	if operatorMax > 0 && (levels == 0 || operatorMax < levels) {
+		levels = operatorMax
+	}
+	if levels == 0 || depth < levels {
+		return nil
+	}
+	if levels == 1 {
+		return ErrNoNestedSpawn
+	}
+	return fmt.Errorf("%w (%d levels)", ErrDepth, levels)
+}
+
+func (m *Manager) admit(rt *rootTable, req SpawnRequest, extra int) (int, context.Context, Settings, error) {
+	set := m.settings(req.AppID)
+	depth := 0
+	var parentCtx context.Context = context.Background()
+	if req.ParentRunID != "" {
+		if p := rt.agents[req.ParentRunID]; p != nil {
+			depth = p.depth + 1
+			parentCtx = p.ctx
+		}
+	}
+	if err := set.allowsDepth(depth, m.MaxDepth); err != nil {
+		return 0, nil, set, err
+	}
+	if set.MaxRuns > 0 && rt.started+extra > set.MaxRuns {
+		return 0, nil, set, fmt.Errorf("%w (%d)", ErrBudget, set.MaxRuns)
+	}
+	if set.MaxParallel > 0 && rt.slots == nil {
+		rt.slots = make(chan struct{}, set.MaxParallel)
+	}
+	return depth, parentCtx, set, nil
 }
 
 type rootTable struct {
-	mu     sync.RWMutex
-	agents map[string]*agentState
+	mu      sync.RWMutex
+	agents  map[string]*agentState
+	started int
+	slots   chan struct{}
 }
 
 type agentState struct {
@@ -143,6 +183,9 @@ type agentState struct {
 	result       atomic.Value
 	errMsg       atomic.Value
 	cancelReason atomic.Value
+	tokenBudget  int64
+	billed       atomic.Int64
+	overBudget   atomic.Bool
 
 	toolCalls   atomic.Int64
 	llmCalls    atomic.Int64
@@ -154,6 +197,11 @@ type agentState struct {
 
 func (a *agentState) AddLLMCall(promptTokens, completionTokens int) {
 	a.llmCalls.Add(1)
+	if a.tokenBudget > 0 && a.billed.Add(int64(promptTokens+completionTokens)) >= a.tokenBudget {
+		a.cancelReason.Store(fmt.Sprintf("the run used its %d tokens (runtime.sub_agents.run_max_tokens)", a.tokenBudget))
+		a.overBudget.Store(true)
+		a.cancel()
+	}
 	// tokensIn = the CURRENT context size (the last call's prompt), NOT the sum
 	// of every call's prompt: an agentic loop re-sends the whole growing context
 	// each iteration, so summing prompt tokens over-counts it many times over.
@@ -284,31 +332,17 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 	root := reqs[0].RootSession
 	rt := m.lockRoot(root)
 
-	if len(rt.agents)+len(reqs) > m.maxAgents() {
-		rt.mu.Unlock()
-		return nil, fmt.Errorf("%w (%d)", ErrBudget, m.maxAgents())
-	}
-
 	runIDs := make([]string, len(reqs))
 	states := make([]*agentState, len(reqs))
 
+	sets := make([]Settings, len(reqs))
 	for i, req := range reqs {
-		depth := 0
-		var parentCtx context.Context = context.Background()
-		if req.ParentRunID != "" {
-			if p := rt.agents[req.ParentRunID]; p != nil {
-				depth = p.depth + 1
-				parentCtx = p.ctx
-			}
-		}
-		if depth > 0 {
+		depth, parentCtx, set, err := m.admit(rt, req, len(reqs))
+		if err != nil {
 			rt.mu.Unlock()
-			return nil, ErrNoNestedSpawn
+			return nil, err
 		}
-		if depth > m.maxDepth() {
-			rt.mu.Unlock()
-			return nil, fmt.Errorf("%w (%d)", ErrDepth, m.maxDepth())
-		}
+		sets[i] = set
 		runID := harness.NewAgentRunID(req.AgentID)
 		actx, cancel := context.WithCancel(parentCtx)
 		a := &agentState{
@@ -327,11 +361,13 @@ func (m *Manager) SpawnBatch(_ context.Context, reqs []SpawnRequest) ([]string, 
 		runIDs[i] = runID
 		states[i] = a
 	}
+	rt.started += len(reqs)
+	slots := rt.slots
 	rt.mu.Unlock()
 
 	m.emitStarted(states)
 	for i, a := range states {
-		safego.Go("subagent.runAgent", func() { m.runAgent(a, reqs[i]) })
+		safego.Go("subagent.runAgent", func() { m.runAgent(a, reqs[i], sets[i], slots) })
 	}
 	return runIDs, nil
 }
@@ -341,25 +377,10 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 		return "", ErrNoRunner
 	}
 	rt := m.lockRoot(req.RootSession)
-	depth := 0
-	var parentCtx context.Context = context.Background()
-	if req.ParentRunID != "" {
-		if p := rt.agents[req.ParentRunID]; p != nil {
-			depth = p.depth + 1
-			parentCtx = p.ctx
-		}
-	}
-	if depth > 0 {
+	depth, parentCtx, set, err := m.admit(rt, req, 1)
+	if err != nil {
 		rt.mu.Unlock()
-		return "", ErrNoNestedSpawn
-	}
-	if depth > m.maxDepth() {
-		rt.mu.Unlock()
-		return "", fmt.Errorf("%w (%d)", ErrDepth, m.maxDepth())
-	}
-	if len(rt.agents) >= m.maxAgents() {
-		rt.mu.Unlock()
-		return "", fmt.Errorf("%w (%d)", ErrBudget, m.maxAgents())
+		return "", err
 	}
 
 	runID := harness.NewAgentRunID(req.AgentID)
@@ -377,14 +398,16 @@ func (m *Manager) Spawn(_ context.Context, req SpawnRequest) (string, error) {
 			p.children.Add(1)
 		}
 	}
+	rt.started++
+	slots := rt.slots
 	rt.mu.Unlock()
 
 	m.emit(a, "running")
-	safego.Go("subagent.runAgent", func() { m.runAgent(a, req) })
+	safego.Go("subagent.runAgent", func() { m.runAgent(a, req, set, slots) })
 	return runID, nil
 }
 
-func (m *Manager) runAgent(a *agentState, req SpawnRequest) {
+func (m *Manager) runAgent(a *agentState, req SpawnRequest, set Settings, slots chan struct{}) {
 
 	defer a.cancel()
 	defer close(a.done)
@@ -415,13 +438,44 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest) {
 		}
 	}()
 
-	ctx := harness.WithRecorder(a.ctx, a)
-	res, err := m.runner.RunSubAgent(ctx, harness.SubAgentSpec{
-		AppID: req.AppID, ParentSession: req.RootSession, UserID: req.UserID, UserJWT: req.UserJWT,
-		AgentID: req.AgentID, RunID: a.runID, Task: req.Task, MemorySeed: req.MemorySeed, Depth: a.depth,
-		InheritContext: req.InheritContext,
-		SkipFlowEntry:  true,
-	})
+	if slots != nil {
+		select {
+		case slots <- struct{}{}:
+		default:
+			a.status.Store("queued")
+			m.emitProgress(a, "")
+			select {
+			case slots <- struct{}{}:
+			case <-a.ctx.Done():
+			}
+		}
+		if a.ctx.Err() == nil {
+			defer func() { <-slots }()
+			a.status.Store("running")
+		}
+	}
+	runCtx := a.ctx
+	if set.RunTimeout > 0 {
+		var stop context.CancelFunc
+		runCtx, stop = context.WithTimeoutCause(a.ctx, set.RunTimeout, errRunTimeout(set.RunTimeout))
+		defer stop()
+	}
+	if set.RunMaxTokens > 0 {
+		a.tokenBudget = set.RunMaxTokens
+	}
+	ctx := harness.WithRecorder(runCtx, a)
+	var res harness.AgentResult
+	var err error
+	if runCtx.Err() != nil {
+		err = context.Cause(runCtx)
+	} else {
+		res, err = m.runner.RunSubAgent(ctx, harness.SubAgentSpec{
+			AppID: req.AppID, ParentSession: req.RootSession, UserID: req.UserID, UserJWT: req.UserJWT,
+			AgentID: req.AgentID, RunID: a.runID, Task: req.Task, MemorySeed: req.MemorySeed, Depth: a.depth,
+			InheritContext: req.InheritContext,
+			SkipFlowEntry:  true,
+		})
+	}
 
 	close(tickStop)
 	a.endedNano.Store(m.clock().UnixNano())
@@ -430,7 +484,11 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest) {
 	if err != nil {
 		status = "errored"
 		a.errMsg.Store(err.Error())
-		if a.ctx.Err() != nil {
+		if cause := context.Cause(runCtx); a.ctx.Err() == nil && cause != nil {
+			a.errMsg.Store(cause.Error())
+		} else if a.overBudget.Load() {
+			a.errMsg.Store(a.cancelReason.Load())
+		} else if a.ctx.Err() != nil {
 			status = "cancelled"
 			if reason, ok := a.cancelReason.Load().(string); ok && reason != "" {
 				a.errMsg.Store(reason)
@@ -743,6 +801,14 @@ func (m *Manager) append(ev sessionstore.Event) {
 		slog.String("session", ev.SessionID), slog.String("run_id", ev.CorrelationID),
 		slog.Any("err", lastErr))
 }
+
+type runTimeoutError time.Duration
+
+func (e runTimeoutError) Error() string {
+	return fmt.Sprintf("the run took longer than its %s (runtime.sub_agents.run_timeout)", time.Duration(e))
+}
+
+func errRunTimeout(d time.Duration) error { return runTimeoutError(d) }
 
 func truncateRunes(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {

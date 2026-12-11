@@ -12,3 +12,4 @@ var NewKV = subagent.NewKV
 
 type Snapshot = subagent.Snapshot
 type SpawnRequest = subagent.SpawnRequest
+type Settings = subagent.Settings

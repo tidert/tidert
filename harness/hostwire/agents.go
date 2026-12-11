@@ -134,3 +134,23 @@ func (a skillContentAdapter) Load(ctx context.Context, appID, userID, command st
 	}
 	return harness.SkillContent{Command: e.Command, Description: e.Description, Content: e.Content, Dir: e.Dir}, nil
 }
+
+func subAgentSettings(apps appmgr.Manager) func(appID string) subagent.Settings {
+	return func(appID string) subagent.Settings {
+		if apps == nil || appID == "" {
+			return subagent.Settings{}
+		}
+		app, err := apps.Get(context.Background(), appID)
+		if err != nil || app == nil || app.Definition == nil || app.Definition.Runtime == nil || app.Definition.Runtime.SubAgents == nil {
+			return subagent.Settings{}
+		}
+		c := app.Definition.Runtime.SubAgents
+		return subagent.Settings{
+			MaxDepth:     c.MaxDepth,
+			MaxParallel:  c.MaxParallel,
+			MaxRuns:      c.MaxRuns,
+			RunTimeout:   time.Duration(c.RunTimeout * float64(time.Second)),
+			RunMaxTokens: c.RunMaxTokens,
+		}
+	}
+}
