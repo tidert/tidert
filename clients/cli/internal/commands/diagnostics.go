@@ -39,9 +39,7 @@ func NewStatus() *cobra.Command {
 			}
 			ctx := cmd.Context()
 			if err := c.Ping(ctx); err != nil {
-				fmt.Fprintf(cmd.OutOrStdout(), "daemon NOT reachable at %s\n", url)
-				fmt.Fprintf(cmd.OutOrStdout(), "Is it running? Try: tided -config config.yaml run\n")
-				return nil
+				return fmt.Errorf("daemon NOT reachable at %s\nIs it running? Try: tided -config ~/.tide/config.yaml run", url)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "daemon is running at %s\n", url)
 			return nil
