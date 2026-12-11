@@ -488,6 +488,20 @@ func (s *shard) writeBatch(batch []*queuedEvent) {
 	}
 }
 
+type syncJob struct {
+	run  func() error
+	done func(error)
+}
+
+func (j syncJob) safeRun() (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("sessionstore: sync not done: %s", safego.Report("sessionstore.shard.sync", r))
+		}
+	}()
+	return j.run()
+}
+
 type writtenGroup struct {
 	sid     string
 	path    string
@@ -506,10 +520,10 @@ func (s *shard) syncWritten(written []*writtenGroup) {
 			}
 		}
 	}
-	jobs := make(chan func(), len(written)+len(dirs))
+	jobs := make(chan syncJob, len(written)+len(dirs))
 	for _, w := range written {
 		if w.err == nil {
-			jobs <- func() { w.err = syncData(w.f) }
+			jobs <- syncJob{run: func() error { return syncData(w.f) }, done: func(err error) { w.err = err }}
 		}
 	}
 	dirList := make([]string, 0, len(dirs))
@@ -518,7 +532,7 @@ func (s *shard) syncWritten(written []*writtenGroup) {
 	}
 	dirErrs := make([]error, len(dirList))
 	for i, d := range dirList {
-		jobs <- func() { dirErrs[i] = syncDir(d) }
+		jobs <- syncJob{run: func() error { return syncDir(d) }, done: func(err error) { dirErrs[i] = err }}
 	}
 	close(jobs)
 	workers := s.cfg.syncParallel
@@ -528,12 +542,12 @@ func (s *shard) syncWritten(written []*writtenGroup) {
 	var wg sync.WaitGroup
 	for range min(workers, len(jobs)) {
 		wg.Add(1)
-		go func() {
+		safego.Go("sessionstore.shard.sync", func() {
 			defer wg.Done()
 			for job := range jobs {
-				job()
+				job.done(job.safeRun())
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	for i, d := range dirList {

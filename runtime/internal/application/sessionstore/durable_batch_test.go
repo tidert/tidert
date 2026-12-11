@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -318,5 +319,27 @@ func TestDurableWrite_AFileClosedBeforeItsSyncIsStillSynced(t *testing.T) {
 		if err != nil || len(res.State.Messages) != 1 {
 			t.Fatalf("after a power cut, confirmed session %s is lost (err %v)", sid, err)
 		}
+	}
+}
+
+func TestDurableWrite_APanickingSyncFailsItsWriterInsteadOfConfirmingIt(t *testing.T) {
+	bus, _, cleanup := setupDurableBusT(t, func(c *DiskFlusherConfig) { c.SyncParallel = 4 })
+	defer cleanup()
+	if _, err := bus.AppendDurable(context.Background(), msgEvent("s-first", "ok")); err != nil {
+		t.Fatal(err)
+	}
+	syncObserver = func(f *os.File) {
+		if strings.Contains(f.Name(), "s-doomed") {
+			panic("disk driver bug")
+		}
+	}
+	t.Cleanup(func() { syncObserver = nil })
+	_, err := bus.AppendDurable(context.Background(), msgEvent("s-doomed", "lost?"))
+	syncObserver = nil
+	if err == nil {
+		t.Fatal("a write whose sync panicked was confirmed as durable")
+	}
+	if _, err := bus.AppendDurable(context.Background(), msgEvent("s-after", "ok")); err != nil {
+		t.Fatalf("the journal stopped working after a panicking sync: %v", err)
 	}
 }
