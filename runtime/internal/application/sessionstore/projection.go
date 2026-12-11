@@ -53,6 +53,7 @@ func applyLocked(s *SessionState, ev *Event) {
 	}
 	if ev.UserID != "" && s.UserID == "" {
 		s.UserID = ev.UserID
+		s.ownerID.Store(ev.UserID)
 	}
 
 	switch ev.Type {

@@ -128,6 +128,9 @@ func hydrateFromSnapshot(s *SessionState, snap *SessionSnapshot) {
 	defer s.mu.Unlock()
 	s.AppID = snap.AppID
 	s.UserID = snap.UserID
+	if snap.UserID != "" {
+		s.ownerID.Store(snap.UserID)
+	}
 	s.StartedAtNano = snap.StartedAtNano
 	s.EndedAtNano = snap.EndedAtNano
 	s.FirstSeq = snap.FirstSeq
