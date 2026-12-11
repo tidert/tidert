@@ -74,7 +74,7 @@ main() {
     ok "already installed in ${INSTALL_DIR}/${dir}"
   else
     tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
+    trap "rm -rf '$tmp'" EXIT
     fetch "$asset" "${tmp}/${asset}"
     fetch "checksums-${dir}.txt" "${tmp}/checksums.txt"
     expected=$(awk -v f="$asset" '$2 == f || $2 == "*"f {print $1}' "${tmp}/checksums.txt")
