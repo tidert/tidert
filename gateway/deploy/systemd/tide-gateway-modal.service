@@ -8,7 +8,7 @@ Wants=network-online.target
 # TIDE_GATEWAY_* settings (DATABASE_URL, MASTER_KEY, JWKS_URL...) to
 # resolve models and credentials exactly like the gateway does.
 User=tide
-EnvironmentFile=/etc/tidert/tidert.env
+EnvironmentFile=/etc/tide/tide.env
 
 # Local only: the gateway proxies /v1/audio, /v1/images and /v1/videos to
 # TIDE_GATEWAY_MODAL_PROXY_URL (default http://127.0.0.1:8003).

@@ -25,4 +25,4 @@ WORKDIR /data
 ENV HOME=/data TIDE_SERVER__HOST=0.0.0.0 TIDE_SERVER__PORT=8000
 EXPOSE 8000
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["/opt/tidert/tidertd", "run"]
+CMD ["/opt/tide/tided", "run"]
