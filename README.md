@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="https://docs.tidert.dev">Documentation</a> ·
+  <a href="docs-site/docs">Documentation</a> ·
   <a href="runtime/examples">Examples</a> ·
   <a href="runtime/ARCHITECTURE.md">Architecture</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
