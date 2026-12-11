@@ -178,32 +178,61 @@ func (t *tindex) staleLocked() bool {
 	return len(t.dirty) > threshold
 }
 
+type tindexBuild struct {
+	gen       int
+	startedAt int64
+	ok        bool
+	ix        *csindex.Index
+	path      string
+	nfiles    int
+	unindexed map[string]struct{}
+}
+
 func (t *tindex) build() {
+	gen := t.begin()
+	t.install(gen, t.collect(gen))
+}
+
+func (t *tindex) begin() int {
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.gen++
-	gen := t.gen
-	t.mu.Unlock()
-	startedAt := time.Now().UnixNano()
+	return t.gen
+}
 
-	ok, newIx, newPath, nfiles, unindexed := t.buildLocked(gen)
+func (t *tindex) collect(gen int) tindexBuild {
+	b := tindexBuild{gen: gen, startedAt: time.Now().UnixNano()}
+	b.ok, b.ix, b.path, b.nfiles, b.unindexed = t.buildLocked(gen)
+	return b
+}
 
+func (t *tindex) install(gen int, b tindexBuild) {
 	t.mu.Lock()
+	if gen != t.gen {
+		t.mu.Unlock()
+		if b.ix != nil {
+			_ = b.ix.Close()
+		}
+		if b.path != "" {
+			_ = os.Remove(b.path)
+		}
+		return
+	}
 	t.building = false
-	if !ok {
-
+	if !b.ok {
 		t.mu.Unlock()
 		return
 	}
 	oldIx, oldPath := t.ix, t.openPath
-	t.ix = newIx
-	t.openPath = newPath
-	t.nfiles = nfiles
-	t.unindexed = unindexed
+	t.ix = b.ix
+	t.openPath = b.path
+	t.nfiles = b.nfiles
+	t.unindexed = b.unindexed
 	t.builtAt = time.Now()
 	t.state = tsReady
 
 	for p, ts := range t.dirty {
-		if ts < startedAt {
+		if ts < b.startedAt {
 			delete(t.dirty, p)
 		}
 	}
@@ -212,7 +241,7 @@ func (t *tindex) build() {
 	if oldIx != nil {
 		_ = oldIx.Close()
 	}
-	if oldPath != "" && oldPath != newPath {
+	if oldPath != "" && oldPath != b.path {
 		_ = os.Remove(oldPath)
 	}
 }

@@ -295,3 +295,30 @@ func BenchmarkGrep_Indexed(b *testing.B) {
 		}
 	}
 }
+
+func TestTindex_AnOlderBuildNeverReplacesANewerOne(t *testing.T) {
+	root := t.TempDir()
+	write := func(i int) {
+		p := filepath.Join(root, fmt.Sprintf("f%03d.go", i))
+		if err := os.WriteFile(p, []byte(fmt.Sprintf("package p\nfunc H%d() { computeValue(%d) }\n", i, i)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(0)
+	ti := &tindex{root: root, file: filepath.Join(t.TempDir(), "test"), maxBytes: 10 << 20}
+	t.Cleanup(func() { ti.closeForTest() })
+
+	older := ti.begin()
+	olderResult := ti.collect(older)
+	for i := 1; i < 60; i++ {
+		write(i)
+	}
+	newer := ti.begin()
+	ti.install(newer, ti.collect(newer))
+	ti.install(older, olderResult)
+
+	paths, usable := ti.candidates("computeValue")
+	if !usable || len(paths) != 60 {
+		t.Fatalf("the index lost files to an older build finishing last: %d of 60 (usable=%v)", len(paths), usable)
+	}
+}
