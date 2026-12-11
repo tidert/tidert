@@ -385,11 +385,11 @@ func (d *Daemon) readState(v string) (googleState, bool) {
 	}
 	mac := hmac.New(sha256.New, d.signInKey())
 	mac.Write([]byte("google-state:" + body))
-	got, err := base64.RawURLEncoding.DecodeString(sig)
+	got, err := base64.RawURLEncoding.Strict().DecodeString(sig)
 	if err != nil || !hmac.Equal(got, mac.Sum(nil)) {
 		return s, false
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(body)
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(body)
 	if err != nil || json.Unmarshal(raw, &s) != nil || time.Now().Unix() > s.Exp {
 		return s, false
 	}
