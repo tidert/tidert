@@ -49,6 +49,7 @@ type UsageEvent struct {
 	EndUser              *string // end user of a published project; nil otherwise
 	TraceID              *string
 	ParentSpanID         *string
+	At                   time.Time
 }
 
 // A project's events are stored under its creator (user_id references an

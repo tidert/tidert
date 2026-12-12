@@ -69,6 +69,18 @@ carry the same trace id. One user message is one trace, with every
 sub-agent, every tool and every model call in it, however many run
 at once.
 
+The gateway exports each model call as a span when the same OTLP
+variables are set on it (`OTEL_SERVICE_NAME` defaults to `gateway`).
+A call that came with a `traceparent` hangs under that turn; any other
+call is a trace of its own. The span covers the call and carries the
+provider, model, input and output tokens (`gen_ai.*`), cache reads and
+writes, billed and upstream cost, latency, attempts, the app, session,
+agent and run, and the error class when it failed. Prompts and answers
+are never exported. Spans are built on the usage recorder's background
+workers after the call was answered and sent in batches; a slow
+collector drops spans and never delays a call. The gateway works the
+same with no runtime and no collector.
+
 Operational hosting details (process layout, reverse proxies)
 belong with your platform team; these docs stay focused on the
 app YAML you deploy.
