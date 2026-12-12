@@ -45,9 +45,8 @@ export default function CategoriesPage() {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow="dispatch"
         title="Credential Categories"
-        description="Group credentials into tiers and tune per-tier failure handling. Plans whitelist categories to scope which credentials each user can reach. Same model alias for everyone; the routing layer picks the right credential per plan."
+        description="Credential tiers and how each handles failures."
         action={<CreateCategoryButton />}
       />
 

@@ -116,9 +116,8 @@ export default function Pivot() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
-        eyebrow="analytics"
         title="Pivot table"
-        description="Cross-tabulate any two dimensions. Click a preset, or pick row/col/value freely."
+        description="Cross any two dimensions."
       />
 
       {/* Presets */}

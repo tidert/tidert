@@ -742,9 +742,8 @@ export default function Models() {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow="catalogue"
         title="Models"
-        description="Aliases the gateway exposes via /v1/models. Each alias maps to a real provider/model id and carries pricing for cost computation."
+        description="Aliases and their prices."
         action={
           <div className="flex items-center gap-2">
             <PriceCheckButton />

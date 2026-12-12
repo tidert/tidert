@@ -657,9 +657,8 @@ export default function Routing() {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow="dispatch"
         title="Routing"
-        description="One model can have many routes ordered by priority. Each route owns its own provider, so primary can be Copilot and fallback can be Anthropic direct - one click to swap."
+        description="Routes per model, in priority order."
       />
 
       <Alert>

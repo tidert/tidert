@@ -58,9 +58,8 @@ export default function Audit() {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow="audit"
         title="Audit timeline"
-        description="Unified history of plan changes, model edits and provider edits across the gateway."
+        description="Plan, model and provider changes."
         action={
           q.data && (
             <ExportButton

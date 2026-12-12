@@ -66,9 +66,8 @@ export default function Users() {
   return (
     <PageContainer>
       <SectionHeader
-        eyebrow="users"
         title="Users"
-        description="Everyone the gateway has served, with what their tokens said about them. Accounts themselves live at your identity provider."
+        description="Everyone the gateway served."
         action={
           <ExportButton
             rows={users}

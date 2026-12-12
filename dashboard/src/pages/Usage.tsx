@@ -169,9 +169,8 @@ export default function Usage() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
-        eyebrow="analytics"
         title="Usage"
-        description="Aggregated consumption from the gateway. Charts refresh every minute."
+        description="Consumption, refreshed every minute."
         action={
           <ExportButton
             rows={timeline.data?.series ?? []}

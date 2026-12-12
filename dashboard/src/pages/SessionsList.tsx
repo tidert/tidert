@@ -97,14 +97,13 @@ export default function SessionsList() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
-        eyebrow="catalog"
         title="Sessions"
         description={
           userIdFilter
             ? `Sessions of user ${userIdFilter.slice(0, 12)}...`
             : appIdFilter
               ? `Sessions on app ${appIdFilter}`
-              : "Recent sessions across the cluster, most recent first."
+              : "Most recent first."
         }
         action={
           <div className="flex items-center gap-2">
