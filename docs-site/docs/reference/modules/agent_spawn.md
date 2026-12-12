@@ -19,6 +19,7 @@ When agent spawn is enabled, the injected spec also includes
 |------|--------|
 | Spawn one | `agent` (or `specialist`), `task` (or `prompt`); optional `memory_seed`, `type` (`isolated` / `fork`), `wait`, `timeout` |
 | Spawn many | `agents: [{agent, task, ...}]`; optional `wait`, `timeout` |
+| One task for many | `agent`, `task` with `{item}`, `items: [...]` (text or objects); optional `memory_seed`, `type`, `wait`, `timeout`. One run per item, `{item}` replaced by it (or the item added after the task). The task is written once, so 30 runs cost the caller one short task and a list, not 30 tasks. |
 | Collect one | `run_id`, `wait: true` |
 | Collect many | `run_ids: [...]`, `wait: true` |
 | Status | `run_id` (prefer wait instead of polling) |
@@ -27,6 +28,7 @@ When agent spawn is enabled, the injected spec also includes
 
 Default spawn is **non-blocking** (`wait` defaults false).
 `type: fork` / `inherit_context` inherits parent conversation context.
+Every run starts with the client context of the turn that started it.
 
 Catalog YAML only lists `agent` / `task` on the Spec; the live tool
 schema from `AgentToolSpec()` is authoritative for the LLM.

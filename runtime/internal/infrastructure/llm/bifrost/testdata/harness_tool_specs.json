@@ -349,7 +349,7 @@
   },
   {
     "name": "agent_spawn__agent",
-    "description": "Delegate to specialist sub-agents (coordinator role only).\n\nMODES:\n  (1) spawn one:   agent(agent=\u003cid\u003e, task=...) → run_id\n  (2) spawn many:  agent(agents=[{agent,task}, ...]) → {run_ids, count}\n      Both modes are NON-BLOCKING by default. Add wait=true to block until done.\n  (3) collect one: agent(run_id=..., wait=true) → finished snapshot\n  (4) collect all: agent(run_ids=[...], wait=true) → {agents:[...]}\n  (5) status:      agent(run_id=...) — avoid, use wait=true instead\n  (6) list:        agent(list=true) → {agents:[...]}\n  (7) cancel:      agent(cancel=true, run_id=...)\n\nFAN-OUT (recommended for parallel work):\n  agent(agents=[{agent:\"x\",task:\"...\"},{agent:\"y\",task:\"...\"}]) → run_ids\n  agent(run_ids=[r1,r2], wait=true) → all results at once\n\nFORK MODE (type=\"fork\"):\n  agent(agent=\u003cid\u003e, task=..., type=\"fork\") spawns a sub-agent that\n  INHERITS this conversation's full context (goal, files, decisions) —\n  it starts already knowing everything you know, so you don't re-brief it.\n  Use it to offload heavy work (deep research, a self-contained feature,\n  a wide investigation) into the background WITHOUT polluting your own\n  thread: the fork does the work and hands back only its result.\n  Default (no type) = isolated sub-agent that sees only memory_seed+task.\n  Works with fan-out too: {agent,task,type:\"fork\"} per item.\n\nEach sub-agent runs in full isolation (except forks, which inherit context).\nrun_ids are agent runs.",
+    "description": "Delegate to specialist sub-agents (coordinator role only).\n\nMODES:\n  (1) spawn one:   agent(agent=\u003cid\u003e, task=...) → run_id\n  (2) spawn many:  agent(agents=[{agent,task}, ...]) → {run_ids, count}\n  (2b) one task for many: agent(agent=\u003cid\u003e, task=\"... {item} ...\", items=[...]) → one run per item,\n      {item} replaced by the item (or the item added after the task). Write the task once, never once per item.\n      Both modes are NON-BLOCKING by default. Add wait=true to block until done.\n  (3) collect one: agent(run_id=..., wait=true) → finished snapshot\n  (4) collect all: agent(run_ids=[...], wait=true) → {agents:[...]}\n  (5) status:      agent(run_id=...) — avoid, use wait=true instead\n  (6) list:        agent(list=true) → {agents:[...]}\n  (7) cancel:      agent(cancel=true, run_id=...)\n\nFAN-OUT (recommended for parallel work):\n  agent(agents=[{agent:\"x\",task:\"...\"},{agent:\"y\",task:\"...\"}]) → run_ids\n  agent(run_ids=[r1,r2], wait=true) → all results at once\n\nFORK MODE (type=\"fork\"):\n  agent(agent=\u003cid\u003e, task=..., type=\"fork\") spawns a sub-agent that\n  INHERITS this conversation's full context (goal, files, decisions) —\n  it starts already knowing everything you know, so you don't re-brief it.\n  Use it to offload heavy work (deep research, a self-contained feature,\n  a wide investigation) into the background WITHOUT polluting your own\n  thread: the fork does the work and hands back only its result.\n  Default (no type) = isolated sub-agent that sees only memory_seed+task.\n  Works with fan-out too: {agent,task,type:\"fork\"} per item.\n\nEach sub-agent runs in full isolation (except forks, which inherit context).\nrun_ids are agent runs.",
     "parameters": {
       "properties": {
         "agent": {
@@ -366,6 +366,11 @@
         "cancel": {
           "description": "Cancel run_id and its subtree (mode 7).",
           "type": "boolean"
+        },
+        "items": {
+          "description": "One run of `agent` per item, each with `task` where {item} is the item (mode 2b). Items are text or objects.",
+          "items": {},
+          "type": "array"
         },
         "list": {
           "description": "List all sub-agents (mode 6).",

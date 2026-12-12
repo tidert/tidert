@@ -307,3 +307,52 @@ func TestAgentTool_ASubAgentStartsWithTheTurnsClientContext(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentTool_OneTaskForManyItemsStartsOneRunPerItem(t *testing.T) {
+	cc := map[string]any{"signed_in_user": map[string]any{"name": "Ada"}}
+	items := make([]any, 30)
+	for i := range items {
+		items[i] = fmt.Sprintf("Promoter %02d", i)
+	}
+	rec := &batchRecorder{}
+	m := &meta.MetaDispatcher{Agents: rec, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	call := agentCall(map[string]any{"agent": "writer", "task": "Offer Nova Rey for March to {item}.", "items": items}, "root1", "main")
+	call.ClientContext = cc
+	if out := m.Dispatch(context.Background(), call); out.Status != "completed" {
+		t.Fatalf("fan-out failed: %s", out.Error)
+	}
+	if len(rec.batch) != 30 {
+		t.Fatalf("30 items started %d runs", len(rec.batch))
+	}
+	for i, r := range rec.batch {
+		if r.AgentID != "writer" || r.Task != fmt.Sprintf("Offer Nova Rey for March to Promoter %02d.", i) || !reflect.DeepEqual(r.ClientContext, cc) {
+			t.Fatalf("run %d: %+v", i, r)
+		}
+	}
+
+	rec = &batchRecorder{}
+	m = &meta.MetaDispatcher{Agents: rec, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	m.Dispatch(context.Background(), agentCall(map[string]any{"agent": "writer", "task": "Write the follow-up.", "items": []any{"Blitz", map[string]any{"deal": "d-1", "thread": "t-1"}}}, "root1", "main"))
+	if len(rec.batch) != 2 || rec.batch[0].Task != "Write the follow-up.\n\nBlitz" || !strings.Contains(rec.batch[1].Task, `{"deal":"d-1","thread":"t-1"}`) {
+		t.Fatalf("items without a placeholder: %+v", rec.batch)
+	}
+}
+
+func TestAgentTool_OneTaskForManyItemsRefusesWhatItCannotStart(t *testing.T) {
+	deny := func(_, _, target string) bool { return target != "intruder" }
+	cases := []struct {
+		args map[string]any
+		want string
+	}{
+		{map[string]any{"agent": "writer", "task": "x", "items": []any{}}, "non-empty"},
+		{map[string]any{"agent": "writer", "items": []any{"a"}}, "'agent' and 'task' are required"},
+		{map[string]any{"agent": "intruder", "task": "x", "items": []any{"a"}}, "delegate_to"},
+	}
+	for _, c := range cases {
+		m := &meta.MetaDispatcher{Agents: &batchRecorder{}, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: deny}
+		out := m.Dispatch(context.Background(), agentCall(c.args, "root1", "main"))
+		if out.Status != "errored" || !strings.Contains(out.Error, c.want) {
+			t.Fatalf("%v: %s %q, want an error naming %q", c.args, out.Status, out.Error, c.want)
+		}
+	}
+}

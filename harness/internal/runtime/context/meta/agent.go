@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -49,6 +50,14 @@ func (m *MetaDispatcher) handleAgent(ctx context.Context, call runtime.ToolInvoc
 
 	wait, _ := call.Args["wait"].(bool)
 	timeout, _ := call.Args["timeout"].(float64)
+
+	if raw, ok := call.Args["items"]; ok {
+		list, fail := fanOut(call.Args, raw)
+		if fail != "" {
+			return errored(fail)
+		}
+		call.Args["agents"] = list
+	}
 
 	if raw, ok := call.Args["agents"]; ok {
 		items, _ := raw.([]any)
@@ -230,4 +239,35 @@ func (m *MetaDispatcher) handleKV(call runtime.ToolInvocation) runtime.ToolOutco
 		return jsonOutcome(map[string]any{"key": key, "found": false})
 	}
 	return jsonOutcome(map[string]any{"key": key, "value": v, "found": true})
+}
+
+func fanOut(args map[string]any, raw any) ([]any, string) {
+	items, _ := raw.([]any)
+	if len(items) == 0 {
+		return nil, "agent fan-out: 'items' must be a non-empty array"
+	}
+	target := firstString(args, "agent", "specialist")
+	task := firstString(args, "task", "prompt")
+	if target == "" || task == "" {
+		return nil, "agent fan-out: 'agent' and 'task' are required with 'items'"
+	}
+	seed, _ := args["memory_seed"].(string)
+	typ, _ := args["type"].(string)
+	out := make([]any, len(items))
+	for i, item := range items {
+		text, ok := item.(string)
+		if !ok {
+			raw, err := json.Marshal(item)
+			if err != nil {
+				return nil, fmt.Sprintf("agent fan-out: item %d cannot be written as text", i)
+			}
+			text = string(raw)
+		}
+		one := task + "\n\n" + text
+		if strings.Contains(task, "{item}") {
+			one = strings.ReplaceAll(task, "{item}", text)
+		}
+		out[i] = map[string]any{"agent": target, "task": one, "memory_seed": seed, "type": typ}
+	}
+	return out, ""
 }

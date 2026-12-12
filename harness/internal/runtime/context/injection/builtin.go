@@ -664,6 +664,8 @@ func AgentToolSpec() []llm.ToolSpec {
 				"MODES:\n" +
 				"  (1) spawn one:   agent(agent=<id>, task=...) → run_id\n" +
 				"  (2) spawn many:  agent(agents=[{agent,task}, ...]) → {run_ids, count}\n" +
+				"  (2b) one task for many: agent(agent=<id>, task=\"... {item} ...\", items=[...]) → one run per item,\n" +
+				"      {item} replaced by the item (or the item added after the task). Write the task once, never once per item.\n" +
 				"      Both modes are NON-BLOCKING by default. Add wait=true to block until done.\n" +
 				"  (3) collect one: agent(run_id=..., wait=true) → finished snapshot\n" +
 				"  (4) collect all: agent(run_ids=[...], wait=true) → {agents:[...]}\n" +
@@ -689,6 +691,7 @@ func AgentToolSpec() []llm.ToolSpec {
 				"properties": map[string]any{
 					"agent":       map[string]any{"type": "string", "description": "Target specialist agent id (mode 1)."},
 					"agents":      map[string]any{"type": "array", "description": "Batch spawn: [{agent,task,memory_seed?,type?}, ...] (mode 2).", "items": map[string]any{"type": "object"}},
+					"items":       map[string]any{"type": "array", "description": "One run of `agent` per item, each with `task` where {item} is the item (mode 2b). Items are text or objects.", "items": map[string]any{}},
 					"task":        map[string]any{"type": "string", "description": "Instruction for the sub-agent (modes 1)."},
 					"memory_seed": map[string]any{"type": "string", "description": "Read-only context to brief the sub-agent (modes 1,2)."},
 					"type":        map[string]any{"type": "string", "enum": []any{"isolated", "fork"}, "description": "Spawn kind. \"fork\" inherits this conversation's full context; default \"isolated\" sees only memory_seed+task."},
