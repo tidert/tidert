@@ -416,7 +416,7 @@ func TestAnalytics_AnyPeriodByDefaultAndACapOnlyWhenConfigured(t *testing.T) {
 	id := newIssuer(t)
 	open := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true; c.Traces.RetentionDays = 30 })
 	open.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
-	for _, path := range []string{"/admin/usage/latency-stats?days=400", "/admin/usage/cache-stats?days=3650", "/admin/usage/sessions?days=1000"} {
+	for _, path := range []string{"/admin/usage/latency-stats?days=400", "/admin/usage/cache-stats?days=3650", "/admin/usage/error-breakdown?days=1000"} {
 		if code, out := open.do("GET", path, nil, open.adminAuth...); code != 200 {
 			t.Fatalf("%s without a configured cap: %d %s", path, code, out)
 		}
