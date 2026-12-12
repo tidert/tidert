@@ -178,8 +178,7 @@ export default function Diagnostics() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Diagnostics"
-        description="Probes that never touch live traffic."
+        label="Diagnostics"
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

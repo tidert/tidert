@@ -116,8 +116,7 @@ export default function Pivot() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
-        title="Pivot table"
-        description="Cross any two dimensions."
+        label="Pivot table"
       />
 
       {/* Presets */}

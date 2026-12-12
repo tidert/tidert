@@ -49,8 +49,7 @@ export default function AppsList() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Apps"
-        description="Apps by tokens."
+        label="Apps"
         action={
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
             <SelectTrigger className="h-8 w-32 font-mono text-xs">

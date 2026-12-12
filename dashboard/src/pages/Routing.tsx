@@ -657,8 +657,7 @@ export default function Routing() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Routing"
-        description="Routes per model, in priority order."
+        label="Routing"
       />
 
       <Alert>

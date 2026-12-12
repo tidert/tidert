@@ -357,8 +357,7 @@ export default function Providers() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Providers"
-        description="Where calls can go. Changes apply live."
+        label="Providers"
         action={
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild>

@@ -66,8 +66,7 @@ export default function Users() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Users"
-        description="Everyone the gateway served."
+        label="Users"
         action={
           <ExportButton
             rows={users}

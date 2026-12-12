@@ -21,7 +21,7 @@ import { Paged } from "@/components/admin/Paged";
 export default function Overview() {
   return (
     <PageContainer>
-      <SectionHeader title="Overview" description="Spend, users and trend." />
+      <SectionHeader label="Overview" />
 
       <SpendOverview />
 

@@ -742,8 +742,7 @@ export default function Models() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Models"
-        description="Aliases and their prices."
+        label="Models"
         action={
           <div className="flex items-center gap-2">
             <PriceCheckButton />

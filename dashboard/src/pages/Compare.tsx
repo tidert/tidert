@@ -65,8 +65,7 @@ export default function Compare() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Compare providers"
-        description="Re-price past traffic on other models."
+        label="Compare providers"
         action={
           q.data && (
             <ExportButton

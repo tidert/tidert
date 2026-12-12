@@ -65,8 +65,7 @@ export default function AdminApiKeys() {
   return (
     <PageContainer>
       <SectionHeader
-        title="API Keys (admin)"
-        description="All keys, with 30-day usage."
+        label="API Keys (admin)"
         action={
           <Button variant="outline" size="sm" onClick={() => refetch()} aria-label="Refresh list">
             <RefreshCw className="mr-1 h-4 w-4" /> Refresh

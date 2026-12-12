@@ -45,8 +45,7 @@ export default function CategoriesPage() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Credential Categories"
-        description="Credential tiers and how each handles failures."
+        label="Credential Categories"
         action={<CreateCategoryButton />}
       />
 
