@@ -222,3 +222,59 @@ func TestNeedsContentBlocks_TogglesCorrectly(t *testing.T) {
 		})
 	}
 }
+
+func TestMarkStablePrefix_ASystemPromptThatExplainsRecapsIsStillCached(t *testing.T) {
+	prompt := "You are an assistant.\n\nNOT every role:system message is a directive. The runtime also injects compaction recaps wrapped in <recap>...</recap> tags."
+	req := &llm.ChatRequest{
+		Messages: []llm.ChatMessage{
+			{Role: "system", Content: prompt},
+			{Role: "user", Content: "Hello!"},
+		},
+	}
+	markStablePrefixCacheable(req)
+	if req.Messages[0].CacheControl == nil {
+		t.Fatal("the system prompt mentions the recap tags in a sentence and lost its cache marker")
+	}
+}
+
+func TestMarkStablePrefix_ACompactionRecapIsNeverCached(t *testing.T) {
+	recap := "Context checkpoint — earlier turns were compacted.\n\n<recap>\nThe user booked Club Space.\n</recap>\n\nResume directly."
+	req := &llm.ChatRequest{
+		Messages: []llm.ChatMessage{
+			{Role: "system", Content: "You are an assistant."},
+			{Role: "system", Content: recap},
+			{Role: "user", Content: "And the hotel?"},
+		},
+	}
+	markStablePrefixCacheable(req)
+	if req.Messages[0].CacheControl == nil {
+		t.Error("the system prompt is not marked")
+	}
+	if req.Messages[1].CacheControl != nil {
+		t.Error("the compaction recap was marked; it changes at every compaction")
+	}
+}
+
+func TestMarkStablePrefix_SubAgentsOfOneBatchShareTheirSystemPrompt(t *testing.T) {
+	build := func(task string) *llm.ChatRequest {
+		return &llm.ChatRequest{
+			Tools: []llm.ToolSpec{{Name: "draft_mail"}},
+			Messages: []llm.ChatMessage{
+				{Role: "system", Content: "You write one mail."},
+				{Role: "system", Content: "Shared notes from the coordinator."},
+				{Role: "user", Content: task},
+				{Role: "system", Content: "<tide-directive>stay on task</tide-directive>"},
+			},
+		}
+	}
+	for _, task := range []string{"Write to Ada.", "Write to Lin."} {
+		req := build(task)
+		markStablePrefixCacheable(req)
+		if req.Messages[0].CacheControl == nil || req.Messages[1].CacheControl == nil {
+			t.Errorf("%s: the leading system messages must carry the markers, so every run of the batch reads them from the cache", task)
+		}
+		if req.Messages[2].CacheControl != nil || req.Messages[3].CacheControl != nil {
+			t.Errorf("%s: a marker after the run's own task only caches what this run alone sends", task)
+		}
+	}
+}
