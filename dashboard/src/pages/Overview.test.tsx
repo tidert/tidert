@@ -21,7 +21,7 @@ vi.mock("recharts", async () => {
   const actual = await vi.importActual<typeof import("recharts")>("recharts");
   return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div style={{ width: 800, height: 300 }}>{children}</div> };
 });
-vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => ({ data: new Map([["rellay:fred", { id: "rellay:fred", email: "fred@agency.test", display_name: null }]]) }) }));
+vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => ({ data: new Map([["acme:fred", { id: "acme:fred", email: "fred@agency.test", display_name: null }]]) }) }));
 vi.mock("@/lib/api/health", () => ({ useHealthz: () => empty, useReadyz: () => empty }));
 vi.mock("@/lib/api/costcap", () => ({
   useCostCap: () => empty,
@@ -34,11 +34,11 @@ vi.mock("@/lib/api/usage", () => ({
   useUsageTimeline: (metric: string) => ({
     data: { series: metric === "cost_usd" ? [{ date: today, value: 30 }, { date: daysAgo(31), value: 20 }] : [{ date: today, value: 40 }] },
   }),
-  useUsageTopUsers: () => ({ data: { users: [{ user_id: "rellay:fred", value: 30 }] } }),
+  useUsageTopUsers: () => ({ data: { users: [{ user_id: "acme:fred", value: 30 }] } }),
   useUsageSessionsList: () => ({
-    data: { sessions: [{ session_id: "cfd50750-aaaa", user_id: "rellay:fred", app_id: "rellay-assistant", last_seen_at: new Date().toISOString(), events: 4, prompt_tokens: 100000, completion_tokens: 900, cost_usd: 0.32 }] },
+    data: { sessions: [{ session_id: "cfd50750-aaaa", user_id: "acme:fred", app_id: "support-assistant", last_seen_at: new Date().toISOString(), events: 4, prompt_tokens: 100000, completion_tokens: 900, cost_usd: 0.32 }] },
   }),
-  useUsageByApp: () => ({ data: { apps: [{ app_id: "rellay-assistant", cost_usd: 30, requests: 40, users: 1, sessions: 3 }] } }),
+  useUsageByApp: () => ({ data: { apps: [{ app_id: "support-assistant", cost_usd: 30, requests: 40, users: 1, sessions: 3 }] } }),
   useUsageRequestsAdmin: (opts: { cursor?: string }) => {
     requestPages.push(opts.cursor);
     return {
@@ -47,7 +47,7 @@ vi.mock("@/lib/api/usage", () => ({
       has_more: !opts.cursor,
       next_cursor: opts.cursor ? undefined : "page-2",
       summary: { requests: 40, prompt_tokens: 100000, cache_read_tokens: 90000, completion_tokens: 2000, cost_usd: 30, distinct_users: 1 },
-      items: [{ id: "1", created_at: new Date().toISOString(), user_id: "rellay:fred", app_id: "rellay-assistant", session_id: "cfd50750-aaaa", prompt_tokens: 49760, cache_read_tokens: 49580, completion_tokens: 300, cost_usd: 0.0075 }],
+      items: [{ id: "1", created_at: new Date().toISOString(), user_id: "acme:fred", app_id: "support-assistant", session_id: "cfd50750-aaaa", prompt_tokens: 49760, cache_read_tokens: 49580, completion_tokens: 300, cost_usd: 0.0075 }],
     },
     };
   },
@@ -67,7 +67,7 @@ describe("overview", () => {
     expect(screen.getByText("90%")).toBeTruthy();
     expect(screen.getByText("Spend per day")).toBeTruthy();
     expect(screen.getByText("Latest requests")).toBeTruthy();
-    expect(screen.getAllByText("rellay-assistant").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("support-assistant").length).toBeGreaterThan(0);
     expect(screen.queryByText(/undefined|NaN/)).toBeNull();
   });
 
