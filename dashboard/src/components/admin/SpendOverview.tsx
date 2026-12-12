@@ -4,6 +4,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContaine
 import { Paged } from "@/components/admin/Paged";
 import { Pager } from "@/components/admin/Pager";
 import { StatCard } from "@/components/admin/Primitives";
+import { TabbedCard, TabCount, TabLink } from "@/components/admin/TabbedCard";
 import { UserCell } from "@/components/admin/UserCell";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { cn } from "@/lib/utils";
@@ -64,11 +65,7 @@ export function SpendOverview() {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">consumption</div>
-          <h2 className="text-lg font-semibold">Who spends what</h2>
-        </div>
-        <div className="flex gap-1" role="group" aria-label="Period">
+        <div className="ml-auto flex gap-1" role="group" aria-label="Period">
           {PERIODS.map((p) => (
             <button
               key={p}
@@ -183,13 +180,17 @@ export function SpendOverview() {
         </div>
       </div>
 
-      <div className="surface rounded-lg p-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <div className="text-sm font-medium">Recent conversations</div>
-          <Link to="/sessions" className="font-mono text-[11px] text-muted-foreground hover:text-foreground">all conversations →</Link>
-        </div>
-        <Paged rows={conversations.data?.sessions ?? []} size={CONVERSATIONS_PER_PAGE}>{(pageRows) => (
-          <TableScroll>
+      <TabbedCard
+        label="Activity"
+        tabs={[
+          {
+            value: "conversations",
+            label: "Conversations",
+            badge: conversations.data ? <TabCount value={conversations.data.sessions.length} /> : undefined,
+            action: <TabLink to="/sessions">All conversations →</TabLink>,
+            content: (
+              <Paged rows={conversations.data?.sessions ?? []} size={CONVERSATIONS_PER_PAGE}>{(pageRows) => (
+          <TableScroll surface={false}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -223,14 +224,16 @@ export function SpendOverview() {
             </table>
           </TableScroll>
         )}</Paged>
-      </div>
-
-      <div className="surface rounded-lg p-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <div className="text-sm font-medium">Latest requests</div>
-          <Link to="/usage" className="font-mono text-[11px] text-muted-foreground hover:text-foreground">all requests →</Link>
-        </div>
-        <TableScroll>
+            ),
+          },
+          {
+            value: "requests",
+            label: "Requests",
+            badge: summary ? <TabCount value={summary.requests.toLocaleString()} /> : undefined,
+            action: <TabLink to="/usage">All requests →</TabLink>,
+            content: (
+              <>
+              <TableScroll surface={false}>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -276,7 +279,11 @@ export function SpendOverview() {
             onNext={() => recent.data?.next_cursor && setCursors((c) => [...c, recent.data!.next_cursor])}
           />
         )}
-      </div>
+              </>
+            ),
+          },
+        ]}
+      />
     </section>
   );
 }
