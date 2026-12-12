@@ -209,44 +209,10 @@ func (c *Compactor) Compact(ctx context.Context, state *SessionState, opts Compa
 		MetaUpdateError:   metaErr,
 	}
 
-	alloc, err := c.seqs.For(state.SessionID)
+	compactSeq, endedNano, err := c.appendCompactDone(ctx, state, opts, cutoff, jsonlPath, startedAt, snap.EventCount, beforeSize, writeRes)
 	if err != nil {
-		return res, fmt.Errorf("compaction seq recover: %w", err)
+		return res, err
 	}
-	alloc.Bump(cutoff)
-	compactSeq := alloc.Next()
-	endedNano := opts.Now().UnixNano()
-
-	compactEvent := Event{
-		Seq:        compactSeq,
-		Type:       EventCompactDone,
-		TsUnixNano: endedNano,
-		SessionID:  state.SessionID,
-		AppID:      state.AppID,
-		UserID:     state.UserID,
-		Compact: &CompactPayload{
-			CutoffSeq:      cutoff,
-			SnapshotSHA256: writeRes.SHA256,
-			Binary:         writeRes.Format == SnapshotBinary,
-			EventsBefore:   int(snap.EventCount),
-			BytesBefore:    beforeSize,
-			DurationMs:     (endedNano - startedAt) / int64(time.Millisecond),
-		},
-	}
-
-	jw, err := OpenJSONLAppend(jsonlPath, opts.Fsync || c.fsync)
-	if err != nil {
-		return res, fmt.Errorf("compaction open jsonl: %w", err)
-	}
-	if _, err := jw.Write([]Event{compactEvent}); err != nil {
-		_ = jw.Close()
-		return res, fmt.Errorf("compaction append compact_done: %w", err)
-	}
-	if err := jw.Close(); err != nil {
-		return res, fmt.Errorf("compaction close jsonl: %w", err)
-	}
-
-	Apply(state, &compactEvent)
 	res.CompactDoneSeq = compactSeq
 
 	trMode := opts.TruncateMode
@@ -426,4 +392,53 @@ func estimateSnapshotSize(snap *SessionSnapshot) int64 {
 	}
 	n += int64(256 * (len(snap.ToolCalls) + len(snap.Approvals) + len(snap.WorkspaceFiles) + len(snap.Widgets) + len(snap.Previews)))
 	return n
+}
+
+func (c *Compactor) appendCompactDone(ctx context.Context, state *SessionState, opts CompactOptions, cutoff uint64, jsonlPath string, startedAt int64, eventCount uint64, beforeSize int64, writeRes *WriteSnapshotResult) (uint64, int64, error) {
+	if opts.Gate != nil {
+		unlock := opts.Gate.LockSession(state.SessionID)
+		defer unlock()
+		if err := opts.Gate.FlushPending(ctx); err != nil {
+			return 0, 0, fmt.Errorf("compaction flush before compact_done: %w", err)
+		}
+	}
+	alloc, err := c.seqs.For(state.SessionID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("compaction seq recover: %w", err)
+	}
+	alloc.Bump(cutoff)
+	compactSeq := alloc.Next()
+	endedNano := opts.Now().UnixNano()
+
+	compactEvent := Event{
+		Seq:        compactSeq,
+		Type:       EventCompactDone,
+		TsUnixNano: endedNano,
+		SessionID:  state.SessionID,
+		AppID:      state.AppID,
+		UserID:     state.UserID,
+		Compact: &CompactPayload{
+			CutoffSeq:      cutoff,
+			SnapshotSHA256: writeRes.SHA256,
+			Binary:         writeRes.Format == SnapshotBinary,
+			EventsBefore:   int(eventCount),
+			BytesBefore:    beforeSize,
+			DurationMs:     (endedNano - startedAt) / int64(time.Millisecond),
+		},
+	}
+
+	jw, err := OpenJSONLAppend(jsonlPath, opts.Fsync || c.fsync)
+	if err != nil {
+		return 0, 0, fmt.Errorf("compaction open jsonl: %w", err)
+	}
+	if _, err := jw.Write([]Event{compactEvent}); err != nil {
+		_ = jw.Close()
+		return 0, 0, fmt.Errorf("compaction append compact_done: %w", err)
+	}
+	if err := jw.Close(); err != nil {
+		return 0, 0, fmt.Errorf("compaction close jsonl: %w", err)
+	}
+
+	Apply(state, &compactEvent)
+	return compactSeq, endedNano, nil
 }
