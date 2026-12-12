@@ -397,6 +397,55 @@ export type UsageEvent = {
   failover_trail: string[] | null;
   truncated_dropped: number;
   cache_hit: boolean;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  agent_role?: string | null;
+  trace_id?: string | null;
+};
+
+export type SessionRoleCost = {
+  role: string;
+  background: boolean;
+  calls: number;
+  cost_usd: number;
+  prompt_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  completion_tokens: number;
+};
+
+export type SessionTurn = {
+  trace_id: string;
+  start: string;
+  end: string;
+  calls: number;
+  background_calls: number;
+  cost_usd: number;
+  background_cost_usd: number;
+  peak_prompt_tokens: number;
+};
+
+export type SessionSignal = {
+  kind:
+    | "background_cost"
+    | "background_cache_low"
+    | "background_output_heavy"
+    | "context_near_window"
+    | "heaviest_turn"
+    | "cache_working"
+    | "cache_low"
+    | string;
+  severity: "high" | "medium" | "info" | "good" | string;
+  values: Record<string, number | string>;
+};
+
+export type SessionAnalysis = {
+  cost_usd: number;
+  by_role: SessionRoleCost[];
+  window_tokens: number;
+  peak_prompt_tokens: number;
+  turns: SessionTurn[];
+  signals: SessionSignal[];
 };
 
 export type UsageScopeSummary = {
@@ -415,9 +464,11 @@ export type UsageSessionDetail = {
   session_id: string;
   events: UsageEvent[];
   summary: UsageScopeSummary;
+  truncated?: boolean;
+  analysis?: SessionAnalysis;
 };
 
-/** Full timeline of one session. Capped at 1000 events server-side. */
+/** Full timeline of one session, with where its money went. The gateway returns up to 1000 calls by default. */
 export function useUsageSession(sessionId: string) {
   return useQuery({
     queryKey: ["usage", "session", sessionId],

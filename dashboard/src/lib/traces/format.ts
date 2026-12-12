@@ -1,0 +1,14 @@
+const PALETTE = ["#7c8cff", "#b07cff", "#3fbfc6", "#f5a524", "#ff7ab6", "#3ecf8e", "#5aa9ff"];
+
+export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(4)}`);
+export const dur = (ms: number) => (ms >= 10000 ? `${(ms / 1000).toFixed(0)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`);
+export const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
+
+/** Each agent keeps one colour across the trace: its bar, its model calls and its tools. */
+export function agentColor(label: string): string {
+  let h = 0;
+  for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+
+export const firstColor = PALETTE[0];

@@ -23,6 +23,8 @@ import AppsList from "./pages/AppsList";
 import SessionDetail from "./pages/SessionDetail";
 import SessionsList from "./pages/SessionsList";
 import RunDetail from "./pages/RunDetail";
+import TracesList from "./pages/TracesList";
+import TraceDetail from "./pages/TraceDetail";
 import MyUsage from "./pages/MyUsage";
 import ApiKeys from "./pages/ApiKeys";
 import AdminApiKeys from "./pages/AdminApiKeys";
@@ -80,6 +82,8 @@ const App = () => (
               <Route path="/sessions" element={<SessionsList />} />
               <Route path="/sessions/:sessionId" element={<SessionDetail />} />
               <Route path="/runs/:runId" element={<RunDetail />} />
+              <Route path="/traces" element={<TracesList />} />
+              <Route path="/traces/:traceId" element={<TraceDetail />} />
               <Route path="/my-usage" element={<MyUsage />} />
               <Route path="/api-keys" element={<ApiKeys />} />
               <Route path="/admin/api-keys" element={<AdminApiKeys />} />

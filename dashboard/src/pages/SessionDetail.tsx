@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { useUsageSession, errorLabel, type UsageEvent } from "@/lib/api/usage";
+import { SessionAnalysis } from "@/components/traces/SessionAnalysis";
 
 /**
  * Session timeline. Shows every dispatch that ran under one
@@ -44,6 +45,10 @@ export default function SessionDetail() {
       ) : (
         <>
           <SummaryCards summary={q.data.summary} />
+          {q.data.analysis && <SessionAnalysis analysis={q.data.analysis} events={q.data.events} />}
+          {q.data.truncated && (
+            <p className="mb-3 text-sm text-amber-400">This session has more calls than the gateway returns at once; the latest ones are not shown.</p>
+          )}
           <Timeline events={q.data.events} />
         </>
       )}

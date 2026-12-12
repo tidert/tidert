@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/admin/BrandMark';
 import { appConfig } from '@/lib/appConfig';
-import { Activity, ArrowLeftRight, Bot, Boxes, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Network, Server, Settings as SettingsIcon, Stethoscope, Tag, TrendingUp, Users as UsersIcon } from 'lucide-react';
+import { Activity, ArrowLeftRight, Bot, Boxes, GanttChart, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Network, Server, Settings as SettingsIcon, Stethoscope, Tag, TrendingUp, Users as UsersIcon } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -28,6 +28,7 @@ const items = [
   { title: 'Users', url: '/users', icon: UsersIcon },
   { title: 'Apps', url: '/apps', icon: Layers3 },
   { title: 'Sessions', url: '/sessions', icon: MessagesSquare },
+  { title: 'Traces', url: '/traces', icon: GanttChart },
   { title: 'My Usage', url: '/my-usage', icon: TrendingUp },
   { title: 'API Keys', url: '/api-keys', icon: Key },
   { title: 'API Keys (admin)', url: '/admin/api-keys', icon: Key },
