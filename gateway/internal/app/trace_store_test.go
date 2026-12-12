@@ -339,3 +339,71 @@ func TestLiveSessions_ListsTheConversationsWorkingNowWithTheirSubAgents(t *testi
 		t.Fatalf("a user who does not administer the gateway reads live sessions: %d", code)
 	}
 }
+
+func TestSessionAnalysis_TheSessionShowsItsCompactionsAndFlagsOneThatFreedNothing(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	up.reply = usageCostReply(false, 0.004)
+	user := bearer(id.token(t, "c1"))
+	now := time.Now()
+	sv := func(k, v string) *commonpb.KeyValue {
+		return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+	}
+	iv := func(k string, v int64) *commonpb.KeyValue {
+		return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: v}}}
+	}
+	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{sv("service.name", "tide")}},
+		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+			TraceId: []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, SpanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, Name: "agent turn",
+			StartTimeUnixNano: uint64(now.Add(-3 * time.Second).UnixNano()), EndTimeUnixNano: uint64(now.UnixNano()),
+			Attributes: []*commonpb.KeyValue{sv("tide.session_id", "s-compact"), sv("tide.agent_id", "assistant")},
+			Events: []*tracepb.Span_Event{
+				{Name: "context compacted", TimeUnixNano: uint64(now.Add(-2 * time.Second).UnixNano()), Attributes: []*commonpb.KeyValue{iv("tide.compact.tokens_before", 240000), iv("tide.compact.tokens_freed", 0)}},
+				{Name: "summary prepared", TimeUnixNano: uint64(now.Add(-1 * time.Second).UnixNano()), Attributes: []*commonpb.KeyValue{iv("tide.summary.input_tokens", 180000)}},
+			},
+		}}}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := g.export(body, user...); code != 200 {
+		t.Fatalf("export: %d", code)
+	}
+	g.do("POST", "/v1/chat/completions", chatOf("hello"), append(append([]string{}, user...), "X-Runtime-Session-Id", "s-compact")...)
+
+	var s struct {
+		Analysis struct {
+			RuntimeEvents []struct {
+				Name    string             `json:"name"`
+				TraceID string             `json:"trace_id"`
+				Values  map[string]float64 `json:"values"`
+			} `json:"runtime_events"`
+			Signals []struct {
+				Kind   string         `json:"kind"`
+				Values map[string]any `json:"values"`
+			} `json:"signals"`
+		} `json:"analysis"`
+	}
+	eventually(t, "the session's compaction and summary", func() bool {
+		_, out := g.do("GET", "/admin/usage/sessions/s-compact", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &s)
+		return len(s.Analysis.RuntimeEvents) == 2
+	})
+	c := s.Analysis.RuntimeEvents[0]
+	if c.Name != "context compacted" || c.TraceID != "0102030405060708090a0b0c0d0e0f10" || c.Values["compact.tokens_before"] != 240000 || c.Values["compact.tokens_freed"] != 0 {
+		t.Fatalf("compaction event: %+v", c)
+	}
+	flagged := false
+	for _, sig := range s.Analysis.Signals {
+		if sig.Kind == "compaction_freed_nothing" && sig.Values["count"] == float64(1) {
+			flagged = true
+		}
+	}
+	if !flagged {
+		t.Fatalf("a compaction that freed nothing is not flagged: %+v", s.Analysis.Signals)
+	}
+}
