@@ -179,13 +179,15 @@ function ErrorsPanel({ trace, onFocus }: { trace: Trace; onFocus: (id: string) =
   );
 }
 
-export function TraceAnalysis({ trace, prices, windows, onFocus }: { trace: Trace; prices: PriceBook; windows: Windows; onFocus: (id: string) => void }) {
+export function TraceTabs({ trace, prices, windows, onFocus, tab, onTab, steps }: { trace: Trace; prices: PriceBook; windows: Windows; onFocus: (id: string) => void; tab: string; onTab: (t: string) => void; steps: React.ReactNode }) {
   const errs = errorGroups(trace).reduce((a, g) => a + g.steps.length, 0);
   return (
     <TabbedCard
-      label="Trace analysis"
-      className="mt-4"
+      label="Trace views"
+      value={tab}
+      onValueChange={onTab}
       tabs={[
+        { value: "steps", label: "Steps", badge: <TabCount value={trace.steps.size} />, content: steps, flush: true, keepMounted: true },
         { value: "cost", label: "Cost", badge: <TabCount value={usd(trace.cost)} />, content: <CostPanel trace={trace} prices={prices} /> },
         { value: "context", label: "Context", content: <ContextPanel trace={trace} windows={windows} onFocus={onFocus} /> },
         { value: "errors", label: "Errors", badge: <TabCount value={errs} tone={errs ? "destructive" : "muted"} />, content: <ErrorsPanel trace={trace} onFocus={onFocus} /> },

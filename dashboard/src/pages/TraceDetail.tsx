@@ -5,7 +5,7 @@ import { PageContainer } from "@/components/admin/Primitives";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Button } from "@/components/ui/button";
 import { TraceWaterfall } from "@/components/traces/TraceWaterfall";
-import { InsightStrip, TraceAnalysis } from "@/components/traces/TraceAnalysis";
+import { InsightStrip, TraceTabs } from "@/components/traces/TraceAnalysis";
 import { tracesDisabled, useTrace, useTraces } from "@/lib/api/traces";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useModels } from "@/lib/api/config";
@@ -44,9 +44,12 @@ export default function TraceDetail() {
     const s = params.get("step");
     return s ? { id: s, n: 0 } : undefined;
   });
-  const [errorsSignal, setErrorsSignal] = useState(0);
   const [copied, setCopied] = useState(false);
-  const focusOn = useCallback((stepId: string) => setFocus((f) => ({ id: stepId, n: (f?.n ?? 0) + 1 })), []);
+  const [tab, setTab] = useState("steps");
+  const focusOn = useCallback((stepId: string) => {
+    setTab("steps");
+    setFocus((f) => ({ id: stepId, n: (f?.n ?? 0) + 1 }));
+  }, []);
   const onSelect = useCallback(
     (stepId: string | null) => {
       setParams(
@@ -148,9 +151,16 @@ export default function TraceDetail() {
       ) : trace ? (
         <>
           {q.data?.truncated && <p className="mb-3 text-sm text-amber-400">This trace has more steps than the gateway returns at once; the latest ones are not shown.</p>}
-          <InsightStrip items={said} onFocus={focusOn} onErrors={() => setErrorsSignal((n) => n + 1)} />
-          <TraceWaterfall trace={trace} focus={focus} errorsSignal={errorsSignal} onSelect={onSelect} />
-          <TraceAnalysis trace={trace} prices={prices} windows={windows} onFocus={focusOn} />
+          <InsightStrip items={said} onFocus={focusOn} onErrors={() => setTab("errors")} />
+          <TraceTabs
+            trace={trace}
+            prices={prices}
+            windows={windows}
+            onFocus={focusOn}
+            tab={tab}
+            onTab={setTab}
+            steps={<TraceWaterfall trace={trace} focus={focus} onSelect={onSelect} bare />}
+          />
         </>
       ) : null}
     </PageContainer>

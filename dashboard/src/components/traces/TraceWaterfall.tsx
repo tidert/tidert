@@ -30,9 +30,10 @@ type Props = {
   focus?: { id: string; n: number };
   errorsSignal?: number;
   onSelect?: (id: string | null) => void;
+  bare?: boolean;
 };
 
-export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0, onSelect }: Props) {
+export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0, onSelect, bare = false }: Props) {
   const [open, setOpen] = useState(() => defaultOpen(trace));
   const [query, setQuery] = useState("");
   const [errorsOnly, setErrorsOnly] = useState(false);
@@ -212,7 +213,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
   selectedRef.current = selected?.id ?? null;
 
   return (
-    <div data-trace className="scroll-mt-4 overflow-hidden rounded-xl border border-border bg-card">
+    <div data-trace className={cn("scroll-mt-4 overflow-hidden", !bare && "rounded-xl border border-border bg-card")}>
       <div className="grid grid-cols-3 border-b border-border md:grid-cols-6">
         {stats.map(([k, v, bad]) => (
           <div key={k} className="border-b border-r border-border px-3 py-2.5 last:border-r-0 md:border-b-0">
