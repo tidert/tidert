@@ -11,11 +11,16 @@ import { TableScroll } from "@/components/ui/table-scroll";
 import { tracesDisabled, useTraces } from "@/lib/api/traces";
 import { dur, usd } from "@/lib/traces/format";
 
-const WINDOWS = [
-  { label: "Last hour", hours: 1 },
-  { label: "Last 24 hours", hours: 24 },
-  { label: "Last 7 days", hours: 24 * 7 },
-];
+function windowsUpTo(retentionDays: number | undefined): { label: string; hours: number }[] {
+  const kept = retentionDays && retentionDays > 0 ? retentionDays : 7;
+  const out = [
+    { label: "Last hour", hours: 1 },
+    { label: "Last 24 hours", hours: 24 },
+    ...[7, 30, 90, 365].filter((d) => d < kept).map((d) => ({ label: d === 365 ? "Last year" : `Last ${d} days`, hours: d * 24 })),
+  ];
+  out.push({ label: `Everything kept (${kept} days)`, hours: kept * 24 });
+  return out;
+}
 
 /**
  * Every stored trace, newest first: one per user message, with its sub-agents,
@@ -70,7 +75,7 @@ export default function TracesList() {
         <SearchPicker label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
         <SearchPicker label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
         <select aria-label="Time window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-sm">
-          {WINDOWS.map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
+          {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
         </select>
         <Button type="button" variant={errorsOnly ? "default" : "outline"} size="sm" aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")}>
           With errors
