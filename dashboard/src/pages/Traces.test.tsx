@@ -216,3 +216,20 @@ describe("Trace detail, runtime events", () => {
   });
 });
 
+describe("Context growth in the waterfall", () => {
+  it("shows the context each model call received and a panel per agent", () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText(/ctx 61k/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Context" }));
+    const lanes = screen.getByRole("region", { name: "Context per agent" });
+    expect(within(lanes).getByText("assistant")).toBeInTheDocument();
+    expect(within(lanes).getByText(/61k/)).toBeInTheDocument();
+  });
+});
+
