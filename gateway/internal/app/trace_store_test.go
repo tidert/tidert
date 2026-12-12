@@ -37,6 +37,10 @@ func runtimeExport(t *testing.T) []byte {
 			TraceId: tid, SpanId: []byte{0, 0xf0, 0x67, 0xaa, 0x0b, 0xa9, 0x02, 0xb7}, Name: "agent turn",
 			StartTimeUnixNano: uint64(now.Add(-3 * time.Second).UnixNano()), EndTimeUnixNano: uint64(now.UnixNano()),
 			Attributes: []*commonpb.KeyValue{sv("tide.app_id", "support"), sv("tide.session_id", "s1"), sv("tide.agent_id", "assistant"), sv("tide.user_id", "acme:ada")},
+			Events: []*tracepb.Span_Event{{
+				Name: "context compacted", TimeUnixNano: uint64(now.Add(-1 * time.Second).UnixNano()),
+				Attributes: []*commonpb.KeyValue{{Key: "tide.compact.tokens_freed", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_IntValue{IntValue: 0}}}},
+			}},
 		}}}},
 	}}})
 	if err != nil {
@@ -109,6 +113,11 @@ func TestTraceStore_ATurnAndItsModelCallsAreOneStoredTraceForTheDashboard(t *tes
 			Name         string         `json:"name"`
 			CostUSD      float64        `json:"cost_usd"`
 			Attributes   map[string]any `json:"attributes"`
+			Events       []struct {
+				Name       string         `json:"name"`
+				TimeNs     int64          `json:"time_ns"`
+				Attributes map[string]any `json:"attributes"`
+			} `json:"events"`
 		} `json:"spans"`
 	}
 	_, out := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
@@ -123,6 +132,13 @@ func TestTraceStore_ATurnAndItsModelCallsAreOneStoredTraceForTheDashboard(t *tes
 	}
 	if call.Service != "gateway" || call.ParentSpanID != storedTurn || call.CostUSD <= 0 || call.Attributes["gen_ai.usage.input_tokens"] == nil {
 		t.Fatalf("the model call is not under its turn with its cost: %+v", call)
+	}
+	turnSpan := detail.Spans[0]
+	if turnSpan.SpanID != storedTurn {
+		turnSpan = detail.Spans[1]
+	}
+	if len(turnSpan.Events) != 1 || turnSpan.Events[0].Name != "context compacted" || turnSpan.Events[0].TimeNs == 0 || turnSpan.Events[0].Attributes["tide.compact.tokens_freed"] != float64(0) {
+		t.Fatalf("the turn's compaction event is not stored with its time and attributes: %+v", turnSpan.Events)
 	}
 
 	if code, _ := g.do("GET", "/admin/traces", nil, user...); code != http.StatusForbidden {
