@@ -54,7 +54,7 @@ func (h *TracesHandler) Ingest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ct := r.Header.Get("Content-Type")
-	spans, err := traces.Decode(raw, ct, h.Limits)
+	spans, rejected, err := traces.Decode(raw, ct, h.Limits)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "the body is not an OTLP trace export (protobuf or JSON)"))
 		return
@@ -62,8 +62,14 @@ func (h *TracesHandler) Ingest(w http.ResponseWriter, r *http.Request) {
 	for i := range spans {
 		spans[i].OwnerID = owner
 	}
-	h.Store.Record(spans)
+	rejected += h.Store.Record(spans)
 	resp := &coltrace.ExportTraceServiceResponse{}
+	if rejected > 0 {
+		resp.PartialSuccess = &coltrace.ExportTracePartialSuccess{
+			RejectedSpans: int64(rejected),
+			ErrorMessage:  "some spans were not stored: a trace or span id is missing or invalid, the start is outside the retention window, or the store is full",
+		}
+	}
 	if strings.Contains(ct, "json") {
 		out, _ := protojson.Marshal(resp)
 		w.Header().Set("Content-Type", "application/json")

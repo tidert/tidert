@@ -40,7 +40,7 @@ func TestDecode_AProtobufAndAJSONExportGiveTheSameSpans(t *testing.T) {
 	pb, _ := proto.Marshal(req)
 	js, _ := protojson.Marshal(req)
 	for name, body := range map[string][]byte{"application/x-protobuf": pb, "application/json": js} {
-		got, err := Decode(body, name, Limits{})
+		got, _, err := Decode(body, name, Limits{})
 		if err != nil || len(got) != 1 {
 			t.Fatalf("%s: %v %d", name, err, len(got))
 		}
@@ -62,7 +62,7 @@ func TestDecode_ASpanThatFailedOrCarriesAToolErrorIsAnError(t *testing.T) {
 	tool.Name = "tool draft"
 	tool.Attributes = append(tool.Attributes, str("tide.tool.error", "refused"))
 	body, _ := proto.Marshal(export(failed, tool))
-	got, _ := Decode(body, "application/x-protobuf", Limits{})
+	got, _, _ := Decode(body, "application/x-protobuf", Limits{})
 	if len(got) != 2 || !got[0].IsError || got[0].StatusMessage != "boom" || !got[1].IsError {
 		t.Fatalf("%+v", got)
 	}
@@ -77,7 +77,7 @@ func TestDecode_RespectsTheLimitsAndDropsSpansWithoutValidIDs(t *testing.T) {
 	bad := turnSpan()
 	bad.TraceId = make([]byte, 16)
 	body, _ := proto.Marshal(export(sp, bad))
-	got, err := Decode(body, "application/x-protobuf", Limits{MaxAttributes: 10, MaxValueBytes: 100})
+	got, _, err := Decode(body, "application/x-protobuf", Limits{MaxAttributes: 10, MaxValueBytes: 100})
 	if err != nil || len(got) != 1 {
 		t.Fatalf("%v %d", err, len(got))
 	}
@@ -87,7 +87,7 @@ func TestDecode_RespectsTheLimitsAndDropsSpansWithoutValidIDs(t *testing.T) {
 	if v, ok := got[0].Attributes["big"].(string); ok && len(v) > 104 {
 		t.Fatalf("value not clipped: %d bytes", len(v))
 	}
-	if _, err := Decode([]byte("not otlp"), "application/x-protobuf", Limits{}); err == nil {
+	if _, _, err := Decode([]byte("not otlp"), "application/x-protobuf", Limits{}); err == nil {
 		t.Fatal("garbage decoded")
 	}
 }
@@ -119,6 +119,23 @@ func BenchmarkDecode100Spans(b *testing.B) {
 	body, _ := proto.Marshal(export(spans...))
 	b.SetBytes(int64(len(body)))
 	for i := 0; i < b.N; i++ {
-		_, _ = Decode(body, "application/x-protobuf", Limits{MaxAttributes: 128, MaxValueBytes: 4096})
+		_, _, _ = Decode(body, "application/x-protobuf", Limits{MaxAttributes: 128, MaxValueBytes: 4096})
+	}
+}
+
+func TestDecode_AnOTLPJSONExportWithHexIDsAsTheSpecWritesThem(t *testing.T) {
+	body := []byte(`{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"shop"}}]},
+	 "scopeSpans":[{"spans":[
+	  {"traceId":"4bf92f3577b34da6a3ce929d0e0e4736","spanId":"00f067aa0ba902b7","parentSpanId":"1111111111111111","name":"checkout","kind":2,
+	   "startTimeUnixNano":"1700000000000000000","endTimeUnixNano":"1700000000500000000","attributes":[{"key":"shop.app_id","value":{"stringValue":"web"}}]},
+	  {"traceId":"not-hex","spanId":"00f067aa0ba902b8","name":"broken"}
+	 ]}]}]}`)
+	got, rejected, err := Decode(body, "application/json", Limits{})
+	if err != nil || len(got) != 1 || rejected != 1 {
+		t.Fatalf("spans %d, rejected %d, err %v", len(got), rejected, err)
+	}
+	s := got[0]
+	if s.TraceID != "4bf92f3577b34da6a3ce929d0e0e4736" || s.SpanID != "00f067aa0ba902b7" || s.ParentSpanID != "1111111111111111" || s.AppID != "web" || s.EndNs-s.StartNs != 500_000_000 {
+		t.Fatalf("%+v", s)
 	}
 }

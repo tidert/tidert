@@ -63,9 +63,11 @@ func NewStore(pool *db.Pool, opt Options) *Store {
 }
 
 // Record queues spans for writing and never waits: a full queue drops them.
-func (s *Store) Record(spans []Span) {
+// It returns how many spans it refused at once: outside the retention window,
+// without an owner, or with the queue full.
+func (s *Store) Record(spans []Span) (refused int) {
 	if s == nil || len(spans) == 0 {
-		return
+		return 0
 	}
 	now := s.opt.Now()
 	lo := now.AddDate(0, 0, -s.opt.RetentionDays).UnixNano()
@@ -76,22 +78,25 @@ func (s *Store) Record(spans []Span) {
 			kept = append(kept, sp)
 		}
 	}
-	if dropped := len(spans) - len(kept); dropped > 0 {
-		s.dropped.Add(int64(dropped))
+	refused = len(spans) - len(kept)
+	if refused > 0 {
+		s.dropped.Add(int64(refused))
 	}
 	if len(kept) == 0 {
-		return
+		return refused
 	}
 	s.closing.RLock()
 	defer s.closing.RUnlock()
 	if s.stopped.Load() {
 		s.dropped.Add(int64(len(kept)))
-		return
+		return len(spans)
 	}
 	select {
 	case s.queue <- kept:
+		return refused
 	default:
 		s.dropped.Add(int64(len(kept)))
+		return len(spans)
 	}
 }
 

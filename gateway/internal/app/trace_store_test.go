@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
@@ -222,4 +223,36 @@ func TestSessionAnalysis_TheSessionAPIExplainsWhereTheMoneyWent(t *testing.T) {
 	if json.Unmarshal(out, &cut) != nil || len(cut.Events) != 2 || !cut.Truncated {
 		t.Fatalf("a long session is not cut at the limit: %s", out)
 	}
+}
+
+func TestTraceStore_AJSONExportIsStoredAndRejectedSpansAreReported(t *testing.T) {
+	id := newIssuer(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	now := time.Now().UnixNano()
+	body := []byte(`{"resourceSpans":[{"scopeSpans":[{"spans":[` +
+		`{"traceId":"` + storedTrace + `","spanId":"` + storedTurn + `","name":"agent turn","startTimeUnixNano":"` + strconv.FormatInt(now-1e9, 10) + `","endTimeUnixNano":"` + strconv.FormatInt(now, 10) + `"},` +
+		`{"traceId":"zz","spanId":"00f067aa0ba902b8","name":"broken","startTimeUnixNano":"` + strconv.FormatInt(now, 10) + `"}]}]}]}`)
+	req, _ := http.NewRequest("POST", g.url+"/v1/traces", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	h := bearer(id.token(t, "c1"))
+	req.Header.Set(h[0], h[1])
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var got struct {
+		PartialSuccess struct {
+			RejectedSpans string `json:"rejectedSpans"`
+		} `json:"partialSuccess"`
+	}
+	if resp.StatusCode != 200 || json.Unmarshal(out, &got) != nil || got.PartialSuccess.RejectedSpans != "1" {
+		t.Fatalf("%d %s", resp.StatusCode, out)
+	}
+	eventually(t, "the JSON span read back", func() bool {
+		code, detail := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
+		return code == 200 && bytes.Contains(detail, []byte(`"span_id":"`+storedTurn+`"`))
+	})
 }
