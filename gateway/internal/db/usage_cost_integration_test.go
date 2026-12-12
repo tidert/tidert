@@ -33,3 +33,26 @@ func TestIntegration_AMediaUsageKeepsItsCostWithoutABreakdown(t *testing.T) {
 		t.Fatalf("total_tokens is computed from prompt and completion tokens: %d %v", tokens, err)
 	}
 }
+
+func TestIntegration_ACallIsStoredWithTheTraceOfTheTurnThatMadeIt(t *testing.T) {
+	pool, ctx := dbtest.Open(t)
+	repo := db.NewUsageRepo(pool)
+	trace, parent, sid := "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7", "s-trace"
+	one := db.UsageEvent{UserID: "u-trace", Provider: "anthropic", Model: "m", PromptTokens: 10, ExternalSID: &sid, TraceID: &trace, ParentSpanID: &parent}
+	if err := repo.Insert(ctx, one); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.InsertBatch(ctx, []db.UsageEvent{one, {UserID: "u-trace", Provider: "anthropic", Model: "m", PromptTokens: 5}}); err != nil {
+		t.Fatal(err)
+	}
+	var traced, untraced int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM gateway_usage_events WHERE external_sid = $1 AND trace_id = $2 AND parent_span_id = $3`, sid, trace, parent).Scan(&traced); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM gateway_usage_events WHERE user_id = 'u-trace' AND trace_id IS NULL`).Scan(&untraced); err != nil {
+		t.Fatal(err)
+	}
+	if traced != 2 || untraced != 1 {
+		t.Fatalf("traced rows = %d (want 2), untraced = %d (want 1)", traced, untraced)
+	}
+}

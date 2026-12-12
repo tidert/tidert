@@ -51,6 +51,18 @@ the session events off the turn's path and exported in batches; when
 the collector is slow, spans are dropped, the turn never waits.
 Without an endpoint nothing is subscribed.
 
+### One trace id for the turn and its model calls
+
+Every model call a turn makes through the gateway carries a W3C
+`traceparent` header. Its trace id and parent span id are derived from
+the session and the turn, the same ids the turn's span gets. The
+gateway stores them with each call it records (`trace_id`,
+`parent_span_id`), and `GET /admin/usage/requests?trace_id=<id>`
+lists the calls of one turn with their tokens, cache, cost, provider
+and errors. The header is computed in memory, so a call never waits
+for it. A gateway that receives no `traceparent`, or an invalid one,
+records the call as before, and the runtime works with any gateway.
+
 Operational hosting details (process layout, reverse proxies)
 belong with your platform team; these docs stay focused on the
 app YAML you deploy.

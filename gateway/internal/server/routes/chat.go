@@ -611,10 +611,11 @@ func truncationMsgsToOpenAI(msgs []truncation.Message) []openAIChatMessage {
 
 type chatAttr struct {
 	RunID, AgentID, AgentRole, AppID, SessionID, EndUser string
+	TraceID, ParentSpanID                                string
 }
 
 func chatAttribution(r *http.Request) chatAttr {
-	return chatAttr{
+	attr := chatAttr{
 		RunID:     wire.Header(r.Header, "Run-Id"),
 		AgentID:   wire.Header(r.Header, "Agent-Id"),
 		AgentRole: wire.Header(r.Header, "Agent-Role"),
@@ -622,6 +623,8 @@ func chatAttribution(r *http.Request) chatAttr {
 		SessionID: wire.Header(r.Header, "Session-Id"),
 		EndUser:   wire.Header(r.Header, "End-User"),
 	}
+	attr.TraceID, attr.ParentSpanID = traceParent(r.Header.Get("traceparent"))
+	return attr
 }
 
 // applyOAuthHeaders adapts the Bifrost context for non-api_key providers
@@ -1610,6 +1613,10 @@ func attachAttribution(e *db.UsageEvent, attr chatAttr) {
 	if attr.SessionID != "" {
 		v := attr.SessionID
 		e.ExternalSID = &v
+	}
+	if attr.TraceID != "" {
+		t, p := attr.TraceID, attr.ParentSpanID
+		e.TraceID, e.ParentSpanID = &t, &p
 	}
 	if attr.EndUser != "" && quota.IsProjectIdentity(e.UserID) {
 		v := attr.EndUser

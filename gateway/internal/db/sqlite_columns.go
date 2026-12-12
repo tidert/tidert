@@ -15,6 +15,8 @@ var sqliteColumns = []struct{ table, column, decl string }{
 	{"gateway_models", "price_tiers", "TEXT NOT NULL DEFAULT '[]'"},
 	{"gateway_models", "cost_per_web_search", "REAL NOT NULL DEFAULT 0"},
 	{"gateway_models", "cost_per_image", "REAL NOT NULL DEFAULT 0"},
+	{"gateway_usage_events", "trace_id", "TEXT"},
+	{"gateway_usage_events", "parent_span_id", "TEXT"},
 }
 
 func ensureSQLiteColumns(ctx context.Context, p *Pool) error {

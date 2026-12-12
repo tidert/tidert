@@ -15,12 +15,13 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/traceid"
 )
 
 func recorder(t *testing.T) (*Recorder, *tracetest.SpanRecorder) {
 	t.Helper()
 	spans := tracetest.NewSpanRecorder()
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans), sdktrace.WithIDGenerator(turnIDs{}))
 	return NewRecorder(provider.Tracer("test")), spans
 }
 
@@ -198,4 +199,29 @@ func TestTurnResourceTakesTheStandardOTelVariables(t *testing.T) {
 func resourceValue(res *resource.Resource, key string) string {
 	v, _ := res.Set().Value(attribute.Key(key))
 	return v.Emit()
+}
+
+func TestTurnTrace_ATurnSpanCarriesTheTraceIDItsModelCallsSendToTheGateway(t *testing.T) {
+	rec, spans := recorder(t)
+	turn := &sessionstore.TurnPayload{TurnID: "turn-7", AgentID: "assistant"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s7", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventToolCall, SessionID: "s7", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s7", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s7", TsUnixNano: at(3), Turn: &sessionstore.TurnPayload{TurnID: "turn-7", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	sent := traceid.TraceParent("s7", "turn-7")
+	for _, s := range spans.Ended() {
+		if got := s.SpanContext().TraceID().String(); got != sent[3:35] {
+			t.Errorf("%s: trace %s, the gateway was sent %s", s.Name(), got, sent)
+		}
+		if s.Name() == "agent turn" && s.SpanContext().SpanID().String() != sent[36:52] {
+			t.Errorf("the turn span id %s is not the parent the gateway was sent (%s)", s.SpanContext().SpanID(), sent)
+		}
+	}
+	if len(spans.Ended()) != 2 {
+		t.Fatalf("spans = %d, want the turn and its tool", len(spans.Ended()))
+	}
 }

@@ -1177,6 +1177,7 @@ func (e *Engine) runPhases(
 			AgentID:       agentRunID(in.AgentRunID, agent.ID),
 			AgentRole:     agent.Role,
 			CorrelationID: tr.StepID,
+			TurnID:        tr.ID,
 		}
 		e.recordContextParts(in.SessionID, systemPrompt, tools)
 		if agent.Brain.Temperature != nil {
