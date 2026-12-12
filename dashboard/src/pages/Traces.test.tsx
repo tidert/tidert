@@ -164,7 +164,7 @@ describe("Trace detail, what happened", () => {
     fireEvent.click(within(said).getByText("Context peaked at 61k tokens, 31% of the window"));
     expect(await screen.findByRole("dialog", { name: "Step Model call" })).toBeInTheDocument();
 
-    const analysis = screen.getByRole("tablist", { name: "Trace analysis" });
+    const analysis = screen.getByRole("tablist", { name: "Trace views" });
     fireEvent.mouseDown(within(analysis).getByRole("tab", { name: /Errors/ }));
     expect(screen.getAllByText("Write this mail in English").length).toBeGreaterThan(0);
   });
