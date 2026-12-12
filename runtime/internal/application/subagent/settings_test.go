@@ -205,3 +205,28 @@ func TestSettings_ARunPastItsTokenBudgetStops(t *testing.T) {
 		t.Fatalf("the run stops at its third call (1,200 tokens): %d calls, %+v", calls.Load(), s)
 	}
 }
+
+func TestSpawn_ASubAgentRunsWithTheClientContextItWasGiven(t *testing.T) {
+	cc := map[string]any{"signed_in_user": map[string]any{"name": "Ada"}}
+	got := make(chan map[string]any, 2)
+	m := managerWith(subagent.Settings{}, func(ctx context.Context, spec harness.SubAgentSpec) error {
+		got <- spec.ClientContext
+		return nil
+	})
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{AppID: "a", RootSession: "root", AgentID: "w", ClientContext: cc}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SpawnBatch(context.Background(), []subagent.SpawnRequest{{AppID: "a", RootSession: "root", AgentID: "w", ClientContext: cc}}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		select {
+		case c := <-got:
+			if c["signed_in_user"] == nil {
+				t.Fatalf("run %d started without the client context: %v", i, c)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the run never started")
+		}
+	}
+}

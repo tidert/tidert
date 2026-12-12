@@ -18,6 +18,7 @@ func (a agentManagerAdapter) Spawn(ctx context.Context, req harness.AgentSpawnRe
 		RootSession:    req.RootSession,
 		UserID:         req.UserID,
 		UserJWT:        req.UserJWT,
+		ClientContext:  req.ClientContext,
 		AgentID:        req.AgentID,
 		Task:           req.Task,
 		MemorySeed:     req.MemorySeed,
@@ -63,6 +64,7 @@ func (a agentManagerAdapter) SpawnBatch(ctx context.Context, reqs []harness.Agen
 			UserJWT: r.UserJWT, AgentID: r.AgentID, Task: r.Task,
 			MemorySeed: r.MemorySeed, ParentRunID: r.ParentRunID, ParentCallID: r.ParentCallID,
 			InheritContext: r.InheritContext,
+			ClientContext:  r.ClientContext,
 		}
 	}
 	return a.m.SpawnBatch(ctx, batch)

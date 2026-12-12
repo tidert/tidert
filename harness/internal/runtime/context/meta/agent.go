@@ -76,6 +76,7 @@ func (m *MetaDispatcher) handleAgent(ctx context.Context, call runtime.ToolInvoc
 				AppID: call.AppID, RootSession: root, UserID: call.UserID,
 				UserJWT: call.UserJWT, AgentID: target, Task: task,
 				MemorySeed: seed, ParentRunID: call.AgentRunID, ParentCallID: call.CallID,
+				ClientContext:  call.ClientContext,
 				InheritContext: ftyp == "fork" || finh,
 			})
 		}
@@ -109,6 +110,7 @@ func (m *MetaDispatcher) handleAgent(ctx context.Context, call runtime.ToolInvoc
 			RootSession:    root,
 			UserID:         call.UserID,
 			UserJWT:        call.UserJWT,
+			ClientContext:  call.ClientContext,
 			AgentID:        target,
 			Task:           task,
 			MemorySeed:     seed,

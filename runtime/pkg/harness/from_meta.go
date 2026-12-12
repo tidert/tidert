@@ -29,6 +29,8 @@ type AgentSpawnRequest struct {
 	ParentRunID  string
 	ParentCallID string
 
+	ClientContext map[string]any
+
 	InheritContext bool
 }
 
