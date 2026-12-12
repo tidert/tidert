@@ -2,6 +2,7 @@ package turntrace
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"os"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 )
 
 const (
@@ -50,6 +52,7 @@ func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(
 	provider := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter, sdktrace.WithMaxQueueSize(queueSize)),
 		sdktrace.WithResource(res),
+		sdktrace.WithIDGenerator(turnIDs{}),
 	)
 	rec := NewRecorder(provider.Tracer("tide/turns"))
 	sub, err := sessions.SubscribeAll(rec.Observe)
@@ -175,8 +178,19 @@ func (r *Recorder) startTurn(ev sessionstore.Event, at time.Time) {
 	if ev.Turn != nil {
 		attrs = append(attrs, attribute.String("tide.turn_id", ev.Turn.TurnID), attribute.String("tide.agent_id", ev.Turn.AgentID))
 	}
-	ctx, span := r.tracer.Start(context.Background(), "agent turn", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
-	r.turns[ev.SessionID] = &openTurn{ctx: ctx, span: span, tools: map[string]trace.Span{}, lastSeen: at}
+	ctx := context.Background()
+	if ev.Turn != nil {
+		if ids, ok := traceid.Of(ev.SessionID, ev.Turn.TurnID, ev.Turn.TraceParent); ok {
+			ctx = context.WithValue(ctx, turnIDsKey{}, turnSpanIDs{trace: ids.Trace, span: ids.Span})
+			if ids.HasParent {
+				ctx = trace.ContextWithRemoteSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{
+					TraceID: ids.Trace, SpanID: ids.Parent, TraceFlags: trace.FlagsSampled, Remote: true,
+				}))
+			}
+		}
+	}
+	_, span := r.tracer.Start(ctx, "agent turn", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
+	r.turns[ev.SessionID] = &openTurn{ctx: trace.ContextWithSpan(context.Background(), span), span: span, tools: map[string]trace.Span{}, lastSeen: at}
 }
 
 func (r *Recorder) endTurn(ev sessionstore.Event, at time.Time) {
@@ -269,4 +283,36 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+type turnIDsKey struct{}
+
+type turnSpanIDs struct {
+	trace trace.TraceID
+	span  trace.SpanID
+}
+
+type turnIDs struct{}
+
+func (turnIDs) NewIDs(ctx context.Context) (trace.TraceID, trace.SpanID) {
+	if ids, ok := ctx.Value(turnIDsKey{}).(turnSpanIDs); ok {
+		return ids.trace, ids.span
+	}
+	return randomIDs()
+}
+
+func (turnIDs) NewSpanID(ctx context.Context, _ trace.TraceID) trace.SpanID {
+	if ids, ok := ctx.Value(turnIDsKey{}).(turnSpanIDs); ok {
+		return ids.span
+	}
+	_, span := randomIDs()
+	return span
+}
+
+func randomIDs() (trace.TraceID, trace.SpanID) {
+	var t trace.TraceID
+	var s trace.SpanID
+	_, _ = rand.Read(t[:])
+	_, _ = rand.Read(s[:])
+	return t, s
 }

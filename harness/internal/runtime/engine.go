@@ -42,6 +42,7 @@ import (
 	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 	"github.com/tidert/tidert/runtime/pkg/harness/toolname"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 	"github.com/tidert/tidert/runtime/pkg/harness/workdir"
 	pkgmodule "github.com/tidert/tidert/runtime/pkg/module"
 )
@@ -796,15 +797,16 @@ func (e *Engine) Run(ctx context.Context, in TurnInput) (*TurnResult, error) {
 		pool = e.SubAgentPool
 	}
 	tr, err := turn.New(turn.Options{
-		SessionID: in.SessionID,
-		AppID:     in.AppID,
-		AgentID:   agent.ID,
-		UserID:    in.UserID,
-		UserJWT:   in.UserJWT,
-		Pool:      pool,
-		Sink:      e.Sessions,
-		IDGen:     e.IDGen,
-		Logger:    e.Logger,
+		TraceParent: in.TraceParent,
+		SessionID:   in.SessionID,
+		AppID:       in.AppID,
+		AgentID:     agent.ID,
+		UserID:      in.UserID,
+		UserJWT:     in.UserJWT,
+		Pool:        pool,
+		Sink:        e.Sessions,
+		IDGen:       e.IDGen,
+		Logger:      e.Logger,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("runtime: new turn: %w", err)
@@ -1177,6 +1179,7 @@ func (e *Engine) runPhases(
 			AgentID:       agentRunID(in.AgentRunID, agent.ID),
 			AgentRole:     agent.Role,
 			CorrelationID: tr.StepID,
+			TraceParent:   traceid.TraceParent(in.SessionID, tr.ID, in.TraceParent),
 		}
 		e.recordContextParts(in.SessionID, systemPrompt, tools)
 		if agent.Brain.Temperature != nil {
@@ -2368,6 +2371,7 @@ func (e *Engine) dispatchToolsParallel(
 				UserJWT:    in.UserJWT,
 
 				ClientContext: in.ClientContext,
+				TraceParent:   traceid.TraceParent(in.SessionID, tr.ID, in.TraceParent),
 			})
 			if stopTicker != nil {
 				close(stopTicker)

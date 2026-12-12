@@ -356,3 +356,32 @@ func TestAgentTool_OneTaskForManyItemsRefusesWhatItCannotStart(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentTool_EverySubAgentStartsUnderTheTraceOfItsTurn(t *testing.T) {
+	tp := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	single := &fakeAgents{}
+	m := &meta.MetaDispatcher{Agents: single, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	call := agentCall(map[string]any{"agent": "coding", "task": "reply to Lena"}, "root1", "main")
+	call.TraceParent = tp
+	if out := m.Dispatch(context.Background(), call); out.Status != "completed" {
+		t.Fatalf("spawn failed: %s", out.Error)
+	}
+	if single.lastSpawn.TraceParent != tp {
+		t.Fatalf("a single spawn left the turn's trace: %q", single.lastSpawn.TraceParent)
+	}
+	batch := &batchRecorder{}
+	m = &meta.MetaDispatcher{Agents: batch, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	call = agentCall(map[string]any{"agent": "coding", "task": "write to {item}", "items": []any{"Lena", "Tom", "Ada"}}, "root1", "main")
+	call.TraceParent = tp
+	if out := m.Dispatch(context.Background(), call); out.Status != "completed" {
+		t.Fatalf("fan-out failed: %s", out.Error)
+	}
+	if len(batch.batch) != 3 {
+		t.Fatalf("fan-out: %d requests", len(batch.batch))
+	}
+	for i, r := range batch.batch {
+		if r.TraceParent != tp {
+			t.Fatalf("run %d left the turn's trace: %q", i, r.TraceParent)
+		}
+	}
+}

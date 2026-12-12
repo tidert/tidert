@@ -15,12 +15,13 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 )
 
 func recorder(t *testing.T) (*Recorder, *tracetest.SpanRecorder) {
 	t.Helper()
 	spans := tracetest.NewSpanRecorder()
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans))
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans), sdktrace.WithIDGenerator(turnIDs{}))
 	return NewRecorder(provider.Tracer("test")), spans
 }
 
@@ -198,4 +199,69 @@ func TestTurnResourceTakesTheStandardOTelVariables(t *testing.T) {
 func resourceValue(res *resource.Resource, key string) string {
 	v, _ := res.Set().Value(attribute.Key(key))
 	return v.Emit()
+}
+
+func TestTurnTrace_ATurnSpanCarriesTheTraceIDItsModelCallsSendToTheGateway(t *testing.T) {
+	rec, spans := recorder(t)
+	turn := &sessionstore.TurnPayload{TurnID: "turn-7", AgentID: "assistant"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s7", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventToolCall, SessionID: "s7", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s7", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "find_deal"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s7", TsUnixNano: at(3), Turn: &sessionstore.TurnPayload{TurnID: "turn-7", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	sent := traceid.TraceParent("s7", "turn-7", "")
+	for _, s := range spans.Ended() {
+		if got := s.SpanContext().TraceID().String(); got != sent[3:35] {
+			t.Errorf("%s: trace %s, the gateway was sent %s", s.Name(), got, sent)
+		}
+		if s.Name() == "agent turn" && s.SpanContext().SpanID().String() != sent[36:52] {
+			t.Errorf("the turn span id %s is not the parent the gateway was sent (%s)", s.SpanContext().SpanID(), sent)
+		}
+	}
+	if len(spans.Ended()) != 2 {
+		t.Fatalf("spans = %d, want the turn and its tool", len(spans.Ended()))
+	}
+}
+
+func TestTurnTrace_ASubAgentTurnIsDrawnUnderTheTurnThatStartedIt(t *testing.T) {
+	rec, spans := recorder(t)
+	parent := traceid.TraceParent("s1", "turn-1", "")
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}},
+		{Type: sessionstore.EventTurnStarted, SessionID: "sub_a", TsUnixNano: at(1), Turn: &sessionstore.TurnPayload{TurnID: "turn-9", AgentID: "mail_writer", TraceParent: parent}},
+		{Type: sessionstore.EventToolCall, SessionID: "sub_a", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "draft"}},
+		{Type: sessionstore.EventToolResult, SessionID: "sub_a", TsUnixNano: at(3), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "draft"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "sub_a", TsUnixNano: at(4), Turn: &sessionstore.TurnPayload{TurnID: "turn-9", Status: "done", Phase: "done"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(5), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	byAgent := map[string]sdktrace.ReadOnlySpan{}
+	var tool sdktrace.ReadOnlySpan
+	for _, s := range spans.Ended() {
+		if s.Name() == "agent turn" {
+			byAgent[attr(s, "tide.agent_id").AsString()] = s
+		} else {
+			tool = s
+		}
+		if s.SpanContext().TraceID().String() != parent[3:35] {
+			t.Errorf("%s left the trace of the user's turn", s.Name())
+		}
+	}
+	main, writer := byAgent["assistant"], byAgent["mail_writer"]
+	if main == nil || writer == nil || tool == nil {
+		t.Fatalf("spans: %d", len(spans.Ended()))
+	}
+	if writer.Parent().SpanID() != main.SpanContext().SpanID() {
+		t.Fatalf("the writer's turn hangs under %s, not under the turn that started it (%s)", writer.Parent().SpanID(), main.SpanContext().SpanID())
+	}
+	if tool.Parent().SpanID() != writer.SpanContext().SpanID() || tool.SpanContext().SpanID() == writer.SpanContext().SpanID() {
+		t.Fatal("the writer's tool is not its own span under the writer's turn")
+	}
+	if writer.SpanContext().SpanID().String() != traceid.TraceParent("sub_a", "turn-9", parent)[36:52] {
+		t.Fatal("the writer's turn span is not the parent its model calls send to the gateway")
+	}
 }

@@ -33,6 +33,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/routehealth"
 	"github.com/tidert/tidert/gateway/internal/safego"
 	"github.com/tidert/tidert/gateway/internal/server"
+	"github.com/tidert/tidert/gateway/internal/telemetry/callspans"
 	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
@@ -194,6 +195,13 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		// the gateway's actual throughput. Queue holds a 6 s burst.
 		recorder = usage.NewRecorder(db.NewUsageRepo(pool), 8, 32768)
 		a.onClose(recorder.Shutdown)
+		if observe, stop, err := callspans.Start(ctx); err != nil {
+			log.Warn().Err(err).Msg("model call traces are off: the OpenTelemetry exporter could not start")
+		} else if observe != nil {
+			recorder.Observe(observe)
+			a.onClose(stopWithin("model call traces", stop))
+			log.Info().Msg("model calls are exported as OpenTelemetry spans")
+		}
 	}
 
 	var credRepo *credentials.Repo

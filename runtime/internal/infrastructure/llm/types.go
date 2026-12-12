@@ -23,6 +23,7 @@ type ChatRequest struct {
 	ReasoningEffort string         `json:"reasoning_effort,omitempty"`
 	Timeout         time.Duration  `json:"timeout,omitempty"`
 	CorrelationID   string         `json:"correlation_id,omitempty"`
+	TraceParent     string         `json:"trace_parent,omitempty"`
 	AppID           string         `json:"app_id,omitempty"`
 	AppOrigin       string         `json:"app_origin,omitempty"`
 	SessionID       string         `json:"session_id,omitempty"`

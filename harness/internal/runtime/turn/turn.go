@@ -27,27 +27,29 @@ func waitsForDisk(next Phase) bool {
 type IDGen func() string
 
 type Options struct {
-	SessionID string
-	AppID     string
-	AgentID   string
-	UserID    string
-	UserJWT   string
-	Pool      *Pool
-	Sink      EventSink
-	IDGen     IDGen
-	Logger    *slog.Logger
+	TraceParent string
+	SessionID   string
+	AppID       string
+	AgentID     string
+	UserID      string
+	UserJWT     string
+	Pool        *Pool
+	Sink        EventSink
+	IDGen       IDGen
+	Logger      *slog.Logger
 }
 
 type Turn struct {
-	ID        string
-	StepID    string
-	SegmentID string
-	SessionID string
-	AppID     string
-	AgentID   string
-	UserID    string
-	UserJWT   string
-	StartedAt time.Time
+	TraceParent string
+	ID          string
+	StepID      string
+	SegmentID   string
+	SessionID   string
+	AppID       string
+	AgentID     string
+	UserID      string
+	UserJWT     string
+	StartedAt   time.Time
 
 	pool   *Pool
 	token  *Token
@@ -83,6 +85,7 @@ func New(opts Options) (*Turn, error) {
 		SessionID:    opts.SessionID,
 		AppID:        opts.AppID,
 		AgentID:      opts.AgentID,
+		TraceParent:  opts.TraceParent,
 		UserID:       opts.UserID,
 		UserJWT:      opts.UserJWT,
 		pool:         opts.Pool,
@@ -117,8 +120,9 @@ func (t *Turn) Start(ctx context.Context) error {
 		UserID:        t.UserID,
 		CorrelationID: t.ID,
 		Turn: &sessionstore.TurnPayload{
-			TurnID:  t.ID,
-			AgentID: t.AgentID,
+			TurnID:      t.ID,
+			AgentID:     t.AgentID,
+			TraceParent: t.TraceParent,
 		},
 	}
 	if _, err := t.sink.AppendDurable(ctx, ev); err != nil {

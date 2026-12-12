@@ -230,3 +230,28 @@ func TestSpawn_ASubAgentRunsWithTheClientContextItWasGiven(t *testing.T) {
 		}
 	}
 }
+
+func TestSpawn_ASubAgentRunsUnderTheTraceOfTheTurnThatStartedIt(t *testing.T) {
+	tp := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	got := make(chan string, 2)
+	m := managerWith(subagent.Settings{}, func(ctx context.Context, spec harness.SubAgentSpec) error {
+		got <- spec.TraceParent
+		return nil
+	})
+	if _, err := m.Spawn(context.Background(), subagent.SpawnRequest{AppID: "a", RootSession: "root", AgentID: "w", TraceParent: tp}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SpawnBatch(context.Background(), []subagent.SpawnRequest{{AppID: "a", RootSession: "root", AgentID: "w", TraceParent: tp}}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		select {
+		case v := <-got:
+			if v != tp {
+				t.Fatalf("run %d started outside its parent's trace: %q", i, v)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the run never started")
+		}
+	}
+}

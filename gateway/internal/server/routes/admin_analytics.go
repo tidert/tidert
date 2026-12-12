@@ -2716,6 +2716,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 	model := strings.TrimSpace(q.Get("model"))
 	appID := strings.TrimSpace(q.Get("app_id"))
 	sessionID := strings.TrimSpace(q.Get("session_id"))
+	traceID := strings.TrimSpace(q.Get("trace_id"))
 
 	// Shared by both queries below - built once, cursor appended only to
 	// the list query's own copy.
@@ -2736,6 +2737,10 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 	if sessionID != "" {
 		filterArgs = append(filterArgs, sessionID)
 		filterWhere += fmt.Sprintf(" AND external_sid = $%d", len(filterArgs))
+	}
+	if traceID != "" {
+		filterArgs = append(filterArgs, traceID)
+		filterWhere += fmt.Sprintf(" AND trace_id = $%d", len(filterArgs))
 	}
 
 	summary := map[string]any{
@@ -2795,7 +2800,8 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
 		       COALESCE(latency_ms, 0), total_cost_usd, COALESCE(served_by, ''),
 		       COALESCE(error_class, ''), kind, attempts,
-		       COALESCE(error_code, ''), upstream_status, COALESCE(error_detail, '')
+		       COALESCE(error_code, ''), upstream_status, COALESCE(error_detail, ''),
+		       trace_id, parent_span_id
 		FROM gateway_usage_events
 		WHERE `+where+`
 		ORDER BY created_at DESC, id DESC
@@ -2816,6 +2822,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 		cost                                                     float64
 		errCode, errDetail                                       string
 		upstreamStatus                                           *int
+		traceID, parentSpanID                                    *string
 	}
 	raw := make([]rawAdminEvent, 0, limit+1)
 	for rows.Next() {
@@ -2825,6 +2832,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			&e.promptTok, &e.complTok, &e.cacheRead, &e.cacheWrite,
 			&e.latency, &e.cost, &e.servedBy, &e.errClass, &e.kind, &e.att,
 			&e.errCode, &e.upstreamStatus, &e.errDetail,
+			&e.traceID, &e.parentSpanID,
 		); err != nil {
 			continue
 		}
@@ -2861,6 +2869,8 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			"error_detail":       e.errDetail,
 			"kind":               e.kind,
 			"attempts":           e.att,
+			"trace_id":           e.traceID,
+			"parent_span_id":     e.parentSpanID,
 		})
 	}
 
