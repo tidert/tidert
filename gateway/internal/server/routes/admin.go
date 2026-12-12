@@ -363,3 +363,9 @@ func (j jsonRaw) MarshalJSON() ([]byte, error) {
 }
 
 var bootTime = time.Now()
+
+// RequireAdmin answers 403 and returns false unless the caller is an
+// administrator, for handlers that live outside AdminHandler.
+func (h *AdminHandler) RequireAdmin(w http.ResponseWriter, r *http.Request) bool {
+	return h.requireAdmin(w, r)
+}

@@ -31,6 +31,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/routehealth"
 	mw "github.com/tidert/tidert/gateway/internal/server/middleware"
 	"github.com/tidert/tidert/gateway/internal/server/routes"
+	"github.com/tidert/tidert/gateway/internal/traces"
 	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
@@ -55,6 +56,7 @@ type Deps struct {
 	Products      *products.Store
 	Directory     *directory.Directory
 	Prices        *pricecatalog.Checker
+	Traces        *traces.Store
 }
 
 type Server struct {
@@ -124,6 +126,13 @@ func New(cfg config.Config, deps Deps) *Server {
 
 	countTokensHandler := routes.NewCountTokensHandler(deps.Credentials, deps.Models)
 
+	tracesHandler := &routes.TracesHandler{
+		Store:         deps.Traces,
+		Limits:        traces.Limits{MaxAttributes: cfg.Traces.MaxAttributes, MaxValueBytes: cfg.Traces.MaxValueBytes},
+		MaxBodyBytes:  cfg.Traces.MaxBodyBytes,
+		RetentionDays: cfg.Traces.RetentionDays,
+	}
+
 	// Personal API keys handler. Mounted ONLY if the feature is enabled
 	// (cfg.APIKeysEnabled). Routes are added inside the auth-protected
 	// group below so a Bearer JWT (or an existing API key) is required.
@@ -141,6 +150,7 @@ func New(cfg config.Config, deps Deps) *Server {
 		Categories:    deps.Categories,
 		ResponseCache: deps.ResponseCache,
 	}
+	tracesHandler.RequireAdmin = adminRoutes.RequireAdmin
 
 	adminWrites := &routes.AdminWritesHandler{
 		AdminHandler: adminRoutes,
@@ -255,6 +265,9 @@ func New(cfg config.Config, deps Deps) *Server {
 		} else {
 			chatChain.Post("/v1/chat/completions", chatHandler.ChatCompletions)
 		}
+		if deps.Traces != nil {
+			pr.With(mw.RequireScope("chat:write")).Post("/v1/traces", tracesHandler.Ingest)
+		}
 		countTokensChain := pr.With(mw.RequireScope("count_tokens:write"))
 		countTokensChain.Post("/v1/count_tokens", countTokensHandler.CountTokens)
 		// Read-side endpoints — API-key principals need "models:read".
@@ -367,6 +380,10 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Get("/admin/models", adminRoutes.ListModels)
 			pr.Get("/admin/quota/plans", adminRoutes.ListPlans)
 			pr.Get("/admin/quota/users/{user_id}", adminRoutes.UserQuotaState)
+			if deps.Traces != nil {
+				pr.Get("/admin/traces", tracesHandler.List)
+				pr.Get("/admin/traces/{trace_id}", tracesHandler.Get)
+			}
 			pr.Get("/admin/usage/summary", adminRoutes.UsageSummaryV2)
 			pr.Get("/admin/usage/timeline", adminRoutes.UsageTimelineV2)
 			pr.Get("/admin/metrics", routes.AdminMetricsHandler)

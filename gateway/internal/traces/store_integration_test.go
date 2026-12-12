@@ -1,0 +1,137 @@
+//go:build integration
+
+package traces_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
+	"github.com/tidert/tidert/gateway/internal/traces"
+)
+
+func newStore(t *testing.T, now time.Time) (*traces.Store, context.Context) {
+	t.Helper()
+	pool, ctx := dbtest.Open(t)
+	s := traces.NewStore(pool, traces.Options{RetentionDays: 7, Workers: 1, BatchSize: 50, Now: func() time.Time { return now }})
+	s.KeepOnce(ctx)
+	t.Cleanup(s.Shutdown)
+	return s, ctx
+}
+
+func span(trace, id, parent string, start time.Time, ms int, cost float64, err bool) traces.Span {
+	sp := traces.Span{TraceID: trace, SpanID: id, ParentSpanID: parent, OwnerID: "u1", Service: "tide", Name: "agent turn",
+		StartNs: start.UnixNano(), EndNs: start.Add(time.Duration(ms) * time.Millisecond).UnixNano(), CostUSD: cost, IsError: err,
+		AppID: "support", SessionID: "s1", Attributes: map[string]any{"tide.agent_id": "assistant"}}
+	return sp
+}
+
+func waitWritten(t *testing.T, s *traces.Store, n int64) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for s.Written()+s.Dropped() < n {
+		if time.Now().After(deadline) {
+			t.Fatalf("written %d, dropped %d, want %d", s.Written(), s.Dropped(), n)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func trace(i int) string { return fmt.Sprintf("%032x", i+1) }
+
+func TestStore_ATraceIsReadBackWholeWithItsTreeAndCost(t *testing.T) {
+	now := time.Now().UTC()
+	s, ctx := newStore(t, now)
+	tid := trace(0)
+	s.Record([]traces.Span{
+		span(tid, "0000000000000001", "", now.Add(-time.Minute), 5000, 0, false),
+		span(tid, "0000000000000002", "0000000000000001", now.Add(-time.Minute+time.Second), 2000, 0.02, false),
+		span(tid, "0000000000000003", "0000000000000001", now.Add(-time.Minute+2*time.Second), 500, 0, true),
+	})
+	waitWritten(t, s, 3)
+	if s.Dropped() != 0 {
+		t.Fatalf("dropped %d", s.Dropped())
+	}
+	got, truncated, err := s.Get(ctx, tid)
+	if err != nil || truncated || len(got) != 3 {
+		t.Fatalf("%v %v %d", err, truncated, len(got))
+	}
+	if got[1].ParentSpanID != "0000000000000001" || got[1].CostUSD != 0.02 || !got[2].IsError || got[0].Attributes["tide.agent_id"] != "assistant" {
+		t.Fatalf("%+v", got)
+	}
+	page, more, err := s.List(ctx, traces.Filter{SinceNs: now.Add(-time.Hour).UnixNano(), Limit: 10})
+	if err != nil || more || len(page) != 1 {
+		t.Fatalf("%v %v %d", err, more, len(page))
+	}
+	if p := page[0]; p.Spans != 3 || p.Errors != 1 || p.CostUSD != 0.02 || p.AppID != "support" || p.EndNs-p.StartNs != int64(5*time.Second) {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestStore_TheListPagesNewestFirstAndFilters(t *testing.T) {
+	now := time.Now().UTC()
+	s, ctx := newStore(t, now)
+	var batch []traces.Span
+	for i := 0; i < 7; i++ {
+		sp := span(trace(i), "0000000000000001", "", now.Add(-time.Duration(10-i)*time.Minute), 1000, 0, i == 3)
+		if i == 5 {
+			sp.AppID = "billing"
+		}
+		batch = append(batch, sp)
+	}
+	s.Record(batch)
+	waitWritten(t, s, 7)
+	since := now.Add(-time.Hour).UnixNano()
+	var all []string
+	f := traces.Filter{SinceNs: since, Limit: 3}
+	for {
+		page, more, err := s.List(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range page {
+			all = append(all, p.TraceID)
+		}
+		if !more {
+			break
+		}
+		last := page[len(page)-1]
+		f.BeforeNs, f.BeforeID = last.StartNs, last.TraceID
+	}
+	if len(all) != 7 || all[0] != trace(6) || all[6] != trace(0) {
+		t.Fatalf("pages gave %v", all)
+	}
+	errs, _, _ := s.List(ctx, traces.Filter{SinceNs: since, Limit: 10, ErrorsOnly: true})
+	if len(errs) != 1 || errs[0].TraceID != trace(3) {
+		t.Fatalf("errors only: %+v", errs)
+	}
+	app, _, _ := s.List(ctx, traces.Filter{SinceNs: since, Limit: 10, AppID: "billing"})
+	if len(app) != 1 || app[0].TraceID != trace(5) {
+		t.Fatalf("app filter: %+v", app)
+	}
+}
+
+func TestStore_SpansOutsideTheRetentionWindowAreDroppedAndOldOnesExpire(t *testing.T) {
+	now := time.Now().UTC()
+	s, ctx := newStore(t, now)
+	s.Record([]traces.Span{
+		span(trace(0), "0000000000000001", "", now.AddDate(0, 0, -30), 10, 0, false),
+		span(trace(1), "0000000000000001", "", now.Add(48*time.Hour), 10, 0, false),
+	})
+	if s.Dropped() != 2 {
+		t.Fatalf("dropped %d, want the two spans outside the window", s.Dropped())
+	}
+	s.Record([]traces.Span{span(trace(2), "0000000000000001", "", now.AddDate(0, 0, -6).Add(-12*time.Hour), 10, 0, false)})
+	waitWritten(t, s, 3)
+	if got, _, _ := s.Get(ctx, trace(2)); len(got) != 1 {
+		t.Fatal("a span inside the retention was not stored")
+	}
+	later := traces.NewStore(s.Pool(), traces.Options{RetentionDays: 7, Now: func() time.Time { return now.AddDate(0, 0, 2) }})
+	defer later.Shutdown()
+	later.KeepOnce(ctx)
+	if got, _, _ := s.Get(ctx, trace(2)); len(got) != 0 {
+		t.Fatal("a span past the retention is still stored")
+	}
+}
