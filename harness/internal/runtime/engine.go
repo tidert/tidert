@@ -2366,6 +2366,8 @@ func (e *Engine) dispatchToolsParallel(
 				UserID:     in.UserID,
 				SessionID:  in.SessionID,
 				UserJWT:    in.UserJWT,
+
+				ClientContext: in.ClientContext,
 			})
 			if stopTicker != nil {
 				close(stopTicker)

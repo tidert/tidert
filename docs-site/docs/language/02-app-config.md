@@ -72,6 +72,11 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 The runtime sets no limit on sub-agents: each app chooses its own, and an app
 that sets none has none.
 
+A sub-agent starts with the task it is given and with the client context of
+the turn that started it: the `context` the host sent with the user's message
+(who the user is, their organisation, their own rules, the screen). It does
+not get the conversation itself unless it is started with `inherit_context`.
+
 ```yaml
 runtime:
   sub_agents:

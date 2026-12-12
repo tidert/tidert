@@ -2,6 +2,8 @@ package meta_test
 
 import (
 	"context"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -255,5 +257,53 @@ func TestAgentTool_NotWired(t *testing.T) {
 	out := m.Dispatch(context.Background(), agentCall(map[string]any{"agent": "x", "task": "y"}, "root", "main"))
 	if out.Status != "errored" || !strings.Contains(out.Error, "not wired") {
 		t.Errorf("expected not-wired error, got %+v", out)
+	}
+}
+
+type batchRecorder struct {
+	fakeAgents
+	batch []meta.AgentSpawnRequest
+}
+
+func (b *batchRecorder) SpawnBatch(_ context.Context, reqs []meta.AgentSpawnRequest) ([]string, error) {
+	b.batch = reqs
+	ids := make([]string, len(reqs))
+	for i := range reqs {
+		ids[i] = fmt.Sprintf("w#%08x", i)
+	}
+	return ids, nil
+}
+
+func TestAgentTool_ASubAgentStartsWithTheTurnsClientContext(t *testing.T) {
+	cc := map[string]any{"signed_in_user": map[string]any{"name": "Ada"}, "organization": map[string]any{"name": "Nova Agency"}}
+
+	single := &fakeAgents{}
+	m := &meta.MetaDispatcher{Agents: single, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	call := agentCall(map[string]any{"agent": "coding", "task": "reply to Lena"}, "root1", "main")
+	call.ClientContext = cc
+	if out := m.Dispatch(context.Background(), call); out.Status != "completed" {
+		t.Fatalf("spawn failed: %s", out.Error)
+	}
+	if !reflect.DeepEqual(single.lastSpawn.ClientContext, cc) {
+		t.Fatalf("a single spawn lost the turn's client context: %+v", single.lastSpawn.ClientContext)
+	}
+
+	batch := &batchRecorder{}
+	m = &meta.MetaDispatcher{Agents: batch, CoordinatorLookup: allowCoordinator, DelegateAllowedLookup: allowDelegate}
+	call = agentCall(map[string]any{"agents": []any{
+		map[string]any{"agent": "coding", "task": "reply to Lena"},
+		map[string]any{"agent": "coding", "task": "reply to Tom"},
+	}}, "root1", "main")
+	call.ClientContext = cc
+	if out := m.Dispatch(context.Background(), call); out.Status != "completed" {
+		t.Fatalf("batch spawn failed: %s", out.Error)
+	}
+	if len(batch.batch) != 2 {
+		t.Fatalf("batch: %d requests", len(batch.batch))
+	}
+	for i, r := range batch.batch {
+		if !reflect.DeepEqual(r.ClientContext, cc) {
+			t.Fatalf("batch item %d lost the turn's client context: %+v", i, r.ClientContext)
+		}
 	}
 }

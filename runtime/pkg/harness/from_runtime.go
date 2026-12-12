@@ -171,6 +171,8 @@ type SubAgentSpec struct {
 
 	UserJWT string
 
+	ClientContext map[string]any
+
 	AgentID string
 	RunID   string
 
@@ -240,6 +242,8 @@ type ToolInvocation struct {
 	AgentRunID string
 
 	UserJWT string
+
+	ClientContext map[string]any
 }
 
 type ToolOutcome struct {
