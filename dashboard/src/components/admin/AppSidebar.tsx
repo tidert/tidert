@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/admin/BrandMark';
 import { appConfig } from '@/lib/appConfig';
-import { Activity, ArrowLeftRight, Bot, Boxes, GanttChart, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Network, Server, Settings as SettingsIcon, Stethoscope, Tag, Users as UsersIcon } from 'lucide-react';
+import { Activity, ArrowLeftRight, Boxes, GanttChart, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Network, Server, Settings as SettingsIcon, Stethoscope, Tag, Users as UsersIcon } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -25,7 +25,6 @@ const groups = [
       { title: 'Traces', url: '/traces', icon: GanttChart },
       { title: 'Sessions', url: '/sessions', icon: MessagesSquare },
       { title: 'Usage', url: '/usage', icon: Activity },
-      { title: 'Agents', url: '/agents', icon: Bot },
       { title: 'Users', url: '/users', icon: UsersIcon },
       { title: 'Apps', url: '/apps', icon: Layers3 },
     ],

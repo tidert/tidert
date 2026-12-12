@@ -16,7 +16,6 @@ import Users from "./pages/Users";
 import UserDetail from "./pages/UserDetail";
 import Diagnostics from "./pages/Diagnostics";
 import Usage from "./pages/Usage";
-import Agents from "./pages/Agents";
 import SettingsPage from "./pages/Settings";
 import AppDetail from "./pages/AppDetail";
 import AppsList from "./pages/AppsList";
@@ -72,7 +71,6 @@ const App = () => (
               <Route path="/users" element={<Users />} />
               <Route path="/users/:userId" element={<UserDetail />} />
               <Route path="/usage" element={<Usage />} />
-              <Route path="/agents" element={<Agents />} />
               <Route path="/diagnostics" element={<Diagnostics />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/apps" element={<AppsList />} />
