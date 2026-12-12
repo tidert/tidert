@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Activity, Database, Users as UsersIcon, AlertTriangle, Heart } from 'lucide-react';
 import { PageContainer, SectionHeader } from '@/components/admin/Primitives';
-import { SpendOverview } from '@/components/admin/SpendOverview';
+import { PeriodPicker, SpendOverview } from '@/components/admin/SpendOverview';
 import { UserCell } from '@/components/admin/UserCell';
 import { useUserDirectory } from '@/lib/api/auth';
 import { useUsageLive, useUsageAnomalies } from '@/lib/api/usage';
@@ -19,10 +19,11 @@ import { Paged } from "@/components/admin/Paged";
 import { TabbedCard, TabCount } from "@/components/admin/TabbedCard";
 
 export default function Overview() {
+  const [days, setDays] = useState(30);
   return (
     <PageContainer>
-      <SectionHeader title="Overview" description="Spend, users and trend." />
-      <SpendOverview afterStats={<OperationsCard />} />
+      <SectionHeader title="Overview" description="Spend, users and trend." action={<PeriodPicker days={days} onChange={setDays} />} />
+      <SpendOverview days={days} afterStats={<OperationsCard />} />
     </PageContainer>
   );
 }

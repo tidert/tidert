@@ -1,4 +1,4 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Paged } from "@/components/admin/Paged";
@@ -32,8 +32,28 @@ function when(iso: string): string {
   return sameDay ? time : `${d.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
 }
 
-export function SpendOverview({ afterStats }: { afterStats?: ReactNode }) {
-  const [days, setDays] = useState<number>(30);
+export function PeriodPicker({ days, onChange }: { days: number; onChange: (days: number) => void }) {
+  return (
+    <div className="flex gap-1" role="group" aria-label="Period">
+      {PERIODS.map((p) => (
+        <button
+          key={p}
+          type="button"
+          onClick={() => onChange(p)}
+          aria-pressed={days === p}
+          className={cn(
+            "rounded-md border px-3 py-1 font-mono text-xs",
+            days === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {p} days
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SpendOverview({ days, afterStats }: { days: number; afterStats?: ReactNode }) {
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [appPage, setAppPage] = useState(0);
   const spend = useUsageTimeline("cost_usd", days * 2);
@@ -56,33 +76,13 @@ export function SpendOverview({ afterStats }: { afterStats?: ReactNode }) {
   const maxApp = appRows[0]?.cost_usd ?? 0;
   const appPages = Math.max(1, Math.ceil(appRows.length / APPS_PER_PAGE));
   const shownApps = appRows.slice(appPage * APPS_PER_PAGE, (appPage + 1) * APPS_PER_PAGE);
-  const choosePeriod = (p: number) => {
-    setDays(p);
+  useEffect(() => {
     setCursors([undefined]);
     setAppPage(0);
-  };
+  }, [days]);
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="ml-auto flex gap-1" role="group" aria-label="Period">
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => choosePeriod(p)}
-              aria-pressed={days === p}
-              className={cn(
-                "rounded-md border px-3 py-1 font-mono text-xs",
-                days === p ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {p} days
-            </button>
-          ))}
-        </div>
-      </div>
-
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label={`Spend · ${days} days`} value={usd(spendSplit.current)} hint={change(spendSplit.current, spendSplit.previous)} accent="primary" />
         <StatCard label="Requests" value={count(reqSplit.current)} hint={change(reqSplit.current, reqSplit.previous)} />
