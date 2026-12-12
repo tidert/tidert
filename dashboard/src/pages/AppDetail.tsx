@@ -23,6 +23,7 @@ import {
   type UsageAppAgentRow,
 } from "@/lib/api/usage";
 import { MessagesSquare } from "lucide-react";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * App detail page. Shows for one app_id:
@@ -200,6 +201,7 @@ function StatCard({
 
 function UsersTable({ rows }: { rows: UsageAppUserRow[] }) {
   return (
+    <Paged rows={rows}>{(pageRows) => (
     <TableScroll surface={false}>
       <table className="w-full text-sm">
         <thead>
@@ -212,7 +214,7 @@ function UsersTable({ rows }: { rows: UsageAppUserRow[] }) {
           </tr>
         </thead>
         <tbody className="font-mono text-xs">
-          {rows.map((u) => (
+          {pageRows.map((u) => (
             <tr key={u.user_id} className="border-b border-border/10 hover:bg-muted/20">
               <td className="py-2">
                 <UserCell user_id={u.user_id} />
@@ -226,11 +228,13 @@ function UsersTable({ rows }: { rows: UsageAppUserRow[] }) {
         </tbody>
       </table>
     </TableScroll>
+    )}</Paged>
   );
 }
 
 function AgentsTable({ rows }: { rows: UsageAppAgentRow[] }) {
   return (
+    <Paged rows={rows}>{(pageRows) => (
     <TableScroll surface={false}>
       <table className="w-full text-sm">
         <thead>
@@ -243,7 +247,7 @@ function AgentsTable({ rows }: { rows: UsageAppAgentRow[] }) {
           </tr>
         </thead>
         <tbody className="font-mono text-xs">
-          {rows.map((a) => (
+          {pageRows.map((a) => (
             <tr key={a.agent_id} className="border-b border-border/10 hover:bg-muted/20">
               <td className="py-2">
                 <span className="inline-flex items-center gap-1">
@@ -262,6 +266,7 @@ function AgentsTable({ rows }: { rows: UsageAppAgentRow[] }) {
         </tbody>
       </table>
     </TableScroll>
+    )}</Paged>
   );
 }
 

@@ -22,6 +22,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { useModels } from "@/lib/api/config";
 import { useUsageCompareAliases } from "@/lib/api/usage";
+import { Paged } from "@/components/admin/Paged";
 
 const MAX_CANDIDATES = 12;
 
@@ -218,6 +219,7 @@ function CompareResults({
 
       {/* The matrix */}
       <div className="surface overflow-hidden rounded-lg">
+        <Paged rows={sorted}>{(pageRows) => (
         <table className="w-full font-mono text-sm">
           <thead className="bg-secondary/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
@@ -230,7 +232,7 @@ function CompareResults({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {sorted.map((c) => {
+            {pageRows.map((c) => {
               const isCheapest = cheapest && c.alias === cheapest.alias;
               const cheaper = (c.delta_usd ?? 0) < 0;
               return (
@@ -298,6 +300,7 @@ function CompareResults({
             })}
           </tbody>
         </table>
+        )}</Paged>
       </div>
 
       <p className="text-xs text-muted-foreground">

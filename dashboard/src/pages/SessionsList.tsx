@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { useUsageSessionsList } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Recent sessions index. Click a session -> SessionDetail timeline.
@@ -241,6 +242,7 @@ export default function SessionsList() {
           surface={false}
           className="mt-4 rounded-lg border border-border/40 bg-card/30"
         >
+          <Paged rows={byUser}>{(pageRows) => (
           <table className="w-full table-fixed text-base">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
               <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -256,7 +258,7 @@ export default function SessionsList() {
               </tr>
             </thead>
             <tbody className="font-mono text-sm">
-              {byUser.map((g) => (
+              {pageRows.map((g) => (
                 <tr key={g.user_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="px-4 py-2.5">
                     {g.user_id !== "unknown" ? (
@@ -283,6 +285,7 @@ export default function SessionsList() {
               ))}
             </tbody>
           </table>
+          )}</Paged>
         </TableScroll>
       ) : (
         <TableScroll
@@ -290,6 +293,7 @@ export default function SessionsList() {
           surface={false}
           className="mt-4 rounded-lg border border-border/40 bg-card/30"
         >
+          <Paged rows={sessions}>{(pageRows) => (
           <table className="w-full table-fixed text-base">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
               <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -307,7 +311,7 @@ export default function SessionsList() {
               </tr>
             </thead>
             <tbody className="font-mono text-sm">
-              {sessions.map((s) => (
+              {pageRows.map((s) => (
                 <tr key={s.session_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="max-w-0 truncate px-4 py-2.5" title={s.session_id}>
                     <Link
@@ -364,6 +368,7 @@ export default function SessionsList() {
               ))}
             </tbody>
           </table>
+          )}</Paged>
         </TableScroll>
       )}
     </PageContainer>

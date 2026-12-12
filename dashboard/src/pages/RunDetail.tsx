@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { useUsageRun, errorLabel, type UsageEvent } from "@/lib/api/usage";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Run timeline. Shows every dispatch under one X-Runtime-Run-Id.
@@ -86,6 +87,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
           {events.length} event{events.length !== 1 ? "s" : ""}
         </h3>
       </header>
+      <Paged rows={events}>{(pageRows) => (
       <TableScroll maxHeight="70vh" surface={false}>
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
@@ -104,7 +106,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
             </tr>
           </thead>
           <tbody className="font-mono">
-            {events.map((e) => (
+            {pageRows.map((e) => (
               <tr key={e.id} className="border-b border-border/10 hover:bg-muted/20">
                 <td className="px-3 py-1.5 text-muted-foreground whitespace-nowrap">
                   {e.ts ? (
@@ -167,6 +169,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
           </tbody>
         </table>
       </TableScroll>
+      )}</Paged>
     </section>
   );
 }

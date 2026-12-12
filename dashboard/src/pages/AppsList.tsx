@@ -9,6 +9,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { useUsageByApp } from "@/lib/api/usage";
+import { Paged } from "@/components/admin/Paged";
 
 type SortKey = "tokens_total" | "cost_usd" | "requests" | "users" | "agents" | "sessions" | "last_seen_at";
 type SortDir = "asc" | "desc";
@@ -109,6 +110,7 @@ export default function AppsList() {
           surface={false}
           className="mt-4 rounded-lg border border-border/40 bg-card/30"
         >
+          <Paged rows={apps}>{(pageRows) => (
           <table className="w-full text-base">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
               <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -129,7 +131,7 @@ export default function AppsList() {
               </tr>
             </thead>
             <tbody className="font-mono text-sm">
-              {apps.map((a) => (
+              {pageRows.map((a) => (
                 <tr key={a.app_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="px-4 py-2.5">
                     <Link
@@ -154,6 +156,7 @@ export default function AppsList() {
               ))}
             </tbody>
           </table>
+          )}</Paged>
         </TableScroll>
       )}
     </PageContainer>

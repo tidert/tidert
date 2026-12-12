@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { DollarSign } from 'lucide-react';
+import { Paged } from "@/components/admin/Paged";
 
 export default function Overview() {
   return (
@@ -358,6 +359,7 @@ function AnomaliesPanel() {
           No anomalies detected for {a.data?.yesterday_date ?? "yesterday"}.
         </div>
       ) : (
+        <Paged rows={a.data.anomalies}>{(pageRows) => (
         <TableScroll surface={false}>
           <table className="w-full text-sm">
             <thead>
@@ -371,7 +373,7 @@ function AnomaliesPanel() {
               </tr>
             </thead>
             <tbody className="font-mono text-xs">
-              {a.data.anomalies.map((row) => (
+              {pageRows.map((row) => (
                 <tr key={row.user_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="py-2">
                     <UserCell user_id={row.user_id} />
@@ -400,6 +402,7 @@ function AnomaliesPanel() {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       )}
     </section>
   );

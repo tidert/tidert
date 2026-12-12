@@ -36,6 +36,7 @@ import {
   Area, AreaChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts";
 import { TrendingUp } from "lucide-react";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Per-user admin view: who the gateway saw, and the user's plan, live
@@ -886,6 +887,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
           Failed to load apps usage.
         </div>
       ) : apps.data?.apps?.length ? (
+        <Paged rows={apps.data.apps}>{(pageRows) => (
         <TableScroll surface={false}>
           <table className="w-full text-base">
             <thead>
@@ -900,7 +902,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
               </tr>
             </thead>
             <tbody className="font-mono text-sm">
-              {apps.data.apps.map((a) => (
+              {pageRows.map((a) => (
                 <tr key={a.app_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="py-2">
                     <Link
@@ -923,6 +925,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       ) : (
         <div className="font-mono text-xs text-muted-foreground">
           No app activity in the last {days} day{days !== 1 ? "s" : ""}.

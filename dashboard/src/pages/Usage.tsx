@@ -50,6 +50,7 @@ import {
 import type { UsageMetric, UsageTimelineStacked } from "@/lib/api/types";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageTopUsersMonth } from "@/lib/api/dashboard";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Usage analytics. Six independent queries:
@@ -975,6 +976,7 @@ interface LatencyRow {
 function LatencyTable({ rows }: { rows: LatencyRow[] }) {
   return (
     <div className="h-full overflow-y-auto">
+      <Paged rows={rows}>{(pageRows) => (
       <table className="w-full font-mono text-xs">
         <thead className="text-muted-foreground">
           <tr className="border-b border-border">
@@ -987,7 +989,7 @@ function LatencyTable({ rows }: { rows: LatencyRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {pageRows.map((r) => (
             <tr key={r.provider} className="border-b border-border/50 last:border-b-0">
               <td className="px-2 py-2 text-foreground">{r.provider}</td>
               <td className="px-2 py-2 text-right tabular-nums">{r.samples.toLocaleString()}</td>
@@ -1001,6 +1003,7 @@ function LatencyTable({ rows }: { rows: LatencyRow[] }) {
           ))}
         </tbody>
       </table>
+      )}</Paged>
     </div>
   );
 }
@@ -1480,6 +1483,7 @@ function RequestsTable({
 function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
   return (
     <div className="h-full overflow-y-auto p-1">
+      <Paged rows={rows}>{(pageRows) => (
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -1491,7 +1495,7 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
           </tr>
         </thead>
         <tbody className="font-mono text-[11px]">
-          {rows.map((r) => (
+          {pageRows.map((r) => (
             <tr key={r.provider} className="border-b border-border/10">
               <td className="py-1 text-foreground">{r.provider}</td>
               <td className="py-1 text-right text-muted-foreground">
@@ -1510,6 +1514,7 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
           ))}
         </tbody>
       </table>
+      )}</Paged>
     </div>
   );
 }
