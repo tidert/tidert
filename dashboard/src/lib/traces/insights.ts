@@ -135,7 +135,7 @@ export function insights(t: Trace, prices: PriceBook, windows: Windows): Insight
     const n = errs.reduce((a, e) => a + e.steps.length, 0);
     out.push({
       tone: "bad",
-      title: `${n} step${n > 1 ? "s" : ""} failed${stopped.length ? `, ${stopped.length} agent${stopped.length > 1 ? "s" : ""} stopped right after` : ""}`,
+      title: `${n} failed${stopped.length ? ` · ${stopped.length} agent${stopped.length > 1 ? "s" : ""} stopped` : ""}`,
       detail: `${g.steps.length}× ${g.tool}${g.code ? ` (${g.code})` : ""}: ${g.message}`,
       stepId: g.steps[0].id,
       filter: "errors",
@@ -144,7 +144,7 @@ export function insights(t: Trace, prices: PriceBook, windows: Windows): Insight
   const agents = costByAgent(t);
   if (t.cost > 0 && agents.length > 1) {
     const top = agents[0];
-    out.push({ tone: "info", title: `${top.label}: ${pct(top.cost / t.cost)} of the cost`, detail: agents.map((a) => `${a.label} ${money(a.cost)} · ${a.calls} calls`).join("   ") });
+    out.push({ tone: "info", title: `${top.label} ${pct(top.cost / t.cost)} of cost`, detail: agents.map((a) => `${a.label} ${money(a.cost)} · ${a.calls} calls`).join("   ") });
   }
   const mix = tokenMix(t);
   const input = mix.fresh + mix.cacheRead + mix.cacheWrite;
@@ -154,7 +154,7 @@ export function insights(t: Trace, prices: PriceBook, windows: Windows): Insight
     const writeCost = mm.priced ? ` (${money(mm.cacheWrite)})` : "";
     out.push({
       tone: read >= 0.6 ? "good" : read >= 0.3 ? "warn" : "bad",
-      title: `Cache: ${pct(read)} of the input read back`,
+      title: `Cache ${pct(read)} read`,
       detail: `${tokens(mix.cacheRead)} read, ${tokens(mix.cacheWrite)} written${writeCost}, ${tokens(mix.fresh)} sent fresh`,
     });
   }
@@ -164,7 +164,7 @@ export function insights(t: Trace, prices: PriceBook, windows: Windows): Insight
     const w = windows(peak.model);
     out.push({
       tone: w && peak.tokens / w > 0.8 ? "bad" : w && peak.tokens / w > 0.5 ? "warn" : "info",
-      title: `Context peaked at ${tokens(peak.tokens)} tokens${w ? `, ${pct(peak.tokens / w)} of the window` : ""}`,
+      title: `Context peak ${tokens(peak.tokens)}${w ? ` · ${pct(peak.tokens / w)} of window` : ""}`,
       detail: `in ${peak.agent}${w ? `, window ${tokens(w)}` : ""}`,
       stepId: peak.stepId,
     });
@@ -172,7 +172,7 @@ export function insights(t: Trace, prices: PriceBook, windows: Windows): Insight
   const slow = waitTime(t);
   if (slow && t.duration > 0) {
     const s = t.steps.get(slow.id)!;
-    out.push({ tone: slow.ms / t.duration > 0.3 ? "warn" : "info", title: `Longest step: ${s.kind === "model" ? `model call ${s.detail}` : s.label}, ${ms(slow.ms)}`, detail: `${pct(slow.ms / t.duration)} of the trace, in ${agentOf(s, t.steps)}`, stepId: s.id });
+    out.push({ tone: slow.ms / t.duration > 0.3 ? "warn" : "info", title: `Longest ${s.kind === "model" ? s.detail : s.label} ${ms(slow.ms)}`, detail: `${pct(slow.ms / t.duration)} of the trace, in ${agentOf(s, t.steps)}`, stepId: s.id });
   }
   return out;
 }

@@ -16,28 +16,20 @@ const TONE = {
 export function InsightStrip({ items, onFocus, onErrors }: { items: Insight[]; onFocus: (id: string) => void; onErrors: () => void }) {
   if (!items.length) return null;
   return (
-    <ul aria-label="What happened" className="mb-4 grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3">
+    <ul aria-label="What happened" className="mb-3 flex flex-wrap gap-1.5">
       {items.map((it, i) => {
         const t = TONE[it.tone];
         const act = it.filter === "errors" ? onErrors : it.stepId ? () => onFocus(it.stepId!) : undefined;
-        const Body = (
+        const cls = cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px]", t.cls, act && "transition-colors hover:bg-muted/50");
+        const body = (
           <>
-            <t.icon className={cn("mt-0.5 h-4 w-4 flex-none", t.ic)} aria-hidden />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">{it.title}</span>
-              {it.detail && <span className="mt-0.5 block max-h-8 overflow-hidden text-xs leading-4 text-muted-foreground" title={it.detail}>{it.detail}</span>}
-            </span>
+            <t.icon className={cn("h-3.5 w-3.5 flex-none", t.ic)} aria-hidden />
+            <span className="truncate">{it.title}</span>
           </>
         );
         return (
-          <li key={i}>
-            {act ? (
-              <button type="button" onClick={act} className={cn("flex w-full items-start gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors hover:bg-muted/40", t.cls)}>
-                {Body}
-              </button>
-            ) : (
-              <div className={cn("flex items-start gap-2.5 rounded-lg border px-3 py-2.5", t.cls)}>{Body}</div>
-            )}
+          <li key={i} className="max-w-full" title={it.detail}>
+            {act ? <button type="button" onClick={act} className={cls}>{body}</button> : <span className={cls}>{body}</span>}
           </li>
         );
       })}

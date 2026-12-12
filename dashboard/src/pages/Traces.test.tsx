@@ -156,12 +156,12 @@ describe("Trace detail, what happened", () => {
       </MemoryRouter>,
     );
     const said = screen.getByRole("list", { name: "What happened" });
-    expect(within(said).getByText("1 step failed, 1 agent stopped right after")).toBeInTheDocument();
-    expect(within(said).getByText(/1× gmail_create_draft: Write this mail in English/)).toBeInTheDocument();
-    expect(within(said).getByText("Cache: 44% of the input read back")).toBeInTheDocument();
-    expect(within(said).getByText("Context peaked at 61k tokens, 31% of the window")).toBeInTheDocument();
+    expect(within(said).getByText("1 failed · 1 agent stopped")).toBeInTheDocument();
+    expect(within(said).getByTitle("1× gmail_create_draft: Write this mail in English")).toBeInTheDocument();
+    expect(within(said).getByText("Cache 44% read")).toBeInTheDocument();
+    expect(within(said).getByText("Context peak 61k · 31% of window")).toBeInTheDocument();
 
-    fireEvent.click(within(said).getByText("Context peaked at 61k tokens, 31% of the window"));
+    fireEvent.click(within(said).getByText("Context peak 61k · 31% of window"));
     expect(await screen.findByRole("dialog", { name: "Step Model call" })).toBeInTheDocument();
 
     const analysis = screen.getByRole("tablist", { name: "Trace views" });
