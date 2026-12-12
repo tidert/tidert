@@ -21,7 +21,7 @@ import { TabbedCard, TabCount } from "@/components/admin/TabbedCard";
 export default function Overview() {
   return (
     <PageContainer>
-      <SectionHeader label="Overview" />
+      <SectionHeader title="Overview" description="Spend, users and trend." />
       <SpendOverview afterStats={<OperationsCard />} />
     </PageContainer>
   );
