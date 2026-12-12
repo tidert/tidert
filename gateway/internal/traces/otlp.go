@@ -1,6 +1,8 @@
 package traces
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -21,18 +23,24 @@ type Limits struct {
 
 var ErrFormat = errors.New("traces: the body is not an OTLP trace export")
 
-func Decode(body []byte, contentType string, lim Limits) ([]Span, error) {
+// Decode reads an OTLP trace export, protobuf or JSON, and returns its spans
+// and how many it had to reject (no valid trace or span id).
+func Decode(body []byte, contentType string, lim Limits) ([]Span, int, error) {
 	var req coltrace.ExportTraceServiceRequest
 	var err error
 	if strings.Contains(contentType, "json") {
-		err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(body, &req)
+		body, err = hexIDsToBase64(body)
+		if err == nil {
+			err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(body, &req)
+		}
 	} else {
 		err = proto.Unmarshal(body, &req)
 	}
 	if err != nil {
-		return nil, ErrFormat
+		return nil, 0, ErrFormat
 	}
 	var out []Span
+	rejected := 0
 	for _, rs := range req.ResourceSpans {
 		service := ""
 		if rs.Resource != nil {
@@ -46,11 +54,49 @@ func Decode(body []byte, contentType string, lim Limits) ([]Span, error) {
 			for _, sp := range ss.Spans {
 				if s, ok := fromProto(sp, service, lim); ok {
 					out = append(out, s)
+				} else {
+					rejected++
 				}
 			}
 		}
 	}
-	return out, nil
+	return out, rejected, nil
+}
+
+// OTLP/JSON writes trace and span ids as hexadecimal strings, where the
+// protobuf JSON mapping expects base64: rewrite them before decoding.
+func hexIDsToBase64(body []byte) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	var doc any
+	if err := dec.Decode(&doc); err != nil {
+		return nil, err
+	}
+	walkIDs(doc)
+	return json.Marshal(doc)
+}
+
+var idKeys = map[string]int{"traceId": 16, "trace_id": 16, "spanId": 8, "span_id": 8, "parentSpanId": 8, "parent_span_id": 8}
+
+func walkIDs(v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if n, ok := idKeys[k]; ok {
+				if s, ok := val.(string); ok && len(s) == 2*n {
+					if b, err := hex.DecodeString(s); err == nil {
+						x[k] = base64.StdEncoding.EncodeToString(b)
+						continue
+					}
+				}
+			}
+			walkIDs(val)
+		}
+	case []any:
+		for _, e := range x {
+			walkIDs(e)
+		}
+	}
 }
 
 func fromProto(sp *tracepb.Span, service string, lim Limits) (Span, bool) {
