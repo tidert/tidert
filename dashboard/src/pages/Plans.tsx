@@ -25,6 +25,7 @@ import {
 import type { Plan, QuotaDefinition } from "@/lib/api/types";
 import { GatewayApiError } from "@/lib/api/client";
 import { useCredentialCategories } from "@/lib/api/categories";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Admin CRUD over /admin/quota/plans/*.
@@ -59,6 +60,7 @@ export default function Plans() {
       ) : !plans || plans.length === 0 ? (
         <Empty onCreate={() => setOpen({ kind: "create" })} />
       ) : (
+        <Paged rows={plans}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
@@ -71,7 +73,7 @@ export default function Plans() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {plans.map((p) => (
+              {pageRows.map((p) => (
                 <tr key={p.id} className="hover:bg-muted/20">
                   <td className="px-4 py-3 font-mono text-xs">
                     <div className="flex items-center gap-2">
@@ -137,6 +139,7 @@ export default function Plans() {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       )}
 
       {open && (

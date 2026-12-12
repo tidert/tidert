@@ -1,36 +1,60 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import Overview from "./Overview";
+import { change, splitPeriods } from "@/lib/spend";
+
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+
+const requestPages: (string | undefined)[] = [];
 
 const empty = { data: undefined, isLoading: false, error: null };
+const today = new Date().toISOString().slice(0, 10);
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
 
-vi.mock("@/lib/api/config", () => ({
-  useProviders: () => ({ data: { rows: [{ slug: "openai", configured: true }, { slug: "groq", configured: false }] }, isLoading: false }),
-  useModels: () => ({
-    data: {
-      rows: [
-        { alias: "fast", provider_slug: "openai", real_model_id: "gpt-4o-mini", is_custom: false },
-        { alias: "cheap", provider_slug: "groq", real_model_id: "llama-3.1-8b", is_custom: false },
-      ],
-    },
-    isLoading: false,
-  }),
-  useCredentials: () => ({ data: { rows: [] }, isLoading: false }),
-}));
-vi.mock("@/lib/api/users", () => ({ useMyQuota: () => empty }));
-vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => empty }));
-vi.mock("@/lib/api/usage", () => ({ useUsageLive: () => empty, useUsageAnomalies: () => empty }));
+vi.mock("recharts", async () => {
+  const actual = await vi.importActual<typeof import("recharts")>("recharts");
+  return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div style={{ width: 800, height: 300 }}>{children}</div> };
+});
+vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => ({ data: new Map([["acme:fred", { id: "acme:fred", email: "fred@agency.test", display_name: null }]]) }) }));
 vi.mock("@/lib/api/health", () => ({ useHealthz: () => empty, useReadyz: () => empty }));
 vi.mock("@/lib/api/costcap", () => ({
   useCostCap: () => empty,
   useUpdateCostCap: () => ({ mutate: vi.fn(), isPending: false }),
   useDisableCostCap: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/lib/api/usage", () => ({
+  useUsageLive: () => empty,
+  useUsageAnomalies: () => empty,
+  useUsageTimeline: (metric: string) => ({
+    data: { series: metric === "cost_usd" ? [{ date: today, value: 30 }, { date: daysAgo(31), value: 20 }] : [{ date: today, value: 40 }] },
+  }),
+  useUsageTopUsers: () => ({ data: { users: [{ user_id: "acme:fred", value: 30 }] } }),
+  useUsageSessionsList: () => ({
+    data: { sessions: [{ session_id: "cfd50750-aaaa", user_id: "acme:fred", app_id: "support-assistant", last_seen_at: new Date().toISOString(), events: 4, prompt_tokens: 100000, completion_tokens: 900, cost_usd: 0.32 }] },
+  }),
+  useUsageByApp: () => ({ data: { apps: [{ app_id: "support-assistant", cost_usd: 30, requests: 40, users: 1, sessions: 3 }] } }),
+  useUsageRequestsAdmin: (opts: { cursor?: string }) => {
+    requestPages.push(opts.cursor);
+    return {
+    isFetching: false,
+    data: {
+      has_more: !opts.cursor,
+      next_cursor: opts.cursor ? undefined : "page-2",
+      summary: { requests: 40, prompt_tokens: 100000, cache_read_tokens: 90000, completion_tokens: 2000, cost_usd: 30, distinct_users: 1 },
+      items: [{ id: "1", created_at: new Date().toISOString(), user_id: "acme:fred", app_id: "support-assistant", session_id: "cfd50750-aaaa", prompt_tokens: 49760, cache_read_tokens: 49580, completion_tokens: 300, cost_usd: 0.0075 }],
+    },
+    };
+  },
+}));
 
 describe("overview", () => {
-  it("shows where each model is routed and which ones can be served", () => {
+  it("shows what the period cost, compared with the previous one, who spent it and the latest requests", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -38,8 +62,38 @@ describe("overview", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByText("→ openai · gpt-4o-mini")).toBeTruthy();
-    expect(screen.getByText("→ groq · llama-3.1-8b")).toBeTruthy();
-    expect(screen.queryByText(/undefined/)).toBeNull();
+    expect(screen.getAllByText("$30.00").length).toBeGreaterThan(0);
+    expect(screen.getByText("+50% vs previous ↑")).toBeTruthy();
+    expect(screen.getByText("90%")).toBeTruthy();
+    expect(screen.getByText("Spend per day")).toBeTruthy();
+    expect(screen.getByText("Latest requests")).toBeTruthy();
+    expect(screen.getAllByText("support-assistant").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/undefined|NaN/)).toBeNull();
+  });
+
+  it("pages through the requests instead of growing the table", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Overview />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/^page 1/)).toBeTruthy();
+    fireEvent.click(screen.getByText("next →"));
+    expect(requestPages.at(-1)).toBe("page-2");
+    expect(screen.getByText(/^page 2/)).toBeTruthy();
+    fireEvent.click(screen.getByText("← previous"));
+    expect(requestPages.at(-1)).toBeUndefined();
+  });
+
+  it("splits a timeline into this period and the previous one, day by day", () => {
+    const { rows, current, previous } = splitPeriods([{ date: today, value: 3 }, { date: daysAgo(7), value: 2 }, { date: daysAgo(20), value: 9 }], 7);
+    expect(rows).toHaveLength(7);
+    expect(rows[6]).toEqual({ date: today, current: 3, previous: 2 });
+    expect([current, previous]).toEqual([3, 2]);
+    expect(change(0, 0)).toBe("no change");
+    expect(change(5, 0)).toBe("new this period");
+    expect(change(5, 10)).toBe("-50% vs previous ↓");
   });
 });

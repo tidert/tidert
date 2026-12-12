@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Button } from "@/components/ui/button";
+import { Pager } from "@/components/admin/Pager";
 import { Input } from "@/components/ui/input";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { tracesDisabled, useTraces } from "@/lib/api/traces";
@@ -95,15 +96,15 @@ export default function TracesList() {
               </tbody>
             </table>
           </TableScroll>
-          <div className="mt-3 flex items-center justify-between">
-            <div className="font-mono text-xs text-muted-foreground">page {cursors.length} · {q.data.items.length} traces</div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" className="font-mono text-xs" disabled={cursors.length <= 1} onClick={() => setCursors((c) => c.slice(0, -1))}>← previous</Button>
-              <Button variant="outline" size="sm" className="font-mono text-xs" disabled={!q.data.has_more || q.isFetching} onClick={() => q.data?.next_cursor && setCursors((c) => [...c, q.data!.next_cursor!])}>
-                {q.isFetching ? "loading..." : "next →"}
-              </Button>
-            </div>
-          </div>
+          <Pager
+            page={cursors.length}
+            label={`${q.data.items.length} traces`}
+            hasPrevious={cursors.length > 1}
+            hasNext={q.data.has_more}
+            loading={q.isFetching}
+            onPrevious={() => setCursors((c) => c.slice(0, -1))}
+            onNext={() => q.data?.next_cursor && setCursors((c) => [...c, q.data!.next_cursor!])}
+          />
         </>
       )}
     </PageContainer>

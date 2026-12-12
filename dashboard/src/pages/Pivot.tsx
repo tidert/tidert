@@ -9,6 +9,7 @@ import {
 import { SearchPicker } from "@/components/admin/SearchPicker";
 import { useUsagePivot, useUsageByApp } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
+import { Paged } from "@/components/admin/Paged";
 
 const DIMS = [
   "user_id", "app_id", "agent_id", "model", "provider", "served_by",
@@ -205,6 +206,7 @@ export default function Pivot() {
           surface={false}
           className="rounded-lg border border-border/40 bg-card/30"
         >
+          <Paged rows={q.data.row_keys}>{(pageRows) => (
           <table className="min-w-full text-sm">
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
@@ -226,7 +228,7 @@ export default function Pivot() {
               </tr>
             </thead>
             <tbody className="font-mono text-sm">
-              {q.data.row_keys.map((rk) => (
+              {pageRows.map((rk) => (
                 <tr key={rk} className="border-b border-border/10 hover:bg-muted/10">
                   <td
                     className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-2 font-medium"
@@ -265,6 +267,7 @@ export default function Pivot() {
               </tr>
             </tbody>
           </table>
+          )}</Paged>
         </TableScroll>
       )}
     </PageContainer>

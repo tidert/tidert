@@ -1,9 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Boxes, KeyRound, Network, Server, Activity, Database, Users as UsersIcon, AlertTriangle, Heart } from 'lucide-react';
-import { PageContainer, SectionHeader, StatCard } from '@/components/admin/Primitives';
+import { Activity, Database, Users as UsersIcon, AlertTriangle, Heart } from 'lucide-react';
+import { PageContainer, SectionHeader } from '@/components/admin/Primitives';
+import { SpendOverview } from '@/components/admin/SpendOverview';
 import { UserCell } from '@/components/admin/UserCell';
-import { useCredentials, useModels, useProviders } from '@/lib/api/config';
-import { useMyQuota } from '@/lib/api/users';
 import { useUserDirectory } from '@/lib/api/auth';
 import { useUsageLive, useUsageAnomalies } from '@/lib/api/usage';
 import { useHealthz, useReadyz } from '@/lib/api/health';
@@ -17,168 +16,14 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { DollarSign } from 'lucide-react';
+import { Paged } from "@/components/admin/Paged";
 
 export default function Overview() {
-  const providers = useProviders();
-  const models = useModels();
-  const myQuota = useMyQuota();
-
-  const providerRows = providers.data?.rows ?? [];
-  const modelRows = models.data?.rows ?? [];
-  const activeProviders = providerRows.filter((p) => p.configured).length;
-  const totalProviders = providerRows.length;
-
-  const providerStatus = new Map(
-    providerRows.map((p) => [p.slug, p.configured]),
-  );
-  const routableModels = modelRows.filter(
-    (m) => providerStatus.get(m.provider_slug) === true || m.is_custom,
-  ).length;
-  const unroutableModels = modelRows.length - routableModels;
-
-  const usage = myQuota.data?.usage;
-
   return (
     <PageContainer>
-      <SectionHeader
-        eyebrow="control plane"
-        title="Gateway overview"
-        description="Snapshot of providers, model catalogue, and your own usage."
-      />
+      <SectionHeader eyebrow="gateway" title="Overview" description="What the model calls cost, who made them, and how it compares with the previous period." />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard
-          label="Providers"
-          value={`${activeProviders}/${totalProviders}`}
-          hint="configured / supported"
-          accent="primary"
-        />
-        <StatCard
-          label="Credentials"
-          value={activeProviders}
-          hint="env keys present"
-        />
-        <StatCard
-          label="Models"
-          value={modelRows.length}
-          hint={`${routableModels} routable`}
-          accent="accent"
-        />
-        <StatCard
-          label="No key"
-          value={unroutableModels}
-          hint="provider key missing"
-          accent={unroutableModels ? 'warning' : undefined}
-        />
-      </div>
-
-      <div className="mt-8 grid items-start gap-4 lg:grid-cols-3">
-        <div className="surface rounded-lg lg:col-span-2 flex flex-col">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div className="flex items-baseline gap-3">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
-                Catalogue routing
-              </div>
-              <div className="font-mono text-[10px] tracking-wider text-muted-foreground">
-                <span className="text-success">{routableModels} live</span>
-                {unroutableModels > 0 && (
-                  <>
-                    <span className="px-1.5 opacity-40">·</span>
-                    <span className="text-warning">{unroutableModels} no key</span>
-                  </>
-                )}
-              </div>
-            </div>
-            <Link
-              to="/routing"
-              className="flex items-center gap-1 text-xs text-accent hover:underline"
-            >
-              manage <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          </div>
-          <div className="max-h-[420px] overflow-y-auto divide-y divide-border">
-            {modelRows.map((m) => {
-              const ok = providerStatus.get(m.provider_slug) === true || m.is_custom;
-              return (
-                <div
-                  key={m.alias}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-sm text-foreground">
-                      {m.alias}
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-muted-foreground">
-                      {`→ ${m.provider_slug} · ${m.real_model_id}`}
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono text-[10px] uppercase tracking-wider ${
-                      ok ? 'text-success' : 'text-warning'
-                    }`}
-                  >
-                    {ok ? 'live' : 'no key'}
-                  </span>
-                </div>
-              );
-            })}
-            {modelRows.length === 0 && !models.isLoading && (
-              <div className="p-6 text-center text-sm text-muted-foreground">
-                Catalogue empty.
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-          {[
-            { to: '/providers', icon: Server, label: 'Providers', count: totalProviders },
-            { to: '/credentials', icon: KeyRound, label: 'Credentials', count: activeProviders },
-            { to: '/models', icon: Boxes, label: 'Models', count: modelRows.length },
-            { to: '/routing', icon: Network, label: 'Routing', count: routableModels },
-          ].map((card) => (
-            <Link
-              key={card.to}
-              to={card.to}
-              className="surface group relative overflow-hidden rounded-lg p-4 transition-all hover:border-border-strong hover:shadow-[var(--shadow-glow)] lg:flex lg:items-center lg:gap-3"
-            >
-              <card.icon className="h-5 w-5 text-muted-foreground transition-colors group-hover:text-primary lg:shrink-0" />
-              <div className="mt-6 lg:mt-0 lg:flex-1">
-                <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                  {card.label}
-                </div>
-                <div className="mt-1 font-mono text-2xl font-semibold tabular-nums lg:text-xl">
-                  {card.count}
-                </div>
-              </div>
-              <ArrowUpRight className="absolute right-3 top-3 h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 lg:static lg:opacity-30 lg:group-hover:opacity-100" />
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {usage && (
-        <div className="mt-8 surface rounded-lg p-4">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
-            Your quota
-          </div>
-          <div className="text-sm">
-            {usage.blocked
-              ? 'Currently blocked.'
-              : myQuota.data?.limits
-              ? 'Within limits.'
-              : 'No quota configured (gateway running with quota disabled).'}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-8">
-        <InfraHealthPanel />
-      </div>
-
-      <div className="mt-6">
-        <CostCapPanel />
-      </div>
+      <SpendOverview />
 
       <div className="mt-6">
         <LiveActivityPanel />
@@ -186,6 +31,14 @@ export default function Overview() {
 
       <div className="mt-6">
         <AnomaliesPanel />
+      </div>
+
+      <div className="mt-6">
+        <CostCapPanel />
+      </div>
+
+      <div className="mt-6">
+        <InfraHealthPanel />
       </div>
     </PageContainer>
   );
@@ -506,6 +359,7 @@ function AnomaliesPanel() {
           No anomalies detected for {a.data?.yesterday_date ?? "yesterday"}.
         </div>
       ) : (
+        <Paged rows={a.data.anomalies}>{(pageRows) => (
         <TableScroll surface={false}>
           <table className="w-full text-sm">
             <thead>
@@ -519,7 +373,7 @@ function AnomaliesPanel() {
               </tr>
             </thead>
             <tbody className="font-mono text-xs">
-              {a.data.anomalies.map((row) => (
+              {pageRows.map((row) => (
                 <tr key={row.user_id} className="border-b border-border/10 hover:bg-muted/20">
                   <td className="py-2">
                     <UserCell user_id={row.user_id} />
@@ -548,6 +402,7 @@ function AnomaliesPanel() {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       )}
     </section>
   );

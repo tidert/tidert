@@ -15,6 +15,7 @@ import {
   useAdminRevokeApiKey,
   type AdminApiKey,
 } from "@/lib/api/apiKeys";
+import { Paged } from "@/components/admin/Paged";
 
 function fmtTs(ts: string | null): string {
   if (!ts) return "-";
@@ -113,6 +114,7 @@ export default function AdminApiKeys() {
           </p>
         </div>
       ) : (
+        <Paged rows={filtered}>{(pageRows) => (
         <TableScroll maxHeight="70vh" className="mt-4">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
@@ -131,7 +133,7 @@ export default function AdminApiKeys() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filtered.map((k) => {
+              {pageRows.map((k) => {
                 const st = status(k);
                 const isRevoked = !!k.revoked_at;
                 return (
@@ -212,6 +214,7 @@ export default function AdminApiKeys() {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       )}
     </PageContainer>
   );

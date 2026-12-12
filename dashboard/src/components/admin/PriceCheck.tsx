@@ -13,6 +13,7 @@ import {
   type ModelPriceCheck,
   type PriceStatus,
 } from "@/lib/api/pricing";
+import { Paged } from "@/components/admin/Paged";
 
 const STATUS: Record<PriceStatus, { label: string; cls: string }> = {
   ok: { label: "matches", cls: "border-success/40 text-success" },
@@ -145,9 +146,10 @@ export function PriceCheckDialog() {
                 <RefreshCw className={`mr-1 h-3.5 w-3.5 ${refresh.isPending ? "animate-spin" : ""}`} /> Fetch again
               </Button>
             </div>
+            <Paged rows={rows}>{(pageRows) => (
             <table className="mt-2 w-full text-left">
               <tbody>
-                {rows.map((c) => (
+                {pageRows.map((c) => (
                   <Row key={c.model.alias} c={c} checked={picked.has(c.model.alias)} onToggle={() => toggle(c.model.alias)} />
                 ))}
                 {rows.length === 0 && (
@@ -157,6 +159,7 @@ export function PriceCheckDialog() {
                 )}
               </tbody>
             </table>
+            )}</Paged>
             <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-border bg-background pt-3">
               <Button size="sm" variant="ghost" disabled={importable.length === 0} onClick={() => setPicked(new Set(importable))}>
                 Select all {importable.length} to fix

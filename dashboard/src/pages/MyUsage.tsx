@@ -15,6 +15,7 @@ import {
 import {
   useMyUsageApps, useMyUsageForecast, useMyUsageSessions,
 } from "@/lib/api/usage";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * Personal dashboard for the JWT user. No admin role required - the
@@ -116,6 +117,7 @@ export default function MyUsage() {
         {apps.isLoading ? (
           <div className="font-mono text-xs text-muted-foreground">Loading...</div>
         ) : apps.data?.apps?.length ? (
+          <Paged rows={apps.data.apps}>{(pageRows) => (
           <TableScroll surface={false}>
             <table className="w-full text-base">
               <thead>
@@ -129,7 +131,7 @@ export default function MyUsage() {
                 </tr>
               </thead>
               <tbody className="font-mono text-sm">
-                {apps.data.apps.map((a) => (
+                {pageRows.map((a) => (
                   <tr key={a.app_id} className="border-b border-border/10 hover:bg-muted/20">
                     <td className="py-2">
                       <Link to={`/apps/${encodeURIComponent(a.app_id)}`} className="text-primary hover:underline">
@@ -146,6 +148,7 @@ export default function MyUsage() {
               </tbody>
             </table>
           </TableScroll>
+          )}</Paged>
         ) : (
           <div className="font-mono text-xs text-muted-foreground">
             You haven't used any apps in the last {days} day{days !== 1 ? "s" : ""}.
@@ -167,6 +170,7 @@ export default function MyUsage() {
         {sessions.isLoading ? (
           <div className="font-mono text-xs text-muted-foreground">Loading...</div>
         ) : sessions.data?.sessions?.length ? (
+          <Paged rows={sessions.data.sessions}>{(pageRows) => (
           <TableScroll surface={false}>
             <table className="w-full text-base">
               <thead>
@@ -180,7 +184,7 @@ export default function MyUsage() {
                 </tr>
               </thead>
               <tbody className="font-mono text-sm">
-                {sessions.data.sessions.map((s) => (
+                {pageRows.map((s) => (
                   <tr key={s.session_id} className="border-b border-border/10 hover:bg-muted/20">
                     <td className="py-2">
                       <Link to={`/sessions/${encodeURIComponent(s.session_id)}`} className="text-primary hover:underline">
@@ -205,6 +209,7 @@ export default function MyUsage() {
               </tbody>
             </table>
           </TableScroll>
+          )}</Paged>
         ) : (
           <div className="font-mono text-xs text-muted-foreground">
             No sessions in the last {days} day{days !== 1 ? "s" : ""}.

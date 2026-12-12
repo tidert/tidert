@@ -37,6 +37,7 @@ import {
   type ApiKeyCreated,
 } from "@/lib/api/apiKeys";
 import { GatewayApiError } from "@/lib/api/client";
+import { Paged } from "@/components/admin/Paged";
 
 /**
  * /api-keys — personal API key management for the logged-in user.
@@ -80,6 +81,7 @@ export default function ApiKeys() {
       ) : !keys || keys.length === 0 ? (
         <Empty onCreate={() => setCreateOpen(true)} />
       ) : (
+        <Paged rows={keys}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
@@ -93,7 +95,7 @@ export default function ApiKeys() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {keys.map((k) => (
+              {pageRows.map((k) => (
                 <KeyRow
                   key={k.id}
                   k={k}
@@ -104,6 +106,7 @@ export default function ApiKeys() {
             </tbody>
           </table>
         </TableScroll>
+        )}</Paged>
       )}
 
       {createOpen && (
@@ -414,6 +417,7 @@ function StatsDialog({ keyId, onClose }: { keyId: string; onClose: () => void })
               <Stat label="tokens" value={data.total_tokens.toLocaleString()} />
               <Stat label="cost (USD)" value={`$${data.total_cost_usd.toFixed(4)}`} />
             </div>
+            <Paged rows={data.by_provider}>{(pageRows) => (
             <div className="rounded-md border border-border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -432,7 +436,7 @@ function StatsDialog({ keyId, onClose }: { keyId: string; onClose: () => void })
                       </td>
                     </tr>
                   ) : (
-                    data.by_provider.map((p) => (
+                    pageRows.map((p) => (
                       <tr key={p.provider}>
                         <td className="px-3 py-2 font-mono text-xs">{p.provider}</td>
                         <td className="px-3 py-2 text-right">{p.calls.toLocaleString()}</td>
@@ -444,6 +448,7 @@ function StatsDialog({ keyId, onClose }: { keyId: string; onClose: () => void })
                 </tbody>
               </table>
             </div>
+            )}</Paged>
           </div>
         ) : null}
         <DialogFooter>
