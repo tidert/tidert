@@ -98,15 +98,22 @@ func analyzeSession(events []usageDetailEvent, window int64) sessionAnalysis {
 			}
 		}
 	}
+	byStart := make([]*sessionTurn, 0, len(turnOrder))
+	for _, id := range turnOrder {
+		byStart = append(byStart, turns[id])
+	}
+	sort.SliceStable(byStart, func(i, j int) bool { return byStart[i].start.Before(byStart[j].start) })
 	for _, e := range events {
-		if !backgroundRoles[roleOf(e)] || len(turnOrder) == 0 {
+		if !backgroundRoles[roleOf(e)] || len(byStart) == 0 {
 			continue
 		}
 		var owner *sessionTurn
-		for _, id := range turnOrder {
-			if t := turns[id]; !t.start.After(e.ts) {
-				owner = t
+		began := e.ts.Add(-time.Duration(e.latency) * time.Millisecond)
+		for _, t := range byStart {
+			if t.start.After(began) {
+				break
 			}
+			owner = t
 		}
 		if owner != nil {
 			owner.BackgroundCalls++

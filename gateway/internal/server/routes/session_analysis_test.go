@@ -74,3 +74,33 @@ func TestAnalyzeSession_ASessionWithoutTracesStillGetsItsCostDrivers(t *testing.
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestAnalyzeSession_BackgroundCallsGoToTheMessageBeforeThemWhateverTheOrder(t *testing.T) {
+	t0 := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+	a1, a2 := "a000000000000000000000000000000f", "b000000000000000000000000000000f"
+	events := []usageDetailEvent{
+		ev("compaction", "", t0.Add(90*time.Second), 9000, 0, 2000, 0.05),
+		ev("worker", a2, t0.Add(70*time.Second), 40000, 30000, 300, 0.03),
+		ev("compaction", "", t0.Add(30*time.Second), 8000, 0, 2000, 0.04),
+		ev("worker", a1, t0.Add(10*time.Second), 30000, 20000, 300, 0.02),
+	}
+	a := analyzeSession(events, 256000)
+	if len(a.Turns) != 2 || a.Turns[0].TraceID != a1 || a.Turns[0].BackgroundCalls != 1 || a.Turns[1].BackgroundCalls != 1 || a.Turns[1].BackgroundCostUSD != 0.05 {
+		t.Fatalf("%+v", a.Turns)
+	}
+}
+
+func TestAnalyzeSession_ALongSummaryBelongsToTheMessageItStartedAfter(t *testing.T) {
+	t0 := time.Date(2026, 12, 12, 15, 0, 0, 0, time.UTC)
+	a1, a2 := "a000000000000000000000000000000f", "b000000000000000000000000000000f"
+	slow := ev("compaction", "", t0.Add(60*time.Second), 9000, 0, 5000, 0.12)
+	slow.latency = 40000
+	a := analyzeSession([]usageDetailEvent{
+		ev("worker", a1, t0.Add(10*time.Second), 30000, 20000, 300, 0.02),
+		ev("worker", a2, t0.Add(40*time.Second), 40000, 30000, 300, 0.03),
+		slow,
+	}, 256000)
+	if a.Turns[0].BackgroundCalls != 1 || a.Turns[1].BackgroundCalls != 0 {
+		t.Fatalf("a summary that started after message 1 and ended during message 2 belongs to message 1: %+v", a.Turns)
+	}
+}
