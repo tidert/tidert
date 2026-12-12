@@ -22,8 +22,7 @@ export default function Overview() {
   return (
     <PageContainer>
       <SectionHeader label="Overview" />
-      <SpendOverview />
-      <OperationsCard />
+      <SpendOverview afterStats={<OperationsCard />} />
     </PageContainer>
   );
 }
@@ -45,7 +44,6 @@ function OperationsCard() {
   return (
     <TabbedCard
       label="Operations"
-      className="mt-6"
       tabs={[
         {
           value: "live",

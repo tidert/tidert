@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Paged } from "@/components/admin/Paged";
@@ -32,7 +32,7 @@ function when(iso: string): string {
   return sameDay ? time : `${d.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
 }
 
-export function SpendOverview() {
+export function SpendOverview({ afterStats }: { afterStats?: ReactNode }) {
   const [days, setDays] = useState<number>(30);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [appPage, setAppPage] = useState(0);
@@ -94,6 +94,8 @@ export function SpendOverview() {
           accent={cachedShare >= 50 ? "accent" : cachedShare > 0 ? "warning" : undefined}
         />
       </div>
+
+      {afterStats}
 
       <div className="surface rounded-lg p-4">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
