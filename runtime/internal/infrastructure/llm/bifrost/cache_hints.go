@@ -6,7 +6,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
 )
 
-const recapSentinel = "<recap>"
+const recapSentinel = "\n<recap>\n"
 
 func isVolatileRecap(m *llm.ChatMessage) bool {
 	return m.Role == "system" && strings.Contains(m.Content, recapSentinel)
@@ -26,13 +26,24 @@ func markStablePrefixCacheable(req *llm.ChatRequest) int {
 
 	used := 0
 
-	lastSysIdx := -1
+	firstSysIdx, lastSysIdx := -1, -1
 	for i := range req.Messages {
-		if req.Messages[i].Role == "system" && !isVolatileRecap(&req.Messages[i]) {
-			lastSysIdx = i
+		if req.Messages[i].Role != "system" {
+			break
 		}
+		if isVolatileRecap(&req.Messages[i]) {
+			continue
+		}
+		if firstSysIdx < 0 {
+			firstSysIdx = i
+		}
+		lastSysIdx = i
 	}
-	if lastSysIdx >= 0 {
+	if firstSysIdx >= 0 {
+		markMessageCacheable(&req.Messages[firstSysIdx])
+		used++
+	}
+	if lastSysIdx > firstSysIdx {
 		markMessageCacheable(&req.Messages[lastSysIdx])
 		used++
 	}
