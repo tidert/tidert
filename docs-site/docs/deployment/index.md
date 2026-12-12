@@ -81,6 +81,47 @@ workers after the call was answered and sent in batches; a slow
 collector drops spans and never delays a call. The gateway works the
 same with no runtime and no collector.
 
+### Traces and sessions in the dashboard
+
+The gateway can keep the traces itself and show them in its dashboard:
+every turn as a waterfall of its sub-agents, tools and model calls,
+and every session with where its money went. Turn it on on the
+gateway, then point the runtime's OTLP exporter at the gateway:
+
+| Where | Variable | Value |
+|-------|----------|-------|
+| Gateway | `TIDE_GATEWAY_TRACES` | `true` |
+| Gateway | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | Days kept (default `7`) |
+| Runtime | `OTEL_EXPORTER_OTLP_ENDPOINT` | The gateway's base URL |
+| Runtime | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer <gateway API key>` |
+
+`POST /v1/traces` takes OTLP exports (protobuf or JSON, gzip) from any
+caller allowed to chat, and the gateway adds its own model calls to the
+same store. Spans are written by background workers from a bounded
+queue (`TIDE_GATEWAY_TRACES_QUEUE`, `_WORKERS`, `_BATCH`) that drops
+spans when full, so a model call never waits for the store. On Postgres
+the spans live in one partition per day and an expired day is dropped
+whole; on SQLite expired rows are deleted. Attribute count and size are
+capped (`TIDE_GATEWAY_TRACES_MAX_ATTRIBUTES`, `_MAX_VALUE_BYTES`), as is
+an export's size (`_MAX_BODY_BYTES`). Prompts and answers are never
+stored.
+
+For administrators:
+
+- `GET /admin/traces` lists traces newest first, 50 a page
+  (`limit`, `before` = the previous page's `next_cursor`), filtered by
+  `app_id`, `session_id`, `errors=true` or `hours`, with each trace's
+  span count, errors and cost.
+- `GET /admin/traces/{trace_id}` returns every span of one trace.
+- `GET /admin/usage/sessions/{session_id}` returns the session's calls
+  (with cache reads and writes, the call's role and its trace id) and an
+  `analysis`: cost by role (answers, summaries kept for compaction,
+  session titles), the peak context against the model's window, each
+  message's calls and cost, and the signals that explain the cost, such
+  as background calls taking a large share, background calls missing the
+  cache, or a context close to the window. It works from the gateway's
+  own records, with or without the runtime.
+
 Operational hosting details (process layout, reverse proxies)
 belong with your platform team; these docs stay focused on the
 app YAML you deploy.

@@ -1077,6 +1077,8 @@ type usageDetailEvent struct {
 	cacheHit                                           bool
 	errCode, errDetail                                 *string
 	upstreamStatus                                     *int
+	cacheRead, cacheWrite                              int64
+	agentRole, traceID                                 *string
 }
 
 func scanUsageDetailEvents(rows pgx.Rows) []usageDetailEvent {
@@ -1089,6 +1091,7 @@ func scanUsageDetailEvents(rows pgx.Rows) []usageDetailEvent {
 			&e.promptTok, &e.complTok, &e.latency, &e.cost, &e.errCls,
 			&e.attempts, &e.failoverTrail, &e.truncatedDropped, &e.cacheHit,
 			&e.errCode, &e.upstreamStatus, &e.errDetail,
+			&e.cacheRead, &e.cacheWrite, &e.agentRole, &e.traceID,
 		); err == nil {
 			out = append(out, e)
 		}
@@ -1102,29 +1105,33 @@ func usageDetailEventJSON(e usageDetailEvent) map[string]any {
 		trail = json.RawMessage(e.failoverTrail)
 	}
 	return map[string]any{
-		"id":                strconv.FormatInt(e.id, 10),
-		"ts":                e.ts.Format(time.RFC3339Nano),
-		"user_id":           e.userID,
-		"app_id":            ptrStr(e.appID),
-		"agent_id":          ptrStr(e.agentID),
-		"run_id":            ptrStr(e.runID),
-		"session_id":        ptrStr(e.sessionID),
-		"provider":          e.provider,
-		"model":             e.model,
-		"served_by":         ptrStrOr(e.servedBy, ""),
-		"kind":              e.kind,
-		"prompt_tokens":     e.promptTok,
-		"completion_tokens": e.complTok,
-		"cost_usd":          round6(e.cost),
-		"latency_ms":        e.latency,
-		"error_class":       ptrStr(e.errCls),
-		"error_code":        ptrStr(e.errCode),
-		"upstream_status":   e.upstreamStatus,
-		"error_detail":      ptrStr(e.errDetail),
-		"attempts":          e.attempts,
-		"failover_trail":    trail,
-		"truncated_dropped": e.truncatedDropped,
-		"cache_hit":         e.cacheHit,
+		"id":                 strconv.FormatInt(e.id, 10),
+		"ts":                 e.ts.Format(time.RFC3339Nano),
+		"user_id":            e.userID,
+		"app_id":             ptrStr(e.appID),
+		"agent_id":           ptrStr(e.agentID),
+		"run_id":             ptrStr(e.runID),
+		"session_id":         ptrStr(e.sessionID),
+		"provider":           e.provider,
+		"model":              e.model,
+		"served_by":          ptrStrOr(e.servedBy, ""),
+		"kind":               e.kind,
+		"prompt_tokens":      e.promptTok,
+		"completion_tokens":  e.complTok,
+		"cost_usd":           round6(e.cost),
+		"latency_ms":         e.latency,
+		"error_class":        ptrStr(e.errCls),
+		"error_code":         ptrStr(e.errCode),
+		"upstream_status":    e.upstreamStatus,
+		"error_detail":       ptrStr(e.errDetail),
+		"attempts":           e.attempts,
+		"failover_trail":     trail,
+		"truncated_dropped":  e.truncatedDropped,
+		"cache_hit":          e.cacheHit,
+		"cache_read_tokens":  e.cacheRead,
+		"cache_write_tokens": e.cacheWrite,
+		"agent_role":         ptrStr(e.agentRole),
+		"trace_id":           ptrStr(e.traceID),
 	}
 }
 
@@ -1189,7 +1196,8 @@ const usageDetailEventColumns = `
 	prompt_tokens, completion_tokens, COALESCE(latency_ms, 0),
 	COALESCE(total_cost_usd, 0)::float8, error_class,
 	attempts, failover_trail, truncated_dropped, cache_hit,
-	error_code, upstream_status, error_detail
+	error_code, upstream_status, error_detail,
+	cache_read_tokens, cache_write_tokens, agent_role, trace_id
 `
 
 func (h *AdminHandler) UsageSessionByID(w http.ResponseWriter, r *http.Request) {
@@ -1197,18 +1205,28 @@ func (h *AdminHandler) UsageSessionByID(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	sid := pathParam(r, "session_id")
+	limit, ok := mustLimit(w, r, 1000, 10000)
+	if !ok {
+		return
+	}
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT `+usageDetailEventColumns+`
 		FROM gateway_usage_events
 		WHERE external_sid = $1
 		ORDER BY created_at ASC
-	`, sid)
+		LIMIT $2
+	`, sid, limit+1)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
 	}
 	defer rows.Close()
 	events := scanUsageDetailEvents(rows)
+	rows.Close()
+	truncated := len(events) > limit
+	if truncated {
+		events = events[:limit]
+	}
 	out := make([]map[string]any, 0, len(events))
 	for _, e := range events {
 		out = append(out, usageDetailEventJSON(e))
@@ -1216,7 +1234,9 @@ func (h *AdminHandler) UsageSessionByID(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"session_id": sid,
 		"events":     out,
+		"truncated":  truncated,
 		"summary":    summarizeUsageDetailEvents(events),
+		"analysis":   analyzeSession(events, h.modelWindow(r.Context(), events)),
 	})
 }
 
@@ -1225,12 +1245,17 @@ func (h *AdminHandler) UsageRunByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rid := pathParam(r, "run_id")
+	limit, ok := mustLimit(w, r, 1000, 10000)
+	if !ok {
+		return
+	}
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT `+usageDetailEventColumns+`
 		FROM gateway_usage_events
 		WHERE run_id = $1
 		ORDER BY created_at ASC
-	`, rid)
+		LIMIT $2
+	`, rid, limit)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return

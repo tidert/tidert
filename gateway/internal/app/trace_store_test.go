@@ -142,3 +142,84 @@ func TestTraceStore_OffByDefaultTheRoutesDoNotExist(t *testing.T) {
 		t.Fatalf("list without the store: %d", code)
 	}
 }
+
+func TestSessionAnalysis_TheSessionAPIExplainsWhereTheMoneyWent(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	up.reply = usageCostReply(false, 0.004)
+	user := bearer(id.token(t, "c1"))
+	answer := append(append([]string{}, user...), "X-Runtime-Session-Id", "s-why", "X-Runtime-Agent-Role", "worker", "traceparent", "00-"+storedTrace+"-"+storedTurn+"-01")
+	summary := append(append([]string{}, user...), "X-Runtime-Session-Id", "s-why", "X-Runtime-Agent-Role", "compaction")
+	g.do("POST", "/v1/chat/completions", chatOf("answer"), answer...)
+	g.do("POST", "/v1/chat/completions", chatOf("summary"), summary...)
+	g.do("POST", "/v1/chat/completions", chatOf("summary"), summary...)
+
+	var s struct {
+		Events []struct {
+			AgentRole       *string `json:"agent_role"`
+			TraceID         *string `json:"trace_id"`
+			CacheReadTokens *int64  `json:"cache_read_tokens"`
+			PromptTokens    int64   `json:"prompt_tokens"`
+			CostUSD         float64 `json:"cost_usd"`
+		} `json:"events"`
+		Truncated bool `json:"truncated"`
+		Analysis  struct {
+			CostUSD float64 `json:"cost_usd"`
+			ByRole  []struct {
+				Role       string `json:"role"`
+				Background bool   `json:"background"`
+				Calls      int    `json:"calls"`
+			} `json:"by_role"`
+			Turns []struct {
+				TraceID         string `json:"trace_id"`
+				Calls           int    `json:"calls"`
+				BackgroundCalls int    `json:"background_calls"`
+			} `json:"turns"`
+			Signals []struct {
+				Kind string `json:"kind"`
+			} `json:"signals"`
+		} `json:"analysis"`
+	}
+	eventually(t, "three calls in the session", func() bool {
+		_, out := g.do("GET", "/admin/usage/sessions/s-why", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &s)
+		return len(s.Events) == 3
+	})
+	if s.Truncated || s.Events[0].AgentRole == nil || *s.Events[0].AgentRole != "worker" || s.Events[0].TraceID == nil || *s.Events[0].TraceID != storedTrace || s.Events[0].CacheReadTokens == nil {
+		t.Fatalf("events lack the new fields: %+v", s.Events[0])
+	}
+	if s.Events[0].PromptTokens == 0 || s.Events[0].CostUSD <= 0 {
+		t.Fatalf("existing fields changed: %+v", s.Events[0])
+	}
+	roles := map[string]int{}
+	for _, r := range s.Analysis.ByRole {
+		roles[r.Role] = r.Calls
+		if r.Role == "compaction" && !r.Background {
+			t.Fatal("summaries are background calls")
+		}
+	}
+	if roles["worker"] != 1 || roles["compaction"] != 2 || len(s.Analysis.Turns) != 1 || s.Analysis.Turns[0].BackgroundCalls != 2 {
+		t.Fatalf("analysis: %+v", s.Analysis)
+	}
+	found := false
+	for _, sg := range s.Analysis.Signals {
+		found = found || sg.Kind == "background_cost"
+	}
+	if !found {
+		t.Fatalf("two thirds of the cost in summaries was not named: %+v", s.Analysis.Signals)
+	}
+	if code, _ := g.do("GET", "/admin/usage/sessions/s-why?limit=2", nil, g.adminAuth...); code != 200 {
+		t.Fatalf("limit: %d", code)
+	}
+	var cut struct {
+		Events    []any `json:"events"`
+		Truncated bool  `json:"truncated"`
+	}
+	_, out := g.do("GET", "/admin/usage/sessions/s-why?limit=2", nil, g.adminAuth...)
+	if json.Unmarshal(out, &cut) != nil || len(cut.Events) != 2 || !cut.Truncated {
+		t.Fatalf("a long session is not cut at the limit: %s", out)
+	}
+}
