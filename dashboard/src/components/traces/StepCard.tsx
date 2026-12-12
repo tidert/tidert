@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import type { Step, Trace } from "@/lib/traces/tree";
 import { dur, tok, usd } from "@/lib/traces/format";
 import { freshInput, parseToolError } from "@/lib/traces/insights";
+import { CallContent } from "./CallContent";
 
 function useCopy(): [string | null, (key: string, text: string) => void] {
   const [done, setDone] = useState<string | null>(null);
@@ -134,7 +135,11 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
           </div>
         </Section>
       )}
-      {s.kind === "model" && <Section title="Input and output" muted>Not stored: content capture is off for this gateway.</Section>}
+      {s.kind === "model" && (
+        <Section title="Input and output">
+          <CallContent traceId={trace.id} spanId={s.id} />
+        </Section>
+      )}
       <details className="group mt-2.5 rounded-md border border-border">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 px-2.5 py-1.5 text-[12px] text-muted-foreground hover:text-foreground">
           <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />

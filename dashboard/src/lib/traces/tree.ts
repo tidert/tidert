@@ -27,6 +27,7 @@ export type Step = {
 };
 
 export type Trace = {
+  id: string;
   roots: Step[];
   steps: Map<string, Step>;
   duration: number;
@@ -141,6 +142,7 @@ export function buildTrace(spans: TraceSpan[]): Trace {
   const models = all.filter((s) => s.kind === "model");
   const slowest = models.reduce<Step | null>((m, s) => (!m || s.end - s.start > m.end - m.start ? s : m), null);
   return {
+    id: spans[0]?.trace_id ?? "",
     roots,
     steps,
     duration: all.length ? Math.max(...all.map((s) => s.end)) : 0,

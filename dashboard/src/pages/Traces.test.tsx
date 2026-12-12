@@ -19,7 +19,7 @@ const spans: TraceSpan[] = [
   sp("wd", "w", "tool mcp.gmail_create_draft", 3000, 3500, { is_error: true, status_message: "Write this mail in English" }),
 ];
 
-const state = { list: {} as Record<string, unknown>, detail: {} as Record<string, unknown> };
+const state = { list: {} as Record<string, unknown>, detail: {} as Record<string, unknown>, content: {} as Record<string, unknown> };
 vi.mock("@/lib/api/usage", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/usage")>()),
   useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }),
@@ -42,7 +42,7 @@ vi.mock("@/lib/api/config", async (orig) => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: () => state.list, useTrace: () => state.detail };
+  return { ...real, useTraces: () => state.list, useTrace: () => state.detail, useCallContent: () => state.content };
 });
 
 beforeEach(() => {
@@ -180,3 +180,31 @@ describe("Trace detail, what happened", () => {
     expect(await screen.findByRole("dialog", { name: "Step gmail_create_draft" })).toBeInTheDocument();
   });
 });
+
+describe("Call content", () => {
+  it("shows what a model call received and answered, message by message, when the gateway keeps it", async () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    state.content = {
+      isLoading: false,
+      error: null,
+      data: {
+        input: JSON.stringify({ model: "m", tools: [{}, {}], messages: [{ role: "system", content: "You are the booking assistant." }, { role: "user", content: "Confirm Lyon by mail" }] }),
+        output: JSON.stringify([{ message: { role: "assistant", content: "", tool_calls: [{ function: { name: "gmail_create_draft", arguments: "{\"to\":\"lyon@club.test\"}" } }] } }]),
+        input_bytes: 200, output_bytes: 120, truncated: false,
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(within(screen.getByRole("tree", { name: "Trace steps" })).getByText("Model call").closest("[role=treeitem]")!);
+    const card = screen.getByRole("dialog", { name: "Step Model call" });
+    fireEvent.click(within(card).getByText("Show what the model received and answered"));
+    expect(within(card).getByText(/2 messages · 2 tools offered/)).toBeInTheDocument();
+    expect(within(card).getByText("Confirm Lyon by mail")).toBeInTheDocument();
+    expect(within(card).getByText(/gmail_create_draft\(\{"to":"lyon@club.test"\}\)/)).toBeInTheDocument();
+  });
+});
+

@@ -80,3 +80,17 @@ export function useTrace(traceId: string) {
     retry: (n, e) => !tracesDisabled(e) && !(e instanceof GatewayApiError && e.status === 404) && n < 2,
   });
 }
+
+export type CallContent = { input: string; output: string; input_bytes: number; output_bytes: number; truncated: boolean };
+
+/** What one model call received and answered, when the gateway keeps it (TIDE_GATEWAY_TRACES_CONTENT). */
+export function useCallContent(traceId: string, spanId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["traces", "content", traceId, spanId],
+    queryFn: () => api<CallContent>(`/admin/traces/${encodeURIComponent(traceId)}/content/${encodeURIComponent(spanId)}`),
+    enabled: enabled && /^[0-9a-f]{32}$/.test(traceId) && /^[0-9a-f]{16}$/.test(spanId),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
