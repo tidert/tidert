@@ -25,9 +25,7 @@ import SessionsList from "./pages/SessionsList";
 import RunDetail from "./pages/RunDetail";
 import TracesList from "./pages/TracesList";
 import TraceDetail from "./pages/TraceDetail";
-import MyUsage from "./pages/MyUsage";
 import ApiKeys from "./pages/ApiKeys";
-import AdminApiKeys from "./pages/AdminApiKeys";
 import Pivot from "./pages/Pivot";
 import Compare from "./pages/Compare";
 import Audit from "./pages/Audit";
@@ -84,9 +82,7 @@ const App = () => (
               <Route path="/runs/:runId" element={<RunDetail />} />
               <Route path="/traces" element={<TracesList />} />
               <Route path="/traces/:traceId" element={<TraceDetail />} />
-              <Route path="/my-usage" element={<MyUsage />} />
               <Route path="/api-keys" element={<ApiKeys />} />
-              <Route path="/admin/api-keys" element={<AdminApiKeys />} />
               <Route path="/pivot" element={<Pivot />} />
               <Route path="/compare" element={<Compare />} />
               <Route path="/audit" element={<Audit />} />
