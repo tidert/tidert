@@ -19,7 +19,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
-	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/traceid"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 )
 
 var llmRequestLog = os.Getenv("TIDE_LOG_LLM_REQUEST") == "1"
@@ -630,7 +630,7 @@ func (s *Service) buildContext(parent context.Context, req *llm.ChatRequest, def
 	}
 	if !req.BYOK || req.Attribution {
 		setAttributionHeaders(bc, s.gatewayAppID(req.AppID), req.AppOrigin, req.SessionID, req.AgentID, req.AgentRole, req.CorrelationID)
-		setTraceParent(bc, req.SessionID, req.TurnID)
+		setTraceParent(bc, req.TraceParent)
 		if req.Attribution {
 			putEndUserHeader(bc, req.UserID)
 		} else {
@@ -694,9 +694,8 @@ func setAttributionHeaders(bc *schemas.BifrostContext, appID, appOrigin, session
 	bc.SetValue(schemas.BifrostContextKeyExtraHeaders, hdrs)
 }
 
-func setTraceParent(bc *schemas.BifrostContext, sessionID, turnID string) {
-	tp := traceid.TraceParent(sessionID, turnID)
-	if tp == "" {
+func setTraceParent(bc *schemas.BifrostContext, tp string) {
+	if _, _, ok := traceid.Parse(tp); !ok {
 		return
 	}
 	hdrs, _ := bc.Value(schemas.BifrostContextKeyExtraHeaders).(map[string][]string)

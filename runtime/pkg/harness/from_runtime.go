@@ -101,6 +101,7 @@ type TurnInput struct {
 	// transient, never persisted. Nil for every non-embed turn, so it costs
 	// nothing there.
 	ClientContext map[string]any
+	TraceParent   string
 
 	Focus FocusRequest
 }
@@ -172,6 +173,7 @@ type SubAgentSpec struct {
 	UserJWT string
 
 	ClientContext map[string]any
+	TraceParent   string
 
 	AgentID string
 	RunID   string
@@ -244,6 +246,7 @@ type ToolInvocation struct {
 	UserJWT string
 
 	ClientContext map[string]any
+	TraceParent   string
 }
 
 type ToolOutcome struct {

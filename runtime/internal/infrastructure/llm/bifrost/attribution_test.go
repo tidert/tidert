@@ -8,7 +8,7 @@ import (
 	"github.com/maximhq/bifrost/core/schemas"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/llm"
-	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/traceid"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 )
 
 func TestAttributionHeadersCarryTheAppOrigin(t *testing.T) {
@@ -106,9 +106,10 @@ func TestAModelCallOfATurnSendsItsTraceParentNextToTheAttribution(t *testing.T) 
 	bc, cancel := schemas.NewBifrostContextWithTimeout(context.Background(), time.Second)
 	defer cancel()
 	setAttributionHeaders(bc, "my-agent", "", "s1", "main", "", "step-1")
-	setTraceParent(bc, "s1", "turn-1")
+	tp := traceid.TraceParent("s1", "turn-1", "")
+	setTraceParent(bc, tp)
 	hdrs, _ := bc.Value(schemas.BifrostContextKeyExtraHeaders).(map[string][]string)
-	if got := hdrs["traceparent"]; len(got) != 1 || got[0] != traceid.TraceParent("s1", "turn-1") {
+	if got := hdrs["traceparent"]; len(got) != 1 || got[0] != tp {
 		t.Fatalf("traceparent = %v", got)
 	}
 	if got := hdrs["X-Runtime-Session-Id"]; len(got) != 1 || got[0] != "s1" {
@@ -117,7 +118,7 @@ func TestAModelCallOfATurnSendsItsTraceParentNextToTheAttribution(t *testing.T) 
 
 	bc2, cancel2 := schemas.NewBifrostContextWithTimeout(context.Background(), time.Second)
 	defer cancel2()
-	setTraceParent(bc2, "s1", "")
+	setTraceParent(bc2, "")
 	if hdrs2, _ := bc2.Value(schemas.BifrostContextKeyExtraHeaders).(map[string][]string); hdrs2["traceparent"] != nil {
 		t.Fatal("a call outside a turn sent a traceparent")
 	}

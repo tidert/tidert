@@ -62,6 +62,7 @@ func (e *Engine) RunSubAgent(ctx context.Context, spec SubAgentSpec) (AgentResul
 		UserID:        spec.UserID,
 		UserJWT:       spec.UserJWT,
 		ClientContext: spec.ClientContext,
+		TraceParent:   spec.TraceParent,
 		AgentID:       spec.AgentID,
 		AgentRunID:    runID,
 		SubAgent:      true,

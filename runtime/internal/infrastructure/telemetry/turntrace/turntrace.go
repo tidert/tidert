@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
-	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/traceid"
+	"github.com/tidert/tidert/runtime/pkg/harness/traceid"
 )
 
 const (
@@ -180,12 +180,17 @@ func (r *Recorder) startTurn(ev sessionstore.Event, at time.Time) {
 	}
 	ctx := context.Background()
 	if ev.Turn != nil {
-		if trace, span, ok := traceid.Turn(ev.SessionID, ev.Turn.TurnID); ok {
-			ctx = context.WithValue(ctx, turnIDsKey{}, turnSpanIDs{trace: trace, span: span})
+		if ids, ok := traceid.Of(ev.SessionID, ev.Turn.TurnID, ev.Turn.TraceParent); ok {
+			ctx = context.WithValue(ctx, turnIDsKey{}, turnSpanIDs{trace: ids.Trace, span: ids.Span})
+			if ids.HasParent {
+				ctx = trace.ContextWithRemoteSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{
+					TraceID: ids.Trace, SpanID: ids.Parent, TraceFlags: trace.FlagsSampled, Remote: true,
+				}))
+			}
 		}
 	}
-	ctx, span := r.tracer.Start(ctx, "agent turn", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
-	r.turns[ev.SessionID] = &openTurn{ctx: ctx, span: span, tools: map[string]trace.Span{}, lastSeen: at}
+	_, span := r.tracer.Start(ctx, "agent turn", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
+	r.turns[ev.SessionID] = &openTurn{ctx: trace.ContextWithSpan(context.Background(), span), span: span, tools: map[string]trace.Span{}, lastSeen: at}
 }
 
 func (r *Recorder) endTurn(ev sessionstore.Event, at time.Time) {
@@ -297,6 +302,9 @@ func (turnIDs) NewIDs(ctx context.Context) (trace.TraceID, trace.SpanID) {
 }
 
 func (turnIDs) NewSpanID(ctx context.Context, _ trace.TraceID) trace.SpanID {
+	if ids, ok := ctx.Value(turnIDsKey{}).(turnSpanIDs); ok {
+		return ids.span
+	}
 	_, span := randomIDs()
 	return span
 }

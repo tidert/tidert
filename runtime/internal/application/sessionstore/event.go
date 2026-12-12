@@ -519,6 +519,8 @@ type TurnPayload struct {
 	Reason  string `json:"reason,omitempty"`
 	Detail  string `json:"detail,omitempty"`
 	Code    string `json:"code,omitempty"`
+
+	TraceParent string `json:"trace_parent,omitempty"`
 }
 
 func (e Event) Time() time.Time { return time.Unix(0, e.TsUnixNano).UTC() }

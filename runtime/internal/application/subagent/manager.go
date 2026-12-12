@@ -54,6 +54,7 @@ type SpawnRequest struct {
 	ParentCallID string
 
 	ClientContext map[string]any
+	TraceParent   string
 
 	InheritContext bool
 }
@@ -477,6 +478,7 @@ func (m *Manager) runAgent(a *agentState, req SpawnRequest, set Settings, slots 
 		res, err = m.runner.RunSubAgent(ctx, harness.SubAgentSpec{
 			AppID: req.AppID, ParentSession: req.RootSession, UserID: req.UserID, UserJWT: req.UserJWT,
 			ClientContext: req.ClientContext,
+			TraceParent:   req.TraceParent,
 			AgentID:       req.AgentID, RunID: a.runID, Task: req.Task, MemorySeed: req.MemorySeed, Depth: a.depth,
 			InheritContext: req.InheritContext,
 			SkipFlowEntry:  true,

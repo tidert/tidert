@@ -30,6 +30,7 @@ type AgentSpawnRequest struct {
 	ParentCallID string
 
 	ClientContext map[string]any
+	TraceParent   string
 
 	InheritContext bool
 }

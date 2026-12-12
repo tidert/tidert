@@ -63,6 +63,12 @@ and errors. The header is computed in memory, so a call never waits
 for it. A gateway that receives no `traceparent`, or an invalid one,
 records the call as before, and the runtime works with any gateway.
 
+A sub-agent's turn joins the trace of the turn that started it: its
+span hangs under that turn, and its own model calls and sub-agents
+carry the same trace id. One user message is one trace, with every
+sub-agent, every tool and every model call in it, however many run
+at once.
+
 Operational hosting details (process layout, reverse proxies)
 belong with your platform team; these docs stay focused on the
 app YAML you deploy.
