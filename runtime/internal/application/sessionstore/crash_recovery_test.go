@@ -386,3 +386,67 @@ func TestRecovery_ParallelLoadsOfSameSession(t *testing.T) {
 }
 
 var _ = json.Marshal
+
+func TestCompaction_CompactDoneNeverTakesAWritersSeq(t *testing.T) {
+	paths := NewPaths(t.TempDir())
+	flusher, err := NewDiskFlusher(DiskFlusherConfig{Paths: paths, NumShards: 1, QueueCapPerShard: 8192, BatchMax: 32, FlushInterval: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flusher.Start()
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		flusher.Stop(ctx)
+	}()
+	bus, err := NewBus(BusConfig{Paths: paths, Flusher: flusher})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bus.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer bus.Stop(context.Background())
+
+	const sid, total = "sess-compact-race", 2000
+	if _, err := bus.AppendBlocking(context.Background(), Event{Type: EventUserMessage, SessionID: sid, Message: &MessagePayload{Role: "user", Content: "first"}}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := bus.State(sid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writerDone := make(chan error, 1)
+	go func() {
+		for i := 0; i < total; i++ {
+			if _, err := bus.AppendBlocking(context.Background(), Event{Type: EventUserMessage, SessionID: sid, Message: &MessagePayload{Role: "user", Content: "msg"}}); err != nil {
+				writerDone <- err
+				return
+			}
+		}
+		writerDone <- nil
+	}()
+	c := bus.Compactor(CompactorConfig{})
+	for i := 0; i < 30; i++ {
+		_, _ = c.Compact(context.Background(), state, CompactOptions{TruncateMode: TruncateDeferred, Gate: bus})
+	}
+	if err := <-writerDone; err != nil {
+		t.Fatalf("a writer lost its seq to a compaction: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := flusher.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ReadJSONL(paths.EventsFile(sid), JSONLBestEffort, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[uint64]bool{}
+	for _, ev := range res.Events {
+		if seen[ev.Seq] {
+			t.Fatalf("seq %d written twice", ev.Seq)
+		}
+		seen[ev.Seq] = true
+	}
+}
