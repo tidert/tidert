@@ -105,6 +105,23 @@ type Config struct {
 	// to repair any plan/mirror desync left by a missed webhook. 0 disables it
 	// (webhooks alone). Default 15 min.
 	StripeReconcileInterval time.Duration
+
+	Traces TracesConfig
+}
+
+// TracesConfig turns on the trace store: spans the runtime sends to
+// /v1/traces and the gateway's own model calls, kept for RetentionDays
+// and shown in the dashboard. Off unless Enabled.
+type TracesConfig struct {
+	Enabled          bool
+	RetentionDays    int
+	QueueSize        int
+	Workers          int
+	BatchSize        int
+	MaxBodyBytes     int64
+	MaxAttributes    int
+	MaxValueBytes    int
+	MaxSpansPerTrace int
 }
 
 func Load() Config {
@@ -181,6 +198,17 @@ func Load() Config {
 		StripeReconcileInterval: getDuration("TIDE_GATEWAY_STRIPE_RECONCILE_S", 900),
 		Products:                getString("TIDE_GATEWAY_PRODUCTS", ""),
 		GatewayServiceSecret:    getString("TIDE_GATEWAY_SERVICE_SECRET", ""),
+		Traces: TracesConfig{
+			Enabled:          strings.EqualFold(getString("TIDE_GATEWAY_TRACES", ""), "true"),
+			RetentionDays:    getInt("TIDE_GATEWAY_TRACES_RETENTION_DAYS", 7),
+			QueueSize:        getInt("TIDE_GATEWAY_TRACES_QUEUE", 4096),
+			Workers:          getInt("TIDE_GATEWAY_TRACES_WORKERS", 2),
+			BatchSize:        getInt("TIDE_GATEWAY_TRACES_BATCH", 500),
+			MaxBodyBytes:     getInt64("TIDE_GATEWAY_TRACES_MAX_BODY_BYTES", 8*1024*1024),
+			MaxAttributes:    getInt("TIDE_GATEWAY_TRACES_MAX_ATTRIBUTES", 128),
+			MaxValueBytes:    getInt("TIDE_GATEWAY_TRACES_MAX_VALUE_BYTES", 4096),
+			MaxSpansPerTrace: getInt("TIDE_GATEWAY_TRACES_MAX_SPANS_PER_TRACE", 10000),
+		},
 	}
 }
 

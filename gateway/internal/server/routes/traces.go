@@ -1,0 +1,147 @@
+package routes
+
+import (
+	"compress/gzip"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/tidert/tidert/gateway/internal/traces"
+)
+
+// TracesHandler receives OTLP trace exports and serves the stored traces
+// to the dashboard. Ingest decodes in the sender's request and hands the
+// spans to the store's queue; nothing on a model call's path waits.
+type TracesHandler struct {
+	Store         *traces.Store
+	Limits        traces.Limits
+	MaxBodyBytes  int64
+	RetentionDays int
+	RequireAdmin  func(w http.ResponseWriter, r *http.Request) bool
+}
+
+func (h *TracesHandler) Ingest(w http.ResponseWriter, r *http.Request) {
+	owner := userIDFromCtx(r)
+	if owner == "" {
+		writeJSON(w, http.StatusUnauthorized, errPayload("unauthorized", "sign in or send an API key to export traces"))
+		return
+	}
+	body := io.Reader(http.MaxBytesReader(w, r.Body, h.MaxBodyBytes))
+	if strings.EqualFold(r.Header.Get("Content-Encoding"), "gzip") {
+		gz, err := gzip.NewReader(body)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "the body is not gzip"))
+			return
+		}
+		defer gz.Close()
+		body = io.LimitReader(gz, h.MaxBodyBytes+1)
+	}
+	raw, err := io.ReadAll(body)
+	if err != nil || int64(len(raw)) > h.MaxBodyBytes {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) || int64(len(raw)) > h.MaxBodyBytes {
+			writeJSON(w, http.StatusRequestEntityTooLarge, errPayload("too_large", "the export is larger than the gateway accepts; send smaller batches"))
+			return
+		}
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "the body could not be read"))
+		return
+	}
+	ct := r.Header.Get("Content-Type")
+	spans, err := traces.Decode(raw, ct, h.Limits)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "the body is not an OTLP trace export (protobuf or JSON)"))
+		return
+	}
+	for i := range spans {
+		spans[i].OwnerID = owner
+	}
+	h.Store.Record(spans)
+	resp := &coltrace.ExportTraceServiceResponse{}
+	if strings.Contains(ct, "json") {
+		out, _ := protojson.Marshal(resp)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(out)
+		return
+	}
+	out, _ := proto.Marshal(resp)
+	w.Header().Set("Content-Type", "application/x-protobuf")
+	_, _ = w.Write(out)
+}
+
+func (h *TracesHandler) List(w http.ResponseWriter, r *http.Request) {
+	if !h.RequireAdmin(w, r) {
+		return
+	}
+	q := r.URL.Query()
+	limit, ok := mustLimit(w, r, 50, 200)
+	if !ok {
+		return
+	}
+	hours := h.RetentionDays * 24
+	if v := q.Get("hours"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "hours must be a positive number"))
+			return
+		}
+		hours = min(n, hours)
+	}
+	f := traces.Filter{
+		AppID:      strings.TrimSpace(q.Get("app_id")),
+		SessionID:  strings.TrimSpace(q.Get("session_id")),
+		ErrorsOnly: q.Get("errors") == "true",
+		SinceNs:    time.Now().Add(-time.Duration(hours) * time.Hour).UnixNano(),
+		Limit:      limit,
+	}
+	if c := q.Get("before"); c != "" {
+		ns, id, ok := strings.Cut(c, ":")
+		n, err := strconv.ParseInt(ns, 10, 64)
+		if !ok || err != nil || id == "" {
+			writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "before must be the next_cursor of the previous page"))
+			return
+		}
+		f.BeforeNs, f.BeforeID = n, id
+	}
+	items, more, err := h.Store.List(r.Context(), f)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not load traces"))
+		return
+	}
+	if items == nil {
+		items = []traces.Summary{}
+	}
+	resp := map[string]any{"items": items, "has_more": more}
+	if more {
+		last := items[len(items)-1]
+		resp["next_cursor"] = strconv.FormatInt(last.StartNs, 10) + ":" + last.TraceID
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *TracesHandler) Get(w http.ResponseWriter, r *http.Request) {
+	if !h.RequireAdmin(w, r) {
+		return
+	}
+	id := strings.ToLower(pathParam(r, "trace_id"))
+	if len(id) != 32 || !lowerHex(id) {
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "a trace id is 32 hexadecimal characters"))
+		return
+	}
+	spans, truncated, err := h.Store.Get(r.Context(), id)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not load the trace"))
+		return
+	}
+	if len(spans) == 0 {
+		writeJSON(w, http.StatusNotFound, errPayload("not_found", "no trace with this id, or it is past the retention"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"trace_id": id, "spans": spans, "truncated": truncated})
+}

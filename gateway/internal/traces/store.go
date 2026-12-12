@@ -1,0 +1,332 @@
+package traces
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/rs/zerolog/log"
+
+	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/safego"
+)
+
+type Options struct {
+	RetentionDays    int
+	QueueSize        int
+	Workers          int
+	BatchSize        int
+	MaxSpansPerTrace int
+	Now              func() time.Time
+}
+
+type Store struct {
+	pool    *db.Pool
+	opt     Options
+	queue   chan []Span
+	wg      sync.WaitGroup
+	stopped atomic.Bool
+	closing sync.RWMutex
+	dropped atomic.Int64
+	written atomic.Int64
+}
+
+const spanColumns = 15
+
+func NewStore(pool *db.Pool, opt Options) *Store {
+	if opt.QueueSize <= 0 {
+		opt.QueueSize = 4096
+	}
+	if opt.Workers <= 0 {
+		opt.Workers = 2
+	}
+	if opt.BatchSize <= 0 || opt.BatchSize*spanColumns > 60000 {
+		opt.BatchSize = 500
+	}
+	if opt.RetentionDays <= 0 {
+		opt.RetentionDays = 7
+	}
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	s := &Store{pool: pool, opt: opt, queue: make(chan []Span, opt.QueueSize)}
+	for i := 0; i < opt.Workers; i++ {
+		s.wg.Add(1)
+		safego.Go("traces.store.worker", s.worker)
+	}
+	return s
+}
+
+// Record queues spans for writing and never waits: a full queue drops them.
+func (s *Store) Record(spans []Span) {
+	if s == nil || len(spans) == 0 {
+		return
+	}
+	now := s.opt.Now()
+	lo := now.AddDate(0, 0, -s.opt.RetentionDays).UnixNano()
+	hi := now.Add(24 * time.Hour).UnixNano()
+	kept := spans[:0:0]
+	for _, sp := range spans {
+		if sp.StartNs >= lo && sp.StartNs < hi && sp.OwnerID != "" {
+			kept = append(kept, sp)
+		}
+	}
+	if dropped := len(spans) - len(kept); dropped > 0 {
+		s.dropped.Add(int64(dropped))
+	}
+	if len(kept) == 0 {
+		return
+	}
+	s.closing.RLock()
+	defer s.closing.RUnlock()
+	if s.stopped.Load() {
+		s.dropped.Add(int64(len(kept)))
+		return
+	}
+	select {
+	case s.queue <- kept:
+	default:
+		s.dropped.Add(int64(len(kept)))
+	}
+}
+
+func (s *Store) Dropped() int64 { return s.dropped.Load() }
+
+func (s *Store) Pool() *db.Pool { return s.pool }
+func (s *Store) Written() int64 { return s.written.Load() }
+
+func (s *Store) Shutdown() {
+	s.closing.Lock()
+	if !s.stopped.Swap(true) {
+		close(s.queue)
+	}
+	s.closing.Unlock()
+	s.wg.Wait()
+}
+
+func (s *Store) worker() {
+	defer s.wg.Done()
+	batch := make([]Span, 0, s.opt.BatchSize)
+	for spans := range s.queue {
+		batch = append(batch[:0], spans...)
+	gather:
+		for len(batch) < s.opt.BatchSize {
+			select {
+			case more, ok := <-s.queue:
+				if !ok {
+					break gather
+				}
+				batch = append(batch, more...)
+			default:
+				break gather
+			}
+		}
+		for len(batch) > 0 {
+			n := min(len(batch), s.opt.BatchSize)
+			s.write(batch[:n])
+			batch = batch[n:]
+		}
+	}
+}
+
+func (s *Store) write(batch []Span) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	err := s.insert(ctx, batch)
+	if err != nil && s.pool.Dialect() == db.Postgres {
+		days := map[string]bool{}
+		for _, sp := range batch {
+			days[time.Unix(0, sp.StartNs).UTC().Format("2006-01-02")] = true
+		}
+		for d := range days {
+			_ = s.createDay(ctx, d)
+		}
+		err = s.insert(ctx, batch)
+	}
+	if err != nil {
+		s.dropped.Add(int64(len(batch)))
+		log.Warn().Err(err).Int("spans", len(batch)).Msg("trace spans dropped: the store refused the batch")
+		return
+	}
+	s.written.Add(int64(len(batch)))
+}
+
+func (s *Store) insert(ctx context.Context, batch []Span) error {
+	var b strings.Builder
+	b.WriteString(`INSERT INTO gateway_trace_spans (trace_id, span_id, parent_span_id, owner_id, service, name, start_ns, end_ns, status_code, status_message, is_error, cost_usd, app_id, session_id, attributes) VALUES `)
+	args := make([]any, 0, len(batch)*spanColumns)
+	for i, sp := range batch {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		b.WriteString("(")
+		for c := 1; c <= spanColumns; c++ {
+			if c > 1 {
+				b.WriteString(",")
+			}
+			b.WriteString("$" + strconv.Itoa(i*spanColumns+c))
+			if c == spanColumns {
+				b.WriteString("::JSONB")
+			}
+		}
+		b.WriteString(")")
+		attrs, err := json.Marshal(sp.Attributes)
+		if err != nil {
+			attrs = []byte("{}")
+		}
+		args = append(args, sp.TraceID, sp.SpanID, nullable(sp.ParentSpanID), sp.OwnerID, sp.Service, sp.Name, sp.StartNs, sp.EndNs,
+			sp.StatusCode, nullable(sp.StatusMessage), sp.IsError, sp.CostUSD, nullable(sp.AppID), nullable(sp.SessionID), string(attrs))
+	}
+	b.WriteString(" ON CONFLICT DO NOTHING")
+	_, err := s.pool.Exec(ctx, b.String(), args...)
+	return err
+}
+
+func nullable(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
+}
+
+type Filter struct {
+	AppID      string
+	SessionID  string
+	ErrorsOnly bool
+	SinceNs    int64
+	BeforeNs   int64
+	BeforeID   string
+	Limit      int
+}
+
+type Summary struct {
+	TraceID   string  `json:"trace_id"`
+	Name      string  `json:"name"`
+	Service   string  `json:"service"`
+	AppID     string  `json:"app_id,omitempty"`
+	SessionID string  `json:"session_id,omitempty"`
+	StartNs   int64   `json:"start_ns"`
+	EndNs     int64   `json:"end_ns"`
+	Spans     int     `json:"spans"`
+	Errors    int     `json:"errors"`
+	CostUSD   float64 `json:"cost_usd"`
+}
+
+func (s *Store) List(ctx context.Context, f Filter) ([]Summary, bool, error) {
+	if f.Limit <= 0 {
+		f.Limit = 50
+	}
+	where := []string{"r.parent_span_id IS NULL", "r.start_ns >= $1"}
+	args := []any{f.SinceNs}
+	add := func(cond string, v any) {
+		args = append(args, v)
+		where = append(where, strings.ReplaceAll(cond, "?", "$"+strconv.Itoa(len(args))))
+	}
+	if f.AppID != "" {
+		add("r.app_id = ?", f.AppID)
+	}
+	if f.SessionID != "" {
+		add("r.session_id = ?", f.SessionID)
+	}
+	if f.BeforeNs > 0 {
+		args = append(args, f.BeforeNs, f.BeforeID)
+		n := len(args)
+		where = append(where, fmt.Sprintf("(r.start_ns < $%d OR (r.start_ns = $%d AND r.trace_id < $%d))", n-1, n-1, n))
+	}
+	if f.ErrorsOnly {
+		where = append(where, "EXISTS (SELECT 1 FROM gateway_trace_spans e WHERE e.trace_id = r.trace_id AND e.is_error)")
+	}
+	args = append(args, f.Limit+1)
+	rows, err := s.pool.Query(ctx, `SELECT r.trace_id, r.name, r.service, COALESCE(r.app_id, ''), COALESCE(r.session_id, ''), r.start_ns, r.end_ns
+		FROM gateway_trace_spans r WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY r.start_ns DESC, r.trace_id DESC LIMIT $`+strconv.Itoa(len(args)), args...)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []Summary
+	seen := map[string]bool{}
+	for rows.Next() {
+		var sm Summary
+		if err := rows.Scan(&sm.TraceID, &sm.Name, &sm.Service, &sm.AppID, &sm.SessionID, &sm.StartNs, &sm.EndNs); err != nil {
+			rows.Close()
+			return nil, false, err
+		}
+		if !seen[sm.TraceID] {
+			seen[sm.TraceID] = true
+			out = append(out, sm)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	more := len(out) > f.Limit
+	if more {
+		out = out[:f.Limit]
+	}
+	if len(out) == 0 {
+		return out, false, nil
+	}
+	ids := make([]string, len(out))
+	idx := map[string]int{}
+	for i, sm := range out {
+		ids[i] = sm.TraceID
+		idx[sm.TraceID] = i
+	}
+	agg, err := s.pool.Query(ctx, `SELECT trace_id, COUNT(*), SUM(CASE WHEN is_error THEN 1 ELSE 0 END), SUM(cost_usd), MIN(start_ns), MAX(end_ns)
+		FROM gateway_trace_spans WHERE trace_id = ANY($1) AND start_ns >= $2 GROUP BY trace_id`, ids, f.SinceNs)
+	if err != nil {
+		return nil, false, err
+	}
+	defer agg.Close()
+	for agg.Next() {
+		var id string
+		var n, e int
+		var cost float64
+		var lo, hi int64
+		if err := agg.Scan(&id, &n, &e, &cost, &lo, &hi); err != nil {
+			return nil, false, err
+		}
+		if i, ok := idx[id]; ok {
+			out[i].Spans, out[i].Errors, out[i].CostUSD = n, e, cost
+			out[i].StartNs = min(out[i].StartNs, lo)
+			out[i].EndNs = max(out[i].EndNs, hi)
+		}
+	}
+	return out, more, agg.Err()
+}
+
+func (s *Store) Get(ctx context.Context, traceID string) ([]Span, bool, error) {
+	limit := s.opt.MaxSpansPerTrace
+	if limit <= 0 {
+		limit = 10000
+	}
+	rows, err := s.pool.Query(ctx, `SELECT trace_id, span_id, COALESCE(parent_span_id, ''), service, name, start_ns, end_ns, status_code, COALESCE(status_message, ''), is_error, cost_usd, COALESCE(app_id, ''), COALESCE(session_id, ''), attributes
+		FROM gateway_trace_spans WHERE trace_id = $1 ORDER BY start_ns, span_id LIMIT $2`, traceID, limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	var out []Span
+	for rows.Next() {
+		var sp Span
+		var attrs []byte
+		if err := rows.Scan(&sp.TraceID, &sp.SpanID, &sp.ParentSpanID, &sp.Service, &sp.Name, &sp.StartNs, &sp.EndNs, &sp.StatusCode, &sp.StatusMessage, &sp.IsError, &sp.CostUSD, &sp.AppID, &sp.SessionID, &attrs); err != nil {
+			return nil, false, err
+		}
+		if json.Unmarshal(attrs, &sp.Attributes) != nil || sp.Attributes == nil {
+			sp.Attributes = map[string]any{}
+		}
+		out = append(out, sp)
+	}
+	truncated := len(out) > limit
+	if truncated {
+		out = out[:limit]
+	}
+	return out, truncated, rows.Err()
+}

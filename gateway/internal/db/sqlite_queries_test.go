@@ -139,6 +139,7 @@ var postgresOnly = map[string]string{
 	"internal/background/retention.go":  "cleans the identity service's audit tables, only when its database is shared",
 	"internal/db/accounts_repo.go":      "reads the identity service's users table, only when its database is shared",
 	"internal/db/pool.go":               "probes a Postgres catalog while opening a Postgres pool",
+	"internal/traces/keeper.go":         "daily trace partitions exist only on Postgres; on SQLite the keeper only deletes expired rows",
 }
 
 func TestSQLite_EveryGatewayQueryCompilesOnTheSQLiteSchema(t *testing.T) {

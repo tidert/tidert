@@ -38,7 +38,7 @@ type Recorder struct {
 	// dropCount is bumped via atomic so Drops() is lock-free.
 	dropCount atomic.Int64
 
-	observer atomic.Pointer[func(db.UsageEvent)]
+	observers atomic.Pointer[[]func(db.UsageEvent)]
 }
 
 // Observe hands every recorded event to fn on the recorder's own workers,
@@ -47,7 +47,16 @@ func (r *Recorder) Observe(fn func(db.UsageEvent)) {
 	if r == nil || fn == nil {
 		return
 	}
-	r.observer.Store(&fn)
+	for {
+		cur := r.observers.Load()
+		next := []func(db.UsageEvent){fn}
+		if cur != nil {
+			next = append(append(make([]func(db.UsageEvent), 0, len(*cur)+1), *cur...), fn)
+		}
+		if r.observers.CompareAndSwap(cur, &next) {
+			return
+		}
+	}
 }
 
 func NewRecorder(repo *db.UsageRepo, workers, queueSize int) *Recorder {
@@ -148,9 +157,11 @@ func (r *Recorder) worker() {
 				break gather
 			}
 		}
-		if fn := r.observer.Load(); fn != nil {
-			for _, ev := range batch {
-				(*fn)(ev)
+		if fns := r.observers.Load(); fns != nil {
+			for _, fn := range *fns {
+				for _, ev := range batch {
+					fn(ev)
+				}
 			}
 		}
 		r.write(batch)

@@ -1,0 +1,123 @@
+package traces
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"strings"
+	"time"
+
+	"github.com/tidert/tidert/gateway/internal/db"
+)
+
+const (
+	StatusUnset = 0
+	StatusOK    = 1
+	StatusError = 2
+)
+
+type Span struct {
+	TraceID       string         `json:"trace_id"`
+	SpanID        string         `json:"span_id"`
+	ParentSpanID  string         `json:"parent_span_id,omitempty"`
+	OwnerID       string         `json:"-"`
+	Service       string         `json:"service"`
+	Name          string         `json:"name"`
+	StartNs       int64          `json:"start_ns"`
+	EndNs         int64          `json:"end_ns"`
+	StatusCode    int            `json:"status_code"`
+	StatusMessage string         `json:"status_message,omitempty"`
+	IsError       bool           `json:"is_error"`
+	CostUSD       float64        `json:"cost_usd"`
+	AppID         string         `json:"app_id,omitempty"`
+	SessionID     string         `json:"session_id,omitempty"`
+	Attributes    map[string]any `json:"attributes"`
+}
+
+func (s *Span) derive() {
+	if s.Attributes == nil {
+		s.Attributes = map[string]any{}
+	}
+	if s.StatusCode == StatusError {
+		s.IsError = true
+	}
+	for k, v := range s.Attributes {
+		switch {
+		case s.AppID == "" && strings.HasSuffix(k, ".app_id"):
+			s.AppID, _ = v.(string)
+		case s.SessionID == "" && strings.HasSuffix(k, ".session_id"):
+			s.SessionID, _ = v.(string)
+		case k == "gateway.cost.usd":
+			if f, ok := v.(float64); ok {
+				s.CostUSD = f
+			}
+		case strings.HasSuffix(k, ".tool.error") || k == "error.type":
+			if str, ok := v.(string); ok && str != "" {
+				s.IsError = true
+			}
+		}
+	}
+}
+
+func FromUsage(e db.UsageEvent) Span {
+	end := e.At
+	if end.IsZero() {
+		end = time.Now()
+	}
+	start := end.Add(-time.Duration(e.LatencyMS) * time.Millisecond)
+	s := Span{
+		SpanID:  randomHex(8),
+		OwnerID: e.UserID,
+		Service: "gateway",
+		Name:    "chat " + e.Model,
+		StartNs: start.UnixNano(),
+		EndNs:   end.UnixNano(),
+		Attributes: map[string]any{
+			"gen_ai.system":                    e.Provider,
+			"gen_ai.request.model":             e.Model,
+			"gen_ai.usage.input_tokens":        float64(e.PromptTokens),
+			"gen_ai.usage.output_tokens":       float64(e.CompletionTokens),
+			"gateway.usage.cache_read_tokens":  float64(e.CacheReadTokens),
+			"gateway.usage.cache_write_tokens": float64(e.CacheWriteTokens),
+			"gateway.cost.usd":                 e.TotalCostUSD,
+			"gateway.cost.upstream_usd":        e.UpstreamCostUSD,
+			"gateway.latency_ms":               float64(e.LatencyMS),
+			"gateway.kind":                     e.Kind,
+		},
+	}
+	if e.TraceID != nil && e.ParentSpanID != nil {
+		s.TraceID, s.ParentSpanID = *e.TraceID, *e.ParentSpanID
+	} else {
+		s.TraceID = randomHex(16)
+	}
+	if e.ServedBy != "" {
+		s.Attributes["gateway.served_by"] = e.ServedBy
+	}
+	if e.Attempts > 1 {
+		s.Attributes["gateway.attempts"] = float64(e.Attempts)
+	}
+	put := func(k string, v *string) {
+		if v != nil && *v != "" {
+			s.Attributes[k] = *v
+		}
+	}
+	put("gateway.app_id", e.AppID)
+	put("gateway.session_id", e.ExternalSID)
+	put("gateway.agent_id", e.AgentID)
+	put("gateway.run_id", e.RunID)
+	if e.ErrorClass != nil && *e.ErrorClass != "" {
+		s.StatusCode = StatusError
+		s.StatusMessage = *e.ErrorClass
+		if e.ErrorCode != nil && *e.ErrorCode != "" {
+			s.StatusMessage += ": " + *e.ErrorCode
+		}
+		s.Attributes["error.type"] = *e.ErrorClass
+	}
+	s.derive()
+	return s
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

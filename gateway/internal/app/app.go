@@ -34,6 +34,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/safego"
 	"github.com/tidert/tidert/gateway/internal/server"
 	"github.com/tidert/tidert/gateway/internal/telemetry/callspans"
+	"github.com/tidert/tidert/gateway/internal/traces"
 	"github.com/tidert/tidert/gateway/internal/usage"
 )
 
@@ -188,13 +189,13 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	}
 
 	var recorder *usage.Recorder
+	var traceStore *traces.Store
 	if pool != nil {
 		// Sized for sustained 5K req/s: 8 workers draining a 32K-event
 		// queue. With ~5 ms per insert that's a drain rate of ~1600 evt/s
 		// per worker → 12 800 evt/s aggregate, comfortable margin above
 		// the gateway's actual throughput. Queue holds a 6 s burst.
 		recorder = usage.NewRecorder(db.NewUsageRepo(pool), 8, 32768)
-		a.onClose(recorder.Shutdown)
 		if observe, stop, err := callspans.Start(ctx); err != nil {
 			log.Warn().Err(err).Msg("model call traces are off: the OpenTelemetry exporter could not start")
 		} else if observe != nil {
@@ -202,6 +203,20 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 			a.onClose(stopWithin("model call traces", stop))
 			log.Info().Msg("model calls are exported as OpenTelemetry spans")
 		}
+		if cfg.Traces.Enabled {
+			traceStore = traces.NewStore(pool, traces.Options{
+				RetentionDays:    cfg.Traces.RetentionDays,
+				QueueSize:        cfg.Traces.QueueSize,
+				Workers:          cfg.Traces.Workers,
+				BatchSize:        cfg.Traces.BatchSize,
+				MaxSpansPerTrace: cfg.Traces.MaxSpansPerTrace,
+			})
+			traceStore.Keep(ctx)
+			recorder.Observe(func(e db.UsageEvent) { traceStore.Record([]traces.Span{traces.FromUsage(e)}) })
+			a.onClose(traceStore.Shutdown)
+			log.Info().Int("retention_days", cfg.Traces.RetentionDays).Msg("traces are stored and shown in the dashboard")
+		}
+		a.onClose(recorder.Shutdown)
 	}
 
 	var credRepo *credentials.Repo
@@ -412,6 +427,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		Products:      productStore,
 		Directory:     userDir,
 		Prices:        prices,
+		Traces:        traceStore,
 	})
 
 	ok = true

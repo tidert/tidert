@@ -1,0 +1,71 @@
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { api, GatewayApiError } from "./client";
+
+export type TraceSpan = {
+  trace_id: string;
+  span_id: string;
+  parent_span_id?: string;
+  service: string;
+  name: string;
+  start_ns: number;
+  end_ns: number;
+  status_code: number;
+  status_message?: string;
+  is_error: boolean;
+  cost_usd: number;
+  app_id?: string;
+  session_id?: string;
+  attributes: Record<string, unknown>;
+};
+
+export type TraceSummary = {
+  trace_id: string;
+  name: string;
+  service: string;
+  app_id?: string;
+  session_id?: string;
+  start_ns: number;
+  end_ns: number;
+  spans: number;
+  errors: number;
+  cost_usd: number;
+};
+
+export type TraceFilters = {
+  appId?: string;
+  sessionId?: string;
+  errorsOnly?: boolean;
+  hours?: number;
+  limit?: number;
+};
+
+export type TracePage = { items: TraceSummary[]; has_more: boolean; next_cursor?: string };
+
+/** The store answers 404 when the gateway runs without TIDE_GATEWAY_TRACES. */
+export const tracesDisabled = (e: unknown) => e instanceof GatewayApiError && e.status === 404;
+
+export function useTraces(f: TraceFilters, before?: string) {
+  const qs = new URLSearchParams();
+  if (f.appId) qs.set("app_id", f.appId);
+  if (f.sessionId) qs.set("session_id", f.sessionId);
+  if (f.errorsOnly) qs.set("errors", "true");
+  if (f.hours) qs.set("hours", String(f.hours));
+  qs.set("limit", String(f.limit ?? 50));
+  if (before) qs.set("before", before);
+  return useQuery({
+    queryKey: ["traces", "list", f, before ?? ""],
+    queryFn: () => api<TracePage>(`/admin/traces?${qs}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: before ? false : 15_000,
+    retry: (n, e) => !tracesDisabled(e) && n < 2,
+  });
+}
+
+export function useTrace(traceId: string) {
+  return useQuery({
+    queryKey: ["traces", "detail", traceId],
+    queryFn: () => api<{ trace_id: string; spans: TraceSpan[]; truncated: boolean }>(`/admin/traces/${encodeURIComponent(traceId)}`),
+    enabled: /^[0-9a-f]{32}$/.test(traceId),
+    retry: (n, e) => !tracesDisabled(e) && !(e instanceof GatewayApiError && e.status === 404) && n < 2,
+  });
+}

@@ -1,0 +1,225 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net/http"
+	"testing"
+	"time"
+
+	coltrace "go.opentelemetry.io/proto/otlp/collector/trace/v1"
+	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
+	resourcepb "go.opentelemetry.io/proto/otlp/resource/v1"
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/tidert/tidert/gateway/internal/config"
+)
+
+const (
+	storedTrace = "4bf92f3577b34da6a3ce929d0e0e4736"
+	storedTurn  = "00f067aa0ba902b7"
+)
+
+func runtimeExport(t *testing.T) []byte {
+	t.Helper()
+	tid := []byte{0x4b, 0xf9, 0x2f, 0x35, 0x77, 0xb3, 0x4d, 0xa6, 0xa3, 0xce, 0x92, 0x9d, 0x0e, 0x0e, 0x47, 0x36}
+	now := time.Now()
+	sv := func(k, v string) *commonpb.KeyValue {
+		return &commonpb.KeyValue{Key: k, Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_StringValue{StringValue: v}}}
+	}
+	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
+		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{sv("service.name", "tide")}},
+		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{{
+			TraceId: tid, SpanId: []byte{0, 0xf0, 0x67, 0xaa, 0x0b, 0xa9, 0x02, 0xb7}, Name: "agent turn",
+			StartTimeUnixNano: uint64(now.Add(-3 * time.Second).UnixNano()), EndTimeUnixNano: uint64(now.UnixNano()),
+			Attributes: []*commonpb.KeyValue{sv("tide.app_id", "support"), sv("tide.session_id", "s1"), sv("tide.agent_id", "assistant")},
+		}}}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+func (g *gateway) export(body []byte, headers ...string) int {
+	g.t.Helper()
+	req, _ := http.NewRequest("POST", g.url+"/v1/traces", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/x-protobuf")
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return resp.StatusCode
+}
+
+func TestTraceStore_ATurnAndItsModelCallsAreOneStoredTraceForTheDashboard(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	up.reply = usageCostReply(false, 0.004)
+	user := bearer(id.token(t, "c1"))
+	if code := g.export(runtimeExport(t), user...); code != 200 {
+		t.Fatalf("OTLP export: %d", code)
+	}
+	traced := append(append([]string{}, user...), "traceparent", "00-"+storedTrace+"-"+storedTurn+"-01", "X-Runtime-Session-Id", "s1")
+	if code, out := g.do("POST", "/v1/chat/completions", chatOf("hello"), traced...); code != 200 {
+		t.Fatalf("chat: %d %s", code, out)
+	}
+
+	var list struct {
+		Items []struct {
+			TraceID string  `json:"trace_id"`
+			Name    string  `json:"name"`
+			Spans   int     `json:"spans"`
+			CostUSD float64 `json:"cost_usd"`
+			AppID   string  `json:"app_id"`
+		} `json:"items"`
+	}
+	eventually(t, "the trace with its model call", func() bool {
+		_, out := g.do("GET", "/admin/traces", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &list)
+		return len(list.Items) == 1 && list.Items[0].Spans == 2
+	})
+	if it := list.Items[0]; it.TraceID != storedTrace || it.Name != "agent turn" || it.CostUSD <= 0 || it.AppID != "support" {
+		t.Fatalf("%+v", it)
+	}
+
+	var detail struct {
+		Spans []struct {
+			SpanID       string         `json:"span_id"`
+			ParentSpanID string         `json:"parent_span_id"`
+			Service      string         `json:"service"`
+			Name         string         `json:"name"`
+			CostUSD      float64        `json:"cost_usd"`
+			Attributes   map[string]any `json:"attributes"`
+		} `json:"spans"`
+	}
+	_, out := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &detail); err != nil || len(detail.Spans) != 2 {
+		t.Fatalf("detail: %v %s", err, out)
+	}
+	call := detail.Spans[1]
+	if detail.Spans[0].SpanID == storedTurn {
+		call = detail.Spans[1]
+	} else {
+		call = detail.Spans[0]
+	}
+	if call.Service != "gateway" || call.ParentSpanID != storedTurn || call.CostUSD <= 0 || call.Attributes["gen_ai.usage.input_tokens"] == nil {
+		t.Fatalf("the model call is not under its turn with its cost: %+v", call)
+	}
+
+	if code, _ := g.do("GET", "/admin/traces", nil, user...); code != http.StatusForbidden {
+		t.Fatalf("a non-admin read the traces: %d", code)
+	}
+	if code, _ := g.do("GET", "/admin/traces/not-a-trace", nil, g.adminAuth...); code != http.StatusBadRequest {
+		t.Fatalf("a bad id: %d", code)
+	}
+	if code := g.export([]byte("garbage"), user...); code != http.StatusBadRequest {
+		t.Fatalf("a garbage export: %d", code)
+	}
+	if code := g.export(runtimeExport(t)); code != http.StatusUnauthorized {
+		t.Fatalf("an anonymous export: %d", code)
+	}
+}
+
+func TestTraceStore_OffByDefaultTheRoutesDoNotExist(t *testing.T) {
+	id := newIssuer(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	if code := g.export(runtimeExport(t), bearer(id.token(t, "c1"))...); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Fatalf("export without the store: %d", code)
+	}
+	if code, _ := g.do("GET", "/admin/traces", nil, g.adminAuth...); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+		t.Fatalf("list without the store: %d", code)
+	}
+}
+
+func TestSessionAnalysis_TheSessionAPIExplainsWhereTheMoneyWent(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	up.reply = usageCostReply(false, 0.004)
+	user := bearer(id.token(t, "c1"))
+	answer := append(append([]string{}, user...), "X-Runtime-Session-Id", "s-why", "X-Runtime-Agent-Role", "worker", "traceparent", "00-"+storedTrace+"-"+storedTurn+"-01")
+	summary := append(append([]string{}, user...), "X-Runtime-Session-Id", "s-why", "X-Runtime-Agent-Role", "compaction")
+	g.do("POST", "/v1/chat/completions", chatOf("answer"), answer...)
+	g.do("POST", "/v1/chat/completions", chatOf("summary"), summary...)
+	g.do("POST", "/v1/chat/completions", chatOf("summary"), summary...)
+
+	var s struct {
+		Events []struct {
+			AgentRole       *string `json:"agent_role"`
+			TraceID         *string `json:"trace_id"`
+			CacheReadTokens *int64  `json:"cache_read_tokens"`
+			PromptTokens    int64   `json:"prompt_tokens"`
+			CostUSD         float64 `json:"cost_usd"`
+		} `json:"events"`
+		Truncated bool `json:"truncated"`
+		Analysis  struct {
+			CostUSD float64 `json:"cost_usd"`
+			ByRole  []struct {
+				Role       string `json:"role"`
+				Background bool   `json:"background"`
+				Calls      int    `json:"calls"`
+			} `json:"by_role"`
+			Turns []struct {
+				TraceID         string `json:"trace_id"`
+				Calls           int    `json:"calls"`
+				BackgroundCalls int    `json:"background_calls"`
+			} `json:"turns"`
+			Signals []struct {
+				Kind string `json:"kind"`
+			} `json:"signals"`
+		} `json:"analysis"`
+	}
+	eventually(t, "three calls in the session", func() bool {
+		_, out := g.do("GET", "/admin/usage/sessions/s-why", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &s)
+		return len(s.Events) == 3
+	})
+	if s.Truncated || s.Events[0].AgentRole == nil || *s.Events[0].AgentRole != "worker" || s.Events[0].TraceID == nil || *s.Events[0].TraceID != storedTrace || s.Events[0].CacheReadTokens == nil {
+		t.Fatalf("events lack the new fields: %+v", s.Events[0])
+	}
+	if s.Events[0].PromptTokens == 0 || s.Events[0].CostUSD <= 0 {
+		t.Fatalf("existing fields changed: %+v", s.Events[0])
+	}
+	roles := map[string]int{}
+	for _, r := range s.Analysis.ByRole {
+		roles[r.Role] = r.Calls
+		if r.Role == "compaction" && !r.Background {
+			t.Fatal("summaries are background calls")
+		}
+	}
+	if roles["worker"] != 1 || roles["compaction"] != 2 || len(s.Analysis.Turns) != 1 || s.Analysis.Turns[0].BackgroundCalls != 2 {
+		t.Fatalf("analysis: %+v", s.Analysis)
+	}
+	found := false
+	for _, sg := range s.Analysis.Signals {
+		found = found || sg.Kind == "background_cost"
+	}
+	if !found {
+		t.Fatalf("two thirds of the cost in summaries was not named: %+v", s.Analysis.Signals)
+	}
+	if code, _ := g.do("GET", "/admin/usage/sessions/s-why?limit=2", nil, g.adminAuth...); code != 200 {
+		t.Fatalf("limit: %d", code)
+	}
+	var cut struct {
+		Events    []any `json:"events"`
+		Truncated bool  `json:"truncated"`
+	}
+	_, out := g.do("GET", "/admin/usage/sessions/s-why?limit=2", nil, g.adminAuth...)
+	if json.Unmarshal(out, &cut) != nil || len(cut.Events) != 2 || !cut.Truncated {
+		t.Fatalf("a long session is not cut at the limit: %s", out)
+	}
+}

@@ -1,0 +1,63 @@
+import { describe, it, expect } from "vitest";
+import { buildTrace, visibleRows, defaultOpen } from "./tree";
+import type { TraceSpan } from "@/lib/api/traces";
+
+const T = "4bf92f3577b34da6a3ce929d0e0e4736";
+const ms = (n: number) => 1_000_000_000_000 + n * 1e6;
+function span(id: string, parent: string | undefined, name: string, start: number, end: number, extra: Partial<TraceSpan> = {}): TraceSpan {
+  return { trace_id: T, span_id: id, parent_span_id: parent, service: "tide", name, start_ns: ms(start), end_ns: ms(end), status_code: 0, is_error: false, cost_usd: 0, attributes: {}, ...extra };
+}
+
+const spans: TraceSpan[] = [
+  span("root", undefined, "agent turn", 0, 10000, { attributes: { "tide.agent_id": "assistant", "tide.turn_id": "t1" } }),
+  span("m1", "root", "chat anthropic/claude-sonnet-5.5", 100, 2000, { service: "gateway", cost_usd: 0.02, attributes: { "gen_ai.request.model": "anthropic/claude-sonnet-5.5", "gen_ai.usage.input_tokens": 18000, "gen_ai.usage.output_tokens": 300, "gateway.usage.cache_read_tokens": 16000 } }),
+  span("spawn", "root", "tool agent_spawn.agent", 2100, 8000),
+  span("w1", "root", "agent turn", 2120, 7000, { attributes: { "tide.agent_id": "mail_writer", "tide.turn_id": "t2" } }),
+  span("w1m", "w1", "chat anthropic/claude-haiku-5.5", 2200, 3000, { service: "gateway", cost_usd: 0.001, attributes: { "gen_ai.request.model": "anthropic/claude-haiku-5.5", "gen_ai.usage.input_tokens": 17000, "gen_ai.usage.output_tokens": 500 } }),
+  span("w1d1", "w1", "tool mcp.gmail_create_draft", 3100, 3500, { is_error: true, status_message: "Write this mail in English" }),
+  span("w1d2", "w1", "tool mcp.gmail_create_draft", 4000, 4400),
+  span("w2", "root", "agent turn", 2130, 6000, { attributes: { "tide.agent_id": "mail_writer", "tide.turn_id": "t3" } }),
+  span("w2d", "w2", "tool mcp.gmail_create_draft", 3000, 3400, { is_error: true }),
+];
+
+describe("buildTrace", () => {
+  const t = buildTrace(spans);
+
+  it("puts each sub-agent under the delegation that started it, with its own calls and tools", () => {
+    const root = t.roots[0];
+    expect(root.kind).toBe("agent");
+    expect(root.label).toBe("assistant");
+    expect(root.detail).toBe("claude-sonnet-5.5");
+    const spawn = root.children.find((c) => c.kind === "handoff")!;
+    expect(spawn.children.map((c) => c.id)).toEqual(["w1", "w2"]);
+    expect(t.steps.get("w1")!.detail).toBe("claude-haiku-5.5");
+  });
+
+  it("adds up cost through the tree and counts the trace", () => {
+    expect(t.roots[0].total).toBeCloseTo(0.021);
+    expect(t.cost).toBeCloseTo(0.021);
+    expect(t.modelCalls).toBe(2);
+    expect(t.toolCalls).toBe(4);
+    expect(t.errors).toBe(2);
+    expect(t.agents).toBe(3);
+    expect(t.duration).toBe(10000);
+    expect(t.steps.get("m1")!.cacheRead).toBe(16000);
+  });
+
+  it("marks a tool that succeeded after a refusal, and an agent that ended on a refusal", () => {
+    expect(t.steps.get("w1d2")!.retry).toBe(true);
+    expect(t.steps.get("w1")!.endedOnError).toBe(false);
+    expect(t.steps.get("w2")!.endedOnError).toBe(true);
+    expect(t.steps.get("w1d1")!.statusMessage).toBe("Write this mail in English");
+  });
+
+  it("opens what matters and filters to errors with their path", () => {
+    const open = defaultOpen(t);
+    expect(open.has("root")).toBe(true);
+    expect(open.has("w2")).toBe(true);
+    const errs = visibleRows(t, open, { errorsOnly: true }).map((r) => r.step.id);
+    expect(errs).toEqual(["root", "spawn", "w1", "w1d1", "w2", "w2d"]);
+    const q = visibleRows(t, new Set(), { query: "haiku" }).map((r) => r.step.id);
+    expect(q).toContain("w1m");
+  });
+});
