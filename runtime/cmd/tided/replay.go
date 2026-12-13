@@ -62,8 +62,11 @@ type source struct {
 	tools     map[string]int
 	tokensIn  int64
 	tokensOut int64
+	upTo      []tokens
 	results   bytes.Buffer
 }
+
+type tokens struct{ in, out int64 }
 
 const replayUsage = `usage: tided replay -events FILE [flags]
 
@@ -205,6 +208,9 @@ func readSource(path string) (*source, error) {
 						}
 					}
 					if strings.TrimSpace(text) != "" {
+						if len(src.messages) > 0 {
+							src.upTo = append(src.upTo, tokens{src.tokensIn, src.tokensOut})
+						}
 						src.messages = append(src.messages, text)
 					}
 				}
@@ -229,6 +235,7 @@ func readSource(path string) (*source, error) {
 			return nil, err
 		}
 	}
+	src.upTo = append(src.upTo, tokens{src.tokensIn, src.tokensOut})
 	if src.session == "" {
 		return nil, errors.New("the events file is empty")
 	}
@@ -246,13 +253,13 @@ func printPlan(w io.Writer, o replayOpts, src *source, turns int) {
 	fmt.Fprintf(w, "original    %s (agent %s)\n", src.session, src.agent)
 	fmt.Fprintf(w, "replay      %d of %d user messages on %s, agent %s, model %s\n", turns, len(src.messages), o.runtime, o.agent, model)
 	fmt.Fprintf(w, "tools       %d recorded results answer the tools; a tool the original never called is refused\n", src.toolCalls)
-	fmt.Fprintf(w, "original    %d input and %d output tokens\n", src.tokensIn, src.tokensOut)
-	share := 1.0
-	if len(src.messages) > 0 {
-		share = float64(turns) / float64(len(src.messages))
+	used := tokens{src.tokensIn, src.tokensOut}
+	if turns > 0 && turns <= len(src.upTo) {
+		used = src.upTo[turns-1]
 	}
+	fmt.Fprintf(w, "original    %d input and %d output tokens for these messages (%d and %d in all)\n", used.in, used.out, src.tokensIn, src.tokensOut)
 	if o.priceIn > 0 || o.priceOut > 0 {
-		cost := (float64(src.tokensIn)*o.priceIn + float64(src.tokensOut)*o.priceOut) / 1e6 * share
+		cost := (float64(used.in)*o.priceIn + float64(used.out)*o.priceOut) / 1e6
 		fmt.Fprintf(w, "estimate    about $%.2f if the replay uses as many tokens as the original (cache reads make it lower)\n", cost)
 	} else {
 		fmt.Fprintln(w, "estimate    pass -price-in and -price-out (USD per million tokens) for a cost estimate")

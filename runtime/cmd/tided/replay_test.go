@@ -22,6 +22,7 @@ const recorded = `{"seq":1,"type":"session_started","session_id":"orig","app_id"
 {"seq":6,"type":"user_message","session_id":"orig::agent::w1","message":{"role":"user","content":"a sub-agent's task, not the person's"}}
 {"seq":7,"type":"tool_result","session_id":"orig::agent::w1","tool":{"name":"mcp.gmail_create_draft","status":"completed","arguments":{"to":"a@b.c"},"parts":[{"type":"text","text":"draft"}]}}
 {"seq":8,"type":"user_message","session_id":"orig","message":{"role":"user","content":"Now Club Space"}}
+{"seq":9,"type":"token_usage","session_id":"orig","cost":{"tokens_in":1000000,"tokens_out":0}}
 `
 
 type fakeRuntime struct {
@@ -102,8 +103,12 @@ func TestReplay_ACommandRunsTheOriginalMessagesAgainstItsRecordingAndJoinsTheExp
 	if code := runReplay(args, &out, &errOut); code != 0 || len(rt.calls) != 0 {
 		t.Fatalf("without -yes nothing may be sent: code %d, calls %v, %s", code, rt.calls, errOut.String())
 	}
-	if !strings.Contains(out.String(), "2 of 2 user messages") || !strings.Contains(out.String(), "about $2.40") || !strings.Contains(out.String(), "Nothing was sent") {
+	if !strings.Contains(out.String(), "2 of 2 user messages") || !strings.Contains(out.String(), "about $3.40") || !strings.Contains(out.String(), "Nothing was sent") {
 		t.Fatalf("plan: %s", out.String())
+	}
+	out.Reset()
+	if code := runReplay(append(args[:len(args):len(args)], "-turns", "1"), &out, &errOut); code != 0 || !strings.Contains(out.String(), "2000000 input and 100000 output tokens for these messages") || !strings.Contains(out.String(), "about $2.40") {
+		t.Fatalf("the estimate of the first message counts only its own tokens: %s", out.String())
 	}
 
 	out.Reset()
