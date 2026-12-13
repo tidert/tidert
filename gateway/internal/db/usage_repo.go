@@ -54,6 +54,7 @@ type UsageEvent struct {
 	Temperature          *float64
 	MaxTokens            int
 	ToolsOffered         int
+	CallID               string
 	At                   time.Time
 }
 
