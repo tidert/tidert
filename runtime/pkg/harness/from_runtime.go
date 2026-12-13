@@ -49,8 +49,39 @@ type OneShotInvoker interface {
 	InvokeOneShot(ctx context.Context, req OneShotInvokeRequest) (*OneShotInvokeResult, error)
 }
 
+type HistoryRecall struct {
+	Transcript  func(sessionID string) ([]sessionstore.Message, error)
+	MaxHits     int
+	SnippetSize int
+	ReadChars   int
+}
+
+type RecallHit struct {
+	Session string
+	Seq     uint64
+	Part    int
+	Time    int64
+	Role    string
+	Text    string
+	Score   float64
+}
+
+type Recall struct {
+	Search   func(sessionID, query string, k int) ([]RecallHit, bool)
+	MaxHits  int
+	Share    float64
+	MaxBytes int
+	OnTools  bool
+	ToolMax  int
+	QueryMax int
+}
+
 type EmergencyCompactor interface {
 	CompactSession(ctx context.Context, sessionID, strategy string, keepLast int) error
+}
+
+type PromptCounter interface {
+	CountTexts(ctx context.Context, sessionID, provider, model string, texts []string) ([]int, error)
 }
 
 type CredentialResolver interface {

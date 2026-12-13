@@ -12,11 +12,16 @@ import { TableScroll } from "@/components/ui/table-scroll";
 import { tracesDisabled, useTraces } from "@/lib/api/traces";
 import { dur, usd } from "@/lib/traces/format";
 
-const WINDOWS = [
-  { label: "Last hour", hours: 1 },
-  { label: "Last 24 hours", hours: 24 },
-  { label: "Last 7 days", hours: 24 * 7 },
-];
+function windowsUpTo(retentionDays: number | undefined): { label: string; hours: number }[] {
+  const kept = retentionDays && retentionDays > 0 ? retentionDays : 7;
+  const out = [
+    { label: "Last hour", hours: 1 },
+    { label: "Last 24 hours", hours: 24 },
+    ...[7, 30, 90, 365].filter((d) => d < kept).map((d) => ({ label: d === 365 ? "Last year" : `Last ${d} days`, hours: d * 24 })),
+  ];
+  out.push({ label: `Everything kept (${kept} days)`, hours: kept * 24 });
+  return out;
+}
 
 /**
  * Every stored trace, newest first: one per user message, with its sub-agents,
@@ -74,16 +79,22 @@ export default function TracesList() {
   return (
     <PageContainer>
       <SectionHeader title="Traces" description="One per user message." />
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-end gap-2">
         <SearchPicker label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
         <SearchPicker label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
         <SearchPicker label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
-        <select aria-label="Time window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-9 rounded-md border border-border bg-background px-2 text-sm">
-          {WINDOWS.map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
-        </select>
-        <Button type="button" variant={errorsOnly ? "default" : "outline"} size="sm" aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")}>
-          With errors
-        </Button>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="traces-window" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">window</label>
+          <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs">
+            {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span aria-hidden className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">status</span>
+          <Button type="button" variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")} className="h-8 px-3 font-mono text-xs font-normal">
+            With errors
+          </Button>
+        </div>
       </div>
 
       <TraceSearch params={params} hours={hours} onChange={(k, v) => pick(k, v, k === "tool" && !v ? ["tool_failed"] : [])} />

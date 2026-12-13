@@ -70,14 +70,19 @@ type Host struct {
 	AppConcurrencyCap  func(appID string) int
 
 	// Services.
-	Blobs       BlobLoader
-	Credentials CredentialResolver
-	AppSecrets  AppSecretLookup
-	MediaGen    MediaGenerator
-	Compactor   EmergencyCompactor
+	Blobs             BlobLoader
+	Credentials       CredentialResolver
+	AppSecrets        AppSecretLookup
+	MediaGen          MediaGenerator
+	Compactor         EmergencyCompactor
+	PromptCounter     PromptCounter
+	MessageFramePrior int
 	// PrepareSummary is set when summaries are kept ahead of time; MicroCompactView goes with it.
 	PrepareSummary   func(sessionID, jwt string)
 	MicroCompactView bool
+	History          *HistoryRecall
+	Recall           *Recall
+	SessionCacheSize int
 	// Hooks builds the app hook source; it calls tools through the harness dispatcher.
 	Hooks func(caller ToolDispatcher) HookSource
 
