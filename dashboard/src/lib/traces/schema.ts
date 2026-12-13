@@ -16,13 +16,22 @@ export type JsonSchema = {
   default?: unknown;
 };
 
-export type ToolDef = { name: string; description: string; parameters: JsonSchema | null };
+export type ToolDef = { name: string; description: string; parameters: JsonSchema | null; output: JsonSchema | null };
 
 export type Field = { path: string; type: string; required: boolean; description: string; enum?: unknown[]; depth: number };
 
 export type Issue = { path: string; kind: "missing" | "type" | "unknown" | "enum" | "range" | "unparsable"; message: string };
 
-type RawTool = { type?: string; name?: string; description?: string; parameters?: JsonSchema; input_schema?: JsonSchema; function?: { name?: string; description?: string; parameters?: JsonSchema } };
+type RawTool = {
+  type?: string;
+  name?: string;
+  description?: string;
+  parameters?: JsonSchema;
+  input_schema?: JsonSchema;
+  output_schema?: JsonSchema;
+  outputSchema?: JsonSchema;
+  function?: { name?: string; description?: string; parameters?: JsonSchema; output_schema?: JsonSchema; outputSchema?: JsonSchema };
+};
 
 /** The tools a model call offered, as the model received them. */
 export function readToolDefs(raw: string): ToolDef[] {
@@ -33,6 +42,7 @@ export function readToolDefs(raw: string): ToolDef[] {
       name: t.function?.name ?? t.name ?? "",
       description: t.function?.description ?? t.description ?? "",
       parameters: t.function?.parameters ?? t.parameters ?? t.input_schema ?? null,
+      output: t.function?.output_schema ?? t.function?.outputSchema ?? t.output_schema ?? t.outputSchema ?? null,
     })).filter((t: ToolDef) => t.name);
   } catch {
     return [];
@@ -154,4 +164,28 @@ export function shapeOf(text: string, limit = 60): Shape[] | null {
   };
   walk(v, "", 0);
   return out;
+}
+
+/** A JSON Schema that describes a value, for a tool that declares no output schema: arrays from their first item. */
+export function inferSchema(v: unknown): JsonSchema {
+  if (v === null) return { type: "null" };
+  if (Array.isArray(v)) return v.length ? { type: "array", items: inferSchema(v[0]) } : { type: "array" };
+  if (typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return { type: "object", properties: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, inferSchema(x)])), required: Object.keys(o) };
+  }
+  if (typeof v === "number") return { type: Number.isInteger(v) ? "integer" : "number" };
+  return { type: typeof v };
+}
+
+/** Parses a string that holds JSON, so a tool result wrapped in a string reads as data. */
+export function parseLoose(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  if (!(t.startsWith("{") || t.startsWith("["))) return v;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return v;
+  }
 }

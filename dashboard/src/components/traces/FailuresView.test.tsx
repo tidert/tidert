@@ -44,6 +44,16 @@ describe("Failures", () => {
   });
 });
 
+describe("Failures that do not load", () => {
+  it("say the gateway is too old when it has no failures list, and pass on any other reason", async () => {
+    const { whyNoFailures } = await import("./FailuresView");
+    const { GatewayApiError } = await import("@/lib/api/client");
+    expect(whyNoFailures(new GatewayApiError(400, null, "bad_request: a trace id is 32 hexadecimal characters"))).toMatch(/does not list failures yet/);
+    expect(whyNoFailures(new GatewayApiError(404, null, "not found"))).toMatch(/does not list failures yet/);
+    expect(whyNoFailures(new GatewayApiError(500, null, "query_failed: could not list the failures"))).toBe("query_failed: could not list the failures");
+  });
+});
+
 describe("Problems the agents report", () => {
   it("sit with the failures, can be shown alone and say what the agent tried, what blocked it and what it needs", () => {
     render(<MemoryRouter><FailuresView hours={168} /></MemoryRouter>);
@@ -59,15 +69,5 @@ describe("Problems the agents report", () => {
     const all = within(rows[0]).getByRole("link", { name: "All traces" }).getAttribute("href")!;
     expect(new URLSearchParams(all.split("?")[1]).get("tool")).toBe("context_builder__report_problem");
     expect(new URLSearchParams(all.split("?")[1]).get("error")).toBeNull();
-  });
-});
-
-describe("Failures that do not load", () => {
-  it("say the gateway is too old when it has no failures list, and pass on any other reason", async () => {
-    const { whyNoFailures } = await import("./FailuresView");
-    const { GatewayApiError } = await import("@/lib/api/client");
-    expect(whyNoFailures(new GatewayApiError(400, null, "bad_request: a trace id is 32 hexadecimal characters"))).toMatch(/does not list failures yet/);
-    expect(whyNoFailures(new GatewayApiError(404, null, "not found"))).toMatch(/does not list failures yet/);
-    expect(whyNoFailures(new GatewayApiError(500, null, "query_failed: could not list the failures"))).toBe("query_failed: could not list the failures");
   });
 });
