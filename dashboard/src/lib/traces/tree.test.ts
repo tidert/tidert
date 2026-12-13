@@ -169,6 +169,7 @@ describe("context added by tools that run together", () => {
     const g = contextGrowth(t);
     expect(g.byTool.get("s1")).toMatchObject({ added: 1200, measured: true, group: 2, groupAdded: 2500, before: 10500, after: 13000 });
     expect(g.byTool.get("s2")).toMatchObject({ measured: false, group: 2, groupAdded: 2500 });
+    expect([g.byTool.get("s1")?.lastOfGroup, g.byTool.get("s2")?.lastOfGroup]).toEqual([false, true]);
   });
 });
 

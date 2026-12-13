@@ -2,7 +2,7 @@ import type { Step, Trace } from "./tree";
 
 export type ContextPoint = { stepId: string; at: number; tokens: number; added: number; tools: string[] };
 export type AgentContext = { agentId: string; label: string; model: string; points: ContextPoint[] };
-export type ToolContext = { added: number; measured: boolean; before: number; after: number; group: number; groupAdded: number; call: string };
+export type ToolContext = { added: number; measured: boolean; before: number; after: number; group: number; groupAdded: number; call: string; lastOfGroup: boolean };
 export type ContextGrowth = {
   agents: AgentContext[];
   byModel: Map<string, ContextPoint>;
@@ -42,10 +42,11 @@ export function contextGrowth(t: Trace): ContextGrowth {
       byModel.set(call.id, point);
       if (prev) {
         const before = prev.tokensIn + prev.tokensOut;
+        const last = tools.reduce((a, b) => (b.end > a.end ? b : a), tools[0]);
         for (const tool of tools) {
           const own = resultTokens(tool);
           const alone = tools.length === 1 ? Math.max(added, 0) : null;
-          byTool.set(tool.id, { added: own ?? alone ?? 0, measured: own != null || alone != null, before, after: call.tokensIn, group: tools.length, groupAdded: added, call: call.id });
+          byTool.set(tool.id, { added: own ?? alone ?? 0, measured: own != null || alone != null, before, after: call.tokensIn, group: tools.length, groupAdded: added, call: call.id, lastOfGroup: tool === last });
         }
       }
       prev = call;
