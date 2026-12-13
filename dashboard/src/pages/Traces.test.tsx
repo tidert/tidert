@@ -213,7 +213,7 @@ describe("What the agent saw", () => {
     let tree = screen.getByRole("tree", { name: "Trace steps" });
     fireEvent.click(within(tree).getByText("search_directory").closest("[role=treeitem]")!);
     let card = screen.getByRole("dialog", { name: "Step search_directory" });
-    fireEvent.click(within(card).getByText("Show its arguments and the result the model received"));
+    fireEvent.click(within(card).getByText("Show its schema, its arguments and the result the model received"));
     expect(within(card).getByText(/"q": "Lyon"/)).toBeInTheDocument();
     expect(within(card).getByText("3 promoters found")).toBeInTheDocument();
 
