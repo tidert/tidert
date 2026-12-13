@@ -3,7 +3,9 @@ import { Bot, Check, ChevronRight, Copy, GitFork, Link2, Sparkles, Wrench, X } f
 import { cn } from "@/lib/utils";
 import type { Step, Trace } from "@/lib/traces/tree";
 import { dur, markOf, tok, usd } from "@/lib/traces/format";
-import { freshInput, parseToolError } from "@/lib/traces/insights";
+import { freshInput } from "@/lib/traces/insights";
+import { failedUnder } from "@/lib/traces/failures";
+import { FailedSteps, FailureDetails } from "./FailureDetails";
 import { CallContent } from "./CallContent";
 
 function useCopy(): [string | null, (key: string, text: string) => void] {
@@ -19,7 +21,7 @@ function useCopy(): [string | null, (key: string, text: string) => void] {
   ];
 }
 
-type Props = { step: Step; trace: Trace; color: string; anchor: DOMRect; running: boolean; onClose: () => void };
+type Props = { step: Step; trace: Trace; color: string; anchor: DOMRect; running: boolean; onClose: () => void; onOpen?: (id: string) => void };
 
 function status(s: Step, running: boolean): [string, string] {
   if (running) return ["Running", "hsl(var(--muted-foreground))"];
@@ -29,7 +31,7 @@ function status(s: Step, running: boolean): [string, string] {
   return ["Done", "hsl(var(--primary))"];
 }
 
-export function StepCard({ step: s, trace, color, anchor, running, onClose }: Props) {
+export function StepCard({ step: s, trace, color, anchor, running, onClose, onOpen }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 8 });
 
@@ -83,7 +85,6 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
   }
   const cache = s.tokensIn ? s.cacheRead / s.tokensIn : 0;
   const [copied, copy] = useCopy();
-  const err = s.statusMessage && (s.error || s.endedOnError) ? parseToolError(s.statusMessage) : null;
   const link = () => {
     const u = new URL(window.location.href);
     u.searchParams.set("step", s.id);
@@ -127,12 +128,14 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
         <Section title={s.kind === "agent" ? "Started by" : "Agent"}>{parent.kind === "handoff" ? `${parent.label} (${trace.steps.get(parent.parentId ?? "")?.label ?? ""})` : parent.label}</Section>
       )}
       {s.kind === "tool" && <Section title="Tool" mono>{s.detail}</Section>}
-      {err && (
-        <Section title="Error">
-          <div className="rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-2">
-            {err.code && <span className="mb-1 inline-block rounded border border-destructive/40 px-1.5 font-mono text-[11px] text-destructive">{err.code}</span>}
-            <p className="whitespace-pre-wrap text-[13px] text-destructive">{err.message}</p>
-          </div>
+      {(s.error || s.endedOnError || s.events.some((e) => e.name === "exception")) && (
+        <Section title="Why it failed">
+          <FailureDetails step={s} />
+        </Section>
+      )}
+      {(s.kind === "agent" || s.kind === "handoff") && failedUnder(s).length > 0 && (
+        <Section title={`Failed steps (${failedUnder(s).length})`}>
+          <FailedSteps step={s} trace={trace} onOpen={onOpen} />
         </Section>
       )}
       {s.kind === "model" && (

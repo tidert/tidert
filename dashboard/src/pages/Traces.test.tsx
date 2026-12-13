@@ -297,3 +297,25 @@ describe("Context growth in the waterfall", () => {
     expect(within(lanes).getByText(/61k/)).toBeInTheDocument();
   });
 });
+
+describe("Understanding a failure", () => {
+  it("lists an agent's failed steps with their reason and opens one with its whole message", async () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    const tree = screen.getByRole("tree", { name: "Trace steps" });
+    fireEvent.click(within(tree).getByText("mail_writer").closest("[role=treeitem]")!);
+    const card = screen.getByRole("dialog", { name: "Step mail_writer" });
+    expect(within(card).getByText("Failed steps (1)")).toBeInTheDocument();
+    expect(within(card).getByText(/The agent stopped right after a failed step/)).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: /gmail_create_draft/ }));
+    const step = await screen.findByRole("dialog", { name: "Step gmail_create_draft" });
+    expect(within(step).getByText("The tool answered with an error")).toBeInTheDocument();
+    expect(within(step).getByText("Write this mail in English")).toBeInTheDocument();
+  });
+});
+

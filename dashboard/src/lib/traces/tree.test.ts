@@ -122,3 +122,22 @@ describe("context growth", () => {
     expect(contextAt(g.agents[0], 0)).toBeNull();
   });
 });
+
+describe("why a step failed", () => {
+  it("reads a tool's code, message and fix, a provider's refusal, and says when nothing was recorded", async () => {
+    const { explainFailure, failedUnder } = await import("./failures");
+    const base = { trace_id: "t", status_code: 0, cost_usd: 0 };
+    const draftError = 'tool=mcp.gmail_create_draft: {"status":"error","error":{"code":"invalid_input","message":"Write this mail in English: no thread or saved language is known","fix":"Rewrite the subject and the body in English, then call the same tool again."}}';
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, is_error: false, attributes: { "tide.agent_id": "writer", "tide.turn_id": "a" } },
+      { ...base, span_id: "c", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e9, end_ns: 2e9, is_error: true, status_message: "upstream_error: rate_limit", attributes: { "gen_ai.request.model": "m", "error.type": "upstream_error", "gateway.error.code": "rate_limit", "gateway.error.upstream_status": 429, "gateway.error.detail": "Rate limit reached: 40,000 input tokens per minute" } },
+      { ...base, span_id: "d", parent_span_id: "a", service: "tide", name: "tool mcp.gmail_create_draft", start_ns: 3e9, end_ns: 4e9, is_error: true, status_message: draftError.slice(0, 120), attributes: { "tide.tool.error": draftError } },
+      { ...base, span_id: "x", parent_span_id: "a", service: "tide", name: "tool mcp.find_deal", start_ns: 5e9, end_ns: 6e9, is_error: true, attributes: {} },
+    ]);
+    const draft = explainFailure(t.steps.get("d")!)!;
+    expect(draft).toMatchObject({ source: "tool", code: "invalid_input", message: "Write this mail in English: no thread or saved language is known", fix: "Rewrite the subject and the body in English, then call the same tool again." });
+    expect(explainFailure(t.steps.get("c")!)).toMatchObject({ source: "model", code: "rate_limit", upstreamStatus: 429, message: "Rate limit reached: 40,000 input tokens per minute" });
+    expect(explainFailure(t.steps.get("x")!)?.message).toMatch(/No reason was recorded/);
+    expect(failedUnder(t.steps.get("a")!).map((s) => s.id)).toEqual(["c", "d", "x"]);
+  });
+});

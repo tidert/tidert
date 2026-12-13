@@ -56,6 +56,26 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
 
   const pending = useRef<string | null>(null);
   const [tick, setTick] = useState(0);
+  const jumpTo = (id: string) => {
+    const target = trace.steps.get(id);
+    if (!target) return;
+    setOpen((o) => {
+      const n = new Set(o);
+      let p = target.parentId ? trace.steps.get(target.parentId) : undefined;
+      while (p) {
+        n.add(p.id);
+        p = p.parentId ? trace.steps.get(p.parentId) : undefined;
+      }
+      return n;
+    });
+    setQuery("");
+    setErrorsOnly(false);
+    setNow(trace.duration);
+    pending.current = id;
+    setTick((t) => t + 1);
+  };
+  const jumpRef = useRef(jumpTo);
+  jumpRef.current = jumpTo;
   useEffect(() => {
     if (!focus) return;
     const target = trace.steps.get(focus.id);
@@ -119,18 +139,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         if (!failed.length) return;
         const cur = failed.findIndex((x) => x.id === selectedRef.current);
         const next = failed[(cur + (e.key === "N" ? failed.length - 1 : 1)) % failed.length];
-        setOpen((o) => {
-          const n = new Set(o);
-          let p = next.parentId ? trace.steps.get(next.parentId) : undefined;
-          while (p) {
-            n.add(p.id);
-            p = p.parentId ? trace.steps.get(p.parentId) : undefined;
-          }
-          return n;
-        });
-        setNow(trace.duration);
-        pending.current = next.id;
-        setTick((t) => t + 1);
+        jumpRef.current(next.id);
       }
       if (e.key === "/" && document.activeElement?.tagName !== "INPUT") {
         e.preventDefault();
@@ -398,7 +407,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         </span>
       </div>
 
-      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps)} anchor={selected.rect} running={now < sel.end} onClose={() => setSelected(null)} />}
+      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps)} anchor={selected.rect} running={now < sel.end} onClose={() => setSelected(null)} onOpen={(id) => jumpTo(id)} />}
     </div>
   );
 }
