@@ -32,6 +32,27 @@ cloud preview, and production hardening tips for the app file.
 - Keep secrets in `{{secret.X}}`, never inline in git
 - See [YAML building blocks](../concepts/yaml-surface.md)
 
+## Context and memory
+
+How the daemon keeps long conversations within the model's window, and
+what it brings back from earlier, is set in its config file under
+`runtime.context`, for every app:
+
+```yaml
+runtime:
+  context:
+    recall: true
+    tree: true
+```
+
+`recall` quotes earlier passages of the conversation word for word when
+they are relevant. `tree` lets a compaction take a summary written in
+the background, with no model call. Both are off by default. Every
+setting, its environment variable and its default are listed in
+[Daemon settings](../language/06-context-management.md#daemon-settings-config-file-or-environment).
+An app's own `runtime.context`, in its `app.yaml`, sets its budget,
+strategy and whether its memory is shared across a user's conversations.
+
 ## Traces of agent turns
 
 `tided` sends each agent turn as an OpenTelemetry trace when the
@@ -112,6 +133,13 @@ show it in the call's card. A background worker writes it from a bounded
 queue (`_CONTENT_QUEUE`, 1024) that drops when full, never on the request
 path, and cuts each side at `_CONTENT_MAX_BYTES` (256 KiB). Turn it on only
 where storing your users' prompts is acceptable.
+
+The dashboard's analytics answer any period, up to everything the gateway
+recorded: they read the database in the background and never touch the
+request path. To bound how far back a query may reach, set
+`TIDE_GATEWAY_ANALYTICS_MAX_DAYS` (no bound by default). Traces are kept
+`TIDE_GATEWAY_TRACES_RETENTION_DAYS` days (7 by default); the trace list
+says so, and the dashboard offers windows up to it.
 
 For administrators:
 

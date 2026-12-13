@@ -34,7 +34,9 @@ const data = {
   truncated: false,
   analysis,
 };
-vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageSession: () => ({ isLoading: false, error: null, data }) }));
+const current = { data };
+vi.mock("@/lib/api/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/api/auth")>()), useUserDirectory: () => ({ data: new Map([["u1", { id: "u1", email: "ada@example.com", display_name: null }]]) }) }));
+vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
 
 beforeEach(() => {
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
@@ -56,5 +58,34 @@ describe("Session detail", () => {
     expect(screen.getByRole("link", { name: /open its trace/ })).toHaveAttribute("href", `/traces/${T2}`);
     expect(screen.getByRole("link", { name: /Message 1/ })).toHaveAttribute("href", `/traces/${T1}`);
     expect(screen.getByRole("img", { name: /Tokens sent on each model call/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /ada@example.com/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Their traces" })).toHaveAttribute("href", "/traces?user_id=u1");
+    expect(screen.getByText("Every model call")).toBeInTheDocument();
+  });
+
+  it("marks the compactions on the context and on their message, and explains one that freed nothing", () => {
+    current.data = {
+      ...data,
+      analysis: {
+        ...analysis,
+        runtime_events: [
+          { name: "context measured", at: "2026-12-12T15:15:40Z", trace_id: T2, values: { "context.tokens": 240000 } },
+          { name: "context compacted", at: "2026-12-12T15:15:50Z", trace_id: T2, values: { "compact.tokens_freed": 0, "compact.tokens_before": 240000 } },
+          { name: "context measured", at: "2026-12-12T15:16:00Z", trace_id: T2, values: { "context.tokens": 241000 } },
+        ],
+        signals: [{ kind: "compaction_freed_nothing", severity: "bad", values: { count: 1, compactions: 1 } }, ...analysis.signals],
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={["/sessions/s1"]}>
+        <Routes><Route path="/sessions/:sessionId" element={<SessionDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("1 compaction freed nothing")).toBeInTheDocument();
+    expect(screen.getByText("Counted by the runtime")).toBeInTheDocument();
+    expect(screen.getByText("Compaction freed nothing")).toBeInTheDocument();
+    expect(screen.getByTitle("1 compaction(s), 1 freed nothing")).toBeInTheDocument();
+    current.data = data;
   });
 });
+

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import TracesList from "./TracesList";
 import TraceDetail from "./TraceDetail";
+import Tools from "./Tools";
 import { GatewayApiError } from "@/lib/api/client";
 import type { TraceSpan } from "@/lib/api/traces";
 
@@ -19,7 +20,14 @@ const spans: TraceSpan[] = [
   sp("wd", "w", "tool mcp.gmail_create_draft", 3000, 3500, { is_error: true, status_message: "Write this mail in English" }),
 ];
 
-const state = { list: {} as Record<string, unknown>, detail: {} as Record<string, unknown>, content: {} as Record<string, unknown> };
+const draftStats = { name: "mcp.gmail_create_draft", calls: 20, errors: 5, cost_usd: 0, avg_ms: 800, p50_ms: 700, p95_ms: 1500, max_ms: 2100, top_errors: [{ message: "Write this mail in English", count: 5, trace_id: T }] };
+const state = {
+  list: {} as Record<string, unknown>,
+  detail: {} as Record<string, unknown>,
+  lastFilters: undefined as unknown,
+  content: {} as Record<string, unknown>,
+  stats: { isLoading: false, error: null, data: { hours: 168, spans: 40, complete: true, tools: [draftStats, { ...draftStats, name: "mcp.search_directory", errors: 0, top_errors: [] }], models: [{ ...draftStats, name: "anthropic/claude-sonnet-5.5", errors: 0, top_errors: [], cost_usd: 1.2 }] } } as Record<string, unknown>,
+};
 vi.mock("@/lib/api/usage", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/usage")>()),
   useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }),
@@ -42,7 +50,7 @@ vi.mock("@/lib/api/config", async (orig) => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: () => state.list, useTrace: () => state.detail, useCallContent: () => state.content };
+  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats, useCallContent: () => state.content };
 });
 
 beforeEach(() => {
@@ -181,6 +189,71 @@ describe("Trace detail, what happened", () => {
   });
 });
 
+describe("Search inside traces", () => {
+  it("narrows the list to the traces where a tool failed with a given error", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [] } };
+    render(<MemoryRouter initialEntries={["/traces?tool=mcp.gmail_create_draft&tool_failed=true&error=english&min_cost=0.5"]}><TracesList /></MemoryRouter>);
+    expect(state.lastFilters).toMatchObject({ tool: "mcp.gmail_create_draft", toolFailed: true, errorText: "english", minCostUsd: 0.5 });
+    expect(screen.getByRole("button", { name: /Search inside traces/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("error contains")).toHaveValue("english");
+  });
+});
+
+describe("Tools", () => {
+  it("shows each tool's failure rate and most frequent error, with links to its traces and failures", () => {
+    render(<MemoryRouter><Tools /></MemoryRouter>);
+    const row = screen.getByText("mcp.gmail_create_draft").closest("tr")!;
+    expect(within(row).getByText("25%")).toBeInTheDocument();
+    expect(within(row).getByText("Write this mail in English")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Failures" })).toHaveAttribute("href", "/traces?hours=168&tool=mcp.gmail_create_draft&tool_failed=true");
+    expect(within(screen.getByText("mcp.search_directory").closest("tr")!).queryByRole("link", { name: "Failures" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Trace detail, runtime events", () => {
+  it("marks a compaction that freed nothing on the waterfall, flags it, and lists it in the turn's card", async () => {
+    const withEvents: TraceSpan[] = spans.map((x) =>
+      x.span_id === "root"
+        ? {
+            ...x,
+            events: [
+              { name: "context measured", time_ns: ms(1000), attributes: { "tide.context.tokens": 240000, "tide.context.limit": 251904, "tide.context.pressure": 0.95 } },
+              { name: "context compacted", time_ns: ms(1500), attributes: { "tide.compact.tokens_before": 240000, "tide.compact.tokens_freed": 0, "tide.compact.tokens_after": 240000, "tide.compact.messages_dropped": 0 } },
+              { name: "summary prepared", time_ns: ms(8500), attributes: { "tide.summary.input_tokens": 180000 } },
+            ],
+          }
+        : x,
+    );
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: withEvents, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    const said = screen.getByRole("list", { name: "What happened" });
+    expect(within(said).getByText("Compaction freed nothing")).toBeInTheDocument();
+    expect(within(said).getByText("Context at 95% of the limit")).toBeInTheDocument();
+    const tree = screen.getByRole("tree", { name: "Trace steps" });
+    expect(within(tree).getByLabelText("Compaction freed nothing")).toBeInTheDocument();
+    expect(within(tree).getByLabelText("Summary prepared")).toBeInTheDocument();
+
+    fireEvent.click(within(said).getByText("Compaction freed nothing"));
+    const card = await screen.findByRole("dialog", { name: "Step assistant" });
+    expect(within(card).getByText("Runtime events")).toBeInTheDocument();
+    expect(within(card).getByText(/240k → 240k, 0 messages dropped/)).toBeInTheDocument();
+  });
+});
+
+describe("Traces window", () => {
+  it("offers windows up to how long the gateway keeps traces", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 30 } };
+    render(<MemoryRouter><TracesList /></MemoryRouter>);
+    const options = Array.from((screen.getByLabelText(/window/i) as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toEqual(["Last hour", "Last 24 hours", "Last 7 days", "Everything kept (30 days)"]);
+  });
+});
+
 describe("Call content", () => {
   it("shows what a model call received and answered, message by message, when the gateway keeps it", async () => {
     state.list = { data: { items: [], has_more: false } };
@@ -207,4 +280,3 @@ describe("Call content", () => {
     expect(within(card).getByText(/gmail_create_draft\(\{"to":"lyon@club.test"\}\)/)).toBeInTheDocument();
   });
 });
-
