@@ -1269,6 +1269,7 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 	}
 
 	var generated generatedText
+	generated.keep = h.Content != nil && h.Content.ContentEnabled()
 	acc := usageAccumulator{output: &generated}
 
 	// xmlBuffer accumulates the assistant's content across stream
@@ -1673,7 +1674,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	}
 	attachCost(&event, m, acc.reported)
 	if acc.output != nil {
-		h.offerContent(&event, started, attr, acc.output.b.String())
+		h.offerContent(&event, started, attr, acc.output.choicesOf())
 	}
 	h.Recorder.Record(event)
 	if errClass == "" || event.PromptTokens+event.CompletionTokens > 0 {
