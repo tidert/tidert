@@ -188,7 +188,7 @@ describe("context added by tools that run together", () => {
     const t = buildTrace([
       { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
       { ...base, span_id: "c1", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10000, "gen_ai.usage.output_tokens": 500 } },
-      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "tide.tool.result_tokens": 1200 } },
+      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "runtime.tool.result_tokens": 1200 } },
       { ...base, span_id: "s2", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 5e6, attributes: {} },
       { ...base, span_id: "c2", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 6e6, end_ns: 7e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 13000, "gen_ai.usage.output_tokens": 100 } },
     ]);
@@ -199,3 +199,36 @@ describe("context added by tools that run together", () => {
   });
 });
 
+
+describe("A tool's arguments in the model's answer", () => {
+  it("are found under another spelling of the tool's name and inside a call that runs another tool", async () => {
+    const { toolExchange, argsPreview } = await import("./content");
+    const direct = [{ role: "assistant", text: "", calls: [{ id: "c1", name: "mcp__find_deal", args: '{"venue":"Blitz"}' }] }];
+    expect(toolExchange(direct, null, "", "mcp.find_deal").args).toBe('{"venue":"Blitz"}');
+    const viaRunner = [{ role: "assistant", text: "", calls: [{ id: "c2", name: "context_builder__execute_tool", args: JSON.stringify({ name: "mcp_crm__find_deal", params: { venue: "Club Space" } }) }] }];
+    expect(toolExchange(viaRunner, null, "", "mcp_crm.find_deal").args).toBe('{"venue":"Club Space"}');
+    expect(toolExchange(viaRunner, null, "", "mcp_crm.gmail_send").args).toBeUndefined();
+    expect(argsPreview('{"to":"a@b.c","cc":["x@y.z"]}')).toBe('to: "a@b.c", cc: ["x@y.z"]');
+  });
+});
+
+describe("a tool's schema", () => {
+  it("finds the tool the model was offered, checks the arguments against it and reads the result's structure", async () => {
+    const { readToolDefs, findToolDef, validateArgs, fieldsOf, shapeOf } = await import("./schema");
+    const input = JSON.stringify({
+      messages: [],
+      tools: [{ type: "function", function: { name: "mcp_crm_search_directory", description: "Find promoters", parameters: {
+        type: "object", required: ["query", "kind"], additionalProperties: false,
+        properties: { query: { type: "string", description: "What to look for" }, kind: { type: "string", enum: ["promoter", "venue"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, filters: { type: "object", properties: { city: { type: "string" } } } },
+      } } }],
+    });
+    const def = findToolDef(readToolDefs(input), "mcp_crm.search_directory")!;
+    expect(def.description).toBe("Find promoters");
+    expect(fieldsOf(def.parameters).map((f) => [f.path, f.type, f.required])).toEqual([["query", "string", true], ["kind", "enum", true], ["limit", "integer", false], ["filters", "object", false], ["filters.city", "string", false]]);
+    expect(validateArgs('{"query":"Lyon","kind":"promoter","limit":10}', def.parameters)).toEqual([]);
+    expect(validateArgs('{"query":3,"kind":"club","limit":90,"town":"Lyon"}', def.parameters).map((i) => [i.path, i.kind])).toEqual([["query", "type"], ["kind", "enum"], ["limit", "range"], ["town", "unknown"]]);
+    expect(validateArgs('{"kind":"venue"}', def.parameters).map((i) => i.kind)).toEqual(["missing"]);
+    expect(validateArgs("{not json", def.parameters)[0].kind).toBe("unparsable");
+    expect(shapeOf('{"results":[{"name":"Le Sucre","email":null}],"total":1}')?.map((f) => [f.path, f.type, f.sample])).toEqual([["results", "array of 1", ""], ["results[].name", "string", '"Le Sucre"'], ["results[].email", "null", "null"], ["total", "integer", "1"]]);
+  });
+});

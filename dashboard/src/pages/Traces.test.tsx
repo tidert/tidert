@@ -214,8 +214,8 @@ describe("What the agent saw", () => {
     ];
     const ok = (input: unknown, output: unknown) => ({ isLoading: false, error: null, data: { input: JSON.stringify(input), output: JSON.stringify(output), input_bytes: 1, output_bytes: 1, truncated: false } });
     state.contents = {
-      w1: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }] }, [{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]),
-      w2: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }, { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }, [{ message: { role: "assistant", content: "Done" } }]),
+      w1: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }], tools: [{ type: "function", function: { name: "search_directory", description: "Find promoters by city", parameters: { type: "object", required: ["q"], properties: { q: { type: "string", description: "City or name" } } } } }] }, [{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]),
+      w2: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }, { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] }, { role: "tool", tool_call_id: "c1", content: "{\"count\":3,\"promoters\":[{\"name\":\"Le Sucre\"}]}" }] }, [{ message: { role: "assistant", content: "Done" } }]),
     };
     state.list = { data: { items: [], has_more: false } };
     state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: withCalls, truncated: false }, refetch: vi.fn() };
@@ -228,9 +228,22 @@ describe("What the agent saw", () => {
     let tree = screen.getByRole("tree", { name: "Trace steps" });
     fireEvent.click(within(tree).getByText("search_directory").closest("[role=treeitem]")!);
     let card = screen.getByRole("dialog", { name: "Step search_directory" });
-    fireEvent.click(within(card).getByText("Show its arguments and the result the model received"));
-    expect(within(card).getByText(/"q": "Lyon"/)).toBeInTheDocument();
-    expect(within(card).getByText("3 promoters found")).toBeInTheDocument();
+    fireEvent.click(within(card).getByText("Show its schema, its arguments and the result the model received"));
+    const input = within(card).getByRole("tree", { name: "Input" });
+    expect(input).toHaveTextContent('"q": "Lyon"');
+    expect(within(card).getByText("match the schema")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("radio", { name: "Table" }));
+    expect(within(card).getByRole("table")).toHaveTextContent('q*string"Lyon"');
+    fireEvent.click(within(card).getByRole("tab", { name: "Output" }));
+    expect(within(card).getByRole("tree", { name: "Output" })).toHaveTextContent('"count": 3');
+    fireEvent.click(within(card).getByRole("radio", { name: "Structure" }));
+    expect(within(card).getByText("array of 1")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("tab", { name: "Schema" }));
+    expect(within(card).getByText("Find promoters by city")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("radio", { name: "JSON" }));
+    expect(within(card).getByRole("tree", { name: "Input schema" })).toHaveTextContent('"required": [');
+    expect(within(card).getByText(/inferred from this result/)).toBeInTheDocument();
+    expect(within(card).getByRole("tree", { name: "Output schema" })).toHaveTextContent('"promoters": {');
 
     fireEvent.change(screen.getByLabelText("Search the trace"), { target: { value: "haiku" } });
     tree = screen.getByRole("tree", { name: "Trace steps" });
@@ -400,6 +413,35 @@ describe("A red segment in an agent's bar", () => {
     const step = await screen.findByRole("dialog", { name: "Step gmail_create_draft" });
     expect(within(step).getByText("Why it failed")).toBeInTheDocument();
     expect(within(step).getByText("Write this mail in English")).toBeInTheDocument();
+  });
+});
+
+
+describe("A problem the agent reported", () => {
+  it("marks its step, shows the report on it and lists it on the agent that made it", async () => {
+    const report = sp("wr", "w", "tool context_builder__report_problem", 3600, 3610, { attributes: {
+      "runtime.report.summary": "The draft tool refuses every mail to this promoter", "runtime.report.tried": "Answer the Lyon offer",
+      "runtime.report.blocker": "gmail_create_draft says: Write this mail in English", "runtime.report.severity": "blocking", "runtime.report.needs": "The contact's language",
+    } });
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: [...spans, report], truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    const tree = screen.getByRole("tree", { name: "Trace steps" });
+    expect(within(tree).getByText("reported a problem")).toBeInTheDocument();
+    fireEvent.click(within(tree).getByText("mail_writer").closest("[role=treeitem]")!);
+    const agent = screen.getByRole("dialog", { name: "Step mail_writer" });
+    expect(within(agent).getByText("Problems reported (1)")).toBeInTheDocument();
+    fireEvent.click(within(agent).getByRole("button", { name: /refuses every mail/ }));
+    const step = await screen.findByRole("dialog", { name: /Step .*report_problem/ });
+    const section = within(step).getByText("Problem reported by the agent").parentElement!;
+    expect(within(section).getByText("blocking")).toBeInTheDocument();
+    expect(section).toHaveTextContent("Trying toAnswer the Lyon offer");
+    expect(section).toHaveTextContent("Blocked bygmail_create_draft says: Write this mail in English");
+    expect(section).toHaveTextContent("NeedsThe contact's language");
   });
 });
 
