@@ -120,6 +120,8 @@ type ChatHandler struct {
 }
 
 type usageAccumulator struct {
+	firstAt    time.Time
+	finish     string
 	output     *generatedText
 	prompt     int
 	completion int
@@ -616,17 +618,21 @@ func truncationMsgsToOpenAI(msgs []truncation.Message) []openAIChatMessage {
 type chatAttr struct {
 	RunID, AgentID, AgentRole, AppID, SessionID, EndUser string
 	TraceID, ParentSpanID                                string
+	ClientVersion, Experiment, Variant                   string
 	body                                                 []byte
 }
 
 func chatAttribution(r *http.Request) chatAttr {
 	attr := chatAttr{
-		RunID:     wire.Header(r.Header, "Run-Id"),
-		AgentID:   wire.Header(r.Header, "Agent-Id"),
-		AgentRole: wire.Header(r.Header, "Agent-Role"),
-		AppID:     wire.Header(r.Header, "App-Id"),
-		SessionID: wire.Header(r.Header, "Session-Id"),
-		EndUser:   wire.Header(r.Header, "End-User"),
+		RunID:         wire.Header(r.Header, "Run-Id"),
+		AgentID:       wire.Header(r.Header, "Agent-Id"),
+		AgentRole:     wire.Header(r.Header, "Agent-Role"),
+		AppID:         wire.Header(r.Header, "App-Id"),
+		SessionID:     wire.Header(r.Header, "Session-Id"),
+		EndUser:       wire.Header(r.Header, "End-User"),
+		ClientVersion: wire.Header(r.Header, "Version"),
+		Experiment:    wire.Header(r.Header, "Experiment"),
+		Variant:       wire.Header(r.Header, "Variant"),
 	}
 	attr.TraceID, attr.ParentSpanID = traceParent(r.Header.Get("traceparent"))
 	return attr
@@ -1267,6 +1273,7 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 	}
 
 	var generated generatedText
+	generated.keep = h.Content != nil && h.Content.ContentEnabled()
 	acc := usageAccumulator{output: &generated}
 
 	// xmlBuffer accumulates the assistant's content across stream
@@ -1388,6 +1395,7 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 				finishReasonSeen = true
 			}
 			accumulateUsage(&acc, chunk)
+			noteStreamProgress(&acc, chunk)
 			generated.add(chunk)
 			// Capture content for end-of-stream XML tool-call detection
 			// + remember the last chunk id/model so the corrective
@@ -1557,6 +1565,12 @@ func (h *ChatHandler) recordResponseWithTrail(
 	event := buildEvent(uid, req, started, "")
 	attachAttribution(&event, attr)
 	attachAPIKeyID(&event, r)
+	for _, ch := range resp.Choices {
+		if ch.FinishReason != nil && *ch.FinishReason != "" {
+			event.FinishReason = *ch.FinishReason
+			break
+		}
+	}
 	if u := resp.Usage; u != nil {
 		event.PromptTokens = u.PromptTokens
 		event.CompletionTokens = u.CompletionTokens
@@ -1620,6 +1634,18 @@ func attachAttribution(e *db.UsageEvent, attr chatAttr) {
 		v := attr.SessionID
 		e.ExternalSID = &v
 	}
+	if attr.ClientVersion != "" {
+		v := attr.ClientVersion
+		e.ClientVersion = &v
+	}
+	if attr.Experiment != "" {
+		v := attr.Experiment
+		e.Experiment = &v
+		if attr.Variant != "" {
+			w := attr.Variant
+			e.Variant = &w
+		}
+	}
 	if attr.TraceID != "" {
 		t, p := attr.TraceID, attr.ParentSpanID
 		e.TraceID, e.ParentSpanID = &t, &p
@@ -1655,12 +1681,16 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 		event.CacheReadTokens = max(event.CacheReadTokens, acc.inlineCacheRead)
 	}
 	event.EffectiveTokensTotal = acc.prompt + acc.completion
+	event.FinishReason = acc.finish
+	if !acc.firstAt.IsZero() {
+		event.FirstTokenMS = acc.firstAt.Sub(started).Milliseconds()
+	}
 	if acc.servedBy != "" {
 		event.ServedBy = acc.servedBy
 	}
 	attachCost(&event, m, acc.reported)
 	if acc.output != nil {
-		h.offerContent(&event, started, attr, acc.output.b.String())
+		h.offerContent(&event, started, attr, acc.output.choicesOf())
 	}
 	h.Recorder.Record(event)
 	if errClass == "" || event.PromptTokens+event.CompletionTokens > 0 {
@@ -1997,6 +2027,13 @@ func buildEvent(userID string, req *schemas.BifrostChatRequest, started time.Tim
 	}
 	if errClass != "" {
 		e.ErrorClass = &errClass
+	}
+	if p := req.Params; p != nil {
+		e.Temperature = p.Temperature
+		if p.MaxCompletionTokens != nil {
+			e.MaxTokens = *p.MaxCompletionTokens
+		}
+		e.ToolsOffered = len(p.Tools)
 	}
 	return e
 }
@@ -2743,6 +2780,22 @@ func webSearchesIn(u *schemas.BifrostLLMUsage) int {
 		return max(*u.CompletionTokensDetails.NumSearchQueries, 0)
 	}
 	return 0
+}
+
+func noteStreamProgress(acc *usageAccumulator, chunk *schemas.BifrostStreamChunk) {
+	if chunk == nil || chunk.BifrostChatResponse == nil {
+		return
+	}
+	for _, ch := range chunk.BifrostChatResponse.Choices {
+		if acc.firstAt.IsZero() && ch.ChatStreamResponseChoice != nil && ch.ChatStreamResponseChoice.Delta != nil {
+			if d := ch.ChatStreamResponseChoice.Delta; (d.Content != nil && *d.Content != "") || len(d.ToolCalls) > 0 || (d.Reasoning != nil && *d.Reasoning != "") {
+				acc.firstAt = time.Now()
+			}
+		}
+		if ch.FinishReason != nil && *ch.FinishReason != "" {
+			acc.finish = *ch.FinishReason
+		}
+	}
 }
 
 // ContentSink keeps what a model call received and answered, when the

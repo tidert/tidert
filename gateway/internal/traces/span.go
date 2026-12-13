@@ -113,6 +113,21 @@ func FromUsage(e db.UsageEvent) Span {
 	if e.UserID != "" {
 		s.Attributes["gateway.user_id"] = e.UserID
 	}
+	if e.FinishReason != "" {
+		s.Attributes["gen_ai.response.finish_reasons"] = e.FinishReason
+	}
+	if e.FirstTokenMS > 0 {
+		s.Attributes["gateway.first_token_ms"] = float64(e.FirstTokenMS)
+	}
+	if e.Temperature != nil {
+		s.Attributes["gen_ai.request.temperature"] = *e.Temperature
+	}
+	if e.MaxTokens > 0 {
+		s.Attributes["gen_ai.request.max_tokens"] = float64(e.MaxTokens)
+	}
+	if e.ToolsOffered > 0 {
+		s.Attributes["gateway.tools_offered"] = float64(e.ToolsOffered)
+	}
 	put("gateway.app_id", e.AppID)
 	put("gateway.session_id", e.ExternalSID)
 	put("gateway.agent_id", e.AgentID)
@@ -124,6 +139,19 @@ func FromUsage(e db.UsageEvent) Span {
 			s.StatusMessage += ": " + *e.ErrorCode
 		}
 		s.Attributes["error.type"] = *e.ErrorClass
+		if e.ErrorCode != nil && *e.ErrorCode != "" {
+			s.Attributes["gateway.error.code"] = *e.ErrorCode
+		}
+		if e.UpstreamStatus != nil {
+			s.Attributes["gateway.error.upstream_status"] = float64(*e.UpstreamStatus)
+		}
+		if e.ErrorDetail != nil && *e.ErrorDetail != "" {
+			s.Attributes["gateway.error.detail"] = *e.ErrorDetail
+			s.StatusMessage += " — " + *e.ErrorDetail
+		}
+	}
+	if s.SpanID == "" {
+		s.SpanID = randomHex(8)
 	}
 	if s.SpanID == "" {
 		s.SpanID = randomHex(8)

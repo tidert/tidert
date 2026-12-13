@@ -71,6 +71,20 @@ describe("tool errors", () => {
   });
 });
 
+describe("what the agent saw", () => {
+  it("diffs the messages between two calls and finds a tool's arguments and result", async () => {
+    const { diffMessages, readInput, readOutput, toolExchange } = await import("./content");
+    const before = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(12400) }] }))!.messages;
+    const after = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(275) }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }))!.messages;
+    const d = diffMessages(before, after);
+    expect(d.kept).toBe(1);
+    expect(d.changes.map((c) => [c.kind, c.before, c.after])).toEqual([["changed", 12400, 275], ["added", 0, 17]]);
+    const out = readOutput(JSON.stringify([{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]));
+    expect(toolExchange(out, after, "c1", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+    expect(toolExchange(out, after, "", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+  });
+});
+
 describe("detectors", () => {
   it("does not call an agent's first cache write churn, but flags the calls after it", async () => {
     const { detect } = await import("./insights");
@@ -84,6 +98,18 @@ describe("detectors", () => {
     expect(detect(firstOnly).some((i) => i.title.startsWith("Cache rewritten"))).toBe(false);
     const churn = buildTrace([turn("a"), call("a1", "a", 1, 9000), call("a2", "a", 20, 9000), call("a3", "a", 40, 9000), call("a4", "a", 60, 9000)]);
     expect(detect(churn).find((i) => i.title.startsWith("Cache rewritten"))?.title).toBe("Cache rewritten on 3 calls");
+  });
+});
+
+describe("answers cut at the token limit", () => {
+  it("flags a model call that stopped on max_tokens", async () => {
+    const { detect } = await import("./insights");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0.01 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
+      { ...base, span_id: "c", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.response.finish_reasons": "length" } },
+    ]);
+    expect(detect(t).find((i) => i.title.startsWith("Answer cut"))?.stepId).toBe("c");
   });
 });
 
@@ -115,10 +141,82 @@ describe("context growth", () => {
     ]);
     const g = contextGrowth(t);
     expect(g.agents.map((a) => a.label)).toEqual(["assistant", "mail_writer #1", "mail_writer #2"]);
-    expect(g.byTool.get("t1")).toBe(6000);
-    expect(g.byTool.get("w1t")).toBe(3000);
+    expect(g.byTool.get("t1")).toMatchObject({ added: 6000, measured: true, before: 20500, after: 26500, group: 1 });
+    expect(g.byTool.get("w1t")?.added).toBe(3000);
     expect(g.byModel.get("c3")?.added).toBe(-17800);
     expect(contextAt(g.agents[1], 45)?.tokens).toBe(15000);
     expect(contextAt(g.agents[0], 0)).toBeNull();
+  });
+});
+
+describe("why a step failed", () => {
+  it("reads a tool's code, message and fix, a provider's refusal, and says when nothing was recorded", async () => {
+    const { explainFailure, failedUnder } = await import("./failures");
+    const base = { trace_id: "t", status_code: 0, cost_usd: 0 };
+    const draftError = 'tool=mcp.gmail_create_draft: {"status":"error","error":{"code":"invalid_input","message":"Write this mail in English: no thread or saved language is known","fix":"Rewrite the subject and the body in English, then call the same tool again."}}';
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, is_error: false, attributes: { "tide.agent_id": "writer", "tide.turn_id": "a" } },
+      { ...base, span_id: "c", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e9, end_ns: 2e9, is_error: true, status_message: "upstream_error: rate_limit", attributes: { "gen_ai.request.model": "m", "error.type": "upstream_error", "gateway.error.code": "rate_limit", "gateway.error.upstream_status": 429, "gateway.error.detail": "Rate limit reached: 40,000 input tokens per minute" } },
+      { ...base, span_id: "d", parent_span_id: "a", service: "tide", name: "tool mcp.gmail_create_draft", start_ns: 3e9, end_ns: 4e9, is_error: true, status_message: draftError.slice(0, 120), attributes: { "tide.tool.error": draftError } },
+      { ...base, span_id: "x", parent_span_id: "a", service: "tide", name: "tool mcp.find_deal", start_ns: 5e9, end_ns: 6e9, is_error: true, attributes: {} },
+    ]);
+    const draft = explainFailure(t.steps.get("d")!)!;
+    expect(draft).toMatchObject({ source: "tool", code: "invalid_input", message: "Write this mail in English: no thread or saved language is known", fix: "Rewrite the subject and the body in English, then call the same tool again." });
+    expect(explainFailure(t.steps.get("c")!)).toMatchObject({ source: "model", code: "rate_limit", upstreamStatus: 429, message: "Rate limit reached: 40,000 input tokens per minute" });
+    expect(explainFailure(t.steps.get("x")!)?.message).toMatch(/No reason was recorded/);
+    expect(failedUnder(t.steps.get("a")!).map((s) => s.id)).toEqual(["c", "d", "x"]);
+  });
+});
+
+describe("why a step failed, the quiet cases", () => {
+  it("names a tool that reported success with an error inside, and an interrupted turn", async () => {
+    const { explainFailure } = await import("./failures");
+    const base = { trace_id: "t", status_code: 0, cost_usd: 0 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, is_error: false, attributes: { "tide.agent_id": "writer", "tide.turn_id": "a", "tide.turn.interrupted_by": "the user stopped it" }, events: [{ name: "turn.interrupted", time_ns: 9e9, attributes: { reason: "the user stopped it", phase: "calling the model" } }] },
+      { ...base, span_id: "d", parent_span_id: "a", service: "tide", name: "tool find_deal", start_ns: 1e9, end_ns: 2e9, is_error: true, status_message: '{"status":"error","error":{"code":"not_found","message":"No deal matches G03"}}', attributes: { "tide.tool.error": '{"status":"error","error":{"code":"not_found","message":"No deal matches G03"}}', "tide.tool.error_in_result": true } },
+    ]);
+    expect(explainFailure(t.steps.get("d")!)).toMatchObject({ source: "tool_result", code: "not_found", message: "No deal matches G03" });
+    expect(explainFailure(t.steps.get("a")!)).toMatchObject({ source: "interrupted", message: "the user stopped it (while calling the model)" });
+  });
+});
+
+describe("context added by tools that run together", () => {
+  it("credits each tool with the size of its own result and keeps the group's total", async () => {
+    const { contextGrowth } = await import("./context");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
+      { ...base, span_id: "c1", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10000, "gen_ai.usage.output_tokens": 500 } },
+      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "tide.tool.result_tokens": 1200 } },
+      { ...base, span_id: "s2", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 5e6, attributes: {} },
+      { ...base, span_id: "c2", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 6e6, end_ns: 7e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 13000, "gen_ai.usage.output_tokens": 100 } },
+    ]);
+    const g = contextGrowth(t);
+    expect(g.byTool.get("s1")).toMatchObject({ added: 1200, measured: true, group: 2, groupAdded: 2500, before: 10500, after: 13000 });
+    expect(g.byTool.get("s2")).toMatchObject({ measured: false, group: 2, groupAdded: 2500 });
+    expect([g.byTool.get("s1")?.lastOfGroup, g.byTool.get("s2")?.lastOfGroup]).toEqual([false, true]);
+  });
+});
+
+
+describe("a tool's schema", () => {
+  it("finds the tool the model was offered, checks the arguments against it and reads the result's structure", async () => {
+    const { readToolDefs, findToolDef, validateArgs, fieldsOf, shapeOf } = await import("./schema");
+    const input = JSON.stringify({
+      messages: [],
+      tools: [{ type: "function", function: { name: "mcp_crm_search_directory", description: "Find promoters", parameters: {
+        type: "object", required: ["query", "kind"], additionalProperties: false,
+        properties: { query: { type: "string", description: "What to look for" }, kind: { type: "string", enum: ["promoter", "venue"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, filters: { type: "object", properties: { city: { type: "string" } } } },
+      } } }],
+    });
+    const def = findToolDef(readToolDefs(input), "mcp_crm.search_directory")!;
+    expect(def.description).toBe("Find promoters");
+    expect(fieldsOf(def.parameters).map((f) => [f.path, f.type, f.required])).toEqual([["query", "string", true], ["kind", "enum", true], ["limit", "integer", false], ["filters", "object", false], ["filters.city", "string", false]]);
+    expect(validateArgs('{"query":"Lyon","kind":"promoter","limit":10}', def.parameters)).toEqual([]);
+    expect(validateArgs('{"query":3,"kind":"club","limit":90,"town":"Lyon"}', def.parameters).map((i) => [i.path, i.kind])).toEqual([["query", "type"], ["kind", "enum"], ["limit", "range"], ["town", "unknown"]]);
+    expect(validateArgs('{"kind":"venue"}', def.parameters).map((i) => i.kind)).toEqual(["missing"]);
+    expect(validateArgs("{not json", def.parameters)[0].kind).toBe("unparsable");
+    expect(shapeOf('{"results":[{"name":"Le Sucre","email":null}],"total":1}')?.map((f) => [f.path, f.type, f.sample])).toEqual([["results", "array of 1", ""], ["results[].name", "string", '"Le Sucre"'], ["results[].email", "null", "null"], ["total", "integer", "1"]]);
   });
 });

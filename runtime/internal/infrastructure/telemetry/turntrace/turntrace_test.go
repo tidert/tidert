@@ -349,6 +349,76 @@ func TestTurnTrace_TheContextWorkAfterATurnStaysInItsTrace(t *testing.T) {
 	}
 }
 
+func TestTurnTrace_AnApprovalIsMarkedWithHowLongTheTurnWaited(t *testing.T) {
+	rec, spans := recorder(t)
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}},
+		{Type: sessionstore.EventApprovalRequest, SessionID: "s1", TsUnixNano: at(2), Approval: &sessionstore.ApprovalPayload{ID: "a1", Kind: "tool", ToolName: "gmail_send", RiskLevel: "high"}},
+		{Type: sessionstore.EventApprovalGranted, SessionID: "s1", TsUnixNano: at(47), Approval: &sessionstore.ApprovalPayload{ID: "a1", ToolName: "gmail_send"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(50), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	ev := map[string]sdktrace.Event{}
+	for _, e := range spans.Ended()[0].Events() {
+		ev[e.Name] = e
+	}
+	if _, ok := ev["approval requested"]; !ok {
+		t.Fatalf("no approval request on the turn: %v", ev)
+	}
+	waited := int64(-1)
+	for _, kv := range ev["approval granted"].Attributes {
+		if kv.Key == "tide.approval.wait_ms" {
+			waited = kv.Value.AsInt64()
+		}
+	}
+	if waited != 45000 {
+		t.Fatalf("the turn waited %d ms for the approval, want 45000", waited)
+	}
+}
+
+func TestTurnTrace_AToolErrorKeepsItsWholeMessage(t *testing.T) {
+	long := strings.Repeat("Write this mail in English: no thread or saved language is known for this contact. ", 12)
+	rec, spans := recorder(t)
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "t1", AgentID: "writer"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "gmail_create_draft"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "gmail_create_draft", Status: "error", Error: long}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(3), Turn: &sessionstore.TurnPayload{TurnID: "t1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	for _, s := range spans.Ended() {
+		if s.Name() == "tool gmail_create_draft" && s.Status().Description != strings.TrimSpace(long) {
+			t.Fatalf("the tool error was cut to %d characters of %d", len(s.Status().Description), len(strings.TrimSpace(long)))
+		}
+	}
+}
+
+func TestTurnTrace_AToolSaysHowMuchItsResultAddsToTheContext(t *testing.T) {
+	rec, spans := recorder(t)
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "t1", AgentID: "writer"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "search"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "search", Status: "ok", Parts: []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: strings.Repeat("venue ", 200)}}}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(3), Turn: &sessionstore.TurnPayload{TurnID: "t1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	for _, s := range spans.Ended() {
+		if s.Name() != "tool search" {
+			continue
+		}
+		for _, a := range s.Attributes() {
+			if a.Key == "tide.tool.result_tokens" && a.Value.AsInt64() == 300 {
+				return
+			}
+		}
+		t.Fatalf("attributes: %v", s.Attributes())
+	}
+	t.Fatal("no tool span")
+}
+
 func TestTurnTrace_AToolThatSaysOKButReturnsAnErrorIsAFailure(t *testing.T) {
 	rec, spans := recorder(t)
 	for _, ev := range []sessionstore.Event{
@@ -402,5 +472,48 @@ func TestTurnTrace_AFailedOrInterruptedTurnAlwaysSaysWhy(t *testing.T) {
 	all := strings.Join(descs, "|")
 	if !strings.Contains(all, "model_timeout — no answer after 120 s") || !strings.Contains(all, "the turn failed while running tools, without a reason") || !interrupted {
 		t.Fatalf("turn ends: %q, interrupted event: %v", all, interrupted)
+	}
+}
+
+func TestTurnTrace_AProblemTheAgentReportsShowsInTheTrace(t *testing.T) {
+	rec, spans := recorder(t)
+	args := map[string]any{"summary": "The draft tool refuses every mail to this promoter", "tried": "Answer the Lyon offer", "blocker": "gmail_create_draft says: Write this mail in English", "severity": "Blocking", "needs": "The contact's language"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "t1", AgentID: "writer"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "context_builder__report_problem", Arguments: args}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "context_builder__report_problem", Status: "completed"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(3), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "search_contacts", Arguments: map[string]any{"summary": "not a report"}}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(4), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "search_contacts", Status: "completed"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(5), Turn: &sessionstore.TurnPayload{TurnID: "t1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	got := map[string]map[string]string{}
+	events := map[string]int{}
+	for _, s := range spans.Ended() {
+		got[s.Name()] = map[string]string{}
+		for _, kv := range s.Attributes() {
+			got[s.Name()][string(kv.Key)] = kv.Value.Emit()
+		}
+		for _, e := range s.Events() {
+			events[s.Name()+" "+e.Name]++
+		}
+	}
+	report := got["tool context_builder__report_problem"]
+	if report["tide.report.summary"] != args["summary"] || report["tide.report.severity"] != "blocking" || report["tide.report.needs"] != "The contact's language" || report["tide.report.blocker"] == "" {
+		t.Fatalf("the report is not on its span: %v", report)
+	}
+	if events["tool context_builder__report_problem agent.problem_reported"] != 1 {
+		t.Fatalf("the report has no event: %v", events)
+	}
+	if _, ok := got["tool search_contacts"]["tide.report.summary"]; ok {
+		t.Fatal("an ordinary tool was taken for a report")
+	}
+	for name, a := range got {
+		if strings.HasPrefix(name, "turn") || strings.HasPrefix(name, "agent") {
+			if a["tide.turn.problems_reported"] != "1" {
+				t.Fatalf("the turn does not count the report: %v", a)
+			}
+		}
 	}
 }

@@ -36,10 +36,29 @@ const data = {
   analysis,
 };
 const current = { data };
+const added: unknown[] = [];
+vi.mock("@/lib/api/experiments", () => ({
+  useExperiments: () => ({ data: { experiments: [{ experiment: "memory-tree" }] } }),
+  useAddToExperiment: () => ({ mutate: (v: unknown) => added.push(v), reset: () => {}, isPending: false, isError: false, isSuccess: added.length > 0 }),
+}));
+const pageArgs: Record<string, unknown>[] = [];
+vi.mock("@/lib/api/traces", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/traces")>()),
+  useTrace: (id: string) => ({
+    isLoading: false,
+    data: {
+      trace_id: id,
+      truncated: false,
+      spans: [
+        { trace_id: id, span_id: "turn" + id.slice(0, 4), service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, status_code: 0, is_error: false, cost_usd: 0, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "t" } },
+        { trace_id: id, span_id: "aaaaaaaaaaaaaaa1", parent_span_id: "turn" + id.slice(0, 4), service: "gateway", name: "chat m", start_ns: 1e9, end_ns: 2e9, status_code: 0, is_error: false, cost_usd: 0.01, attributes: { "gen_ai.request.model": "m" } },
+      ],
+    },
+  }),
+  useCallContent: () => ({ isLoading: false, error: null, data: { input: JSON.stringify({ messages: [{ role: "user", content: "Confirm the Lyon date" }] }), output: JSON.stringify([{ message: { role: "assistant", content: "Done, the draft is ready." } }]), input_bytes: 1, output_bytes: 1, truncated: false } }),
+}));
 vi.mock("@/lib/api/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/api/auth")>()), useUserDirectory: () => ({ data: new Map([["u1", { id: "u1", email: "ada@example.com", display_name: null }]]) }) }));
-vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }),
-  useUsageSessionsList: (_d: number, _l: number, user?: string) => ({ isLoading: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: "2026-12-12T10:00:00Z", last_seen_at: "2026-12-12T10:05:00Z", events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 1, errors: 0, cache_hits: 0, failovers: 0 }].filter(() => !user || user === "u1") } }),
-  useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
+vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }), useSessionsPage: (f: Record<string, unknown>) => { pageArgs.push(f); return { isLoading: false, isFetching: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: null, last_seen_at: null, events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 3, errors: 0, cache_hits: 0, failovers: 0 }], has_more: true, offset: 0 } }; }, useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = () => {};
@@ -91,6 +110,42 @@ describe("Session detail", () => {
     expect(screen.getByTitle("1 compaction(s), 1 freed nothing")).toBeInTheDocument();
     current.data = data;
   });
+
+  it("shows the conversation itself, what the user wrote and what the agent answered", () => {
+    render(
+      <MemoryRouter initialEntries={["/sessions/s1"]}>
+        <Routes><Route path="/sessions/:sessionId" element={<SessionDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("Show the conversation"));
+    expect(screen.getAllByText("Confirm the Lyon date").length).toBe(2);
+    expect(screen.getAllByText("Done, the draft is ready.").length).toBe(2);
+    expect(screen.getAllByRole("link", { name: "Open its trace" })[0]).toHaveAttribute("href", `/traces/${T1}`);
+  });
+});
+
+describe("Sessions paging and sorting", () => {
+  it("asks the gateway for the most expensive conversations and for the next page, past any first 200", () => {
+    pageArgs.length = 0;
+    render(<MemoryRouter initialEntries={["/sessions"]}><SessionsList /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /s1/ })).toHaveAttribute("href", "/sessions/s1");
+    fireEvent.click(screen.getByRole("button", { name: /^Cost/ }));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 0 });
+    fireEvent.click(screen.getByText("next →"));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 50 });
+  });
+});
+
+describe("Sessions paging and sorting", () => {
+  it("asks the gateway for the most expensive conversations and for the next page, past any first 200", () => {
+    pageArgs.length = 0;
+    render(<MemoryRouter initialEntries={["/sessions"]}><SessionsList /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /s1/ })).toHaveAttribute("href", "/sessions/s1");
+    fireEvent.click(screen.getByRole("button", { name: /^Cost/ }));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 0 });
+    fireEvent.click(screen.getByText("next →"));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 50 });
+  });
 });
 
 describe("Sessions", () => {
@@ -104,6 +159,22 @@ describe("Sessions", () => {
     expect(screen.getByText("billing")).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(screen.getByRole("button", { name: /With errors/ })).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("Adding a conversation to an experiment", () => {
+  it("sends the experiment, the variant and the conversation it replays", () => {
+    render(
+      <MemoryRouter initialEntries={["/sessions/s1"]}>
+        <Routes><Route path="/sessions/:sessionId" element={<SessionDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Add to an experiment/ }));
+    fireEvent.change(screen.getByLabelText("Experiment"), { target: { value: "memory-tree" } });
+    fireEvent.change(screen.getByLabelText("Variant"), { target: { value: "tree-on" } });
+    fireEvent.change(screen.getByLabelText("Replay of (optional)"), { target: { value: "nicolas-prod" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(added).toEqual([{ experiment: "memory-tree", session_id: "s1", variant: "tree-on", source_session_id: "nicolas-prod" }]);
   });
 });
 

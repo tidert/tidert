@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,7 +23,6 @@ import (
 )
 
 const (
-	maxText      = 500
 	staleAfter   = 30 * time.Minute
 	maxOpenTurns = 50_000
 	queueSize    = 8192
@@ -35,6 +35,15 @@ type Subscriber interface {
 func Enabled() bool {
 	return strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")) != "" ||
 		strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")) != ""
+}
+
+var maxText = textLimit()
+
+func textLimit() int {
+	if n, err := strconv.Atoi(os.Getenv("TIDE_TRACE_MAX_TEXT")); err == nil && n > 0 {
+		return n
+	}
+	return 4096
 }
 
 func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(context.Context) error, error) {
@@ -78,10 +87,12 @@ func turnResource(ctx context.Context) (*resource.Resource, error) {
 }
 
 type openTurn struct {
-	ctx      context.Context
-	span     trace.Span
-	tools    map[string]trace.Span
-	lastSeen time.Time
+	ctx       context.Context
+	span      trace.Span
+	tools     map[string]trace.Span
+	approvals map[string]time.Time
+	lastSeen  time.Time
+	reports   int
 }
 
 type endedTurn struct {
@@ -143,6 +154,31 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 				attribute.Int("tide.context.limit", c.Limit),
 				attribute.Float64("tide.context.pressure", c.Pressure),
 			)
+		}
+	case sessionstore.EventApprovalRequest:
+		if p := ev.Approval; p != nil {
+			if t.approvals == nil {
+				t.approvals = map[string]time.Time{}
+			}
+			t.approvals[p.ID] = at
+			t.span.AddEvent("approval requested", trace.WithTimestamp(at), trace.WithAttributes(
+				attribute.String("tide.approval.kind", p.Kind),
+				attribute.String("tide.approval.tool", p.ToolName),
+				attribute.String("tide.approval.risk", p.RiskLevel),
+			))
+		}
+	case sessionstore.EventApprovalGranted, sessionstore.EventApprovalDenied:
+		if p := ev.Approval; p != nil {
+			name := "approval granted"
+			if ev.Type == sessionstore.EventApprovalDenied {
+				name = "approval denied"
+			}
+			attrs := []attribute.KeyValue{attribute.String("tide.approval.tool", p.ToolName), attribute.String("tide.approval.reason", clip(p.Reason))}
+			if asked, ok := t.approvals[p.ID]; ok {
+				attrs = append(attrs, attribute.Int64("tide.approval.wait_ms", at.Sub(asked).Milliseconds()))
+				delete(t.approvals, p.ID)
+			}
+			t.span.AddEvent(name, trace.WithTimestamp(at), trace.WithAttributes(attrs...))
 		}
 	case sessionstore.EventTurnRetry:
 		if p := ev.Retry; p != nil {
@@ -296,6 +332,37 @@ func (r *Recorder) startTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 		attribute.String("tide.tool.call_id", ev.Tool.CallID),
 	))
 	t.tools[ev.Tool.CallID] = span
+	if isProblemReport(ev.Tool.Name) {
+		recordProblemReport(t, span, ev.Tool.Arguments, at)
+	}
+}
+
+func isProblemReport(name string) bool {
+	n := strings.ToLower(name)
+	return n == "report_problem" || strings.HasSuffix(n, ".report_problem") || strings.HasSuffix(n, "__report_problem") || strings.HasSuffix(n, "_report_problem")
+}
+
+func recordProblemReport(t *openTurn, span trace.Span, args map[string]any, at time.Time) {
+	text := func(k string) string {
+		v, _ := args[k].(string)
+		return clip(strings.TrimSpace(v))
+	}
+	attrs := []attribute.KeyValue{
+		attribute.String("tide.report.summary", text("summary")),
+		attribute.String("tide.report.tried", text("tried")),
+		attribute.String("tide.report.blocker", text("blocker")),
+		attribute.String("tide.report.severity", strings.ToLower(text("severity"))),
+	}
+	if v := text("needs"); v != "" {
+		attrs = append(attrs, attribute.String("tide.report.needs", v))
+	}
+	if v := text("tool"); v != "" {
+		attrs = append(attrs, attribute.String("tide.report.tool", v))
+	}
+	span.SetAttributes(attrs...)
+	span.AddEvent("agent.problem_reported", trace.WithTimestamp(at), trace.WithAttributes(attrs...))
+	t.reports++
+	t.span.SetAttributes(attribute.Int("tide.turn.problems_reported", t.reports))
 }
 
 func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
@@ -309,6 +376,9 @@ func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 	delete(t.tools, ev.Tool.CallID)
 	if ev.Tool.DurationMs > 0 {
 		span.SetAttributes(attribute.Int64("tide.tool.duration_ms", ev.Tool.DurationMs))
+	}
+	if n := resultChars(ev.Tool); n > 0 {
+		span.SetAttributes(attribute.Int("tide.tool.result_tokens", (n+3)/4))
 	}
 	if ev.Tool.Error != "" || ev.Tool.Status == "error" {
 		message := clip(firstNonEmpty(ev.Tool.Error, ev.Tool.Detail, "the tool failed"))
@@ -483,4 +553,15 @@ func textOfParts(parts []sessionstore.MessagePart) string {
 		return ""
 	}
 	return parts[0].Text
+}
+
+func resultChars(t *sessionstore.ToolPayload) int {
+	n := 0
+	for _, p := range t.Parts {
+		n += len(p.Text)
+	}
+	if s, ok := t.Output.(string); ok {
+		n += len(s)
+	}
+	return n
 }
