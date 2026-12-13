@@ -342,6 +342,10 @@ func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 	if ev.Tool.DurationMs > 0 {
 		span.SetAttributes(attribute.Int64("tide.tool.duration_ms", ev.Tool.DurationMs))
 	}
+	if m, ok := ev.Tool.Metadata["replay"].(string); ok {
+		span.SetAttributes(attribute.String("tide.tool.replay", m))
+		t.span.SetAttributes(attribute.Bool("tide.turn.replay", true))
+	}
 	if ev.Tool.Error != "" || ev.Tool.Status == "error" {
 		message := clip(firstNonEmpty(ev.Tool.Error, ev.Tool.Detail, "the tool failed"))
 		span.SetAttributes(attribute.String("tide.tool.error", message))
