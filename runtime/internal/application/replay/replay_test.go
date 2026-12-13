@@ -17,11 +17,11 @@ func result(name, status, text, errText string, args map[string]any) sessionstor
 func recordedConversation() []sessionstore.Event {
 	return []sessionstore.Event{
 		{Type: sessionstore.EventUserMessage, SessionID: "orig"},
-		result("mcp_rellay.find_deal", "completed", "deal Blitz", "", map[string]any{"venue": "Blitz"}),
-		result("mcp_rellay.find_deal", "completed", "deal Club Space", "", map[string]any{"venue": "Club Space"}),
-		result("context_builder.execute_tool", "completed", "thread 42", "", map[string]any{"name": "mcp_rellay.gmail_get_thread", "params": `{"id":"42"}`}),
-		result("mcp_rellay_gmail_create_draft", "errored", "", "Write this mail in English", map[string]any{"to": "a@b.c"}),
-		{Type: sessionstore.EventToolCall, SessionID: "orig", Tool: &sessionstore.ToolPayload{Name: "mcp_rellay.find_deal", Status: "pending"}},
+		result("mcp_crm.find_deal", "completed", "deal Blitz", "", map[string]any{"venue": "Blitz"}),
+		result("mcp_crm.find_deal", "completed", "deal Club Space", "", map[string]any{"venue": "Club Space"}),
+		result("context_builder.execute_tool", "completed", "thread 42", "", map[string]any{"name": "mcp_crm.gmail_get_thread", "params": `{"id":"42"}`}),
+		result("mcp_crm_gmail_create_draft", "errored", "", "Write this mail in English", map[string]any{"to": "a@b.c"}),
+		{Type: sessionstore.EventToolCall, SessionID: "orig", Tool: &sessionstore.ToolPayload{Name: "mcp_crm.find_deal", Status: "pending"}},
 	}
 }
 
@@ -51,22 +51,22 @@ func TestReplay_EachCallIsAnsweredFromWhatTheOriginalRecorded(t *testing.T) {
 		t.Fatal("only the replay and its sub-agents are replays")
 	}
 
-	if got, _, m := text(t, s, "r1", "mcp_rellay.find_deal", map[string]any{"venue": "Club Space"}); got != "deal Club Space" || m != MatchExact {
+	if got, _, m := text(t, s, "r1", "mcp_crm.find_deal", map[string]any{"venue": "Club Space"}); got != "deal Club Space" || m != MatchExact {
 		t.Fatalf("same arguments: %q %s", got, m)
 	}
 	if got, _, m := text(t, s, "r1::agent::w1", "find_deal", map[string]any{"venue": "Blitz, Munich"}); got != "deal Blitz" || m != MatchInOrder {
 		t.Fatalf("other arguments, from a sub-agent, under a bare name: %q %s", got, m)
 	}
-	if got, _, m := text(t, s, "r1", "mcp_rellay.find_deal", map[string]any{"venue": "Club Space"}); got != "deal Club Space" || m != MatchRepeat {
+	if got, _, m := text(t, s, "r1", "mcp_crm.find_deal", map[string]any{"venue": "Club Space"}); got != "deal Club Space" || m != MatchRepeat {
 		t.Fatalf("asked again: %q %s", got, m)
 	}
-	if got, _, m := text(t, s, "r1", "mcp_rellay__gmail_get_thread", map[string]any{"id": "42"}); got != "thread 42" || m != MatchExact {
+	if got, _, m := text(t, s, "r1", "mcp_crm__gmail_get_thread", map[string]any{"id": "42"}); got != "thread 42" || m != MatchExact {
 		t.Fatalf("a call recorded through execute_tool: %q %s", got, m)
 	}
 	if _, errText, _ := text(t, s, "r1", "context_builder.execute_tool", map[string]any{"name": "gmail_create_draft", "params": map[string]any{"to": "a@b.c"}}); errText != "Write this mail in English" {
 		t.Fatalf("a recorded failure fails again: %q", errText)
 	}
-	if _, errText, m := text(t, s, "r1", "mcp_rellay.gmail_send", map[string]any{"to": "a@b.c"}); m != MatchNone || !strings.Contains(errText, "not available during a replay") {
+	if _, errText, m := text(t, s, "r1", "mcp_crm.gmail_send", map[string]any{"to": "a@b.c"}); m != MatchNone || !strings.Contains(errText, "not available during a replay") {
 		t.Fatalf("a tool the original never called must never run: %q %s", errText, m)
 	}
 	if _, errText, m := text(t, s, "r1", "find_deal", map[string]any{"venue": "Berghain"}); m != MatchNone || !strings.Contains(errText, "fewer times, and never with these arguments") {
