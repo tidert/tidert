@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Cpu, Server, Wrench } from "lucide-react";
+import { Bot, ChevronDown, ChevronRight, Cpu, Server, Wrench } from "lucide-react";
+import { FailureOccurrences } from "./FailureOccurrences";
 import { Paged } from "@/components/admin/Paged";
 import { SortHeader } from "@/components/admin/SortHeader";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
@@ -61,6 +62,7 @@ export function FailuresView({ hours }: { hours: number }) {
   const q = useTraceFailures(hours);
   const [sort, onSort] = useSort<Key>({ key: "count", dir: "desc" });
   const causes = useSorted(q.data?.causes ?? [], sort, (c, k) => (k === "last" ? c.last_ns : k === "step" ? c.step : c[k]));
+  const [open, setOpen] = useState<string | null>(null);
   const total = useMemo(() => (q.data?.causes ?? []).reduce((n, c) => n + c.count, 0), [q.data]);
   if (q.isLoading) return <TableLoading rows={6} />;
   if (q.error) return <TableError title="Could not load the failures" description={whyNoFailures(q.error)} onRetry={() => q.refetch()} />;
@@ -89,10 +91,18 @@ export function FailuresView({ hours }: { hours: number }) {
           <tbody>
             {page.map((c) => {
               const K = KIND[c.kind] ?? KIND.runtime;
+              const key = `${c.kind}|${c.step}|${c.code}|${c.message}`;
+              const isOpen = open === key;
               return (
-                <tr key={`${c.kind}|${c.step}|${c.code}|${c.message}`} className="border-b border-border/60 align-top hover:bg-muted/30">
+                <Fragment key={key}>
+                <tr className="cursor-pointer border-b border-border/60 align-top hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : key)}>
                   <td className="max-w-[220px] px-3 py-2.5">
-                    <span className="flex items-center gap-1.5"><K.icon className="h-3.5 w-3.5 flex-none text-muted-foreground" aria-label={K.label} /><span className="truncate font-mono text-xs">{c.step}</span></span>
+                    <span className="flex items-center gap-1.5">
+                      <button type="button" aria-expanded={isOpen} aria-label={isOpen ? "Hide each failure" : "Show each failure"} className="flex-none text-muted-foreground">
+                        {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                      </button>
+                      <K.icon className="h-3.5 w-3.5 flex-none text-muted-foreground" aria-label={K.label} /><span className="truncate font-mono text-xs">{c.step}</span>
+                    </span>
                   </td>
                   <td className="max-w-[420px] px-3 py-2.5">
                     {c.code && <span className="mr-1.5 rounded border border-destructive/40 px-1.5 font-mono text-[11px] text-destructive">{c.code}</span>}
@@ -105,11 +115,13 @@ export function FailuresView({ hours }: { hours: number }) {
                   <td className="px-3 py-2.5"><Days perDay={c.per_day} hours={hours} /></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs text-muted-foreground" title={new Date(c.last_ns / 1e6).toLocaleString()}>{ago(c.last_ns)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs">
-                    <Link to={`/traces/${c.recent_traces[0]}`} className="text-primary hover:underline">Latest</Link>
+                    <Link to={`/traces/${c.recent_traces[0]}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">Latest</Link>
                     <span className="mx-1.5 text-muted-foreground">·</span>
-                    <Link to={tracesLink(c, hours)} className="text-primary hover:underline">All traces</Link>
+                    <Link to={tracesLink(c, hours)} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">All traces</Link>
                   </td>
                 </tr>
+                {isOpen && <tr><td colSpan={9} className="p-0"><FailureOccurrences cause={c} hours={hours} /></td></tr>}
+                </Fragment>
               );
             })}
           </tbody>

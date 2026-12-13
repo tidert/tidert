@@ -199,3 +199,15 @@ describe("context added by tools that run together", () => {
   });
 });
 
+
+describe("A tool's arguments in the model's answer", () => {
+  it("are found under another spelling of the tool's name and inside a call that runs another tool", async () => {
+    const { toolExchange, argsPreview } = await import("./content");
+    const direct = [{ role: "assistant", text: "", calls: [{ id: "c1", name: "mcp__find_deal", args: '{"venue":"Blitz"}' }] }];
+    expect(toolExchange(direct, null, "", "mcp.find_deal").args).toBe('{"venue":"Blitz"}');
+    const viaRunner = [{ role: "assistant", text: "", calls: [{ id: "c2", name: "context_builder__execute_tool", args: JSON.stringify({ name: "mcp_crm__find_deal", params: { venue: "Club Space" } }) }] }];
+    expect(toolExchange(viaRunner, null, "", "mcp_crm.find_deal").args).toBe('{"venue":"Club Space"}');
+    expect(toolExchange(viaRunner, null, "", "mcp_crm.gmail_send").args).toBeUndefined();
+    expect(argsPreview('{"to":"a@b.c","cc":["x@y.z"]}')).toBe('to: "a@b.c", cc: ["x@y.z"]');
+  });
+});
