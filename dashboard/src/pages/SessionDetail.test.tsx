@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SessionDetail from "./SessionDetail";
-import { fireEvent } from "@testing-library/react";
+import SessionsList from "./SessionsList";
 import type { SessionAnalysis, UsageEvent } from "@/lib/api/usage";
 
 const T1 = "a".repeat(32), T2 = "b".repeat(32);
@@ -35,6 +35,7 @@ const data = {
   truncated: false,
   analysis,
 };
+const current = { data };
 vi.mock("@/lib/api/traces", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/traces")>()),
   useTrace: (id: string) => ({
@@ -50,9 +51,13 @@ vi.mock("@/lib/api/traces", async (orig) => ({
   }),
   useCallContent: () => ({ isLoading: false, error: null, data: { input: JSON.stringify({ messages: [{ role: "user", content: "Confirm the Lyon date" }] }), output: JSON.stringify([{ message: { role: "assistant", content: "Done, the draft is ready." } }]), input_bytes: 1, output_bytes: 1, truncated: false } }),
 }));
-vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageSession: () => ({ isLoading: false, error: null, data }) }));
+vi.mock("@/lib/api/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/api/auth")>()), useUserDirectory: () => ({ data: new Map([["u1", { id: "u1", email: "ada@example.com", display_name: null }]]) }) }));
+vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }),
+  useUsageSessionsList: (_d: number, _l: number, user?: string) => ({ isLoading: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: "2026-12-12T10:00:00Z", last_seen_at: "2026-12-12T10:05:00Z", events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 1, errors: 0, cache_hits: 0, failovers: 0 }].filter(() => !user || user === "u1") } }),
+  useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
 });
 
@@ -72,6 +77,34 @@ describe("Session detail", () => {
     expect(screen.getByRole("link", { name: /open its trace/ })).toHaveAttribute("href", `/traces/${T2}`);
     expect(screen.getByRole("link", { name: /Message 1/ })).toHaveAttribute("href", `/traces/${T1}`);
     expect(screen.getByRole("img", { name: /Tokens sent on each model call/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /ada@example.com/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Their traces" })).toHaveAttribute("href", "/traces?user_id=u1");
+    expect(screen.getByText("Every model call")).toBeInTheDocument();
+  });
+
+  it("marks the compactions on the context and on their message, and explains one that freed nothing", () => {
+    current.data = {
+      ...data,
+      analysis: {
+        ...analysis,
+        runtime_events: [
+          { name: "context measured", at: "2026-12-12T15:15:40Z", trace_id: T2, values: { "context.tokens": 240000 } },
+          { name: "context compacted", at: "2026-12-12T15:15:50Z", trace_id: T2, values: { "compact.tokens_freed": 0, "compact.tokens_before": 240000 } },
+          { name: "context measured", at: "2026-12-12T15:16:00Z", trace_id: T2, values: { "context.tokens": 241000 } },
+        ],
+        signals: [{ kind: "compaction_freed_nothing", severity: "bad", values: { count: 1, compactions: 1 } }, ...analysis.signals],
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={["/sessions/s1"]}>
+        <Routes><Route path="/sessions/:sessionId" element={<SessionDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("1 compaction freed nothing")).toBeInTheDocument();
+    expect(screen.getByText("Counted by the runtime")).toBeInTheDocument();
+    expect(screen.getByText("Compaction freed nothing")).toBeInTheDocument();
+    expect(screen.getByTitle("1 compaction(s), 1 freed nothing")).toBeInTheDocument();
+    current.data = data;
   });
 
   it("shows the conversation itself, what the user wrote and what the agent answered", () => {
@@ -84,6 +117,21 @@ describe("Session detail", () => {
     expect(screen.getAllByText("Confirm the Lyon date").length).toBe(2);
     expect(screen.getAllByText("Done, the draft is ready.").length).toBe(2);
     expect(screen.getAllByRole("link", { name: "Open its trace" })[0]).toHaveAttribute("href", `/traces/${T1}`);
+  });
+});
+
+
+describe("Sessions", () => {
+  it("filters by user and app with pickers, and by errors with a toggle", () => {
+    render(<MemoryRouter initialEntries={["/sessions"]}><SessionsList /></MemoryRouter>);
+    expect(screen.queryByPlaceholderText(/user_id|app_id/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "user" }));
+    expect(screen.getAllByText("ada@example.com").length).toBeGreaterThan(0);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("combobox", { name: "app" }));
+    expect(screen.getByText("billing")).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.getByRole("button", { name: /With errors/ })).toHaveAttribute("aria-pressed", "false");
   });
 });
 

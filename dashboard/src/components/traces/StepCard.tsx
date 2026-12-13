@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bot, Check, ChevronRight, Copy, GitFork, Link2, Sparkles, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Step, Trace } from "@/lib/traces/tree";
-import { dur, tok, usd } from "@/lib/traces/format";
+import { dur, markOf, tok, usd } from "@/lib/traces/format";
 import { freshInput, parseToolError } from "@/lib/traces/insights";
 import { CallContent } from "./CallContent";
 import { ContextDiff, ToolExchange } from "./WhatTheAgentSaw";
@@ -73,6 +73,17 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
       ["Attempts", attempts > 1 ? `${attempts} (failover)` : "1"],
       ["Provider cost", Number.isFinite(upstream) ? usd(upstream) : "—"],
     );
+    const a = s.attributes;
+    const finish = String(a["gen_ai.response.finish_reasons"] ?? "");
+    const first = Number(a["gateway.first_token_ms"] ?? 0);
+    cells.push(
+      ["Stopped because", finish === "length" ? "token limit" : finish === "tool_calls" ? "tool call" : finish || "—"],
+      ["First token", first > 0 ? dur(first) : "—"],
+      ["Tools offered", a["gateway.tools_offered"] != null ? String(a["gateway.tools_offered"]) : "—"],
+    );
+    if (a["gen_ai.request.temperature"] != null || a["gen_ai.request.max_tokens"] != null) {
+      cells.push(["Temperature", a["gen_ai.request.temperature"] != null ? String(a["gen_ai.request.temperature"]) : "—"], ["Max tokens", a["gen_ai.request.max_tokens"] != null ? tok(Number(a["gen_ai.request.max_tokens"])) : "—"]);
+    }
   }
   if (s.kind === "agent" || s.kind === "handoff") {
     const kids = s.children;
@@ -149,6 +160,31 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
       {(s.kind === "tool" || s.kind === "handoff") && (
         <Section title="Arguments and result">
           <ToolExchange trace={trace} step={s} />
+        </Section>
+      )}
+      {s.events.length > 0 && (
+        <Section title="Runtime events">
+          <ul className="space-y-1">
+            {s.events.map((e, n) => {
+              const m = markOf(e.name, e.attributes);
+              const num = (suffix: string) => Object.entries(e.attributes).find(([k]) => k.endsWith(suffix))?.[1];
+              const facts =
+                e.name === "context measured"
+                  ? `${tok(Number(num("context.tokens") ?? 0))} of ${tok(Number(num("context.limit") ?? 0))} · ${Math.round(Number(num("context.pressure") ?? 0) * 100)}%`
+                  : e.name === "context compacted"
+                    ? `${tok(Number(num("compact.tokens_before") ?? 0))} → ${tok(Number(num("compact.tokens_after") ?? 0))}, ${num("compact.messages_dropped") ?? 0} messages dropped`
+                    : e.name === "summary prepared" || e.name === "segment summarized"
+                      ? `${tok(Number(num("summary.input_tokens") ?? 0))} tokens read`
+                      : String(num("retry.code") ?? num("exception.message") ?? "");
+              return (
+                <li key={n} className="flex items-baseline gap-2 text-[12.5px]">
+                  <i className="inline-block h-2 w-2 flex-none translate-y-[-1px] rotate-45 rounded-[1px]" style={{ background: m?.color ?? "hsl(var(--muted-foreground))" }} />
+                  <span className="flex-none font-mono text-[11px] text-muted-foreground">+{dur(e.at)}</span>
+                  <span className="min-w-0"><span className="font-medium">{m?.label ?? e.name.charAt(0).toUpperCase() + e.name.slice(1)}</span>{facts && <span className="text-muted-foreground"> · {facts}</span>}</span>
+                </li>
+              );
+            })}
+          </ul>
         </Section>
       )}
       <details className="group mt-2.5 rounded-md border border-border">
