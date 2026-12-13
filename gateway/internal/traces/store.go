@@ -48,7 +48,7 @@ func NewStore(pool *db.Pool, opt Options) *Store {
 	if opt.BatchSize <= 0 || opt.BatchSize*spanColumns > 60000 {
 		opt.BatchSize = 500
 	}
-	if opt.RetentionDays <= 0 {
+	if opt.RetentionDays < 0 {
 		opt.RetentionDays = 7
 	}
 	if opt.Now == nil {
@@ -70,7 +70,7 @@ func (s *Store) Record(spans []Span) (refused int) {
 		return 0
 	}
 	now := s.opt.Now()
-	lo := now.AddDate(0, 0, -s.opt.RetentionDays).UnixNano()
+	lo := now.AddDate(0, 0, -s.ingestDays()).UnixNano()
 	hi := now.Add(24 * time.Hour).UnixNano()
 	kept := spans[:0:0]
 	for _, sp := range spans {
@@ -349,3 +349,15 @@ func (s *Store) Get(ctx context.Context, traceID string) ([]Span, bool, error) {
 	}
 	return out, truncated, rows.Err()
 }
+
+// ingestDays is how far back an exported span may start: the retention, or a
+// week when traces are kept forever (RetentionDays 0).
+func (s *Store) ingestDays() int {
+	if s.opt.RetentionDays > 0 {
+		return s.opt.RetentionDays
+	}
+	return 7
+}
+
+// KeptForever says whether this store never deletes traces.
+func (s *Store) KeptForever() bool { return s.opt.RetentionDays == 0 }

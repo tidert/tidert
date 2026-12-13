@@ -90,7 +90,7 @@ func (h *TracesHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	hours := h.RetentionDays * 24
+	hours := h.windowHours()
 	if v := q.Get("hours"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n <= 0 {
@@ -151,4 +151,13 @@ func (h *TracesHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"trace_id": id, "spans": spans, "truncated": truncated})
+}
+
+// windowHours is how far back the traces go: the retention, or everything
+// when traces are kept forever (RetentionDays 0).
+func (h *TracesHandler) windowHours() int {
+	if h.RetentionDays > 0 {
+		return h.RetentionDays * 24
+	}
+	return 100 * 365 * 24
 }
