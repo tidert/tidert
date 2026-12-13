@@ -81,6 +81,21 @@ func (s *Spans) Observe(e db.UsageEvent) {
 	if e.Attempts > 1 {
 		attrs = append(attrs, attribute.Int("gateway.attempts", e.Attempts))
 	}
+	if e.FinishReason != "" {
+		attrs = append(attrs, attribute.StringSlice("gen_ai.response.finish_reasons", []string{e.FinishReason}))
+	}
+	if e.FirstTokenMS > 0 {
+		attrs = append(attrs, attribute.Int64("gateway.first_token_ms", e.FirstTokenMS))
+	}
+	if e.Temperature != nil {
+		attrs = append(attrs, attribute.Float64("gen_ai.request.temperature", *e.Temperature))
+	}
+	if e.MaxTokens > 0 {
+		attrs = append(attrs, attribute.Int("gen_ai.request.max_tokens", e.MaxTokens))
+	}
+	if e.ToolsOffered > 0 {
+		attrs = append(attrs, attribute.Int("gateway.tools_offered", e.ToolsOffered))
+	}
 	attrs = appendText(attrs, "gateway.app_id", e.AppID)
 	attrs = appendText(attrs, "gateway.session_id", e.ExternalSID)
 	attrs = appendText(attrs, "gateway.agent_id", e.AgentID)
@@ -92,6 +107,16 @@ func (s *Spans) Observe(e db.UsageEvent) {
 			message += ": " + *e.ErrorCode
 		}
 		span.SetAttributes(attribute.String("error.type", *e.ErrorClass))
+		if e.ErrorCode != nil && *e.ErrorCode != "" {
+			span.SetAttributes(attribute.String("gateway.error.code", *e.ErrorCode))
+		}
+		if e.UpstreamStatus != nil {
+			span.SetAttributes(attribute.Int("gateway.error.upstream_status", *e.UpstreamStatus))
+		}
+		if e.ErrorDetail != nil && *e.ErrorDetail != "" {
+			span.SetAttributes(attribute.String("gateway.error.detail", *e.ErrorDetail))
+			message += " — " + *e.ErrorDetail
+		}
 		span.SetStatus(codes.Error, message)
 	}
 	span.End(trace.WithTimestamp(end))

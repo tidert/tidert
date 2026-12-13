@@ -52,6 +52,12 @@ type UsageEvent struct {
 	ClientVersion        *string
 	Experiment           *string
 	Variant              *string
+	FinishReason         string
+	FirstTokenMS         int64
+	Temperature          *float64
+	MaxTokens            int
+	ToolsOffered         int
+	CallID               string
 	At                   time.Time
 }
 
