@@ -71,6 +71,20 @@ describe("tool errors", () => {
   });
 });
 
+describe("what the agent saw", () => {
+  it("diffs the messages between two calls and finds a tool's arguments and result", async () => {
+    const { diffMessages, readInput, readOutput, toolExchange } = await import("./content");
+    const before = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(12400) }] }))!.messages;
+    const after = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(275) }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }))!.messages;
+    const d = diffMessages(before, after);
+    expect(d.kept).toBe(1);
+    expect(d.changes.map((c) => [c.kind, c.before, c.after])).toEqual([["changed", 12400, 275], ["added", 0, 17]]);
+    const out = readOutput(JSON.stringify([{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]));
+    expect(toolExchange(out, after, "c1", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+    expect(toolExchange(out, after, "", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+  });
+});
+
 describe("detectors", () => {
   it("does not call an agent's first cache write churn, but flags the calls after it", async () => {
     const { detect } = await import("./insights");
@@ -84,5 +98,53 @@ describe("detectors", () => {
     expect(detect(firstOnly).some((i) => i.title.startsWith("Cache rewritten"))).toBe(false);
     const churn = buildTrace([turn("a"), call("a1", "a", 1, 9000), call("a2", "a", 20, 9000), call("a3", "a", 40, 9000), call("a4", "a", 60, 9000)]);
     expect(detect(churn).find((i) => i.title.startsWith("Cache rewritten"))?.title).toBe("Cache rewritten on 3 calls");
+  });
+});
+
+describe("answers cut at the token limit", () => {
+  it("flags a model call that stopped on max_tokens", async () => {
+    const { detect } = await import("./insights");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0.01 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
+      { ...base, span_id: "c", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.response.finish_reasons": "length" } },
+    ]);
+    expect(detect(t).find((i) => i.title.startsWith("Answer cut"))?.stepId).toBe("c");
+  });
+});
+
+describe("context work after a turn", () => {
+  it("is folded into the turn as events, without stretching the trace", () => {
+    const base = { trace_id: "t", service: "tide", status_code: 0, is_error: false, cost_usd: 0 };
+    const t = buildTrace([
+      { ...base, span_id: "turn", name: "agent turn", start_ns: 0, end_ns: 2e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "t1" } },
+      { ...base, span_id: "after", parent_span_id: "turn", name: "summary prepared", start_ns: 9e9, end_ns: 9e9, attributes: {}, events: [{ name: "summary prepared", time_ns: 9e9, attributes: { "tide.summary.input_tokens": 90000 } }] },
+    ]);
+    expect(t.steps.size).toBe(1);
+    expect(t.duration).toBe(2000);
+    expect(t.roots[0].events.map((e) => [e.name, e.at])).toEqual([["summary prepared", 9000]]);
+  });
+});
+
+describe("context growth", () => {
+  it("follows each agent's own context, credits a lone tool with what it added, and shows a shrink", async () => {
+    const { contextGrowth, contextAt } = await import("./context");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0 };
+    const turn = (id: string, agent: string, a: number, b: number, parent?: string) => ({ ...base, span_id: id, parent_span_id: parent, service: "tide", name: "agent turn", start_ns: a * 1e6, end_ns: b * 1e6, attributes: { "tide.agent_id": agent, "tide.turn_id": id } });
+    const call = (id: string, parent: string, a: number, input: number, output: number) => ({ ...base, span_id: id, parent_span_id: parent, service: "gateway", name: "chat m", start_ns: a * 1e6, end_ns: (a + 5) * 1e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": input, "gen_ai.usage.output_tokens": output } });
+    const tool = (id: string, parent: string, a: number) => ({ ...base, span_id: id, parent_span_id: parent, service: "tide", name: "tool search_directory", start_ns: a * 1e6, end_ns: (a + 2) * 1e6, attributes: {} });
+    const t = buildTrace([
+      turn("lead", "assistant", 0, 100),
+      call("c1", "lead", 1, 20000, 500), tool("t1", "lead", 10), call("c2", "lead", 20, 26500, 300), call("c3", "lead", 40, 9000, 200),
+      turn("w1", "mail_writer", 30, 60, "lead"), call("w1a", "w1", 31, 15000, 100), tool("w1t", "w1", 40), call("w1b", "w1", 50, 18100, 100),
+      turn("w2", "mail_writer", 32, 60, "lead"), call("w2a", "w2", 33, 15000, 100),
+    ]);
+    const g = contextGrowth(t);
+    expect(g.agents.map((a) => a.label)).toEqual(["assistant", "mail_writer #1", "mail_writer #2"]);
+    expect(g.byTool.get("t1")).toBe(6000);
+    expect(g.byTool.get("w1t")).toBe(3000);
+    expect(g.byModel.get("c3")?.added).toBe(-17800);
+    expect(contextAt(g.agents[1], 45)?.tokens).toBe(15000);
+    expect(contextAt(g.agents[0], 0)).toBeNull();
   });
 });

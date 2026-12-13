@@ -41,6 +41,9 @@ func (s *Store) KeepOnce(ctx context.Context) {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	cutoff := today.AddDate(0, 0, -s.ingestDays())
 	forever := s.opt.RetentionDays == 0
+	if !forever {
+		s.sweepContent(ctx, cutoff.UnixNano())
+	}
 	if s.pool.Dialect() != db.Postgres {
 		if forever {
 			return
