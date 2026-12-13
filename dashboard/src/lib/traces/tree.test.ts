@@ -188,7 +188,7 @@ describe("context added by tools that run together", () => {
     const t = buildTrace([
       { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
       { ...base, span_id: "c1", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10000, "gen_ai.usage.output_tokens": 500 } },
-      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "tide.tool.result_tokens": 1200 } },
+      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "runtime.tool.result_tokens": 1200 } },
       { ...base, span_id: "s2", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 5e6, attributes: {} },
       { ...base, span_id: "c2", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 6e6, end_ns: 7e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 13000, "gen_ai.usage.output_tokens": 100 } },
     ]);

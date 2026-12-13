@@ -946,7 +946,7 @@ func TestTraceStore_EachFailureOfACauseSaysWhoWhereAndWhichCallsHoldItsArguments
 			&tracepb.Span{TraceId: tid, SpanId: []byte{trace, 1, 0, 0, 0, 0, 0, 2}, ParentSpanId: turn, Name: "chat anthropic/claude-haiku-5.5", StartTimeUnixNano: at(-ago - 3), EndTimeUnixNano: at(-ago - 1),
 				Attributes: []*commonpb.KeyValue{sv("gen_ai.request.model", "anthropic/claude-haiku-5.5")}},
 			&tracepb.Span{TraceId: tid, SpanId: []byte{trace, 2, 0, 0, 0, 0, 0, 2}, ParentSpanId: turn, Name: "tool mcp.gmail_create_draft", StartTimeUnixNano: at(-ago), EndTimeUnixNano: at(-ago + 0.7),
-				Attributes: []*commonpb.KeyValue{sv("tide.tool.call_id", "call-"+string(rune('a'+trace%16)))}, Status: &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR, Message: msg}},
+				Attributes: []*commonpb.KeyValue{sv(map[bool]string{true: "acme.tool.call_id", false: "tide.tool.call_id"}[trace == 0xa1], "call-"+string(rune('a'+trace%16)))}, Status: &tracepb.Status{Code: tracepb.Status_STATUS_CODE_ERROR, Message: msg}},
 			&tracepb.Span{TraceId: tid, SpanId: []byte{trace, 3, 0, 0, 0, 0, 0, 2}, ParentSpanId: turn, Name: "chat anthropic/claude-haiku-5.5", StartTimeUnixNano: at(-ago + 1), EndTimeUnixNano: at(-ago + 2),
 				Attributes: []*commonpb.KeyValue{sv("gen_ai.request.model", "anthropic/claude-haiku-5.5")}},
 		)

@@ -103,7 +103,7 @@ type spanBatch struct {
 func (s *Store) failedSpans(ctx context.Context, name string, sinceNs, beforeNs int64) (spanBatch, int, error) {
 	var b spanBatch
 	rows, err := s.pool.Query(ctx, `SELECT trace_id, span_id, COALESCE(parent_span_id, ''), start_ns, end_ns, COALESCE(status_message, ''),
-			COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), COALESCE(attributes->>'tide.tool.call_id', '')
+			COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), attributes
 		FROM gateway_trace_spans
 		WHERE is_error AND name = $1 AND start_ns >= $2 AND start_ns < $3
 		ORDER BY start_ns DESC LIMIT $4`, name, sinceNs, beforeNs, occurrenceScan)
@@ -115,9 +115,13 @@ func (s *Store) failedSpans(ctx context.Context, name string, sinceNs, beforeNs 
 	for rows.Next() {
 		var o Occurrence
 		var end int64
-		if err := rows.Scan(&o.TraceID, &o.SpanID, &o.parentSpanID, &o.StartNs, &end, &o.Error, &o.SessionID, &o.UserID, &o.AppID, &o.CallID); err != nil {
+		var raw []byte
+		if err := rows.Scan(&o.TraceID, &o.SpanID, &o.parentSpanID, &o.StartNs, &end, &o.Error, &o.SessionID, &o.UserID, &o.AppID, &raw); err != nil {
 			return b, 0, err
 		}
+		var attrs map[string]any
+		_ = json.Unmarshal(raw, &attrs)
+		o.CallID = attrString(attrs, "tool.call_id")
 		n++
 		b.last = o.StartNs
 		o.DurationMs = (end - o.StartNs) / 1e6
