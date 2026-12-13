@@ -321,3 +321,19 @@ describe("Understanding a failure", () => {
   });
 });
 
+describe("A red segment in an agent's bar", () => {
+  it("opens the failed step it stands for, with its reason", async () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    const { container } = render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(container.querySelector('[data-part="wd"]')!);
+    const step = await screen.findByRole("dialog", { name: "Step gmail_create_draft" });
+    expect(within(step).getByText("Why it failed")).toBeInTheDocument();
+    expect(within(step).getByText("Write this mail in English")).toBeInTheDocument();
+  });
+});
+

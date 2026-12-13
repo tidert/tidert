@@ -115,8 +115,8 @@ describe("context growth", () => {
     ]);
     const g = contextGrowth(t);
     expect(g.agents.map((a) => a.label)).toEqual(["assistant", "mail_writer #1", "mail_writer #2"]);
-    expect(g.byTool.get("t1")).toBe(6000);
-    expect(g.byTool.get("w1t")).toBe(3000);
+    expect(g.byTool.get("t1")).toMatchObject({ added: 6000, measured: true, before: 20500, after: 26500, group: 1 });
+    expect(g.byTool.get("w1t")?.added).toBe(3000);
     expect(g.byModel.get("c3")?.added).toBe(-17800);
     expect(contextAt(g.agents[1], 45)?.tokens).toBe(15000);
     expect(contextAt(g.agents[0], 0)).toBeNull();
@@ -154,3 +154,21 @@ describe("why a step failed, the quiet cases", () => {
     expect(explainFailure(t.steps.get("a")!)).toMatchObject({ source: "interrupted", message: "the user stopped it (while calling the model)" });
   });
 });
+
+describe("context added by tools that run together", () => {
+  it("credits each tool with the size of its own result and keeps the group's total", async () => {
+    const { contextGrowth } = await import("./context");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
+      { ...base, span_id: "c1", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10000, "gen_ai.usage.output_tokens": 500 } },
+      { ...base, span_id: "s1", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 4e6, attributes: { "tide.tool.result_tokens": 1200 } },
+      { ...base, span_id: "s2", parent_span_id: "a", service: "tide", name: "tool search_directory", start_ns: 3e6, end_ns: 5e6, attributes: {} },
+      { ...base, span_id: "c2", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 6e6, end_ns: 7e6, attributes: { "gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 13000, "gen_ai.usage.output_tokens": 100 } },
+    ]);
+    const g = contextGrowth(t);
+    expect(g.byTool.get("s1")).toMatchObject({ added: 1200, measured: true, group: 2, groupAdded: 2500, before: 10500, after: 13000 });
+    expect(g.byTool.get("s2")).toMatchObject({ measured: false, group: 2, groupAdded: 2500 });
+  });
+});
+
