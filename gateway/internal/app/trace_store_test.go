@@ -747,3 +747,79 @@ func TestTraceStore_AModelCallSaysWhyItStoppedAndWithWhichSettings(t *testing.T)
 		}
 	}
 }
+
+func TestExperiments_AnyConversationJoinsAnExperimentWithoutTheRuntimeKnowing(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	user := bearer(id.token(t, "c1"))
+	call := func(session string, cost float64) {
+		up.reply = usageCostReply(false, cost)
+		if code, out := g.do("POST", "/v1/chat/completions", chatOf("hello"), append(append([]string{}, user...), "X-Runtime-Session-Id", session)...); code != 200 {
+			t.Fatalf("chat: %d %s", code, out)
+		}
+	}
+	call("nicolas-prod", 0.05)
+	call("nicolas-prod::agent::w1", 0.01)
+	call("replay-7", 0.02)
+	call("unrelated", 0.09)
+	add := func(session, variant, source string) int {
+		body := map[string]string{"session_id": session, "variant": variant, "source_session_id": source}
+		code, out := g.do("POST", "/admin/experiments/memory-tree/sessions", body, g.adminAuth...)
+		if code != 200 {
+			t.Logf("add %s: %d %s", session, code, out)
+		}
+		return code
+	}
+	if add("nicolas-prod", "original", "") != 200 || add("replay-7", "tree-on", "nicolas-prod") != 200 {
+		t.Fatal("could not add the conversations")
+	}
+	if add("x::agent::w1", "v", "") != 400 || add("x", "", "") != 400 {
+		t.Fatal("a sub-agent session or a missing variant was accepted")
+	}
+	var ex struct {
+		Variants []struct {
+			Variant string  `json:"variant"`
+			Calls   int     `json:"calls"`
+			Cost    float64 `json:"cost_usd"`
+		} `json:"variants"`
+		Sessions []struct {
+			Session string `json:"session_id"`
+			Source  string `json:"source_session_id"`
+			Variant string `json:"variant"`
+		} `json:"sessions"`
+	}
+	eventually(t, "the two conversations", func() bool {
+		_, out := g.do("GET", "/admin/experiments/memory-tree", nil, g.adminAuth...)
+		ex.Variants = nil
+		_ = json.Unmarshal(out, &ex)
+		return len(ex.Variants) == 2 && ex.Variants[0].Calls == 2
+	})
+	if ex.Variants[0].Variant != "original" || ex.Variants[1].Variant != "tree-on" || ex.Variants[1].Calls != 1 {
+		t.Fatalf("variants: %+v", ex.Variants)
+	}
+	if len(ex.Sessions) != 2 || ex.Sessions[1].Source != "nicolas-prod" {
+		t.Fatalf("sessions: %+v", ex.Sessions)
+	}
+	var list struct {
+		Experiments []struct {
+			Experiment string `json:"experiment"`
+			Calls      int    `json:"calls"`
+		} `json:"experiments"`
+	}
+	_, out := g.do("GET", "/admin/experiments", nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &list); err != nil || len(list.Experiments) != 1 || list.Experiments[0].Calls != 3 {
+		t.Fatalf("list: %v %s", err, out)
+	}
+	if code, _ := g.do("DELETE", "/admin/experiments/memory-tree/sessions/replay-7", nil, g.adminAuth...); code != http.StatusNoContent {
+		t.Fatalf("remove: %d", code)
+	}
+	if code, _ := g.do("DELETE", "/admin/experiments/memory-tree/sessions/replay-7", nil, g.adminAuth...); code != http.StatusNotFound {
+		t.Fatalf("remove twice: %d", code)
+	}
+	if code, _ := g.do("POST", "/admin/experiments/memory-tree/sessions", map[string]string{"session_id": "a", "variant": "b"}, user...); code != http.StatusForbidden {
+		t.Fatalf("a non-admin added a conversation: %d", code)
+	}
+}

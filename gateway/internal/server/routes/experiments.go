@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -34,6 +35,7 @@ type variantStats struct {
 
 type sessionVariant struct {
 	Session  string  `json:"session_id"`
+	Source   string  `json:"source_session_id,omitempty"`
 	Variant  string  `json:"variant"`
 	Calls    int64   `json:"calls"`
 	Messages int64   `json:"messages"`
@@ -52,15 +54,24 @@ func (h *AdminHandler) ListExperiments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT experiment, COUNT(DISTINCT COALESCE(variant, '')), COUNT(*), COUNT(DISTINCT `+rootSessionSQL+`),
-		       COALESCE(SUM(total_cost_usd), 0)::float8, MIN(created_at), MAX(created_at)
-		FROM gateway_usage_events
-		WHERE experiment IS NOT NULL AND created_at >= $1
+		SELECT experiment, COUNT(DISTINCT variant), COUNT(*), COUNT(DISTINCT session),
+		       COALESCE(SUM(cost), 0)::float8, MIN(created_at), MAX(created_at)
+		FROM (
+			SELECT experiment, COALESCE(variant, '') AS variant, `+rootSessionSQL+` AS session, total_cost_usd AS cost, created_at
+			FROM gateway_usage_events
+			WHERE experiment IS NOT NULL AND created_at >= $1
+			UNION ALL
+			SELECT m.experiment, m.variant, m.session_id, u.total_cost_usd, u.created_at
+			FROM gateway_experiment_sessions m
+			JOIN gateway_usage_events u ON u.external_sid = m.session_id
+			  OR (u.external_sid >= m.session_id || '::' AND u.external_sid < m.session_id || ':;')
+			WHERE u.created_at >= $1 AND (u.experiment IS NULL OR u.experiment <> m.experiment)
+		) x
 		GROUP BY experiment
 		ORDER BY MAX(created_at) DESC
 	`, time.Now().UTC().AddDate(0, 0, -days))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
 	defer rows.Close()
@@ -88,25 +99,33 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), `+rootSessionSQL+`, COALESCE(trace_id, ''),
+		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), `+rootSessionSQL+`, '', COALESCE(trace_id, ''),
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
 		       total_cost_usd, latency_ms, (error_class IS NOT NULL AND error_class <> '')
 		FROM gateway_usage_events
 		WHERE experiment = $1
+		UNION ALL
+		SELECT m.variant, COALESCE(u.client_version, ''), m.session_id, COALESCE(m.source_session_id, ''), COALESCE(u.trace_id, ''),
+		       u.prompt_tokens, u.completion_tokens, u.cache_read_tokens, u.cache_write_tokens,
+		       u.total_cost_usd, u.latency_ms, (u.error_class IS NOT NULL AND u.error_class <> '')
+		FROM gateway_experiment_sessions m
+		JOIN gateway_usage_events u ON u.external_sid = m.session_id
+		  OR (u.external_sid >= m.session_id || '::' AND u.external_sid < m.session_id || ':;')
+		WHERE m.experiment = $1 AND (u.experiment IS NULL OR u.experiment <> $1)
 	`, name)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
 	defer rows.Close()
 	byVariant := map[string]*variantStats{}
 	bySession := map[[2]string]*sessionVariant{}
 	for rows.Next() {
-		var variant, version, session, trace string
+		var variant, version, session, source, trace string
 		var in, out, cr, cw, latency int64
 		var cost float64
 		var failed bool
-		if rows.Scan(&variant, &version, &session, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed) != nil {
+		if rows.Scan(&variant, &version, &session, &source, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed) != nil {
 			continue
 		}
 		v := byVariant[variant]
@@ -137,7 +156,7 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		k := [2]string{session, variant}
 		sv := bySession[k]
 		if sv == nil {
-			sv = &sessionVariant{Session: session, Variant: variant, messages: map[string]bool{}}
+			sv = &sessionVariant{Session: session, Source: source, Variant: variant, messages: map[string]bool{}}
 			bySession[k] = sv
 		}
 		sv.Calls++
@@ -211,7 +230,7 @@ func (h *AdminHandler) UsageByVersion(w http.ResponseWriter, r *http.Request) {
 		ORDER BY day ASC
 	`, time.Now().UTC().AddDate(0, 0, -days))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
 	defer rows.Close()
@@ -235,4 +254,63 @@ func (h *AdminHandler) UsageByVersion(w http.ResponseWriter, r *http.Request) {
 		out = append(out, map[string]any{"version": version, "day": day.Format("2006-01-02"), "calls": calls, "messages": messages, "cost_usd": round6(cost), "cost_per_message_usd": round6(perMessage), "cache_read_share": share, "errors": errs, "latency_avg_ms": int64(latency)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"days": days, "points": out})
+}
+
+type experimentSessionReq struct {
+	SessionID       string `json:"session_id"`
+	Variant         string `json:"variant"`
+	SourceSessionID string `json:"source_session_id"`
+}
+
+func (h *AdminHandler) AddExperimentSession(w http.ResponseWriter, r *http.Request) {
+	if !h.requireAdmin(w, r) {
+		return
+	}
+	name := strings.TrimSpace(pathParam(r, "experiment"))
+	var req experimentSessionReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "send session_id, variant and, for a replay, source_session_id"))
+		return
+	}
+	req.SessionID, req.Variant, req.SourceSessionID = strings.TrimSpace(req.SessionID), strings.TrimSpace(req.Variant), strings.TrimSpace(req.SourceSessionID)
+	switch {
+	case name == "" || len(name) > 120:
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "name the experiment in the path, at most 120 characters"))
+		return
+	case req.SessionID == "" || len(req.SessionID) > 300 || strings.Contains(req.SessionID, "::"):
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "session_id is the conversation's id, without a sub-agent suffix"))
+		return
+	case req.Variant == "" || len(req.Variant) > 120:
+		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "variant names the version being compared, such as baseline or tree-on"))
+		return
+	}
+	var source any
+	if req.SourceSessionID != "" {
+		source = req.SourceSessionID
+	}
+	if _, err := h.DB.Exec(r.Context(), `
+		INSERT INTO gateway_experiment_sessions (experiment, session_id, variant, source_session_id)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (experiment, session_id) DO UPDATE SET variant = excluded.variant, source_session_id = excluded.source_session_id
+	`, name, req.SessionID, req.Variant, source); err != nil {
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not add the conversation to the experiment"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"experiment": name, "session_id": req.SessionID, "variant": req.Variant, "source_session_id": req.SourceSessionID})
+}
+
+func (h *AdminHandler) RemoveExperimentSession(w http.ResponseWriter, r *http.Request) {
+	if !h.requireAdmin(w, r) {
+		return
+	}
+	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_experiment_sessions WHERE experiment = $1 AND session_id = $2`, pathParam(r, "experiment"), pathParam(r, "session"))
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not remove the conversation from the experiment"))
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeJSON(w, http.StatusNotFound, errPayload("not_found", "this conversation is not in the experiment"))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -440,6 +440,8 @@ func New(cfg config.Config, deps Deps) *Server {
 				pr.Delete("/admin/api-keys/{id}", apiKeysRoutes.AdminRevoke)
 			}
 
+			pr.Post("/admin/experiments/{experiment}/sessions", adminRoutes.AddExperimentSession)
+			pr.Delete("/admin/experiments/{experiment}/sessions/{session}", adminRoutes.RemoveExperimentSession)
 			pr.Post("/admin/providers", adminWrites.CreateProvider)
 			pr.Patch("/admin/providers/{slug}", adminWrites.PatchProvider)
 			pr.Delete("/admin/providers/{slug}", adminWrites.ArchiveProvider)

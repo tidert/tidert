@@ -48,7 +48,7 @@ export function ExperimentDetail() {
     const m = new Map<string, Record<string, { cost: number; calls: number; peak: number }>>();
     for (const s of q.data?.sessions ?? []) {
       const prefix = `replay-${s.variant}-`;
-      const key = s.session_id.startsWith(prefix) ? s.session_id.slice(prefix.length) : s.session_id;
+      const key = s.source_session_id || (s.session_id.startsWith(prefix) ? s.session_id.slice(prefix.length) : s.session_id);
       const row = m.get(key) ?? {};
       row[s.variant] = { cost: s.cost_usd, calls: s.calls, peak: s.peak_prompt_tokens };
       m.set(key, row);

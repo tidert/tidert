@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
 export type ExperimentSummary = { experiment: string; variants: number; calls: number; sessions: number; cost_usd: number; first_at: string; last_at: string };
@@ -22,7 +22,7 @@ export type VariantStats = {
   latency_p95_ms: number;
 };
 
-export type SessionVariant = { session_id: string; variant: string; calls: number; messages: number; cost_usd: number; peak_prompt_tokens: number; errors: number };
+export type SessionVariant = { session_id: string; source_session_id?: string; variant: string; calls: number; messages: number; cost_usd: number; peak_prompt_tokens: number; errors: number };
 
 export type Experiment = { experiment: string; variants: VariantStats[]; sessions: SessionVariant[] };
 
@@ -38,4 +38,19 @@ export function useExperiment(name: string) {
 
 export function useVersionTrend(days: number) {
   return useQuery({ queryKey: ["usage", "versions", days], queryFn: () => api<{ points: VersionPoint[] }>(`/admin/usage/versions?days=${days}`), refetchInterval: 60_000 });
+}
+
+export function useAddToExperiment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { experiment: string; session_id: string; variant: string; source_session_id?: string }) =>
+      api<{ experiment: string; variant: string }>(`/admin/experiments/${encodeURIComponent(v.experiment)}/sessions`, {
+        method: "POST",
+        body: { session_id: v.session_id, variant: v.variant, source_session_id: v.source_session_id ?? "" },
+      }),
+    onSuccess: (_d, v) => {
+      void qc.invalidateQueries({ queryKey: ["experiments"] });
+      void qc.invalidateQueries({ queryKey: ["experiment", v.experiment] });
+    },
+  });
 }
