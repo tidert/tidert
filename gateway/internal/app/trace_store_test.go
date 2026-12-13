@@ -513,9 +513,9 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 	}
 	reported := tool(0xbb, 3, "context_builder__report_problem", "")
 	reported.Attributes = []*commonpb.KeyValue{
-		sv("tide.report.summary", "The draft tool refuses every mail to this promoter"), sv("tide.report.tried", "Answer the Lyon offer"),
-		sv("tide.report.blocker", "gmail_create_draft says: Write this mail in English"), sv("tide.report.severity", "blocking"),
-		sv("tide.report.needs", "The contact's language"), sv("tide.report.tool", "mcp.gmail_create_draft"),
+		sv("runtime.report.summary", "The draft tool refuses every mail to this promoter"), sv("runtime.report.tried", "Answer the Lyon offer"),
+		sv("runtime.report.blocker", "gmail_create_draft says: Write this mail in English"), sv("runtime.report.severity", "blocking"),
+		sv("runtime.report.needs", "The contact's language"), sv("runtime.report.tool", "mcp.gmail_create_draft"),
 	}
 	refused := `tool=mcp.gmail_create_draft: {"status":"error","error":{"code":"invalid_input","message":"Write this mail in English: no thread or saved language"}}`
 	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{

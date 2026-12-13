@@ -167,8 +167,13 @@ func reportOf(raw []byte) *problemReport {
 		return nil
 	}
 	text := func(k string) string {
-		v, _ := a["tide.report."+k].(string)
-		return strings.TrimSpace(v)
+		for key, v := range a {
+			if strings.HasSuffix(key, ".report."+k) {
+				s, _ := v.(string)
+				return strings.TrimSpace(s)
+			}
+		}
+		return ""
 	}
 	r := &problemReport{Summary: text("summary"), Tried: text("tried"), Blocker: text("blocker"), Severity: text("severity"), Needs: text("needs"), Tool: text("tool")}
 	if r.Summary == "" {
