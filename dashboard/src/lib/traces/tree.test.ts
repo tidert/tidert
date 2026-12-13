@@ -205,12 +205,12 @@ describe("a tool's schema", () => {
     const { readToolDefs, findToolDef, validateArgs, fieldsOf, shapeOf } = await import("./schema");
     const input = JSON.stringify({
       messages: [],
-      tools: [{ type: "function", function: { name: "mcp_rellay_search_directory", description: "Find promoters", parameters: {
+      tools: [{ type: "function", function: { name: "mcp_crm_search_directory", description: "Find promoters", parameters: {
         type: "object", required: ["query", "kind"], additionalProperties: false,
         properties: { query: { type: "string", description: "What to look for" }, kind: { type: "string", enum: ["promoter", "venue"] }, limit: { type: "integer", minimum: 1, maximum: 50 }, filters: { type: "object", properties: { city: { type: "string" } } } },
       } } }],
     });
-    const def = findToolDef(readToolDefs(input), "mcp_rellay.search_directory")!;
+    const def = findToolDef(readToolDefs(input), "mcp_crm.search_directory")!;
     expect(def.description).toBe("Find promoters");
     expect(fieldsOf(def.parameters).map((f) => [f.path, f.type, f.required])).toEqual([["query", "string", true], ["kind", "enum", true], ["limit", "integer", false], ["filters", "object", false], ["filters.city", "string", false]]);
     expect(validateArgs('{"query":"Lyon","kind":"promoter","limit":10}', def.parameters)).toEqual([]);
