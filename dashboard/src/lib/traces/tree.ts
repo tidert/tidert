@@ -189,7 +189,7 @@ export function visibleRows(trace: Trace, open: Set<string>, opts: { query?: str
   return out;
 }
 
-const reported = (s: Step) => !!String(s.attributes["tide.report.summary"] ?? "").trim();
+const reported = (s: Step) => !!String(attr(s.attributes, "report.summary") ?? "").trim();
 
 export function defaultOpen(trace: Trace): Set<string> {
   const open = new Set<string>();

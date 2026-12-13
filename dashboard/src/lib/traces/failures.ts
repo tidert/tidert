@@ -96,7 +96,7 @@ export type ProblemReport = { summary: string; tried: string; blocker: string; s
 /** The problem an agent reported through report_problem on this step, if it is such a call. */
 export function reportOf(s: Step): ProblemReport | null {
   const a = s.attributes;
-  const text = (k: string) => String(a[`tide.report.${k}`] ?? "").trim();
+  const text = (k: string) => String(Object.entries(a).find(([key]) => key.endsWith(`.report.${k}`))?.[1] ?? "").trim();
   const summary = text("summary");
   if (!summary) return null;
   return { summary, tried: text("tried"), blocker: text("blocker"), severity: text("severity").toLowerCase(), needs: text("needs"), tool: text("tool") };

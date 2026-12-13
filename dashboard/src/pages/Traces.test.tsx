@@ -383,8 +383,8 @@ describe("A red segment in an agent's bar", () => {
 describe("A problem the agent reported", () => {
   it("marks its step, shows the report on it and lists it on the agent that made it", async () => {
     const report = sp("wr", "w", "tool context_builder__report_problem", 3600, 3610, { attributes: {
-      "tide.report.summary": "The draft tool refuses every mail to this promoter", "tide.report.tried": "Answer the Lyon offer",
-      "tide.report.blocker": "gmail_create_draft says: Write this mail in English", "tide.report.severity": "blocking", "tide.report.needs": "The contact's language",
+      "runtime.report.summary": "The draft tool refuses every mail to this promoter", "runtime.report.tried": "Answer the Lyon offer",
+      "runtime.report.blocker": "gmail_create_draft says: Write this mail in English", "runtime.report.severity": "blocking", "runtime.report.needs": "The contact's language",
     } });
     state.list = { data: { items: [], has_more: false } };
     state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: [...spans, report], truncated: false }, refetch: vi.fn() };
