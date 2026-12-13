@@ -349,6 +349,24 @@ func TestTurnTrace_TheContextWorkAfterATurnStaysInItsTrace(t *testing.T) {
 	}
 }
 
+func TestTurnTrace_AToolErrorKeepsItsWholeMessage(t *testing.T) {
+	long := strings.Repeat("Write this mail in English: no thread or saved language is known for this contact. ", 12)
+	rec, spans := recorder(t)
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "t1", AgentID: "writer"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "gmail_create_draft"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "gmail_create_draft", Status: "error", Error: long}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(3), Turn: &sessionstore.TurnPayload{TurnID: "t1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	for _, s := range spans.Ended() {
+		if s.Name() == "tool gmail_create_draft" && s.Status().Description != strings.TrimSpace(long) {
+			t.Fatalf("the tool error was cut to %d characters of %d", len(s.Status().Description), len(strings.TrimSpace(long)))
+		}
+	}
+}
+
 func TestTurnTrace_AToolSaysHowMuchItsResultAddsToTheContext(t *testing.T) {
 	rec, spans := recorder(t)
 	for _, ev := range []sessionstore.Event{

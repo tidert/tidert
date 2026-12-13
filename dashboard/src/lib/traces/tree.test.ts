@@ -71,6 +71,20 @@ describe("tool errors", () => {
   });
 });
 
+describe("what the agent saw", () => {
+  it("diffs the messages between two calls and finds a tool's arguments and result", async () => {
+    const { diffMessages, readInput, readOutput, toolExchange } = await import("./content");
+    const before = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(12400) }] }))!.messages;
+    const after = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(275) }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }))!.messages;
+    const d = diffMessages(before, after);
+    expect(d.kept).toBe(1);
+    expect(d.changes.map((c) => [c.kind, c.before, c.after])).toEqual([["changed", 12400, 275], ["added", 0, 17]]);
+    const out = readOutput(JSON.stringify([{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]));
+    expect(toolExchange(out, after, "c1", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+    expect(toolExchange(out, after, "", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+  });
+});
+
 describe("detectors", () => {
   it("does not call an agent's first cache write churn, but flags the calls after it", async () => {
     const { detect } = await import("./insights");
@@ -84,6 +98,18 @@ describe("detectors", () => {
     expect(detect(firstOnly).some((i) => i.title.startsWith("Cache rewritten"))).toBe(false);
     const churn = buildTrace([turn("a"), call("a1", "a", 1, 9000), call("a2", "a", 20, 9000), call("a3", "a", 40, 9000), call("a4", "a", 60, 9000)]);
     expect(detect(churn).find((i) => i.title.startsWith("Cache rewritten"))?.title).toBe("Cache rewritten on 3 calls");
+  });
+});
+
+describe("answers cut at the token limit", () => {
+  it("flags a model call that stopped on max_tokens", async () => {
+    const { detect } = await import("./insights");
+    const base = { trace_id: "t", status_code: 0, is_error: false, cost_usd: 0.01 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 1e9, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "a" } },
+      { ...base, span_id: "c", parent_span_id: "a", service: "gateway", name: "chat m", start_ns: 1e6, end_ns: 2e6, attributes: { "gen_ai.request.model": "m", "gen_ai.response.finish_reasons": "length" } },
+    ]);
+    expect(detect(t).find((i) => i.title.startsWith("Answer cut"))?.stepId).toBe("c");
   });
 });
 
