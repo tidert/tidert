@@ -8,6 +8,8 @@ import { SearchPicker } from "@/components/admin/SearchPicker";
 import { TraceSearch, TraceSearchButton } from "@/components/traces/TraceSearch";
 import { ToolsView } from "@/components/traces/ToolsView";
 import { FailuresView } from "@/components/traces/FailuresView";
+import { FeedbackView } from "@/components/traces/FeedbackView";
+import { useFeedbackSummary } from "@/lib/api/feedback";
 import { useUsageByApp, useUsageSessionsList } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
 import { TableScroll } from "@/components/ui/table-scroll";
@@ -20,6 +22,7 @@ const VIEWS = [
   { value: "tools", label: "Tools" },
   { value: "models", label: "Models" },
   { value: "failures", label: "Failures" },
+  { value: "feedback", label: "Feedback" },
 ] as const;
 
 function windowsUpTo(retentionDays: number | undefined): { label: string; hours: number }[] {
@@ -64,11 +67,12 @@ export default function TracesList() {
     .map(([id, u]) => ({ value: id, label: u.email || u.display_name || id }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const [searchOpen, setSearchOpen] = useState(() => ["tool", "model", "error", "min_cost", "min_duration_ms"].some((k) => params.get(k)));
-  const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models" | "failures";
+  const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models" | "failures" | "feedback";
   const toolStats = useTraceStats(hours);
   const failingTools = (toolStats.data?.tools ?? []).filter((t) => t.errors > 0).length;
   const failures = useTraceFailures(hours);
   const failedSteps = (failures.data?.causes ?? []).reduce((n, c) => n + c.count, 0);
+  const toReview = useFeedbackSummary(hours).data?.summary.to_review ?? 0;
   const pick = (k: string, v: string, clears: string[] = []) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
@@ -108,6 +112,7 @@ export default function TracesList() {
           >
             {v.label}
             {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] text-amber-400">{failingTools} failing</span>}
+            {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] text-amber-400">{toReview} to review</span>}
             {v.value === "failures" && failedSteps > 0 && <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-[10px] text-destructive">{failedSteps.toLocaleString()}</span>}
           </button>
         ))}
@@ -122,7 +127,7 @@ export default function TracesList() {
               </select>
             </div>
           </div>
-          {view === "failures" ? <FailuresView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} />}
+          {view === "failures" ? <FailuresView hours={hours} /> : view === "feedback" ? <FeedbackView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} />}
         </>
       ) : (
       <>
