@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SessionDetail from "./SessionDetail";
+import SessionsList from "./SessionsList";
 import type { SessionAnalysis, UsageEvent } from "@/lib/api/usage";
 
 const T1 = "a".repeat(32), T2 = "b".repeat(32);
@@ -35,8 +36,9 @@ const data = {
   analysis,
 };
 const current = { data };
+const pageArgs: Record<string, unknown>[] = [];
 vi.mock("@/lib/api/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/api/auth")>()), useUserDirectory: () => ({ data: new Map([["u1", { id: "u1", email: "ada@example.com", display_name: null }]]) }) }));
-vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
+vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useSessionsPage: (f: Record<string, unknown>) => { pageArgs.push(f); return { isLoading: false, isFetching: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: null, last_seen_at: null, events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 3, errors: 0, cache_hits: 0, failovers: 0 }], has_more: true, offset: 0 } }; }, useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
 
 beforeEach(() => {
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
@@ -86,6 +88,18 @@ describe("Session detail", () => {
     expect(screen.getByText("Compaction freed nothing")).toBeInTheDocument();
     expect(screen.getByTitle("1 compaction(s), 1 freed nothing")).toBeInTheDocument();
     current.data = data;
+  });
+});
+
+describe("Sessions paging and sorting", () => {
+  it("asks the gateway for the most expensive conversations and for the next page, past any first 200", () => {
+    pageArgs.length = 0;
+    render(<MemoryRouter initialEntries={["/sessions"]}><SessionsList /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: /s1/ })).toHaveAttribute("href", "/sessions/s1");
+    fireEvent.click(screen.getByRole("button", { name: /^Cost/ }));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 0 });
+    fireEvent.click(screen.getByText("next →"));
+    expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 50 });
   });
 });
 
