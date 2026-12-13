@@ -23,6 +23,8 @@ type Options struct {
 	Workers          int
 	BatchSize        int
 	MaxSpansPerTrace int
+	ContentQueue     int
+	ContentMaxBytes  int
 	Now              func() time.Time
 }
 
@@ -30,6 +32,7 @@ type Store struct {
 	pool    *db.Pool
 	opt     Options
 	queue   chan []Span
+	content chan Content
 	wg      sync.WaitGroup
 	stopped atomic.Bool
 	closing sync.RWMutex
@@ -49,7 +52,7 @@ func NewStore(pool *db.Pool, opt Options) *Store {
 	if opt.BatchSize <= 0 || opt.BatchSize*spanColumns > 60000 {
 		opt.BatchSize = 500
 	}
-	if opt.RetentionDays <= 0 {
+	if opt.RetentionDays < 0 {
 		opt.RetentionDays = 7
 	}
 	if opt.Now == nil {
@@ -60,6 +63,7 @@ func NewStore(pool *db.Pool, opt Options) *Store {
 		s.wg.Add(1)
 		safego.Go("traces.store.worker", s.worker)
 	}
+	s.startContent()
 	return s
 }
 
@@ -71,7 +75,7 @@ func (s *Store) Record(spans []Span) (refused int) {
 		return 0
 	}
 	now := s.opt.Now()
-	lo := now.AddDate(0, 0, -s.opt.RetentionDays).UnixNano()
+	lo := now.AddDate(0, 0, -s.ingestDays()).UnixNano()
 	hi := now.Add(24 * time.Hour).UnixNano()
 	kept := spans[:0:0]
 	for _, sp := range spans {
@@ -110,6 +114,9 @@ func (s *Store) Shutdown() {
 	s.closing.Lock()
 	if !s.stopped.Swap(true) {
 		close(s.queue)
+		if s.content != nil {
+			close(s.content)
+		}
 	}
 	s.closing.Unlock()
 	s.wg.Wait()
@@ -504,3 +511,12 @@ func errorKey(msg string) string {
 	}
 	return text
 }
+
+func (s *Store) ingestDays() int {
+	if s.opt.RetentionDays > 0 {
+		return s.opt.RetentionDays
+	}
+	return 7
+}
+
+func (s *Store) KeptForever() bool { return s.opt.RetentionDays == 0 }

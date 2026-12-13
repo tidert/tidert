@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,7 +22,6 @@ import (
 )
 
 const (
-	maxText      = 500
 	staleAfter   = 30 * time.Minute
 	maxOpenTurns = 50_000
 	queueSize    = 8192
@@ -34,6 +34,15 @@ type Subscriber interface {
 func Enabled() bool {
 	return strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")) != "" ||
 		strings.TrimSpace(os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")) != ""
+}
+
+var maxText = textLimit()
+
+func textLimit() int {
+	if n, err := strconv.Atoi(os.Getenv("TIDE_TRACE_MAX_TEXT")); err == nil && n > 0 {
+		return n
+	}
+	return 4096
 }
 
 func Start(ctx context.Context, sessions Subscriber, logger *slog.Logger) (func(context.Context) error, error) {
@@ -77,10 +86,11 @@ func turnResource(ctx context.Context) (*resource.Resource, error) {
 }
 
 type openTurn struct {
-	ctx      context.Context
-	span     trace.Span
-	tools    map[string]trace.Span
-	lastSeen time.Time
+	ctx       context.Context
+	span      trace.Span
+	tools     map[string]trace.Span
+	approvals map[string]time.Time
+	lastSeen  time.Time
 }
 
 type endedTurn struct {
@@ -142,6 +152,31 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 				attribute.Int("tide.context.limit", c.Limit),
 				attribute.Float64("tide.context.pressure", c.Pressure),
 			)
+		}
+	case sessionstore.EventApprovalRequest:
+		if p := ev.Approval; p != nil {
+			if t.approvals == nil {
+				t.approvals = map[string]time.Time{}
+			}
+			t.approvals[p.ID] = at
+			t.span.AddEvent("approval requested", trace.WithTimestamp(at), trace.WithAttributes(
+				attribute.String("tide.approval.kind", p.Kind),
+				attribute.String("tide.approval.tool", p.ToolName),
+				attribute.String("tide.approval.risk", p.RiskLevel),
+			))
+		}
+	case sessionstore.EventApprovalGranted, sessionstore.EventApprovalDenied:
+		if p := ev.Approval; p != nil {
+			name := "approval granted"
+			if ev.Type == sessionstore.EventApprovalDenied {
+				name = "approval denied"
+			}
+			attrs := []attribute.KeyValue{attribute.String("tide.approval.tool", p.ToolName), attribute.String("tide.approval.reason", clip(p.Reason))}
+			if asked, ok := t.approvals[p.ID]; ok {
+				attrs = append(attrs, attribute.Int64("tide.approval.wait_ms", at.Sub(asked).Milliseconds()))
+				delete(t.approvals, p.ID)
+			}
+			t.span.AddEvent(name, trace.WithTimestamp(at), trace.WithAttributes(attrs...))
 		}
 	case sessionstore.EventTurnRetry:
 		if p := ev.Retry; p != nil {

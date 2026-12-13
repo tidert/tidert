@@ -21,9 +21,11 @@ const spans: TraceSpan[] = [
 
 const draftStats = { name: "mcp.gmail_create_draft", calls: 20, errors: 5, cost_usd: 0, avg_ms: 800, p50_ms: 700, p95_ms: 1500, max_ms: 2100, top_errors: [{ message: "Write this mail in English", count: 5, trace_id: T }] };
 const state = {
+  contents: {} as Record<string, unknown>,
   list: {} as Record<string, unknown>,
   detail: {} as Record<string, unknown>,
   lastFilters: undefined as unknown,
+  content: {} as Record<string, unknown>,
   stats: { isLoading: false, error: null, data: { hours: 168, spans: 40, complete: true, tools: [draftStats, { ...draftStats, name: "mcp.search_directory", errors: 0, top_errors: [] }], models: [{ ...draftStats, name: "anthropic/claude-sonnet-5.5", errors: 0, top_errors: [], cost_usd: 1.2 }] } } as Record<string, unknown>,
 };
 vi.mock("@/lib/api/usage", async (orig) => ({
@@ -48,7 +50,7 @@ vi.mock("@/lib/api/config", async (orig) => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats };
+  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats, useCallContent: (_t: string, span: string) => (state.contents as Record<string, unknown>)[span] ?? state.content };
 });
 
 beforeEach(() => {
@@ -187,6 +189,47 @@ describe("Trace detail, what happened", () => {
   });
 });
 
+describe("What the agent saw", () => {
+  it("shows a tool's arguments and result, and what changed between two calls", () => {
+    const withCalls: TraceSpan[] = [
+      ...spans.filter((x) => x.span_id !== "wd"),
+      sp("w1", "w", "chat anthropic/claude-haiku-5.5", 2200, 2900, { service: "gateway", attributes: { "gen_ai.request.model": "haiku", "gen_ai.usage.input_tokens": 9000 } }),
+      sp("wt", "w", "tool mcp.search_directory", 3000, 3400, { attributes: { "tide.tool.call_id": "c1", "tide.tool.name": "mcp.search_directory" } }),
+      sp("w2", "w", "chat anthropic/claude-haiku-5.5", 3500, 4200, { service: "gateway", attributes: { "gen_ai.request.model": "haiku", "gen_ai.usage.input_tokens": 9400 } }),
+    ];
+    const ok = (input: unknown, output: unknown) => ({ isLoading: false, error: null, data: { input: JSON.stringify(input), output: JSON.stringify(output), input_bytes: 1, output_bytes: 1, truncated: false } });
+    state.contents = {
+      w1: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }] }, [{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]),
+      w2: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }, { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }, [{ message: { role: "assistant", content: "Done" } }]),
+    };
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: withCalls, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Search the trace"), { target: { value: "directory" } });
+    let tree = screen.getByRole("tree", { name: "Trace steps" });
+    fireEvent.click(within(tree).getByText("search_directory").closest("[role=treeitem]")!);
+    let card = screen.getByRole("dialog", { name: "Step search_directory" });
+    fireEvent.click(within(card).getByText("Show its arguments and the result the model received"));
+    expect(within(card).getByText(/"q": "Lyon"/)).toBeInTheDocument();
+    expect(within(card).getByText("3 promoters found")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search the trace"), { target: { value: "haiku" } });
+    tree = screen.getByRole("tree", { name: "Trace steps" });
+    const calls = within(tree).getAllByText("Model call");
+    fireEvent.click(calls[calls.length - 1].closest("[role=treeitem]")!);
+    card = screen.getByRole("dialog", { name: "Step Model call" });
+    fireEvent.click(within(card).getByText("Show what changed since the agent's previous call"));
+    expect(within(card).getByText(/1 message unchanged/)).toBeInTheDocument();
+    expect(within(card).getAllByText("added").length).toBe(2);
+    state.contents = {};
+  });
+});
+
+
 describe("Search inside traces", () => {
   it("narrows the list to the traces where a tool failed with a given error", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [] } };
@@ -252,5 +295,58 @@ describe("Traces window", () => {
     render(<MemoryRouter><TracesList /></MemoryRouter>);
     const options = Array.from((screen.getByLabelText(/window/i) as HTMLSelectElement).options).map((o) => o.textContent);
     expect(options).toEqual(["Last hour", "Last 24 hours", "Last 7 days", "Everything kept (30 days)"]);
+  });
+});
+
+describe("Traces kept forever", () => {
+  it("offers every window up to all time when the gateway never deletes traces", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 0 } };
+    render(<MemoryRouter><TracesList /></MemoryRouter>);
+    const options = Array.from((screen.getByLabelText(/window/i) as HTMLSelectElement).options).map((o) => o.textContent);
+    expect(options).toEqual(["Last hour", "Last 24 hours", "Last 7 days", "Last 30 days", "Last 90 days", "Last year", "All time (kept forever)"]);
+  });
+});
+
+describe("Call content", () => {
+  it("shows what a model call received and answered, message by message, when the gateway keeps it", async () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    state.content = {
+      isLoading: false,
+      error: null,
+      data: {
+        input: JSON.stringify({ model: "m", tools: [{}, {}], messages: [{ role: "system", content: "You are the booking assistant." }, { role: "user", content: "Confirm Lyon by mail" }] }),
+        output: JSON.stringify([{ message: { role: "assistant", content: "", tool_calls: [{ function: { name: "gmail_create_draft", arguments: "{\"to\":\"lyon@club.test\"}" } }] } }]),
+        input_bytes: 200, output_bytes: 120, truncated: false,
+      },
+    };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(within(screen.getByRole("tree", { name: "Trace steps" })).getByText("Model call").closest("[role=treeitem]")!);
+    const card = screen.getByRole("dialog", { name: "Step Model call" });
+    fireEvent.click(within(card).getByText("Show what the model received and answered"));
+    expect(within(card).getByText(/2 messages · 2 tools offered/)).toBeInTheDocument();
+    expect(within(card).getByText("Confirm Lyon by mail")).toBeInTheDocument();
+    expect(within(card).getByText(/gmail_create_draft\(\{"to":"lyon@club.test"\}\)/)).toBeInTheDocument();
+  });
+});
+
+describe("Context growth in the waterfall", () => {
+  it("shows the context each model call received and a panel per agent", () => {
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByText(/ctx 61k/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Context" }));
+    const lanes = screen.getByRole("region", { name: "Context per agent" });
+    expect(within(lanes).getByText("assistant")).toBeInTheDocument();
+    expect(within(lanes).getByText(/61k/)).toBeInTheDocument();
   });
 });
