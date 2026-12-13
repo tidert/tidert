@@ -89,7 +89,7 @@ export default function TracesList() {
 
   return (
     <PageContainer>
-      <SectionHeader title="Traces" description="One per user message, and how each tool and model behaves across them." />
+      <SectionHeader label="Traces" />
       <div role="tablist" aria-label="Traces views" className="mb-4 flex gap-5 border-b border-border">
         {VIEWS.map((v) => (
           <button
