@@ -49,7 +49,7 @@ vi.mock("@/lib/api/config", async (orig) => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats, useCallContent: () => state.content };
+  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats, useTraceFailures: () => ({ data: { causes: [] } }), useCallContent: () => state.content };
 });
 
 beforeEach(() => {

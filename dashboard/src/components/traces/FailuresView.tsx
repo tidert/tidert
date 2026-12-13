@@ -60,7 +60,7 @@ export function FailuresView({ hours }: { hours: number }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-baseline justify-between border-b border-border px-4 py-2.5 text-xs text-muted-foreground">
-        <span><span className="font-medium text-foreground">{total.toLocaleString()}</span> failed steps · {causes.length} causes</span>
+        <span><span className="font-medium text-foreground">{total.toLocaleString()}</span> failed steps · {causes.length} {causes.length === 1 ? "cause" : "causes"}</span>
         {!q.data?.complete && <span>The most recent {q.data?.spans.toLocaleString()} failures</span>}
       </div>
       <Paged rows={causes}>{(page) => (
