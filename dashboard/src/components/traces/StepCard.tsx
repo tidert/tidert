@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import type { Step, Trace } from "@/lib/traces/tree";
 import { dur, markOf, tok, usd } from "@/lib/traces/format";
 import { freshInput } from "@/lib/traces/insights";
-import { failedUnder } from "@/lib/traces/failures";
+import { failedUnder, reportOf, reportsUnder } from "@/lib/traces/failures";
+import { ProblemReportDetails, ReportedProblems } from "./ProblemReport";
 import { FailedSteps, FailureDetails } from "./FailureDetails";
 import { CallContent } from "./CallContent";
 import type { ContextPoint, ToolContext } from "@/lib/traces/context";
@@ -146,11 +147,21 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
           <FailureDetails step={s} />
         </Section>
       )}
+      {reportOf(s) && (
+        <Section title="Problem reported by the agent">
+          <ProblemReportDetails report={reportOf(s)!} />
+        </Section>
+      )}
+      {(s.kind === "agent" || s.kind === "handoff") && reportsUnder(s).length > 0 && (
+        <Section title={`Problems reported (${reportsUnder(s).length})`}>
+          <ReportedProblems step={s} trace={trace} onOpen={onOpen} />
+        </Section>
+      )}
       {toolContext && (
         <Section title="Context">
           <ContextFlow before={toolContext.before} after={toolContext.after} />
           <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-            {toolContext.measured && toolContext.added > 0 ? <>This tool's result added <span className="font-medium text-sky-400">+{tok(toolContext.added)}</span> to the agent's context</> : <>The agent's context grew by <span className="font-medium text-sky-400">{toolContext.groupAdded >= 0 ? "+" : "−"}{tok(Math.abs(toolContext.groupAdded))}</span></>}
+            {toolContext.measured && toolContext.added > 0 ? <>This tool's result added <span className="font-medium text-sky-400">+{tok(toolContext.added)}</span> to the agent's context</> : toolContext.groupAdded < 0 ? <>The agent's context shrank by <span className="font-medium text-sky-400">{tok(-toolContext.groupAdded)}</span> by its next model call: earlier messages were trimmed or compacted</> : <>The agent's context grew by <span className="font-medium text-sky-400">+{tok(toolContext.groupAdded)}</span></>}
             {toolContext.group > 1 && <>, with {toolContext.group - 1} other {toolContext.group === 2 ? "tool" : "tools"} that ran between the same model calls (+{tok(toolContext.groupAdded)} together)</>}.
           </p>
         </Section>
