@@ -5,6 +5,7 @@ import { Paged } from "@/components/admin/Paged";
 import { SortHeader } from "@/components/admin/SortHeader";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { useTraceFailures, type FailureCause } from "@/lib/api/traces";
+import { GatewayApiError } from "@/lib/api/client";
 import { useSort, useSorted } from "@/lib/sort";
 
 const KIND = {
@@ -46,6 +47,13 @@ function tracesLink(c: FailureCause, hours: number): string {
   return `/traces?${p.toString()}`;
 }
 
+/** Why the failures did not load, in words: a gateway older than this list answers 404, or reads "failures" as a trace id. */
+export function whyNoFailures(err: unknown): string {
+  if (err instanceof GatewayApiError && (err.status === 404 || err.status === 405 || (err.status === 400 && /trace id/i.test(err.message))))
+    return "This gateway does not list failures yet. Update it to a version that serves /admin/traces/failures.";
+  return err instanceof Error && err.message ? err.message : "The gateway did not answer.";
+}
+
 type Key = "count" | "traces" | "sessions" | "users" | "last" | "step";
 
 /** What fails, grouped by cause: how often, for how many conversations and users, since when, and the traces to open. */
@@ -55,7 +63,7 @@ export function FailuresView({ hours }: { hours: number }) {
   const causes = useSorted(q.data?.causes ?? [], sort, (c, k) => (k === "last" ? c.last_ns : k === "step" ? c.step : c[k]));
   const total = useMemo(() => (q.data?.causes ?? []).reduce((n, c) => n + c.count, 0), [q.data]);
   if (q.isLoading) return <TableLoading rows={6} />;
-  if (q.error) return <TableError title="Could not load the failures" onRetry={() => q.refetch()} />;
+  if (q.error) return <TableError title="Could not load the failures" description={whyNoFailures(q.error)} onRetry={() => q.refetch()} />;
   if (!causes.length) return <TableEmpty title="Nothing failed in this window" description="Every failed tool, model call and agent turn appears here, grouped by its reason." />;
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
