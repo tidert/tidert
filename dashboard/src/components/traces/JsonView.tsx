@@ -1,20 +1,9 @@
 import { useState } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { parseLoose } from "@/lib/traces/schema";
 
 type Props = { value: unknown; openDepth?: number; className?: string; label?: string };
-
-/** Parses a string that holds JSON, so a tool result wrapped in a string reads as data. */
-export function parseLoose(v: unknown): unknown {
-  if (typeof v !== "string") return v;
-  const t = v.trim();
-  if (!(t.startsWith("{") || t.startsWith("["))) return v;
-  try {
-    return JSON.parse(t);
-  } catch {
-    return v;
-  }
-}
 
 /** A JSON value as a tree: objects and arrays fold, strings that hold JSON unfold as data, and the whole value copies. */
 export function JsonView({ value, openDepth = 2, className, label }: Props) {

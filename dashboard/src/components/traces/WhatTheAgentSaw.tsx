@@ -3,8 +3,8 @@ import { GatewayApiError } from "@/lib/api/client";
 import { Paged } from "@/components/admin/Paged";
 import { useCallContent } from "@/lib/api/traces";
 import { diffMessages, readInput, readOutput, toolExchange } from "@/lib/traces/content";
-import { fieldsOf, findToolDef, inferSchema, readToolDefs, shapeOf, validateArgs, type Issue, type ToolDef } from "@/lib/traces/schema";
-import { JsonView, parseLoose } from "./JsonView";
+import { fieldsOf, findToolDef, inferSchema, parseLoose, readToolDefs, shapeOf, validateArgs, type Issue, type ToolDef } from "@/lib/traces/schema";
+import { JsonView } from "./JsonView";
 import type { Step, Trace } from "@/lib/traces/tree";
 import { cn } from "@/lib/utils";
 

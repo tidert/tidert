@@ -177,3 +177,15 @@ export function inferSchema(v: unknown): JsonSchema {
   if (typeof v === "number") return { type: Number.isInteger(v) ? "integer" : "number" };
   return { type: typeof v };
 }
+
+/** Parses a string that holds JSON, so a tool result wrapped in a string reads as data. */
+export function parseLoose(v: unknown): unknown {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  if (!(t.startsWith("{") || t.startsWith("["))) return v;
+  try {
+    return JSON.parse(t);
+  } catch {
+    return v;
+  }
+}
