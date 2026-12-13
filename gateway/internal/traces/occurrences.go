@@ -41,6 +41,7 @@ type Occurrence struct {
 	RequestSpanID string `json:"request_span_id"`
 	NextSpanID    string `json:"next_span_id"`
 	parentSpanID  string
+	key           [4]string
 }
 
 const occurrenceScan = 500
@@ -63,7 +64,7 @@ func (s *Store) Occurrences(ctx context.Context, q OccurrenceQuery) ([]Occurrenc
 	before := q.BeforeNs
 	var out []Occurrence
 	for len(out) <= q.Limit {
-		batch, scanned, err := s.failedSpans(ctx, name, q.SinceNs, before)
+		batch, scanned, err := s.failedSpans(ctx, q.Kind == "reported", name, q.SinceNs, before)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -72,7 +73,7 @@ func (s *Store) Occurrences(ctx context.Context, q OccurrenceQuery) ([]Occurrenc
 		}
 		var match []Occurrence
 		for _, o := range batch.spans {
-			if causeOf(name, o.Error) == want {
+			if o.key == want {
 				match = append(match, o)
 			}
 		}
@@ -100,12 +101,18 @@ type spanBatch struct {
 	last  int64
 }
 
-func (s *Store) failedSpans(ctx context.Context, name string, sinceNs, beforeNs int64) (spanBatch, int, error) {
+// failedSpans reads a batch of the failed spans named name or, for
+// problems agents report, of the report spans, with each one's cause.
+func (s *Store) failedSpans(ctx context.Context, reported bool, name string, sinceNs, beforeNs int64) (spanBatch, int, error) {
 	var b spanBatch
+	which := `is_error AND name = $1`
+	if reported {
+		which = `name LIKE 'tool %report_problem' AND $1 <> ''`
+	}
 	rows, err := s.pool.Query(ctx, `SELECT trace_id, span_id, COALESCE(parent_span_id, ''), start_ns, end_ns, COALESCE(status_message, ''),
-			COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), attributes
+			COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), attributes, name
 		FROM gateway_trace_spans
-		WHERE is_error AND name = $1 AND start_ns >= $2 AND start_ns < $3
+		WHERE `+which+` AND start_ns >= $2 AND start_ns < $3
 		ORDER BY start_ns DESC LIMIT $4`, name, sinceNs, beforeNs, occurrenceScan)
 	if err != nil {
 		return b, 0, err
@@ -116,8 +123,18 @@ func (s *Store) failedSpans(ctx context.Context, name string, sinceNs, beforeNs 
 		var o Occurrence
 		var end int64
 		var raw []byte
-		if err := rows.Scan(&o.TraceID, &o.SpanID, &o.parentSpanID, &o.StartNs, &end, &o.Error, &o.SessionID, &o.UserID, &o.AppID, &raw); err != nil {
+		var spanName string
+		if err := rows.Scan(&o.TraceID, &o.SpanID, &o.parentSpanID, &o.StartNs, &end, &o.Error, &o.SessionID, &o.UserID, &o.AppID, &raw, &spanName); err != nil {
 			return b, 0, err
+		}
+		o.key = causeOf(spanName, o.Error)
+		if reported {
+			r := reportOf(raw)
+			if r == nil {
+				r = &problemReport{}
+			}
+			o.key = [4]string{"reported", r.Tool, r.Severity, errorKey(r.Summary)}
+			o.Error = r.Summary
 		}
 		var attrs map[string]any
 		_ = json.Unmarshal(raw, &attrs)

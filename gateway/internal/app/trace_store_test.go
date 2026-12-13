@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -472,8 +473,67 @@ func TestTraceContent_TheGatewayKeepsWhatACallReceivedAndAnsweredOnlyWhenAsked(t
 	if !strings.Contains(unary.Input, "Draft the confirmation to Lyon") || !strings.Contains(unary.Output, "hi") {
 		t.Fatalf("unary content: %+v", unary)
 	}
-	if !strings.Contains(streamed.Input, "Stream the reply to Paris") || streamed.Output != "hi" {
-		t.Fatalf("streamed content: %+v", streamed)
+	type choice struct {
+		FinishReason string `json:"finish_reason"`
+		Message      struct {
+			Content   string `json:"content"`
+			ToolCalls []struct {
+				ID       string `json:"id"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		} `json:"message"`
+	}
+	var answer []choice
+	if err := json.Unmarshal([]byte(streamed.Output), &answer); err != nil || !strings.Contains(streamed.Input, "Stream the reply to Paris") || len(answer) != 1 || answer[0].Message.Content != "hi" {
+		t.Fatalf("streamed content: %v %+v", err, streamed)
+	}
+
+	up.reply = func(w http.ResponseWriter, _ map[string]any) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(200)
+		for _, delta := range []string{
+			`{"role":"assistant","content":"Looking up the deals."}`,
+			`{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"find_deal","arguments":""}}]}`,
+			`{"tool_calls":[{"index":0,"function":{"arguments":"{\"venue\": \"Bli"}}]}`,
+			`{"tool_calls":[{"index":1,"id":"call_b","type":"function","function":{"name":"find_deal","arguments":"{\"venue\": \"Club Space\"}"}}]}`,
+			`{"tool_calls":[{"index":0,"function":{"arguments":"tz\"}"}}]}`,
+		} {
+			fmt.Fprintf(w, "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":%s}]}\n\n", delta)
+		}
+		fmt.Fprint(w, "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5,\"total_tokens\":15}}\n\n")
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}
+	tools := chatOf("Find the Blitz and Club Space deals")
+	tools["stream"] = true
+	if code, _ := g.do("POST", "/v1/chat/completions", tools, traced("00000000000000a3")...); code != 200 {
+		t.Fatalf("tool stream: %d", code)
+	}
+	eventually(t, "the tool call's span", func() bool {
+		_, out := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &detail)
+		for _, s := range detail.Spans {
+			byParent[s.ParentSpanID] = s.SpanID
+		}
+		return len(detail.Spans) == 3
+	})
+	var called content
+	eventually(t, "the tool call's content", func() bool {
+		code, c := read(byParent["00000000000000a3"])
+		called = c
+		return code == 200
+	})
+	answer = nil
+	if err := json.Unmarshal([]byte(called.Output), &answer); err != nil || len(answer) != 1 {
+		t.Fatalf("tool stream content: %v %s", err, called.Output)
+	}
+	got := answer[0]
+	if got.Message.Content != "Looking up the deals." || got.FinishReason != "tool_calls" || len(got.Message.ToolCalls) != 2 ||
+		got.Message.ToolCalls[0].ID != "call_a" || got.Message.ToolCalls[0].Function.Name != "find_deal" || got.Message.ToolCalls[0].Function.Arguments != `{"venue": "Blitz"}` ||
+		got.Message.ToolCalls[1].ID != "call_b" || got.Message.ToolCalls[1].Function.Arguments != `{"venue": "Club Space"}` {
+		t.Fatalf("the streamed tool calls were not kept whole: %+v", got)
 	}
 	if code, _ := g.do("GET", "/admin/traces/"+storedTrace+"/content/"+byParent["00000000000000a1"], nil, user...); code != http.StatusForbidden {
 		t.Fatalf("a non-admin read a call's content: %d", code)
@@ -512,12 +572,18 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 		}
 		return s
 	}
+	reported := tool(0xbb, 3, "context_builder__report_problem", "")
+	reported.Attributes = []*commonpb.KeyValue{
+		sv("runtime.report.summary", "The draft tool refuses every mail to this promoter"), sv("runtime.report.tried", "Answer the Lyon offer"),
+		sv("runtime.report.blocker", "gmail_create_draft says: Write this mail in English"), sv("runtime.report.severity", "blocking"),
+		sv("runtime.report.needs", "The contact's language"), sv("runtime.report.tool", "mcp.gmail_create_draft"),
+	}
 	refused := `tool=mcp.gmail_create_draft: {"status":"error","error":{"code":"invalid_input","message":"Write this mail in English: no thread or saved language"}}`
 	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
 		Resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{sv("service.name", "tide")}},
 		ScopeSpans: []*tracepb.ScopeSpans{{Spans: []*tracepb.Span{
 			turn(0xaa, 40), tool(0xaa, 1, "mcp.gmail_create_draft", refused), tool(0xaa, 2, "mcp.search_directory", ""),
-			turn(0xbb, 5), tool(0xbb, 1, "mcp.search_directory", ""), tool(0xbb, 2, "mcp.gmail_create_draft", ""),
+			turn(0xbb, 5), tool(0xbb, 1, "mcp.search_directory", ""), tool(0xbb, 2, "mcp.gmail_create_draft", ""), reported,
 		}}},
 	}}})
 	if err != nil {
@@ -572,7 +638,7 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 		Complete bool `json:"complete"`
 	}
 	_, out := g.do("GET", "/admin/traces/stats", nil, g.adminAuth...)
-	if err := json.Unmarshal(out, &stats); err != nil || !stats.Complete || len(stats.Tools) != 2 {
+	if err := json.Unmarshal(out, &stats); err != nil || !stats.Complete || len(stats.Tools) != 3 {
 		t.Fatalf("stats: %v %s", err, out)
 	}
 	for _, tl := range stats.Tools {
@@ -594,15 +660,36 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 			Traces   int      `json:"traces"`
 			Sessions int      `json:"sessions"`
 			Recent   []string `json:"recent_traces"`
+			Tried    string   `json:"tried"`
+			Blocker  string   `json:"blocker"`
+			Needs    string   `json:"needs"`
+			Reporter string   `json:"reporter"`
 		} `json:"causes"`
 	}
 	_, out = g.do("GET", "/admin/traces/failures", nil, g.adminAuth...)
-	if err := json.Unmarshal(out, &failures); err != nil || len(failures.Causes) == 0 {
+	if err := json.Unmarshal(out, &failures); err != nil || len(failures.Causes) != 2 {
 		t.Fatalf("failures: %v %s", err, out)
 	}
-	draft := failures.Causes[0]
+	draft, report := failures.Causes[0], failures.Causes[1]
+	if draft.Kind == "reported" {
+		draft, report = report, draft
+	}
+	if report.Kind != "reported" || report.Step != "mcp.gmail_create_draft" || report.Code != "blocking" || report.Message != "The draft tool refuses every mail to this promoter" ||
+		report.Tried != "Answer the Lyon offer" || report.Needs != "The contact's language" || !strings.Contains(report.Blocker, "Write this mail in English") || report.Recent[0] != quick || report.Reporter != "context_builder__report_problem" {
+		t.Fatalf("the agent's report: %+v", report)
+	}
 	if draft.Kind != "tool" || draft.Step != "mcp.gmail_create_draft" || draft.Message != "Write this mail in English" || draft.Count != 1 || draft.Sessions != 1 || draft.Recent[0] != failed {
 		t.Fatalf("the draft's failure: %+v", failures.Causes)
+	}
+	var reports struct {
+		Items []struct {
+			TraceID string `json:"trace_id"`
+			Error   string `json:"error"`
+		} `json:"items"`
+	}
+	_, out = g.do("GET", "/admin/traces/failures/occurrences?kind=reported&step=mcp.gmail_create_draft&code=blocking&message="+url.QueryEscape(report.Message), nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &reports); err != nil || len(reports.Items) != 1 || reports.Items[0].TraceID != quick || reports.Items[0].Error != report.Message {
+		t.Fatalf("each report of a reported problem: %v %s", err, out)
 	}
 	if code, _ := g.do("GET", "/admin/traces/failures", nil, user...); code != http.StatusForbidden {
 		t.Fatalf("a non-admin read the failures: %d", code)
