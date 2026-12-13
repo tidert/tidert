@@ -63,10 +63,21 @@ func messageOf(kind, msg string) string {
 }
 
 func (s *Store) Failures(ctx context.Context, sinceNs int64, limit int) ([]Cause, int, error) {
-	rows, err := s.pool.Query(ctx, `SELECT trace_id, name, start_ns, COALESCE(status_message, ''), COALESCE(session_id, ''), COALESCE(user_id, '')
-		FROM gateway_trace_spans
-		WHERE start_ns >= $1 AND is_error
-		ORDER BY start_ns DESC LIMIT $2`, sinceNs, limit)
+	rows, err := s.pool.Query(ctx, `WITH e AS (
+			SELECT trace_id, name, start_ns, status_message, session_id, user_id
+			FROM gateway_trace_spans
+			WHERE start_ns >= $1 AND is_error
+			ORDER BY start_ns DESC LIMIT $2
+		), t AS (
+			SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id
+			FROM gateway_trace_spans
+			WHERE trace_id IN (SELECT DISTINCT trace_id FROM e)
+			GROUP BY trace_id
+		)
+		SELECT e.trace_id, e.name, e.start_ns, COALESCE(e.status_message, ''),
+		       COALESCE(NULLIF(e.session_id, ''), t.session_id, ''), COALESCE(NULLIF(e.user_id, ''), t.user_id, '')
+		FROM e LEFT JOIN t ON t.trace_id = e.trace_id
+		ORDER BY e.start_ns DESC`, sinceNs, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -103,7 +114,8 @@ func (s *Store) Failures(ctx context.Context, sinceNs int64, limit int) ([]Cause
 			}
 		}
 		if session != "" {
-			c.sessions[session] = true
+			root, _, _ := strings.Cut(session, "::")
+			c.sessions[root] = true
 		}
 		if user != "" {
 			c.users[user] = true
