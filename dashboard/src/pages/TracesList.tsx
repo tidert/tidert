@@ -5,7 +5,7 @@ import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableSt
 import { Button } from "@/components/ui/button";
 import { Pager } from "@/components/admin/Pager";
 import { SearchPicker } from "@/components/admin/SearchPicker";
-import { TraceSearch } from "@/components/traces/TraceSearch";
+import { TraceSearch, TraceSearchButton } from "@/components/traces/TraceSearch";
 import { ToolsView } from "@/components/traces/ToolsView";
 import { useUsageByApp, useUsageSessionsList } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
@@ -60,6 +60,7 @@ export default function TracesList() {
   const userOptions = Array.from(users.data?.entries() ?? [])
     .map(([id, u]) => ({ value: id, label: u.email || u.display_name || id }))
     .sort((a, b) => a.label.localeCompare(b.label));
+  const [searchOpen, setSearchOpen] = useState(() => ["tool", "model", "error", "min_cost", "min_duration_ms"].some((k) => params.get(k)));
   const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models";
   const toolStats = useTraceStats(hours);
   const failingTools = (toolStats.data?.tools ?? []).filter((t) => t.errors > 0).length;
@@ -110,7 +111,7 @@ export default function TracesList() {
           <div className="mb-3 flex flex-wrap items-end gap-2">
             <div className="flex flex-col gap-1">
               <label htmlFor="traces-window" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">window</label>
-              <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs">
+              <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 w-40 rounded-md border border-input bg-background px-2 font-mono text-xs">
                 {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
               </select>
             </div>
@@ -119,13 +120,13 @@ export default function TracesList() {
         </>
       ) : (
       <>
-      <div className="mb-2 flex flex-wrap items-end gap-2">
-        <SearchPicker label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
-        <SearchPicker label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
-        <SearchPicker label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <SearchPicker width="w-44" label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
+        <SearchPicker width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
+        <SearchPicker width="w-44" label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
         <div className="flex flex-col gap-1">
           <label htmlFor="traces-window" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">window</label>
-          <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs">
+          <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 w-40 rounded-md border border-input bg-background px-2 font-mono text-xs">
             {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
           </select>
         </div>
@@ -135,9 +136,10 @@ export default function TracesList() {
             With errors
           </Button>
         </div>
+        <TraceSearchButton params={params} open={searchOpen} onToggle={() => setSearchOpen((o) => !o)} onClear={() => { const next = new URLSearchParams(params); for (const k of ["tool", "tool_failed", "model", "error", "min_cost", "min_duration_ms"]) next.delete(k); setParams(next, { replace: true }); setCursors([""]); }} />
       </div>
 
-      <TraceSearch params={params} hours={hours} onChange={(k, v) => pick(k, v, k === "tool" && !v ? ["tool_failed"] : [])} />
+      <TraceSearch params={params} hours={hours} open={searchOpen} onChange={(k, v) => pick(k, v, k === "tool" && !v ? ["tool_failed"] : [])} />
 
       {q.isLoading ? (
         <TableLoading rows={8} />
