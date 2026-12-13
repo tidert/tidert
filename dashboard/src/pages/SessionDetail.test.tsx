@@ -38,9 +38,10 @@ const data = {
 const current = { data };
 const pageArgs: Record<string, unknown>[] = [];
 vi.mock("@/lib/api/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/api/auth")>()), useUserDirectory: () => ({ data: new Map([["u1", { id: "u1", email: "ada@example.com", display_name: null }]]) }) }));
-vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useSessionsPage: (f: Record<string, unknown>) => { pageArgs.push(f); return { isLoading: false, isFetching: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: null, last_seen_at: null, events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 3, errors: 0, cache_hits: 0, failovers: 0 }], has_more: true, offset: 0 } }; }, useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
+vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }), useSessionsPage: (f: Record<string, unknown>) => { pageArgs.push(f); return { isLoading: false, isFetching: false, error: null, data: { sessions: [{ session_id: "s1", user_id: "u1", app_id: "support", first_seen_at: null, last_seen_at: null, events: 3, prompt_tokens: 10, completion_tokens: 5, cost_usd: 0.2, distinct_agents: 3, errors: 0, cache_hits: 0, failovers: 0 }], has_more: true, offset: 0 } }; }, useUsageSession: () => ({ isLoading: false, error: null, data: current.data }) }));
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
 });
 
@@ -100,6 +101,20 @@ describe("Sessions paging and sorting", () => {
     expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 0 });
     fireEvent.click(screen.getByText("next →"));
     expect(pageArgs.at(-1)).toMatchObject({ sort: { key: "cost", dir: "desc" }, offset: 50 });
+  });
+});
+
+describe("Sessions", () => {
+  it("filters by user and app with pickers, and by errors with a toggle", () => {
+    render(<MemoryRouter initialEntries={["/sessions"]}><SessionsList /></MemoryRouter>);
+    expect(screen.queryByPlaceholderText(/user_id|app_id/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "user" }));
+    expect(screen.getAllByText("ada@example.com").length).toBeGreaterThan(0);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(screen.getByRole("combobox", { name: "app" }));
+    expect(screen.getByText("billing")).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.getByRole("button", { name: /With errors/ })).toHaveAttribute("aria-pressed", "false");
   });
 });
 
