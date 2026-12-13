@@ -19,7 +19,7 @@ const spans: TraceSpan[] = [
   sp("wd", "w", "tool mcp.gmail_create_draft", 3000, 3500, { is_error: true, status_message: "Write this mail in English" }),
 ];
 
-const state = { list: {} as Record<string, unknown>, detail: {} as Record<string, unknown>, content: {} as Record<string, unknown> };
+const state = { list: {} as Record<string, unknown>, detail: {} as Record<string, unknown>, content: {} as Record<string, unknown>, contents: {} as Record<string, unknown> };
 vi.mock("@/lib/api/usage", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/usage")>()),
   useUsageByApp: () => ({ data: { apps: [{ app_id: "support" }, { app_id: "billing" }] } }),
@@ -42,7 +42,7 @@ vi.mock("@/lib/api/config", async (orig) => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: () => state.list, useTrace: () => state.detail, useCallContent: () => state.content };
+  return { ...real, useTraces: () => state.list, useTrace: () => state.detail, useCallContent: (_t: string, span: string) => (state.contents as Record<string, unknown>)[span] ?? state.content };
 });
 
 beforeEach(() => {
@@ -205,6 +205,46 @@ describe("Call content", () => {
     expect(within(card).getByText(/2 messages · 2 tools offered/)).toBeInTheDocument();
     expect(within(card).getByText("Confirm Lyon by mail")).toBeInTheDocument();
     expect(within(card).getByText(/gmail_create_draft\(\{"to":"lyon@club.test"\}\)/)).toBeInTheDocument();
+  });
+});
+
+describe("What the agent saw", () => {
+  it("shows a tool's arguments and result, and what changed between two calls", () => {
+    const withCalls: TraceSpan[] = [
+      ...spans.filter((x) => x.span_id !== "wd"),
+      sp("w1", "w", "chat anthropic/claude-haiku-5.5", 2200, 2900, { service: "gateway", attributes: { "gen_ai.request.model": "haiku", "gen_ai.usage.input_tokens": 9000 } }),
+      sp("wt", "w", "tool mcp.search_directory", 3000, 3400, { attributes: { "tide.tool.call_id": "c1", "tide.tool.name": "mcp.search_directory" } }),
+      sp("w2", "w", "chat anthropic/claude-haiku-5.5", 3500, 4200, { service: "gateway", attributes: { "gen_ai.request.model": "haiku", "gen_ai.usage.input_tokens": 9400 } }),
+    ];
+    const ok = (input: unknown, output: unknown) => ({ isLoading: false, error: null, data: { input: JSON.stringify(input), output: JSON.stringify(output), input_bytes: 1, output_bytes: 1, truncated: false } });
+    state.contents = {
+      w1: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }] }, [{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]),
+      w2: ok({ messages: [{ role: "user", content: "Find Lyon promoters" }, { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }, [{ message: { role: "assistant", content: "Done" } }]),
+    };
+    state.list = { data: { items: [], has_more: false } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans: withCalls, truncated: false }, refetch: vi.fn() };
+    render(
+      <MemoryRouter initialEntries={[`/traces/${T}`]}>
+        <Routes><Route path="/traces/:traceId" element={<TraceDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Search the trace"), { target: { value: "directory" } });
+    let tree = screen.getByRole("tree", { name: "Trace steps" });
+    fireEvent.click(within(tree).getByText("search_directory").closest("[role=treeitem]")!);
+    let card = screen.getByRole("dialog", { name: "Step search_directory" });
+    fireEvent.click(within(card).getByText("Show its arguments and the result the model received"));
+    expect(within(card).getByText(/"q": "Lyon"/)).toBeInTheDocument();
+    expect(within(card).getByText("3 promoters found")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search the trace"), { target: { value: "haiku" } });
+    tree = screen.getByRole("tree", { name: "Trace steps" });
+    const calls = within(tree).getAllByText("Model call");
+    fireEvent.click(calls[calls.length - 1].closest("[role=treeitem]")!);
+    card = screen.getByRole("dialog", { name: "Step Model call" });
+    fireEvent.click(within(card).getByText("Show what changed since the agent's previous call"));
+    expect(within(card).getByText(/1 message unchanged/)).toBeInTheDocument();
+    expect(within(card).getAllByText("added").length).toBe(2);
+    state.contents = {};
   });
 });
 

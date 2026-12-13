@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SessionDetail from "./SessionDetail";
+import { fireEvent } from "@testing-library/react";
 import type { SessionAnalysis, UsageEvent } from "@/lib/api/usage";
 
 const T1 = "a".repeat(32), T2 = "b".repeat(32);
@@ -34,6 +35,21 @@ const data = {
   truncated: false,
   analysis,
 };
+vi.mock("@/lib/api/traces", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/traces")>()),
+  useTrace: (id: string) => ({
+    isLoading: false,
+    data: {
+      trace_id: id,
+      truncated: false,
+      spans: [
+        { trace_id: id, span_id: "turn" + id.slice(0, 4), service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, status_code: 0, is_error: false, cost_usd: 0, attributes: { "tide.agent_id": "assistant", "tide.turn_id": "t" } },
+        { trace_id: id, span_id: "aaaaaaaaaaaaaaa1", parent_span_id: "turn" + id.slice(0, 4), service: "gateway", name: "chat m", start_ns: 1e9, end_ns: 2e9, status_code: 0, is_error: false, cost_usd: 0.01, attributes: { "gen_ai.request.model": "m" } },
+      ],
+    },
+  }),
+  useCallContent: () => ({ isLoading: false, error: null, data: { input: JSON.stringify({ messages: [{ role: "user", content: "Confirm the Lyon date" }] }), output: JSON.stringify([{ message: { role: "assistant", content: "Done, the draft is ready." } }]), input_bytes: 1, output_bytes: 1, truncated: false } }),
+}));
 vi.mock("@/lib/api/usage", async (orig) => ({ ...(await orig<typeof import("@/lib/api/usage")>()), useUsageSession: () => ({ isLoading: false, error: null, data }) }));
 
 beforeEach(() => {
@@ -57,4 +73,17 @@ describe("Session detail", () => {
     expect(screen.getByRole("link", { name: /Message 1/ })).toHaveAttribute("href", `/traces/${T1}`);
     expect(screen.getByRole("img", { name: /Tokens sent on each model call/ })).toBeInTheDocument();
   });
+
+  it("shows the conversation itself, what the user wrote and what the agent answered", () => {
+    render(
+      <MemoryRouter initialEntries={["/sessions/s1"]}>
+        <Routes><Route path="/sessions/:sessionId" element={<SessionDetail />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("Show the conversation"));
+    expect(screen.getAllByText("Confirm the Lyon date").length).toBe(2);
+    expect(screen.getAllByText("Done, the draft is ready.").length).toBe(2);
+    expect(screen.getAllByRole("link", { name: "Open its trace" })[0]).toHaveAttribute("href", `/traces/${T1}`);
+  });
 });
+

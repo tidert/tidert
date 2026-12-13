@@ -5,6 +5,7 @@ import type { Step, Trace } from "@/lib/traces/tree";
 import { dur, tok, usd } from "@/lib/traces/format";
 import { freshInput, parseToolError } from "@/lib/traces/insights";
 import { CallContent } from "./CallContent";
+import { ContextDiff, ToolExchange } from "./WhatTheAgentSaw";
 
 function useCopy(): [string | null, (key: string, text: string) => void] {
   const [done, setDone] = useState<string | null>(null);
@@ -138,6 +139,16 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose }: Pr
       {s.kind === "model" && (
         <Section title="Input and output">
           <CallContent traceId={trace.id} spanId={s.id} />
+        </Section>
+      )}
+      {s.kind === "model" && (
+        <Section title="What changed since the previous call">
+          <ContextDiff trace={trace} step={s} />
+        </Section>
+      )}
+      {(s.kind === "tool" || s.kind === "handoff") && (
+        <Section title="Arguments and result">
+          <ToolExchange trace={trace} step={s} />
         </Section>
       )}
       <details className="group mt-2.5 rounded-md border border-border">

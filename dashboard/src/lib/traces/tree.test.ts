@@ -70,3 +70,17 @@ describe("tool errors", () => {
     expect(parseToolError("timeout after 30s")).toEqual({ code: "", message: "timeout after 30s" });
   });
 });
+
+describe("what the agent saw", () => {
+  it("diffs the messages between two calls and finds a tool's arguments and result", async () => {
+    const { diffMessages, readInput, readOutput, toolExchange } = await import("./content");
+    const before = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(12400) }] }))!.messages;
+    const after = readInput(JSON.stringify({ messages: [{ role: "system", content: "rules" }, { role: "tool", tool_call_id: "c0", content: "x".repeat(275) }, { role: "tool", tool_call_id: "c1", content: "3 promoters found" }] }))!.messages;
+    const d = diffMessages(before, after);
+    expect(d.kept).toBe(1);
+    expect(d.changes.map((c) => [c.kind, c.before, c.after])).toEqual([["changed", 12400, 275], ["added", 0, 17]]);
+    const out = readOutput(JSON.stringify([{ message: { role: "assistant", tool_calls: [{ id: "c1", function: { name: "search_directory", arguments: "{\"q\":\"Lyon\"}" } }] } }]));
+    expect(toolExchange(out, after, "c1", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+    expect(toolExchange(out, after, "", "mcp.search_directory")).toEqual({ args: "{\"q\":\"Lyon\"}", result: "3 promoters found" });
+  });
+});
