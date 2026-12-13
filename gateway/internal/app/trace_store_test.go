@@ -582,6 +582,30 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 	if code, _ := g.do("GET", "/admin/traces/stats", nil, user...); code != http.StatusForbidden {
 		t.Fatalf("a non-admin read the stats: %d", code)
 	}
+
+	var failures struct {
+		Causes []struct {
+			Kind     string   `json:"kind"`
+			Step     string   `json:"step"`
+			Code     string   `json:"code"`
+			Message  string   `json:"message"`
+			Count    int      `json:"count"`
+			Traces   int      `json:"traces"`
+			Sessions int      `json:"sessions"`
+			Recent   []string `json:"recent_traces"`
+		} `json:"causes"`
+	}
+	_, out = g.do("GET", "/admin/traces/failures", nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &failures); err != nil || len(failures.Causes) == 0 {
+		t.Fatalf("failures: %v %s", err, out)
+	}
+	draft := failures.Causes[0]
+	if draft.Kind != "tool" || draft.Step != "mcp.gmail_create_draft" || draft.Message != "Write this mail in English" || draft.Count != 1 || draft.Sessions != 1 || draft.Recent[0] != failed {
+		t.Fatalf("the draft's failure: %+v", failures.Causes)
+	}
+	if code, _ := g.do("GET", "/admin/traces/failures", nil, user...); code != http.StatusForbidden {
+		t.Fatalf("a non-admin read the failures: %d", code)
+	}
 }
 
 func TestAnalytics_AnyPeriodByDefaultAndACapOnlyWhenConfigured(t *testing.T) {
@@ -608,6 +632,131 @@ func TestAnalytics_AnyPeriodByDefaultAndACapOnlyWhenConfigured(t *testing.T) {
 	}
 	if code, out := capped.do("GET", "/admin/usage/latency-stats?days=101", nil, capped.adminAuth...); code != 400 || !strings.Contains(string(out), "between 1 and 100") {
 		t.Fatalf("a period past the configured cap: %d %s", code, out)
+	}
+}
+
+func TestTraceStore_AModelCallSaysWhyItStoppedAndWithWhichSettings(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	user := bearer(id.token(t, "c1"))
+	traced := func(span string) []string {
+		return append(append([]string{}, user...), "traceparent", "00-"+storedTrace+"-"+span+"-01")
+	}
+	up.reply = usageCostReply(false, 0.004)
+	body := chatOf("hello")
+	body["temperature"] = 0.2
+	body["max_tokens"] = 900
+	body["tools"] = []any{
+		map[string]any{"type": "function", "function": map[string]any{"name": "find_deal", "parameters": map[string]any{"type": "object"}}},
+		map[string]any{"type": "function", "function": map[string]any{"name": "send_mail", "parameters": map[string]any{"type": "object"}}},
+	}
+	if code, out := g.do("POST", "/v1/chat/completions", body, traced("00000000000000b1")...); code != 200 {
+		t.Fatalf("chat: %d %s", code, out)
+	}
+	up.reply = usageCostReply(true, 0.004)
+	stream := chatOf("hi")
+	stream["stream"] = true
+	if code, _ := g.do("POST", "/v1/chat/completions", stream, traced("00000000000000b2")...); code != 200 {
+		t.Fatalf("stream: %d", code)
+	}
+	var detail struct {
+		Spans []struct {
+			ParentSpanID string         `json:"parent_span_id"`
+			Attributes   map[string]any `json:"attributes"`
+		} `json:"spans"`
+	}
+	eventually(t, "both calls", func() bool {
+		_, out := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &detail)
+		return len(detail.Spans) == 2
+	})
+	for _, s := range detail.Spans {
+		a := s.Attributes
+		if a["gen_ai.response.finish_reasons"] != "stop" {
+			t.Fatalf("%s: no finish reason: %v", s.ParentSpanID, a)
+		}
+		if s.ParentSpanID == "00000000000000b1" && (a["gen_ai.request.temperature"] != 0.2 || a["gen_ai.request.max_tokens"] != float64(900) || a["gateway.tools_offered"] != float64(2)) {
+			t.Fatalf("the unary call's settings: %v", a)
+		}
+	}
+}
+
+func TestSessions_ASubAgentIsPartOfItsConversationAndTheListSorts(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	up.reply = usageCostReply(false, 0.004)
+	user := bearer(id.token(t, "c1"))
+	as := func(sid string) []string { return append(append([]string{}, user...), "X-Runtime-Session-Id", sid) }
+	g.do("POST", "/v1/chat/completions", chatOf("one"), as("s-solo")...)
+	g.do("POST", "/v1/chat/completions", chatOf("plan"), as("s-team")...)
+	g.do("POST", "/v1/chat/completions", chatOf("draft"), as("s-team::agent::w1")...)
+	g.do("POST", "/v1/chat/completions", chatOf("draft"), as("s-team::agent::w2")...)
+
+	type row struct {
+		SessionID string  `json:"session_id"`
+		Events    int     `json:"events"`
+		Agents    int     `json:"distinct_agents"`
+		CostUSD   float64 `json:"cost_usd"`
+	}
+	list := func(q string) []row {
+		var l struct {
+			Sessions []row `json:"sessions"`
+		}
+		_, out := g.do("GET", "/admin/usage/sessions"+q, nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &l)
+		return l.Sessions
+	}
+	eventually(t, "two conversations with all their calls", func() bool {
+		l := list("")
+		return len(l) == 2 && l[0].Events+l[1].Events == 4
+	})
+	byCost := list("?sort=cost")
+	if byCost[0].SessionID != "s-team" || byCost[0].Events != 3 || byCost[0].Agents != 3 || byCost[0].CostUSD <= byCost[1].CostUSD {
+		t.Fatalf("by cost: %+v", byCost)
+	}
+	if asc := list("?sort=events&order=asc"); asc[0].SessionID != "s-solo" {
+		t.Fatalf("fewest calls first: %+v", asc)
+	}
+	if code, _ := g.do("GET", "/admin/usage/sessions?sort=name", nil, g.adminAuth...); code != 400 {
+		t.Fatalf("an unknown sort: %d", code)
+	}
+	var page struct {
+		Sessions []row `json:"sessions"`
+		HasMore  bool  `json:"has_more"`
+	}
+	_, out := g.do("GET", "/admin/usage/sessions?sort=cost&limit=1", nil, g.adminAuth...)
+	_ = json.Unmarshal(out, &page)
+	if len(page.Sessions) != 1 || page.Sessions[0].SessionID != "s-team" || !page.HasMore {
+		t.Fatalf("first page: %s", out)
+	}
+	_, out = g.do("GET", "/admin/usage/sessions?sort=cost&limit=1&offset=1", nil, g.adminAuth...)
+	page.Sessions, page.HasMore = nil, false
+	_ = json.Unmarshal(out, &page)
+	if len(page.Sessions) != 1 || page.Sessions[0].SessionID != "s-solo" || page.HasMore {
+		t.Fatalf("second page: %s", out)
+	}
+	if l := list("?q=TEAM"); len(l) != 1 || l[0].SessionID != "s-team" {
+		t.Fatalf("search: %+v", l)
+	}
+	if l := list("?errors=true"); len(l) != 0 {
+		t.Fatalf("errors only, none failed: %+v", l)
+	}
+	var users struct {
+		Users []struct {
+			UserID   string `json:"user_id"`
+			Sessions int    `json:"sessions"`
+			Events   int    `json:"events"`
+		} `json:"users"`
+	}
+	_, out = g.do("GET", "/admin/usage/sessions?group=user&sort=sessions", nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &users); err != nil || len(users.Users) != 1 || users.Users[0].Sessions != 2 || users.Users[0].Events != 4 {
+		t.Fatalf("by user: %s", out)
 	}
 }
 
@@ -696,55 +845,6 @@ func TestExperiments_TwoVariantsOfTheSameConversationsAreComparedSideBySide(t *t
 	}
 	if code, _ := g.do("GET", "/admin/experiments", nil, user...); code != http.StatusForbidden {
 		t.Fatalf("a non-admin read the experiments: %d", code)
-	}
-}
-
-func TestTraceStore_AModelCallSaysWhyItStoppedAndWithWhichSettings(t *testing.T) {
-	id := newIssuer(t)
-	up := newUpstream(t)
-	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
-	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
-	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
-	user := bearer(id.token(t, "c1"))
-	traced := func(span string) []string {
-		return append(append([]string{}, user...), "traceparent", "00-"+storedTrace+"-"+span+"-01")
-	}
-	up.reply = usageCostReply(false, 0.004)
-	body := chatOf("hello")
-	body["temperature"] = 0.2
-	body["max_tokens"] = 900
-	body["tools"] = []any{
-		map[string]any{"type": "function", "function": map[string]any{"name": "find_deal", "parameters": map[string]any{"type": "object"}}},
-		map[string]any{"type": "function", "function": map[string]any{"name": "send_mail", "parameters": map[string]any{"type": "object"}}},
-	}
-	if code, out := g.do("POST", "/v1/chat/completions", body, traced("00000000000000b1")...); code != 200 {
-		t.Fatalf("chat: %d %s", code, out)
-	}
-	up.reply = usageCostReply(true, 0.004)
-	stream := chatOf("hi")
-	stream["stream"] = true
-	if code, _ := g.do("POST", "/v1/chat/completions", stream, traced("00000000000000b2")...); code != 200 {
-		t.Fatalf("stream: %d", code)
-	}
-	var detail struct {
-		Spans []struct {
-			ParentSpanID string         `json:"parent_span_id"`
-			Attributes   map[string]any `json:"attributes"`
-		} `json:"spans"`
-	}
-	eventually(t, "both calls", func() bool {
-		_, out := g.do("GET", "/admin/traces/"+storedTrace, nil, g.adminAuth...)
-		_ = json.Unmarshal(out, &detail)
-		return len(detail.Spans) == 2
-	})
-	for _, s := range detail.Spans {
-		a := s.Attributes
-		if a["gen_ai.response.finish_reasons"] != "stop" {
-			t.Fatalf("%s: no finish reason: %v", s.ParentSpanID, a)
-		}
-		if s.ParentSpanID == "00000000000000b1" && (a["gen_ai.request.temperature"] != 0.2 || a["gen_ai.request.max_tokens"] != float64(900) || a["gateway.tools_offered"] != float64(2)) {
-			t.Fatalf("the unary call's settings: %v", a)
-		}
 	}
 }
 
