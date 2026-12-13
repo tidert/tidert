@@ -38,13 +38,19 @@ export type TraceFilters = {
   appId?: string;
   sessionId?: string;
   userId?: string;
+  tool?: string;
+  toolFailed?: boolean;
+  model?: string;
+  errorText?: string;
+  minCostUsd?: number;
+  minDurationMs?: number;
   errorsOnly?: boolean;
   hours?: number;
   limit?: number;
   enabled?: boolean;
 };
 
-export type TracePage = { items: TraceSummary[]; has_more: boolean; next_cursor?: string };
+export type TracePage = { items: TraceSummary[]; has_more: boolean; next_cursor?: string; retention_days?: number };
 
 /** The store answers 404 when the gateway runs without TIDE_GATEWAY_TRACES. */
 export const tracesDisabled = (e: unknown) => e instanceof GatewayApiError && e.status === 404;
@@ -55,6 +61,12 @@ export function useTraces(f: TraceFilters, before?: string) {
   if (f.sessionId) qs.set("session_id", f.sessionId);
   if (f.userId) qs.set("user_id", f.userId);
   if (f.errorsOnly) qs.set("errors", "true");
+  if (f.tool) qs.set("tool", f.tool);
+  if (f.tool && f.toolFailed) qs.set("tool_failed", "true");
+  if (f.model) qs.set("model", f.model);
+  if (f.errorText) qs.set("error", f.errorText);
+  if (f.minCostUsd) qs.set("min_cost", String(f.minCostUsd));
+  if (f.minDurationMs) qs.set("min_duration_ms", String(f.minDurationMs));
   if (f.hours) qs.set("hours", String(f.hours));
   qs.set("limit", String(f.limit ?? 50));
   if (before) qs.set("before", before);
@@ -81,3 +93,41 @@ export function useTrace(traceId: string) {
     retry: (n, e) => !tracesDisabled(e) && !(e instanceof GatewayApiError && e.status === 404) && n < 2,
   });
 }
+
+export type CallContent = { input: string; output: string; input_bytes: number; output_bytes: number; truncated: boolean };
+
+/** What one model call received and answered, when the gateway keeps it (TIDE_GATEWAY_TRACES_CONTENT). */
+export function useCallContent(traceId: string, spanId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["traces", "content", traceId, spanId],
+    queryFn: () => api<CallContent>(`/admin/traces/${encodeURIComponent(traceId)}/content/${encodeURIComponent(spanId)}`),
+    enabled: enabled && /^[0-9a-f]{32}$/.test(traceId) && /^[0-9a-f]{16}$/.test(spanId),
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+export type StepStats = {
+  name: string;
+  calls: number;
+  errors: number;
+  cost_usd: number;
+  avg_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  max_ms: number;
+  top_errors: { message: string; count: number; trace_id: string }[];
+};
+
+export type TraceStats = { hours: number; tools: StepStats[]; models: StepStats[]; spans: number; complete: boolean };
+
+/** Every tool and model call of the stored traces in the window, summed up per tool and per model. */
+export function useTraceStats(hours?: number) {
+  return useQuery({
+    queryKey: ["traces", "stats", hours ?? 0],
+    queryFn: () => api<TraceStats>(`/admin/traces/stats${hours ? `?hours=${hours}` : ""}`),
+    refetchInterval: 60_000,
+    retry: (n, e) => !tracesDisabled(e) && n < 2,
+  });
+}
+
