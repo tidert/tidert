@@ -602,6 +602,7 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 			Tried    string   `json:"tried"`
 			Blocker  string   `json:"blocker"`
 			Needs    string   `json:"needs"`
+			Reporter string   `json:"reporter"`
 		} `json:"causes"`
 	}
 	_, out = g.do("GET", "/admin/traces/failures", nil, g.adminAuth...)
@@ -613,7 +614,7 @@ func TestTraceStore_SearchAcrossTracesAndSumUpEachTool(t *testing.T) {
 		draft, report = report, draft
 	}
 	if report.Kind != "reported" || report.Step != "mcp.gmail_create_draft" || report.Code != "blocking" || report.Message != "The draft tool refuses every mail to this promoter" ||
-		report.Tried != "Answer the Lyon offer" || report.Needs != "The contact's language" || !strings.Contains(report.Blocker, "Write this mail in English") || report.Recent[0] != quick {
+		report.Tried != "Answer the Lyon offer" || report.Needs != "The contact's language" || !strings.Contains(report.Blocker, "Write this mail in English") || report.Recent[0] != quick || report.Reporter != "context_builder__report_problem" {
 		t.Fatalf("the agent's report: %+v", report)
 	}
 	if draft.Kind != "tool" || draft.Step != "mcp.gmail_create_draft" || draft.Message != "Write this mail in English" || draft.Count != 1 || draft.Sessions != 1 || draft.Recent[0] != failed {

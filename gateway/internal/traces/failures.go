@@ -25,6 +25,7 @@ type Cause struct {
 	Tried    string         `json:"tried,omitempty"`
 	Blocker  string         `json:"blocker,omitempty"`
 	Needs    string         `json:"needs,omitempty"`
+	Reporter string         `json:"reporter,omitempty"`
 	traces   map[string]bool
 	sessions map[string]bool
 	users    map[string]bool
@@ -118,7 +119,7 @@ func (s *Store) Failures(ctx context.Context, sinceNs int64, limit int) ([]Cause
 			c = &Cause{Kind: kind, Step: step, Code: code, Message: message, FirstNs: start, LastNs: start, PerDay: map[string]int{}, Recent: []string{}, traces: map[string]bool{}, sessions: map[string]bool{}, users: map[string]bool{}}
 			byKey[k] = c
 			if report != nil {
-				c.Tried, c.Blocker, c.Needs = report.Tried, report.Blocker, report.Needs
+				c.Tried, c.Blocker, c.Needs, c.Reporter = report.Tried, report.Blocker, report.Needs, strings.TrimPrefix(name, "tool ")
 			}
 		}
 		c.Count++
