@@ -7,6 +7,7 @@ import { Pager } from "@/components/admin/Pager";
 import { SearchPicker } from "@/components/admin/SearchPicker";
 import { TraceSearch, TraceSearchButton } from "@/components/traces/TraceSearch";
 import { ToolsView } from "@/components/traces/ToolsView";
+import { FailuresView } from "@/components/traces/FailuresView";
 import { useUsageByApp, useUsageSessionsList } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
 import { TableScroll } from "@/components/ui/table-scroll";
@@ -18,6 +19,7 @@ const VIEWS = [
   { value: "messages", label: "Messages" },
   { value: "tools", label: "Tools" },
   { value: "models", label: "Models" },
+  { value: "failures", label: "Failures" },
 ] as const;
 
 function windowsUpTo(retentionDays: number | undefined): { label: string; hours: number }[] {
@@ -61,7 +63,7 @@ export default function TracesList() {
     .map(([id, u]) => ({ value: id, label: u.email || u.display_name || id }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const [searchOpen, setSearchOpen] = useState(() => ["tool", "model", "error", "min_cost", "min_duration_ms"].some((k) => params.get(k)));
-  const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models";
+  const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models" | "failures";
   const toolStats = useTraceStats(hours);
   const failingTools = (toolStats.data?.tools ?? []).filter((t) => t.errors > 0).length;
   const pick = (k: string, v: string, clears: string[] = []) => {
@@ -116,7 +118,7 @@ export default function TracesList() {
               </select>
             </div>
           </div>
-          <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} />
+          {view === "failures" ? <FailuresView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} />}
         </>
       ) : (
       <>

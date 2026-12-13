@@ -128,7 +128,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
         <Section title={s.kind === "agent" ? "Started by" : "Agent"}>{parent.kind === "handoff" ? `${parent.label} (${trace.steps.get(parent.parentId ?? "")?.label ?? ""})` : parent.label}</Section>
       )}
       {s.kind === "tool" && <Section title="Tool" mono>{s.detail}</Section>}
-      {(s.error || s.endedOnError || s.events.some((e) => e.name === "exception")) && (
+      {(s.error || s.endedOnError || s.events.some((e) => e.name === "exception" || e.name === "turn.interrupted")) && (
         <Section title="Why it failed">
           <FailureDetails step={s} />
         </Section>

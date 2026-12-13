@@ -2,7 +2,7 @@ import { parseToolError } from "./insights";
 import type { Step, Trace } from "./tree";
 
 export type Failure = {
-  source: "tool" | "model" | "agent" | "runtime" | "unknown";
+  source: "tool" | "tool_result" | "model" | "agent" | "interrupted" | "runtime" | "unknown";
   code: string;
   message: string;
   fix: string;
@@ -33,6 +33,12 @@ function fixOf(raw: string): string {
 
 /** Everything a trace knows about why a step failed: its status, its tool error, what the provider said, the runtime's exceptions. */
 export function explainFailure(s: Step): Failure | null {
+  const interrupted = s.events.find((e) => e.name === "turn.interrupted");
+  if (interrupted && !s.error) {
+    const reason = String(interrupted.attributes["reason"] ?? attr(s, "turn.interrupted_by") ?? "no reason was given");
+    const phase = String(interrupted.attributes["phase"] ?? "");
+    return { source: "interrupted", code: "", message: phase ? `${reason} (while ${phase})` : reason, fix: "", upstreamStatus: null, raw: "" };
+  }
   const exception = s.events.find((e) => e.name === "exception");
   const exceptionMessage = exception ? Object.entries(exception.attributes).find(([k]) => k.endsWith("exception.message"))?.[1] : undefined;
   if (!s.error && !s.endedOnError && !exception) return null;
@@ -55,7 +61,7 @@ export function explainFailure(s: Step): Failure | null {
   }
   const parsed = parseToolError(raw);
   return {
-    source: s.kind === "tool" || s.kind === "handoff" ? "tool" : exception ? "runtime" : "agent",
+    source: attr(s, "tool.error_in_result") === true ? "tool_result" : s.kind === "tool" || s.kind === "handoff" ? "tool" : exception ? "runtime" : "agent",
     code: parsed.code || String(attr(s, "turn.code") ?? exception?.attributes["tide.error.source"] ?? ""),
     message: parsed.message,
     fix: fixOf(raw),

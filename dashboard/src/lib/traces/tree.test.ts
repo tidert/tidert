@@ -141,3 +141,16 @@ describe("why a step failed", () => {
     expect(failedUnder(t.steps.get("a")!).map((s) => s.id)).toEqual(["c", "d", "x"]);
   });
 });
+
+describe("why a step failed, the quiet cases", () => {
+  it("names a tool that reported success with an error inside, and an interrupted turn", async () => {
+    const { explainFailure } = await import("./failures");
+    const base = { trace_id: "t", status_code: 0, cost_usd: 0 };
+    const t = buildTrace([
+      { ...base, span_id: "a", service: "tide", name: "agent turn", start_ns: 0, end_ns: 9e9, is_error: false, attributes: { "tide.agent_id": "writer", "tide.turn_id": "a", "tide.turn.interrupted_by": "the user stopped it" }, events: [{ name: "turn.interrupted", time_ns: 9e9, attributes: { reason: "the user stopped it", phase: "calling the model" } }] },
+      { ...base, span_id: "d", parent_span_id: "a", service: "tide", name: "tool find_deal", start_ns: 1e9, end_ns: 2e9, is_error: true, status_message: '{"status":"error","error":{"code":"not_found","message":"No deal matches G03"}}', attributes: { "tide.tool.error": '{"status":"error","error":{"code":"not_found","message":"No deal matches G03"}}', "tide.tool.error_in_result": true } },
+    ]);
+    expect(explainFailure(t.steps.get("d")!)).toMatchObject({ source: "tool_result", code: "not_found", message: "No deal matches G03" });
+    expect(explainFailure(t.steps.get("a")!)).toMatchObject({ source: "interrupted", message: "the user stopped it (while calling the model)" });
+  });
+});

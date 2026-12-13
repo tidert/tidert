@@ -4,7 +4,7 @@ import { agentOfStep, explainFailure, failedUnder } from "@/lib/traces/failures"
 import { dur } from "@/lib/traces/format";
 import type { Step, Trace } from "@/lib/traces/tree";
 
-const SOURCE: Record<string, string> = { tool: "The tool answered with an error", model: "The model provider refused the call", agent: "The agent stopped on an error", runtime: "The runtime raised an error", unknown: "Failed" };
+const SOURCE: Record<string, string> = { tool: "The tool answered with an error", tool_result: "The tool reported success, but its result is an error", interrupted: "The turn was interrupted", model: "The model provider refused the call", agent: "The agent stopped on an error", runtime: "The runtime raised an error", unknown: "Failed" };
 
 /** Why this step failed: the code, the whole message, what the provider said and the fix the tool suggests. */
 export function FailureDetails({ step }: { step: Step }) {
