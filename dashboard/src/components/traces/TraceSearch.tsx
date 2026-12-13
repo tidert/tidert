@@ -24,7 +24,7 @@ export function TraceSearch({ params, onChange, hours }: { params: URLSearchPara
   return (
     <div className="mb-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant={open ? "secondary" : "outline"} onClick={() => setOpen((o) => !o)} className="h-8 px-3 font-mono text-xs font-normal" aria-expanded={open}>
+        <Button type="button" variant={open ? "secondary" : "outline"} onClick={() => setOpen((o) => !o)} className="h-8 shrink-0 whitespace-nowrap px-3 font-mono text-xs font-normal" aria-expanded={open}>
           <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Search inside traces{active > 0 && <span className="ml-1.5 rounded-full bg-primary/20 px-1.5 text-primary">{active}</span>}
         </Button>
         {active > 0 && (
