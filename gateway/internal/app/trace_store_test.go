@@ -537,3 +537,91 @@ func TestAnalytics_AnyPeriodByDefaultAndACapOnlyWhenConfigured(t *testing.T) {
 		t.Fatalf("a period past the configured cap: %d %s", code, out)
 	}
 }
+
+func TestExperiments_TwoVariantsOfTheSameConversationsAreComparedSideBySide(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	user := bearer(id.token(t, "c1"))
+	call := func(variant, version, session, trace string, cost float64) {
+		up.reply = usageCostReply(false, cost)
+		h := append(append([]string{}, user...), "X-Runtime-Experiment", "memory-tree", "X-Runtime-Variant", variant, "X-Runtime-Version", version,
+			"X-Runtime-Session-Id", session, "traceparent", "00-"+trace+"-00000000000000a1-01")
+		if code, out := g.do("POST", "/v1/chat/completions", chatOf("hello"), h...); code != 200 {
+			t.Fatalf("chat: %d %s", code, out)
+		}
+	}
+	for _, v := range []struct {
+		name, version string
+		cost          float64
+	}{{"baseline", "1.4.0", 0.04}, {"tree-on", "1.5.0", 0.01}} {
+		call(v.name, v.version, "replay-"+v.name+"-nicolas", strings.Repeat("a", 31)+string(v.name[0]), v.cost)
+		call(v.name, v.version, "replay-"+v.name+"-nicolas", strings.Repeat("b", 31)+string(v.name[0]), v.cost)
+		call(v.name, v.version, "replay-"+v.name+"-nicolas::agent::w1", strings.Repeat("b", 31)+string(v.name[0]), v.cost)
+	}
+	up.reply = usageCostReply(false, 0.02)
+	g.do("POST", "/v1/chat/completions", chatOf("not in the experiment"), user...)
+
+	var list struct {
+		Experiments []struct {
+			Experiment string `json:"experiment"`
+			Variants   int    `json:"variants"`
+			Calls      int    `json:"calls"`
+		} `json:"experiments"`
+	}
+	eventually(t, "the experiment's six calls", func() bool {
+		_, out := g.do("GET", "/admin/experiments", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &list)
+		return len(list.Experiments) == 1 && list.Experiments[0].Calls == 6
+	})
+	if list.Experiments[0].Experiment != "memory-tree" || list.Experiments[0].Variants != 2 {
+		t.Fatalf("list: %+v", list)
+	}
+	var ex struct {
+		Variants []struct {
+			Variant        string   `json:"variant"`
+			Versions       []string `json:"versions"`
+			Calls          int      `json:"calls"`
+			Messages       int      `json:"messages"`
+			Sessions       int      `json:"sessions"`
+			CostPerMessage float64  `json:"cost_per_message_usd"`
+		} `json:"variants"`
+		Sessions []struct {
+			Session string `json:"session_id"`
+			Variant string `json:"variant"`
+			Calls   int    `json:"calls"`
+		} `json:"sessions"`
+	}
+	_, out := g.do("GET", "/admin/experiments/memory-tree", nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &ex); err != nil || len(ex.Variants) != 2 {
+		t.Fatalf("experiment: %v %s", err, out)
+	}
+	base, tree := ex.Variants[0], ex.Variants[1]
+	if base.Variant != "baseline" || base.Calls != 3 || base.Messages != 2 || base.Sessions != 1 || base.Versions[0] != "1.4.0" {
+		t.Fatalf("baseline: %+v", base)
+	}
+	if tree.Variant != "tree-on" || tree.CostPerMessage >= base.CostPerMessage || tree.Versions[0] != "1.5.0" {
+		t.Fatalf("tree-on: %+v against %+v", tree, base)
+	}
+	if len(ex.Sessions) != 2 || ex.Sessions[0].Calls != 3 {
+		t.Fatalf("per session: %+v", ex.Sessions)
+	}
+	if code, _ := g.do("GET", "/admin/experiments/nothing", nil, g.adminAuth...); code != 404 {
+		t.Fatalf("an unknown experiment: %d", code)
+	}
+	var versions struct {
+		Points []struct {
+			Version string `json:"version"`
+			Calls   int    `json:"calls"`
+		} `json:"points"`
+	}
+	_, out = g.do("GET", "/admin/usage/versions", nil, g.adminAuth...)
+	if err := json.Unmarshal(out, &versions); err != nil || len(versions.Points) != 3 {
+		t.Fatalf("versions: %v %s", err, out)
+	}
+	if code, _ := g.do("GET", "/admin/experiments", nil, user...); code != http.StatusForbidden {
+		t.Fatalf("a non-admin read the experiments: %d", code)
+	}
+}

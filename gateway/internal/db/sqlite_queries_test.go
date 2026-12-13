@@ -192,3 +192,25 @@ func TestSQLite_TheCompileCheckRejectsABrokenQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestSQLiteMigrations_AGatewayRestartsOnItsOwnDatabase(t *testing.T) {
+	path := "sqlite:" + filepath.Join(t.TempDir(), "gw.db")
+	for start := 1; start <= 3; start++ {
+		p, err := New(context.Background(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ApplyEmbeddedMigrations(context.Background(), p); err != nil {
+			p.Close()
+			t.Fatalf("start %d: %v", start, err)
+		}
+		p.Close()
+	}
+	db := liteSchemaDB(t)
+	for _, c := range []struct{ table, column string }{{"gateway_trace_spans", "user_id"}, {"gateway_trace_spans", "events"}, {"gateway_usage_events", "experiment"}, {"gateway_usage_events", "variant"}, {"gateway_usage_events", "client_version"}} {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil || n != 1 {
+			t.Fatalf("%s.%s missing: %v", c.table, c.column, err)
+		}
+	}
+}
