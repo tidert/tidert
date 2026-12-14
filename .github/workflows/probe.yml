@@ -1,8 +1,8 @@
 name: Probe pull request jobs
 
 on:
-  push:
-    branches: [ci/probe-pr-title]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
   contents: read
