@@ -43,16 +43,24 @@ func TestKnowledge_IndexAFolderThenAnswerFromIt(t *testing.T) {
 	rt.install("rag-bot", "", "tools:\n  modules:\n    rag: {}\n  capabilities:\n    default_policy: auto\n")
 	c := call{key: rt.key("rag-bot"), user: "ana"}
 
-	_, conv := rt.do(c, "POST", "/v1/conversations", map[string]any{"agent": "rag-bot", "message": "create the base", "wait": 60})
+	send := func(path string, body map[string]any) map[string]any {
+		t.Helper()
+		code, out := rt.do(c, "POST", path, body)
+		if code >= 300 {
+			t.Fatalf("POST %s: %d %v", path, code, out)
+		}
+		return out
+	}
+	conv := send("/v1/conversations", map[string]any{"agent": "rag-bot", "message": "create the base", "wait": 60})
 	id := str(conv["id"])
 	if reply := lastContent(rt.messages(c, id)); !strings.HasPrefix(reply, "Done:") || strings.Contains(strings.ToLower(reply), "error") {
 		t.Fatalf("create the knowledge base: %q", reply)
 	}
-	rt.do(c, "POST", "/v1/conversations/"+id+"/messages", map[string]any{"content": "index the folder", "wait": 120})
-	if reply := lastContent(rt.messages(c, id)); !strings.Contains(reply, "3") || strings.Contains(strings.ToLower(reply), "error") {
+	send("/v1/conversations/"+id+"/messages", map[string]any{"content": "index the folder", "wait": 100})
+	if reply := lastContent(rt.messages(c, id)); !strings.Contains(reply, `"files": 3`) || strings.Contains(strings.ToLower(reply), "error") {
 		t.Fatalf("index the folder: %q", reply)
 	}
-	rt.do(c, "POST", "/v1/conversations/"+id+"/messages", map[string]any{"content": "how long do I have to ask for a refund?", "wait": 60})
+	send("/v1/conversations/"+id+"/messages", map[string]any{"content": "how long do I have to ask for a refund?", "wait": 60})
 	reply := lastContent(rt.messages(c, id))
 	if !strings.Contains(reply, "Full refunds are issued within 30 days") || !strings.Contains(reply, "refunds.md") {
 		t.Fatalf("the answer does not come from refunds.md: %q", reply)
