@@ -138,22 +138,17 @@ export default function TracesList() {
         </>
       ) : (
       <>
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <SearchPicker width="w-44" label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
-        <SearchPicker width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
-        <SearchPicker width="w-44" label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
-        <div className="flex flex-col gap-1">
-          <label htmlFor="traces-window" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">window</label>
-          <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 w-40 rounded-md border border-input bg-background px-2 font-mono text-xs">
-            {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span aria-hidden className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">status</span>
-          <Button type="button" variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")} className="h-8 px-3 font-mono text-xs font-normal">
-            With errors
-          </Button>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <SearchPicker compact width="w-44" label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
+        <SearchPicker compact width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
+        <SearchPicker compact width="w-44" label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
+        <label htmlFor="traces-window" className="sr-only">window</label>
+        <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-7 w-40 rounded-md border border-input bg-background px-2 font-mono text-xs">
+          {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
+        </select>
+        <Button type="button" variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")} className="h-7 px-3 font-mono text-xs font-normal">
+          With errors
+        </Button>
         <TraceSearchButton params={params} open={searchOpen} onToggle={() => setSearchOpen((o) => !o)} onClear={() => { const next = new URLSearchParams(params); for (const k of ["tool", "tool_failed", "model", "error", "min_cost", "min_duration_ms"]) next.delete(k); setParams(next, { replace: true }); setCursors([""]); }} />
       </div>
 
