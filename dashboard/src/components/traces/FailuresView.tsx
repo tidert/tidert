@@ -61,8 +61,12 @@ function Days({ perDay, hours, reported }: { perDay: Record<string, number>; hou
   });
   const top = Math.max(1, ...bars.map((b) => b.n));
   return (
-    <span className="inline-flex h-5 items-end gap-px" aria-label="Failures per day">
-      {bars.map((b) => <i key={b.d} title={`${b.d}: ${b.n}`} className={cn("w-1 rounded-sm", reported ? "bg-amber-500/70" : "bg-destructive/70")} style={{ height: `${b.n ? Math.max(12, (b.n / top) * 100) : 4}%`, opacity: b.n ? 1 : 0.25 }} />)}
+    <span className="inline-flex h-4 w-16 items-end gap-[2px] border-b border-border" aria-label="Failures per day">
+      {bars.map((b) => (
+        <span key={b.d} title={`${b.d}: ${b.n}`} className="flex h-full flex-1 flex-col justify-end">
+          {b.n > 0 && <span className={cn("w-full rounded-t-[1.5px]", reported ? "bg-amber-500/80" : "bg-destructive/80")} style={{ height: `${Math.max((b.n / top) * 100, 14)}%` }} />}
+        </span>
+      ))}
     </span>
   );
 }
