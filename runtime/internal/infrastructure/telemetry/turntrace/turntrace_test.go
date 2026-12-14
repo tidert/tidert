@@ -659,6 +659,10 @@ func TestTurnTrace_ADeclinedOrPendingApprovalIsNotAFailure(t *testing.T) {
 		}
 		if !tc.failed && attr(tool, "tide.tool.approval").AsString() != tc.metadata["approval"] {
 			t.Fatalf("%s: the decision is kept on the span: %v", tc.name, attr(tool, "tide.tool.approval"))
+		}
+	}
+}
+
 // A turn names its app the way its model calls name it at the gateway: with the environment's namespace, so the
 // turns of production and staging do not mix in one list.
 func TestTurnTrace_TheAppIdCarriesTheEnvironment(t *testing.T) {
