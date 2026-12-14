@@ -137,8 +137,8 @@ Three things happen at compile time:
   `prompts/system.md`. The system prompt the LLM sees is the
   expanded version, not the placeholder.
 - The `dev.skills` list registers `/review` with the bundled
-  procedure. The the chat client / web client's slash menu picks this up
-  and shows it.
+  procedure. The agent opens it with `use_skill('/review')` when the
+  task fits.
 - The compiler walks for any other `{{namespace.X}}` references;
   the alias pass and validate the resolved YAML.
 
