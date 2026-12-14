@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, ArrowRight, Info, Search, Sparkles } from "lucide-react";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Paged } from "@/components/admin/Paged";
@@ -8,10 +7,11 @@ import { SortHeader } from "@/components/admin/SortHeader";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSort, useSorted } from "@/lib/sort";
-import { tracesDisabled, useToolInsights, type ToolFinding, type ToolInsights, type ToolUsage, type TrendPoint } from "@/lib/api/traces";
+import { tracesDisabled, useToolInsights, type ToolFinding, type ToolInsights, type ToolUsage } from "@/lib/api/traces";
 import { dur, tok } from "@/lib/traces/format";
 import { ago, when } from "@/lib/traces/when";
 import { cn } from "@/lib/utils";
+import { MiniBars, TrendChart } from "./charts";
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 const SIZE_LABELS = ["≤500", "≤2k", "≤8k", "≤32k", ">32k"];
@@ -26,40 +26,6 @@ function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?
       <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</div>
       {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
-    </div>
-  );
-}
-
-function bucketLabel(ns: number, bucket: "hour" | "day") {
-  const d = new Date(ns / 1e6);
-  return bucket === "hour" ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
-function Trend({ points, bucket, height = 140 }: { points: TrendPoint[]; bucket: "hour" | "day"; height?: number }) {
-  const data = points.map((p) => ({ at: bucketLabel(p.at_ns, bucket), ok: p.calls - p.errors, failed: p.errors }));
-  return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-        <XAxis dataKey="at" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} minTickGap={24} />
-        <YAxis tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-        <Bar dataKey="ok" name="Succeeded" stackId="c" fill="hsl(var(--primary))" radius={[0, 0, 0, 0]} />
-        <Bar dataKey="failed" name="Failed" stackId="c" fill="hsl(var(--destructive))" radius={[2, 2, 0, 0]} />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-}
-
-function Spark({ points }: { points: TrendPoint[] }) {
-  const peak = Math.max(1, ...points.map((p) => p.calls));
-  const tail = points.slice(-24);
-  return (
-    <div className="flex h-5 w-20 items-end gap-px" aria-hidden>
-      {tail.map((p, i) => (
-        <div key={i} className="flex-1 rounded-[1px] bg-primary/25" style={{ height: `${Math.max((p.calls / peak) * 100, p.calls ? 12 : 4)}%` }}>
-          {p.errors > 0 && <div className="w-full rounded-[1px] bg-destructive" style={{ height: `${(p.errors / p.calls) * 100}%` }} />}
-        </div>
-      ))}
     </div>
   );
 }
@@ -171,7 +137,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
                   </div>
                 </td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{u.calls.toLocaleString()} <span className="text-[11px] text-muted-foreground">{pct(u.share)}</span></td>
-                <td className="px-3 py-1.5"><Spark points={u.trend} /></td>
+                <td className="px-3 py-1.5"><MiniBars points={u.trend.slice(-24).map((p) => ({ total: p.calls, failed: p.errors }))} /></td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={`${u.per_turn_avg.toFixed(1)} calls a turn, at most ${u.per_turn_max}`}>{pct(u.turn_share)} <span className="text-[11px] text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn</span></td>
                 <td className="px-3 py-1.5"><Rate errors={u.errors} calls={u.calls} /></td>
                 <td className={cn("px-3 py-1.5 text-right tabular-nums", u.retried_after_failure ? "text-amber-400" : "text-muted-foreground")}>
@@ -279,7 +245,7 @@ function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" |
 
       <section>
         <h3 className="mb-2 text-sm font-medium">Calls over time</h3>
-        <div className="rounded-xl border border-border bg-card p-3"><Trend points={tool.trend} bucket={bucket} height={120} /></div>
+        <div className="rounded-xl border border-border bg-card p-3"><TrendChart points={tool.trend} bucket={bucket} className="h-[140px]" /></div>
       </section>
 
       <section>
@@ -319,14 +285,18 @@ function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" |
               <Stat label="Largest" value={tok(Math.round(tool.tokens.max))} sub={tool.tokens.max_trace ? undefined : ""} />
               <Stat label="Of all tool results" value={pct(tool.tokens.share)} sub={`${tok(tool.tokens.total)} tokens`} />
             </div>
-            <div className="mt-3 flex h-20 items-end gap-2">
-              {tool.tokens.sizes.map((n, i) => (
-                <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] tabular-nums text-muted-foreground">{n || ""}</span>
-                  <div className={cn("w-full rounded-t", i >= 3 ? "bg-amber-400/70" : "bg-primary/60")} style={{ height: `${(n / peak) * 48}px`, minHeight: n ? 3 : 0 }} />
-                  <span className="font-mono text-[10px] text-muted-foreground">{SIZE_LABELS[i]}</span>
-                </div>
-              ))}
+            <div className="mt-3">
+              <div className="flex h-20 items-end gap-3 border-b border-border">
+                {tool.tokens.sizes.map((n, i) => (
+                  <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                    {n > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{n}</span>}
+                    {n > 0 && <div className={cn("w-full max-w-[56px] rounded-t-[3px]", i >= 3 ? "bg-amber-400/80" : "bg-primary/80")} style={{ height: `${Math.max((n / peak) * 78, 6)}%` }} />}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 flex gap-3">
+                {SIZE_LABELS.map((l) => <span key={l} className="flex-1 text-center font-mono text-[10px] text-muted-foreground">{l}</span>)}
+              </div>
             </div>
             {tool.tokens.max_trace && <Link to={`/traces/${tool.tokens.max_trace}`} className="mt-2 inline-block text-xs text-primary hover:underline">Open the largest result</Link>}
           </>
@@ -403,12 +373,16 @@ export function ToolInsightsView({ hours, appId }: { hours: number; appId?: stri
           <h2 className="border-b border-border/60 px-3 py-2 text-sm font-medium">What to look at first{data.findings.length > 0 && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{data.findings.length}</span>}</h2>
           <Findings findings={data.findings} onTool={openTool} />
         </section>
-        <section className="rounded-xl border border-border bg-card px-3 py-2">
+        <section className="flex flex-col rounded-xl border border-border bg-card px-3 pb-2 pt-2">
           <div className="flex items-baseline justify-between">
             <h2 className="text-sm font-medium">Tool calls over time</h2>
-            <span className="text-xs text-muted-foreground">per {data.bucket}</span>
+            <span className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-primary" />calls</span>
+              <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-destructive" />failed</span>
+              <span>per {data.bucket}</span>
+            </span>
           </div>
-          <Trend points={data.trend} bucket={data.bucket} height={150} />
+          <TrendChart points={data.trend} bucket={data.bucket} className="mt-1 flex-1" />
         </section>
       </div>
 
