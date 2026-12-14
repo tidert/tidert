@@ -1347,21 +1347,21 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 	}
 
 	type usage struct {
-		Name         string  `json:"name"`
-		Kind         string  `json:"kind"`
-		Calls        int     `json:"calls"`
-		ViaDiscovery int     `json:"via_discovery"`
-		Turns        int     `json:"turns"`
-		PerTurnMax   int     `json:"per_turn_max"`
-		Errors       int     `json:"errors"`
-		Retried      int     `json:"retried_after_failure"`
-		Declined     int     `json:"declined"`
-		Interrupted  int     `json:"interrupted"`
+		Name         string `json:"name"`
+		Kind         string `json:"kind"`
+		Calls        int    `json:"calls"`
+		ViaDiscovery int    `json:"via_discovery"`
+		Turns        int    `json:"turns"`
+		PerTurnMax   int    `json:"per_turn_max"`
+		Errors       int    `json:"errors"`
+		Retried      int    `json:"retried_after_failure"`
+		Declined     int    `json:"declined"`
+		Interrupted  int    `json:"interrupted"`
 		Latency      struct {
 			Max          float64 `json:"max"`
 			ApprovalWait float64 `json:"approval_wait"`
 		} `json:"latency"`
-		Tokens       struct {
+		Tokens struct {
 			Max   float64 `json:"max"`
 			Total int64   `json:"total"`
 			Sizes [5]int  `json:"sizes"`
