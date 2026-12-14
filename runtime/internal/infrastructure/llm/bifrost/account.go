@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -256,6 +257,24 @@ func providerSupportsPenalties(name string) bool {
 		return false
 	}
 	return true
+}
+
+// rejectsAssistantReasoning reports whether the request's provider answers 400
+// to an assistant message that carries reasoning_content. DeepSeek and others
+// need their reasoning sent back on the next turn, so the runtime sends it by
+// default; Groq rejects the field ("property 'reasoning_content' is
+// unsupported"), which broke every second turn with a reasoning model such as
+// openai/gpt-oss-120b. Matched on the declared provider and on the endpoint,
+// since a Groq URL may be declared under another provider name.
+func rejectsAssistantReasoning(req *llm.ChatRequest) bool {
+	if strings.EqualFold(strings.TrimSpace(req.Provider), "groq") {
+		return true
+	}
+	if req.BaseURL == "" {
+		return false
+	}
+	u, err := url.Parse(req.BaseURL)
+	return err == nil && strings.EqualFold(u.Hostname(), "api.groq.com")
 }
 
 // ResolveProvider picks the bifrost provider for a request.
