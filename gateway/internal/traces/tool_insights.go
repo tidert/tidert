@@ -67,38 +67,43 @@ type ToolLatency struct {
 	Total        float64 `json:"total"`
 	Share        float64 `json:"share"`
 	SlowestTrace string  `json:"slowest_trace,omitempty"`
+	// ApprovalWait is the time the calls waited for a person's decision, kept out of the other timings.
+	ApprovalWait float64 `json:"approval_wait"`
 }
 
 type ToolUsage struct {
-	Name         string       `json:"name"`
-	Kind         string       `json:"kind"`
-	Calls        int          `json:"calls"`
-	Direct       int          `json:"direct"`
-	ViaDiscovery int          `json:"via_discovery"`
-	Share        float64      `json:"share"`
-	Turns        int          `json:"turns"`
-	TurnShare    float64      `json:"turn_share"`
-	Sessions     int          `json:"sessions"`
-	Users        int          `json:"users"`
-	PerTurnAvg   float64      `json:"per_turn_avg"`
-	PerTurnMax   int          `json:"per_turn_max"`
-	PerTurnTrace string       `json:"per_turn_max_trace,omitempty"`
-	LoopTurns    int          `json:"loop_turns"`
-	Errors       int          `json:"errors"`
-	ErrorRate    float64      `json:"error_rate"`
-	Retried      int          `json:"retried_after_failure"`
-	Recovered    int          `json:"recovered_after_failure"`
-	Declined     int          `json:"declined"`
-	Pending      int          `json:"pending"`
-	Tokens       ToolTokens   `json:"tokens"`
-	Latency      ToolLatency  `json:"latency"`
-	ErrorGroups  []ErrorCount `json:"error_groups"`
-	Before       []NameCount  `json:"before"`
-	After        []NameCount  `json:"after"`
-	Trend        []TrendPoint `json:"trend"`
-	FirstNs      int64        `json:"first_ns"`
-	LastNs       int64        `json:"last_ns"`
-	Recent       []string     `json:"recent_traces"`
+	Name         string  `json:"name"`
+	Kind         string  `json:"kind"`
+	Calls        int     `json:"calls"`
+	Direct       int     `json:"direct"`
+	ViaDiscovery int     `json:"via_discovery"`
+	Share        float64 `json:"share"`
+	Turns        int     `json:"turns"`
+	TurnShare    float64 `json:"turn_share"`
+	Sessions     int     `json:"sessions"`
+	Users        int     `json:"users"`
+	PerTurnAvg   float64 `json:"per_turn_avg"`
+	PerTurnMax   int     `json:"per_turn_max"`
+	PerTurnTrace string  `json:"per_turn_max_trace,omitempty"`
+	LoopTurns    int     `json:"loop_turns"`
+	Errors       int     `json:"errors"`
+	ErrorRate    float64 `json:"error_rate"`
+	Retried      int     `json:"retried_after_failure"`
+	Recovered    int     `json:"recovered_after_failure"`
+	Declined     int     `json:"declined"`
+	// Interrupted counts the calls that had no result when their turn ended (a new message, a restart): neither
+	// failures nor timings of the tool.
+	Interrupted int          `json:"interrupted"`
+	Pending     int          `json:"pending"`
+	Tokens      ToolTokens   `json:"tokens"`
+	Latency     ToolLatency  `json:"latency"`
+	ErrorGroups []ErrorCount `json:"error_groups"`
+	Before      []NameCount  `json:"before"`
+	After       []NameCount  `json:"after"`
+	Trend       []TrendPoint `json:"trend"`
+	FirstNs     int64        `json:"first_ns"`
+	LastNs      int64        `json:"last_ns"`
+	Recent      []string     `json:"recent_traces"`
 }
 
 type SearchQuery struct {
@@ -155,8 +160,9 @@ type toolCall struct {
 	trace, name, session, user, msg, query string
 	start, end                             int64
 	failed, discovered, notOwned           bool
+	interrupted                            bool
 	approval                               string
-	tokens                                 float64
+	tokens, waitMs                         float64
 }
 
 type turnInfo struct {
@@ -164,7 +170,7 @@ type turnInfo struct {
 	calls                      []*toolCall
 }
 
-var discoveryTools = []string{"search_tools", "get_tool", "list_categories", "browse_category"}
+var discoveryTools = []string{"search_tools", "execute_tool", "get_tool", "list_categories", "browse_category"}
 
 var executedTarget = regexp.MustCompile(`^tool=([^:\s]+):`)
 
@@ -219,6 +225,10 @@ func (s *Store) ToolInsights(ctx context.Context, sinceNs int64, appID string, l
 		c.name = strings.TrimPrefix(c.name, "tool ")
 		c.tokens = attrNumber(attrs, "tool.result_tokens")
 		c.approval = strings.TrimSpace(attrString(attrs, "tool.approval"))
+		c.waitMs = attrNumber(attrs, "tool.approval_wait_ms")
+		if c.approval == "" && strings.HasPrefix(c.msg, "The user has not answered yet") {
+			c.approval, c.failed = "pending", false
+		}
 		c.query = attrString(attrs, "tool.query")
 		if builtinName(c.name, "execute_tool") {
 			target := attrString(attrs, "tool.target")
@@ -232,6 +242,9 @@ func (s *Store) ToolInsights(ctx context.Context, sinceNs int64, appID string, l
 			}
 		}
 		c.notOwned = c.failed && strings.Contains(c.msg, "is not one of this agent's tools")
+		if attrSuffix(attrs, "tool.interrupted") == true || c.msg == "no result before the turn ended" {
+			c.interrupted, c.failed = true, false
+		}
 		calls = append(calls, &c)
 		traceSet[c.trace] = true
 	}
@@ -428,11 +441,20 @@ func (in *ToolInsights) build(calls []*toolCall, turns map[string]*turnInfo, sin
 			if len(u.Recent) < 5 && !contains(u.Recent, trace) {
 				u.Recent = append(u.Recent, trace)
 			}
-			ms := float64(c.end-c.start) / 1e6
-			a.durs = append(a.durs, ms)
-			in.ToolMs += ms
-			if ms >= u.Latency.Max {
-				u.Latency.Max, u.Latency.SlowestTrace = ms, trace
+			if c.interrupted {
+				u.Interrupted++
+			} else if c.approval == "pending" {
+				u.Latency.ApprovalWait += float64(c.end-c.start) / 1e6
+			} else {
+				ms := float64(c.end-c.start) / 1e6
+				wait := min(c.waitMs, ms)
+				u.Latency.ApprovalWait += wait
+				ms -= wait
+				a.durs = append(a.durs, ms)
+				in.ToolMs += ms
+				if ms >= u.Latency.Max {
+					u.Latency.Max, u.Latency.SlowestTrace = ms, trace
+				}
 			}
 			if c.tokens > 0 {
 				a.tokens = append(a.tokens, c.tokens)
@@ -573,10 +595,7 @@ func (in *ToolInsights) findings() []ToolFinding {
 	r := in.Rules
 	out := []ToolFinding{}
 	for _, u := range in.Tools {
-		if u.Kind == "discovery" {
-			continue
-		}
-		if u.Calls >= r.MinCalls && u.ErrorRate >= r.FailRate {
+		if u.Kind != "discovery" && u.Calls >= r.MinCalls && u.ErrorRate >= r.FailRate {
 			sev := "medium"
 			if u.ErrorRate >= r.HighFailRate {
 				sev = "high"
@@ -589,7 +608,7 @@ func (in *ToolInsights) findings() []ToolFinding {
 			}
 			out = append(out, ToolFinding{Severity: sev, Kind: "failing", Tool: u.Name, Title: fmt.Sprintf("%s fails %s of its calls", u.Name, pct(u.ErrorRate)), Detail: detail, TraceID: trace, Impact: float64(u.Errors)})
 		}
-		if u.Errors >= 3 && ratio(float64(u.Retried), float64(u.Errors)) >= r.RetryRate {
+		if u.Kind != "discovery" && u.Errors >= 3 && ratio(float64(u.Retried), float64(u.Errors)) >= r.RetryRate {
 			out = append(out, ToolFinding{Severity: "medium", Kind: "retry", Tool: u.Name,
 				Title:  fmt.Sprintf("After %s fails, the agent calls it again (%s of failures)", u.Name, pct(ratio(float64(u.Retried), float64(u.Errors)))),
 				Detail: "An error that says what to change lets the agent fix the call at once instead of trying again.", TraceID: firstTrace(u.ErrorGroups), Impact: float64(u.Retried)})
@@ -608,10 +627,15 @@ func (in *ToolInsights) findings() []ToolFinding {
 				Title:  fmt.Sprintf("%s returns large results: %s tokens at p95", u.Name, tokens(u.Tokens.P95)),
 				Detail: "Each such result is read again by every later model call of the turn.", TraceID: u.Tokens.MaxTrace, Impact: u.Tokens.P95})
 		}
-		if u.Calls >= r.MinCalls && u.Latency.P95 >= r.SlowMs {
+		if u.Kind != "discovery" && u.Calls >= r.MinCalls && u.Latency.P95 >= r.SlowMs {
 			out = append(out, ToolFinding{Severity: "info", Kind: "slow", Tool: u.Name,
 				Title:  fmt.Sprintf("%s is slow: %s at p95", u.Name, seconds(u.Latency.P95)),
 				Detail: fmt.Sprintf("It takes %s of the time spent in tools.", pct(u.Latency.Share)), TraceID: u.Latency.SlowestTrace, Impact: u.Latency.Total / 1000})
+		}
+		if u.Interrupted >= 3 {
+			out = append(out, ToolFinding{Severity: "info", Kind: "interrupted", Tool: u.Name,
+				Title:  fmt.Sprintf("%d calls of %s had no result when their turn ended", u.Interrupted, u.Name),
+				Detail: "The turn was cut, by a new message or a restart, while they ran or waited for approval. Check whether they acted.", TraceID: firstString(u.Recent), Impact: float64(u.Interrupted)})
 		}
 		if u.Declined >= 3 && ratio(float64(u.Declined), float64(u.Calls)) >= r.DeclineRate {
 			out = append(out, ToolFinding{Severity: "info", Kind: "declined", Tool: u.Name,
@@ -705,6 +729,13 @@ func firstN[T any](s []T, n int) []T {
 		return s[:n]
 	}
 	return s
+}
+
+func firstString(s []string) string {
+	if len(s) == 0 {
+		return ""
+	}
+	return s[0]
 }
 
 func firstTrace(g []ErrorCount) string {

@@ -103,8 +103,8 @@ func TestTurnTrace_AFailedTurnIsAnErrorAndAToolWithoutResultIsClosed(t *testing.
 	if root == nil || root.Status().Code != codes.Error || root.Status().Description != "provider refused the context: too many tokens" {
 		t.Fatalf("turn = %+v", root)
 	}
-	if tool == nil || tool.Status().Code != codes.Error {
-		t.Fatal("the tool left without a result is not closed as failed")
+	if tool == nil || tool.Status().Code == codes.Error || !attr(tool, "tide.tool.interrupted").AsBool() {
+		t.Fatal("the tool left without a result is closed as interrupted: the turn carries the error, not the tool")
 	}
 }
 
@@ -710,4 +710,29 @@ func TestTurnTrace_DiscoveryCallsNameTheirTargetAndQuery(t *testing.T) {
 	if v := attr(got["tool context_builder.search_tools"], "tide.tool.target"); v.Type() != attribute.INVALID {
 		t.Fatalf("a search has no target: %v", v)
 	}
+}
+
+// The time a call waited for a person's decision is kept apart, so the tool's own duration stays its own.
+func TestTurnTrace_ApprovalWaitIsKeptApartFromTheToolsTime(t *testing.T) {
+	rec, spans := recorder(t)
+	turn := &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", AppID: "support", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "refund_order"}},
+		{Type: sessionstore.EventApprovalRequest, SessionID: "s1", TsUnixNano: at(2), Approval: &sessionstore.ApprovalPayload{ID: "a1", CallID: "c1", ToolName: "refund_order"}},
+		{Type: sessionstore.EventApprovalGranted, SessionID: "s1", TsUnixNano: at(42), Approval: &sessionstore.ApprovalPayload{ID: "a1", CallID: "c1", ToolName: "refund_order"}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(43), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "refund_order"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(44), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	for _, s := range spans.Ended() {
+		if s.Name() == "tool refund_order" {
+			if w := attr(s, "tide.tool.approval_wait_ms").AsInt64(); w != 40000 {
+				t.Fatalf("approval wait = %d ms, want 40000", w)
+			}
+			return
+		}
+	}
+	t.Fatal("no tool span")
 }

@@ -1332,6 +1332,8 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 	tool(0xa2, 2, "shop.lookup_order", "", iv("tide.tool.result_tokens", 200))
 	tool(0xa2, 3, "shop.lookup_order", "", iv("tide.tool.result_tokens", 200))
 	tool(0xa3, 1, "shop_refund_order", "", iv("tide.tool.result_tokens", 100), sv("tide.tool.approval", "declined"))
+	tool(0xa3, 4, "shop.issue_voucher", "", iv("tide.tool.approval_wait_ms", 200))
+	tool(0xa3, 3, "shop.notify_customer", "", &commonpb.KeyValue{Key: "tide.tool.interrupted", Value: &commonpb.AnyValue{Value: &commonpb.AnyValue_BoolValue{BoolValue: true}}})
 	tool(0xa3, 2, "shop.cancel_all", `denied by security policy (gate1a_module): tool "shop.cancel_all" is not one of this agent's tools; do not call it again`)
 	body, err := proto.Marshal(&coltrace.ExportTraceServiceRequest{ResourceSpans: []*tracepb.ResourceSpans{{
 		Resource:   &resourcepb.Resource{Attributes: []*commonpb.KeyValue{sv("service.name", "tide")}},
@@ -1354,6 +1356,11 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 		Errors       int     `json:"errors"`
 		Retried      int     `json:"retried_after_failure"`
 		Declined     int     `json:"declined"`
+		Interrupted  int     `json:"interrupted"`
+		Latency      struct {
+			Max          float64 `json:"max"`
+			ApprovalWait float64 `json:"approval_wait"`
+		} `json:"latency"`
 		Tokens       struct {
 			Max   float64 `json:"max"`
 			Total int64   `json:"total"`
@@ -1393,10 +1400,10 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 		} `json:"findings"`
 	}
 	read := func(app string) map[string]usage {
-		eventually(t, "the ten tool calls", func() bool {
+		eventually(t, "the eleven tool calls", func() bool {
 			_, out := g.do("GET", "/admin/traces/tools?hours=24&app_id="+app, nil, g.adminAuth...)
 			_ = json.Unmarshal(out, &report)
-			return app != "" || report.Calls == 10
+			return app != "" || report.Calls == 12
 		})
 		byName := map[string]usage{}
 		for _, u := range report.Tools {
@@ -1426,6 +1433,12 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 	if refund.Calls != 2 || refund.ViaDiscovery != 1 || refund.Declined != 1 {
 		t.Fatalf("the tool reached through execute_tool and called by its wire name is one tool: %+v", refund)
 	}
+	if v := all["shop.issue_voucher"]; v.Latency.Max != 100 || v.Latency.ApprovalWait != 200 {
+		t.Fatalf("the wait for a person is not the tool's time: %+v", v.Latency)
+	}
+	if n := all["shop.notify_customer"]; n.Interrupted != 1 || n.Errors != 0 {
+		t.Fatalf("a call cut by the end of its turn is interrupted, not failed: %+v", n)
+	}
 	if _, ok := all["context_builder.execute_tool"]; ok {
 		t.Fatal("execute_tool is counted as the tool it ran")
 	}
@@ -1451,7 +1464,7 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 	}
 
 	desk := read("desk")
-	if report.Turns != 1 || report.Calls != 2 || desk["shop.lookup_order"].Calls != 0 || desk["shop.refund_order"].Calls != 1 {
+	if report.Turns != 1 || report.Calls != 4 || desk["shop.lookup_order"].Calls != 0 || desk["shop.refund_order"].Calls != 1 {
 		t.Fatalf("one app's tools: %+v", report.Tools)
 	}
 	if code, _ := g.do("GET", "/admin/traces/tools", nil, user...); code != http.StatusForbidden {

@@ -13,9 +13,9 @@ const trend = [{ at_ns: now - 7.2e12, calls: 3, errors: 1 }, { at_ns: now - 3.6e
 const usage = (name: string, over: Record<string, unknown> = {}) => ({
   name, kind: "tool", calls: 5, direct: 5, via_discovery: 0, share: 0.5, turns: 2, turn_share: 0.66, sessions: 2, users: 1,
   per_turn_avg: 2.5, per_turn_max: 3, per_turn_max_trace: "t-loop", loop_turns: 0, errors: 0, error_rate: 0, retried_after_failure: 0,
-  recovered_after_failure: 0, declined: 0, pending: 0,
+  recovered_after_failure: 0, declined: 0, pending: 0, interrupted: 0,
   tokens: { avg: 1900, p50: 200, p95: 9000, max: 9000, total: 9480, share: 0.9, max_trace: "t-big", sizes: [4, 0, 0, 1, 0] },
-  latency: { avg: 300, p50: 300, p95: 900, max: 1200, total: 1500, share: 0.6, slowest_trace: "t-slow" },
+  latency: { avg: 300, p50: 300, p95: 900, max: 1200, total: 1500, share: 0.6, slowest_trace: "t-slow", approval_wait: 0 },
   error_groups: [], before: [], after: [], trend, first_ns: now - 7.2e12, last_ns: now - 6e10, recent_traces: ["t-1"], ...over,
 });
 

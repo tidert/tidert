@@ -149,6 +149,8 @@ type openTurn struct {
 	span      trace.Span
 	tools     map[string]trace.Span
 	approvals map[string]time.Time
+	asking    map[string]time.Time
+	waited    map[string]time.Duration
 	lastSeen  time.Time
 	reports   int
 }
@@ -227,6 +229,12 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 				t.approvals = map[string]time.Time{}
 			}
 			t.approvals[p.ID] = at
+			if p.CallID != "" {
+				if t.asking == nil {
+					t.asking, t.waited = map[string]time.Time{}, map[string]time.Duration{}
+				}
+				t.asking[p.CallID] = at
+			}
 			t.span.AddEvent("approval requested", trace.WithTimestamp(at), trace.WithAttributes(
 				attribute.String("tide.approval.kind", p.Kind),
 				attribute.String("tide.approval.tool", p.ToolName),
@@ -240,6 +248,7 @@ func (r *Recorder) Observe(ev sessionstore.Event) {
 				name = "approval denied"
 			}
 			attrs := []attribute.KeyValue{attribute.String("tide.approval.tool", p.ToolName), attribute.String("tide.approval.reason", clip(p.Reason))}
+			t.stopWaiting(p.CallID, at)
 			if asked, ok := t.approvals[p.ID]; ok {
 				attrs = append(attrs, attribute.Int64("tide.approval.wait_ms", at.Sub(asked).Milliseconds()))
 				delete(t.approvals, p.ID)
@@ -462,6 +471,11 @@ func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 		return
 	}
 	delete(t.tools, ev.Tool.CallID)
+	t.stopWaiting(ev.Tool.CallID, at)
+	if w := t.waited[ev.Tool.CallID]; w > 0 {
+		span.SetAttributes(attribute.Int64("tide.tool.approval_wait_ms", w.Milliseconds()))
+		delete(t.waited, ev.Tool.CallID)
+	}
 	if ev.Tool.DurationMs > 0 {
 		span.SetAttributes(attribute.Int64("tide.tool.duration_ms", ev.Tool.DurationMs))
 	}
@@ -489,9 +503,17 @@ func (r *Recorder) endTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 	span.End(trace.WithTimestamp(at))
 }
 
+// stopWaiting ends the wait for a person's decision on a tool call: the time it waited is not the tool's own.
+func (t *openTurn) stopWaiting(callID string, at time.Time) {
+	if asked, ok := t.asking[callID]; ok && callID != "" {
+		t.waited[callID] += at.Sub(asked)
+		delete(t.asking, callID)
+	}
+}
+
 func (r *Recorder) close(t *openTurn, at time.Time, code codes.Code, message string) {
 	for id, span := range t.tools {
-		span.SetStatus(codes.Error, "no result before the turn ended")
+		span.SetAttributes(attribute.Bool("tide.tool.interrupted", true))
 		span.End(trace.WithTimestamp(at))
 		delete(t.tools, id)
 	}

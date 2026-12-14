@@ -238,8 +238,9 @@ export type ToolUsage = {
   recovered_after_failure: number;
   declined: number;
   pending: number;
+  interrupted: number;
   tokens: { avg: number; p50: number; p95: number; max: number; total: number; share: number; max_trace?: string; sizes: number[] };
-  latency: { avg: number; p50: number; p95: number; max: number; total: number; share: number; slowest_trace?: string };
+  latency: { avg: number; p50: number; p95: number; max: number; total: number; share: number; slowest_trace?: string; approval_wait: number };
   error_groups: { message: string; count: number; trace_id: string; last_ns?: number }[];
   before: NameCount[];
   after: NameCount[];

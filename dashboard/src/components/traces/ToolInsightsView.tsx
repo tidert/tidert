@@ -158,6 +158,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
                     {u.via_discovery > 0 && <span title="Reached through execute_tool after a search">{u.via_discovery} via search</span>}
                     {u.loop_turns > 0 && <span className="text-amber-400" title="Turns where it ran 5 or more times">loops in {u.loop_turns}</span>}
                     {u.declined > 0 && <span>{u.declined} declined</span>}
+                    {u.interrupted > 0 && <span title="No result when the turn ended: a new message or a restart cut it">{u.interrupted} cut off</span>}
                   </div>
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
@@ -297,12 +298,12 @@ function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" |
         ) : (
           <p className="text-sm text-muted-foreground">No failure in this window.</p>
         )}
-        {tool.errors > 0 && (
+        {(tool.errors > 0 || tool.declined > 0 || tool.interrupted > 0) && (
           <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="Called again after failing" value={`${tool.retried_after_failure}/${tool.errors}`} sub="same tool, later in the turn" />
             <Stat label="Turn still done" value={`${tool.recovered_after_failure}/${tool.errors}`} sub="the agent got past it" />
             <Stat label="Declined" value={String(tool.declined)} sub="by a person, not failures" />
-            <Stat label="Waiting for approval" value={String(tool.pending)} />
+            <Stat label="Cut off" value={String(tool.interrupted)} sub="no result when the turn ended" />
           </div>
         )}
       </section>
@@ -341,6 +342,7 @@ function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" |
           <Stat label="Slowest" value={dur(tool.latency.max)} />
           <Stat label="Of time in tools" value={pct(tool.latency.share)} sub={dur(tool.latency.total)} />
         </div>
+        {tool.latency.approval_wait > 0 && <p className="mt-2 text-xs text-muted-foreground">Besides, its calls waited {dur(tool.latency.approval_wait)} for a person to approve them: not counted above.</p>}
         {tool.latency.slowest_trace && <Link to={`/traces/${tool.latency.slowest_trace}`} className="mt-2 inline-block text-xs text-primary hover:underline">Open the slowest call</Link>}
       </section>
 
