@@ -103,7 +103,8 @@ export default function TracesList() {
   return (
     <PageContainer>
       <SectionHeader label="Traces" />
-      <div role="tablist" aria-label="Traces views" className="mb-4 flex gap-5 border-b border-border">
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 border-b border-border">
+      <div role="tablist" aria-label="Traces views" className="flex gap-5">
         {VIEWS.map((v) => (
           <button
             key={v.value}
@@ -121,17 +122,18 @@ export default function TracesList() {
           </button>
         ))}
       </div>
+      {view !== "messages" && (
+        <div className="ml-auto flex items-center gap-2 py-1.5">
+          {view === "tools" && <SearchPicker compact width="w-40" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["tool_name"])} />}
+          <label htmlFor="traces-window" className="sr-only">window</label>
+          <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-7 w-40 rounded-md border border-input bg-background px-2 font-mono text-xs">
+            {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
+          </select>
+        </div>
+      )}
+      </div>
       {view !== "messages" ? (
         <>
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="traces-window" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">window</label>
-              <select id="traces-window" value={hours} onChange={(e) => set("hours", e.target.value)} className="h-8 w-56 rounded-md border border-input bg-background px-2 font-mono text-xs">
-                {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
-              </select>
-            </div>
-            {view === "tools" && <SearchPicker width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["tool_name"])} />}
-          </div>
           {view === "failures" ? <FailuresView hours={hours} /> : view === "feedback" ? <FeedbackView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} appId={appId} />}
         </>
       ) : (

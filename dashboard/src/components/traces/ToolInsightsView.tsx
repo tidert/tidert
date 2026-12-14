@@ -141,7 +141,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
   const rows = useSorted(tools, sort, value);
   if (!rows.length) return <TableEmpty title="No tool call in this window" description="Calls appear here once agent turns are traced." />;
   return (
-    <Paged rows={rows} size={12}>{(page) => (
+    <Paged rows={rows} size={10}>{(page) => (
       <TableScroll surface={false}>
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
@@ -160,32 +160,25 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
           <tbody>
             {page.map((u) => (
               <tr key={u.name} onClick={() => onTool(u.name)} className="cursor-pointer border-b border-border/60 align-middle hover:bg-muted/40">
-                <td className="max-w-[280px] px-3 py-1.5">
-                  <div className="truncate font-mono text-xs" title={u.name}>{u.name}</div>
-                  <div className="mt-0.5 flex gap-1.5 text-[11px] text-muted-foreground">
-                    {u.kind === "discovery" && <span className="rounded bg-sky-500/15 px-1 text-sky-400">discovery</span>}
-                    {u.via_discovery > 0 && <span title="Reached through execute_tool after a search">{u.via_discovery} via search</span>}
-                    {u.loop_turns > 0 && <span className="text-amber-400" title="Turns where it ran 5 or more times">loops in {u.loop_turns}</span>}
-                    {u.declined > 0 && <span>{u.declined} declined</span>}
-                    {u.interrupted > 0 && <span title="No result when the turn ended: a new message or a restart cut it">{u.interrupted} cut off</span>}
+                <td className="max-w-[340px] px-3 py-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <span className="truncate font-mono text-xs text-foreground" title={u.name}>{u.name}</span>
+                    {u.kind === "discovery" && <span className="shrink-0 rounded bg-sky-500/15 px-1 text-sky-400">discovery</span>}
+                    {u.via_discovery > 0 && <span className="shrink-0" title="Reached through execute_tool after a search">{u.via_discovery} via search</span>}
+                    {u.loop_turns > 0 && <span className="shrink-0 text-amber-400" title="Turns where it ran 5 or more times">loops ×{u.loop_turns}</span>}
+                    {u.declined > 0 && <span className="shrink-0">{u.declined} declined</span>}
+                    {u.interrupted > 0 && <span className="shrink-0" title="No result when the turn ended: a new message or a restart cut it">{u.interrupted} cut off</span>}
                   </div>
                 </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">
-                  {u.calls.toLocaleString()}
-                  <div className="text-[11px] text-muted-foreground">{pct(u.share)} of calls</div>
-                </td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{u.calls.toLocaleString()} <span className="text-[11px] text-muted-foreground">{pct(u.share)}</span></td>
                 <td className="px-3 py-1.5"><Spark points={u.trend} /></td>
-                <td className="px-3 py-1.5 text-right tabular-nums">
-                  {pct(u.turn_share)}
-                  <div className="text-[11px] text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn · max {u.per_turn_max}</div>
-                </td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={`${u.per_turn_avg.toFixed(1)} calls a turn, at most ${u.per_turn_max}`}>{pct(u.turn_share)} <span className="text-[11px] text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn</span></td>
                 <td className="px-3 py-1.5"><Rate errors={u.errors} calls={u.calls} /></td>
                 <td className={cn("px-3 py-1.5 text-right tabular-nums", u.retried_after_failure ? "text-amber-400" : "text-muted-foreground")}>
                   {u.errors ? `${u.retried_after_failure}/${u.errors}` : "—"}
                 </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">
-                  {u.tokens.avg ? tok(Math.round(u.tokens.avg)) : "—"}
-                  {u.tokens.avg > 0 && <div className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.tokens.p95))} · {pct(u.tokens.share)}</div>}
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={u.tokens.avg ? `p95 ${tok(Math.round(u.tokens.p95))} · ${pct(u.tokens.share)} of all tool results` : undefined}>
+                  {u.tokens.avg ? <>{tok(Math.round(u.tokens.avg))} <span className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.tokens.p95))}</span></> : "—"}
                 </td>
                 <td className="px-3 py-1.5 text-right tabular-nums">{dur(u.latency.p95)}</td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs text-muted-foreground" title={when(u.last_ns)}>{ago(u.last_ns)}</td>
