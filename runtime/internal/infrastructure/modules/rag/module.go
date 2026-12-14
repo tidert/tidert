@@ -413,10 +413,9 @@ func (m *Module) deleteKB(ctx context.Context, raw json.RawMessage) (tool.Result
 	if err != nil {
 		return fail(err.Error()), nil
 	}
-	if err := eng.backend.DeleteKB(ctx, kb); err != nil {
+	if err := eng.DeleteKB(ctx, kb); err != nil {
 		return fail(err.Error()), nil
 	}
-	eng.invalidate(kb)
 	return ok(map[string]any{"name": kb, "deleted": true}), nil
 }
 
