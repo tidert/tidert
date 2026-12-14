@@ -36,11 +36,20 @@ const STATE: { id: State; label: string }[] = [
 ];
 
 function Seen({ ns }: { ns: number }) {
+  if (!ns) return <span className="block text-right text-muted-foreground">—</span>;
+  return <span title={when(ns)} className="block whitespace-nowrap text-right text-xs tabular-nums">{ago(ns)}</span>;
+}
+
+/** What the agent tried, what blocked it and what it needs: shown when its report is opened. */
+function ReportDetails({ cause: c }: { cause: FailureCause }) {
+  if (c.kind !== "reported" || !(c.tried || c.blocker || c.needs)) return null;
   return (
-    <span className="block whitespace-nowrap text-right">
-      <span className="block text-xs tabular-nums">{when(ns)}</span>
-      <span className="block text-[11px] text-muted-foreground">{ago(ns)}</span>
-    </span>
+    <div className="space-y-1 border-b border-border/60 px-4 py-3 text-xs text-muted-foreground">
+      <div className="text-sm text-foreground">{c.message}</div>
+      {c.tried && <p><span className="text-foreground/70">Trying to</span> {c.tried}</p>}
+      {c.blocker && <p><span className="text-foreground/70">Blocked by</span> {c.blocker}</p>}
+      {c.needs && <p><span className="text-foreground/70">Needs</span> {c.needs}</p>}
+    </div>
   );
 }
 
@@ -91,9 +100,9 @@ function Progress({ summary, onPick }: { summary: FailureSummary; onPick: (s: St
   return (
     <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-5">
       {items.map((i) => (
-        <button key={i.label} type="button" onClick={() => onPick(i.state)} className="rounded-xl border border-border bg-card px-4 py-3 text-left hover:border-primary/40">
+        <button key={i.label} type="button" onClick={() => onPick(i.state)} className="rounded-xl border border-border bg-card px-3 py-2 text-left hover:border-primary/40">
           <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{i.label}</div>
-          <div className={cn("mt-1 text-xl font-semibold tabular-nums", i.tone)}>{i.value.toLocaleString()}</div>
+          <div className={cn("text-lg font-semibold tabular-nums", i.tone)}>{i.value.toLocaleString()}</div>
           <div className="text-xs text-muted-foreground">{i.hint}</div>
         </button>
       ))}
@@ -164,17 +173,16 @@ export function FailuresView({ hours }: { hours: number }) {
                 : "Nothing open in this window."}
         </p>
       ) : (
-      <Paged rows={causes}>{(page) => (
+      <Paged rows={causes} size={10}>{(page) => (
         <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
+          <thead className="whitespace-nowrap text-left text-xs text-muted-foreground">
             <tr className="border-b border-border">
               <SortHeader label="What failed" sortKey="step" sort={sort} onSort={onSort} />
               <th className="px-3 py-2 font-normal">Why</th>
               <SortHeader label="Times" sortKey="count" sort={sort} onSort={onSort} align="right" />
-              <SortHeader label="Traces" sortKey="traces" sort={sort} onSort={onSort} align="right" />
-              <SortHeader label="Conversations" sortKey="sessions" sort={sort} onSort={onSort} align="right" />
+              <SortHeader label="Convs" sortKey="sessions" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Users" sortKey="users" sort={sort} onSort={onSort} align="right" />
-              <th className="px-3 py-2 font-normal">Per day</th>
+              <th className="whitespace-nowrap px-3 py-2 font-normal">Per day</th>
               <SortHeader label="First seen" sortKey="first" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Last seen" sortKey="last" sort={sort} onSort={onSort} align="right" />
               <th className="px-3 py-2 font-normal">Status</th>
@@ -188,41 +196,35 @@ export function FailuresView({ hours }: { hours: number }) {
               const isOpen = open === key;
               return (
                 <Fragment key={key}>
-                <tr className="cursor-pointer border-b border-border/60 align-top hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : key)}>
-                  <td className="max-w-[220px] px-3 py-2.5">
+                <tr className="cursor-pointer border-b border-border/60 align-middle hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : key)}>
+                  <td className="max-w-[200px] px-3 py-1.5">
                     <span className="flex items-center gap-1.5">
                       <button type="button" aria-expanded={isOpen} aria-label={isOpen ? "Hide each failure" : "Show each failure"} className="flex-none text-muted-foreground">
                         {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                       </button>
-                      <K.icon className="h-3.5 w-3.5 flex-none text-muted-foreground" aria-label={K.label} /><span className="truncate font-mono text-xs">{c.step}</span>
+                      <K.icon className="h-3.5 w-3.5 flex-none text-muted-foreground" aria-label={K.label} /><span title={c.step} className="truncate font-mono text-xs">{c.step}</span>
                     </span>
                   </td>
-                  <td className="max-w-[420px] px-3 py-2.5">
-                    {c.kind === "reported" ? <span className="mr-1.5"><SeverityBadge severity={c.code} /></span> : c.code && <span className="mr-1.5 rounded border border-destructive/40 px-1.5 font-mono text-[11px] text-destructive">{c.code}</span>}
-                    <span className={c.message === "no reason recorded" ? "italic text-muted-foreground" : ""}>{c.message}</span>
-                    {c.kind === "reported" && (
-                      <span className="mt-1 block space-y-0.5 text-xs text-muted-foreground">
-                        {c.tried && <span className="block"><span className="text-foreground/70">Trying to</span> {c.tried}</span>}
-                        {c.blocker && <span className="block"><span className="text-foreground/70">Blocked by</span> {c.blocker}</span>}
-                        {c.needs && <span className="block"><span className="text-foreground/70">Needs</span> {c.needs}</span>}
-                      </span>
-                    )}
+                  <td className="max-w-[330px] px-3 py-1.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {c.kind === "reported" ? <span className="shrink-0"><SeverityBadge severity={c.code} /></span> : c.code && <span className="shrink-0 rounded border border-destructive/40 px-1.5 font-mono text-[11px] text-destructive">{c.code}</span>}
+                      <span title={c.message} className={cn("truncate", c.message === "no reason recorded" && "italic text-muted-foreground")}>{c.message}</span>
+                    </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-medium tabular-nums">{c.count.toLocaleString()}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.traces}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.sessions}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{c.users}</td>
-                  <td className="px-3 py-2.5"><Days perDay={c.per_day} hours={hours} reported={c.kind === "reported"} /></td>
-                  <td className="px-3 py-2.5"><Seen ns={c.first_ns} /></td>
-                  <td className="px-3 py-2.5"><Seen ns={c.last_ns} /></td>
-                  <td className="px-3 py-2.5"><FailureStatusBadge cause={c} /></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs">
+                  <td className="px-3 py-1.5 text-right font-medium tabular-nums">{c.count.toLocaleString()}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{c.sessions}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">{c.users}</td>
+                  <td className="px-3 py-1.5"><Days perDay={c.per_day} hours={hours} reported={c.kind === "reported"} /></td>
+                  <td className="px-3 py-1.5"><Seen ns={c.first_ns} /></td>
+                  <td className="px-3 py-1.5"><Seen ns={c.last_ns} /></td>
+                  <td className="px-3 py-1.5"><FailureStatusBadge cause={c} /></td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs">
                     <Link to={`/traces/${c.recent_traces[0]}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">Latest</Link>
-                    <span className="mx-1.5 text-muted-foreground">·</span>
-                    <Link to={tracesLink(c, hours)} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">All traces</Link>
+                    <span className="mx-1 text-muted-foreground">·</span>
+                    <Link to={tracesLink(c, hours)} onClick={(e) => e.stopPropagation()} title="All its traces" aria-label="All traces" className="text-primary hover:underline">All</Link>
                   </td>
                 </tr>
-                {isOpen && <tr><td colSpan={11} className="p-0"><FailureStateBar cause={c} /><FailureOccurrences cause={c} hours={hours} /></td></tr>}
+                {isOpen && <tr><td colSpan={10} className="p-0"><ReportDetails cause={c} /><FailureStateBar cause={c} /><FailureOccurrences cause={c} hours={hours} /></td></tr>}
                 </Fragment>
               );
             })}

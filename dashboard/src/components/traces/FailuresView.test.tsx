@@ -132,12 +132,14 @@ describe("Problems the agents report", () => {
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText("blocking")).toBeInTheDocument();
     expect(rows[0]).toHaveTextContent("The draft tool refuses every mail to this promoter");
-    expect(rows[0]).toHaveTextContent("Trying to Answer the Lyon offer");
-    expect(rows[0]).toHaveTextContent("Blocked by Write this mail in English");
-    expect(rows[0]).toHaveTextContent("Needs The contact's language");
+    expect(rows[0]).not.toHaveTextContent("Trying to");
     const all = within(rows[0]).getByRole("link", { name: "All traces" }).getAttribute("href")!;
     expect(new URLSearchParams(all.split("?")[1]).get("tool")).toBe("context_builder__report_problem");
     expect(new URLSearchParams(all.split("?")[1]).get("error")).toBeNull();
+    fireEvent.click(screen.getByText("The draft tool refuses every mail to this promoter"));
+    expect(screen.getByText("Trying to").parentElement).toHaveTextContent("Trying to Answer the Lyon offer");
+    expect(screen.getByText("Blocked by").parentElement).toHaveTextContent("Blocked by Write this mail in English");
+    expect(screen.getByText("Needs").parentElement).toHaveTextContent("Needs The contact's language");
   });
 });
 
@@ -154,7 +156,7 @@ describe("The status of a cause", () => {
     expect(within(regressed).getByText("Regressed")).toBeInTheDocument();
     expect(within(regressed).getByText("+2")).toBeInTheDocument();
     const firstSeen = new Date((now - 3e12) / 1e6).toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    expect(within(regressed).getByText(firstSeen)).toBeInTheDocument();
+    expect(within(regressed).getByTitle(firstSeen)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Rate limit reached"));
     expect(screen.getByText(/raised the limit/)).toBeInTheDocument();
