@@ -70,7 +70,7 @@
 - [Middleware Pipeline](https://tidert.github.io/tidert/docs/language/middleware): Middleware sits between the agent loop and the data flowing through it - intercepting, transforming, masking, or even short-circuiting LLM calls and tool calls.
 - [Web Module](https://tidert.github.io/tidert/docs/language/web): Module id web.
 - [Skills](https://tidert.github.io/tidert/docs/language/skills): Skills are reusable workflow commands packaged as markdown files.
-- [Authentication](https://tidert.github.io/tidert/docs/language/auth): The daemon's HTTP authentication surface (/auth/) and the JWT issuance / refresh / revocation flows are not part of the public documentation contract.
+- [Authentication](https://tidert.github.io/tidert/docs/language/auth): With auth.enabled off (the default), the runtime checks no identity: it listens on 127.0.0.1 and every local call acts as the machine's user.
 - [App Composition](https://tidert.github.io/tidert/docs/language/composition): Three ways to combine TideRT apps.
 - [LSP - Real-Time Code Diagnostics](https://tidert.github.io/tidert/docs/language/lsp): The lsp module runs language servers (pyright, gopls, typescript-language-server, ruff, ...) and exposes diagnostics to the agent, plus a third tool for the special case of an agent editing a TideRT a
 - [Hooks](https://tidert.github.io/tidert/docs/language/tool-hooks): Declarative condition → action pairs that fire on runtime events.

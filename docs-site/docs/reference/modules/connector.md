@@ -8,17 +8,31 @@ description: Native connectors (Gmail, Slack, Google Sheets, …) as agent tools
 
 # connector
 
-TideRT's connector layer: hundreds of first-class integrations - Gmail, Slack,
-Google Sheets, Notion, GitHub, Stripe and more - that run as **native agent
-tools**. When an app needs an external service, this is the first thing to reach
-for.
+Integrations with outside services (Gmail, Slack, Google Sheets, Notion,
+GitHub…) that run as **native agent tools**, with each user's own account.
 
-## Prefer connectors over MCP
+## Requirements
 
-A native connector needs **no server URL**, the user connects the account in one
-click, and its actions show up as ordinary tools - so prefer `connector` over the
-[`mcp`](mcp.md) module whenever a connector fits. Reach for `mcp` only when no
-connector matches and the user specifically needs that MCP server.
+Connectors are served by a separate **connector service**: it holds the
+integrations, each user's OAuth connections, and runs the calls. The
+runtime reaches it with two environment variables:
+
+```bash
+TIDE_CONNECTORS_URL=https://connectors.example.com
+TIDE_CONNECTORS_SECRET=...        # shared secret between the runtime and the service
+```
+
+TideRT does not include a connector service yet. Without these variables
+the `connector` module exposes no tools, and the `/api/connectors/*`
+routes have nothing to serve. Until then, reach outside services through
+their MCP servers ([mcp](mcp.md)).
+
+## Connectors or MCP
+
+When a connector service is connected, a connector needs **no server
+URL**, the user connects the account in one click, and its actions show up
+as ordinary tools. Prefer `connector` over [`mcp`](mcp.md) when a
+connector fits; use `mcp` for a service no connector covers.
 
 ## How it works
 

@@ -7043,22 +7043,45 @@ parser, the turn-scoped injection slot, and the web composer flow
 Source: https://tidert.github.io/tidert/docs/language/auth
 ========================================================================
 
-The daemon's HTTP authentication surface (`/auth/*`) and the
-JWT issuance / refresh / revocation flows are **not part of the
-public documentation contract**.
+# Authentication
 
-Public clients should use the SDK or CLI to obtain and
-refresh tokens automatically. Manual token handling is not
-recommended.
+## A runtime on your machine
 
-| Need | Use |
-|------|-----|
-| Log in from the terminal | `tide login` (CLI) |
-| Check who you're signed in as | `tide whoami` (CLI) |
-| Pair a daemon with a hosted TideRT account | Via cloud pairing config |
+With `auth.enabled` off (the default), the runtime checks no identity: it
+listens on `127.0.0.1` and every local call acts as the machine's user.
+This is what the quick start uses.
 
-For direct HTTP integration outside of the SDKs, contact your
-daemon administrator.
+## A runtime others reach
+
+Turn authentication on before the runtime listens anywhere else than
+`127.0.0.1`:
+
+```yaml
+auth:
+  enabled: true
+  issuer: https://id.example.com          # the identity provider whose tokens it accepts
+  jwks_url: https://id.example.com/.well-known/jwks.json
+  audience: authenticated
+```
+
+Your product then reaches it in one of two ways, both described in
+[the API](../api/api-index.md):
+
+- **API keys** (`tided key create`), kept on your server, acting for one
+  of your users with the `Runtime-User` header;
+- **your users' own tokens**: the runtime trusts your identity provider
+  (`auth.issuers`), and your server exchanges a user's token for a
+  runtime token (`auth.token_exchange`).
+
+## The CLI on a secured runtime
+
+`tide login` opens a browser on an identity server that implements the
+CLI's sign-in flow (`GET {TIDE_AUTH_URL}/auth/oauth/{provider}?bounce_to=…`,
+which sends the token back to a local callback), then saves the token in
+`~/.tide/credentials.json`. TideRT does not ship such a server: point
+`TIDE_AUTH_URL` at yours, or use the CLI on a runtime without
+authentication. `tide whoami` shows the saved identity and `tide logout`
+forgets it.
 
 ## Install visibility, not "scope"
 
@@ -7676,7 +7699,7 @@ See [Daemon configuration](/docs/install) and
 - [ ] Secrets only via the vault / env, never in app YAML
 - [ ] Database DSN and session root on durable disks
 - [ ] OS service installed (`tided install`) with restart-on-failure
-- [ ] Hub / OAuth redirect URLs match the public origin
+- [ ] OAuth redirect URLs match the public origin
 - [ ] Backup plan for `database` + `sessions` roots
 
 ## Cross-references
@@ -8375,7 +8398,8 @@ config:
   interval: 300
 ```
 
-**`connector`** (connector events)
+**`connector`** (connector events; needs a connector service, see
+[connector](../reference/modules/connector.md#requirements))
 
 | Field | Type | Required |
 |---|---|---|
@@ -8917,13 +8941,12 @@ an owner (the daemon rejects an anonymous debug install); a
 ```jsonc
 // POST /api/apps/install
 {
-  "source": "https://.../my-app.yaml",
-  "accept_permissions": true
+  "source": "/srv/apps/my-app"
 }
 ```
 
-That's the whole request shape - `source` and (for Hub sources
-that need a consent step) `accept_permissions`. There's no `scope`
+That's the whole request shape: `source`, a folder or an `app.yaml` on
+the runtime's own machine. There's no `scope`
 field, no `source_type`/`source_uri` split, and no CLI flag to
 request a particular visibility: `tide install` always installs
 at `production`. Only a test install requests `debug`.
@@ -9655,17 +9678,31 @@ Source: https://tidert.github.io/tidert/docs/reference/modules/connector
 
 # connector
 
-TideRT's connector layer: hundreds of first-class integrations - Gmail, Slack,
-Google Sheets, Notion, GitHub, Stripe and more - that run as **native agent
-tools**. When an app needs an external service, this is the first thing to reach
-for.
+Integrations with outside services (Gmail, Slack, Google Sheets, Notion,
+GitHub…) that run as **native agent tools**, with each user's own account.
 
-## Prefer connectors over MCP
+## Requirements
 
-A native connector needs **no server URL**, the user connects the account in one
-click, and its actions show up as ordinary tools - so prefer `connector` over the
-[`mcp`](mcp.md) module whenever a connector fits. Reach for `mcp` only when no
-connector matches and the user specifically needs that MCP server.
+Connectors are served by a separate **connector service**: it holds the
+integrations, each user's OAuth connections, and runs the calls. The
+runtime reaches it with two environment variables:
+
+```bash
+TIDE_CONNECTORS_URL=https://connectors.example.com
+TIDE_CONNECTORS_SECRET=...        # shared secret between the runtime and the service
+```
+
+TideRT does not include a connector service yet. Without these variables
+the `connector` module exposes no tools, and the `/api/connectors/*`
+routes have nothing to serve. Until then, reach outside services through
+their MCP servers ([mcp](mcp.md)).
+
+## Connectors or MCP
+
+When a connector service is connected, a connector needs **no server
+URL**, the user connects the account in one click, and its actions show up
+as ordinary tools. Prefer `connector` over [`mcp`](mcp.md) when a
+connector fits; use `mcp` for a service no connector covers.
 
 ## How it works
 
@@ -11084,8 +11121,7 @@ routing even if an installer's vault has a matching credential.
 
 **Applied once, at install time** - not on every request.
 `internal/application/appmgr/install.go`'s `InstallWithOpts` is the single
-choke point every install path goes through (the CLI, the API, the
-Hub); when the compiled manifest declares
+choke point every install path goes through (the CLI and the API); when the compiled manifest declares
 `runtime.locked.byok`, that value is written straight into the
 app's own row (the same `byok` column the manual per-install toggle
 flips by hand) as part of the same install transaction. There is no

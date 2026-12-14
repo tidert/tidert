@@ -72,7 +72,7 @@ See [Daemon configuration](/docs/install) and
 - [ ] Secrets only via the vault / env, never in app YAML
 - [ ] Database DSN and session root on durable disks
 - [ ] OS service installed (`tided install`) with restart-on-failure
-- [ ] Hub / OAuth redirect URLs match the public origin
+- [ ] OAuth redirect URLs match the public origin
 - [ ] Backup plan for `database` + `sessions` roots
 
 ## Cross-references

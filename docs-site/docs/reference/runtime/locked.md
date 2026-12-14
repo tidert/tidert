@@ -44,8 +44,7 @@ routing even if an installer's vault has a matching credential.
 
 **Applied once, at install time** - not on every request.
 `internal/application/appmgr/install.go`'s `InstallWithOpts` is the single
-choke point every install path goes through (the CLI, the API, the
-Hub); when the compiled manifest declares
+choke point every install path goes through (the CLI and the API); when the compiled manifest declares
 `runtime.locked.byok`, that value is written straight into the
 app's own row (the same `byok` column the manual per-install toggle
 flips by hand) as part of the same install transaction. There is no
