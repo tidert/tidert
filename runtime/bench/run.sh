@@ -53,9 +53,9 @@ wait_http() { # url, seconds
   return 1
 }
 
-pin() { # cpus, command...
+pin() { # cpus, command... : replaces the calling (sub)shell, so $! is the program
   local cpus=$1; shift
-  if [ -n "$cpus" ]; then taskset -c "$cpus" "$@"; else "$@"; fi
+  if [ -n "$cpus" ]; then exec taskset -c "$cpus" "$@"; else exec "$@"; fi
 }
 
 pgdb() { # database name -> DSN of a fresh database on PG_DSN
@@ -70,6 +70,13 @@ if [ "$BACKEND" = postgres ] && [ -z "$PG_DSN" ]; then
   exit 2
 fi
 
+for port in $MOCK_PORT $DG_PORT $LG_PORT; do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "port $port is already in use: stop what listens there, or set MOCK_PORT, DG_PORT, LG_PORT" >&2
+    exit 2
+  fi
+done
+
 say "work dir: $WORK"
 : >"$RESULTS"
 
@@ -80,7 +87,7 @@ if [ "$ONLY" != "langgraph" ]; then
 fi
 
 say "mock model on $MOCK (latency $LATENCY)"
-pin "$CLIENT_CPUS" "$WORK/mockllm" -addr "127.0.0.1:$MOCK_PORT" -latency "$LATENCY" >"$WORK/mockllm.log" 2>&1 &
+(pin "$CLIENT_CPUS" "$WORK/mockllm" -addr "127.0.0.1:$MOCK_PORT" -latency "$LATENCY") >"$WORK/mockllm.log" 2>&1 &
 PIDS+=($!)
 wait_http "$MOCK/v1/models" 10
 
@@ -97,7 +104,7 @@ run_levels() { # target, url, pids, extra args...
   for c in $LEVELS; do
     local convs=()
     if [ -n "$CONVS" ]; then convs=(-convs "$((CONVS > c ? CONVS : c))"); fi
-    pin "$CLIENT_CPUS" "$WORK/load" -target "$target" -url "$url" -c "$c" -turns "$TURNS" -pids "$pids" -out "$RESULTS" "${convs[@]}" "$@"
+    (pin "$CLIENT_CPUS" "$WORK/load" -target "$target" -url "$url" -c "$c" -turns "$TURNS" -pids "$pids" -out "$RESULTS" "${convs[@]}" "$@")
   done
 }
 
@@ -132,7 +139,7 @@ EOF
   T0=$(date +%s%N)
   # The API limits each key (TIDE_API_REQUESTS_PER_MIN, 600 by default): lifted, or it is what
   # gets measured. LangGraph has no such limit.
-  TIDE_API_REQUESTS_PER_MIN=100000000 pin "$SERVER_CPUS" "$ROOT/bin/tided" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run >"$WORK/tided.log" 2>&1 &
+  (TIDE_API_REQUESTS_PER_MIN=100000000 pin "$SERVER_CPUS" "$ROOT/bin/tided" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run) >"$WORK/tided.log" 2>&1 &
   DG_PID=$!
   PIDS+=($DG_PID)
   wait_http "$DG/ready" 60

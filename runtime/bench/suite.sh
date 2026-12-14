@@ -12,6 +12,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${OUT:-$(mktemp -d -t tide-suite-XXXX)}
 REPEAT=${REPEAT:-3}
 BACKENDS=${BACKENDS:-sqlite${PG_DSN:+ postgres}}
+mkdir -p "$OUT"
 ALL="$OUT/all.jsonl"
 : >"$ALL"
 
