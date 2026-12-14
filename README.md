@@ -34,11 +34,11 @@ From nothing to a conversation with your own agent in five minutes. You need a m
 **1. Install.** Linux and macOS:
 
 ```bash
-curl -fsSL https://tidert.dev/install.sh | bash
+curl -fsSL https://get.tidert.dev | bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Windows, in PowerShell: `iex "& { $(irm https://tidert.dev/install.ps1) }"`. From source instead, with Go 1.27+ and `make`: `git clone https://github.com/tidert/tidert.git && cd tidert && make -C runtime build`, which puts `tided` and `tide` in `runtime/bin/`.
+Windows, in PowerShell: `iex "& { $(irm https://get.tidert.dev/install.ps1) }"`. From source instead, with Go 1.27+ and `make`: `git clone https://github.com/tidert/tidert.git && cd tidert && make -C runtime build`, which puts `tided` and `tide` in `runtime/bin/`.
 
 **2. Start the runtime** and leave it running. It listens on `127.0.0.1:8000`; check from a second terminal that the CLI reaches it.
 
