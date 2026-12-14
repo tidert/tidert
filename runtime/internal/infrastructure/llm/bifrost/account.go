@@ -259,13 +259,9 @@ func providerSupportsPenalties(name string) bool {
 	return true
 }
 
-// rejectsAssistantReasoning reports whether the request's provider answers 400
-// to an assistant message that carries reasoning_content. DeepSeek and others
-// need their reasoning sent back on the next turn, so the runtime sends it by
-// default; Groq rejects the field ("property 'reasoning_content' is
-// unsupported"), which broke every second turn with a reasoning model such as
-// openai/gpt-oss-120b. Matched on the declared provider and on the endpoint,
-// since a Groq URL may be declared under another provider name.
+// rejectsAssistantReasoning reports whether the provider refuses
+// reasoning_content on assistant messages, as Groq does. Matched on the
+// endpoint too, since a Groq URL may be declared under another provider name.
 func rejectsAssistantReasoning(req *llm.ChatRequest) bool {
 	if strings.EqualFold(strings.TrimSpace(req.Provider), "groq") {
 		return true
