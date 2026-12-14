@@ -137,9 +137,7 @@ logging:
   level: warn
 EOF
   T0=$(date +%s%N)
-  # The API limits each key (TIDE_API_REQUESTS_PER_MIN, 600 by default): lifted, or it is what
-  # gets measured. LangGraph has no such limit.
-  (TIDE_API_REQUESTS_PER_MIN=100000000 pin "$SERVER_CPUS" "$ROOT/bin/tided" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run) >"$WORK/tided.log" 2>&1 &
+  (pin "$SERVER_CPUS" "$ROOT/bin/tided" -config "$WORK/dg/config.yaml" -data "$WORK/dg/data" run) >"$WORK/tided.log" 2>&1 &
   DG_PID=$!
   PIDS+=($DG_PID)
   wait_http "$DG/ready" 60
