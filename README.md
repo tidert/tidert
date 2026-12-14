@@ -21,6 +21,10 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+<p align="center">
+  <img alt="Demo: an app.yaml is installed, the agent asks to write a file, a person approves, the file is written" src="docs/assets/demo.gif" width="800">
+</p>
+
 ---
 
 Everything a team builds today around a framework like LangGraph, delivered as one Go runtime on a plain Linux VM: agents, API and live event stream, durable sessions, end users, MCP tools, human approvals, knowledge base and channels. No Kubernetes, no KVM, no license key in production. Your models, your infra.
