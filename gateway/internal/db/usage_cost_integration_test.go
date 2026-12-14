@@ -61,7 +61,7 @@ func TestIntegration_ACallIsStoredWithTheTraceOfTheTurnThatMadeIt(t *testing.T) 
 func TestIntegration_AUsageRowKeepsTheTimeOfItsCall(t *testing.T) {
 	pool, ctx := dbtest.Open(t)
 	repo := db.NewUsageRepo(pool)
-	at := time.Date(2026, 3, 4, 5, 6, 7, 891_000_000, time.UTC)
+	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
 	if err := repo.Insert(ctx, db.UsageEvent{UserID: "u-one", Provider: "openai", Model: "m", At: at}); err != nil {
 		t.Fatal(err)
 	}
