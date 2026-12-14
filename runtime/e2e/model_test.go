@@ -49,9 +49,10 @@ type model struct {
 	auth  []string
 	// window, when set, refuses a request whose messages hold more
 	// characters, the way a provider refuses a context that is too long.
-	window  int
-	refused int
-	sizes   []int
+	window    int
+	refused   int
+	sizes     []int
+	summaries int
 	// delay holds each answer back, so a test can act while a turn runs.
 	delay time.Duration
 	calls int
@@ -81,6 +82,12 @@ func (m *model) callCount() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.calls
+}
+
+func (m *model) summaryCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.summaries
 }
 
 func (m *model) setWindow(chars int) {
@@ -133,6 +140,9 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 	m.mu.Lock()
 	m.auth = append(m.auth, r.Header.Get("Authorization"))
 	m.calls++
+	if len(req.Messages) > 0 && strings.Contains(textOf(req.Messages[0].Content), "You are compacting") {
+		m.summaries++
+	}
 	rules := m.rules
 	window := m.window
 	delay := m.delay
