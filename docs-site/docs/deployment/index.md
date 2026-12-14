@@ -5,14 +5,13 @@ title: Deployment
 
 # Deployment
 
-How to ship TideRT apps you wrote in YAML: local installs,
-cloud preview, and production hardening tips for the app file.
+How to ship TideRT apps: local installs and production hardening tips
+for the app file.
 
 ## Pages
 
 | Page | What it covers |
 |------|----------------|
-| [Cloud preview](cloud-preview.md) | Preview surfaces behind a reverse proxy |
 | [Production checklist](../language/36-production.md) | Harden `app.yaml` (capabilities, credentials, sandbox) |
 | [Multi-tenant installs](../language/45-multi-tenant.md) | System-wide vs per-user apps |
 

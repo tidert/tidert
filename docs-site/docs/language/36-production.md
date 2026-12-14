@@ -63,12 +63,6 @@ workers:
 See [Daemon configuration](/docs/install) and
 [Deployment shapes](../deployment/index.md).
 
-## Previews
-
-Built session previews are served same-origin under
-the preview pane. See
-[Cloud preview](../deployment/cloud-preview.md).
-
 ## Hardening checklist
 
 - [ ] TLS at the reverse proxy (or equivalent edge)
