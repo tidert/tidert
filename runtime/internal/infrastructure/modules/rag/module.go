@@ -270,7 +270,7 @@ func (m *Module) engineForScope(ctx context.Context, ownerScope string) (*Engine
 	}
 	emb := module.EmbedderFrom(ctx)
 	if emb == nil {
-		return nil, fmt.Errorf("embeddings gateway unavailable to the rag worker")
+		return nil, fmt.Errorf("knowledge base unavailable: set knowledge.vector in the runtime config")
 	}
 	ns := appNS(module.AppID(ctx))
 	// owner_scope is a control-plane privilege: it targets a WORKSPACE namespace

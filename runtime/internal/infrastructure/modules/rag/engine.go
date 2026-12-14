@@ -95,7 +95,7 @@ func (e *Engine) IngestLabeled(ctx context.Context, kb, text, idKey, label strin
 
 func (e *Engine) ingest(ctx context.Context, kb, text, idKey, source string, meta map[string]any) (int, error) {
 	if e.embed == nil {
-		return 0, fmt.Errorf("rag: embeddings unavailable (no gateway)")
+		return 0, fmt.Errorf("knowledge base unavailable: set knowledge.vector in the runtime config")
 	}
 	chunks := Chunkize(text, e.cfg.Chunking.Strategy, e.cfg.Chunking.Size, e.cfg.Chunking.Overlap)
 	if len(chunks) == 0 {
@@ -153,7 +153,7 @@ type SourceDoc struct {
 
 func (e *Engine) IngestBatch(ctx context.Context, kb string, items []SourceDoc) (int, error) {
 	if e.embed == nil {
-		return 0, fmt.Errorf("rag: embeddings unavailable (no gateway)")
+		return 0, fmt.Errorf("knowledge base unavailable: set knowledge.vector in the runtime config")
 	}
 	type ref struct{ item, chunk int }
 	var texts []string
@@ -332,7 +332,7 @@ func (e *Engine) rerankHits(ctx context.Context, query string, hits []SearchHit)
 
 func (e *Engine) embedQuery(ctx context.Context, query string) ([]float32, error) {
 	if e.embed == nil {
-		return nil, fmt.Errorf("rag: embeddings unavailable (no gateway)")
+		return nil, fmt.Errorf("knowledge base unavailable: set knowledge.vector in the runtime config")
 	}
 	vecs, _, err := e.embed.EmbedModel(ctx, e.model, pkgmoduleRoleQuery, []string{query})
 	if err != nil {
