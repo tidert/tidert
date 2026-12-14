@@ -63,6 +63,7 @@ describe("Tool insights", () => {
     expect(within(rows[0]).getByText("2/2")).toBeInTheDocument();
     expect(within(rows[1]).getByText("1 via search")).toBeInTheDocument();
     expect(within(rows[1]).getByText("1 declined")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /Discovery/ }));
     expect(screen.getByRole("link", { name: "“refund an order”" })).toHaveAttribute("href", "/traces/t-search");
     expect(screen.getByRole("link", { name: "shop.cancel_all" })).toHaveAttribute("href", "/traces/t-invented");
   });

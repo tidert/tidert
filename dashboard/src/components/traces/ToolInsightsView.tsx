@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, ArrowRight, Info, Search, Sparkles } from "lucide-react";
@@ -22,9 +22,9 @@ function rateTone(r: number) {
 
 function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-border bg-card px-4 py-3">
+    <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-2">
       <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 text-xl font-semibold tabular-nums", tone)}>{value}</div>
+      <div className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</div>
       {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
@@ -83,31 +83,40 @@ const SEVERITY = {
 } as const;
 
 function Findings({ findings, onTool }: { findings: ToolFinding[]; onTool: (name: string) => void }) {
+  const [all, setAll] = useState(false);
   if (!findings.length) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        <Sparkles className="size-4 text-emerald-500" /> Nothing stands out in this window: no tool fails often, loops, floods the context or is invented.
+      <div className="flex h-full items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
+        <Sparkles className="size-4 text-emerald-500" /> Nothing stands out: no tool fails often, loops, floods the context or is invented.
       </div>
     );
   }
+  const shown = all ? findings : findings.slice(0, 4);
   return (
-    <div className="grid gap-2 lg:grid-cols-2">
-      {findings.slice(0, 8).map((f, i) => {
-        const s = SEVERITY[f.severity] ?? SEVERITY.info;
-        return (
-          <div key={i} className={cn("flex gap-3 rounded-xl border px-4 py-3", s.ring)}>
-            <s.icon className={cn("mt-0.5 size-4 shrink-0", s.tone)} />
-            <div className="min-w-0 flex-1">
-              <div className="text-sm font-medium leading-snug">{f.title}</div>
-              <div className="mt-1 text-[13px] leading-snug text-muted-foreground">{f.detail}</div>
-              <div className="mt-2 flex gap-4 text-xs">
+    <div>
+      <ul className={cn("divide-y divide-border/60", all && "max-h-[260px] overflow-y-auto")}>
+        {shown.map((f, i) => {
+          const s = SEVERITY[f.severity] ?? SEVERITY.info;
+          return (
+            <li key={i} className="flex items-start gap-2.5 px-3 py-2">
+              <s.icon className={cn("mt-0.5 size-3.5 shrink-0", s.tone)} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium" title={f.title}>{f.title}</div>
+                <div className="truncate text-xs text-muted-foreground" title={f.detail}>{f.detail}</div>
+              </div>
+              <div className="flex shrink-0 gap-3 pt-0.5 text-xs">
                 {f.tool && <button type="button" onClick={() => onTool(f.tool!)} className="text-primary hover:underline">See the tool</button>}
                 {f.trace_id && <Link to={`/traces/${f.trace_id}`} className="text-primary hover:underline">Open a trace</Link>}
               </div>
-            </div>
-          </div>
-        );
-      })}
+            </li>
+          );
+        })}
+      </ul>
+      {findings.length > 4 && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="w-full border-t border-border/60 px-3 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground">
+          {all ? "Show fewer" : `Show ${findings.length - 4} more`}
+        </button>
+      )}
     </div>
   );
 }
@@ -132,7 +141,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
   const rows = useSorted(tools, sort, value);
   if (!rows.length) return <TableEmpty title="No tool call in this window" description="Calls appear here once agent turns are traced." />;
   return (
-    <Paged rows={rows}>{(page) => (
+    <Paged rows={rows} size={12}>{(page) => (
       <TableScroll surface={false}>
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
@@ -151,7 +160,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
           <tbody>
             {page.map((u) => (
               <tr key={u.name} onClick={() => onTool(u.name)} className="cursor-pointer border-b border-border/60 align-middle hover:bg-muted/40">
-                <td className="max-w-[280px] px-3 py-2.5">
+                <td className="max-w-[280px] px-3 py-1.5">
                   <div className="truncate font-mono text-xs" title={u.name}>{u.name}</div>
                   <div className="mt-0.5 flex gap-1.5 text-[11px] text-muted-foreground">
                     {u.kind === "discovery" && <span className="rounded bg-sky-500/15 px-1 text-sky-400">discovery</span>}
@@ -161,25 +170,25 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
                     {u.interrupted > 0 && <span title="No result when the turn ended: a new message or a restart cut it">{u.interrupted} cut off</span>}
                   </div>
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">
+                <td className="px-3 py-1.5 text-right tabular-nums">
                   {u.calls.toLocaleString()}
                   <div className="text-[11px] text-muted-foreground">{pct(u.share)} of calls</div>
                 </td>
-                <td className="px-3 py-2.5"><Spark points={u.trend} /></td>
-                <td className="px-3 py-2.5 text-right tabular-nums">
+                <td className="px-3 py-1.5"><Spark points={u.trend} /></td>
+                <td className="px-3 py-1.5 text-right tabular-nums">
                   {pct(u.turn_share)}
                   <div className="text-[11px] text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn · max {u.per_turn_max}</div>
                 </td>
-                <td className="px-3 py-2.5"><Rate errors={u.errors} calls={u.calls} /></td>
-                <td className={cn("px-3 py-2.5 text-right tabular-nums", u.retried_after_failure ? "text-amber-400" : "text-muted-foreground")}>
+                <td className="px-3 py-1.5"><Rate errors={u.errors} calls={u.calls} /></td>
+                <td className={cn("px-3 py-1.5 text-right tabular-nums", u.retried_after_failure ? "text-amber-400" : "text-muted-foreground")}>
                   {u.errors ? `${u.retried_after_failure}/${u.errors}` : "—"}
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">
+                <td className="px-3 py-1.5 text-right tabular-nums">
                   {u.tokens.avg ? tok(Math.round(u.tokens.avg)) : "—"}
                   {u.tokens.avg > 0 && <div className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.tokens.p95))} · {pct(u.tokens.share)}</div>}
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{dur(u.latency.p95)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs text-muted-foreground" title={when(u.last_ns)}>{ago(u.last_ns)}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{dur(u.latency.p95)}</td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs text-muted-foreground" title={when(u.last_ns)}>{ago(u.last_ns)}</td>
               </tr>
             ))}
           </tbody>
@@ -190,9 +199,8 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
 }
 
 function Discovery({ d, turns }: { d: ToolInsights["discovery"]; turns: number }) {
-  if (!d.searches && !d.executes && !d.unknown_tools.length) return null;
   return (
-    <section className="grid gap-3 lg:grid-cols-3">
+    <section className="grid gap-3 p-3 lg:grid-cols-3">
       <div className="rounded-xl border border-border bg-card p-4">
         <h3 className="flex items-center gap-2 text-sm font-medium"><Search className="size-4 text-muted-foreground" /> What agents search for</h3>
         <p className="mt-1 text-xs text-muted-foreground">{d.searches.toLocaleString()} searches in {d.search_turns} of {turns} turns · {d.searches_per_turn.toFixed(1)} a turn</p>
@@ -379,42 +387,49 @@ export function ToolInsightsView({ hours, appId }: { hours: number; appId?: stri
     setParams(next, { replace: true });
   };
   const data = q.data;
+  const [tab, setTab] = useState<"tools" | "discovery">("tools");
   const tool = useMemo(() => data?.tools.find((t) => t.name === selected), [data, selected]);
   if (q.isLoading) return <TableLoading rows={8} />;
   if (tracesDisabled(q.error)) return <TableEmpty title="Traces are not stored on this gateway" description="Tool statistics come from the stored traces (TIDE_GATEWAY_TRACES)." />;
   if (q.error || !data) return <TableError title="Could not load the tool statistics" onRetry={() => q.refetch()} />;
   const failRate = data.calls ? data.errors / data.calls : 0;
+  const turns = Math.max(data.turns, data.turns_with_tools);
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2 xl:grid-cols-6">
         <Kpi label="Tool calls" value={data.calls.toLocaleString()} hint={`${data.tools.length} tools`} />
-        <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${Math.max(data.turns, data.turns_with_tools)} turns use tools`} />
+        <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${turns} turns use tools`} />
         <Kpi label="Failed" value={pct(failRate)} hint={`${data.errors.toLocaleString()} calls`} tone={rateTone(failRate)} />
         <Kpi label="Result tokens" value={tok(data.result_tokens)} hint={data.calls ? `${tok(Math.round(data.result_tokens / data.calls))} a call` : undefined} />
         <Kpi label="Time in tools" value={dur(data.tool_ms)} hint={data.calls ? `${dur(data.tool_ms / data.calls)} a call` : undefined} />
         <Kpi label="Searches per turn" value={data.discovery.searches_per_turn.toFixed(1)} hint={`${data.discovery.searches} searches`} tone={data.discovery.searches_per_turn >= 1 ? "text-amber-400" : undefined} />
       </div>
 
-      <section>
-        <h2 className="mb-2 text-sm font-medium">What to look at first</h2>
-        <Findings findings={data.findings} onTool={openTool} />
-      </section>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="overflow-hidden rounded-xl border border-border bg-card">
+          <h2 className="border-b border-border/60 px-3 py-2 text-sm font-medium">What to look at first{data.findings.length > 0 && <span className="ml-1.5 font-mono text-xs text-muted-foreground">{data.findings.length}</span>}</h2>
+          <Findings findings={data.findings} onTool={openTool} />
+        </section>
+        <section className="rounded-xl border border-border bg-card px-3 py-2">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-medium">Tool calls over time</h2>
+            <span className="text-xs text-muted-foreground">per {data.bucket}</span>
+          </div>
+          <Trend points={data.trend} bucket={data.bucket} height={150} />
+        </section>
+      </div>
 
-      <section className="rounded-xl border border-border bg-card p-3">
-        <div className="mb-1 flex items-baseline justify-between px-1">
-          <h2 className="text-sm font-medium">Tool calls over time</h2>
-          <span className="text-xs text-muted-foreground">per {data.bucket}</span>
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <div role="tablist" aria-label="Tools views" className="flex gap-4 border-b border-border/60 px-3">
+          {([["tools", `Every tool`, data.tools.length], ["discovery", "Discovery", data.discovery.searches]] as const).map(([id, label, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px border-b-2 py-2 text-sm", tab === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {label} <span className="font-mono text-xs text-muted-foreground">{n}</span>
+            </button>
+          ))}
+          {!data.complete && <span className="ml-auto self-center text-xs text-muted-foreground">latest {data.spans.toLocaleString()} calls of the window</span>}
         </div>
-        <Trend points={data.trend} bucket={data.bucket} />
+        {tab === "tools" ? <ToolTable tools={data.tools} onTool={openTool} /> : <Discovery d={data.discovery} turns={turns} />}
       </section>
-
-      <section>
-        <h2 className="mb-2 text-sm font-medium">Every tool</h2>
-        <div className="overflow-hidden rounded-xl border border-border bg-card"><ToolTable tools={data.tools} onTool={openTool} /></div>
-        {!data.complete && <p className="mt-2 text-xs text-muted-foreground">Computed on the latest {data.spans.toLocaleString()} tool calls of the window.</p>}
-      </section>
-
-      <Discovery d={data.discovery} turns={Math.max(data.turns, data.turns_with_tools)} />
 
       <Sheet open={!!tool} onOpenChange={(open) => !open && openTool("")}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
