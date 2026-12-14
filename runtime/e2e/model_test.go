@@ -52,6 +52,9 @@ type model struct {
 	window  int
 	refused int
 	sizes   []int
+	// delay holds each answer back, so a test can act while a turn runs.
+	delay time.Duration
+	calls int
 }
 
 func newModel() *model {
@@ -66,6 +69,18 @@ func (m *model) setRules(rs ...rule) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.rules = rs
+}
+
+func (m *model) setDelay(d time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.delay = d
+}
+
+func (m *model) callCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.calls
 }
 
 func (m *model) setWindow(chars int) {
@@ -117,13 +132,22 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	m.mu.Lock()
 	m.auth = append(m.auth, r.Header.Get("Authorization"))
+	m.calls++
 	rules := m.rules
 	window := m.window
+	delay := m.delay
 	m.sizes = append(m.sizes, size)
 	if window > 0 && size > window {
 		m.refused++
 	}
 	m.mu.Unlock()
+	if delay > 0 && req.Stream {
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if window > 0 && size > window {
 		w.WriteHeader(http.StatusBadRequest)
 		writeJSONBody(w, map[string]any{"error": map[string]any{"message": fmt.Sprintf("This model's maximum context length is %d tokens. However, your messages resulted in %d tokens.", window/4, size/4), "type": "invalid_request_error", "code": "context_length_exceeded"}})
