@@ -130,8 +130,9 @@ export default function TracesList() {
                 {windowsUpTo(q.data?.retention_days).map((w) => <option key={w.hours} value={w.hours}>{w.label}</option>)}
               </select>
             </div>
+            {view === "tools" && <SearchPicker width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["tool_name"])} />}
           </div>
-          {view === "failures" ? <FailuresView hours={hours} /> : view === "feedback" ? <FeedbackView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} />}
+          {view === "failures" ? <FailuresView hours={hours} /> : view === "feedback" ? <FeedbackView hours={hours} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} hours={hours} appId={appId} />}
         </>
       ) : (
       <>

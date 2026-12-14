@@ -635,3 +635,33 @@ func TestTurnTrace_TheAppIdCarriesTheEnvironment(t *testing.T) {
 		}
 	}
 }
+
+// A tool reached through discovery is named on the execute_tool span, and what search_tools looked for is kept, so
+// the tool statistics can count the real tool and show what agents search for.
+func TestTurnTrace_DiscoveryCallsNameTheirTargetAndQuery(t *testing.T) {
+	rec, spans := recorder(t)
+	turn := &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", AppID: "support", TsUnixNano: at(0), Turn: turn},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "context_builder.search_tools", Arguments: map[string]any{"query": "refund an order"}}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(2), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "context_builder.search_tools"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(3), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "context_builder.execute_tool", Arguments: map[string]any{"name": "shop.refund_order", "args": map[string]any{}}}},
+		{Type: sessionstore.EventToolResult, SessionID: "s1", TsUnixNano: at(4), Tool: &sessionstore.ToolPayload{CallID: "c2", Name: "context_builder.execute_tool"}},
+		{Type: sessionstore.EventTurnEnded, SessionID: "s1", TsUnixNano: at(5), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", Status: "done", Phase: "done"}},
+	} {
+		rec.Observe(ev)
+	}
+	got := map[string]sdktrace.ReadOnlySpan{}
+	for _, s := range spans.Ended() {
+		got[s.Name()] = s
+	}
+	if q := attr(got["tool context_builder.search_tools"], "tide.tool.query").AsString(); q != "refund an order" {
+		t.Fatalf("search query = %q", q)
+	}
+	if target := attr(got["tool context_builder.execute_tool"], "tide.tool.target").AsString(); target != "shop.refund_order" {
+		t.Fatalf("execute target = %q", target)
+	}
+	if v := attr(got["tool context_builder.search_tools"], "tide.tool.target"); v.Type() != attribute.INVALID {
+		t.Fatalf("a search has no target: %v", v)
+	}
+}

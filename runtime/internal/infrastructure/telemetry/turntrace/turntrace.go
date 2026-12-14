@@ -393,14 +393,36 @@ func (r *Recorder) startTool(t *openTurn, ev sessionstore.Event, at time.Time) {
 	if ev.Tool == nil || ev.Tool.CallID == "" {
 		return
 	}
-	_, span := r.tracer.Start(t.ctx, "tool "+ev.Tool.Name, trace.WithTimestamp(at), trace.WithAttributes(
+	attrs := []attribute.KeyValue{
 		attribute.String("tide.tool.name", ev.Tool.Name),
 		attribute.String("tide.tool.call_id", ev.Tool.CallID),
-	))
+	}
+	if target := discoveryArg(ev.Tool, "execute_tool", "name"); target != "" {
+		attrs = append(attrs, attribute.String("tide.tool.target", target))
+	}
+	if query := discoveryArg(ev.Tool, "search_tools", "query"); query != "" {
+		attrs = append(attrs, attribute.String("tide.tool.query", clip(query)))
+	}
+	_, span := r.tracer.Start(t.ctx, "tool "+ev.Tool.Name, trace.WithTimestamp(at), trace.WithAttributes(attrs...))
 	t.tools[ev.Tool.CallID] = span
 	if isProblemReport(ev.Tool.Name) {
 		recordProblemReport(t, span, ev.Tool.Arguments, at)
 	}
+}
+
+// discoveryArg is an argument of a tool-discovery call: the tool execute_tool ran, or what search_tools looked for.
+// It lets a trace say which tool an agent reached through discovery and which ones it searched for.
+func discoveryArg(p *sessionstore.ToolPayload, tool, arg string) string {
+	if !isBuiltin(p.Name, tool) {
+		return ""
+	}
+	v, _ := p.Arguments[arg].(string)
+	return strings.TrimSpace(v)
+}
+
+func isBuiltin(name, tool string) bool {
+	n := strings.ToLower(name)
+	return n == tool || strings.HasSuffix(n, "."+tool) || strings.HasSuffix(n, "__"+tool)
 }
 
 func isProblemReport(name string) bool {
