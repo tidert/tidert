@@ -10,7 +10,7 @@ import { SeverityBadge } from "./ProblemReport";
 import { Paged } from "@/components/admin/Paged";
 import { SortHeader } from "@/components/admin/SortHeader";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
-import { useTraceFailures, type FailureCause } from "@/lib/api/traces";
+import { useTraceFailures, type FailureCause, type FailureSummary } from "@/lib/api/traces";
 import { GatewayApiError } from "@/lib/api/client";
 import { useSort, useSorted } from "@/lib/sort";
 
@@ -79,6 +79,28 @@ export function whyNoFailures(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "The gateway did not answer.";
 }
 
+/** Where the team stands on its failures: what is open, what came back after a fix, which fixes are being watched, which are verified, and how many failures they avoided. */
+function Progress({ summary, onPick }: { summary: FailureSummary; onPick: (s: State) => void }) {
+  const items: { label: string; value: number; hint: string; tone: string; state: State }[] = [
+    { label: "Open", value: summary.open, hint: "nobody fixed them yet", tone: summary.open ? "text-foreground" : "text-muted-foreground", state: "open" },
+    { label: "Regressed", value: summary.regressed, hint: "failed again after a fix", tone: summary.regressed ? "text-destructive" : "text-muted-foreground", state: "open" },
+    { label: "Watching", value: summary.watching, hint: "fixed, waiting to confirm", tone: summary.watching ? "text-sky-400" : "text-muted-foreground", state: "resolved" },
+    { label: "Verified fixes", value: summary.verified, hint: "no failure since the fix", tone: summary.verified ? "text-emerald-500" : "text-muted-foreground", state: "resolved" },
+    { label: "Failures avoided", value: summary.avoided, hint: "at the rate before each fix", tone: summary.avoided ? "text-emerald-500" : "text-muted-foreground", state: "resolved" },
+  ];
+  return (
+    <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+      {items.map((i) => (
+        <button key={i.label} type="button" onClick={() => onPick(i.state)} className="rounded-xl border border-border bg-card px-4 py-3 text-left hover:border-primary/40">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{i.label}</div>
+          <div className={cn("mt-1 text-xl font-semibold tabular-nums", i.tone)}>{i.value.toLocaleString()}</div>
+          <div className="text-xs text-muted-foreground">{i.hint}</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 type Key = "count" | "traces" | "sessions" | "users" | "first" | "last" | "step";
 
 /** What fails, grouped by cause: how often, for how many conversations and users, since when, and the traces to open. */
@@ -107,6 +129,8 @@ export function FailuresView({ hours }: { hours: number }) {
   if (q.error) return <TableError title="Could not load the failures" description={whyNoFailures(q.error)} onRetry={() => q.refetch()} />;
   if (!all.length) return <TableEmpty title="Nothing failed in this window" description="Every failed tool, model call and agent turn appears here, grouped by its reason, with the problems agents report themselves." />;
   return (
+    <>
+    {q.data?.summary && <Progress summary={q.data.summary} onPick={setState} />}
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
         <span>
@@ -132,7 +156,7 @@ export function FailuresView({ hours }: { hours: number }) {
       {!causes.length ? (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           {state === "resolved"
-            ? "No resolved cause failed in this window. A cause you mark resolved moves here, and back to Open as Regressed if it fails again."
+            ? "No resolved cause yet. A cause you mark resolved, with the link to its fix, moves here: watched until it holds long enough to be verified, and back to Open as Regressed if it fails again."
             : state === "archived"
               ? "No archived cause failed in this window. Archive a cause you do not plan to fix; it stays out of Open."
               : show === "reported"
@@ -207,5 +231,6 @@ export function FailuresView({ hours }: { hours: number }) {
       )}</Paged>
       )}
     </div>
+    </>
   );
 }
