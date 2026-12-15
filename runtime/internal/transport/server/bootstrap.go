@@ -1032,7 +1032,11 @@ func (d *Daemon) buildEngine() {
 			if prev != nil {
 				prev(sid, jwt)
 			}
-			d.treeBuilder.Touch(sid, jwt)
+			// The tree is written for a conversation that will be compacted, from half of its compaction point
+			// (TIDE_CONTEXT_BG_SUMMARY_START): a short conversation costs no summary.
+			if d.summaryMaintainer == nil || d.summaryMaintainer.near(sid) {
+				d.treeBuilder.Touch(sid, jwt)
+			}
 		}
 	}
 	if envOn("TIDE_CONTEXT_RECALL") {
