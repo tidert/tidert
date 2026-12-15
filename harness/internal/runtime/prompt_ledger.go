@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"hash/maphash"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -42,6 +43,8 @@ type promptLedger struct {
 	// anchor is what the provider counted for the last request: the exact number of tokens it read, and the pieces
 	// that request was made of. The next request is that count plus what was added since.
 	anchor *promptAnchor
+	rate   float64
+	margin float64
 }
 
 type promptAnchor struct {
@@ -70,6 +73,8 @@ type promptMeasure struct {
 	// anchored is the provider's count of the last request plus the pieces added since, when there was one.
 	anchored  int
 	hasAnchor bool
+	rated     int
+	hasRate   bool
 	known     int
 	unknown   int
 	messages  int
@@ -85,11 +90,14 @@ func (m promptMeasure) exact() bool { return len(m.missing) == 0 }
 // where a piece the runtime cannot count weighs one token a byte, and the provider's count of the last request with
 // what was added since. The smaller one is used.
 func (m promptMeasure) total() int {
-	bound := m.known + m.unknown + m.frame*m.messages + m.image*m.images
-	if m.hasAnchor && m.anchored < bound {
-		return m.anchored
+	best := m.known + m.unknown + m.frame*m.messages + m.image*m.images
+	if m.hasRate && m.rated < best {
+		best = m.rated
 	}
-	return bound
+	if m.hasAnchor && m.anchored < best {
+		best = m.anchored
+	}
+	return best
 }
 
 func textPiece(text string) promptPiece {
@@ -190,6 +198,10 @@ func messageText(m *sessionstore.Message) string {
 func (e *Engine) ledger(sessionID, model string) *promptLedger {
 	l := e.promptLedgers.get(sessionID, e.SessionCacheSize, func() *promptLedger { return &promptLedger{} })
 	l.mu.Lock()
+	l.margin = e.PromptRateMargin
+	if l.margin <= 0 {
+		l.margin = DefaultPromptRateMargin
+	}
 	l.prior = e.MessageFramePrior
 	if l.prior <= 0 {
 		l.prior = DefaultMessageFramePrior
@@ -202,6 +214,7 @@ func (e *Engine) ledger(sessionID, model string) *promptLedger {
 		l.frame, l.image, l.learned = 0, 0, false
 		l.memoKeys, l.memoTok = nil, nil
 		l.anchor = nil
+		l.rate = 0
 	}
 	l.mu.Unlock()
 	return l
@@ -239,7 +252,7 @@ func (l *promptLedger) measure(fixed []promptPiece, msgs []sessionstore.Message)
 		}
 		u := out.unknown
 		miss(p)
-		added(p, out.unknown-u, false)
+		added(p, l.uncounted(out.unknown-u), false)
 	}
 	memoKeys, memoTok := l.memoKeys, l.memoTok
 	keys := l.memoKeys[:0]
@@ -270,9 +283,22 @@ func (l *promptLedger) measure(fixed []promptPiece, msgs []sessionstore.Message)
 		toks = append(toks, -1)
 		u := out.unknown
 		miss(p)
-		added(p, out.unknown-u, true)
+		added(p, l.uncounted(out.unknown-u), true)
 	}
 	l.memoKeys, l.memoTok = keys, toks
+	if out.hasAnchor {
+		present := 0
+		for _, k := range out.keys {
+			if _, ok := l.anchor.keys[k]; ok {
+				present++
+			}
+		}
+		out.hasAnchor = present == len(l.anchor.keys)
+	}
+	if l.rate > 0 {
+		out.rated = out.known + l.uncounted(out.unknown) + out.frame*out.messages + out.image*out.images
+		out.hasRate = true
+	}
 	return out
 }
 
@@ -298,8 +324,6 @@ func (l *promptLedger) seed(snap sessionstore.SessionSnapshot, view []sessionsto
 	if l.anchor != nil {
 		return
 	}
-	// The instructions and tools of that request are not known after a restart: they are counted again on top, so the
-	// measure stays above the request, never below.
 	keys := make(map[pieceKey]struct{}, len(view))
 	for i := range view {
 		if view[i].Seq > 0 && view[i].Seq < snap.ContextProviderSeq {
@@ -307,6 +331,34 @@ func (l *promptLedger) seed(snap sessionstore.SessionSnapshot, view []sessionsto
 		}
 	}
 	l.anchor = &promptAnchor{tokens: snap.ContextProviderTokens, keys: keys}
+	bytes := 0
+	for i := range view {
+		if view[i].Seq > 0 && view[i].Seq < snap.ContextProviderSeq {
+			bytes += len(messageText(&view[i]))
+		}
+	}
+	l.learnRate(snap.ContextProviderTokens, bytes)
+}
+
+// uncounted is the measure of a piece the runtime cannot count: its bytes at the rate the provider's counts have
+// shown, never above a token a byte, which no tokenizer exceeds.
+func (l *promptLedger) uncounted(bytes int) int {
+	if l.rate <= 0 {
+		return bytes
+	}
+	return min(bytes, int(math.Ceil(float64(bytes)*l.rate*(1+l.margin))))
+}
+
+// learnRate keeps the highest number of tokens per byte the provider's counts have shown for the pieces the runtime
+// could not count itself: those pieces are then measured at that rate, above them, even once others have left the
+// view.
+func (l *promptLedger) learnRate(tokens, bytes int) {
+	if tokens <= 0 || bytes <= 0 {
+		return
+	}
+	if r := float64(tokens) / float64(bytes); r > l.rate {
+		l.rate = math.Min(r, 1)
+	}
 }
 
 // learn takes the provider's count of a request it read. It becomes the anchor of the next measures, and, when every
@@ -322,6 +374,7 @@ func (l *promptLedger) learn(sent promptMeasure, real int) {
 		keys[k] = struct{}{}
 	}
 	l.anchor = &promptAnchor{tokens: real, keys: keys}
+	l.learnRate(real-sent.known-l.frameNow()*sent.messages-l.image*sent.images, sent.unknown)
 	if !sent.exact() || sent.messages == 0 {
 		return
 	}
@@ -422,3 +475,6 @@ func (e *Engine) countLater(sessionID, provider, model string, l *promptLedger, 
 const promptCountTimeout = 30 * time.Second
 
 const DefaultMessageFramePrior = 16
+
+// DefaultPromptRateMargin is how much above the highest rate the provider has shown the uncounted pieces are measured.
+const DefaultPromptRateMargin = 0.1

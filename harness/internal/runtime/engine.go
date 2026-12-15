@@ -90,6 +90,7 @@ type Engine struct {
 	Compactor          EmergencyCompactor
 	PromptCounter      PromptCounter
 	MessageFramePrior  int
+	PromptRateMargin   float64
 	Recall             Recaller
 	RecallMaxHits      int
 	RecallShare        float64

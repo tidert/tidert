@@ -77,6 +77,9 @@ type Host struct {
 	Compactor         EmergencyCompactor
 	PromptCounter     PromptCounter
 	MessageFramePrior int
+	// PromptRateMargin is how much above the highest tokens-per-byte rate the provider has shown a piece the runtime
+	// cannot count is measured (0.1 when zero).
+	PromptRateMargin float64
 	// PrepareSummary is set when summaries are kept ahead of time; MicroCompactView goes with it.
 	PrepareSummary   func(sessionID, jwt string)
 	MicroCompactView bool

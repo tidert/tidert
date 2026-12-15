@@ -473,6 +473,7 @@ To let an app remember a user from one conversation to the next, set
 | `pin_instruction` | `TIDE_CONTEXT_PIN_INSTRUCTION` | off | Off: a compaction never cuts the user's current request or what follows it. `on`: the cut may pass it, and the request is kept word for word next to the recap, with earlier user messages up to `user_reserve`. |
 | `user_reserve` | `TIDE_CONTEXT_USER_RESERVE` | 0 | Tokens of earlier user messages kept word for word when `pin_instruction` is on. |
 | `message_frame` | `TIDE_CONTEXT_MESSAGE_FRAME` | 16 | Tokens a provider is assumed to add around each message, until its first reply gives the real figure. Used by the request ceiling. |
+| `rate_margin` | `TIDE_CONTEXT_RATE_MARGIN` | 0.1 | How much above the highest tokens-per-byte rate the provider's counts have shown a piece the runtime cannot count is measured. The request size is the provider's count of the last request plus what was added since; once pieces have left the view, the pieces sent are measured at that rate. |
 | `session_cache` | `TIDE_CONTEXT_SESSION_CACHE` | 4096 | Sessions whose request counts and recall state the engine keeps in RAM; older ones are rebuilt when needed. |
 
 **Sliding summaries** (with `hot_path: slide`)

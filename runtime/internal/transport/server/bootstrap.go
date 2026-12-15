@@ -1014,6 +1014,7 @@ func (d *Daemon) buildEngine() {
 	host.Compactor = compactor
 	host.PromptCounter = promptCounter{d: d}
 	host.MessageFramePrior = envPositiveInt("TIDE_CONTEXT_MESSAGE_FRAME", 0)
+	host.PromptRateMargin = envFloat("TIDE_CONTEXT_RATE_MARGIN", 0)
 	host.SessionCacheSize = envPositiveInt("TIDE_CONTEXT_SESSION_CACHE", 0)
 	if envOn("TIDE_CONTEXT_HISTORY_TOOLS") {
 		host.History = &harness.HistoryRecall{
@@ -1032,8 +1033,6 @@ func (d *Daemon) buildEngine() {
 			if prev != nil {
 				prev(sid, jwt)
 			}
-			// The tree is written for a conversation that will be compacted, from half of its compaction point
-			// (TIDE_CONTEXT_BG_SUMMARY_START): a short conversation costs no summary.
 			if d.summaryMaintainer == nil || d.summaryMaintainer.near(sid) {
 				d.treeBuilder.Touch(sid, jwt)
 			}

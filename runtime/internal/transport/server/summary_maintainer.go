@@ -38,7 +38,6 @@ func (m *summaryMaintainer) nearCompaction(snap sessionstore.SessionSnapshot, cf
 	if cfg != nil && cfg.CompressionTrigger > 0 {
 		trigger = cfg.CompressionTrigger
 	}
-	// The provider's count of the last request first: an estimate made the runtime believe contexts were near full.
 	used := snap.ContextProviderTokens
 	if used == 0 {
 		used = snap.ContextTokens
