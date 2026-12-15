@@ -553,11 +553,15 @@ func (m *MetaDispatcher) handleExecuteTool(ctx context.Context, call runtime.Too
 			}
 		}
 	}
-	if unknown := unknownTarget(target.Name, m.resolveIndex(call)); unknown != "" {
-		return errored(unknown)
-	}
+	unknown := unknownTarget(target.Name, m.resolveIndex(call))
 	if blocked := m.gateTarget(ctx, target); blocked != nil {
+		if unknown != "" && strings.Contains(blocked.Error, "tool spec unavailable") {
+			return errored(unknown)
+		}
 		return *blocked
+	}
+	if unknown != "" {
+		return errored(unknown)
 	}
 	out := m.Dispatch(ctx, target)
 	if out.Status == "errored" {
