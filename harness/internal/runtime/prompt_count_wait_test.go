@@ -85,44 +85,6 @@ func TestPromptCeiling_ATurnNeverWaitsForACountAndTheNextOneIsExact(t *testing.T
 	}
 }
 
-type stallingTokenizer struct {
-	fakeTokenizer
-	answers int32
-}
-
-func (s *stallingTokenizer) CountTexts(ctx context.Context, sid, provider, model string, texts []string) ([]int, error) {
-	if s.calls.Load() >= s.answers {
-		<-ctx.Done()
-		return nil, ctx.Err()
-	}
-	return s.fakeTokenizer.CountTexts(ctx, sid, provider, model, texts)
-}
-
-func TestPromptCeiling_ACountCutShortStillServesTheRequest(t *testing.T) {
-	const window = 40_000
-	first := func(answers int32) int {
-		sid := "sess-cut-short"
-		sess := newProjectingSessions(sid)
-		ask := "which invoice did we agree on last week?"
-		seedLongConversation(t, sess, sid, 300, ask)
-		lc := &ceilingLLM{lastAsk: ask}
-		e := newEngine(t, &stubApps{app: realDispatchApp()}, sess, lc)
-		e.ModelWindowLookup = func(string) int { return window }
-		e.PromptCounter = &stallingTokenizer{answers: answers}
-		if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
-			t.Fatal(err)
-		}
-		if lc.sizes[0] > window-4096 {
-			t.Fatalf("the request has %d tokens, above the limit of %d", lc.sizes[0], window-4096)
-		}
-		return lc.sizes[0]
-	}
-	none, some := first(0), first(2)
-	if some < none*3/2 {
-		t.Fatalf("the batches counted before the wait ended were not used: %d tokens sent with them, %d without", some, none)
-	}
-}
-
 func TestPromptCeiling_ALargeUncountedMessageNeverFailsTheTurn(t *testing.T) {
 	const window = 128_000
 	sid := "sess-large-message"

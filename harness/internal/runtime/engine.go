@@ -1262,6 +1262,7 @@ func (e *Engine) runPhases(
 				}
 				if err != nil && e.Compactor != nil && !emergencyCompacted && contextcompact.IsContextOverflow(err) {
 					emergencyCompacted = true
+					pp.ledger.refuse()
 					if w := contextcompact.WindowFromOverflow(err); w > 0 && e.resolvedModelWindow(snap, agent.Brain) <= 0 {
 						e.learnModelWindow(ctx, in, agent, req.Model, w)
 					}
@@ -1269,7 +1270,7 @@ func (e *Engine) runPhases(
 					if agent.Brain.Context != nil {
 						keep = agent.Brain.Context.KeepRecent
 					}
-					if cerr := e.Compactor.CompactSession(ctx, in.SessionID, contextcompact.StrategyTruncate, contextcompact.EmergencyKeepRecent(keep)); cerr == nil {
+					if cerr := e.Compactor.CompactSession(ctx, in.SessionID, compactPol.strategy, contextcompact.EmergencyKeepRecent(keep)); cerr == nil {
 						if st, serr := e.Sessions.State(in.SessionID); serr == nil && st != nil {
 							snap = st.Snapshot()
 							if pressure < maxContextPressure {

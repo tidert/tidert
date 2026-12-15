@@ -124,18 +124,15 @@ strategy and whether its memory is shared across a user's conversations.
 
 The daemon measures each request against the model's window. Messages
 are counted in the background by the tokenizer worker, the most recent
-first, and a turn does not wait for them. The one exception is a
-conversation that looks larger than the window before the provider has
-counted it, such as after a change of model: its first request waits at
-most 50 ms, once. If that is too short, this request carries less of the
-history and a later one carries more; nothing is deleted from the
-session. The worker counts on the machine, for
+first, and a turn never waits for them. Text that has no count yet is
+taken as one token for four bytes, and the provider has the last word: if
+it refuses a request as too long, the session is compacted with the
+strategy of the app, a summary by default, and the request is sent again.
+The worker counts on the machine, for
 OpenAI and Kimi models in every build, and for DeepSeek, Qwen, GLM and
 MiMo when it is built with the `localtok` tag, as the Docker image and
 the Linux and macOS release binaries are. Anthropic and Gemini models
-are counted by their provider's count endpoint. Text that has no count
-is measured at one token per byte, so a compaction may run earlier than
-needed.
+are counted by their provider's count endpoint.
 
 To build the worker with `localtok` yourself, fetch the pinned native
 library and link it:

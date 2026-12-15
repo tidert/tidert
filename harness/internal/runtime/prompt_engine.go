@@ -90,20 +90,14 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 	if e.Recall != nil && ceiling > 0 {
 		fitCeiling = ceiling - e.recallRoom(ceiling, 0)
 	}
-	if ceiling > 0 && m.total() > fitCeiling && !m.exact() {
-		counted := e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
-		if !m.hasAnchor && e.PromptCounter != nil && l.mayWait() {
-			waitForCount(ctx, counted)
-			m = l.measure(fixed, view)
-		}
-	}
 	if ceiling > 0 && m.total() > fitCeiling {
+		e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
 		before := m.total()
 		fixedCost := 0
 		for _, p := range fixed {
 			fixedCost += l.costOf(p)
 		}
-		fr := fitView(view, l.costs(view), m.pieces()-fitCeiling, m.frame)
+		fr := fitView(view, l.costs(view), max(m.pieces(), before)-fitCeiling, m.frame)
 		view = fr.msgs
 		m = l.measure(fixed, view)
 		e.Logger.Warn("runtime: the request was above the model's context limit and was fitted",
@@ -165,7 +159,7 @@ func (l *promptLedger) costOf(p promptPiece) int {
 	if n, ok := l.lookup(p.key); ok {
 		return n
 	}
-	return len(p.text())
+	return l.uncounted(len(p.text()))
 }
 
 func (pp preparedPrompt) clampOutput(req *llm.ChatRequest) {

@@ -15,6 +15,21 @@ var overflowMarkers = []string{
 	"too many tokens",
 	"token limit",
 	"prompt is too long",
+	"prompt too long",
+	"maximum prompt length",
+	"exceeds the maximum number of tokens",
+	"exceed context limit",
+	"input is too long for requested model",
+}
+
+// A quota on tokens per minute speaks of too many tokens too, and a shorter request does not lift it.
+var quotaMarkers = []string{
+	"rate limit",
+	"rate_limit",
+	"throttl",
+	"per minute",
+	"please wait",
+	"too many requests",
 }
 
 func IsContextOverflow(err error) bool {
@@ -22,6 +37,11 @@ func IsContextOverflow(err error) bool {
 		return false
 	}
 	s := strings.ToLower(err.Error())
+	for _, m := range quotaMarkers {
+		if strings.Contains(s, m) {
+			return false
+		}
+	}
 	for _, m := range overflowMarkers {
 		if strings.Contains(s, m) {
 			return true
