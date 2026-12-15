@@ -23,6 +23,9 @@ var contextLengthMarkers = []string{
 	"exceeds the maximum number of tokens",
 	"exceed context limit",
 	"input is too long for requested model",
+	"too large for model with",
+	"prompt exceeds max length",
+	"range of input length should be",
 }
 
 // isContextLengthRefusal tells whether a provider refused a request because the conversation is longer than the model
