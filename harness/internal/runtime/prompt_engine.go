@@ -86,16 +86,16 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 
 	window := e.resolvedModelWindow(*snap, brain)
 	ceiling := promptCeiling(window, brain)
-	if ceiling > 0 && m.total() > ceiling && !m.exact() && e.PromptCounter != nil {
-		if err := e.countPieces(ctx, in.SessionID, brain.Provider, brain.Model, l, m.missing); err != nil {
-			e.Logger.Warn("runtime: exact count before a near-ceiling call failed; the proven bound is kept",
-				slog.String("session_id", in.SessionID), slog.String("err", err.Error()))
-		}
-		m = l.measure(fixed, view)
-	}
 	fitCeiling := ceiling
 	if e.Recall != nil && ceiling > 0 {
 		fitCeiling = ceiling - e.recallRoom(ceiling, 0)
+	}
+	if ceiling > 0 && m.total() > fitCeiling && !m.exact() {
+		counted := e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
+		if !m.hasAnchor && e.PromptCounter != nil && l.mayWait() {
+			waitForCount(ctx, counted)
+			m = l.measure(fixed, view)
+		}
 	}
 	if ceiling > 0 && m.total() > fitCeiling {
 		before := m.total()
@@ -103,7 +103,7 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 		for _, p := range fixed {
 			fixedCost += l.costOf(p)
 		}
-		fr := fitView(view, l.costs(view), m.total()-fitCeiling, m.frame)
+		fr := fitView(view, l.costs(view), m.pieces()-fitCeiling, m.frame)
 		view = fr.msgs
 		m = l.measure(fixed, view)
 		e.Logger.Warn("runtime: the request was above the model's context limit and was fitted",

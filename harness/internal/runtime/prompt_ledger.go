@@ -36,6 +36,7 @@ type promptLedger struct {
 	image    int
 	learned  bool
 	prior    int
+	waited   bool
 	counting map[pieceKey]struct{}
 	memoKeys []pieceKey
 	memoTok  []int32
@@ -85,11 +86,16 @@ func (m promptMeasure) exact() bool { return len(m.missing) == 0 }
 // where a piece the runtime cannot count weighs one token a byte, and the provider's count of the last request with
 // what was added since. The smaller one is used.
 func (m promptMeasure) total() int {
-	best := m.known + m.unknown + m.frame*m.messages + m.image*m.images
+	best := m.pieces()
 	if m.hasAnchor && m.anchored < best {
 		best = m.anchored
 	}
 	return best
+}
+
+// pieces is the bound made of the pieces' own counts alone, the one that still holds once a piece is put out of view.
+func (m promptMeasure) pieces() int {
+	return m.known + m.unknown + m.frame*m.messages + m.image*m.images
 }
 
 func textPiece(text string) promptPiece {
@@ -202,6 +208,7 @@ func (e *Engine) ledger(sessionID, model string) *promptLedger {
 		l.frame, l.image, l.learned = 0, 0, false
 		l.memoKeys, l.memoTok = nil, nil
 		l.anchor = nil
+		l.waited = false
 	}
 	l.mu.Unlock()
 	return l
@@ -402,29 +409,81 @@ func (e *Engine) countPieces(ctx context.Context, sessionID, provider, model str
 	return nil
 }
 
-func (e *Engine) countLater(sessionID, provider, model string, l *promptLedger, pieces []promptPiece) {
+// countLater counts pieces in the background and returns a channel closed once they are counted. The fixed pieces go
+// first, then the messages from the newest, in batches that double in size: each batch is usable as soon as it is done.
+func (e *Engine) countLater(sessionID, provider, model string, l *promptLedger, pieces []promptPiece) <-chan struct{} {
+	done := make(chan struct{})
 	if e.PromptCounter == nil || len(pieces) == 0 {
-		return
+		close(done)
+		return done
 	}
 	l.mu.Lock()
-	todo := pieces[:0:0]
-	for _, p := range pieces {
-		if _, busy := l.counting[p.key]; busy {
-			continue
+	todo := make([]promptPiece, 0, len(pieces))
+	claim := func(p promptPiece) {
+		if _, busy := l.counting[p.key]; !busy {
+			l.counting[p.key] = struct{}{}
+			todo = append(todo, p)
 		}
-		l.counting[p.key] = struct{}{}
-		todo = append(todo, p)
+	}
+	for _, p := range pieces {
+		if p.key.seq == 0 {
+			claim(p)
+		}
+	}
+	for i := len(pieces) - 1; i >= 0; i-- {
+		if pieces[i].key.seq > 0 {
+			claim(pieces[i])
+		}
 	}
 	l.mu.Unlock()
 	if len(todo) == 0 {
-		return
+		close(done)
+		return done
 	}
 	safego.Go("runtime.promptCount", func() {
+		defer close(done)
 		ctx, cancel := context.WithTimeout(context.Background(), promptCountTimeout)
 		defer cancel()
-		_ = e.countPieces(ctx, sessionID, provider, model, l, todo)
+		for room := firstCountBatch; len(todo) > 0; room *= 2 {
+			n, size := 0, 0
+			for n < len(todo) && (n == 0 || size+todo[n].key.size <= room) {
+				size += todo[n].key.size
+				n++
+			}
+			if err := e.countPieces(ctx, sessionID, provider, model, l, todo[:n]); err != nil {
+				l.record(todo[n:], nil)
+				return
+			}
+			todo = todo[n:]
+		}
 	})
+	return done
 }
+
+// mayWait tells whether a request may wait for the count: once for a conversation and a model, never again.
+func (l *promptLedger) mayWait() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	first := !l.waited
+	l.waited = true
+	return first
+}
+
+func waitForCount(ctx context.Context, done <-chan struct{}) {
+	t := time.NewTimer(promptCountWait)
+	defer t.Stop()
+	select {
+	case <-done:
+	case <-t.C:
+	case <-ctx.Done():
+	}
+}
+
+// promptCountWait is the longest a request waits for a count, and only when it looks above the model's limit and
+// the provider has not counted the conversation.
+const promptCountWait = 50 * time.Millisecond
+
+const firstCountBatch = 16 << 10
 
 const promptCountTimeout = 30 * time.Second
 
