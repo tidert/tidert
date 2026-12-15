@@ -175,14 +175,17 @@ export default function Usage() {
         title="Usage"
         description="Consumption, refreshed every minute."
         action={
-          <ExportButton
-            rows={timeline.data?.series ?? []}
-            filename={`usage-timeline-${metric}-${days}d`}
-            columns={[
-              { key: "date", label: "date" },
-              { key: "value", label: metric },
-            ]}
-          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <PeriodControl control={control} />
+            <ExportButton
+              rows={timeline.data?.series ?? []}
+              filename={`usage-timeline-${metric}-${days}d`}
+              columns={[
+                { key: "date", label: "date" },
+                { key: "value", label: metric },
+              ]}
+            />
+          </div>
         }
       />
 
@@ -249,9 +252,9 @@ export default function Usage() {
       </div>
 
       {/* Filters */}
-      <div className="surface mt-6 flex flex-wrap items-center gap-3 rounded-lg p-3">
+      <div className="surface mt-6 inline-flex flex-wrap items-center gap-3 rounded-lg p-2 pl-3">
         <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          metric
+          metric of the charts
         </span>
         <Select value={metric} onValueChange={(v) => setMetric(v as UsageMetric)}>
           <SelectTrigger className="w-44 font-mono text-xs">
@@ -266,11 +269,6 @@ export default function Usage() {
             <SelectItem value="messages" className="font-mono text-xs">messages</SelectItem>
           </SelectContent>
         </Select>
-
-        <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          period
-        </span>
-        <PeriodControl control={control} />
       </div>
 
       {/* Charts: timeline + top users */}
