@@ -17,6 +17,9 @@ import (
 // turn the numbers into the few things a developer should look at first.
 type ToolInsights struct {
 	Hours        int            `json:"hours"`
+	FromNs       int64          `json:"from_ns"`
+	ToNs         int64          `json:"to_ns"`
+	KeptFromNs   int64          `json:"kept_from_ns"`
 	AppID        string         `json:"app_id,omitempty"`
 	Spans        int            `json:"spans"`
 	Complete     bool           `json:"complete"`
@@ -202,12 +205,12 @@ func attrNumber(attrs map[string]any, suffix string) float64 {
 
 // ToolInsights reads the tool calls started since sinceNs (at most limit, the most recent first) and the turns they
 // belong to, for one app or all of them, and sums them up.
-func (s *Store) ToolInsights(ctx context.Context, sinceNs int64, appID string, limit int, rules ToolFindingSet) (*ToolInsights, error) {
+func (s *Store) ToolInsights(ctx context.Context, sinceNs, untilNs int64, appID string, limit int, rules ToolFindingSet) (*ToolInsights, error) {
 	rows, err := s.pool.Query(ctx, `SELECT trace_id, name, start_ns, end_ns, is_error, COALESCE(status_message, ''),
 		COALESCE(session_id, ''), COALESCE(user_id, ''), attributes
 		FROM gateway_trace_spans
-		WHERE start_ns >= $1 AND name LIKE 'tool %'
-		ORDER BY start_ns DESC LIMIT $2`, sinceNs, limit)
+		WHERE start_ns >= $1 AND start_ns < $3 AND name LIKE 'tool %'
+		ORDER BY start_ns DESC LIMIT $2`, sinceNs, limit, untilNs)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +260,7 @@ func (s *Store) ToolInsights(ctx context.Context, sinceNs int64, appID string, l
 	if err != nil {
 		return nil, err
 	}
-	turnCount, err := s.countTurns(ctx, sinceNs, appID)
+	turnCount, err := s.countTurns(ctx, sinceNs, untilNs, appID)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +285,7 @@ func (s *Store) ToolInsights(ctx context.Context, sinceNs int64, appID string, l
 		kept = append(kept, c)
 	}
 	in := &ToolInsights{AppID: appID, Spans: len(calls), Complete: len(calls) < limit, Turns: turnCount, Rules: rules}
-	in.build(kept, turns, sinceNs)
+	in.build(kept, turns, sinceNs, untilNs)
 	return in, nil
 }
 
@@ -322,10 +325,10 @@ func (s *Store) toolTurns(ctx context.Context, sinceNs int64, traceSet map[strin
 	return turns, rows.Err()
 }
 
-func (s *Store) countTurns(ctx context.Context, sinceNs int64, appID string) (int, error) {
+func (s *Store) countTurns(ctx context.Context, sinceNs, untilNs int64, appID string) (int, error) {
 	var n int
 	err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM gateway_trace_spans
-		WHERE start_ns >= $1 AND parent_span_id IS NULL AND name = 'agent turn' AND ($2 = '' OR app_id = $2)`, sinceNs, appID).Scan(&n)
+		WHERE start_ns >= $1 AND start_ns < $3 AND parent_span_id IS NULL AND name = 'agent turn' AND ($2 = '' OR app_id = $2)`, sinceNs, appID, untilNs).Scan(&n)
 	return n, err
 }
 
@@ -358,10 +361,10 @@ type toolAcc struct {
 	trend    map[int64]*TrendPoint
 }
 
-func (in *ToolInsights) build(calls []*toolCall, turns map[string]*turnInfo, sinceNs int64) {
+func (in *ToolInsights) build(calls []*toolCall, turns map[string]*turnInfo, sinceNs, untilNs int64) {
 	step := int64(time.Hour)
 	in.Bucket = "hour"
-	if time.Since(time.Unix(0, sinceNs)) > 48*time.Hour {
+	if time.Duration(untilNs-sinceNs) > 48*time.Hour {
 		step, in.Bucket = int64(24*time.Hour), "day"
 	}
 	bucket := func(ns int64) int64 { return ns - ns%step }
@@ -552,7 +555,7 @@ func (in *ToolInsights) build(calls []*toolCall, turns map[string]*turnInfo, sin
 		sort.Slice(u.ErrorGroups, func(i, j int) bool { return u.ErrorGroups[i].Count > u.ErrorGroups[j].Count })
 		u.ErrorGroups = firstN(u.ErrorGroups, 10)
 		u.Before, u.After = topCounts(a.before, 5), topCounts(a.after, 5)
-		u.Trend = series(a.trend, sinceNs, step)
+		u.Trend = series(a.trend, sinceNs, untilNs, step)
 		in.Tools = append(in.Tools, *u)
 	}
 	sort.Slice(in.Tools, func(i, j int) bool {
@@ -561,7 +564,7 @@ func (in *ToolInsights) build(calls []*toolCall, turns map[string]*turnInfo, sin
 		}
 		return in.Tools[i].Name < in.Tools[j].Name
 	})
-	in.Trend = series(overall, sinceNs, step)
+	in.Trend = series(overall, sinceNs, untilNs, step)
 	in.CallsPerTurn = ratio(float64(in.Calls), float64(in.ToolTurns))
 	d := &in.Discovery
 	d.SearchTurns = len(searchTurns)
@@ -683,10 +686,9 @@ func sizeBucket(t float64) int {
 	return 4
 }
 
-func series(m map[int64]*TrendPoint, sinceNs, step int64) []TrendPoint {
+func series(m map[int64]*TrendPoint, sinceNs, untilNs, step int64) []TrendPoint {
 	out := []TrendPoint{}
-	now := time.Now().UnixNano()
-	for b := sinceNs - sinceNs%step; b <= now; b += step {
+	for b := sinceNs - sinceNs%step; b < untilNs; b += step {
 		if p := m[b]; p != nil {
 			out = append(out, *p)
 		} else {

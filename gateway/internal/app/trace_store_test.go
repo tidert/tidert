@@ -1470,4 +1470,14 @@ func TestTraceStore_ToolInsightsExplainHowAgentsUseTheirTools(t *testing.T) {
 	if code, _ := g.do("GET", "/admin/traces/tools", nil, user...); code != http.StatusForbidden {
 		t.Fatalf("a non-admin read the tool statistics: %d", code)
 	}
+	past := url.Values{"from": {now.Add(-72 * time.Hour).UTC().Format(time.RFC3339)}, "to": {now.Add(-24 * time.Hour).UTC().Format(time.RFC3339)}}
+	_, out := g.do("GET", "/admin/traces/tools?"+past.Encode(), nil, g.adminAuth...)
+	var before struct {
+		Calls  int   `json:"calls"`
+		FromNs int64 `json:"from_ns"`
+		ToNs   int64 `json:"to_ns"`
+	}
+	if json.Unmarshal(out, &before) != nil || before.Calls != 0 || before.ToNs != now.Add(-24*time.Hour).UTC().Truncate(time.Second).UnixNano() {
+		t.Fatalf("a period before the calls counts none of them: %s", out)
+	}
 }
