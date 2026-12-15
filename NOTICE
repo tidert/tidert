@@ -1,9 +1,8 @@
 TideRT
 Copyright 2026 Paul Mbathé
 
-The runtime and the harness are licensed under the Functional Source License,
-Version 1.1, ALv2 Future License (FSL-1.1-ALv2; see LICENSE). The gateway (gateway/)
-and the dashboard (dashboard/) are licensed under the PolyForm Shield License 1.0.0.
+The runtime, the harness, the gateway and the dashboard are licensed under the
+PolyForm Shield License 1.0.0 (see LICENSE).
 The module SDK (runtime/pkg/), the clients (clients/) and the examples
 (runtime/examples/) are licensed under the Apache License, Version 2.0 (see the
 LICENSE file in each). LICENSING.md says which licence covers which directory.

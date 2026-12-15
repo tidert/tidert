@@ -86,7 +86,7 @@ Open a [GitHub issue](https://github.com/tidert/tidert/issues) with steps to rep
 
 ## License and sign-off
 
-Each directory is under the licence of its nearest `LICENSE` file: the runtime and the harness under FSL-1.1-ALv2, the gateway and the dashboard under PolyForm Shield 1.0.0, the SDK (`runtime/pkg/`), the clients and the examples under Apache-2.0. Enterprise features (`ee/` directories) are under the TideRT Enterprise License and are written by the maintainers only. [LICENSING.md](LICENSING.md) explains what each allows.
+Each directory is under the licence of its nearest `LICENSE` file: the runtime, the harness, the gateway and the dashboard under PolyForm Shield 1.0.0, the SDK (`runtime/pkg/`), the clients and the examples under Apache-2.0. Enterprise features (`ee/` directories) are under the TideRT Enterprise License and are written by the maintainers only. [LICENSING.md](LICENSING.md) explains what each allows.
 
 By contributing you agree that your contribution is licensed under the licence of the directory it changes.
 

@@ -128,7 +128,6 @@ jobs:
           CGO_ENABLED=0 go build -C gateway -trimpath -ldflags "-s -w" -o "${out}/tide-gateway${EXT}" ./cmd/gateway
           CGO_ENABLED=0 go build -C clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "${out}/tide${EXT}" ./cmd/tide
           cp runtime/config.example.yaml LICENSE LICENSING.md NOTICE "${out}/"
-          cp gateway/LICENSE "${out}/LICENSE-gateway"
 
       - name: Smoke test
         if: matrix.os != 'windows' && !matrix.cross_cc
@@ -230,9 +229,9 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - {name: runtime, context: ., file: runtime/Dockerfile, licence: FSL-1.1-ALv2}
-          - {name: gateway, context: gateway, file: gateway/Dockerfile, licence: LicenseRef-PolyForm-Shield-1.0.0}
-          - {name: dashboard, context: dashboard, file: dashboard/Dockerfile, licence: LicenseRef-PolyForm-Shield-1.0.0}
+          - {name: runtime, context: ., file: runtime/Dockerfile}
+          - {name: gateway, context: gateway, file: gateway/Dockerfile}
+          - {name: dashboard, context: dashboard, file: dashboard/Dockerfile}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -260,7 +259,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.tag }}
-            org.opencontainers.image.licenses=${{ matrix.licence }}
+            org.opencontainers.image.licenses=LicenseRef-PolyForm-Shield-1.0.0
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
