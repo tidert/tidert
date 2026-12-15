@@ -276,11 +276,11 @@ describe("Tools and models in Traces", () => {
     const usage = (name: string, calls: number, errors: number) => ({
       name, kind: "tool", calls, direct: calls, via_discovery: 0, share: 0.5, turns: 2, turn_share: 0.5, sessions: 1, users: 1, per_turn_avg: 1, per_turn_max: 1,
       loop_turns: 0, errors, error_rate: errors / calls, retried_after_failure: 0, recovered_after_failure: 0, declined: 0, pending: 0, interrupted: 0,
-      tokens: { avg: 100, p50: 100, p95: 100, max: 100, total: 400, share: 0.5, sizes: [4, 0, 0, 0, 0] },
+      next_input: { measured: 4, grouped: 0, avg: 100, p50: 100, p95: 100, max: 100, total: 400, share: 0.5, sizes: [4, 0, 0, 0, 0] },
       latency: { avg: 100, p50: 100, p95: 100, max: 100, total: 400, share: 0.5, approval_wait: 0 },
       error_groups: errors ? [{ message: "Write this mail in English", count: errors, trace_id: "t-1" }] : [], before: [], after: [], trend: [], first_ns: 1, last_ns: 2, recent_traces: [],
     });
-    state.tools = { isLoading: false, error: null, data: { hours: 24, spans: 8, complete: true, bucket: "day", turns: 4, turns_with_tools: 4, calls: 8, errors: 1, result_tokens: 800, tool_ms: 800, calls_per_turn: 2, trend: [],
+    state.tools = { isLoading: false, error: null, data: { hours: 24, spans: 8, complete: true, bucket: "day", turns: 4, turns_with_tools: 4, calls: 8, errors: 1, next_input_tokens: 800, tool_ms: 800, calls_per_turn: 2, trend: [],
       tools: [usage("mcp.gmail_create_draft", 4, 1), usage("mcp.search_directory", 4, 0)],
       discovery: { searches: 0, search_turns: 0, searches_per_turn: 0, executes: 0, execute_errors: 0, reached: [], queries: [], unknown_tools: [] }, findings: [] } };
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [] } };

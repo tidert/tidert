@@ -345,8 +345,12 @@ For administrators:
   through `execute_tool`), turns, sessions and users, calls per turn and
   the turns where one tool ran 5 or more times, failures grouped by
   message, how often the agent called a failed tool again, calls a
-  person declined or that had no result when their turn ended, result
-  sizes in tokens, timings (time spent waiting for approval kept apart),
+  person declined or that had no result when their turn ended, what its
+  calls added to the next model call's input (`next_input`: the next
+  call's input tokens minus the previous call's, as the provider counted
+  them; measured one by one only for a call that ran alone between two
+  model calls, as a group otherwise, and not at all across a compaction),
+  timings (time spent waiting for approval kept apart),
   the tools called right before and after, and a trend. `discovery`
   holds the tool searches, what they looked for, the tools reached
   through a search and the tool names agents invented. `findings` lists

@@ -100,7 +100,7 @@ function value(u: ToolUsage, k: Key): number | string {
     case "turns": return u.turn_share;
     case "failed": return u.error_rate;
     case "retried": return u.retried_after_failure;
-    case "tokens": return u.tokens.avg;
+    case "tokens": return u.next_input.avg;
     case "p95": return u.latency.p95;
     default: return u.last_ns;
   }
@@ -122,7 +122,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
               <SortHeader label="Turns" sortKey="turns" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Failed" sortKey="failed" sort={sort} onSort={onSort} />
               <SortHeader label="Retried" sortKey="retried" sort={sort} onSort={onSort} align="right" />
-              <SortHeader label="Result size ≈" sortKey="tokens" sort={sort} onSort={onSort} align="right" />
+              <SortHeader label="Next input +" sortKey="tokens" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="p95" sortKey="p95" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Last used" sortKey="last" sort={sort} onSort={onSort} align="right" />
             </tr>
@@ -147,8 +147,8 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
                 <td className={cn("px-3 py-1.5 text-right tabular-nums", u.retried_after_failure ? "text-amber-400" : "text-muted-foreground")}>
                   {u.errors ? `${u.retried_after_failure}/${u.errors}` : "—"}
                 </td>
-                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={u.tokens.avg ? `p95 ${tok(Math.round(u.tokens.p95))} · ${pct(u.tokens.share)} of all tool results` : undefined}>
-                  {u.tokens.avg ? <>{tok(Math.round(u.tokens.avg))} <span className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.tokens.p95))}</span></> : "—"}
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={u.next_input.measured ? `Average of ${u.next_input.measured} calls that ran alone; p95 ${tok(Math.round(u.next_input.p95))}. Tokens the provider counted.` : u.next_input.grouped ? "Only called together with other tools: counted as a group, see the trace" : "Not measured"}>
+                  {u.next_input.measured ? <>{tok(Math.round(u.next_input.avg))} <span className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.next_input.p95))}</span></> : "—"}
                 </td>
                 <td className="px-3 py-1.5 text-right tabular-nums">{dur(u.latency.p95)}</td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs text-muted-foreground" title={when(u.last_ns)}>{ago(u.last_ns)}</td>
@@ -236,7 +236,7 @@ function Flow({ title, items }: { title: string; items: { name: string; count: n
 }
 
 function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" | "day"; period: Period }) {
-  const peak = Math.max(1, ...tool.tokens.sizes);
+  const peak = Math.max(1, ...tool.next_input.sizes);
   const link = (failed = false) => `/traces?${periodParams(period)}&tool=${encodeURIComponent(tool.name)}${failed ? "&tool_failed=true" : ""}`;
   return (
     <div className="space-y-6 pb-8">
@@ -280,19 +280,19 @@ function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" 
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-medium">What it puts in the context</h3>
-        <p className="mb-2 text-xs text-muted-foreground">Estimated tokens: the runtime counts the characters of each result and divides by 4.</p>
-        {tool.tokens.total > 0 ? (
+        <h3 className="mb-2 text-sm font-medium">What it adds to the next model call</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Input tokens the provider counted: the next model call's input minus the one before. That holds the agent's message asking for the tool and the tool's result.</p>
+        {tool.next_input.measured > 0 ? (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Stat label="Average" value={`${tok(Math.round(tool.tokens.avg))} tokens`} />
-              <Stat label="p95" value={tok(Math.round(tool.tokens.p95))} />
-              <Stat label="Largest" value={tok(Math.round(tool.tokens.max))} sub={tool.tokens.max_trace ? undefined : ""} />
-              <Stat label="Of all tool results" value={pct(tool.tokens.share)} sub={`${tok(tool.tokens.total)} tokens`} />
+              <Stat label="Average" value={`+${tok(Math.round(tool.next_input.avg))} tokens`} sub={`${tool.next_input.measured} of ${tool.calls} calls measured`} />
+              <Stat label="p95" value={`+${tok(Math.round(tool.next_input.p95))}`} />
+              <Stat label="Largest" value={`+${tok(Math.round(tool.next_input.max))}`} />
+              <Stat label="Of all tool rounds" value={pct(tool.next_input.share)} sub={`${tok(tool.next_input.total)} tokens`} />
             </div>
             <div className="mt-3">
               <div className="flex h-20 items-end gap-3 border-b border-border">
-                {tool.tokens.sizes.map((n, i) => (
+                {tool.next_input.sizes.map((n, i) => (
                   <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                     {n > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{n}</span>}
                     {n > 0 && <div className={cn("w-full max-w-[56px] rounded-t-[3px]", i >= 3 ? "bg-amber-400/80" : "bg-primary/80")} style={{ height: `${Math.max((n / peak) * 78, 6)}%` }} />}
@@ -303,11 +303,12 @@ function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" 
                 {SIZE_LABELS.map((l) => <span key={l} className="flex-1 text-center font-mono text-[10px] text-muted-foreground">{l}</span>)}
               </div>
             </div>
-            {tool.tokens.max_trace && <Link to={`/traces/${tool.tokens.max_trace}`} className="mt-2 inline-block text-xs text-primary hover:underline">Open the largest result</Link>}
+            {tool.next_input.max_trace && <Link to={`/traces/${tool.next_input.max_trace}`} className="mt-2 inline-block text-xs text-primary hover:underline">Open the largest</Link>}
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">Result sizes appear once the runtime records them.</p>
+          <p className="text-sm text-muted-foreground">{tool.next_input.grouped ? `Its ${tool.next_input.grouped} measured calls ran together with other tools: they are counted only as a group, in each trace.` : "Not measured: no model call before and after its calls, or the context was compacted in between."}</p>
         )}
+        {tool.next_input.measured > 0 && tool.next_input.grouped > 0 && <p className="mt-2 text-xs text-muted-foreground">{tool.next_input.grouped} other calls ran together with other tools and are counted only as a group.</p>}
       </section>
 
       <section>
@@ -373,7 +374,7 @@ export function ToolInsightsView({ period, appId }: { period: Period; appId?: st
         <Kpi label="Tool calls" value={data.calls.toLocaleString()} hint={`${data.tools.length} tools`} delta={line(data.calls, p?.calls, { better: "neutral" })} />
         <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${turns} turns use tools`} delta={line(data.calls_per_turn, p?.calls_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
         <Kpi label="Failed" value={pct(failRate)} hint={`${data.errors.toLocaleString()} calls`} tone={rateTone(failRate)} delta={line(failRate, p && p.calls ? p.errors / p.calls : undefined, { better: "down", rate: true, sample: calls, minSample: 20, format: pct })} />
-        <Kpi label="Result tokens" value={`≈${tok(data.result_tokens)}`} hint={data.calls ? `≈${tok(Math.round(data.result_tokens / data.calls))} a call, estimated` : undefined} delta={line(data.calls ? data.result_tokens / data.calls : 0, p && p.calls ? p.result_tokens / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${tok(Math.round(v))} a call` })} />
+        <Kpi label="Next input +" value={tok(data.next_input_tokens)} hint="tokens tool rounds added, provider-counted" delta={line(data.next_input_tokens, p?.next_input_tokens, { better: "neutral", sample: calls, format: (v) => tok(Math.round(v)) })} />
         <Kpi label="Time in tools" value={dur(data.tool_ms)} hint={data.calls ? `${dur(data.tool_ms / data.calls)} a call` : undefined} delta={line(data.calls ? data.tool_ms / data.calls : 0, p && p.calls ? p.tool_ms / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${dur(v)} a call` })} />
         <Kpi label="Searches per turn" value={data.discovery.searches_per_turn.toFixed(1)} hint={`${data.discovery.searches} searches`} tone={data.discovery.searches_per_turn >= 1 ? "text-amber-400" : undefined} delta={line(data.discovery.searches_per_turn, p?.discovery.searches_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
       </div>

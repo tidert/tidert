@@ -264,7 +264,8 @@ export type ToolUsage = {
   declined: number;
   pending: number;
   interrupted: number;
-  tokens: { avg: number; p50: number; p95: number; max: number; total: number; share: number; max_trace?: string; sizes: number[] };
+  /** What the tool's calls added to the next model call's input, as the provider counted it: measured one by one for calls that ran alone, only as a group otherwise. */
+  next_input: { measured: number; grouped: number; avg: number; p50: number; p95: number; max: number; total: number; share: number; max_trace?: string; sizes: number[] };
   latency: { avg: number; p50: number; p95: number; max: number; total: number; share: number; slowest_trace?: string; approval_wait: number };
   error_groups: { message: string; count: number; trace_id: string; last_ns?: number }[];
   before: NameCount[];
@@ -290,7 +291,8 @@ export type ToolInsights = {
   turns_with_tools: number;
   calls: number;
   errors: number;
-  result_tokens: number;
+  /** What the tool rounds added to the next model calls' input, as the provider counted it, over every measured round. */
+  next_input_tokens: number;
   tool_ms: number;
   calls_per_turn: number;
   trend: TrendPoint[];
