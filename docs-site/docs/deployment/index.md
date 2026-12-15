@@ -147,6 +147,17 @@ and errors. The header is computed in memory, so a call never waits
 for it. A gateway that receives no `traceparent`, or an invalid one,
 records the call as before, and the runtime works with any gateway.
 
+Token counts are the provider's own. The gateway asks every provider
+to report usage, including on streams. When a provider still sends
+none (an answer cut short, a client gone, a provider that never
+reports it), the gateway estimates the tokens from the prompt it sent
+and the text it received, with the model's tokenizer when it knows it.
+Such a call is stored with `usage_source = "estimate"` (otherwise
+`"provider"`), its span carries `gateway.usage.estimated`, the
+dashboard marks it "estimated", and `/admin/usage/summary` returns
+`estimated_requests`. An estimated call never feeds the measured
+weight of a tool.
+
 A sub-agent's turn joins the trace of the turn that started it: its
 span hangs under that turn, and its own model calls and sub-agents
 carry the same trace id. One user message is one trace, with every

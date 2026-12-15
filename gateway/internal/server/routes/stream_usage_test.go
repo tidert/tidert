@@ -14,14 +14,14 @@ func TestFillMissingUsage_TheProvidersNumbersWin(t *testing.T) {
 
 	acc := usageAccumulator{prompt: 900, completion: 77}
 	fillMissingUsage(&acc, req, &out)
-	if acc.prompt != 900 || acc.completion != 77 || acc.gatewayCounted {
-		t.Fatalf("reported usage was replaced or marked as counted by the gateway: %+v", acc)
+	if acc.prompt != 900 || acc.completion != 77 || acc.estimated {
+		t.Fatalf("reported usage was replaced or marked as an estimate: %+v", acc)
 	}
 
 	acc = usageAccumulator{}
 	fillMissingUsage(&acc, req, &out)
-	if acc.prompt < 8 || acc.completion != 3 || !acc.gatewayCounted {
-		t.Fatalf("missing usage is counted from what was sent and generated, and marked as the gateway's count: %+v", acc)
+	if acc.prompt < 8 || acc.completion != 3 || !acc.estimated {
+		t.Fatalf("missing usage is counted from what was sent and generated, and marked as an estimate: %+v", acc)
 	}
 }
 

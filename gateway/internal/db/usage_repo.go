@@ -59,8 +59,8 @@ type UsageEvent struct {
 	ToolsOffered         int
 	CallID               string
 	At                   time.Time
-	// UsageSource says who counted the tokens: "provider" (or empty) when the provider reported them, "gateway" when
-	// it sent none and the gateway counted them itself.
+	// UsageSource says who counted the tokens: "provider" (or empty) when the provider reported them, "estimate" when
+	// it sent none and the gateway estimated them.
 	UsageSource string
 }
 
@@ -187,6 +187,9 @@ var (
 	usageParam          = regexp.MustCompile(`\$(\d+)`)
 	usageBatchSQL       sync.Map // rows -> statement
 )
+
+// UsageEstimated marks a usage row whose tokens the gateway estimated because the provider reported none.
+const UsageEstimated = "estimate"
 
 func usageSource(s string) string {
 	if s == "" {

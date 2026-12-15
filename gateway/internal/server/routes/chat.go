@@ -135,8 +135,8 @@ type usageAccumulator struct {
 	inlineCacheRead, inlineCacheWrite int
 	// webSearches counts the web searches the provider billed.
 	webSearches int
-	// gatewayCounted is true when the provider reported no usage and the gateway counted the tokens itself.
-	gatewayCounted bool
+	// estimated is true when the provider reported no usage and the gateway estimated the tokens.
+	estimated bool
 }
 
 // Completions is the legacy OpenAI text-only completions endpoint. The
@@ -1610,6 +1610,11 @@ func (h *ChatHandler) recordResponseWithTrail(
 	if len(failoverTrail) > 0 {
 		event.FailoverTrail = failoverTrail
 	}
+	if event.PromptTokens == 0 && event.CompletionTokens == 0 {
+		event.PromptTokens = promptTokens(req)
+		event.CompletionTokens = truncation.TextTokens(req.Model, choicesText(resp.Choices))
+		event.UsageSource = db.UsageEstimated
+	}
 	event.EffectiveTokensTotal = event.PromptTokens + event.CompletionTokens
 	attachCost(&event, m, reportedCost(resp.Usage, resp.ExtraFields))
 	h.offerContent(&event, started, attr, resp.Choices)
@@ -1689,8 +1694,8 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 		event.CacheReadTokens = max(event.CacheReadTokens, acc.inlineCacheRead)
 	}
 	event.EffectiveTokensTotal = acc.prompt + acc.completion
-	if acc.gatewayCounted {
-		event.UsageSource = "gateway"
+	if acc.estimated {
+		event.UsageSource = db.UsageEstimated
 	}
 	event.FinishReason = acc.finish
 	if !acc.firstAt.IsZero() {
