@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"hash/maphash"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,9 @@ type promptLedger struct {
 	learned  bool
 	prior    int
 	refused  bool
+	stated   int
+	room     int
+	density  float64
 	counting map[pieceKey]struct{}
 	memoKeys []pieceKey
 	memoTok  []int32
@@ -73,11 +77,13 @@ type promptMeasure struct {
 	hasAnchor bool
 	known     int
 	unknown   int
-	messages  int
-	images    int
-	missing   []promptPiece
-	frame     int
-	image     int
+	// unknownBytes is the size of the text nobody has counted.
+	unknownBytes int
+	messages     int
+	images       int
+	missing      []promptPiece
+	frame        int
+	image        int
 }
 
 func (m promptMeasure) exact() bool { return len(m.missing) == 0 }
@@ -207,7 +213,7 @@ func (e *Engine) ledger(sessionID, model string) *promptLedger {
 		l.frame, l.image, l.learned = 0, 0, false
 		l.memoKeys, l.memoTok = nil, nil
 		l.anchor = nil
-		l.refused = false
+		l.refused, l.stated, l.room, l.density = false, 0, 0, 0
 	}
 	l.mu.Unlock()
 	return l
@@ -234,6 +240,7 @@ func (l *promptLedger) measure(fixed []promptPiece, msgs []sessionstore.Message)
 		text := p.text()
 		p.msg, p.raw = nil, text
 		out.unknown += l.uncounted(len(text))
+		out.unknownBytes += len(text)
 		out.missing = append(out.missing, p)
 	}
 	for _, p := range fixed {
@@ -335,7 +342,10 @@ func (l *promptLedger) learn(sent promptMeasure, real int) {
 		keys[k] = struct{}{}
 	}
 	l.anchor = &promptAnchor{tokens: real, keys: keys}
-	l.refused = false
+	l.refused, l.room = false, 0
+	if sent.unknownBytes >= minDensityBytes && real > sent.known {
+		l.density = math.Min(math.Max(float64(sent.unknownBytes)/float64(real-sent.known), 1), uncountedBytesPerToken)
+	}
 	if !sent.exact() || sent.messages == 0 {
 		return
 	}
@@ -385,22 +395,56 @@ func (l *promptLedger) frameNow() int {
 	return l.prior
 }
 
-const uncountedBytesPerToken = 4
+const (
+	uncountedBytesPerToken = 4
+	minDensityBytes        = 4096
+)
 
-// uncounted is the weight of a text nobody has counted yet. It is an estimate, and the provider has the last word: once
-// it has refused a request as too long, the weight is the most a text can hold, one token a byte, until it accepts one.
+// uncounted is the weight of a text nobody has counted yet: one token for four bytes, or fewer bytes when the provider's
+// last count showed a denser conversation. It is an estimate, and the provider has the last word: once it has refused a
+// request as too long, the weight is the most a text can hold, one token a byte, until it accepts one.
 func (l *promptLedger) uncounted(bytes int) int {
 	if l.refused {
 		return bytes
 	}
+	if l.density > 0 {
+		return int(math.Ceil(float64(bytes) / l.density))
+	}
 	return ceilDiv(bytes, uncountedBytesPerToken)
 }
 
-func (l *promptLedger) refuse() {
+// refuse records that the provider found a request too long. stated is the model's window when the provider gave it, and
+// it holds from then on. room bounds the requests sent until one is accepted.
+func (l *promptLedger) refuse(stated, room int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.refused = true
 	l.anchor = nil
+	if stated > 0 {
+		l.stated = stated
+	}
+	if room > 0 {
+		l.room = room
+	}
+}
+
+func (l *promptLedger) window(known int) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return smallestKnown(known, l.stated)
+}
+
+func (l *promptLedger) ceiling(known int) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return smallestKnown(known, l.room)
+}
+
+func smallestKnown(a, b int) int {
+	if a <= 0 || (b > 0 && b < a) {
+		return b
+	}
+	return a
 }
 
 func ceilDiv(a, b int) int {

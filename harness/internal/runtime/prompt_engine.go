@@ -79,13 +79,13 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 	view := e.storedRecalls(snap, e.viewMessages(*snap, brain, *pi.pressure))
 	l.seed(*snap, view)
 	m := l.measure(fixed, view)
-	if pi.guard && e.guardContextPressure(ctx, in, agent, snap, pi.pol, pi.keep, pi.pressure, m.total()) {
+	if pi.guard && e.guardContextPressure(ctx, in, agent, snap, pi.pol, pi.keep, pi.pressure, m.total(), l.window(0)) {
 		view = e.storedRecalls(snap, e.viewMessages(*snap, brain, *pi.pressure))
 		m = l.measure(fixed, view)
 	}
 
-	window := e.resolvedModelWindow(*snap, brain)
-	ceiling := promptCeiling(window, brain)
+	window := l.window(e.resolvedModelWindow(*snap, brain))
+	ceiling := l.ceiling(promptCeiling(window, brain))
 	fitCeiling := ceiling
 	if e.Recall != nil && ceiling > 0 {
 		fitCeiling = ceiling - e.recallRoom(ceiling, 0)
@@ -105,8 +105,8 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 			slog.Int("tokens_after", m.total()), slog.Int("limit", ceiling),
 			slog.Int("out_of_view", fr.dropped), slog.Int("shortened", fr.snipped),
 			slog.Int("system_and_tools", fixedCost))
-		if m.total() > ceiling {
-			return preparedPrompt{}, fmt.Errorf("runtime: the request needs %d tokens and the model accepts %d; the system prompt and tools alone take %d", m.total(), ceiling, fixedCost)
+		if limit := promptCeiling(window, brain); limit > 0 && m.exact() && m.total() > limit {
+			return preparedPrompt{}, fmt.Errorf("runtime: the request is too long for the model's context window: it needs %d tokens and the model accepts %d; the system prompt and tools alone take %d", m.total(), ceiling, fixedCost)
 		}
 	}
 	if e.Recall != nil {

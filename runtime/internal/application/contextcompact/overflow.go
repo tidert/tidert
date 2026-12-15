@@ -20,6 +20,9 @@ var overflowMarkers = []string{
 	"exceeds the maximum number of tokens",
 	"exceed context limit",
 	"input is too long for requested model",
+	"too large for model with",
+	"prompt exceeds max length",
+	"range of input length should be",
 }
 
 // A quota on tokens per minute speaks of too many tokens too, and a shorter request does not lift it.
@@ -54,6 +57,9 @@ var overflowWindowRes = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)maximum context length is (\d+) tokens`),
 	regexp.MustCompile(`(?i)prompt is too long: \d+ tokens > (\d+) maximum`),
 	regexp.MustCompile(`(?i)context (?:window|length) (?:of|is) (\d+) tokens`),
+	regexp.MustCompile(`(?i)maximum prompt length is (\d+)`),
+	regexp.MustCompile(`(?i)exceeds the maximum number of tokens allowed \((\d+)\)`),
+	regexp.MustCompile(`(?i)exceed context limit: \d+ \+ \d+ > (\d+)`),
 }
 
 // WindowFromOverflow reads the model's context window from a provider's
