@@ -12,4 +12,4 @@ This agreement is between you and Paul Mbathé, the owner of TideRT ("the Owner"
 
 ## How to accept
 
-Tick the CLA box in your pull request, or write in it: "I have read CLA.md and I accept it for all my contributions to TideRT." A pull request is not merged without this.
+Once, in your first pull request: tick the CLA box, or write "I have read CLA.md and I accept it for all my contributions to TideRT." It covers all your contributions, so you are not asked again.
