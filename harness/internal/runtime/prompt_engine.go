@@ -165,7 +165,7 @@ func (l *promptLedger) costOf(p promptPiece) int {
 	if n, ok := l.lookup(p.key); ok {
 		return n
 	}
-	return l.uncounted(len(p.text()))
+	return len(p.text())
 }
 
 func (pp preparedPrompt) clampOutput(req *llm.ChatRequest) {

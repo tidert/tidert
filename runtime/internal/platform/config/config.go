@@ -535,7 +535,7 @@ type Runtime struct {
 
 var ContextSettings = []string{
 	"bg_summary", "bg_summary_start", "history_max_hits", "history_read_chars", "history_snippet_chars", "history_tools",
-	"hot_path", "message_frame", "pin_instruction", "rate_margin",
+	"hot_path", "message_frame", "pin_instruction",
 	"recall", "recall_across_sessions", "recall_across_sessions_index", "recall_across_sessions_max",
 	"recall_context_bytes", "recall_max_bytes", "recall_max_hits", "recall_passage_bytes",
 	"recall_query_bytes", "recall_sessions", "recall_share", "recall_tool_max_bytes", "recall_tools",
