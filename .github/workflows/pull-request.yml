@@ -41,6 +41,21 @@ jobs:
             deps
           requireScope: false
 
+  cla:
+    name: Contributor agreement accepted
+    if: ${{ !contains(fromJSON('["mbathe", "dependabot[bot]"]'), github.event.pull_request.user.login) }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -qiE '^[[:space:]]*[-*] \[x\] I have read \[CLA\.md\].* I accept it for all my contributions to TideRT|^I have read CLA\.md and I accept it for all my contributions to TideRT'; then
+            exit 0
+          fi
+          echo "::error::Accept the contributor agreement (CLA.md): tick its box in the description of this pull request."
+          exit 1
+
   labels:
     name: Area labels
     # A fork's pull request gets a read-only token, so it cannot be labelled from here.
