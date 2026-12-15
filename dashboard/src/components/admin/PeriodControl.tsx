@@ -84,10 +84,10 @@ export function PeriodControl({
 const TONE = { good: "text-emerald-500", bad: "text-destructive", neutral: "text-muted-foreground" } as const;
 
 /** One line under a card's number: how it moved since the previous period, its colour saying whether that is good. */
-export function DeltaLine({ change, period, before, inline = false }: { change: Change; period: Period; before?: string; inline?: boolean }) {
+export function DeltaLine({ change, period, before, inline = false, compact = false }: { change: Change; period: Period; before?: string; inline?: boolean; compact?: boolean }) {
   if (!period.compare) return null;
   const versus = period.previousLabel ? `vs ${period.previousLabel}` : "";
-  const title = before !== undefined ? `Before: ${before}${period.previousLabel ? ` (${period.previousLabel})` : ""}` : undefined;
+  const title = before !== undefined ? `Before: ${before}${period.previousLabel ? ` (${period.previousLabel})` : ""}` : versus || undefined;
   let body: ReactNode;
   switch (change.kind) {
     case "unknown":
@@ -104,14 +104,14 @@ export function DeltaLine({ change, period, before, inline = false }: { change: 
       break;
     case "change": {
       const Arrow = change.up ? ArrowUpRight : ArrowDownRight;
-      body = <span className={cn("inline-flex items-center gap-0.5 font-medium tabular-nums", TONE[change.tone])}><Arrow className="h-3 w-3" />{change.text}</span>;
+      body = <span className={cn("inline-flex items-center gap-0.5 whitespace-nowrap font-medium tabular-nums", TONE[change.tone])}><Arrow className="h-3 w-3" />{change.text}</span>;
       break;
     }
   }
   return (
     <span title={title} className={cn("min-w-0 items-center gap-1.5 text-xs", inline ? "inline-flex" : "mt-1 flex")}>
       {body}
-      {versus && !inline && change.kind !== "unknown" && change.kind !== "few" && <span className="truncate text-muted-foreground">{versus}</span>}
+      {versus && !inline && !compact && change.kind !== "unknown" && change.kind !== "few" && <span className="truncate text-muted-foreground">{versus}</span>}
     </span>
   );
 }

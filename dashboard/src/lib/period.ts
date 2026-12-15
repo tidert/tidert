@@ -197,3 +197,17 @@ export function usePeriod(fallback: PresetId = "7d") {
     setCompare: (on: boolean) => update((n) => (on ? n.delete("compare") : n.set("compare", "off"))),
   };
 }
+
+/**
+ * When a daily series ends with today, today is not over: its value moves to "partial" (joined to the day before) so
+ * a chart draws it apart instead of showing a fall that has not happened.
+ */
+export function withOngoingLast<T extends Record<string, unknown>>(rows: T[], key: keyof T & string, ongoing: boolean): (T & { partial?: number })[] {
+  if (!ongoing || rows.length < 2) return rows;
+  const out: (T & { partial?: number })[] = rows.map((r) => ({ ...r }));
+  const last = out.length - 1;
+  out[last - 1].partial = out[last - 1][key] as number;
+  out[last].partial = out[last][key] as number;
+  (out[last] as Record<string, unknown>)[key] = undefined;
+  return out;
+}

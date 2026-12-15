@@ -365,7 +365,7 @@ export function ToolInsightsView({ period, appId }: { period: Period; appId?: st
   const p = period.compare && previousKept(period, data.kept_from_ns) ? prev.data : undefined;
   const pTurns = p ? Math.max(p.turns, p.turns_with_tools) : 0;
   const calls = Math.min(data.calls, p?.calls ?? 0);
-  const line = (now: number, before: number | undefined, o: Parameters<typeof delta>[2]) => <DeltaLine period={period} {...delta(now, before, o)} />;
+  const line = (now: number, before: number | undefined, o: Parameters<typeof delta>[2]) => <DeltaLine compact period={period} {...delta(now, before, o)} />;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 xl:grid-cols-6">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compare } from "./delta";
-import { periodOf, periodParams, spanQuery } from "./period";
+import { periodOf, periodParams, spanQuery, withOngoingLast } from "./period";
 
 const now = new Date(2026, 11, 15, 10, 30);
 
@@ -63,5 +63,13 @@ describe("A change since the previous period", () => {
     expect(compare(100, 100.2, { better: "up" })).toEqual({ kind: "same" });
     expect(compare(0.2, 0.203, { better: "down", rate: true })).toEqual({ kind: "same" });
     expect(compare(4, 0, { better: "down" })).toEqual({ kind: "new", tone: "bad" });
+  });
+});
+
+describe("A daily series that ends today", () => {
+  it("sets today apart, joined to the day before, and leaves a finished period alone", () => {
+    const rows = [{ date: "d1", v: 3 }, { date: "d2", v: 5 }, { date: "today", v: 1 }];
+    expect(withOngoingLast(rows, "v", true)).toEqual([{ date: "d1", v: 3 }, { date: "d2", v: 5, partial: 5 }, { date: "today", v: undefined, partial: 1 }]);
+    expect(withOngoingLast(rows, "v", false)).toBe(rows);
   });
 });

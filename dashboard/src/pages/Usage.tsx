@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import {
   Area,
   AreaChart,
+  ComposedChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -15,7 +16,7 @@ import { Activity, AlertTriangle, Boxes, Database, Layers3, Network, Scissors, S
 import { PageContainer, SectionHeader, StatCard } from "@/components/admin/Primitives";
 import { DeltaLine, PeriodControl } from "@/components/admin/PeriodControl";
 import { delta } from "@/lib/delta";
-import { usePeriod } from "@/lib/period";
+import { usePeriod, withOngoingLast } from "@/lib/period";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { SearchPicker } from "@/components/admin/SearchPicker";
 import {
@@ -132,7 +133,7 @@ export default function Usage() {
   const summaryBefore = useUsageSummary(period.previous.span, period.compare);
   const timeline = useUsageTimeline(metric, span);
   const timelineBefore = useUsageTimeline(metric, period.previous.span);
-  const timelineRows = (timeline.data?.series ?? []).map((p, i) => ({ date: p.date, value: p.value, previous: timelineBefore.data?.series[i]?.value ?? 0 }));
+  const timelineRows = withOngoingLast((timeline.data?.series ?? []).map((p, i) => ({ date: p.date, value: p.value, previous: timelineBefore.data?.series[i]?.value ?? 0 })), "value", period.id !== "custom");
   const topUsers = useUsageTopUsers(metric, span, 10);
   const topUsersMonth = useUsageTopUsersMonth();
   // Pick the right value to bar-chart depending on the selected metric.
@@ -283,7 +284,7 @@ export default function Usage() {
         >
           {timeline.isLoading ? <ChartSkeleton /> : timeline.data?.series ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={timelineRows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+              <ComposedChart data={timelineRows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
@@ -309,7 +310,7 @@ export default function Usage() {
                 />
                 <Tooltip
                   contentStyle={tooltipStyle}
-                  formatter={(v: number, name: string) => [fmt(v), name === "previous" ? `same day, ${period.previousLabel}` : metric]}
+                  formatter={(v: number, name: string) => [fmt(v), name === "previous" ? `same day, ${period.previousLabel}` : name === "partial" ? "today, so far" : metric]}
                 />
                 <Area
                   type="monotone"
@@ -318,10 +319,11 @@ export default function Usage() {
                   strokeWidth={1.5}
                   fill="url(#colorVal)"
                 />
+                <Line type="monotone" dataKey="partial" stroke="hsl(var(--primary))" strokeDasharray="2 4" strokeWidth={1.5} dot={false} legendType="none" />
                 {period.compare && (
                   <Line type="monotone" dataKey="previous" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />
                 )}
-              </AreaChart>
+              </ComposedChart>
             </ResponsiveContainer>
           ) : <EmptyChart />}
         </ChartCard>

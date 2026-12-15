@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, ComposedChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Paged } from "@/components/admin/Paged";
 import { Pager } from "@/components/admin/Pager";
 import { StatCard } from "@/components/admin/Primitives";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageByApp, useUsageRequestsAdmin, useUsageSessionsList, useUsageSummary, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
 import { delta } from "@/lib/delta";
-import { spanKey, type Period } from "@/lib/period";
+import { spanKey, withOngoingLast, type Period } from "@/lib/period";
 import { count, usd } from "@/lib/spend";
 
 const REQUESTS_PER_PAGE = 8;
@@ -49,8 +49,8 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
 
   const rows = useMemo(() => {
     const prev = spendBefore.data?.series ?? [];
-    return (spend.data?.series ?? []).map((p, i) => ({ date: p.date, current: p.value, previous: prev[i]?.value ?? 0 }));
-  }, [spend.data, spendBefore.data]);
+    return withOngoingLast((spend.data?.series ?? []).map((p, i) => ({ date: p.date, current: p.value, previous: prev[i]?.value ?? 0 })), "current", period.id !== "custom");
+  }, [spend.data, spendBefore.data, period.id]);
   const t = now.data?.totals;
   const b = period.compare ? before.data?.totals : undefined;
   const billed = (x?: typeof t) => (x ? (x.billed_usd ?? x.cost_usd) : undefined);
@@ -113,7 +113,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={rows} margin={{ top: 8, right: 20, bottom: 0, left: 0 }}>
+            <ComposedChart data={rows} margin={{ top: 8, right: 20, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
@@ -121,15 +121,16 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="date" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`} interval="equidistantPreserveStart" minTickGap={24} tickMargin={6} />
+              <XAxis dataKey="date" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`} interval={rows.length <= 14 ? 0 : "equidistantPreserveStart"} minTickGap={12} tickMargin={6} />
               <YAxis tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => (v === 0 ? "$0" : usd(v))} width={56} />
               <Tooltip
                 contentStyle={tooltipStyle}
-                formatter={(v: number, name: string) => [usd(v), name === "current" ? "this day" : `same day, ${period.previousLabel}`]}
+                formatter={(v: number, name: string) => [usd(v), name === "current" ? "this day" : name === "partial" ? "today, so far" : `same day, ${period.previousLabel}`]}
               />
               <Area type="monotone" dataKey="current" stroke="hsl(var(--primary))" strokeWidth={1.75} fill="url(#spendFill)" />
+              <Line type="monotone" dataKey="partial" stroke="hsl(var(--primary))" strokeDasharray="2 4" strokeWidth={1.75} dot={false} legendType="none" />
               {period.compare && <Line type="monotone" dataKey="previous" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />}
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       </div>
