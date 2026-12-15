@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -19,7 +19,7 @@ import (
 func (rt *runtime) terminate() time.Duration {
 	rt.t.Helper()
 	start := time.Now()
-	_ = rt.cmd.Process.Signal(os.Interrupt)
+	_ = rt.cmd.Process.Signal(syscall.SIGTERM)
 	_ = rt.cmd.Wait()
 	rt.cmd = nil
 	return time.Since(start)
