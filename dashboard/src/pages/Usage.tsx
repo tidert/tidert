@@ -56,6 +56,7 @@ import type { UsageMetric, UsageTimelineStacked } from "@/lib/api/types";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageTopUsersMonth } from "@/lib/api/dashboard";
 import { Paged } from "@/components/admin/Paged";
+import { tokenParts } from "@/lib/spend";
 
 /**
  * Usage analytics. Six independent queries:
@@ -206,7 +207,7 @@ export default function Usage() {
         <StatCard
           label="Tokens"
           value={totals ? formatBigInt(totals.tokens_total) : "—"}
-          hint={period.label}
+          hint={(totals && tokenParts(totals)) ?? period.label}
           accent="accent"
           delta={<DeltaLine period={period} {...delta(totals?.tokens_total, before?.tokens_total, { better: "neutral", format: formatBigInt })} />}
         />
@@ -251,13 +252,16 @@ export default function Usage() {
         )}
       </div>
 
-      {/* Filters */}
-      <div className="surface mt-6 inline-flex flex-wrap items-center gap-3 rounded-lg p-2 pl-3">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-          metric of the charts
-        </span>
-        <Select value={metric} onValueChange={(v) => setMetric(v as UsageMetric)}>
-          <SelectTrigger className="w-44 font-mono text-xs">
+      {/* Charts: timeline + top users */}
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-3">
+        {/* Timeline */}
+        <ChartCard
+          eyebrow={`timeline · ${metric}`}
+          subtitle={period.compare ? `${period.label}, dashed: ${period.previousLabel}` : period.label}
+          icon={Activity}
+          className="lg:col-span-2"
+          action={<Select value={metric} onValueChange={(v) => setMetric(v as UsageMetric)}>
+          <SelectTrigger aria-label="Metric of the charts" className="h-7 w-36 font-mono text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -268,17 +272,7 @@ export default function Usage() {
             <SelectItem value="tokens_output" className="font-mono text-xs">tokens_output</SelectItem>
             <SelectItem value="messages" className="font-mono text-xs">messages</SelectItem>
           </SelectContent>
-        </Select>
-      </div>
-
-      {/* Charts: timeline + top users */}
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-3">
-        {/* Timeline */}
-        <ChartCard
-          eyebrow={`timeline · ${metric}`}
-          subtitle={period.compare ? `${period.label}, dashed: ${period.previousLabel}` : period.label}
-          icon={Activity}
-          className="lg:col-span-2"
+        </Select>}
         >
           {timeline.isLoading ? <ChartSkeleton /> : timeline.data?.series ? (
             <ResponsiveContainer width="100%" height="100%">

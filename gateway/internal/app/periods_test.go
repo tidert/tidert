@@ -40,11 +40,17 @@ func TestPeriods_StatisticsCountOnlyWhatHappenedInTheirPeriod(t *testing.T) {
 			} `json:"window"`
 			Totals struct {
 				Requests float64 `json:"requests"`
+				Input    float64 `json:"tokens_input"`
+				Output   float64 `json:"tokens_output"`
+				Total    float64 `json:"tokens_total"`
 			} `json:"totals"`
 		}
 		code, out := g.do("GET", "/admin/usage/summary?"+query, nil, g.adminAuth...)
 		if code != 200 || json.Unmarshal(out, &s) != nil {
 			t.Fatalf("summary %q: %d %s", query, code, out)
+		}
+		if s.Totals.Input+s.Totals.Output != s.Totals.Total || (s.Totals.Requests > 0 && s.Totals.Output == 0) {
+			t.Fatalf("summary %q: input %v + output %v should make the total %v", query, s.Totals.Input, s.Totals.Output, s.Totals.Total)
 		}
 		return s.Totals.Requests, s.ActiveUsers
 	}

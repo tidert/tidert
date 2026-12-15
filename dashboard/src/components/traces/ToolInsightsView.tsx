@@ -122,7 +122,7 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
               <SortHeader label="Turns" sortKey="turns" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Failed" sortKey="failed" sort={sort} onSort={onSort} />
               <SortHeader label="Retried" sortKey="retried" sort={sort} onSort={onSort} align="right" />
-              <SortHeader label="Result size" sortKey="tokens" sort={sort} onSort={onSort} align="right" />
+              <SortHeader label="Result size ≈" sortKey="tokens" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="p95" sortKey="p95" sort={sort} onSort={onSort} align="right" />
               <SortHeader label="Last used" sortKey="last" sort={sort} onSort={onSort} align="right" />
             </tr>
@@ -281,6 +281,7 @@ function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" 
 
       <section>
         <h3 className="mb-2 text-sm font-medium">What it puts in the context</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Estimated tokens: the runtime counts the characters of each result and divides by 4.</p>
         {tool.tokens.total > 0 ? (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -372,7 +373,7 @@ export function ToolInsightsView({ period, appId }: { period: Period; appId?: st
         <Kpi label="Tool calls" value={data.calls.toLocaleString()} hint={`${data.tools.length} tools`} delta={line(data.calls, p?.calls, { better: "neutral" })} />
         <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${turns} turns use tools`} delta={line(data.calls_per_turn, p?.calls_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
         <Kpi label="Failed" value={pct(failRate)} hint={`${data.errors.toLocaleString()} calls`} tone={rateTone(failRate)} delta={line(failRate, p && p.calls ? p.errors / p.calls : undefined, { better: "down", rate: true, sample: calls, minSample: 20, format: pct })} />
-        <Kpi label="Result tokens" value={tok(data.result_tokens)} hint={data.calls ? `${tok(Math.round(data.result_tokens / data.calls))} a call` : undefined} delta={line(data.calls ? data.result_tokens / data.calls : 0, p && p.calls ? p.result_tokens / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${tok(Math.round(v))} a call` })} />
+        <Kpi label="Result tokens" value={`≈${tok(data.result_tokens)}`} hint={data.calls ? `≈${tok(Math.round(data.result_tokens / data.calls))} a call, estimated` : undefined} delta={line(data.calls ? data.result_tokens / data.calls : 0, p && p.calls ? p.result_tokens / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${tok(Math.round(v))} a call` })} />
         <Kpi label="Time in tools" value={dur(data.tool_ms)} hint={data.calls ? `${dur(data.tool_ms / data.calls)} a call` : undefined} delta={line(data.calls ? data.tool_ms / data.calls : 0, p && p.calls ? p.tool_ms / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${dur(v)} a call` })} />
         <Kpi label="Searches per turn" value={data.discovery.searches_per_turn.toFixed(1)} hint={`${data.discovery.searches} searches`} tone={data.discovery.searches_per_turn >= 1 ? "text-amber-400" : undefined} delta={line(data.discovery.searches_per_turn, p?.discovery.searches_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
       </div>

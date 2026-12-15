@@ -13,7 +13,7 @@ import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageByApp, useUsageRequestsAdmin, useUsageSessionsList, useUsageSummary, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
 import { delta } from "@/lib/delta";
 import { spanKey, withOngoingLast, type Period } from "@/lib/period";
-import { count, usd } from "@/lib/spend";
+import { count, tokenParts, usd } from "@/lib/spend";
 
 const REQUESTS_PER_PAGE = 8;
 const CONVERSATIONS_PER_PAGE = 8;
@@ -72,7 +72,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
 
   return (
     <section className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
           label="Spend"
           value={t ? usd(billed(t)!) : "—"}
@@ -85,6 +85,12 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
           value={t ? count(t.requests) : "—"}
           hint={period.label}
           delta={<DeltaLine period={period} {...delta(t?.requests, b?.requests, { better: "neutral", format: count })} />}
+        />
+        <StatCard
+          label="Tokens"
+          value={t ? count(t.tokens_total) : "—"}
+          hint={(t && tokenParts(t)) ?? period.label}
+          delta={<DeltaLine period={period} {...delta(t?.tokens_total, b?.tokens_total, { better: "neutral", format: count })} />}
         />
         <StatCard
           label="Active users"

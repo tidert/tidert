@@ -82,16 +82,17 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 	}
 
 	totals := map[string]any{}
-	var requests, tokens, activeUsers, cacheRead, cacheWrite, promptTotal, transcriptions int64
+	var requests, tokens, activeUsers, cacheRead, cacheWrite, promptTotal, completionTotal, transcriptions int64
 	var audioSecs, audioCost, billed, upstream float64
 	if err := h.DB.QueryRow(r.Context(), `
 		SELECT
 			COUNT(*),
-			COALESCE(SUM(total_tokens), 0),
+			COALESCE(SUM(prompt_tokens + completion_tokens), 0),
 			COUNT(DISTINCT user_id),
 			COALESCE(SUM(cache_read_tokens), 0),
 			COALESCE(SUM(cache_write_tokens), 0),
 			COALESCE(SUM(prompt_tokens), 0),
+			COALESCE(SUM(completion_tokens), 0),
 			COALESCE(SUM(audio_seconds), 0)::float8,
 			COUNT(*) FILTER (WHERE kind='transcription'),
 			COALESCE(SUM(total_cost_usd) FILTER (WHERE kind='transcription'), 0)::float8,
@@ -99,12 +100,14 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 			COALESCE(SUM(upstream_cost_usd), 0)::float8
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $2
-	`, win.From, win.To).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream); err != nil {
+	`, win.From, win.To).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream); err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
 	}
 	totals["requests"] = float64(requests)
 	totals["tokens_total"] = float64(tokens)
+	totals["tokens_input"] = float64(promptTotal)
+	totals["tokens_output"] = float64(completionTotal)
 	totals["cost_usd"] = billed
 	// What the users were billed, what the providers charged, and the
 	// developer's margin between the two, this month.
@@ -197,7 +200,7 @@ func metricColumn(m string) string {
 	case "tokens_output":
 		return "COALESCE(SUM(completion_tokens), 0)"
 	case "tokens_total":
-		return "COALESCE(SUM(total_tokens), 0)"
+		return "COALESCE(SUM(prompt_tokens + completion_tokens), 0)"
 	case "cost_usd":
 		return "COALESCE(SUM(total_cost_usd), 0)::float8"
 	case "cache_read_tokens":
@@ -2494,7 +2497,7 @@ func (h *AdminHandler) UsageTopUsersMonth(w http.ResponseWriter, r *http.Request
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT user_id, count(*), sum(total_tokens)::bigint, sum(total_cost_usd),
+		SELECT user_id, count(*), sum(prompt_tokens + completion_tokens)::bigint, sum(total_cost_usd),
 		       avg(latency_ms)::bigint, max(created_at)
 		FROM gateway_usage_events
 		WHERE created_at >= date_trunc('month', NOW())

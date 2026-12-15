@@ -10,3 +10,13 @@ export function count(v: number): string {
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;
   return String(Math.round(v));
 }
+
+/**
+ * A token total split as the gateway counts it: what the models read (the cached part included, read or written) and
+ * what they wrote. Input and output add up to tokens_total.
+ */
+export function tokenParts(t: { tokens_input?: number; tokens_output?: number; cache_read_tokens?: number }): string | undefined {
+  if (t.tokens_input === undefined) return undefined;
+  const cached = t.cache_read_tokens ? ` (${count(t.cache_read_tokens)} from cache)` : "";
+  return `${count(t.tokens_input)} in${cached} · ${count(t.tokens_output ?? 0)} out`;
+}
