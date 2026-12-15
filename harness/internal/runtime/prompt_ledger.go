@@ -321,10 +321,16 @@ func (l *promptLedger) seed(snap sessionstore.SessionSnapshot, view []sessionsto
 		return
 	}
 	keys := make(map[pieceKey]struct{}, len(view))
+	bytes := 0
 	for i := range view {
 		if view[i].Seq > 0 && view[i].Seq < snap.ContextProviderSeq {
-			keys[messagePiece(&view[i]).key] = struct{}{}
+			p := messagePiece(&view[i])
+			keys[p.key] = struct{}{}
+			bytes += p.key.size
 		}
+	}
+	if !plausibleCount(snap.ContextProviderTokens, ceilDiv(bytes, uncountedBytesPerToken)) {
+		return
 	}
 	l.anchor = &promptAnchor{tokens: snap.ContextProviderTokens, keys: keys}
 }
@@ -337,12 +343,15 @@ func (l *promptLedger) learn(sent promptMeasure, real int) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.refused, l.room = false, 0
+	if !plausibleCount(real, sent.known+ceilDiv(sent.unknownBytes, uncountedBytesPerToken)) {
+		return
+	}
 	keys := make(map[pieceKey]struct{}, len(sent.keys))
 	for _, k := range sent.keys {
 		keys[k] = struct{}{}
 	}
 	l.anchor = &promptAnchor{tokens: real, keys: keys}
-	l.refused, l.room = false, 0
 	if sent.unknownBytes >= minDensityBytes && real > sent.known {
 		l.density = math.Min(math.Max(float64(sent.unknownBytes)/float64(real-sent.known), 1), uncountedBytesPerToken)
 	}
@@ -393,6 +402,12 @@ func (l *promptLedger) frameNow() int {
 		return l.frame
 	}
 	return l.prior
+}
+
+// plausibleCount tells whether a provider's count can be the size of the request. Some report a fixed number, or leave out
+// what they read from their cache: such a count would hide a conversation that no longer fits.
+func plausibleCount(count, estimate int) bool {
+	return estimate < minDensityBytes || count >= estimate/4
 }
 
 const (
