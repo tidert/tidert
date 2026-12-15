@@ -2,6 +2,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { ToolInsightsView } from "./ToolInsightsView";
+import { periodOf } from "@/lib/period";
+
+const PERIOD = periodOf(new URLSearchParams("period=24h"), "24h", new Date());
 
 vi.mock("recharts", async (orig) => {
   const real = await orig<typeof import("recharts")>();
@@ -54,7 +57,7 @@ describe("Tool insights", () => {
   });
 
   it("puts what to look at first above every tool, and says what agents search for and invent", () => {
-    render(<MemoryRouter><ToolInsightsView hours={24} /></MemoryRouter>);
+    render(<MemoryRouter><ToolInsightsView period={PERIOD} /></MemoryRouter>);
     expect(screen.getByText("Agents called shop.cancel_all, a tool they do not have (1×)")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Open a trace" })[0]).toHaveAttribute("href", "/traces/t-invented");
     const rows = screen.getAllByRole("row").slice(1);
@@ -69,7 +72,7 @@ describe("Tool insights", () => {
   });
 
   it("opens a tool: how it fails, what it puts in the context, where it sits in a turn", () => {
-    render(<MemoryRouter><ToolInsightsView hours={24} /></MemoryRouter>);
+    render(<MemoryRouter><ToolInsightsView period={PERIOD} /></MemoryRouter>);
     fireEvent.click(screen.getAllByRole("row")[1]);
     const sheet = screen.getByRole("dialog");
     expect(within(sheet).getByRole("link", { name: /No order with this number/ })).toHaveAttribute("href", "/traces/t-fail");
@@ -77,11 +80,11 @@ describe("Tool insights", () => {
     expect(within(sheet).getByText("1.9k tokens")).toBeInTheDocument();
     expect(within(sheet).getByRole("link", { name: "Open the largest result" })).toHaveAttribute("href", "/traces/t-big");
     expect(within(sheet).getByText("shop.refund_order")).toBeInTheDocument();
-    expect(within(sheet).getByRole("link", { name: "Traces where it failed" })).toHaveAttribute("href", "/traces?hours=24&tool=shop.lookup_order&tool_failed=true");
+    expect(within(sheet).getByRole("link", { name: "Traces where it failed" })).toHaveAttribute("href", "/traces?period=24h&tool=shop.lookup_order&tool_failed=true");
   });
 
   it("opens a tool from a finding", () => {
-    render(<MemoryRouter><ToolInsightsView hours={24} /></MemoryRouter>);
+    render(<MemoryRouter><ToolInsightsView period={PERIOD} /></MemoryRouter>);
     fireEvent.click(screen.getAllByRole("button", { name: "See the tool" })[1]);
     expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "shop.lookup_order" })).toBeInTheDocument();
   });

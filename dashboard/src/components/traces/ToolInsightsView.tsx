@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Info, Search, Sparkles } from "lucide-react";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
@@ -12,6 +12,9 @@ import { dur, tok } from "@/lib/traces/format";
 import { ago, when } from "@/lib/traces/when";
 import { cn } from "@/lib/utils";
 import { MiniBars, TrendChart } from "./charts";
+import { periodParams, previousKept, type Period } from "@/lib/period";
+import { DeltaLine } from "@/components/admin/PeriodControl";
+import { delta } from "@/lib/delta";
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 const SIZE_LABELS = ["≤500", "≤2k", "≤8k", "≤32k", ">32k"];
@@ -20,11 +23,12 @@ function rateTone(r: number) {
   return r >= 0.2 ? "text-destructive" : r > 0 ? "text-amber-400" : "text-muted-foreground";
 }
 
-function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: string }) {
+function Kpi({ label, value, hint, tone, delta }: { label: string; value: string; hint?: string; tone?: string; delta?: ReactNode }) {
   return (
     <div className="min-w-0 rounded-xl border border-border bg-card px-3 py-2">
       <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</div>
+      {delta}
       {hint && <div className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
@@ -231,9 +235,9 @@ function Flow({ title, items }: { title: string; items: { name: string; count: n
   );
 }
 
-function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" | "day"; hours: number }) {
+function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" | "day"; period: Period }) {
   const peak = Math.max(1, ...tool.tokens.sizes);
-  const link = (failed = false) => `/traces?hours=${hours}&tool=${encodeURIComponent(tool.name)}${failed ? "&tool_failed=true" : ""}`;
+  const link = (failed = false) => `/traces?${periodParams(period)}&tool=${encodeURIComponent(tool.name)}${failed ? "&tool_failed=true" : ""}`;
   return (
     <div className="space-y-6 pb-8">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -339,8 +343,9 @@ function ToolDetail({ tool, bucket, hours }: { tool: ToolUsage; bucket: "hour" |
 }
 
 /** How the agents use their tools: what they call, what fails and how they react, what floods the context, what is slow, what they search for, and what to look at first. */
-export function ToolInsightsView({ hours, appId }: { hours: number; appId?: string }) {
-  const q = useToolInsights(hours, appId);
+export function ToolInsightsView({ period, appId }: { period: Period; appId?: string }) {
+  const q = useToolInsights(period.span, appId);
+  const prev = useToolInsights(period.previous.span, appId, period.compare);
   const [params, setParams] = useSearchParams();
   const selected = params.get("tool_name") ?? "";
   const openTool = (name: string) => {
@@ -357,15 +362,19 @@ export function ToolInsightsView({ hours, appId }: { hours: number; appId?: stri
   if (q.error || !data) return <TableError title="Could not load the tool statistics" onRetry={() => q.refetch()} />;
   const failRate = data.calls ? data.errors / data.calls : 0;
   const turns = Math.max(data.turns, data.turns_with_tools);
+  const p = period.compare && previousKept(period, data.kept_from_ns) ? prev.data : undefined;
+  const pTurns = p ? Math.max(p.turns, p.turns_with_tools) : 0;
+  const calls = Math.min(data.calls, p?.calls ?? 0);
+  const line = (now: number, before: number | undefined, o: Parameters<typeof delta>[2]) => <DeltaLine period={period} {...delta(now, before, o)} />;
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 xl:grid-cols-6">
-        <Kpi label="Tool calls" value={data.calls.toLocaleString()} hint={`${data.tools.length} tools`} />
-        <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${turns} turns use tools`} />
-        <Kpi label="Failed" value={pct(failRate)} hint={`${data.errors.toLocaleString()} calls`} tone={rateTone(failRate)} />
-        <Kpi label="Result tokens" value={tok(data.result_tokens)} hint={data.calls ? `${tok(Math.round(data.result_tokens / data.calls))} a call` : undefined} />
-        <Kpi label="Time in tools" value={dur(data.tool_ms)} hint={data.calls ? `${dur(data.tool_ms / data.calls)} a call` : undefined} />
-        <Kpi label="Searches per turn" value={data.discovery.searches_per_turn.toFixed(1)} hint={`${data.discovery.searches} searches`} tone={data.discovery.searches_per_turn >= 1 ? "text-amber-400" : undefined} />
+        <Kpi label="Tool calls" value={data.calls.toLocaleString()} hint={`${data.tools.length} tools`} delta={line(data.calls, p?.calls, { better: "neutral" })} />
+        <Kpi label="Per turn" value={data.calls_per_turn.toFixed(1)} hint={`${data.turns_with_tools} of ${turns} turns use tools`} delta={line(data.calls_per_turn, p?.calls_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
+        <Kpi label="Failed" value={pct(failRate)} hint={`${data.errors.toLocaleString()} calls`} tone={rateTone(failRate)} delta={line(failRate, p && p.calls ? p.errors / p.calls : undefined, { better: "down", rate: true, sample: calls, minSample: 20, format: pct })} />
+        <Kpi label="Result tokens" value={tok(data.result_tokens)} hint={data.calls ? `${tok(Math.round(data.result_tokens / data.calls))} a call` : undefined} delta={line(data.calls ? data.result_tokens / data.calls : 0, p && p.calls ? p.result_tokens / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${tok(Math.round(v))} a call` })} />
+        <Kpi label="Time in tools" value={dur(data.tool_ms)} hint={data.calls ? `${dur(data.tool_ms / data.calls)} a call` : undefined} delta={line(data.calls ? data.tool_ms / data.calls : 0, p && p.calls ? p.tool_ms / p.calls : undefined, { better: "down", sample: calls, format: (v) => `${dur(v)} a call` })} />
+        <Kpi label="Searches per turn" value={data.discovery.searches_per_turn.toFixed(1)} hint={`${data.discovery.searches} searches`} tone={data.discovery.searches_per_turn >= 1 ? "text-amber-400" : undefined} delta={line(data.discovery.searches_per_turn, p?.discovery.searches_per_turn, { better: "down", sample: Math.min(turns, pTurns), format: (v) => v.toFixed(1) })} />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -405,7 +414,7 @@ export function ToolInsightsView({ hours, appId }: { hours: number; appId?: stri
               <SheetHeader className="mb-4">
                 <SheetTitle className="break-all font-mono text-base">{tool.name}</SheetTitle>
               </SheetHeader>
-              <ToolDetail tool={tool} bucket={data.bucket} hours={data.hours} />
+              <ToolDetail tool={tool} bucket={data.bucket} period={period} />
             </>
           )}
         </SheetContent>
