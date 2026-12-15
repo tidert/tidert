@@ -82,7 +82,7 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 	}
 
 	totals := map[string]any{}
-	var requests, tokens, activeUsers, cacheRead, cacheWrite, promptTotal, completionTotal, transcriptions int64
+	var requests, tokens, activeUsers, cacheRead, cacheWrite, promptTotal, completionTotal, transcriptions, gatewayCounted int64
 	var audioSecs, audioCost, billed, upstream float64
 	if err := h.DB.QueryRow(r.Context(), `
 		SELECT
@@ -97,10 +97,11 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 			COUNT(*) FILTER (WHERE kind='transcription'),
 			COALESCE(SUM(total_cost_usd) FILTER (WHERE kind='transcription'), 0)::float8,
 			COALESCE(SUM(total_cost_usd), 0)::float8,
-			COALESCE(SUM(upstream_cost_usd), 0)::float8
+			COALESCE(SUM(upstream_cost_usd), 0)::float8,
+			COUNT(*) FILTER (WHERE usage_source = 'gateway')
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $2
-	`, win.From, win.To).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream); err != nil {
+	`, win.From, win.To).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream, &gatewayCounted); err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
 	}
@@ -108,6 +109,7 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 	totals["tokens_total"] = float64(tokens)
 	totals["tokens_input"] = float64(promptTotal)
 	totals["tokens_output"] = float64(completionTotal)
+	totals["gateway_counted_requests"] = float64(gatewayCounted)
 	totals["cost_usd"] = billed
 	// What the users were billed, what the providers charged, and the
 	// developer's margin between the two, this month.

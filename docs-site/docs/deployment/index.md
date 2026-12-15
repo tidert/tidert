@@ -282,12 +282,13 @@ per line), which a replay prefers.
 The dashboard's Replays page plays a dataset again on another version of an
 agent and sets each message beside its original: cost, input tokens, the
 largest context of its model calls, time, model calls, compaction, cache
-reads, and the tokens each tool's results added (from the runtime's traces). Press Replay on a dataset, pick the model,
+reads, and how often each tool ran (from the runtime's traces). Press Replay on a dataset, pick the model,
 how tools answer (from the recording, or for real on a runtime that allows
 it), which messages (from message N, the conversation then starting with the
-original's history before it), and a budget. The estimate is
+original's history before it), and a budget. A cost forecast is
 shown before anything starts: the original's tokens at the model's prices,
-or at the cost per token the gateway measured for the original.
+or at the cost per token the gateway measured for the original. It is a
+forecast, labelled so; what the replay really cost is measured as it runs.
 
 The gateway never calls a runtime. A run waits until a runner next to the
 runtime under test takes it (`tided eval-runner`, see

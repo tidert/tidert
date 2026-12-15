@@ -135,6 +135,8 @@ type usageAccumulator struct {
 	inlineCacheRead, inlineCacheWrite int
 	// webSearches counts the web searches the provider billed.
 	webSearches int
+	// gatewayCounted is true when the provider reported no usage and the gateway counted the tokens itself.
+	gatewayCounted bool
 }
 
 // Completions is the legacy OpenAI text-only completions endpoint. The
@@ -1375,6 +1377,7 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 				emitXMLToolCallsCorrection(w, flusher, xmlBuffer, streamID, xmlLastModel)
 				_ = writeSSELiteral(w, "[DONE]")
 				flusher.Flush()
+				fillMissingUsage(&acc, req, &generated)
 				h.recordStream(r, req, started, acc, "", resolved, attr, nil)
 				return
 			}
@@ -1686,6 +1689,9 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 		event.CacheReadTokens = max(event.CacheReadTokens, acc.inlineCacheRead)
 	}
 	event.EffectiveTokensTotal = acc.prompt + acc.completion
+	if acc.gatewayCounted {
+		event.UsageSource = "gateway"
+	}
 	event.FinishReason = acc.finish
 	if !acc.firstAt.IsZero() {
 		event.FirstTokenMS = acc.firstAt.Sub(started).Milliseconds()

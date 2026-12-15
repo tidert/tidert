@@ -133,18 +133,19 @@ func (g *generatedText) choicesOf() []map[string]any {
 	return out
 }
 
-// fillMissingUsage counts what the provider did not report: the prompt that
-// was sent and the text that was generated. A provider's own numbers always
-// win.
+// fillMissingUsage counts what the provider did not report: the prompt that was sent and the text that was
+// generated. A provider's own numbers always win; a call counted here is marked so, never shown as the provider's.
 func fillMissingUsage(acc *usageAccumulator, req *schemas.BifrostChatRequest, out *generatedText) {
 	if req == nil {
 		return
 	}
 	if acc.prompt == 0 {
 		acc.prompt = promptTokens(req)
+		acc.gatewayCounted = true
 	}
-	if acc.completion == 0 && out != nil {
+	if acc.completion == 0 && out != nil && out.b.Len() > 0 {
 		acc.completion = truncation.TextTokens(req.Model, out.b.String())
+		acc.gatewayCounted = true
 	}
 }
 
