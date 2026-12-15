@@ -47,4 +47,4 @@ The [PolyForm Shield License](https://polyformproject.org/licenses/shield/1.0.0)
 
 ## Contributing
 
-Contributions are accepted under the licence of the directory they change, with a Developer Certificate of Origin sign-off. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are accepted under the [Contributor License Agreement](CLA.md), with a Developer Certificate of Origin sign-off. See [CONTRIBUTING.md](CONTRIBUTING.md).
