@@ -126,6 +126,17 @@ workers:
 #     # url: http://127.0.0.1:6334
 #     # api_key: ...
 
+# Tool search: an optional decision model reorders the best candidates of each search (docs: Tool search).
+# Off by default. When on, every search sends its text and the candidates' names and descriptions to url.
+# tool_search:
+#   decision:
+#     enabled: false
+#     url: https://your-gateway.example.com/v1/decisions   # or https://api.typesafe.ai/v1/systemone
+#     model: jev-1.13.0
+#     api_key_env: TIDE_DECISION_KEY
+#     candidates: 20
+#     timeout: 2s
+
 logging:
   level: "info"  # debug, info, warn, error
   format: "tint"  # tint (color), json
