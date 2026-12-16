@@ -12275,7 +12275,7 @@ workers:
   embeddings:
     disabled: false                        # true: keywords only, no model download
     tool_search_model: multilingual-e5-base
-    model_dir: ~/.tide/models              # where models are kept
+    models_dir: /var/lib/tide/models       # default: .tide/models in the home folder
 
 tool_search:
   decision:
@@ -12304,7 +12304,7 @@ Every key also reads from the environment: `TIDE_TOOL_SEARCH__DECISION__ENABLED=
 - **Behind a proxy**: `HTTPS_PROXY` is honoured.
 - **From a mirror**: set `HF_ENDPOINT` to your mirror of Hugging Face.
 - **Without network**: put `model_quantized.onnx` and `tokenizer.json` in
-  `<model_dir>/multilingual-e5-base/` beforehand; they are checked the same way.
+  `<models_dir>/multilingual-e5-base/` beforehand; they are checked the same way.
 - **Never fake vectors.** If the model cannot be loaded, search ranks by
   keywords and the log says so:
   `tool search: semantic index not ready, ranking by keywords until it is`.

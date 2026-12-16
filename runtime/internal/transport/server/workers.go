@@ -185,6 +185,9 @@ func (d *Daemon) startEmbeddingsWorker(ctx context.Context) error {
 	if cfg.ModelDir != "" {
 		env["TIDE_EMBED_MODEL_DIR"] = cfg.ModelDir
 	}
+	if cfg.ModelsDir != "" {
+		env["TIDE_EMBED_MODELS_DIR"] = cfg.ModelsDir
+	}
 	if cfg.Quantized {
 		env["TIDE_EMBED_QUANTIZED"] = "1"
 	}

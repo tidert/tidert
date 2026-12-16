@@ -187,19 +187,22 @@ type WorkerEmbeddings struct {
 	// Disabled keeps the embeddings worker off: tool search then ranks by keywords, and knowledge bases cannot embed.
 	Disabled bool `koanf:"disabled"`
 	// ToolSearchModel names the model tool search embeds with (a models catalogue id); empty uses the default.
-	ToolSearchModel string        `koanf:"tool_search_model"`
-	BinaryPath      string        `koanf:"binary_path"`
-	Backend         string        `koanf:"backend"`
-	ModelDir        string        `koanf:"model_dir"`
-	Quantized       bool          `koanf:"quantized"`
-	Device          string        `koanf:"device"`
-	StartTimeout    time.Duration `koanf:"start_timeout"`
-	StopTimeout     time.Duration `koanf:"stop_timeout"`
-	BackoffMin      time.Duration `koanf:"backoff_min"`
-	BackoffMax      time.Duration `koanf:"backoff_max"`
-	MaxFailures     int           `koanf:"max_failures"`
-	HealthEvery     time.Duration `koanf:"health_every"`
-	ClientTimeout   time.Duration `koanf:"client_timeout"`
+	ToolSearchModel string `koanf:"tool_search_model"`
+	BinaryPath      string `koanf:"binary_path"`
+	Backend         string `koanf:"backend"`
+	// ModelsDir holds every model, each in a folder named after it (default ~/.tide/models).
+	ModelsDir string `koanf:"models_dir"`
+	// ModelDir is the folder of the default document model; its parent holds the others. ModelsDir wins.
+	ModelDir      string        `koanf:"model_dir"`
+	Quantized     bool          `koanf:"quantized"`
+	Device        string        `koanf:"device"`
+	StartTimeout  time.Duration `koanf:"start_timeout"`
+	StopTimeout   time.Duration `koanf:"stop_timeout"`
+	BackoffMin    time.Duration `koanf:"backoff_min"`
+	BackoffMax    time.Duration `koanf:"backoff_max"`
+	MaxFailures   int           `koanf:"max_failures"`
+	HealthEvery   time.Duration `koanf:"health_every"`
+	ClientTimeout time.Duration `koanf:"client_timeout"`
 }
 
 type WorkerPool struct {
