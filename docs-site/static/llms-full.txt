@@ -12193,6 +12193,22 @@ You do not need to configure anything: search ranks by meaning out of the box.
   exists: a score cannot tell a missing tool from a badly described one. The
   agent reads the candidates and decides.
 
+## Tools stay for the conversation
+
+A tool the agent has run stays in its list for the rest of the conversation: the
+next message starts with it, without a search, and it survives a restart of the
+runtime. Nothing to turn on.
+
+- **Only tools that were run.** The other results of a search are offered until
+  the end of the turn, then leave.
+- **Within `tool_focus.budget`**, after the core tools and the ones your app asks
+  for with the message. When the budget is full, the most recently used stay.
+- **Per conversation, and only what the user may still reach.** A tool withdrawn
+  from the user, or removed from the app, is not offered again.
+
+The list changes only when the agent runs a tool for the first time, which keeps
+the provider's prompt cache valid from one message to the next.
+
 ## How tools are ranked
 
 ```mermaid

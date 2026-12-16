@@ -954,6 +954,7 @@ func (e *Engine) runPhases(
 			AppVersion:               appVersion,
 			UserID:                   in.UserID,
 			Focus:                    in.Focus,
+			UsedTools:                usedTools(snap.ToolCalls),
 			MemoryEnabled:            memEnabled,
 			HistoryEnabled:           e.HistoryRecall,
 			AgentEnabled:             agentEnabled,

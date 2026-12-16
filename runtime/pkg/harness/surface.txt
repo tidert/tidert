@@ -310,6 +310,7 @@ sessionstore internal/application/sessionstore
 	Todo
 	TodoPayload
 	ToolCallSpec
+	ToolCallState
 	ToolPayload
 	ToolResultSpec
 	TranscriptFromParts

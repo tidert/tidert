@@ -247,10 +247,35 @@ func focusTools(in runtime.ContextRequest, e *cacheEntry, tools []llm.ToolSpec) 
 		return tools, nil, nil
 	}
 	core, budget := focusOf(in)
-	picked, unknown := injection.Focus(e.focus, core, in.Focus, budget)
+	req := in.Focus
+	if kept := knownTools(e.focus, in.UsedTools); len(kept) > 0 {
+		req.Preferred = append(slices.Clone(req.Preferred), kept...)
+	}
+	picked, unknown := injection.Focus(e.focus, core, req, budget)
 	loaded = make([]llm.ToolSpec, 0, len(tools)+len(picked))
 	loaded = append(append(loaded, tools...), picked...)
 	return loaded, e.reachable, unknown
+}
+
+// knownTools keeps the names the user may still reach: a tool used earlier and since withdrawn from them, or removed
+// from the app, is dropped without a word. The candidates are already past the agent's gates.
+func knownTools(all []injection.Candidate, names []string) []string {
+	if len(names) == 0 {
+		return nil
+	}
+	have := make(map[string]bool, len(all))
+	for i := range all {
+		for _, name := range []string{all[i].FQN, all[i].Spec.Name, all[i].Spec.Canonical} {
+			have[name] = true
+		}
+	}
+	var out []string
+	for _, n := range names {
+		if have[n] {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func focusOf(in runtime.ContextRequest) ([]string, int) {
