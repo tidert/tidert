@@ -9101,6 +9101,11 @@ in the file.
 For an MCP tool, `mcp.delete_file` covers every server and
 `mcp_drive.delete_file` only the server `drive`.
 
+The runtime's own tools (`search_tools`, `execute_tool`, `run_parallel`,
+`ask_user`, memory, sub-agents) are never judged, even by a rule on `*` or on
+`min_risk`. They only carry calls: a tool called through `execute_tool`,
+`run_parallel` or in the background is judged itself, once.
+
 ### When a tool is renamed or removed
 
 A tool is known by its name, `module.tool`. The guard makes sure a rule does not

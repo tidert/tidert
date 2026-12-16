@@ -220,6 +220,7 @@ policy internal/application/policy
 	GatePolicy
 	GateRisk
 	Invocation
+	IsRuntimeTool
 	IsSystemModule
 	NewRateLimiter
 	PolicyContext

@@ -39,7 +39,8 @@ func guardConfig(app *appmgr.RuntimeApp) *schema.GuardConfig {
 	return app.Definition.Security.Guard
 }
 
-// enforceGuard judges the call when a rule of the app's guard lists its tool, and returns at once when none does.
+// enforceGuard judges the call when a rule of the app's guard covers its tool, and returns at once when none does. The
+// runtime's own tools are never judged, even by a rule on every tool: the call they carry comes here by itself.
 func (e *Engine) enforceGuard(ctx context.Context, c gatedCall) *ToolOutcome {
 	cfg := guardConfig(c.app)
 	if cfg == nil {
@@ -47,6 +48,9 @@ func (e *Engine) enforceGuard(ctx context.Context, c gatedCall) *ToolOutcome {
 	}
 	name := toolname.Canonicalize(c.tool)
 	module, action := splitToolName(name)
+	if policy.IsRuntimeTool(module, action) {
+		return nil
+	}
 	spec := sync.OnceValue(func() *tool.Spec { return e.toolSpec(c.appID, c.userID, module, action) })
 	rules := guard.RulesFor(cfg, name, agentIDOf(c.agent), func() schema.RiskLevel {
 		if s := spec(); s != nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/compiler/diagnostic"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/compiler/suggest"
+	"github.com/tidert/tidert/runtime/internal/application/policy"
 )
 
 // checkGuard refuses a guard rule whose tools or agents do not exist: it would never apply, and nobody would know.
@@ -36,6 +37,11 @@ func (c *checker) checkGuardTool(at, pattern string) {
 	module, tool, ok := strings.Cut(pattern, ".")
 	if !ok {
 		c.emit(diagnostic.CodeUnknownTool, at, fmt.Sprintf("%q is not a tool: write module.tool, or module.* for all its tools", pattern), "")
+		return
+	}
+	if policy.IsRuntimeTool(module, tool) {
+		c.emit(diagnostic.CodeUnknownTool, at, fmt.Sprintf("%s is a tool of the runtime itself, which the guard never judges: "+
+			"list the app's tools, they are judged even when they are called through it", pattern), "")
 		return
 	}
 	// MCP and connector tools are only known once the app runs.

@@ -226,3 +226,26 @@ func TestGuard_WithoutAModelTheCallIsNotLetThrough(t *testing.T) {
 		t.Fatalf("a guard without its model must not open the door: %+v", out)
 	}
 }
+
+// A rule on every tool, or on every risky one, must not judge the runtime's own tools: each search would wait for the
+// model, and a call made through execute_tool would be judged twice.
+func TestGuard_TheRuntimesOwnToolsAreNeverJudged(t *testing.T) {
+	m := &readingModel{want: "never said"}
+	e, _, app := guardedEngine(m, schema.GuardConfig{Rules: []schema.GuardRule{
+		{ID: "all", Tools: []string{"*"}, Then: schema.GuardBlock}, {ID: "risky", MinRisk: schema.RiskLow, Then: schema.GuardBlock},
+	}})
+	gate := func(name string) *ToolOutcome {
+		return e.enforceGate(context.Background(), "s", "a", "u", "c", app, nil, name, "call-1", nil, nil, nil)
+	}
+	for _, name := range []string{
+		"context_builder.search_tools", "context_builder__execute_tool", "context_builder.run_parallel", "context_builder.ask_user",
+		"search_tools", "execute_tool", "memory.remember", "agent_spawn.agent",
+	} {
+		if out := gate(name); out != nil || m.calls != 0 {
+			t.Fatalf("%s: outcome %+v after %d model calls, want it to run unjudged", name, out, m.calls)
+		}
+	}
+	if out := gate("filesystem.read"); out == nil || m.calls != 1 {
+		t.Fatalf("the app's own tool is judged, once: %+v after %d calls", out, m.calls)
+	}
+}

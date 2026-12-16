@@ -16,7 +16,7 @@ import (
 const guardBlock = `security:
   guard:
     rules:
-      - { id: discards, tools: [mcp.discard_item], message: "This cannot be undone." }
+      - { id: discards, tools: [mcp.discard_item], min_risk: high, message: "This cannot be undone." }
 `
 
 // startDecisions is a decision model that says yes when the user's own messages ask to throw something away.
@@ -108,9 +108,13 @@ func TestGuard_StopsWhatTheUserDidNotAskFor(t *testing.T) {
 		t.Fatal("a stranger's mail must not authorize the call")
 	}
 
+	before := judged.Load()
 	discard()
 	x.turn(map[string]any{"content": "throw Dune away"})
 	if n := library.discarded.Load(); n != 1 {
 		t.Fatalf("the user asked for it: it runs once and nobody is asked, ran %d times", n)
+	}
+	if n := judged.Load() - before; n != 1 {
+		t.Fatalf("a call made through execute_tool is judged once, not %d times", n)
 	}
 }

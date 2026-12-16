@@ -34,6 +34,7 @@ func TestGuard_WhatWouldNotProtectIsRefused(t *testing.T) {
 		"unknown module":   {"    rules:\n      - {id: r, tools: [filesytem.write]}\n", `unknown module "filesytem"`},
 		"pattern of none":  {"    rules:\n      - {id: r, tools: [\"filesystem.zz*\"]}\n", `has no tool "zz*"`},
 		"bare name":        {"    rules:\n      - {id: r, tools: [write]}\n", "write module.tool"},
+		"a meta-tool":      {"    rules:\n      - {id: r, tools: [context_builder.execute_tool]}\n", "never judges"},
 		"unknown agent":    {"    rules:\n      - {id: r, tools: [filesystem.write], agents: [boss]}\n", `unknown agent "boss"`},
 		"stops everything": {"    rules:\n      - {id: r, tools: [filesystem.write], unless: never}\n", "stops every call"},
 		"bad effect":       {"    rules:\n      - {id: r, tools: [filesystem.write], then: allow}\n", `invalid value "allow"`},
