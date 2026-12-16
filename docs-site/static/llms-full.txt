@@ -12189,6 +12189,8 @@ You do not need to configure anything: search ranks by meaning out of the box.
 - **`also`**: the next closest tools, by name and one sentence. When the right
   tool ranks just below the window, the agent still sees it and searches it by
   name.
+- **`already_in_your_list`**: matching tools the agent already has. They are
+  named so it calls them, and take no place among the results.
 - **`note`**: how to conclude. Search never decides by itself that no tool
   exists: a score cannot tell a missing tool from a badly described one. The
   agent reads the candidates and decides.

@@ -11,6 +11,7 @@ import (
 	"github.com/tidert/tidert/harness/internal/runtime"
 	"github.com/tidert/tidert/harness/internal/runtime/context/index"
 	"github.com/tidert/tidert/harness/internal/runtime/context/meta"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 	"github.com/tidert/tidert/runtime/pkg/harness/policy"
 	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
@@ -733,5 +734,38 @@ func TestSearchTools_RecordsHowTheSearchWasRanked(t *testing.T) {
 	}
 	if strings.Contains(out.Parts[0].Text, "search_ranking") {
 		t.Fatal("the ranking is for the trace, not for the agent")
+	}
+}
+
+// A tool the agent already has in its list leaves its place to another result, and is named so the agent calls it.
+func TestSearchTools_Focused_DoesNotSpendAPlaceOnAToolAlreadyInTheList(t *testing.T) {
+	idx := buildTestIndex(t)
+	idx.Focused = true
+	d := &meta.MetaDispatcher{IndexLookup: lookupOf(idx)}
+	search := func(ctx context.Context) (hits []string, loaded []string) {
+		out := d.Dispatch(ctx, runtime.ToolInvocation{Name: "context_builder.search_tools", Args: map[string]any{"query": "file", "limit": 1}})
+		var res struct {
+			Hits   []struct{ Name string } `json:"hits"`
+			Loaded []string                `json:"already_in_your_list"`
+		}
+		if err := json.Unmarshal([]byte(out.Parts[0].Text), &res); err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range res.Hits {
+			hits = append(hits, h.Name)
+		}
+		return hits, res.Loaded
+	}
+	before, loaded := search(context.Background())
+	if len(before) != 1 || len(loaded) != 0 {
+		t.Fatalf("hits %v loaded %v", before, loaded)
+	}
+	ctx := runtime.WithOfferedTools(context.Background(), []llm.ToolSpec{{Name: strings.ReplaceAll(before[0], ".", "__")}})
+	after, loaded := search(ctx)
+	if len(after) != 1 || after[0] == before[0] {
+		t.Fatalf("hits %v: the place must go to a tool the agent does not have", after)
+	}
+	if len(loaded) != 1 || loaded[0] != before[0] {
+		t.Fatalf("loaded %v, want %v named as already in the list", loaded, before)
 	}
 }

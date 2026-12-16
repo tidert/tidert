@@ -228,7 +228,7 @@ func (m *MetaDispatcher) dispatchMetaTool(ctx context.Context, canonical string,
 	action := canonical[len("context_builder."):]
 	switch action {
 	case "search_tools":
-		return m.handleSearchTools(m.resolveIndex(call), call.Args)
+		return m.handleSearchTools(ctx, m.resolveIndex(call), call.Args)
 	case "get_tool":
 		return m.handleGetTool(m.resolveIndex(call), call.Args)
 	case "execute_tool":
@@ -295,7 +295,7 @@ func (m *MetaDispatcher) dispatchMemoryTool(ctx context.Context, canonical strin
 	}
 }
 
-func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string]any) runtime.ToolOutcome {
+func (m *MetaDispatcher) handleSearchTools(ctx context.Context, idx *index.ToolIndex, args map[string]any) runtime.ToolOutcome {
 	if idx == nil {
 		return errored("tool index unavailable")
 	}
@@ -334,7 +334,8 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 
 	hits := make([]map[string]any, 0, limit)
 	var also []map[string]any
-	matched := 0 // total VISIBLE matches seen (may exceed what we return)
+	var loaded []string // tools of the window the agent already has in its list
+	matched := 0        // total VISIBLE matches seen (may exceed what we return)
 	for _, r := range results {
 		t := r.Tool
 		if t == nil {
@@ -347,6 +348,14 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 			continue
 		}
 		matched++
+		// A tool already in the agent's list takes no place among the results: it is named, so the agent calls it
+		// instead of concluding it is missing.
+		if idx.Focused && runtime.ToolOffered(ctx, t.FQN) {
+			if matched <= limit {
+				loaded = append(loaded, t.FQN)
+			}
+			continue
+		}
 		if len(hits) >= limit {
 			// Past the display window: the next ones by name and a line, so a right tool ranked just below the
 			// window is still seen. Measured on agent searches: the right tool is in the first 4 results 81.5% of
@@ -398,6 +407,10 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	if idx.Focused {
 		delete(out, "has_more")
 		note := "From your next step these tools are in your list: call them directly by name, with their parameters as an object. execute_tool also runs them."
+		if len(loaded) > 0 {
+			out["already_in_your_list"] = loaded
+			note = "The tools in `already_in_your_list` also match and you have them now: call them directly if one fits. " + note
+		}
 		if len(also) > 0 {
 			out["also"] = also
 			note += " `also` lists the next closest tools: search one by its name to get its parameters."

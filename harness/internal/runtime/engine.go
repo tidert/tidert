@@ -1439,7 +1439,7 @@ func (e *Engine) runPhases(
 
 		readable := canReadSpilledFiles(tools, reachable)
 		batch := e.newToolBatch(tr, in, resp.ToolCalls, readable)
-		outcomes := e.dispatchToolsParallel(withToolBatch(ctx, batch), tr, in, app, agent, resp.ToolCalls, metrics, modeGate, beBlocks)
+		outcomes := e.dispatchToolsParallel(WithOfferedTools(withToolBatch(ctx, batch), tools), tr, in, app, agent, resp.ToolCalls, metrics, modeGate, beBlocks)
 		if !agentHasTools {
 			explainNoToolsDeclared(outcomes, resp.ToolCalls)
 		}
