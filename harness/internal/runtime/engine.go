@@ -939,7 +939,7 @@ func (e *Engine) runPhases(
 			AppVersion:               appVersion,
 			UserID:                   in.UserID,
 			Focus:                    in.Focus,
-			UsedTools:                usedTools(snap.ToolCalls),
+			UsedTools:                usedToolsInList(snap, appRuntime(app), agent),
 			MemoryEnabled:            memEnabled,
 			HistoryEnabled:           e.HistoryRecall,
 			AgentEnabled:             agentEnabled,
