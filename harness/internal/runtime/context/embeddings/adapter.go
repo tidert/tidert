@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/tidert/tidert/runtime/pkg/harness/safego"
 	"log/slog"
 	"strings"
 	"sync"
@@ -96,7 +97,7 @@ func AttachAsync(idx *index.ToolIndex, client EmbeddingClient, model, scope stri
 	a := &Adapter{Client: client, model: model, scope: scope}
 	idx.Semantic = a
 	corpus := BuildCorpus(idx.Tools)
-	go a.build(corpus, log)
+	safego.Go("toolsearch.semanticIndex", func() { a.build(corpus, log) })
 	return a
 }
 
@@ -181,6 +182,7 @@ func (a *Adapter) embedEach(ctx context.Context, texts []string) ([]Vector, erro
 		wg.Add(1)
 		sem <- struct{}{}
 		go func(i int, text string) {
+			defer safego.Recover("toolsearch.embedText")
 			defer wg.Done()
 			defer func() { <-sem }()
 			var vecs []Vector
@@ -204,6 +206,11 @@ func (a *Adapter) embedEach(ctx context.Context, texts []string) ([]Vector, erro
 	close(errs)
 	if err := <-errs; err != nil {
 		return nil, err
+	}
+	for _, v := range out {
+		if len(v) == 0 {
+			return nil, errVectorCount // a request that panicked left no vector: try the whole index again later
+		}
 	}
 	return out, nil
 }
