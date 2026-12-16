@@ -333,6 +333,7 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	results := idx.Search(query, fetch)
 
 	hits := make([]map[string]any, 0, limit)
+	var also []map[string]any
 	matched := 0 // total VISIBLE matches seen (may exceed what we return)
 	for _, r := range results {
 		t := r.Tool
@@ -347,6 +348,12 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 		}
 		matched++
 		if len(hits) >= limit {
+			// Past the display window: the next ones by name and a line, so a right tool ranked just below the
+			// window is still seen. Measured on agent searches: the right tool is in the first 4 results 81.5% of
+			// the time, in the first 12 93.2%.
+			if idx.Focused && len(also) < AlsoConsider {
+				also = append(also, map[string]any{"name": t.FQN, "about": firstSentence(t.Description)})
+			}
 			continue // counted for has_more, but past the display window
 		}
 		hit := map[string]any{
@@ -390,7 +397,13 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	}
 	if idx.Focused {
 		delete(out, "has_more")
-		out["note"] = "From your next step these tools are in your list: call them directly by name, with their parameters as an object. execute_tool also runs them."
+		note := "From your next step these tools are in your list: call them directly by name, with their parameters as an object. execute_tool also runs them."
+		if len(also) > 0 {
+			out["also"] = also
+			note += " `also` lists the next closest tools: search one by its name to get its parameters."
+		}
+		note += " If none of them does what you need, search once more describing the result you want; if that finds nothing either, no tool does it: tell the user plainly."
+		out["note"] = note
 		return jsonOutcome(out)
 	}
 	note := "Ranked matches, not your full toolset. To see more: raise `limit`, refine `query`, or call list_categories / browse_category."
@@ -399,6 +412,21 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	}
 	out["note"] = note
 	return jsonOutcome(out)
+}
+
+// AlsoConsider is how many tools past the search window are listed by name and one line.
+var AlsoConsider = 7
+
+// firstSentence is the first sentence of a tool description, at most 160 characters.
+func firstSentence(desc string) string {
+	desc = strings.TrimSpace(desc)
+	if i := strings.Index(desc, ". "); i >= 0 {
+		desc = desc[:i+1]
+	}
+	if r := []rune(desc); len(r) > 160 {
+		desc = string(r[:157]) + "..."
+	}
+	return desc
 }
 
 // directPrimitiveGuide catches a weak model that SEARCHES for a tool it can

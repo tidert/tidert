@@ -3,6 +3,7 @@ package meta_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -666,5 +667,53 @@ func TestNoInner_ReturnsClearError(t *testing.T) {
 	}
 	if !strings.Contains(out.Error, "not wired") {
 		t.Errorf("error should say 'not wired' : %q", out.Error)
+	}
+}
+
+// A focused search shows the best tools with their parameters and the next ones by name, all granted to the agent,
+// none twice, and tells the agent how to conclude that no tool does the job.
+func TestSearchTools_Focused_ListsTheNextClosestTools(t *testing.T) {
+	universe := make([]policy.AvailableAction, 0, 20)
+	for i := 0; i < 20; i++ {
+		name := fmt.Sprintf("invoice_step_%02d", i)
+		universe = append(universe, policy.AvailableAction{Module: "billing", Action: name, Spec: &tool.Spec{
+			Name: "billing." + name, Description: fmt.Sprintf("Invoice step %d. More detail here.", i), RiskLevel: tool.RiskLow,
+		}})
+	}
+	caps := &schema.CapabilitiesConfig{DefaultPolicy: schema.CapAuto, MaxRiskLevel: schema.RiskLevel(tool.RiskHigh)}
+	idx := index.NewBuilder().Build(true, caps, &schema.Agent{ID: "main"}, universe)
+	idx.Focused = true
+	d := &meta.MetaDispatcher{IndexLookup: lookupOf(idx)}
+	out := d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.search_tools", Args: map[string]any{"query": "invoice step", "limit": 4},
+	})
+	var res struct {
+		Hits []struct{ Name string }        `json:"hits"`
+		Also []struct{ Name, About string } `json:"also"`
+		Note string                         `json:"note"`
+	}
+	if len(out.Parts) == 0 {
+		t.Fatal("empty outcome")
+	}
+	if err := json.Unmarshal([]byte(out.Parts[0].Text), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Hits) != 4 || len(res.Also) != meta.AlsoConsider {
+		t.Fatalf("hits %d, also %d; want 4 and %d", len(res.Hits), len(res.Also), meta.AlsoConsider)
+	}
+	seen := map[string]bool{}
+	for _, h := range res.Hits {
+		seen[h.Name] = true
+	}
+	for _, a := range res.Also {
+		if seen[a.Name] {
+			t.Errorf("%s is both a hit and in also", a.Name)
+		}
+		if strings.Contains(a.About, "More detail") {
+			t.Errorf("also gives one sentence, got %q", a.About)
+		}
+	}
+	if !strings.Contains(res.Note, "no tool does it") {
+		t.Errorf("the note must say how to conclude that no tool does the job: %q", res.Note)
 	}
 }

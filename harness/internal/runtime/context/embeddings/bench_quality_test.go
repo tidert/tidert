@@ -97,7 +97,7 @@ func TestSearchQualityBench_Semantic(t *testing.T) {
 	if v := os.Getenv("TIDE_TOOLSEARCH_TIEBREAK"); v != "" {
 		fmt.Sscanf(v, "%g", &index.KeywordTiebreak)
 	}
-	ks := []int{1, 4, 8}
+	ks := []int{1, 4, 8, 12, 20}
 	hit := map[int]int{}
 	labelled, misses := 0, []string{}
 	half := os.Getenv("TIDE_TOOLSEARCH_HALF")
@@ -110,7 +110,7 @@ func TestSearchQualityBench_Semantic(t *testing.T) {
 		}
 		labelled++
 		rank := 0
-		res := idx.Search(g.Query, 8)
+		res := idx.Search(g.Query, 20)
 		for i, r := range res {
 			for _, want := range g.Tools {
 				if r.Tool.Action == want && rank == 0 {
@@ -123,8 +123,14 @@ func TestSearchQualityBench_Semantic(t *testing.T) {
 				hit[k]++
 			}
 		}
-		if rank == 0 || rank > 4 {
-			misses = append(misses, fmt.Sprintf("MISS %q want %v", g.Query, g.Tools))
+		if rank == 0 || rank > 8 {
+			top := []string{}
+			for i, r := range res {
+				if i < 5 {
+					top = append(top, r.Tool.Action)
+				}
+			}
+			misses = append(misses, fmt.Sprintf("MISS rank=%d %q want %v got %v", rank, g.Query, g.Tools, top))
 		}
 	}
 	for _, k := range ks {
