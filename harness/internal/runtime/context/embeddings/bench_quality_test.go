@@ -100,6 +100,18 @@ func TestSearchQualityBench_Semantic(t *testing.T) {
 	ks := []int{1, 4, 8, 12, 20}
 	hit := map[int]int{}
 	labelled, misses := 0, []string{}
+	if dump := os.Getenv("TIDE_TOOLSEARCH_DUMP"); dump != "" {
+		top := map[string][]string{}
+		for _, g := range gold {
+			for _, r := range idx.Search(g.Query, 20) {
+				top[g.Query] = append(top[g.Query], r.Tool.Action)
+			}
+		}
+		b, _ := json.Marshal(top)
+		if err := os.WriteFile(dump, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	half := os.Getenv("TIDE_TOOLSEARCH_HALF")
 	for gi, g := range gold {
 		if len(g.Tools) == 0 {

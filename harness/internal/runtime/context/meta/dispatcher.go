@@ -330,7 +330,7 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 	if fetch < 50 {
 		fetch = 50
 	}
-	results := idx.Search(query, fetch)
+	results, info := idx.SearchWithInfo(query, fetch)
 
 	hits := make([]map[string]any, 0, limit)
 	var also []map[string]any
@@ -404,14 +404,27 @@ func (m *MetaDispatcher) handleSearchTools(idx *index.ToolIndex, args map[string
 		}
 		note += " If none of them does what you need, search once more describing the result you want; if that finds nothing either, no tool does it: tell the user plainly."
 		out["note"] = note
-		return jsonOutcome(out)
+		return withSearchInfo(jsonOutcome(out), info)
 	}
 	note := "Ranked matches, not your full toolset. To see more: raise `limit`, refine `query`, or call list_categories / browse_category."
 	if detail {
 		note = "params included — call these tools directly with the shown parameters (no get_tool needed). " + note
 	}
 	out["note"] = note
-	return jsonOutcome(out)
+	return withSearchInfo(jsonOutcome(out), info)
+}
+
+// withSearchInfo records on the outcome how the search was ranked, for the trace (never shown to the agent).
+func withSearchInfo(o runtime.ToolOutcome, info index.SearchInfo) runtime.ToolOutcome {
+	if info.Ranking == "" {
+		return o
+	}
+	o.Metadata = map[string]any{"search_ranking": info.Ranking}
+	if info.Decision != "" {
+		o.Metadata["search_decision"] = info.Decision
+		o.Metadata["search_decision_ms"] = info.DecisionMs
+	}
+	return o
 }
 
 // AlsoConsider is how many tools past the search window are listed by name and one line.

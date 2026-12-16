@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/tidert/tidert/harness/internal/runtime"
 	"github.com/tidert/tidert/harness/internal/runtime/context/embeddings"
@@ -53,6 +54,12 @@ type Builder struct {
 
 	// ToolSearchModel names the embedding model tool search ranks with; empty uses embeddings.ToolSearchModel.
 	ToolSearchModel string
+
+	// Reranker is the optional decision model that reorders the best candidates of each search, with how many it
+	// sees and how long a search waits for it. Nil keeps the local ranking.
+	Reranker         index.Reranker
+	RerankCandidates int
+	RerankTimeout    time.Duration
 
 	// Cloud enables the cloud_workspace_bounds prompt section (daemon-wide).
 	Cloud bool
@@ -428,6 +435,9 @@ func (b *Builder) buildArtifacts(ctx context.Context, in runtime.ContextRequest,
 		caps = in.App.Definition.Tools.Capabilities
 	}
 	idx := ib.Build(appActive, caps, in.Agent, universe)
+	if idx != nil && b.Reranker != nil {
+		idx.Reranker, idx.RerankCandidates, idx.RerankTimeout = b.Reranker, b.RerankCandidates, b.RerankTimeout
+	}
 
 	if b.EmbeddingClient != nil && idx != nil && len(idx.Tools) > 0 {
 		model := b.ToolSearchModel

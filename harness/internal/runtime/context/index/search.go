@@ -35,12 +35,19 @@ var KeywordTiebreak = 8.0
 // embedding call fails, BM25 over the tool's name, aliases, tags, description and parameter names decides. A tool the
 // query names exactly always comes first.
 func (i *ToolIndex) Search(query string, limit int) []SearchResult {
+	res, _ := i.SearchWithInfo(query, limit)
+	return res
+}
+
+// SearchWithInfo is Search, and says how the results were ranked.
+func (i *ToolIndex) SearchWithInfo(query string, limit int) ([]SearchResult, SearchInfo) {
+	var info SearchInfo
 	if i == nil || strings.TrimSpace(query) == "" {
-		return nil
+		return nil, info
 	}
 	words := tokenizeWithCamel(query)
 	if len(words) == 0 {
-		return nil
+		return nil, info
 	}
 
 	scores := make(map[string]float64, 32)
@@ -61,7 +68,9 @@ func (i *ToolIndex) Search(query string, limit int) []SearchResult {
 	}
 
 	keyword := i.keywordScores(words)
+	info.Ranking = "keyword"
 	if semantic {
+		info.Ranking = "semantic"
 		top := 0.0
 		for _, s := range keyword {
 			top = math.Max(top, s)
@@ -95,7 +104,7 @@ func (i *ToolIndex) Search(query string, limit int) []SearchResult {
 	}
 
 	if len(scores) == 0 {
-		return nil
+		return nil, info
 	}
 	out := make([]SearchResult, 0, len(scores))
 	for fqn, s := range scores {
@@ -111,10 +120,11 @@ func (i *ToolIndex) Search(query string, limit int) []SearchResult {
 		}
 		return out[a].Tool.FQN < out[b].Tool.FQN
 	})
+	out = i.rerank(query, out, &info)
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
-	return out
+	return out, info
 }
 
 // namesTool reports whether the query is, or contains as a whole word, the tool's full name or its action name. A

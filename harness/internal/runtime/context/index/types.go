@@ -1,6 +1,8 @@
 package index
 
 import (
+	"time"
+
 	"github.com/tidert/tidert/runtime/pkg/harness/tool"
 )
 
@@ -40,6 +42,12 @@ type ToolIndex struct {
 	totalLength float64
 
 	Semantic SemanticSearcher
+
+	// Reranker, when set, lets a decision model reorder the first RerankCandidates results within RerankTimeout
+	// (rerank.go). Nil by default: the operator turns it on.
+	Reranker         Reranker
+	RerankCandidates int
+	RerankTimeout    time.Duration
 
 	Focused bool
 }

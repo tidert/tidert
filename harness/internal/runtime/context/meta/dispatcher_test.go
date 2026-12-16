@@ -717,3 +717,21 @@ func TestSearchTools_Focused_ListsTheNextClosestTools(t *testing.T) {
 		t.Errorf("the note must say how to conclude that no tool does the job: %q", res.Note)
 	}
 }
+
+// The outcome of a search says, for the trace only, how it was ranked and what the decision model did.
+func TestSearchTools_RecordsHowTheSearchWasRanked(t *testing.T) {
+	idx := buildTestIndex(t)
+	d := &meta.MetaDispatcher{IndexLookup: lookupOf(idx)}
+	out := d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.search_tools", Args: map[string]any{"query": "read file"},
+	})
+	if out.Metadata["search_ranking"] != "keyword" {
+		t.Fatalf("metadata = %v, want search_ranking keyword", out.Metadata)
+	}
+	if _, ok := out.Metadata["search_decision"]; ok {
+		t.Fatal("no decision model is configured: no decision entry")
+	}
+	if strings.Contains(out.Parts[0].Text, "search_ranking") {
+		t.Fatal("the ranking is for the trace, not for the agent")
+	}
+}

@@ -37,6 +37,7 @@ type Config struct {
 	Features   map[string]bool `koanf:"features"`
 	Replay     Replay          `koanf:"replay"`
 	Knowledge  Knowledge       `koanf:"knowledge"`
+	ToolSearch ToolSearch      `koanf:"tool_search"`
 }
 
 // Replay lets a conversation be run again against recorded tool results, to
@@ -851,4 +852,26 @@ type VectorStore struct {
 	APIKey    string `koanf:"api_key"`
 	DSN       string `koanf:"dsn"`
 	IndexName string `koanf:"index_name"`
+}
+
+// ToolSearch configures how search_tools ranks an agent's tools.
+type ToolSearch struct {
+	Decision ToolSearchDecision `koanf:"decision"`
+}
+
+// ToolSearchDecision is the optional decision model that reorders the best candidates of each tool search. Off by
+// default: when on, every search sends its text and the candidates' names and descriptions to URL.
+type ToolSearchDecision struct {
+	Enabled bool `koanf:"enabled"`
+	// URL is a System One endpoint: a TideRT gateway's /v1/decisions, https://api.typesafe.ai/v1/systemone, or any
+	// compatible service.
+	URL string `koanf:"url"`
+	// Model names the decision model at that endpoint, for example jev-1.13.0.
+	Model string `koanf:"model"`
+	// APIKeyEnv names the environment variable holding the key; the key itself never goes in the config file.
+	APIKeyEnv string `koanf:"api_key_env"`
+	// Candidates is how many of the best results the model reorders (default 20).
+	Candidates int `koanf:"candidates"`
+	// Timeout bounds the wait for the model; past it the search keeps its own order (default 2s).
+	Timeout time.Duration `koanf:"timeout"`
 }
