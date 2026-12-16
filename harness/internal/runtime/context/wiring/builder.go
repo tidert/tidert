@@ -161,7 +161,12 @@ type cacheKey struct {
 	Toolset string
 }
 
+// EntryIdle is how long a built toolset stays in memory without a turn using it. Building one again takes
+// milliseconds: its vectors are kept apart, per application.
+var EntryIdle = time.Hour
+
 type cacheEntry struct {
+	used      atomic.Int64 // unix nanoseconds of the last turn
 	once      sync.Once
 	idx       *index.ToolIndex
 	tools     []llm.ToolSpec
@@ -184,8 +189,12 @@ func (b *Builder) BuildFor(ctx context.Context, in runtime.ContextRequest) (runt
 		universe = b.universeFor(in.App.Meta.AppID, in.UserID)
 	}
 	key.Toolset = toolsetFingerprint(universe)
-	loaded, _ := b.cache.LoadOrStore(key, &cacheEntry{})
+	loaded, known := b.cache.LoadOrStore(key, &cacheEntry{})
 	entry := loaded.(*cacheEntry)
+	entry.used.Store(time.Now().UnixNano())
+	if !known {
+		b.dropIdle()
+	}
 	entry.once.Do(func() {
 		b.builds.Add(1)
 		entry.idx, entry.tools, entry.focus, entry.mode, entry.sections, entry.dynamic, entry.err = b.buildArtifacts(ctx, in, universe)
@@ -611,6 +620,18 @@ func (b *Builder) IndexFor(appID, agentID, userID string) *index.ToolIndex {
 		return false
 	})
 	return found
+}
+
+// dropIdle frees the toolsets no turn used for EntryIdle. It runs when a new one is built, the only time the cache
+// grows; without it every change of a user's tools would stay in memory until the process stops.
+func (b *Builder) dropIdle() {
+	before := time.Now().Add(-EntryIdle).UnixNano()
+	b.cache.Range(func(k, v any) bool {
+		if used := v.(*cacheEntry).used.Load(); used != 0 && used < before {
+			b.cache.CompareAndDelete(k, v)
+		}
+		return true
+	})
 }
 
 func (b *Builder) Invalidate(appID, appVersion, agentID string) {

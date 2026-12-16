@@ -86,9 +86,12 @@ func (i *ToolIndex) SearchWithInfo(query string, limit int) ([]SearchResult, Sea
 			match[fqn] = "keyword"
 		}
 		if len(scores) == 0 {
-			for _, w := range words {
-				for fqn := range i.prefixes[w] {
-					scores[fqn] += scorePrefix
+			for fqn, t := range i.Tools {
+				if t == nil {
+					continue
+				}
+				if hits, w := prefixMatch(t, words); hits > 0 {
+					scores[fqn] = float64(hits) * scorePrefix
 					match[fqn] = w + "*"
 				}
 			}

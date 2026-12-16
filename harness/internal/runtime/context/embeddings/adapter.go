@@ -160,11 +160,12 @@ func (a *Adapter) vectors(corpus map[string]string) (*SemanticIndex, error) {
 			return nil, err
 		}
 		for i, fqn := range missing {
+			Normalize(out[i]) // once, here: indexes share this vector and never change it
 			vectorCache.put(a.scope, a.model, texts[i], out[i])
 			vecs[fqn] = out[i]
 		}
 	}
-	return NewSemanticIndex(context.Background(), staticClient(vecs), corpusByFQN(fqns))
+	return embeddings.NewSemanticIndexOf(vecs), nil
 }
 
 // DocumentParallelism is how many tool texts are embedded at once while the index is built in the background.
@@ -220,28 +221,6 @@ type indexError string
 func (e indexError) Error() string { return string(e) }
 
 const errVectorCount = indexError("tool search: the embedding worker returned a different number of vectors")
-
-// staticClient hands NewSemanticIndex the vectors already computed, keyed by the FQN it is given as text.
-type staticClient map[string]Vector
-
-func (c staticClient) Embed(_ context.Context, texts []string) ([]Vector, error) {
-	out := make([]Vector, len(texts))
-	for i, t := range texts {
-		v := c[t]
-		cp := make(Vector, len(v))
-		copy(cp, v)
-		out[i] = cp
-	}
-	return out, nil
-}
-
-func corpusByFQN(fqns []string) map[string]string {
-	m := make(map[string]string, len(fqns))
-	for _, f := range fqns {
-		m[f] = f
-	}
-	return m
-}
 
 // vectorCache keeps the tool vectors computed in this process, by scope (the application), model and text, so a
 // rebuilt index of the same application (reloaded, another agent) reuses them instead of embedding again. A scope

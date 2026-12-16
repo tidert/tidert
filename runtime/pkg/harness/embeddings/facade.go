@@ -16,6 +16,7 @@ type MockClient = embeddings.MockClient
 type ModelEmbedder = embeddings.ModelEmbedder
 
 var NewSemanticIndex = embeddings.NewSemanticIndex
+var NewSemanticIndexOf = embeddings.NewSemanticIndexOf
 var Normalize = embeddings.Normalize
 
 const RoleDocument = embeddings.RoleDocument

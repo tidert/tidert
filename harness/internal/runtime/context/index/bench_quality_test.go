@@ -40,7 +40,7 @@ func TestSearchQualityBench(t *testing.T) {
 	read("gold.json", &gold)
 
 	b := NewBuilder()
-	idx := &ToolIndex{Tools: map[string]*IndexedTool{}, Categories: map[string][]string{}, keyword: map[string]map[string]struct{}{}, prefixes: map[string]map[string]struct{}{}, synonyms: b.Synonyms}
+	idx := &ToolIndex{Tools: map[string]*IndexedTool{}, Categories: map[string][]string{}, synonyms: b.Synonyms}
 	for _, c := range catalog {
 		it := &IndexedTool{FQN: "app." + c.Name, Module: "app", Action: c.Name, Description: c.Description}
 		if props, ok := c.Params["properties"].(map[string]any); ok {
@@ -54,7 +54,7 @@ func TestSearchQualityBench(t *testing.T) {
 			}
 		}
 		idx.Tools[it.FQN] = it
-		b.indexTokens(idx, it)
+		idx.addKeywordDoc(it)
 	}
 
 	ks := []int{1, 4, 8}

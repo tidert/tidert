@@ -1,6 +1,10 @@
 package index
 
-import "math"
+import (
+	"math"
+	"slices"
+	"strings"
+)
 
 // Field weights of the keyword ranking. A word of the tool's name says far more about what the tool does than a word
 // of its description, and a parameter name says least.
@@ -20,66 +24,70 @@ const (
 	synonymWeight = 0.8
 )
 
-// bm25Doc is one tool as the keyword ranking sees it: each stemmed word with the weight of the field it came from,
-// and the weighted length used to discount long descriptions.
-type bm25Doc struct {
-	terms  map[string]float64
-	length float64
+// keywordStats is an inverted index: for each stemmed word, the tools that hold it with the weight of the field it
+// came from. A word is stored once however many tools use it, and an index exists per distinct toolset, so its size
+// matters: 327 tools take about a fifth of what per-tool word maps and prefix tables took.
+type keywordStats struct {
+	fqns     []string
+	lengths  []float32 // weighted length of each tool, to discount long descriptions
+	postings map[string][]posting
+	total    float64
 }
 
-func (d *bm25Doc) add(words []string, weight float64) {
-	for _, w := range words {
-		w = stem(w)
-		if w == "" {
-			continue
-		}
-		if _, seen := d.terms[w]; !seen {
-			d.length += weight
-		}
-		if weight > d.terms[w] {
-			d.terms[w] = weight
-		}
-	}
+type posting struct {
+	doc    int32
+	weight float32
 }
 
 func (i *ToolIndex) addKeywordDoc(it *IndexedTool) {
-	if i.docs == nil {
-		i.docs = make(map[string]*bm25Doc)
-		i.docFreq = make(map[string]int)
+	k := &i.words
+	if k.postings == nil {
+		k.postings = make(map[string][]posting)
 	}
-	if old, ok := i.docs[it.FQN]; ok {
-		for w := range old.terms {
-			i.docFreq[w]--
+	if slices.Contains(k.fqns, it.FQN) {
+		return
+	}
+	terms := make(map[string]float32)
+	length := float32(0)
+	add := func(text string, weight float32) {
+		for _, w := range tokenizeWithCamel(text) {
+			w = stem(w)
+			old, seen := terms[w]
+			if !seen {
+				length += weight
+			}
+			terms[w] = max(old, weight)
 		}
-		i.totalLength -= old.length
 	}
-	d := &bm25Doc{terms: make(map[string]float64)}
-	d.add(tokenizeWithCamel(it.Action), weightName)
+	add(it.Action, weightName)
 	for _, a := range it.Aliases {
-		d.add(tokenizeWithCamel(a), weightAlias)
+		add(a, weightAlias)
 	}
 	for _, t := range it.Tags {
-		d.add(tokenizeWithCamel(t), weightTag)
+		add(t, weightTag)
 	}
-	d.add(tokenizeWithCamel(it.Description), weightDescription)
+	add(it.Description, weightDescription)
 	for _, p := range it.Params {
-		d.add(tokenizeWithCamel(p.Name), weightParam)
+		add(p.Name, weightParam)
 	}
-	for w := range d.terms {
-		i.docFreq[w]++
+	doc := int32(len(k.fqns))
+	k.fqns = append(k.fqns, it.FQN)
+	k.lengths = append(k.lengths, length)
+	k.total += float64(length)
+	for w, weight := range terms {
+		k.postings[w] = append(k.postings[w], posting{doc: doc, weight: weight})
 	}
-	i.totalLength += d.length
-	i.docs[it.FQN] = d
 }
 
 // keywordScores ranks every tool against the query words with BM25: a rare word that appears in a tool's name counts
 // most, a common word that appears only in a long description counts least.
 func (i *ToolIndex) keywordScores(words []string) map[string]float64 {
-	n := len(i.docs)
+	k := &i.words
+	n := float64(len(k.fqns))
 	if n == 0 || len(words) == 0 {
 		return nil
 	}
-	avg := i.totalLength / float64(n)
+	avg := k.total / n
 	if avg <= 0 {
 		avg = 1
 	}
@@ -91,28 +99,38 @@ func (i *ToolIndex) keywordScores(words []string) map[string]float64 {
 				w = synonymWeight
 			}
 			s := stem(v)
-			if w > weights[s] {
-				weights[s] = w
-			}
+			weights[s] = max(weights[s], w)
 		}
 	}
 	scores := make(map[string]float64)
 	for term, qw := range weights {
-		df := i.docFreq[term]
-		if df == 0 {
+		list := k.postings[term]
+		if len(list) == 0 {
 			continue
 		}
-		idf := math.Log(1 + (float64(n)-float64(df)+0.5)/(float64(df)+0.5))
-		for fqn, d := range i.docs {
-			tf := d.terms[term]
-			if tf == 0 {
-				continue
-			}
-			norm := tf * (bm25K1 + 1) / (tf + bm25K1*(1-bm25B+bm25B*d.length/avg))
-			scores[fqn] += qw * idf * norm
+		df := float64(len(list))
+		idf := math.Log(1 + (n-df+0.5)/(df+0.5))
+		for _, p := range list {
+			tf := float64(p.weight)
+			norm := tf * (bm25K1 + 1) / (tf + bm25K1*(1-bm25B+bm25B*float64(k.lengths[p.doc])/avg))
+			scores[k.fqns[p.doc]] += qw * idf * norm
 		}
 	}
 	return scores
+}
+
+// prefixMatch counts the query words that start a word of the tool's name, module or aliases.
+func prefixMatch(t *IndexedTool, words []string) (hits int, first string) {
+	names := tokenizeWithCamel(t.Action + " " + t.Module + " " + strings.Join(t.Aliases, " "))
+	for _, w := range words {
+		if slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, w) }) {
+			hits++
+			if first == "" {
+				first = w
+			}
+		}
+	}
+	return hits, first
 }
 
 // stem folds the common English endings so "invoices", "invoicing" and "invoiced" meet "invoice". It is deliberately

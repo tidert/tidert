@@ -158,6 +158,7 @@ embeddings internal/application/embeddings
 	MockClient
 	ModelEmbedder
 	NewSemanticIndex
+	NewSemanticIndexOf
 	Normalize
 	RoleDocument
 	RoleQuery

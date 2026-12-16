@@ -135,9 +135,11 @@ func NewONNXFromSpec(modelDir, modelFile string, spec models.Spec) (Backend, err
 	if err != nil {
 		return nil, err
 	}
-	pool := make(chan *ort.DynamicAdvancedSession, len(sessions))
-	for _, s := range sessions {
-		pool <- s
+	pool := make(chan *ort.DynamicAdvancedSession, len(sessions)*runsPerSession)
+	for range runsPerSession {
+		for _, s := range sessions {
+			pool <- s
+		}
 	}
 	fmt.Fprintf(os.Stderr, "worker-embeddings: %d session(s) in pool\n", len(sessions))
 

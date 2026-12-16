@@ -30,16 +30,10 @@ type ToolIndex struct {
 	Tools      map[string]*IndexedTool
 	Categories map[string][]string
 
-	keyword map[string]map[string]struct{}
-
-	prefixes map[string]map[string]struct{}
-
 	synonyms *SynonymTable
 
-	// docs, docFreq and totalLength hold the keyword ranking's statistics (bm25.go), filled as tools are indexed.
-	docs        map[string]*bm25Doc
-	docFreq     map[string]int
-	totalLength float64
+	// words holds the keyword ranking's statistics (bm25.go), filled as tools are indexed.
+	words keywordStats
 
 	Semantic SemanticSearcher
 

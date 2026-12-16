@@ -18,7 +18,7 @@ func TestPoolSize(t *testing.T) {
 	}{
 		{"tool search loads one copy whatever the machine", tool, 64, "", 1, 4},
 		{"tool search on a small machine", tool, 2, "", 1, 2},
-		{"documents scale with the processors", docs, 16, "", 4, 4},
+		{"documents share one copy on more threads", docs, 64, "", 1, 8},
 		{"documents on a small machine", docs, 2, "", 1, 2},
 		{"the operator decides", tool, 16, "2", 2, 4},
 		{"a bad override is ignored", tool, 16, "many", 1, 4},
