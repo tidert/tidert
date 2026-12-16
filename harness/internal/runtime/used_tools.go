@@ -80,3 +80,8 @@ func appRuntime(app *appmgr.RuntimeApp) *schema.RuntimeBlock {
 	}
 	return app.Definition.Runtime
 }
+
+// promotesFoundTools reports whether a tool found or run indirectly joins the tool list at the next step of the turn.
+func promotesFoundTools(app *appmgr.RuntimeApp, agent *schema.Agent) bool {
+	return schema.AddUsedOf(appRuntime(app), agent) != schema.AddUsedAtCompaction
+}

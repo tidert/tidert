@@ -1415,7 +1415,7 @@ func (e *Engine) runPhases(
 		// the behavior/context blocks.)
 		// With tool_focus.add_used: at_compaction the list stays as it is for the whole turn: a found tool is called through
 		// execute_tool, and the provider's cache of the conversation is not lost at the next step.
-		if schema.AddUsedOf(appRuntime(app), agent) != schema.AddUsedAtCompaction {
+		if promotesFoundTools(app, agent) {
 			tools, promoted = promoteFound(tools, reachable, resp.ToolCalls, outcomes, promoted)
 		}
 		if snap.ActiveMode != "" && snap.ActiveMode != appliedMode {

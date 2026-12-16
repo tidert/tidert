@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
 	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
@@ -47,5 +48,16 @@ func TestUsedToolsInList_AtCompactionKeepsTheListPutBetweenCompactions(t *testin
 	agentNow := &schema.Agent{ToolFocus: &schema.ToolFocus{AddUsed: schema.AddUsedImmediately}}
 	if got := usedToolsInList(snap, at, agentNow); len(got) != 2 {
 		t.Fatalf("the agent's own setting wins over the app's: %v", got)
+	}
+}
+
+func TestPromotesFoundTools_OnlyWhenTheListMayChangeMidTurn(t *testing.T) {
+	app := &appmgr.RuntimeApp{Definition: &schema.AppDefinition{Runtime: &schema.RuntimeBlock{}}}
+	if !promotesFoundTools(app, nil) || !promotesFoundTools(nil, nil) {
+		t.Fatal("by default a found tool joins the list at the next step")
+	}
+	app.Definition.Runtime.ToolFocus = &schema.ToolFocus{AddUsed: schema.AddUsedAtCompaction}
+	if promotesFoundTools(app, nil) {
+		t.Fatal("at_compaction keeps the list as it is for the whole turn")
 	}
 }
