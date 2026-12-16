@@ -89,7 +89,6 @@ const (
 	CodeUnknownEnumHint     Code = "TRT-W0007"
 	CodeModeNotSet          Code = "TRT-W0008"
 	CodeAgentNoInstructions Code = "TRT-W0014"
-	CodeWeakSecurityMatcher Code = "TRT-W0010"
 	CodeMissingMountFile    Code = "TRT-W0011"
 	CodeUndeclaredVariable  Code = "TRT-W0012"
 	CodeToolNotGranted      Code = "TRT-W0013"
