@@ -17,10 +17,10 @@ func TestFallback_AnUnsetVariableTakesTheDefault(t *testing.T) {
 		e.Register("env", r)
 		e.Register("secret", SecretResolver(nil))
 		for src, want := range map[string]string{
-			"{{env.TEST_FALLBACK_UNSET ?? 'off'}}":                         "off",
-			"{{env.TEST_FALLBACK_SET ?? 'off'}}":                           "observe",
+			"{{env.TEST_FALLBACK_UNSET ?? 'off'}}":                        "off",
+			"{{env.TEST_FALLBACK_SET ?? 'off'}}":                          "observe",
 			"{{env.TEST_FALLBACK_UNSET ?? env.TEST_FALLBACK_SET ?? 'x'}}": "observe",
-			"{{secret.TOKEN ?? 'dev'}}":                                     "{{secret.TOKEN}}",
+			"{{secret.TOKEN ?? 'dev'}}":                                   "{{secret.TOKEN}}",
 		} {
 			if got, err := e.ResolveString(src); err != nil || got != want {
 				t.Errorf("%s: %s = %q, %v; want %q", name, src, got, err, want)
