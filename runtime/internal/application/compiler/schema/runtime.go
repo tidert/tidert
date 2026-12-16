@@ -57,9 +57,9 @@ type SubAgentsConfig struct {
 type ToolFocus struct {
 	Core   []string `yaml:"core,omitempty" json:"core,omitempty"`
 	Budget int      `yaml:"budget,omitempty" json:"budget,omitempty"`
-	// AddUsed says when a tool the conversation ran joins the model's tool list: immediately (the default), or
-	// at_compaction. Each change of the list makes the provider read the whole prompt again, uncached; until then the
-	// agent calls the tool through execute_tool.
+	// AddUsed says when a tool the agent found or ran joins the model's tool list: immediately (the default: at the
+	// next step), or at_compaction. Each change of the list makes the provider read the whole prompt again, uncached;
+	// until then the agent calls the tool through execute_tool.
 	AddUsed ToolFocusAddUsed `yaml:"add_used,omitempty" json:"add_used,omitempty"`
 }
 
