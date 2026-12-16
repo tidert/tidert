@@ -146,6 +146,9 @@ Every key also reads from the environment: `TIDE_TOOL_SEARCH__DECISION__ENABLED=
 - **Never on the hot path.** The worker starts at once and loads the model in
   the background; an app's vectors are computed in the background too. Until
   they are ready, search ranks by keywords. The first turn never waits.
+- **Memory**: about 430 MB in the embeddings worker, whatever the number of
+  processors (590 MB for a moment while it loads). Count it in your container's
+  limit, or set `workers.embeddings.disabled: true` to rank by keywords.
 - **Behind a proxy**: `HTTPS_PROXY` is honoured.
 - **From a mirror**: set `HF_ENDPOINT` to your mirror of Hugging Face.
 - **Without network**: put `model_quantized.onnx` and `tokenizer.json` in

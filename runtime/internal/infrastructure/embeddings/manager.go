@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 
@@ -225,6 +226,8 @@ func (m *Manager) load(ctx context.Context, spec models.Spec) (backend.Backend, 
 		}
 		return nil, fmt.Errorf("embeddings: load %s: %w", spec.ID, err)
 	}
+	// Reading the tokenizer leaves several times its size as garbage: give it back now, the worker then sits idle.
+	debug.FreeOSMemory()
 	m.log.Info("embeddings: model loaded", "model", be.Model(), "dim", be.Dimension(), "pooling", spec.Pooling)
 	return be, nil
 }

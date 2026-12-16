@@ -99,7 +99,7 @@ workers:
     per_provider_concurrency:
       ollama: 64           # a local model serves few calls at once
 
-  # Embeddings: tool search ranks tools by meaning with a local model (multilingual-e5-base, 279 MB), downloaded
+  # Embeddings: tool search ranks tools by meaning with a local model (multilingual-e5-base: 279 MB on disk, about 430 MB of memory), downloaded
   # on first use from a pinned revision and checked against its SHA-256. HTTPS_PROXY and HF_ENDPOINT (a mirror)
   # are honoured; without network, put the files in model_dir/<model>/ beforehand. Until the model is ready, and
   # when it cannot be loaded, tool search ranks by keywords.

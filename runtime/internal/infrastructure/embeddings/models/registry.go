@@ -50,6 +50,11 @@ type Spec struct {
 	// SHA256 holds the expected checksum of each file by name. A model with checksums is never replaced by the
 	// deterministic fallback: a file that is missing, altered or not loadable is an error the caller sees.
 	SHA256 map[string]string
+
+	// Sessions is how many copies of the model are loaded and Threads how many threads each runs on. Zero sizes both
+	// from the machine's processors, for bulk document indexing; every copy costs the model's full memory.
+	Sessions int
+	Threads  int
 }
 
 const Default = "paraphrase-multilingual-MiniLM-L12-v2"
@@ -74,6 +79,9 @@ var catalogue = map[string]Spec{
 			"model_quantized.onnx": "df7a9a29309e3ad491e1783adf8baee710262cc06079c7cbab63c630277fac94",
 			"tokenizer.json":       "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
 		},
+		// One copy answers a search in about 10 ms and takes about 400 MB; sized from 16 processors it took 1.3 GB.
+		Sessions: 1,
+		Threads:  4,
 	},
 	"paraphrase-multilingual-MiniLM-L12-v2": {
 		ID:        "paraphrase-multilingual-MiniLM-L12-v2",
