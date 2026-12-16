@@ -156,10 +156,14 @@ embeddings internal/application/embeddings
 	EmbeddingClient
 	EmbeddingDim
 	MockClient
+	ModelEmbedder
 	NewSemanticIndex
 	Normalize
+	RoleDocument
+	RoleQuery
 	SemanticHit
 	SemanticIndex
+	ToolSearchModel
 	Vector
 
 errclass internal/application/errclass

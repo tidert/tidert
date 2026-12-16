@@ -65,6 +65,7 @@ func Build(h harness.Host) (harness.Harness, error) {
 	contextBuilder := wiring.New(h.Actions)
 	if h.Embeddings != nil {
 		contextBuilder = contextBuilder.WithEmbeddings(h.Embeddings)
+		contextBuilder.ToolSearchModel = h.ToolSearchModel
 	}
 	contextBuilder = contextBuilder.WithCloud(h.Config.Server.Cloud)
 	contextBuilder = contextBuilder.WithKnowledge(h.Knowledge)

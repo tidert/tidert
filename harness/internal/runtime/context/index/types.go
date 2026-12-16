@@ -34,6 +34,11 @@ type ToolIndex struct {
 
 	synonyms *SynonymTable
 
+	// docs, docFreq and totalLength hold the keyword ranking's statistics (bm25.go), filled as tools are indexed.
+	docs        map[string]*bm25Doc
+	docFreq     map[string]int
+	totalLength float64
+
 	Semantic SemanticSearcher
 
 	Focused bool

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sort"
 	"strings"
@@ -49,6 +50,9 @@ type Builder struct {
 	Assembler *prompt.Assembler
 
 	EmbeddingClient embeddings.EmbeddingClient
+
+	// ToolSearchModel names the embedding model tool search ranks with; empty uses embeddings.ToolSearchModel.
+	ToolSearchModel string
 
 	// Cloud enables the cloud_workspace_bounds prompt section (daemon-wide).
 	Cloud bool
@@ -426,11 +430,17 @@ func (b *Builder) buildArtifacts(ctx context.Context, in runtime.ContextRequest,
 	idx := ib.Build(appActive, caps, in.Agent, universe)
 
 	if b.EmbeddingClient != nil && idx != nil && len(idx.Tools) > 0 {
-		semIdx, err := embeddings.NewSemanticIndex(ctx, b.EmbeddingClient,
-			embeddings.BuildCorpus(idx.Tools))
-		if err == nil && semIdx != nil {
-			embeddings.Attach(idx, semIdx, b.EmbeddingClient)
+		model := b.ToolSearchModel
+		if model == "" {
+			model = embeddings.ToolSearchModel
 		}
+		// The vectors are computed in the background: the first turn never waits for the model, and searches rank
+		// by keywords until the vectors are ready.
+		scope := ""
+		if in.App != nil && in.App.Meta != nil {
+			scope = in.App.Meta.AppID
+		}
+		embeddings.AttachAsync(idx, b.EmbeddingClient, model, scope, slog.Default())
 	}
 
 	planner := b.Planner

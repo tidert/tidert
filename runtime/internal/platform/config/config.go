@@ -181,19 +181,24 @@ type WorkerTokenizer struct {
 }
 
 type WorkerEmbeddings struct {
-	Count         int           `koanf:"count"`
-	BinaryPath    string        `koanf:"binary_path"`
-	Backend       string        `koanf:"backend"`
-	ModelDir      string        `koanf:"model_dir"`
-	Quantized     bool          `koanf:"quantized"`
-	Device        string        `koanf:"device"`
-	StartTimeout  time.Duration `koanf:"start_timeout"`
-	StopTimeout   time.Duration `koanf:"stop_timeout"`
-	BackoffMin    time.Duration `koanf:"backoff_min"`
-	BackoffMax    time.Duration `koanf:"backoff_max"`
-	MaxFailures   int           `koanf:"max_failures"`
-	HealthEvery   time.Duration `koanf:"health_every"`
-	ClientTimeout time.Duration `koanf:"client_timeout"`
+	// Count is how many embeddings workers run. Zero starts one unless Disabled: tool search ranks by meaning with it.
+	Count int `koanf:"count"`
+	// Disabled keeps the embeddings worker off: tool search then ranks by keywords, and knowledge bases cannot embed.
+	Disabled bool `koanf:"disabled"`
+	// ToolSearchModel names the model tool search embeds with (a models catalogue id); empty uses the default.
+	ToolSearchModel string        `koanf:"tool_search_model"`
+	BinaryPath      string        `koanf:"binary_path"`
+	Backend         string        `koanf:"backend"`
+	ModelDir        string        `koanf:"model_dir"`
+	Quantized       bool          `koanf:"quantized"`
+	Device          string        `koanf:"device"`
+	StartTimeout    time.Duration `koanf:"start_timeout"`
+	StopTimeout     time.Duration `koanf:"stop_timeout"`
+	BackoffMin      time.Duration `koanf:"backoff_min"`
+	BackoffMax      time.Duration `koanf:"backoff_max"`
+	MaxFailures     int           `koanf:"max_failures"`
+	HealthEvery     time.Duration `koanf:"health_every"`
+	ClientTimeout   time.Duration `koanf:"client_timeout"`
 }
 
 type WorkerPool struct {

@@ -13,10 +13,17 @@ type EmbeddingClient = embeddings.EmbeddingClient
 const EmbeddingDim = embeddings.EmbeddingDim
 
 type MockClient = embeddings.MockClient
+type ModelEmbedder = embeddings.ModelEmbedder
 
 var NewSemanticIndex = embeddings.NewSemanticIndex
 var Normalize = embeddings.Normalize
 
+const RoleDocument = embeddings.RoleDocument
+const RoleQuery = embeddings.RoleQuery
+
 type SemanticHit = embeddings.SemanticHit
 type SemanticIndex = embeddings.SemanticIndex
+
+const ToolSearchModel = embeddings.ToolSearchModel
+
 type Vector = embeddings.Vector

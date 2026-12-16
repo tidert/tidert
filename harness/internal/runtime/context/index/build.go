@@ -123,6 +123,7 @@ func (b *Builder) indexTokens(idx *ToolIndex, it *IndexedTool) {
 	for _, t := range tokenizeWithCamel(it.Description) {
 		add(t)
 	}
+	idx.addKeywordDoc(it)
 }
 
 func (b *Builder) MergeExtra(idx *ToolIndex, specs []llm.ToolSpec) {
