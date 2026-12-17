@@ -375,7 +375,8 @@ func (d *Daemon) maybeTriggerCompaction(sessionID string, inflight bool, total i
 	if d.sessionRunner != nil && d.sessionRunner.IsRunning(sessionID) {
 		return
 	}
-	if total < contextsvc.CompactionTriggerPoint(maxTokens, threshold) {
+	trigger := contextsvc.CompactionTriggerPoint(maxTokens, threshold)
+	if total < trigger {
 		return
 	}
 	// Cooldown: skip if we attempted a proactive compaction for this session
@@ -392,7 +393,8 @@ func (d *Daemon) maybeTriggerCompaction(sessionID string, inflight bool, total i
 	if d.sessionRunner != nil {
 		jwt = d.sessionRunner.LastJWT(sessionID)
 	}
-	ctx := llm.WithUserJWT(context.Background(), jwt)
+	ctx := contextcompact.WithCause(llm.WithUserJWT(context.Background(), jwt),
+		contextcompact.Cause{Reason: contextcompact.CauseThresholdAtRest, Measured: total, Trigger: trigger, Limit: maxTokens})
 	safego.Go("daemon.proactiveCompaction", func() {
 		if err := d.compactor.CompactSession(ctx, sessionID, "", 0); err != nil {
 			d.logger.Warn("context: proactive compaction failed",

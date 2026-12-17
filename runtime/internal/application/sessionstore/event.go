@@ -443,6 +443,13 @@ type CompactPayload struct {
 }
 
 type ContextCompactPayload struct {
+	// Reason is why the compaction fired (contextcompact.Cause), and the sizes it was decided on, in tokens: the context,
+	// the compaction point, the most a request may hold, and what the provider counted when it refused a request.
+	Reason           string   `json:"reason,omitempty"`
+	MeasuredTokens   int      `json:"measured_tokens,omitempty"`
+	TriggerTokens    int      `json:"trigger_tokens,omitempty"`
+	LimitTokens      int      `json:"limit_tokens,omitempty"`
+	ProviderTokens   int      `json:"provider_tokens,omitempty"`
 	CutoffSeq        uint64   `json:"cutoff_seq"`
 	Summary          string   `json:"summary,omitempty"`
 	KeepRecent       int      `json:"keep_recent,omitempty"`

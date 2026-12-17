@@ -40,7 +40,9 @@ func (e *Engine) refused(ctx context.Context, in TurnInput, agent *schema.Agent,
 			keep = agent.Brain.Context.KeepRecent
 		}
 		PingTurnKeepalive(ctx)
-		if err := e.Compactor.CompactSession(ctx, in.SessionID, pol.strategy, contextcompact.EmergencyKeepRecent(keep)); err != nil {
+		cctx := contextcompact.WithCause(ctx, contextcompact.Cause{Reason: contextcompact.CauseProviderRefused,
+			Measured: pp.measure.total(), Limit: promptCeiling(pp.ledger.window(pp.window), agent.Brain), Provider: contextcompact.RequestedFromOverflow(cause)})
+		if err := e.Compactor.CompactSession(cctx, in.SessionID, pol.strategy, contextcompact.EmergencyKeepRecent(keep)); err != nil {
 			e.Logger.Warn("runtime: compacting after a refusal failed; the request is fitted instead",
 				slog.String("session_id", in.SessionID), slog.String("err", err.Error()))
 		}

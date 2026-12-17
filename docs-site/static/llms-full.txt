@@ -4307,7 +4307,7 @@ runtime:
     compression_trigger: 0.95   # default: share of the limit that starts compaction
     compaction_target: 0.30     # default: share of the window compaction aims for
     summary_max_tokens: 2048    # default
-    auto_compact: true          # inject a default compact hook
+    auto_compact: true          # compact by itself at the trigger
     summary_brain:              # optional - a cheaper/faster brain just for summarizing
       provider: deepseek
       model: deepseek-chat
@@ -4443,18 +4443,44 @@ runtime:
         keep_last: 10
 ```
 
-If you already declare a `compact_context` hook, TideRT does
-not add a second auto-compact hook on top.
+The hook comes on top of the automatic compaction. To compact only
+from your hook, set `auto_compact: false`.
 
-There's a second, separate compaction check besides the hook:
-the engine also watches pressure **continuously during the
-turn** (not just once at `turn_start`, where the hook fires),
-so a single turn that racks up many tool calls can get compacted
-mid-turn before it ever reaches the hook's own threshold. This
-one is always on with `auto_compact` (no way to declare it as a
-hook, since it isn't one) and defaults to a slightly lower
-threshold (0.95 vs. the hook's 0.97) - in practice it's usually
-the one that fires first.
+## When and why a compaction fires
+
+With `auto_compact`, the engine measures every request before it sends
+it, the first of a turn like the ones after a tool call, and compacts
+when the request reaches the compaction point. There is one measure
+and one point. The only other automatic compaction follows a provider
+that refuses a request as too long.
+
+An automatic compaction must free at least a tenth of the limit. When
+the messages that can leave the context hold less than that, none is
+made: the conversation would be summarized again at the next turn for
+nothing.
+
+Each compaction records its reason and the sizes it was decided on, in
+its `context_compacted` event, in the `context compacted` log line and
+on the turn's trace:
+
+| `reason` | What happened |
+|----------|---------------|
+| `threshold` | During a turn, the next request reached the compaction point |
+| `threshold_at_rest` | Between two turns, the context was at or above it |
+| `provider_refused` | The provider refused the request as too long |
+| `model_change` | The session moved to a model whose compaction point is lower |
+| `requested` | A person or a client asked for it |
+| `hook` | A `compact_context` hook of the app ran |
+| `recap_update` | No message left the context: the recap of an earlier compaction was completed |
+
+| Field | Tokens |
+|-------|--------|
+| `measured_tokens` | Size of the context when it was decided |
+| `trigger_tokens` | The compaction point |
+| `limit_tokens` | The most a request may hold |
+| `provider_tokens` | What the provider counted, when it refused a request |
+| `tokens_freed` | What left the context, the new recap deducted |
+| `new_context_tokens` | Size of the context after it |
 
 ## Strategies
 
@@ -9543,7 +9569,7 @@ ContextConfig ::= {
                     [ output_reserved: int ],                  # default 4096
                     [ strategy: ("truncate" | "summarize") ],  # default "summarize"
                     [ keep_recent: int ],                      # default 6
-                    [ compression_trigger: float [0, 1] ],     # default 0.97
+                    [ compression_trigger: float [0, 1] ],     # default 0.95
                     [ compaction_target: float ],              # default 0.30
                     [ summary_max_tokens: int ],               # default 2048
                     [ auto_compact: bool ],                    # default true

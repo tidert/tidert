@@ -363,6 +363,7 @@ func (m *summarySlider) consolidate(sid string) {
 			AppID:     snap.AppID,
 			UserID:    snap.UserID,
 			CtxCompact: &sessionstore.ContextCompactPayload{
+				Reason:        contextcompact.CauseRecapUpdate,
 				CutoffSeq:     now.CutoffSeq,
 				Summary:       contextcompact.FrameSummary(merged),
 				KeepRecent:    now.KeepRecent,

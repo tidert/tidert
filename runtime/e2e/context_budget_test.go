@@ -115,6 +115,19 @@ func runBudget(t *testing.T, b budgetRun) {
 	t.Logf("RESULT %s scale %.2f tools %v window %d: %d messages, %d model calls (%d summaries): %d refused, compactions %d, fitted %d, mean request %d tokens (%.0f%% of the window), peak %d; turn median %v, p95 %v, max %v",
 		b.model, b.scale, b.tools, window, b.messages, len(sizes), rt.llm.summaryCount(), refused, compactions, fitted, sum/max(len(sizes), 1), float64(sum)/float64(max(len(sizes), 1))/float64(window)*100, peak,
 		took[len(took)/2], took[len(took)*95/100], took[len(took)-1])
+	for _, line := range regexp.MustCompile(`context compacted.*`).FindAllString(regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(string(log), ""), -1) {
+		f := map[string]string{}
+		for _, kv := range regexp.MustCompile(`(\w+)=(\S+)`).FindAllStringSubmatch(line, -1) {
+			f[kv[1]] = kv[2]
+		}
+		n := func(k string) int { v, _ := strconv.Atoi(f[k]); return v }
+		if f["reason"] != "threshold" && f["reason"] != "threshold_at_rest" && f["reason"] != "provider_refused" {
+			t.Errorf("a compaction nobody asked for: %s", line)
+		}
+		if f["reason"] != "provider_refused" && (n("trigger") <= 0 || n("measured") < n("trigger") || n("freed") < n("limit")/10) {
+			t.Errorf("an automatic compaction fires at the compaction point and frees a tenth of the limit: %s", line)
+		}
+	}
 	allowed := 0
 	if b.scale > 0 {
 		allowed = 1

@@ -75,11 +75,19 @@ func contextBudgetPoint(cfg *schema.ContextConfig, brain schema.Brain, window in
 	if cfg != nil && cfg.CompressionTrigger > 0 {
 		trigger = cfg.CompressionTrigger
 	}
+	return contextsvc.CompactionTriggerPoint(contextLimit(cfg, window), trigger)
+}
+
+// contextLimit is the most a request may hold: the window without the room kept for the answer.
+func contextLimit(cfg *schema.ContextConfig, window int) int {
 	reserved := contextsvc.DefaultOutputReserved
 	if cfg != nil && cfg.OutputReserved > 0 {
 		reserved = cfg.OutputReserved
 	}
-	return contextsvc.CompactionTriggerPoint(max(window-reserved, 1), trigger)
+	if window <= reserved {
+		return window
+	}
+	return window - reserved
 }
 
 // near says whether the session's context is close enough to its compaction point to prepare summaries for it.
@@ -243,6 +251,7 @@ func (m *summaryMaintainer) prepare(sid string) {
 	}
 
 	cfg, brain, agentID, byok := m.compactor.resolveContextConfig(context.Background(), snap.AppID, sid)
+	snap.Messages = contextcompact.Sized(snap.Messages, contextcompact.ObsParamsOf(cfg), brain.Model)
 	keep := 0
 	if cfg != nil {
 		keep = cfg.KeepRecent
@@ -426,6 +435,7 @@ func (m *summaryMaintainer) recoverFromLog(sid string, snap sessionstore.Session
 		AppID:     cur.AppID,
 		UserID:    cur.UserID,
 		CtxCompact: &sessionstore.ContextCompactPayload{
+			Reason:        contextcompact.CauseRecapUpdate,
 			CutoffSeq:     cc.CutoffSeq,
 			Summary:       res.Summary,
 			KeepRecent:    cc.KeepRecent,
