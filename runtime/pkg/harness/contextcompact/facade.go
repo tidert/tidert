@@ -22,5 +22,6 @@ const StrategyTruncate = contextcompact.StrategyTruncate
 
 var StripKeyFactsSection = contextcompact.StripKeyFactsSection
 var Truncate = contextcompact.Truncate
+var RequestedFromOverflow = contextcompact.RequestedFromOverflow
 var WindowFromOverflow = contextcompact.WindowFromOverflow
 var WithHotPath = contextcompact.WithHotPath

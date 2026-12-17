@@ -67,6 +67,8 @@ func sumTokensRange(msgs []sessionstore.Message, from, to int, model string) int
 
 // tokensOf is a message's count: the one stored with it when it was made for this model, and otherwise its text counted
 // now. Counting an uncounted message as 0 meant a long conversation never reached the budget, and was never cut.
+func MessageTokens(m *sessionstore.Message, model string) int { return tokensOf(m, model) }
+
 func tokensOf(m *sessionstore.Message, model string) int {
 	if m.Tokens > 0 && (model == "" || m.TokensModel == "" || m.TokensModel == model) {
 		return m.Tokens

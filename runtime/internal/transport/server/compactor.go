@@ -173,7 +173,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	if strategy == contextcompact.StrategySummarize {
 		effectiveStrategy = contextcompact.StrategySummarize
 	}
-	tokensBefore := exactMessageTokens(snap.Messages)
+	tokensBefore := messageTokens(snap.Messages, brain.Model)
 
 	if _, err = c.store.AppendDurable(ctx, sessionstore.Event{
 		Type:      sessionstore.EventContextCompacting,
@@ -257,7 +257,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 		return ctx.Err()
 	}
 
-	postMessages := exactMessageTokens(res.Messages)
+	postMessages := messageTokens(res.Messages, brain.Model)
 	var pins []uint64
 	if c.pin && res.CutoffSeq > 0 {
 		cutIdx := 0
@@ -268,7 +268,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 		for _, m := range snap.Messages[:cutIdx] {
 			for _, p := range pins {
 				if p == m.Seq {
-					postMessages += m.Tokens
+					postMessages += contextcompact.MessageTokens(&m, brain.Model)
 				}
 			}
 		}
@@ -991,10 +991,12 @@ func plainText(m sessionstore.Message) string {
 	return strings.Join(parts, " ")
 }
 
-func exactMessageTokens(msgs []sessionstore.Message) int {
+// messageTokens is the size of messages for model: their stored count when it was made for it, and otherwise their text
+// counted now. A message nobody had counted yet, the recap first, weighed 0.
+func messageTokens(msgs []sessionstore.Message, model string) int {
 	total := 0
 	for i := range msgs {
-		total += msgs[i].Tokens
+		total += contextcompact.MessageTokens(&msgs[i], model)
 	}
 	return total
 }

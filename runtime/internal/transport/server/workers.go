@@ -276,7 +276,13 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 	snap := st.Snapshot()
 
 	total, system, tools, messages := r.Total, r.System, r.Tools, r.Messages
-	if snap.ContextProviderTokens > total {
+	measured := false
+	if em, ok := d.engine.(harness.ContextMeasurer); ok {
+		if m, ok := em.MeasureContext(r.SessionID, d.sessionWindowBrain(snap).Model); ok && m.Total > 0 {
+			total, system, tools, messages, measured = m.Total, m.System, m.Tools, m.Messages, true
+		}
+	}
+	if !measured && snap.ContextProviderTokens > total {
 		total = snap.ContextProviderTokens
 	}
 
@@ -327,6 +333,7 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 		Type:      sessionstore.EventContextTokens,
 		SessionID: r.SessionID,
 		CtxTokens: &sessionstore.ContextTokensPayload{
+			Measured:    measured,
 			Total:       total,
 			System:      system,
 			Tools:       tools,

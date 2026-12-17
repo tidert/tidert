@@ -479,12 +479,15 @@ type MessageTokensPayload struct {
 }
 
 type ContextTokensPayload struct {
-	Total    int `json:"total"`
-	System   int `json:"system,omitempty"`
-	Tools    int `json:"tools,omitempty"`
-	Messages int `json:"messages,omitempty"`
-	Window   int `json:"window,omitempty"`
-	Limit    int `json:"limit,omitempty"`
+	// Measured is true when Total is the engine's own measure of the next request: it is the context, and no other count
+	// replaces it.
+	Measured bool `json:"measured,omitempty"`
+	Total    int  `json:"total"`
+	System   int  `json:"system,omitempty"`
+	Tools    int  `json:"tools,omitempty"`
+	Messages int  `json:"messages,omitempty"`
+	Window   int  `json:"window,omitempty"`
+	Limit    int  `json:"limit,omitempty"`
 	// WindowKnown says whether Window/Limit are an answer or an absence.
 	// Without it a client cannot tell "this model's window is 0" from "we
 	// could not resolve it yet", and draws a full gauge at 0 % on a session

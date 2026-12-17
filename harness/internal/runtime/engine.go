@@ -1502,6 +1502,7 @@ func (e *Engine) PreWarmSession(sessionID, appID string) {
 		return
 	}
 	e.recordContextParts(sessionID, res.SystemPrompt, res.Tools)
+	e.rememberParts(sessionID, agent.Brain, res.SystemPrompt, res.Tools)
 }
 
 type promptBlocks []string

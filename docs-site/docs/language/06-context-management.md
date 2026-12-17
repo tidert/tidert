@@ -49,7 +49,7 @@ runtime:
     output_reserved: 4096       # room left for the model reply
     strategy: summarize         # truncate | summarize
     keep_recent: 6              # default: recent messages kept verbatim
-    compression_trigger: 0.97   # default: pressure that starts compaction
+    compression_trigger: 0.95   # default: share of the limit that starts compaction
     compaction_target: 0.30     # default: share of the window compaction aims for
     summary_max_tokens: 2048    # default
     auto_compact: true          # inject a default compact hook
@@ -264,7 +264,10 @@ and every call then pays for it. Three settings keep it in check:
 - **`max_tokens`** under `brain.context` or `runtime.context` treats the
   window as smaller than the model's. Compaction then fires at
   `compression_trigger` of it and brings the context back to
-  `compaction_target` of it. Pick the context the agent really needs,
+  `compaction_target` of it. With the default trigger, compaction fires
+  a tenth of the limit before it, at least 2,000 tokens and at most
+  13,000 (a quarter of a very small limit); a trigger the app sets is
+  used as it is. Pick the context the agent really needs,
   not the largest the model accepts.
 - **`summary_brain`** writes the summaries with a cheaper model.
 - **The summary tree and recall** keep the recap small and stable while
@@ -484,6 +487,8 @@ To let an app remember a user from one conversation to the next, set
 | `summary_max_tokens` | `TIDE_CONTEXT_SUMMARY_MAX_TOKENS` | 2048 | Largest recap, for apps that do not set their own `summary_max_tokens`. |
 | `bg_summary` | `TIDE_CONTEXT_BG_SUMMARY` | on | Prepares summaries in the background so that a compaction applies one without waiting. `off` writes the summary during the compaction. |
 | `bg_summary_start` | `TIDE_CONTEXT_BG_SUMMARY_START` | 0.5 | Share of the compaction point from which summaries are prepared in the background. Before it, no summary call is made: a short conversation costs no model call beyond its own. |
+| `bg_summary_step` | `TIDE_CONTEXT_BG_SUMMARY_STEP` | 0.1 | Share of the window the messages not yet in the prepared summary must hold before it is made again. Far from the compaction point, a summary is not remade after every turn. |
+| `bg_summary_fresh` | `TIDE_CONTEXT_BG_SUMMARY_FRESH` | 0.85 | Share of the compaction point from which the prepared summary is made again after every turn, so that it covers what the compaction will cut. |
 | `hot_path` | `TIDE_CONTEXT_HOT_PATH` | (summarize) | What a compaction does when no prepared summary is ready. Unset: it summarizes. `truncate`: it takes the oldest turns out of the view instead. `slide`: summaries are written ahead in passes, see below. |
 | `pin_instruction` | `TIDE_CONTEXT_PIN_INSTRUCTION` | off | Off: a compaction never cuts the user's current request or what follows it. `on`: the cut may pass it, and the request is kept word for word next to the recap, with earlier user messages up to `user_reserve`. |
 | `user_reserve` | `TIDE_CONTEXT_USER_RESERVE` | 0 | Tokens of earlier user messages kept word for word when `pin_instruction` is on. |
