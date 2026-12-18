@@ -9,14 +9,54 @@ import (
 	"github.com/go-git/go-billy/v5"
 )
 
-var prunedDirs = map[string]bool{
-	".git":         true,
-	metaDir:        true,
-	WorkDir:        true,
-	".tide-bin":    true,
-	".tide-data":   true,
-	"node_modules": true,
+var defaultExcludedDirNames = []string{
+	".git",
+	metaDir,
+	WorkDir,
+	".tide-bin",
+	".tide-data",
+	"node_modules",
+	".pnpm-store",
+	".yarn",
+	"bower_components",
+	".next",
+	".nuxt",
+	".svelte-kit",
+	".angular",
+	".astro",
+	".turbo",
+	".parcel-cache",
+	".cache",
+	".vite",
+	"__pycache__",
+	".venv",
+	"venv",
+	".pytest_cache",
+	".mypy_cache",
+	".ruff_cache",
+	".tox",
+	".ipynb_checkpoints",
+	"target",
+	".gradle",
+	"vendor",
+	".bundle",
+	".dart_tool",
+	"_build",
+	".elixir_ls",
+	".stack-work",
+	"dist-newstyle",
+	".terraform",
+	"coverage",
+	".nyc_output",
 }
+
+var prunedDirs = func() map[string]bool {
+	m := make(map[string]bool, len(defaultExcludedDirNames))
+	for _, name := range defaultExcludedDirNames {
+		m[name] = true
+	}
+	return m
+}()
 
 type pruningFS struct {
 	billy.Filesystem
