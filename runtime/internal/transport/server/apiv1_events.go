@@ -350,7 +350,7 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 		out := map[string]any{
 			"attempt":     view.Retry.Attempt,
 			"max":         view.Retry.Max,
-			"message":     view.Retry.Message,
+			"message":     v1PublicRetryMessage(view.Retry.Code, view.Retry.Message),
 			"retry_in_ms": view.Retry.RetryInMs,
 		}
 		if view.Retry.Code != "" {
@@ -747,4 +747,37 @@ func v1Since(r *http.Request) uint64 {
 		return n
 	}
 	return 0
+}
+
+func v1PublicRetryMessage(code, raw string) string {
+	cleaned := strings.TrimSpace(raw)
+	for _, verb := range []string{"Post \"", "Get \"", "Put \"", "Patch \"", "Delete \""} {
+		if idx := strings.Index(cleaned, verb); idx != -1 {
+			rest := cleaned[idx+len(verb):]
+			if endQuote := strings.Index(rest, "\":"); endQuote != -1 {
+				cleaned = strings.TrimSpace(cleaned[:idx] + strings.TrimSpace(rest[endQuote+2:]))
+			}
+		}
+	}
+	lower := strings.ToLower(cleaned)
+	switch {
+	case strings.Contains(lower, "no such host"):
+		return "Network connection unavailable (DNS lookup failed)"
+	case strings.Contains(lower, "network is unreachable"),
+		strings.Contains(lower, "connection refused"),
+		strings.Contains(lower, "connection reset"),
+		strings.Contains(lower, "broken pipe"):
+		return "Network connection interrupted"
+	case strings.Contains(lower, "context deadline exceeded"),
+		strings.Contains(lower, "client.timeout"),
+		strings.Contains(lower, "i/o timeout"):
+		return "Upstream request timed out"
+	case cleaned == "":
+		if code != "" {
+			return "Retrying (" + code + ")"
+		}
+		return "Retrying upstream request"
+	default:
+		return cleaned
+	}
 }

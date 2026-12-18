@@ -302,6 +302,20 @@ func (d *Daemon) v1ConversationViewFor(r *http.Request, sid, agent string) map[s
 		}
 	}
 	if st, err := d.sessionStore.State(sid); err == nil {
+		if running {
+			if retry := st.CurrentRetrySnapshot(); retry != nil {
+				rMap := map[string]any{
+					"attempt":     retry.Attempt,
+					"max":         retry.Max,
+					"message":     v1PublicRetryMessage(retry.Code, retry.Message),
+					"retry_in_ms": retry.RetryInMs,
+				}
+				if retry.Code != "" {
+					rMap["code"] = retry.Code
+				}
+				out["active_retry"] = rMap
+			}
+		}
 		snap := st.Snapshot()
 		if !running && len(pending) == 0 && snap.Interrupted && out["status"] == "idle" {
 			out["turn_status"] = "interrupted"

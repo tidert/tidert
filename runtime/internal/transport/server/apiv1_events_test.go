@@ -401,3 +401,28 @@ func TestV1Events_MultiPlanSubmissionAndHydration(t *testing.T) {
 		}
 	}
 }
+
+func TestV1Events_SanitizesTurnRetryMessage(t *testing.T) {
+	ev := sessionstore.Event{
+		Type:      sessionstore.EventTurnRetry,
+		SessionID: "conv-retry",
+		Retry: &sessionstore.RetryPayload{
+			Attempt:   2,
+			Max:       4,
+			Code:      "network_error",
+			Message:   `Post "https://gateway.internal.example/v1/chat/completions": dial tcp: lookup gateway.internal.example on 127.0.0.53:53: no such host`,
+			RetryInMs: 3000,
+		},
+	}
+	kind, data, ok := v1PublicEvent(ev)
+	if !ok || kind != "turn.retry" {
+		t.Fatalf("unexpected v1PublicEvent result: ok=%v kind=%q", ok, kind)
+	}
+	msg, _ := data["message"].(string)
+	if strings.Contains(msg, "gateway.internal.example") || strings.Contains(msg, "Post ") {
+		t.Fatalf("internal gateway URL leaked in turn.retry message: %q", msg)
+	}
+	if msg != "Network connection unavailable (DNS lookup failed)" {
+		t.Fatalf("unexpected sanitized retry message: %q", msg)
+	}
+}
