@@ -183,6 +183,12 @@ func hydrateFromSnapshot(s *SessionState, snap *SessionSnapshot) {
 	s.ContextMeasured = snap.ContextMeasured
 	s.TokensIn = snap.TokensIn
 	s.TokensOut = snap.TokensOut
+	s.ReasoningTokens = snap.ReasoningTokens
+	s.CacheReadTokens = snap.CacheReadTokens
+	s.LLMCalls = snap.LLMCalls
+	if len(snap.UsageSamples) > 0 {
+		s.UsageSamples = append([]UsageSample(nil), snap.UsageSamples...)
+	}
 	s.EntryModelWindow = snap.EntryModelWindow
 	s.ReasoningEffort = snap.ReasoningEffort
 	s.EffortOverrides = snap.EffortOverrides

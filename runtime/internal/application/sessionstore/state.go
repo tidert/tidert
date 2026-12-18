@@ -67,9 +67,13 @@ type SessionState struct {
 	Recalls         []RecallBlock
 	TreeNodes       []TreeNode
 
-	TokensIn  int64
-	TokensOut int64
-	UsdTotal  float64
+	TokensIn        int64
+	TokensOut       int64
+	ReasoningTokens int64
+	CacheReadTokens int64
+	LLMCalls        int
+	UsageSamples    []UsageSample
+	UsdTotal        float64
 
 	Title                string
 	Workspace            string
@@ -100,6 +104,14 @@ type SessionState struct {
 	EventCount uint64
 	BytesEst   int64
 	Partial    bool
+}
+
+type UsageSample struct {
+	Seq             uint64 `json:"seq"`
+	TokensIn        int64  `json:"tokens_in,omitempty"`
+	TokensOut       int64  `json:"tokens_out,omitempty"`
+	ReasoningTokens int64  `json:"reasoning_tokens,omitempty"`
+	CacheReadTokens int64  `json:"cache_read_tokens,omitempty"`
 }
 
 type ToolSpec struct {
@@ -459,6 +471,10 @@ func (s *SessionState) Snapshot() SessionSnapshot {
 		ContextMeasured:          s.ContextMeasured,
 		TokensIn:                 s.TokensIn,
 		TokensOut:                s.TokensOut,
+		ReasoningTokens:          s.ReasoningTokens,
+		CacheReadTokens:          s.CacheReadTokens,
+		LLMCalls:                 s.LLMCalls,
+		UsageSamples:             append([]UsageSample(nil), s.UsageSamples...),
 		UsdTotal:                 s.UsdTotal,
 		Title:                    s.Title,
 		Workspace:                s.Workspace,

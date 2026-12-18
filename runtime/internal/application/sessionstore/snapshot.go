@@ -60,6 +60,10 @@ type SessionSnapshot struct {
 	ContextMeasured         bool                      `json:"context_measured,omitempty"`
 	TokensIn                int64                     `json:"tokens_in,omitempty"`
 	TokensOut               int64                     `json:"tokens_out,omitempty"`
+	ReasoningTokens         int64                     `json:"reasoning_tokens,omitempty"`
+	CacheReadTokens         int64                     `json:"cache_read_tokens,omitempty"`
+	LLMCalls                int                       `json:"llm_calls,omitempty"`
+	UsageSamples            []UsageSample             `json:"usage_samples,omitempty"`
 	UsdTotal                float64                   `json:"usd_total,omitempty"`
 	Title                   string                    `json:"title,omitempty"`
 	Workspace               string                    `json:"workspace,omitempty"`

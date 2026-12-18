@@ -334,6 +334,22 @@ func (d *Daemon) v1ConversationViewFor(r *http.Request, sid, agent string) map[s
 		if cw := d.v1ContextWindowFor(r, snap); cw != nil {
 			out["context_window"] = cw
 		}
+		if snap.TokensIn > 0 || snap.TokensOut > 0 || snap.ReasoningTokens > 0 || snap.CacheReadTokens > 0 || snap.LLMCalls > 0 {
+			usage := map[string]any{
+				"input_tokens":  snap.TokensIn,
+				"output_tokens": snap.TokensOut,
+			}
+			if snap.ReasoningTokens > 0 {
+				usage["reasoning_tokens"] = snap.ReasoningTokens
+			}
+			if snap.CacheReadTokens > 0 {
+				usage["cache_read_tokens"] = snap.CacheReadTokens
+			}
+			if snap.LLMCalls > 0 {
+				usage["llm_calls"] = snap.LLMCalls
+			}
+			out["usage"] = usage
+		}
 		st.RLock()
 		qRows := append([]sessionstore.QueueEntry(nil), st.Queue...)
 		st.RUnlock()

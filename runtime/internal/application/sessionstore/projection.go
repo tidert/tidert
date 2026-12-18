@@ -517,7 +517,19 @@ func applyLocked(s *SessionState, ev *Event) {
 		}
 		s.TokensIn += ev.Cost.TokensIn
 		s.TokensOut += ev.Cost.TokensOut
+		s.ReasoningTokens += ev.Cost.ReasoningTokens
+		s.CacheReadTokens += ev.Cost.CacheReadTokens
 		s.UsdTotal += ev.Cost.UsdTotal
+		if ev.Cost.TokensIn > 0 || ev.Cost.TokensOut > 0 || ev.Cost.ReasoningTokens > 0 || ev.Cost.CacheReadTokens > 0 {
+			s.LLMCalls++
+			s.UsageSamples = append(s.UsageSamples, UsageSample{
+				Seq:             ev.Seq,
+				TokensIn:        ev.Cost.TokensIn,
+				TokensOut:       ev.Cost.TokensOut,
+				ReasoningTokens: ev.Cost.ReasoningTokens,
+				CacheReadTokens: ev.Cost.CacheReadTokens,
+			})
+		}
 		ctxTok := int(ev.Cost.ContextTokens)
 		if ctxTok == 0 {
 			ctxTok = int(ev.Cost.TokensIn + ev.Cost.TokensOut)
