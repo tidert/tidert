@@ -12,6 +12,9 @@ import (
 var prunedDirs = map[string]bool{
 	".git":         true,
 	metaDir:        true,
+	WorkDir:        true,
+	".tide-bin":    true,
+	".tide-data":   true,
 	"node_modules": true,
 }
 
