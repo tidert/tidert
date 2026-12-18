@@ -448,7 +448,7 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 		if code == "" {
 			code = "agent_error"
 		}
-		return "error", map[string]any{"code": code, "message": e.Message, "retryable": v1RetryableErrors[code]}, true
+		return "error", map[string]any{"code": code, "message": v1PublicErrorMessage(code, e.Message), "retryable": v1RetryableErrors[code]}, true
 	}
 	return "", nil, false
 }

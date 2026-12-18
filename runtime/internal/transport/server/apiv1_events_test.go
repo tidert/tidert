@@ -56,6 +56,7 @@ func TestV1Events_APublicShapeForEachKindOfEvent(t *testing.T) {
 		{sessionstore.Event{Type: sessionstore.EventSessionInterrupt}, "turn.ended", map[string]any{"status": "interrupted"}},
 		{sessionstore.Event{Type: sessionstore.EventTurnEnded, Turn: &sessionstore.TurnPayload{TurnID: "t", Status: "completed"}}, "turn.ended", map[string]any{"status": "completed"}},
 		{sessionstore.Event{Type: sessionstore.EventError, Error: &sessionstore.ErrorPayload{Code: "rate_limited", Message: "busy"}}, "error", map[string]any{"code": "rate_limited", "message": "busy", "retryable": true}},
+		{sessionstore.Event{Type: sessionstore.EventError, Error: &sessionstore.ErrorPayload{Code: "daemon_restarted", Message: `turn a9dc75f6-4f20-498a-b976-14f7597d5dfe was in phase "running" at daemon restart`}}, "error", map[string]any{"code": "daemon_restarted", "message": "The runtime restarted before this turn finished.", "retryable": true}},
 	} {
 		kind, data, ok := v1PublicEvent(c.ev)
 		raw, _ := json.Marshal(data)

@@ -208,7 +208,21 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 
 var v1RetryableErrors = map[string]bool{
 	"rate_limited": true, "service_unavailable": true, "network_error": true, "timeout": true,
-	"provider_error": true, "session_busy": true, "turn_stalled": true,
+	"provider_error": true, "session_busy": true, "turn_stalled": true, "daemon_restarted": true,
+}
+
+func v1PublicErrorMessage(code, raw string) string {
+	if code == "daemon_restarted" {
+		return "The runtime restarted before this turn finished."
+	}
+	msg := strings.TrimSpace(raw)
+	if msg == "" {
+		return "the agent stopped on an error"
+	}
+	if len([]rune(msg)) > 500 {
+		msg = string([]rune(msg)[:500])
+	}
+	return msg
 }
 
 func (d *Daemon) v1LastError(sid string, after uint64, replies []v1Message) map[string]any {
@@ -235,13 +249,7 @@ func (d *Daemon) v1LastError(sid string, after uint64, replies []v1Message) map[
 	if code == "" {
 		code = "agent_error"
 	}
-	msg := strings.TrimSpace(last.Message)
-	if msg == "" {
-		msg = "the agent stopped on an error"
-	}
-	if len([]rune(msg)) > 500 {
-		msg = string([]rune(msg)[:500])
-	}
+	msg := v1PublicErrorMessage(code, last.Message)
 	return map[string]any{"code": code, "message": msg, "retryable": v1RetryableErrors[code], "at": v1Nano(last.TsUnixNano)}
 }
 
