@@ -263,6 +263,25 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			todo["title"] = view.Todo.Text
 		}
 		return "plan.updated", map[string]any{"todo": todo}, true
+	case sessionstore.EventContextCompacting:
+		out := map[string]any{}
+		if view.CtxCompact != nil {
+			if view.CtxCompact.CutoffSeq > 0 {
+				out["cutoff_seq"] = view.CtxCompact.CutoffSeq
+			}
+			if view.CtxCompact.Reason != "" {
+				out["reason"] = view.CtxCompact.Reason
+			}
+			if view.CtxCompact.Strategy != "" {
+				out["strategy"] = view.CtxCompact.Strategy
+			}
+			if view.CtxCompact.TokensBefore > 0 {
+				out["used_tokens"] = view.CtxCompact.TokensBefore
+			} else if view.CtxCompact.MeasuredTokens > 0 {
+				out["used_tokens"] = view.CtxCompact.MeasuredTokens
+			}
+		}
+		return "context.compacting", out, true
 	case sessionstore.EventContextCompacted:
 		if view.CtxCompact == nil {
 			return "", nil, false
