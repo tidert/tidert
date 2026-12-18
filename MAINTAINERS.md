@@ -25,7 +25,7 @@ to the team.
 | Agent engine | `@tidert/agent-engine` | Paul Mbathé | Paul Mbathé, Armel Fotsoh | — |
 | Models and gateway | `@tidert/models-gateway` | Paul Mbathé | Paul Mbathé | — |
 | Tools and integrations | `@tidert/tools-integrations` | Paul Mbathé | Paul Mbathé | — |
-| Interface | `@tidert/interface` | Anton | Anton, Paul Mbathé | — |
+| Interface | `@tidert/interface` | Anton | Anton | — |
 | CLI and SDK | `@tidert/cli-sdk` | Paul Mbathé | Paul Mbathé | — |
 | Documentation | `@tidert/docs` | Paul Mbathé | Paul Mbathé | — |
 
