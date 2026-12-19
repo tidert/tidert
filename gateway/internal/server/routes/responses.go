@@ -254,7 +254,6 @@ func (h *ChatHandler) handleResponsesUnary(
 	chatResp := resp.ToBifrostChatResponse()
 	h.recordResponseWithTrail(r, chatReq, started, chatResp, resolved, attr, servedBy, attempts, trail)
 
-	w.Header().Set("Content-Type", "application/json")
 	if resp != nil && resp.ExtraFields.Provider != "" {
 		w.Header().Set("X-Runtime-Provider", string(resp.ExtraFields.Provider))
 	}
@@ -266,7 +265,7 @@ func (h *ChatHandler) handleResponsesUnary(
 	if requestedModel != "" {
 		out.Model = requestedModel
 	}
-	_ = json.NewEncoder(w).Encode(out)
+	writeSonicJSON(w, http.StatusOK, out)
 }
 
 func (h *ChatHandler) dispatchResponsesWithFailover(
@@ -512,13 +511,7 @@ func (h *ChatHandler) handleResponsesStream(
 		case chunk, ok := <-stream:
 			if !ok {
 				if !terminalSeen {
-					_ = writeAnthropicSSE(w, "error", map[string]any{
-						"type": "error",
-						"error": map[string]any{
-							"type":    "upstream_truncated",
-							"message": "upstream connection closed before completion",
-						},
-					})
+					_ = writeAnthropicSSEError(w, "upstream_truncated", "upstream connection closed before completion")
 					if h.Health != nil && servingCredID != "" {
 						h.Health.MarkFailure(servingCredID, "stream_truncated", "responses stream closed without terminal event", 0)
 					}
@@ -535,13 +528,7 @@ func (h *ChatHandler) handleResponsesStream(
 				continue
 			}
 			if chunk.BifrostError != nil {
-				_ = writeAnthropicSSE(w, "error", map[string]any{
-					"type": "error",
-					"error": map[string]any{
-						"type":    "upstream_error",
-						"message": errMessage(chunk.BifrostError),
-					},
-				})
+				_ = writeAnthropicSSEError(w, "upstream_error", errMessage(chunk.BifrostError))
 				flusher.Flush()
 				h.recordStreamEnd(r, chatReq, started, acc, &generated, "upstream_error", resolved, attr, chunk.BifrostError)
 				return
@@ -583,7 +570,7 @@ func (h *ChatHandler) handleResponsesStream(
 				if evType == "" {
 					evType = "message"
 				}
-				_ = writeAnthropicSSE(w, evType, evOut)
+				_ = writeNamedSSEEvent(w, evType, evOut)
 				flusher.Flush()
 				continue
 			}
@@ -611,7 +598,7 @@ func (h *ChatHandler) handleResponsesStream(
 					if evType == "" {
 						evType = "message"
 					}
-					_ = writeAnthropicSSE(w, evType, evOut)
+					_ = writeNamedSSEEvent(w, evType, evOut)
 				}
 				flusher.Flush()
 			}

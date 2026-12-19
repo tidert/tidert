@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -78,6 +79,127 @@ type anthropicMediaSource struct {
 	URL       string `json:"url,omitempty"`
 }
 
+type anthropicEmptyObject struct{}
+
+type anthropicUsageWire struct {
+	InputTokens              int `json:"input_tokens"`
+	OutputTokens             int `json:"output_tokens"`
+	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+}
+
+type anthropicMessageStartPayload struct {
+	ID           string                 `json:"id"`
+	Type         string                 `json:"type"`
+	Role         string                 `json:"role"`
+	Model        string                 `json:"model"`
+	Content      []anthropicEmptyObject `json:"content"`
+	StopReason   *string                `json:"stop_reason"`
+	StopSequence *string                `json:"stop_sequence"`
+	Usage        anthropicUsageWire     `json:"usage"`
+}
+
+type anthropicMessageStartEvent struct {
+	Type    string                       `json:"type"`
+	Message anthropicMessageStartPayload `json:"message"`
+}
+
+type anthropicTextBlockWire struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type anthropicThinkingBlockWire struct {
+	Type      string `json:"type"`
+	Thinking  string `json:"thinking"`
+	Signature string `json:"signature"`
+}
+
+type anthropicToolUseBlockWire struct {
+	Type  string               `json:"type"`
+	ID    string               `json:"id"`
+	Name  string               `json:"name"`
+	Input anthropicEmptyObject `json:"input"`
+}
+
+type anthropicTextBlockStartEvent struct {
+	Type         string                 `json:"type"`
+	Index        int                    `json:"index"`
+	ContentBlock anthropicTextBlockWire `json:"content_block"`
+}
+
+type anthropicThinkingBlockStartEvent struct {
+	Type         string                     `json:"type"`
+	Index        int                        `json:"index"`
+	ContentBlock anthropicThinkingBlockWire `json:"content_block"`
+}
+
+type anthropicToolUseBlockStartEvent struct {
+	Type         string                    `json:"type"`
+	Index        int                       `json:"index"`
+	ContentBlock anthropicToolUseBlockWire `json:"content_block"`
+}
+
+type anthropicDeltaPayload struct {
+	Type        string `json:"type"`
+	Text        string `json:"text,omitempty"`
+	Thinking    string `json:"thinking,omitempty"`
+	PartialJSON string `json:"partial_json,omitempty"`
+}
+
+type anthropicBlockDeltaEvent struct {
+	Type  string                `json:"type"`
+	Index int                   `json:"index"`
+	Delta anthropicDeltaPayload `json:"delta"`
+}
+
+type anthropicBlockStopEvent struct {
+	Type  string `json:"type"`
+	Index int    `json:"index"`
+}
+
+type anthropicMessageDeltaBody struct {
+	StopReason   string  `json:"stop_reason"`
+	StopSequence *string `json:"stop_sequence"`
+}
+
+type anthropicMessageDeltaEvent struct {
+	Type  string                    `json:"type"`
+	Delta anthropicMessageDeltaBody `json:"delta"`
+	Usage anthropicUsageWire        `json:"usage"`
+}
+
+type anthropicErrorDetail struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+}
+
+type anthropicErrorEvent struct {
+	Type  string               `json:"type"`
+	Error anthropicErrorDetail `json:"error"`
+}
+
+type anthropicCountTokensResponse struct {
+	InputTokens int `json:"input_tokens"`
+}
+
+var (
+	anthropicPingSSE         = []byte("event: ping\ndata: {\"type\":\"ping\"}\n\n")
+	anthropicMessageStopSSE  = []byte("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n")
+	emptyAnthropicStartSlice = make([]anthropicEmptyObject, 0)
+
+	anthropicDeltaEventPool = sync.Pool{
+		New: func() any {
+			return &anthropicBlockDeltaEvent{}
+		},
+	}
+	anthropicBlockStopPool = sync.Pool{
+		New: func() any {
+			return &anthropicBlockStopEvent{}
+		},
+	}
+)
+
 func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<20))
 	if err != nil {
@@ -104,9 +226,8 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 				bodyMap["__wire"] = "anthropic_messages"
 				if key := responsecache.ComputeKey(scopedUID, bodyMap); key != "" {
 					if cached, servedBy, ok := h.ResponseCache.GetWithMeta(key); ok {
-						w.Header().Set("Content-Type", "application/json")
 						w.Header().Set("X-Runtime-Cache", "hit")
-						_ = json.NewEncoder(w).Encode(cached)
+						writeSonicJSON(w, http.StatusOK, cached)
 						inTok, outTok := extractAnthropicCachedTokens(cached)
 						h.recordCacheHit(r, requestedModel, servedBy, inTok, outTok)
 						return
@@ -257,7 +378,7 @@ func (h *ChatHandler) CountMessageTokens(w http.ResponseWriter, r *http.Request)
 	if tokens < 1 && (len(bfReq.Input) > 0 || (bfReq.Params != nil && len(bfReq.Params.Tools) > 0)) {
 		tokens = 1
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"input_tokens": tokens})
+	writeSonicJSON(w, http.StatusOK, &anthropicCountTokensResponse{InputTokens: tokens})
 }
 
 func countPromptImages(msgs []schemas.ChatMessage) int {
@@ -763,7 +884,6 @@ func (h *ChatHandler) handleAnthropicUnary(
 		h.Health.MarkSuccess(servedBy)
 	}
 	h.recordResponseWithTrail(r, req, started, resp, resolved, attr, servedBy, attempts, trail)
-	w.Header().Set("Content-Type", "application/json")
 	emitFailoverHeaders(w, resp, attempts, trail)
 
 	out := bifrostToAnthropicMessage(resp, requestedModel)
@@ -782,7 +902,7 @@ func (h *ChatHandler) handleAnthropicUnary(
 			}
 		}
 	}
-	_ = json.NewEncoder(w).Encode(out)
+	writeSonicJSON(w, http.StatusOK, out)
 }
 
 func bifrostToAnthropicMessage(bf *schemas.BifrostChatResponse, requestedModel string) map[string]any {
@@ -975,38 +1095,48 @@ func (h *ChatHandler) handleAnthropicStream(
 	}
 	w.WriteHeader(http.StatusOK)
 
-	_ = writeAnthropicSSE(w, "message_start", map[string]any{
-		"type": "message_start",
-		"message": map[string]any{
-			"id":            msgID,
-			"type":          "message",
-			"role":          "assistant",
-			"model":         modelOut,
-			"content":       []any{},
-			"stop_reason":   nil,
-			"stop_sequence": nil,
-			"usage":         anthropicUsageMap(0, 0, 0, 0),
+	_ = writeNamedSSEEvent(w, "message_start", &anthropicMessageStartEvent{
+		Type: "message_start",
+		Message: anthropicMessageStartPayload{
+			ID:      msgID,
+			Type:    "message",
+			Role:    "assistant",
+			Model:   modelOut,
+			Content: emptyAnthropicStartSlice,
+			Usage:   anthropicUsageStruct(0, 0, 0, 0),
 		},
 	})
-	_ = writeAnthropicSSE(w, "ping", map[string]any{"type": "ping"})
+	_, _ = w.Write(anthropicPingSSE)
 	flusher.Flush()
 
 	nextBlockIdx := 0
 	openBlockIdx := -1
 	openBlockKind := ""
-	toolBlockIdx := map[uint16]int{}
-	toolBlockID := map[uint16]string{}
-	closedBlocks := map[int]bool{}
+	var toolBlockIdx map[uint16]int
+	var toolBlockID map[uint16]string
+	var closedMask uint64
+	var closedOverflow map[int]bool
 
 	closeBlock := func(idx int) {
-		if idx < 0 || closedBlocks[idx] {
+		if idx < 0 {
 			return
 		}
-		_ = writeAnthropicSSE(w, "content_block_stop", map[string]any{
-			"type":  "content_block_stop",
-			"index": idx,
-		})
-		closedBlocks[idx] = true
+		if idx < 64 {
+			bit := uint64(1) << uint(idx)
+			if closedMask&bit != 0 {
+				return
+			}
+			closedMask |= bit
+		} else {
+			if closedOverflow[idx] {
+				return
+			}
+			if closedOverflow == nil {
+				closedOverflow = make(map[int]bool, 4)
+			}
+			closedOverflow[idx] = true
+		}
+		_ = writeAnthropicBlockStop(w, idx)
 		if openBlockIdx == idx {
 			openBlockIdx = -1
 			openBlockKind = ""
@@ -1023,13 +1153,7 @@ func (h *ChatHandler) handleAnthropicStream(
 		case chunk, ok := <-stream:
 			if !ok {
 				if !finishReasonSeen {
-					_ = writeAnthropicSSE(w, "error", map[string]any{
-						"type": "error",
-						"error": map[string]any{
-							"type":    "api_error",
-							"message": "upstream connection closed before completion",
-						},
-					})
+					_ = writeAnthropicSSEError(w, "api_error", "upstream connection closed before completion")
 					if h.Health != nil && servingCredID != "" {
 						h.Health.MarkFailure(servingCredID, "stream_truncated", "stream channel closed without finish_reason", 0)
 					}
@@ -1062,24 +1186,16 @@ func (h *ChatHandler) handleAnthropicStream(
 									}
 									idx := nextBlockIdx
 									nextBlockIdx++
-									_ = writeAnthropicSSE(w, "content_block_start", map[string]any{
-										"type":  "content_block_start",
-										"index": idx,
-										"content_block": map[string]any{
-											"type":  "tool_use",
-											"id":    id,
-											"name":  name,
-											"input": map[string]any{},
+									_ = writeNamedSSEEvent(w, "content_block_start", &anthropicToolUseBlockStartEvent{
+										Type:  "content_block_start",
+										Index: idx,
+										ContentBlock: anthropicToolUseBlockWire{
+											Type: "tool_use",
+											ID:   id,
+											Name: name,
 										},
 									})
-									_ = writeAnthropicSSE(w, "content_block_delta", map[string]any{
-										"type":  "content_block_delta",
-										"index": idx,
-										"delta": map[string]any{
-											"type":         "input_json_delta",
-											"partial_json": args,
-										},
-									})
+									_ = writeAnthropicInputJSONDelta(w, idx, args)
 									closeBlock(idx)
 									sawToolUse = true
 								}
@@ -1100,15 +1216,14 @@ func (h *ChatHandler) handleAnthropicStream(
 				cacheRead := max(acc.cacheRead, acc.inlineCacheRead)
 				cacheWrite := max(acc.cacheWrite, acc.inlineCacheWrite)
 
-				_ = writeAnthropicSSE(w, "message_delta", map[string]any{
-					"type": "message_delta",
-					"delta": map[string]any{
-						"stop_reason":   anthropicStopReason(lastFinishReason, sawToolUse),
-						"stop_sequence": nil,
+				_ = writeNamedSSEEvent(w, "message_delta", &anthropicMessageDeltaEvent{
+					Type: "message_delta",
+					Delta: anthropicMessageDeltaBody{
+						StopReason: anthropicStopReason(lastFinishReason, sawToolUse),
 					},
-					"usage": anthropicUsageMap(acc.prompt, acc.completion, cacheRead, cacheWrite),
+					Usage: anthropicUsageStruct(acc.prompt, acc.completion, cacheRead, cacheWrite),
 				})
-				_ = writeAnthropicSSE(w, "message_stop", map[string]any{"type": "message_stop"})
+				_, _ = w.Write(anthropicMessageStopSSE)
 				flusher.Flush()
 				h.recordStreamEnd(r, req, started, acc, &generated, "", resolved, attr, nil)
 				return
@@ -1118,13 +1233,7 @@ func (h *ChatHandler) handleAnthropicStream(
 				continue
 			}
 			if chunk.BifrostError != nil {
-				_ = writeAnthropicSSE(w, "error", map[string]any{
-					"type": "error",
-					"error": map[string]any{
-						"type":    anthropicErrorTypeForBifrost(chunk.BifrostError),
-						"message": errMessage(chunk.BifrostError),
-					},
-				})
+				_ = writeAnthropicSSEError(w, anthropicErrorTypeForBifrost(chunk.BifrostError), errMessage(chunk.BifrostError))
 				flusher.Flush()
 				h.recordStreamEnd(r, req, started, acc, &generated, "upstream_error", resolved, attr, chunk.BifrostError)
 				return
@@ -1155,24 +1264,15 @@ func (h *ChatHandler) handleAnthropicStream(
 						openBlockIdx = nextBlockIdx
 						nextBlockIdx++
 						openBlockKind = "thinking"
-						_ = writeAnthropicSSE(w, "content_block_start", map[string]any{
-							"type":  "content_block_start",
-							"index": openBlockIdx,
-							"content_block": map[string]any{
-								"type":      "thinking",
-								"thinking":  "",
-								"signature": "",
+						_ = writeNamedSSEEvent(w, "content_block_start", &anthropicThinkingBlockStartEvent{
+							Type:  "content_block_start",
+							Index: openBlockIdx,
+							ContentBlock: anthropicThinkingBlockWire{
+								Type: "thinking",
 							},
 						})
 					}
-					_ = writeAnthropicSSE(w, "content_block_delta", map[string]any{
-						"type":  "content_block_delta",
-						"index": openBlockIdx,
-						"delta": map[string]any{
-							"type":     "thinking_delta",
-							"thinking": *d.Reasoning,
-						},
-					})
+					_ = writeAnthropicThinkingDelta(w, openBlockIdx, *d.Reasoning)
 				}
 
 				if d.Content != nil && *d.Content != "" {
@@ -1182,27 +1282,23 @@ func (h *ChatHandler) handleAnthropicStream(
 						openBlockIdx = nextBlockIdx
 						nextBlockIdx++
 						openBlockKind = "text"
-						_ = writeAnthropicSSE(w, "content_block_start", map[string]any{
-							"type":  "content_block_start",
-							"index": openBlockIdx,
-							"content_block": map[string]any{
-								"type": "text",
-								"text": "",
+						_ = writeNamedSSEEvent(w, "content_block_start", &anthropicTextBlockStartEvent{
+							Type:  "content_block_start",
+							Index: openBlockIdx,
+							ContentBlock: anthropicTextBlockWire{
+								Type: "text",
 							},
 						})
 					}
-					_ = writeAnthropicSSE(w, "content_block_delta", map[string]any{
-						"type":  "content_block_delta",
-						"index": openBlockIdx,
-						"delta": map[string]any{
-							"type": "text_delta",
-							"text": *d.Content,
-						},
-					})
+					_ = writeAnthropicTextDelta(w, openBlockIdx, *d.Content)
 				}
 
 				for _, tc := range d.ToolCalls {
 					sawToolUse = true
+					if toolBlockIdx == nil {
+						toolBlockIdx = make(map[uint16]int, len(d.ToolCalls))
+						toolBlockID = make(map[uint16]string, len(d.ToolCalls))
+					}
 					incomingID := ""
 					if tc.ID != nil {
 						incomingID = *tc.ID
@@ -1224,26 +1320,18 @@ func (h *ChatHandler) handleAnthropicStream(
 						}
 						openBlockIdx = idx
 						openBlockKind = "tool_use"
-						_ = writeAnthropicSSE(w, "content_block_start", map[string]any{
-							"type":  "content_block_start",
-							"index": idx,
-							"content_block": map[string]any{
-								"type":  "tool_use",
-								"id":    id,
-								"name":  name,
-								"input": map[string]any{},
+						_ = writeNamedSSEEvent(w, "content_block_start", &anthropicToolUseBlockStartEvent{
+							Type:  "content_block_start",
+							Index: idx,
+							ContentBlock: anthropicToolUseBlockWire{
+								Type: "tool_use",
+								ID:   id,
+								Name: name,
 							},
 						})
 					}
 					if tc.Function.Arguments != "" {
-						_ = writeAnthropicSSE(w, "content_block_delta", map[string]any{
-							"type":  "content_block_delta",
-							"index": idx,
-							"delta": map[string]any{
-								"type":         "input_json_delta",
-								"partial_json": tc.Function.Arguments,
-							},
-						})
+						_ = writeAnthropicInputJSONDelta(w, idx, tc.Function.Arguments)
 					}
 				}
 			}
@@ -1253,24 +1341,60 @@ func (h *ChatHandler) handleAnthropicStream(
 }
 
 func writeAnthropicSSE(w io.Writer, event string, payload any) error {
-	raw, err := chatJSON.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, "event: "); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, event); err != nil {
-		return err
-	}
-	if _, err := io.WriteString(w, "\ndata: "); err != nil {
-		return err
-	}
-	if _, err := w.Write(raw); err != nil {
-		return err
-	}
-	_, err = io.WriteString(w, "\n\n")
+	return writeNamedSSEEvent(w, event, payload)
+}
+
+func writeAnthropicTextDelta(w io.Writer, index int, text string) error {
+	ev := anthropicDeltaEventPool.Get().(*anthropicBlockDeltaEvent)
+	ev.Type = "content_block_delta"
+	ev.Index = index
+	ev.Delta = anthropicDeltaPayload{Type: "text_delta", Text: text}
+	err := writeNamedSSEEvent(w, "content_block_delta", ev)
+	*ev = anthropicBlockDeltaEvent{}
+	anthropicDeltaEventPool.Put(ev)
 	return err
+}
+
+func writeAnthropicThinkingDelta(w io.Writer, index int, thinking string) error {
+	ev := anthropicDeltaEventPool.Get().(*anthropicBlockDeltaEvent)
+	ev.Type = "content_block_delta"
+	ev.Index = index
+	ev.Delta = anthropicDeltaPayload{Type: "thinking_delta", Thinking: thinking}
+	err := writeNamedSSEEvent(w, "content_block_delta", ev)
+	*ev = anthropicBlockDeltaEvent{}
+	anthropicDeltaEventPool.Put(ev)
+	return err
+}
+
+func writeAnthropicInputJSONDelta(w io.Writer, index int, partialJSON string) error {
+	ev := anthropicDeltaEventPool.Get().(*anthropicBlockDeltaEvent)
+	ev.Type = "content_block_delta"
+	ev.Index = index
+	ev.Delta = anthropicDeltaPayload{Type: "input_json_delta", PartialJSON: partialJSON}
+	err := writeNamedSSEEvent(w, "content_block_delta", ev)
+	*ev = anthropicBlockDeltaEvent{}
+	anthropicDeltaEventPool.Put(ev)
+	return err
+}
+
+func writeAnthropicBlockStop(w io.Writer, index int) error {
+	ev := anthropicBlockStopPool.Get().(*anthropicBlockStopEvent)
+	ev.Type = "content_block_stop"
+	ev.Index = index
+	err := writeNamedSSEEvent(w, "content_block_stop", ev)
+	*ev = anthropicBlockStopEvent{}
+	anthropicBlockStopPool.Put(ev)
+	return err
+}
+
+func writeAnthropicSSEError(w io.Writer, errType, message string) error {
+	return writeNamedSSEEvent(w, "error", &anthropicErrorEvent{
+		Type: "error",
+		Error: anthropicErrorDetail{
+			Type:    errType,
+			Message: message,
+		},
+	})
 }
 
 func anthropicMessageID(providerID string) string {
@@ -1303,6 +1427,19 @@ func anthropicStopReason(finishReason string, hasToolUse bool) string {
 		return "pause_turn"
 	default:
 		return "end_turn"
+	}
+}
+
+func anthropicUsageStruct(promptTotal, completion, cacheRead, cacheWrite int) anthropicUsageWire {
+	uncached := promptTotal - cacheRead - cacheWrite
+	if uncached < 0 {
+		uncached = 0
+	}
+	return anthropicUsageWire{
+		InputTokens:              uncached,
+		OutputTokens:             max(completion, 0),
+		CacheCreationInputTokens: max(cacheWrite, 0),
+		CacheReadInputTokens:     max(cacheRead, 0),
 	}
 }
 
@@ -1363,13 +1500,11 @@ func extractAnthropicCachedTokens(cached any) (int, int) {
 }
 
 func writeAnthropicError(w http.ResponseWriter, status int, errType, message string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"type": "error",
-		"error": map[string]any{
-			"type":    errType,
-			"message": message,
+	writeSonicJSON(w, status, &anthropicErrorEvent{
+		Type: "error",
+		Error: anthropicErrorDetail{
+			Type:    errType,
+			Message: message,
 		},
 	})
 }

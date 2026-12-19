@@ -28,6 +28,18 @@ type openAIEmbeddingsRequest struct {
 	Models         []string        `json:"models,omitempty"`
 }
 
+type openAIEmbeddingsUsage struct {
+	PromptTokens int `json:"prompt_tokens"`
+	TotalTokens  int `json:"total_tokens"`
+}
+
+type openAIEmbeddingsResponse struct {
+	Object string                  `json:"object"`
+	Data   []schemas.EmbeddingData `json:"data"`
+	Model  string                  `json:"model"`
+	Usage  openAIEmbeddingsUsage   `json:"usage"`
+}
+
 func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<20))
 	if err != nil {
@@ -197,13 +209,13 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 		modelOut = resp.Model
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"object": "list",
-		"data":   data,
-		"model":  modelOut,
-		"usage": map[string]any{
-			"prompt_tokens": promptTokens,
-			"total_tokens":  totalTokens,
+	writeSonicJSON(w, http.StatusOK, &openAIEmbeddingsResponse{
+		Object: "list",
+		Data:   data,
+		Model:  modelOut,
+		Usage: openAIEmbeddingsUsage{
+			PromptTokens: promptTokens,
+			TotalTokens:  totalTokens,
 		},
 	})
 }

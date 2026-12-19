@@ -45,11 +45,15 @@ func RequireAuth(v *auth.Verifier, embedProof string) func(http.Handler) http.Ha
 
 func extractAuthToken(r *http.Request) (string, bool) {
 	if authHeader := r.Header.Get("Authorization"); authHeader != "" {
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		const prefixLen = len("Bearer ")
+		if len(authHeader) <= prefixLen {
 			return "", false
 		}
-		token := strings.TrimSpace(parts[1])
+		prefix := authHeader[:prefixLen]
+		if prefix != "Bearer " && !strings.EqualFold(prefix, "Bearer ") {
+			return "", false
+		}
+		token := strings.TrimSpace(authHeader[prefixLen:])
 		return token, token != ""
 	}
 	if apiKey := strings.TrimSpace(r.Header.Get("X-Api-Key")); apiKey != "" {

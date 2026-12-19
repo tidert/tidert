@@ -107,3 +107,47 @@ func TestRequireScope_NoPrincipalWithXAPIKeyHeader(t *testing.T) {
 		t.Fatalf("called=%v code=%d, want false/403", next.called, w.Code)
 	}
 }
+
+func TestExtractAuthToken_ZeroAllocs(t *testing.T) {
+	rBearer := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	rBearer.Header.Set("Authorization", "Bearer sk-zero-alloc-token-1234567890")
+	if allocs := testing.AllocsPerRun(1000, func() {
+		tok, ok := extractAuthToken(rBearer)
+		if !ok || tok == "" {
+			t.Fatal("expected valid bearer token")
+		}
+	}); allocs != 0 {
+		t.Fatalf("extractAuthToken(Bearer) allocs = %v, want 0", allocs)
+	}
+
+	rKey := httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	rKey.Header.Set("X-Api-Key", "sk-zero-alloc-apikey-1234567890")
+	if allocs := testing.AllocsPerRun(1000, func() {
+		tok, ok := extractAuthToken(rKey)
+		if !ok || tok == "" {
+			t.Fatal("expected valid x-api-key token")
+		}
+	}); allocs != 0 {
+		t.Fatalf("extractAuthToken(X-Api-Key) allocs = %v, want 0", allocs)
+	}
+}
+
+func BenchmarkExtractAuthToken_Bearer(b *testing.B) {
+	r := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	r.Header.Set("Authorization", "Bearer sk-zero-alloc-token-1234567890")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = extractAuthToken(r)
+	}
+}
+
+func BenchmarkExtractAuthToken_XAPIKey(b *testing.B) {
+	r := httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	r.Header.Set("X-Api-Key", "sk-zero-alloc-apikey-1234567890")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = extractAuthToken(r)
+	}
+}
