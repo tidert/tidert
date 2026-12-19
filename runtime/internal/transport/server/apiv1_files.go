@@ -30,11 +30,9 @@ var v1SkippedDirs = map[string]bool{
 	"__pycache__":  true,
 	"venv":         true,
 	".venv":        true,
-	"target":       true,
 	".next":        true,
 	".nuxt":        true,
 	".turbo":       true,
-	".cache":       true,
 	".gradle":      true,
 	".pnpm-store":  true,
 	".yarn":        true,
@@ -419,6 +417,7 @@ func v1NormalizeWorkspaceDiff(data any) any {
 		return m
 	}
 	files := make([]map[string]any, 0, len(rawFiles))
+	var combined []string
 	for _, entry := range rawFiles {
 		item := make(map[string]any, 6)
 		for k, v := range entry {
@@ -435,9 +434,12 @@ func v1NormalizeWorkspaceDiff(data any) any {
 		if del, ok := entry["deletions_pending"]; ok {
 			item["deletions"] = del
 		}
+		if unified != "" && entry["validation"] != "approved" {
+			combined = append(combined, strings.TrimRight(unified, "\n"))
+		}
 		files = append(files, item)
 	}
-	out := make(map[string]any, len(m)+3)
+	out := make(map[string]any, len(m)+4)
 	for k, v := range m {
 		if k == "files" {
 			continue
@@ -445,6 +447,8 @@ func v1NormalizeWorkspaceDiff(data any) any {
 		out[k] = v
 	}
 	out["data"] = files
+	out["files"] = files
+	out["diff"] = strings.Join(combined, "\n")
 	out["next_cursor"] = nil
 	return out
 }
@@ -456,7 +460,7 @@ func (d *Daemon) v1ConversationFilesDiff(w http.ResponseWriter, r *http.Request)
 	}
 	wd := d.sessionFolder(sid)
 	if wd == "" {
-		v1OK(w, http.StatusOK, map[string]any{"data": []any{}, "count": 0, "next_cursor": nil})
+		v1OK(w, http.StatusOK, map[string]any{"data": []any{}, "files": []any{}, "diff": "", "count": 0, "next_cursor": nil})
 		return
 	}
 	if rawPath := strings.TrimSpace(r.URL.Query().Get("path")); rawPath != "" {
@@ -480,7 +484,7 @@ func (d *Daemon) v1ConversationFilesDiff(w http.ResponseWriter, r *http.Request)
 	}
 	data, err := d.invokeWorkspace(r.Context(), "changes", wd, map[string]any{"include_diffs": true})
 	if err != nil {
-		v1OK(w, http.StatusOK, map[string]any{"data": []any{}, "count": 0, "next_cursor": nil})
+		v1OK(w, http.StatusOK, map[string]any{"data": []any{}, "files": []any{}, "diff": "", "count": 0, "next_cursor": nil})
 		return
 	}
 	v1OKCompressed(w, r, http.StatusOK, v1NormalizeWorkspaceDiff(data))

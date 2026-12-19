@@ -134,9 +134,6 @@ func SQLiteDSNWithPragmas(dsn string) string {
 	if !strings.Contains(dsn, "_pragma=temp_store") {
 		add = append(add, "_pragma=temp_store(MEMORY)")
 	}
-	if !strings.Contains(dsn, "_pragma=cache_size") {
-		add = append(add, "_pragma=cache_size(-2000)")
-	}
 	if len(add) == 0 {
 		return dsn
 	}

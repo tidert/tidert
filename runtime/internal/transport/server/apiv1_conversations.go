@@ -188,7 +188,6 @@ func v1Context(w http.ResponseWriter, r *http.Request, c map[string]any) bool {
 
 // v1Progress reads a conversation's live state: whether the agent works, the
 // agent's answers after seq, and the actions waiting for a decision.
-// Avoids st.Snapshot() so inspecting progress does not deep-clone ToolCalls or WorkspaceFiles.
 func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v1Message, pending []v1Approval) {
 	running = d.sessionRunner != nil && d.sessionRunner.IsRunning(sid)
 	st, err := d.sessionStore.State(sid)
@@ -886,21 +885,17 @@ func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
 	if lq == "" || d.sessionStore == nil {
 		return false
 	}
-	// Fast path: if already resident in RAM, check under RLock without cloning or touching eviction.
 	if st, ok := d.sessionStore.LoadedState(sid); ok && st != nil {
 		st.RLock()
 		matched := v1MessagesMatchQuery(st.Messages, lq)
 		st.RUnlock()
 		return matched
 	}
-	// Cold path: stream-scan the JSONL journal on disk without hydrating 200 full
-	// SessionState objects into b.states in RAM during sidebar searches.
 	if d.sessionPaths.Root != "" {
 		eventsPath := d.sessionPaths.EventsFile(sid)
 		if matched, scanned := v1EventsFileContainsQuery(eventsPath, lq); matched {
 			return true
 		} else if scanned {
-			// Only fall back to Peek if a compacted snapshot exists alongside events.jsonl.
 			dir := d.sessionPaths.SessionDir(sid)
 			if _, errJ := os.Stat(dir + "/snapshot.json"); errJ != nil {
 				if _, errB := os.Stat(dir + "/snapshot.bin"); errB != nil {

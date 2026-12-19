@@ -66,8 +66,6 @@ func isHex40(s string) bool {
 	return true
 }
 
-// fastGitHeadSHA resolves HEAD directly from <gitDir>/HEAD + loose refs / packed-refs
-// without opening packfiles or spawning subprocesses.
 func fastGitHeadSHA(gitDir string) (sha string, unborn bool, ok bool) {
 	raw, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
 	if err != nil || len(raw) == 0 || len(raw) > 256 || bytes.IndexByte(raw, 0) >= 0 {
@@ -127,9 +125,6 @@ func resolveSymlinkOrClean(p string) string {
 	return filepath.Clean(p)
 }
 
-// fastGitChanges computes workspace status using native C `git status --porcelain=v1 -z`
-// (leveraging the OS stat cache in `.git/index` and avoiding go-git full-tree hashing & heap growth).
-// Returns ok=false if git CLI is unavailable or encounters an unexpected error so callers fall back cleanly.
 func fastGitChanges(gitDir, workdir string) ([]Change, bool) {
 	if !canUseFastGitCLI() {
 		return nil, false

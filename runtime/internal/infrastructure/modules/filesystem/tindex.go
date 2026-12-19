@@ -424,8 +424,6 @@ func (m *tindexManager) purgeIdle(now time.Time) {
 	}
 }
 
-// PurgeIdleCaches releases memory and mmap handles held by expired trigram,
-// semantic, and AST call-graph indexes when the workspace sits idle.
 func PurgeIdleCaches() {
 	now := time.Now()
 	tindexes.purgeIdle(now)

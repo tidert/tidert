@@ -63,7 +63,8 @@ type SessionSnapshot struct {
 	ReasoningTokens         int64                     `json:"reasoning_tokens,omitempty"`
 	CacheReadTokens         int64                     `json:"cache_read_tokens,omitempty"`
 	LLMCalls                int                       `json:"llm_calls,omitempty"`
-	UsageSamples            []UsageSample             `json:"usage_samples,omitempty"`
+	TurnUsage               []TurnUsage               `json:"turn_usage,omitempty"`
+	CurrentTurnSeq          uint64                    `json:"current_turn_seq,omitempty"`
 	UsdTotal                float64                   `json:"usd_total,omitempty"`
 	Title                   string                    `json:"title,omitempty"`
 	Workspace               string                    `json:"workspace,omitempty"`

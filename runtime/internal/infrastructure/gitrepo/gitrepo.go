@@ -130,10 +130,10 @@ func Open(workdir string) (*Repo, error) {
 	for _, d := range []string{
 		"node_modules/", ".pnpm-store/", ".yarn/", "bower_components/",
 		".next/", ".nuxt/", ".svelte-kit/", ".angular/", ".astro/",
-		".turbo/", ".parcel-cache/", ".cache/", ".vite/",
+		".turbo/", ".parcel-cache/", ".vite/",
 		"__pycache__/", ".venv/", "venv/", ".pytest_cache/", ".mypy_cache/",
 		".ruff_cache/", ".tox/", ".ipynb_checkpoints/",
-		"target/", ".gradle/",
+		".gradle/",
 		"vendor/", ".bundle/",
 		".dart_tool/",
 		"_build/", ".elixir_ls/",

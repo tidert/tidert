@@ -53,8 +53,6 @@ func NearestCount(text, model string) int {
 }
 
 // Prefix is the longest beginning of text that holds at most limit tokens, cut between two characters.
-// Uses exponential galloping to bracket the cut window before binary search so truncating large tool
-// outputs never tokenizes the entire multi-hundred-KB tail.
 func Prefix(text, model string, limit int) string {
 	if limit <= 0 {
 		return ""
@@ -82,7 +80,6 @@ func Prefix(text, model string, limit int) string {
 }
 
 // Suffix is the longest end of text that holds at most limit tokens, cut between two characters.
-// Gallops backwards from the end of text to avoid tokenizing huge prefixes that will be discarded.
 func Suffix(text, model string, limit int) string {
 	if limit <= 0 {
 		return ""

@@ -596,8 +596,6 @@ func (b *Bus) AppendMany(ctx context.Context, evs []Event) ([]uint64, error) {
 	return out, nil
 }
 
-// LoadedState returns the in-memory session state if already resident, without
-// touching its idle eviction timestamp or loading from disk.
 func (b *Bus) LoadedState(sid string) (*SessionState, bool) {
 	if sid == "" {
 		return nil, false

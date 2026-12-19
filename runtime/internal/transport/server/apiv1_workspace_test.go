@@ -286,13 +286,11 @@ func TestV1Workspace_GitInitCreatesRepositoryIdempotently(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Before git-init, /v1/workspace reports no git repo
 	rec, before := x.do(t, "GET", "/v1/workspace?workdir="+url.QueryEscape(plainDir), ideAuth, "")
 	if rec.Code != http.StatusOK || before["git"] != nil {
 		t.Fatalf("expected plain folder without git info, got %d %v", rec.Code, before)
 	}
 
-	// First POST /v1/workspace/git-init initializes .git
 	rec, initOut := x.do(t, "POST", "/v1/workspace/git-init", ideAuth, `{"workdir":`+`"`+filepath.ToSlash(plainDir)+`"}`)
 	if rec.Code != http.StatusCreated || initOut["initialized"] != true {
 		t.Fatalf("expected 201 initialized=true, got %d %v", rec.Code, initOut)
@@ -302,7 +300,6 @@ func TestV1Workspace_GitInitCreatesRepositoryIdempotently(t *testing.T) {
 		t.Fatalf("expected git.is_repo=true after init, got %v", initOut)
 	}
 
-	// Second call is idempotent (200 initialized=false)
 	rec, againOut := x.do(t, "POST", "/v1/workspace/git-init", ideAuth, `{"workdir":`+`"`+filepath.ToSlash(plainDir)+`"}`)
 	if rec.Code != http.StatusOK || againOut["initialized"] != false {
 		t.Fatalf("expected 200 initialized=false on repeat call, got %d %v", rec.Code, againOut)

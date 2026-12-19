@@ -27,29 +27,22 @@ const (
 	pollEvery    = 5 * time.Second
 )
 
-// TuneTargets chooses conservative Go GC and soft memory limit settings for
-// non-cloud desktop/laptop hosts based on total physical RAM. Cloud servers
-// return (0, 0) so container/orchestrator settings stay untouched.
-func TuneTargets(hostMemBytes uint64, cloud bool) (memLimitBytes int64, gcPercent int) {
-	if cloud {
+func TuneTargets(hostMemBytes uint64, local bool) (memLimitBytes int64, gcPercent int) {
+	if !local {
 		return 0, 0
 	}
 	const giB = uint64(1) << 30
 	const miB = int64(1) << 20
 	switch {
 	case hostMemBytes > 0 && hostMemBytes <= 5*giB:
-		// 4 GB laptops: keep Go heap tightly scavenged under a 192 MiB soft ceiling.
 		return 192 * miB, 70
 	case hostMemBytes > 0 && hostMemBytes <= 9*giB:
-		// 8 GB laptops: 288 MiB soft ceiling.
 		return 288 * miB, 80
 	default:
-		// 16+ GB workstations or unknown host RAM: 448 MiB soft ceiling.
 		return 448 * miB, 85
 	}
 }
 
-// hostTotalMemoryBytes reads physical RAM on Linux via /proc/meminfo without CGO.
 func hostTotalMemoryBytes() uint64 {
 	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
@@ -70,10 +63,8 @@ func hostTotalMemoryBytes() uint64 {
 	return 0
 }
 
-// TuneRuntime applies adaptive GC and soft memory ceiling defaults on local
-// machines unless the user or service explicitly configured GOMEMLIMIT / GOGC.
-func TuneRuntime(cloud bool, log *slog.Logger) {
-	memLimit, gcPct := TuneTargets(hostTotalMemoryBytes(), cloud)
+func TuneRuntime(local bool, log *slog.Logger) {
+	memLimit, gcPct := TuneTargets(hostTotalMemoryBytes(), local)
 	if memLimit <= 0 && gcPct <= 0 {
 		return
 	}

@@ -1599,8 +1599,6 @@ func (d *Daemon) walkSessionMeta(appID, userID string) ([]sessionSummary, error)
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	// Fast inline path for typical session counts or warm mtime cache: avoids
-	// spawning dozens of goroutines on every GET /v1/conversations poll.
 	if len(paths) <= 32 {
 		out := make([]sessionSummary, 0, len(paths))
 		for i := range paths {

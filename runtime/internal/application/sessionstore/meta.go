@@ -72,8 +72,6 @@ func ReadMeta(path string) (*Meta, error) {
 	return &m, nil
 }
 
-// ReadMetaCached returns the decoded Meta for path, avoiding open/read/unmarshal
-// syscalls when the file's (mtimeNano, size) matches the cached entry.
 func ReadMetaCached(path string) (*Meta, error) {
 	clean := filepath.Clean(path)
 	info, err := os.Stat(clean)

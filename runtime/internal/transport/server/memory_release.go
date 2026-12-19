@@ -57,7 +57,6 @@ func releaseIdleDaemonMemory() {
 }
 
 func (d *Daemon) startMemoryRelease(ctx context.Context) {
-	// Reclaim one-time startup/migration/compiler garbage once boot settles.
 	safego.Go("server.releaseBootMemory", func() {
 		select {
 		case <-time.After(bootSettleRelease):

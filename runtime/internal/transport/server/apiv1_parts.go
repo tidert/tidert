@@ -493,13 +493,13 @@ func (d *Daemon) v1BuildRichMessages(sid, app string, snap sessionstore.SessionS
 			}
 			var turnIn, turnOut, turnReasoning, turnCacheRead int64
 			var turnCalls int
-			for _, us := range snap.UsageSamples {
-				if us.Seq >= m.Seq && us.Seq < nextUserSeq {
-					turnIn += us.TokensIn
-					turnOut += us.TokensOut
-					turnReasoning += us.ReasoningTokens
-					turnCacheRead += us.CacheReadTokens
-					turnCalls++
+			for _, tu := range snap.TurnUsage {
+				if tu.UserSeq >= m.Seq && tu.UserSeq < nextUserSeq {
+					turnIn += tu.TokensIn
+					turnOut += tu.TokensOut
+					turnReasoning += tu.ReasoningTokens
+					turnCacheRead += tu.CacheReadTokens
+					turnCalls += tu.LLMCalls
 				}
 			}
 			if turnCalls > 0 || turnIn > 0 || turnOut > 0 {

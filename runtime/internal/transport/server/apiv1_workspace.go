@@ -346,8 +346,6 @@ func (d *Daemon) v1WorkspaceGitInit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Prefer native git CLI when available; fall back to pure-Go go-git PlainInit
-	// so laptops without a system git binary installed can still initialize repos.
 	cmd := exec.CommandContext(r.Context(), "git", "-C", wd, "init")
 	if err := cmd.Run(); err != nil {
 		if _, gerr := gogit.PlainInit(wd, false); gerr != nil {

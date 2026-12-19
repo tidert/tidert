@@ -13,7 +13,6 @@ import (
 	neturl "net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -644,38 +643,15 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(ses
 		return nil, nil, sessionstore.Paths{}, fmt.Errorf("mkdir session root: %w", err)
 	}
 
-	queueCap := cfg.Sessions.QueueCapPerShard
-	fdCacheCap := cfg.Sessions.FDCachePerShard
-	maxStates := cfg.Sessions.MaxStatesInMemory
-	idleEvict := cfg.Sessions.StateIdleEvictAfter
-	evictInterval := cfg.Sessions.EvictionInterval
-	if !cfg.Server.Cloud {
-		if queueCap == 16384 {
-			queueCap = 1024
-		}
-		if fdCacheCap == 512 {
-			fdCacheCap = 16
-		}
-		if maxStates == 100_000 {
-			maxStates = 256
-		}
-		if idleEvict == 30*time.Minute {
-			idleEvict = 3 * time.Minute
-		}
-		if evictInterval == time.Minute {
-			evictInterval = 30 * time.Second
-		}
-	}
-
 	paths := sessionstore.NewPaths(root)
 	flusher, err := sessionstore.NewDiskFlusher(sessionstore.DiskFlusherConfig{
 		Paths:            paths,
 		NumShards:        cfg.Sessions.NumShards,
-		QueueCapPerShard: queueCap,
+		QueueCapPerShard: cfg.Sessions.QueueCapPerShard,
 		BatchMax:         cfg.Sessions.BatchMax,
 		FlushInterval:    cfg.Sessions.FlushInterval,
 		Fsync:            cfg.Sessions.Fsync,
-		FDCachePerShard:  fdCacheCap,
+		FDCachePerShard:  cfg.Sessions.FDCachePerShard,
 		SyncParallel:     cfg.Sessions.SyncParallel,
 		PerSidQuotaPct:   cfg.Sessions.PerSidQuotaPct,
 		OnWriteError: func(err error, sid string) {
@@ -693,9 +669,9 @@ func buildSessionStore(cfg *config.Config, logger *slog.Logger, onEvict func(ses
 		Logger:                 logger,
 		SubscriberQueueSize:    cfg.Sessions.SubscriberQueueSize,
 		SubscriberMaxSlowDrops: cfg.Sessions.SubscriberMaxSlowDrops,
-		MaxStatesInMemory:      maxStates,
-		StateIdleEvictAfter:    idleEvict,
-		EvictionInterval:       evictInterval,
+		MaxStatesInMemory:      cfg.Sessions.MaxStatesInMemory,
+		StateIdleEvictAfter:    cfg.Sessions.StateIdleEvictAfter,
+		EvictionInterval:       cfg.Sessions.EvictionInterval,
 		OnEvict:                onEvict,
 	})
 	if err != nil {
@@ -1014,9 +990,9 @@ func (d *Daemon) buildEngine() {
 	}
 	d.compactor = compactor
 	if !contextBGSummaryDisabled() {
-		workers := 8
-		if !d.cfg.Server.Cloud {
-			workers = min(4, max(2, runtime.NumCPU()))
+		workers := d.cfg.Runtime.SummaryWorkers
+		if workers <= 0 {
+			workers = 8
 		}
 		sm := newSummaryMaintainer(d.sessionStore, compactor, d.llmClient, d.logger)
 		sm.Start(workers)
