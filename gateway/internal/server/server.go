@@ -313,10 +313,12 @@ func New(cfg config.Config, deps Deps) *Server {
 		if deps.Quota != nil {
 			gatedChat := chatChain.With(mw.RequireQuota(deps.Quota, deps.Products))
 			gatedChat.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			gatedChat.Post("/v1/responses", chatHandler.Responses)
 			gatedChat.Post("/v1/messages", chatHandler.Messages)
 			embedChain.With(mw.RequireQuota(deps.Quota, deps.Products)).Post("/v1/embeddings", chatHandler.Embeddings)
 		} else {
 			chatChain.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			chatChain.Post("/v1/responses", chatHandler.Responses)
 			chatChain.Post("/v1/messages", chatHandler.Messages)
 			embedChain.Post("/v1/embeddings", chatHandler.Embeddings)
 		}
