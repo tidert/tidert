@@ -125,11 +125,12 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 
 	userRoutes := &routes.UserHandler{
-		MaxDays: cfg.AnalyticsMaxDays,
-		Models:  deps.Models,
-		DB:      deps.DB,
-		Plans:   deps.Plans,
-		Quota:   deps.Quota,
+		MaxDays:      cfg.AnalyticsMaxDays,
+		Models:       deps.Models,
+		DB:           deps.DB,
+		Plans:        deps.Plans,
+		Quota:        deps.Quota,
+		AuthDisabled: cfg.AuthDisabled,
 	}
 
 	countTokensHandler := routes.NewCountTokensHandler(deps.Credentials, deps.Models)
@@ -255,6 +256,31 @@ func New(cfg config.Config, deps Deps) *Server {
 		r.Post("/v1/internal/users/{user_id}/topup", walletRoutes.Topup)
 	}
 
+	if cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled {
+		authedModels := mw.RequireScope("models:read")(http.HandlerFunc(userRoutes.ListModels))
+		if deps.Limiter != nil {
+			authedModels = mw.RateLimitByAPIKey(deps.Limiter)(authedModels)
+			authedModels = mw.RateLimit(deps.Limiter)(authedModels)
+		}
+		if deps.Directory != nil {
+			authedModels = mw.RecordUser(deps.Directory)(authedModels)
+		}
+		authedModels = mw.RequireAuth(deps.Verifier, cfg.ServiceSecret())(authedModels)
+
+		publicOrAuthedModels := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.Header.Get("Authorization") != "" || strings.TrimSpace(req.Header.Get("X-Api-Key")) != "" {
+				authedModels.ServeHTTP(w, req)
+				return
+			}
+			userRoutes.ListModels(w, req)
+		})
+		if deps.IPLimiter != nil {
+			r.With(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret())).Get("/v1/models", publicOrAuthedModels)
+		} else {
+			r.Get("/v1/models", publicOrAuthedModels)
+		}
+	}
+
 	r.Group(func(pr chi.Router) {
 		// IP rate limit FIRST — runs before the JWT verifier so an
 		// unauth'd flood can't exhaust the JWKS lookup path.
@@ -308,8 +334,10 @@ func New(cfg config.Config, deps Deps) *Server {
 		countTokensChain := pr.With(mw.RequireScope("count_tokens:write"))
 		countTokensChain.Post("/v1/count_tokens", countTokensHandler.CountTokens)
 		// Read-side endpoints — API-key principals need "models:read".
-		readChain := pr.With(mw.RequireScope("models:read"))
-		readChain.Get("/v1/models", userRoutes.ListModels)
+		if !(cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled) {
+			readChain := pr.With(mw.RequireScope("models:read"))
+			readChain.Get("/v1/models", userRoutes.ListModels)
+		}
 		// Personal-usage endpoints — gated on "usage:read".
 		usageChain := pr.With(mw.RequireScope("usage:read"))
 		usageChain.Get("/v1/quota/me", userRoutes.QuotaMe)

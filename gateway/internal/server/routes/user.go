@@ -20,11 +20,12 @@ import (
 )
 
 type UserHandler struct {
-	Models  *models.Repo
-	DB      *db.Pool
-	Plans   *quota.Registry
-	Quota   *quota.Engine
-	MaxDays int
+	Models       *models.Repo
+	DB           *db.Pool
+	Plans        *quota.Registry
+	Quota        *quota.Engine
+	MaxDays      int
+	AuthDisabled bool
 }
 
 func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +47,8 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 	//                                       multiplier; 1.0 = neutral)
 	// External SDKs hitting /v1/models without the param keep the
 	// OpenRouter-style anonymized shape.
-	internalView := r.URL.Query().Get("view") == "internal"
+	_, hasPrincipal := auth.FromContext(r.Context())
+	internalView := r.URL.Query().Get("view") == "internal" && (hasPrincipal || h.AuthDisabled)
 	out := make([]map[string]any, 0, len(list))
 	for _, m := range list {
 		// SQL guarantees Categories is non-nil (COALESCE → empty array),
