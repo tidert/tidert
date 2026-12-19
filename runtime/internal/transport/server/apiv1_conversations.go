@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -627,6 +628,10 @@ func (d *Daemon) v1CreateConversation(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, v1Problem{Status: http.StatusForbidden, Code: "workdir_forbidden", Message: "working directories are managed by the server for project users"})
 		return
 	}
+	if wd := strings.TrimSpace(req.Workdir); wd != "" && v1HiddenPath(filepath.Clean(wd)) {
+		v1Fail(w, r, v1Problem{Status: http.StatusForbidden, Code: "workdir_forbidden", Message: "a hidden directory cannot be a working directory"})
+		return
+	}
 	if !d.v1ValidateAgentMode(w, r, req.Agent, strings.TrimSpace(req.Mode)) {
 		return
 	}
@@ -656,6 +661,9 @@ func (d *Daemon) v1CreateConversation(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Message != "" {
 		creator = creator.WithContext(withFirstMessageFollowing(creator.Context()))
+	}
+	if req.Model != "" {
+		creator = creator.WithContext(withCheckedModel(creator.Context()))
 	}
 	x := d.v1Call(creator, http.MethodPost, "/api/apps/"+url.PathEscape(req.Agent)+"/sessions", nil, body)
 	if x.Status != http.StatusCreated && x.Status != http.StatusOK {
@@ -861,19 +869,21 @@ var v1SearchScanPool = sync.Pool{
 
 func v1MessagesMatchQuery(msgs []sessionstore.Message, lq string) bool {
 	for i := range msgs {
-		m := msgs[i]
+		m := &msgs[i]
 		if m.Role == "system" || m.Internal || (m.Role == "assistant" && sessionstore.SilentReply(m.Content)) {
 			continue
 		}
-		if strings.Contains(strings.ToLower(m.Content), lq) {
+		if containsFold(m.Content, lq) {
 			return true
 		}
 	}
 	return false
 }
 
+// v1SessionContainsQuery reads the visible messages in place, without a
+// snapshot copy, and without keeping a conversation it had to read from disk.
 func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
-	if d.sessionStore == nil || lq == "" {
+	if lq == "" || d.sessionStore == nil {
 		return false
 	}
 	// Fast path: if already resident in RAM, check under RLock without cloning or touching eviction.
@@ -885,15 +895,17 @@ func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
 	}
 	// Cold path: stream-scan the JSONL journal on disk without hydrating 200 full
 	// SessionState objects into b.states in RAM during sidebar searches.
-	eventsPath := d.sessionPaths.EventsFile(sid)
-	if matched, scanned := v1EventsFileContainsQuery(eventsPath, lq); matched {
-		return true
-	} else if scanned {
-		// Only fall back to Peek if a compacted snapshot exists alongside events.jsonl.
-		dir := d.sessionPaths.SessionDir(sid)
-		if _, errJ := os.Stat(dir + "/snapshot.json"); errJ != nil {
-			if _, errB := os.Stat(dir + "/snapshot.bin"); errB != nil {
-				return false
+	if d.sessionPaths.Root != "" {
+		eventsPath := d.sessionPaths.EventsFile(sid)
+		if matched, scanned := v1EventsFileContainsQuery(eventsPath, lq); matched {
+			return true
+		} else if scanned {
+			// Only fall back to Peek if a compacted snapshot exists alongside events.jsonl.
+			dir := d.sessionPaths.SessionDir(sid)
+			if _, errJ := os.Stat(dir + "/snapshot.json"); errJ != nil {
+				if _, errB := os.Stat(dir + "/snapshot.bin"); errB != nil {
+					return false
+				}
 			}
 		}
 	}
@@ -922,8 +934,12 @@ func v1EventsFileContainsQuery(eventsPath, lq string) (matched bool, scanned boo
 	sc.Buffer(*bufPtr, 4*1024*1024)
 	userMarker := []byte(`"user_message"`)
 	asstMarker := []byte(`"assistant_message"`)
+	supersededMarker := []byte(`"message_superseded"`)
 	for sc.Scan() {
 		line := sc.Bytes()
+		if bytes.Contains(line, supersededMarker) {
+			return false, false
+		}
 		if !bytes.Contains(line, userMarker) && !bytes.Contains(line, asstMarker) {
 			continue
 		}
@@ -945,11 +961,21 @@ func v1EventsFileContainsQuery(eventsPath, lq string) (matched bool, scanned boo
 		if ev.Message.Role == "assistant" && sessionstore.SilentReply(txt) {
 			continue
 		}
-		if strings.Contains(strings.ToLower(txt), lq) {
+		if containsFold(txt, lq) {
 			return true, true
 		}
 	}
 	return false, sc.Err() == nil
+}
+
+func containsFold(s, lower string) bool {
+	if len(lower) > len(s) {
+		return false
+	}
+	if strings.Contains(s, lower) {
+		return true
+	}
+	return strings.Contains(strings.ToLower(s), lower)
 }
 
 func (d *Daemon) v1GetConversation(w http.ResponseWriter, r *http.Request) {
@@ -1371,12 +1397,18 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		_ = d.sessionStore.FlushPending(r.Context())
 	}
 	_, _, pending := d.v1Progress(sid, 0)
-	found := false
-	for _, a := range pending {
-		found = found || a.ID == id
+	var target *v1Approval
+	for i := range pending {
+		if pending[i].ID == id {
+			target = &pending[i]
+		}
 	}
-	if !v1ApprovalRe.MatchString(id) || !found {
+	if !v1ApprovalRe.MatchString(id) || target == nil {
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "approval_not_found", Message: "no action waiting with this id in this conversation"})
+		return
+	}
+	if trimmedMode != "" && target.ResponseType != "plan" && target.Kind != "mode_switch" {
+		v1Invalid(w, r, "mode", "only a plan approval switches modes")
 		return
 	}
 	internalAction := decision
@@ -1384,14 +1416,25 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		internalAction = "approved_always"
 	}
 	beforeSeq := d.v1LastSeq(sid)
-	applyTargetMode := func() {
-		if trimmedMode == "" || (decision != "approve" && decision != "approve_always") || d.sessionStore == nil {
-			return
+	switches := trimmedMode != "" && (decision == "approve" || decision == "approve_always") && d.sessionStore != nil
+	previousMode := ""
+	if switches {
+		if st, err := d.sessionStore.State(sid); err == nil && st != nil {
+			st.RLock()
+			previousMode = st.ActiveMode
+			st.RUnlock()
 		}
-		modeLabel := trimmedMode
+		if previousMode == "" && d.appMgr != nil {
+			if def, derr := d.appMgr.GetManifest(r.Context(), agent); derr == nil && def != nil && def.Runtime != nil {
+				previousMode = def.Runtime.DefaultMode
+			}
+		}
+	}
+	switchMode := func(to string) {
+		modeLabel := to
 		if d.appMgr != nil {
 			if def, derr := d.appMgr.GetManifest(r.Context(), agent); derr == nil && def != nil && def.Runtime != nil {
-				modeLabel = labelOf(def.Runtime.Modes, trimmedMode)
+				modeLabel = labelOf(def.Runtime.Modes, to)
 			}
 		}
 		_, _ = d.sessionStore.AppendDurable(r.Context(), sessionstore.Event{
@@ -1401,15 +1444,26 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 			UserID:    v1Caller(v1PrincipalOf(r.Context())),
 			Message: &sessionstore.MessagePayload{
 				Role:    "system",
-				Content: "Mode switched to: " + trimmedMode,
+				Content: "Mode switched to: " + to,
 				Extra: map[string]any{
 					"source":     "mode_switch",
-					"mode_id":    trimmedMode,
+					"mode_id":    to,
 					"mode_label": modeLabel,
 					"position":   "append",
 				},
 			},
 		})
+	}
+	approve := func() v1Reply {
+		if switches {
+			switchMode(trimmedMode)
+		}
+		x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/approve", nil,
+			map[string]any{"session_id": sid, "approval_id": id, "action": internalAction, "reason": reason})
+		if x.Status >= 300 && switches && previousMode != "" && previousMode != trimmedMode {
+			switchMode(previousMode)
+		}
+		return x
 	}
 	if req.Stream {
 		family := req.Agents == "all" || r.URL.Query().Get("agents") == "all"
@@ -1418,9 +1472,7 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer stop()
-		applyTargetMode()
-		x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/approve", nil,
-			map[string]any{"session_id": sid, "approval_id": id, "action": internalAction, "reason": reason})
+		x := approve()
 		if x.Status >= 300 {
 			v1Relay(w, r, x)
 			return
@@ -1430,9 +1482,7 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v1HoldOpen(w, req.Wait)
-	applyTargetMode()
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/approve", nil,
-		map[string]any{"session_id": sid, "approval_id": id, "action": internalAction, "reason": reason})
+	x := approve()
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
