@@ -1,12 +1,12 @@
 //go:build integration
 
-package routes
+package billingapi
 
 import (
 	"context"
 	"testing"
 
-	"github.com/tidert/tidert/gateway/internal/billing"
+	"github.com/tidert/tidert/gateway/ee/billing"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )

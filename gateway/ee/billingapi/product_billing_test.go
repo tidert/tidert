@@ -1,4 +1,4 @@
-package routes
+package billingapi
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 
 	"github.com/stripe/stripe-go/v82"
 
+	"github.com/tidert/tidert/gateway/ee/products"
 	"github.com/tidert/tidert/gateway/internal/auth"
-	"github.com/tidert/tidert/gateway/internal/products"
 )
 
 func productEvent(t *testing.T, typ string, obj map[string]any) stripe.Event {

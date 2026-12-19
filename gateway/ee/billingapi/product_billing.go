@@ -1,4 +1,4 @@
-package routes
+package billingapi
 
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 
 	"github.com/stripe/stripe-go/v82"
 
+	"github.com/tidert/tidert/gateway/ee/billing"
+	"github.com/tidert/tidert/gateway/ee/products"
 	"github.com/tidert/tidert/gateway/internal/auth"
-	"github.com/tidert/tidert/gateway/internal/billing"
-	"github.com/tidert/tidert/gateway/internal/products"
 )
 
 // ProductBillingHandler sells products on their own (Zuri, …) next to the

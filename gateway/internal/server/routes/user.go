@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"github.com/tidert/tidert/gateway/internal/server/apiutil"
+
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -932,11 +934,7 @@ func loadCountersForUser(ctx context.Context, pool *db.Pool, userID string) []ma
 	return out
 }
 
-func writeJSON(w http.ResponseWriter, code int, payload any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(payload)
-}
+func writeJSON(w http.ResponseWriter, code int, payload any) { apiutil.WriteJSON(w, code, payload) }
 
 // pickCostLimit returns the headline cap for the cost_usd metric:
 // monthly preferred, falling back to weekly / daily / hourly / minutely

@@ -1,4 +1,4 @@
-package routes
+package evalsapi
 
 import (
 	"errors"
@@ -6,13 +6,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tidert/tidert/gateway/ee/evals"
 	"github.com/tidert/tidert/gateway/internal/auth"
-	"github.com/tidert/tidert/gateway/internal/evals"
+	"github.com/tidert/tidert/gateway/internal/server/routes"
 )
-
-// EvalRunScope lets an API key run evaluations: claim runs, read their cases
-// and report results. It reaches nothing else of the admin API.
-const EvalRunScope = "evals:run"
 
 // EvalsHandler serves evaluation runs: administrators start and read them
 // under /admin/evals, runners play them under /v1/evals.
@@ -36,7 +33,7 @@ func (h *EvalsHandler) OnlyRunners(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if p, ok := auth.FromContext(r.Context()); ok && p != nil && p.TokenType == "api_key" {
 			for _, s := range p.Roles {
-				if s == EvalRunScope {
+				if s == routes.EvalRunScope {
 					next.ServeHTTP(w, r)
 					return
 				}

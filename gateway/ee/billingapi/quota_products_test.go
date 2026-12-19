@@ -1,4 +1,4 @@
-package middleware
+package billingapi
 
 import (
 	"context"
@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tidert/tidert/gateway/ee/products"
 	"github.com/tidert/tidert/gateway/internal/auth"
-	"github.com/tidert/tidert/gateway/internal/products"
+	"github.com/tidert/tidert/gateway/internal/server/middleware"
 )
 
 func TestAProductSubscriberIsCheckedOnTheProductOnly(t *testing.T) {
@@ -20,7 +21,7 @@ func TestAProductSubscriberIsCheckedOnTheProductOnly(t *testing.T) {
 	_ = store.Save(context.Background(), sub)
 
 	var seen *products.Subscription
-	h := RequireQuota(nil, store)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := middleware.RequireQuota(nil, productGate(store))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s, ok := products.FromContext(r.Context()); ok {
 			seen = &s
 		} else {

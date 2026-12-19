@@ -8,7 +8,7 @@
 //
 // Requires Docker (testcontainers).
 
-package routes
+package billingapi
 
 import (
 	"context"

@@ -1,4 +1,4 @@
-package routes
+package billingapi
 
 import (
 	"context"
@@ -15,16 +15,16 @@ import (
 	"github.com/rs/zerolog/log"
 	"github.com/stripe/stripe-go/v82"
 
+	"github.com/tidert/tidert/gateway/ee/billing"
 	"github.com/tidert/tidert/gateway/internal/auth"
-	"github.com/tidert/tidert/gateway/internal/billing"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/quota"
 )
 
 // BillingHandler serves the user-facing Stripe endpoints (/v1/billing/*)
 // and the Stripe webhook (/webhooks/stripe). The admin price-map endpoints
-// live on AdminWritesHandler (further down this file) because they only
-// need DB access + the admin gate, not the Stripe client.
+// live on PriceMapHandler (further down this file) because they only need
+// DB access and the admin gate, not the Stripe client.
 type BillingHandler struct {
 	DB       *db.Pool
 	Plans    *quota.Registry
@@ -896,7 +896,21 @@ func (h *BillingHandler) resolveUserID(ctx context.Context, metadata map[string]
 	return uid
 }
 
-// ── Admin price-map endpoints (on AdminWritesHandler) ────────────────
+// ── Admin price-map endpoints ────────────────
+
+// PriceMapHandler maps Stripe prices to plans.
+type PriceMapHandler struct {
+	DB           *db.Pool
+	RequireAdmin func(http.ResponseWriter, *http.Request) bool
+}
+
+func (h *PriceMapHandler) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
+	if h.RequireAdmin == nil {
+		writeJSON(w, http.StatusForbidden, errPayload("forbidden", "admin only"))
+		return false
+	}
+	return h.RequireAdmin(w, r)
+}
 
 type priceMapReq struct {
 	StripePriceID string `json:"stripe_price_id"`
@@ -906,7 +920,7 @@ type priceMapReq struct {
 
 // PutStripePriceMap (PUT /admin/billing/price-map) seeds / updates a Stripe
 // price -> plan mapping.
-func (h *AdminWritesHandler) PutStripePriceMap(w http.ResponseWriter, r *http.Request) {
+func (h *PriceMapHandler) PutStripePriceMap(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
 	}
@@ -948,7 +962,7 @@ func (h *AdminWritesHandler) PutStripePriceMap(w http.ResponseWriter, r *http.Re
 }
 
 // ListStripePriceMap (GET /admin/billing/price-map) returns every mapping.
-func (h *AdminWritesHandler) ListStripePriceMap(w http.ResponseWriter, r *http.Request) {
+func (h *PriceMapHandler) ListStripePriceMap(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
 	}

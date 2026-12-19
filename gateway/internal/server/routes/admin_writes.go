@@ -1,12 +1,13 @@
 package routes
 
 import (
+	"github.com/tidert/tidert/gateway/internal/server/apiutil"
+
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -1318,16 +1319,9 @@ func (h *AdminWritesHandler) AssignUserPlan(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-func decodeJSON(r *http.Request, dest any) error {
-	if r.Body == nil {
-		return errors.New("empty body")
-	}
-	return json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(dest)
-}
+func decodeJSON(r *http.Request, dest any) error { return apiutil.DecodeJSON(r, dest) }
 
-func badJSON(w http.ResponseWriter, err error) {
-	writeJSON(w, http.StatusBadRequest, errPayload("invalid_json", err.Error()))
-}
+func badJSON(w http.ResponseWriter, err error) { apiutil.BadJSON(w, err) }
 
 // errPayload builds the gateway's dual-format error body:
 //
@@ -1403,23 +1397,7 @@ func toFloat(v any) (float64, bool) {
 	return 0, false
 }
 
-func errPayload(t, msg string) map[string]any {
-	var detail string
-	if msg == "" {
-		detail = t
-	} else if t == "" {
-		detail = msg
-	} else {
-		detail = t + ": " + msg
-	}
-	if msg == "" {
-		msg = detail
-	}
-	return map[string]any{
-		"error":  map[string]any{"message": msg, "type": t, "code": t},
-		"detail": detail,
-	}
-}
+func errPayload(t, msg string) map[string]any { return apiutil.ErrPayload(t, msg) }
 
 // jsonbFields lists columns that must be stored as jsonb. Values for these
 // fields are JSON-encoded before being bound to the pg query.
