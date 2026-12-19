@@ -1,4 +1,4 @@
-package db
+package billingdb
 
 import "context"
 
@@ -9,7 +9,7 @@ type OrphanSubscription struct {
 	SubscriptionID string
 }
 
-func (p *Pool) ExistingUserIDs(ctx context.Context, ids []string) (map[string]bool, error) {
+func (p Store) ExistingUserIDs(ctx context.Context, ids []string) (map[string]bool, error) {
 	out := make(map[string]bool, len(ids))
 	if len(ids) == 0 {
 		return out, nil
@@ -35,7 +35,7 @@ func (p *Pool) ExistingUserIDs(ctx context.Context, ids []string) (map[string]bo
 	return out, rows.Err()
 }
 
-func (p *Pool) OrphanSubscriptions(ctx context.Context) ([]OrphanSubscription, error) {
+func (p Store) OrphanSubscriptions(ctx context.Context) ([]OrphanSubscription, error) {
 	if !p.SharedUsers {
 		return nil, nil
 	}

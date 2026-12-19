@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -29,18 +30,20 @@ func gate(w http.ResponseWriter, r *http.Request, userID, appID, appOrigin strin
 
 func cost(context.Context, float64) bool { return true }
 
+func periodEnd(context.Context, string) (time.Time, bool) { return time.Time{}, false }
+
 func TestNoExtensionLeavesEveryHookEmpty(t *testing.T) {
 	withExtensions(t)
 	set, err := Start(context.Background(), Host{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if set.Gate() != nil || set.Cost() != nil {
+	if set.Gate() != nil || set.Cost() != nil || set.PeriodEnd() != nil {
 		t.Fatal("with no extension the request path must call nothing")
 	}
 	set.MountAll(Routers{Public: chi.NewRouter()})
 	var none *Set
-	if none.Gate() != nil || none.Cost() != nil {
+	if none.Gate() != nil || none.Cost() != nil || none.PeriodEnd() != nil {
 		t.Fatal("a missing set has no hook")
 	}
 	none.MountAll(Routers{})
@@ -72,8 +75,8 @@ func TestExtensionsAddTheirHooksAndRoutesInOrder(t *testing.T) {
 	}
 }
 
-func TestTwoGatesOrTwoCostSinksAreRefused(t *testing.T) {
-	for _, f := range []Features{{Gate: gate}, {Cost: cost}} {
+func TestTwoProvidersOfTheSameHookAreRefused(t *testing.T) {
+	for _, f := range []Features{{Gate: gate}, {Cost: cost}, {PeriodEnd: periodEnd}} {
 		withExtensions(t,
 			registered{name: "first", start: func(context.Context, Host) (Features, error) { return f, nil }},
 			registered{name: "second", start: func(context.Context, Host) (Features, error) { return f, nil }},

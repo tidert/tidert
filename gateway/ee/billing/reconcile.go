@@ -18,6 +18,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/quota"
 )
@@ -111,7 +112,7 @@ func (rc *Reconciler) ReconcileOnce(ctx context.Context) (ReconcileStats, error)
 	if rc.Stripe == nil || !rc.Stripe.Enabled() {
 		return st, nil
 	}
-	custs, err := rc.DB.ListSubscribedCustomers(ctx)
+	custs, err := billingdb.New(rc.DB).ListSubscribedCustomers(ctx)
 	if err != nil {
 		return st, err
 	}
@@ -119,11 +120,11 @@ func (rc *Reconciler) ReconcileOnce(ctx context.Context) (ReconcileStats, error)
 	for _, c := range custs {
 		ids = append(ids, c.UserID)
 	}
-	alive, err := rc.DB.ExistingUserIDs(ctx, ids)
+	alive, err := billingdb.New(rc.DB).ExistingUserIDs(ctx, ids)
 	if err != nil {
 		return st, err
 	}
-	defID, _ := rc.DB.DefaultPlanID(ctx)
+	defID, _ := billingdb.New(rc.DB).DefaultPlanID(ctx)
 	for _, c := range custs {
 		if !alive[c.UserID] {
 			continue
@@ -157,7 +158,7 @@ func (rc *Reconciler) ReconcileOnce(ctx context.Context) (ReconcileStats, error)
 
 // reconcileCustomer brings one customer in line with Stripe. Returns the action
 // taken ("plan_changed" | "reverted" | "mirror" | "") for stats.
-func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer, defID string) (string, error) {
+func (rc *Reconciler) reconcileCustomer(ctx context.Context, c billingdb.StripeCustomer, defID string) (string, error) {
 	snap, err := rc.Stripe.SubscriptionSnapshot(c.SubscriptionID)
 	if err != nil {
 		return "", err // transient Stripe/network error — retry next pass
@@ -181,7 +182,7 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 		snap.Status == "incomplete_expired" || snap.Status == "unpaid"
 	if canceled {
 		reverted := false
-		cur, _ := rc.DB.UserPlanID(ctx, c.UserID)
+		cur, _ := billingdb.New(rc.DB).UserPlanID(ctx, c.UserID)
 		if defID != "" && cur != defID {
 			if e := quota.AssignUserPlan(ctx, rc.DB, rc.Plans, rc.Quota, c.UserID, defID, nil, "stripe", "stripe", "reconcile:canceled"); e != nil {
 				return "", e
@@ -189,7 +190,7 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 			reverted = true
 		}
 		if c.Status != "canceled" {
-			if e := rc.DB.UpsertStripeSubscription(ctx, db.StripeCustomer{
+			if e := billingdb.New(rc.DB).UpsertStripeSubscription(ctx, billingdb.StripeCustomer{
 				UserID:     c.UserID,
 				CustomerID: c.CustomerID,
 				Status:     "canceled",
@@ -206,7 +207,7 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 	// A failed charge: no paid plan until Stripe collects (a later payment
 	// flips the subscription to active and the plan sync below restores it).
 	if snap.Status == "past_due" && defID != "" {
-		if cur, _ := rc.DB.UserPlanID(ctx, c.UserID); cur != defID {
+		if cur, _ := billingdb.New(rc.DB).UserPlanID(ctx, c.UserID); cur != defID {
 			if e := quota.AssignUserPlan(ctx, rc.DB, rc.Plans, rc.Quota, c.UserID, defID, nil, "stripe", "stripe", "reconcile:past_due"); e != nil {
 				return "", e
 			}
@@ -223,7 +224,7 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 		c.CancelAtPeriodEnd != snap.CancelAtPeriodEnd ||
 		!sameInstant(c.CurrentPeriodEnd, pe)
 	if mirrorDrift {
-		if e := rc.DB.UpsertStripeSubscription(ctx, db.StripeCustomer{
+		if e := billingdb.New(rc.DB).UpsertStripeSubscription(ctx, billingdb.StripeCustomer{
 			UserID:            c.UserID,
 			CustomerID:        c.CustomerID,
 			SubscriptionID:    snap.ID,
@@ -241,12 +242,12 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 	// is unblocked immediately — exactly like the webhook path.
 	live := snap.Status == "active" || snap.Status == "trialing"
 	if live && snap.PriceID != "" {
-		planID, _, found, e := rc.DB.PlanForStripePrice(ctx, snap.PriceID)
+		planID, _, found, e := billingdb.New(rc.DB).PlanForStripePrice(ctx, snap.PriceID)
 		if e != nil {
 			return "", e
 		}
 		if found {
-			cur, _ := rc.DB.UserPlanID(ctx, c.UserID)
+			cur, _ := billingdb.New(rc.DB).UserPlanID(ctx, c.UserID)
 			if cur != planID {
 				if e := quota.ResetUserQuota(ctx, rc.DB, rc.Quota, c.UserID); e != nil {
 					return "", e
@@ -277,16 +278,16 @@ func (rc *Reconciler) reconcileCustomer(ctx context.Context, c db.StripeCustomer
 // reconcileCycle resets per_cycle iff the subscription rolled into a new
 // period not yet reset. First observation backfills the marker without
 // resetting, so a deploy never mass-resets mid-cycle subscribers.
-func (rc *Reconciler) reconcileCycle(ctx context.Context, c db.StripeCustomer, periodStart int64) (bool, error) {
+func (rc *Reconciler) reconcileCycle(ctx context.Context, c billingdb.StripeCustomer, periodStart int64) (bool, error) {
 	switch cycleAction(periodStart, c.CycleResetAt) {
 	case cycleBackfill:
-		return false, rc.DB.StampCycleReset(ctx, c.UserID, time.Unix(periodStart, 0).UTC())
+		return false, billingdb.New(rc.DB).StampCycleReset(ctx, c.UserID, time.Unix(periodStart, 0).UTC())
 	case cycleReset:
 		start := time.Unix(periodStart, 0).UTC()
 		if e := quota.ResetUserCycle(ctx, rc.DB, rc.Quota, c.UserID); e != nil {
 			return false, e
 		}
-		if e := rc.DB.StampCycleReset(ctx, c.UserID, start); e != nil {
+		if e := billingdb.New(rc.DB).StampCycleReset(ctx, c.UserID, start); e != nil {
 			return false, e
 		}
 		return true, nil
@@ -323,7 +324,7 @@ func (rc *Reconciler) stampCycle(ctx context.Context, userID string, periodStart
 	if periodStart <= 0 {
 		return
 	}
-	if e := rc.DB.StampCycleReset(ctx, userID, time.Unix(periodStart, 0).UTC()); e != nil {
+	if e := billingdb.New(rc.DB).StampCycleReset(ctx, userID, time.Unix(periodStart, 0).UTC()); e != nil {
 		log.Warn().Err(e).Str("user", userID).Msg("billing: stamp cycle marker failed")
 	}
 }

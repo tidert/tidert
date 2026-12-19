@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"github.com/tidert/tidert/gateway/internal/extension"
 	"github.com/tidert/tidert/gateway/internal/server/apiutil"
 
 	"context"
@@ -19,11 +20,12 @@ import (
 )
 
 type UserHandler struct {
-	Models  *models.Repo
-	DB      *db.Pool
-	Plans   *quota.Registry
-	Quota   *quota.Engine
-	MaxDays int
+	Models    *models.Repo
+	DB        *db.Pool
+	Plans     *quota.Registry
+	Quota     *quota.Engine
+	MaxDays   int
+	PeriodEnd extension.PeriodEnd
 }
 
 func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
@@ -240,9 +242,9 @@ func (h *UserHandler) QuotaMe(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var cycleEnd *time.Time
-		if needCycle && h.DB != nil {
-			if cust, err := h.DB.GetStripeCustomerByUser(r.Context(), uid); err == nil && cust != nil {
-				cycleEnd = cust.CurrentPeriodEnd
+		if needCycle && h.PeriodEnd != nil {
+			if end, ok := h.PeriodEnd(r.Context(), uid); ok {
+				cycleEnd = &end
 			}
 		}
 		resetFor := func(window string, fallback time.Time) string {

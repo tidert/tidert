@@ -6,6 +6,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/db"
 )
 
@@ -16,7 +17,7 @@ type ClosedBilling struct {
 func CloseAccountBilling(ctx context.Context, pool *db.Pool, svc *Service, userID string) (ClosedBilling, error) {
 	var out ClosedBilling
 	var errs []error
-	cust, err := pool.GetStripeCustomerByUser(ctx, userID)
+	cust, err := billingdb.New(pool).GetStripeCustomerByUser(ctx, userID)
 	if err != nil {
 		return out, err
 	}
@@ -24,7 +25,7 @@ func CloseAccountBilling(ctx context.Context, pool *db.Pool, svc *Service, userI
 		if err := cancelSubscription(svc, cust.SubscriptionID); err != nil {
 			errs = append(errs, err)
 		} else {
-			_ = pool.SetStripeSubscriptionStatus(ctx, cust.CustomerID, "canceled")
+			_ = billingdb.New(pool).SetStripeSubscriptionStatus(ctx, cust.CustomerID, "canceled")
 			out.Plan = true
 		}
 	}
@@ -46,7 +47,7 @@ func cancelSubscription(svc *Service, subID string) error {
 }
 
 func (rc *Reconciler) CancelOrphans(ctx context.Context) {
-	orphans, err := rc.DB.OrphanSubscriptions(ctx)
+	orphans, err := billingdb.New(rc.DB).OrphanSubscriptions(ctx)
 	if err != nil {
 		log.Warn().Err(err).Msg("billing: listing subscriptions of deleted accounts failed")
 		return
@@ -56,7 +57,7 @@ func (rc *Reconciler) CancelOrphans(ctx context.Context) {
 			log.Warn().Err(err).Str("user", o.UserID).Str("sub", o.SubscriptionID).Str("kind", o.Kind).Msg("billing: canceling the subscription of a deleted account failed, retrying next pass")
 			continue
 		}
-		_ = rc.DB.SetStripeSubscriptionStatus(ctx, o.CustomerID, "canceled")
+		_ = billingdb.New(rc.DB).SetStripeSubscriptionStatus(ctx, o.CustomerID, "canceled")
 		log.Info().Str("user", o.UserID).Str("sub", o.SubscriptionID).Str("kind", o.Kind).Msg("billing: subscription of a deleted account canceled")
 	}
 }

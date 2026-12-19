@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -51,14 +52,20 @@ type AccessGate func(w http.ResponseWriter, r *http.Request, userID, appID, appO
 // count it against the user's plan.
 type CostSink func(ctx context.Context, costUSD float64) bool
 
+// PeriodEnd returns when the user's current paid period ends, and false when
+// the user has none. Quota counters reset per_cycle are shown as resetting
+// then.
+type PeriodEnd func(ctx context.Context, userID string) (time.Time, bool)
+
 // Mount adds routes to the gateway's route groups.
 type Mount func(Routers)
 
 // Features is what an extension adds once started. Every field is optional.
 type Features struct {
-	Gate  AccessGate
-	Cost  CostSink
-	Mount Mount
+	Gate      AccessGate
+	Cost      CostSink
+	PeriodEnd PeriodEnd
+	Mount     Mount
 }
 
 // Starter starts an extension and returns what it adds.
@@ -95,9 +102,10 @@ func Names() []string {
 
 // Set is the union of what every started extension adds.
 type Set struct {
-	gate   AccessGate
-	cost   CostSink
-	mounts []Mount
+	gate      AccessGate
+	cost      CostSink
+	periodEnd PeriodEnd
+	mounts    []Mount
 }
 
 // Gate is the access gate of the extensions, nil when none provides one.
@@ -116,6 +124,15 @@ func (s *Set) Cost() CostSink {
 	return s.cost
 }
 
+// PeriodEnd is the paid period lookup of the extensions, nil when none
+// provides one.
+func (s *Set) PeriodEnd() PeriodEnd {
+	if s == nil {
+		return nil
+	}
+	return s.periodEnd
+}
+
 // MountAll adds the routes of every extension.
 func (s *Set) MountAll(r Routers) {
 	if s == nil {
@@ -127,13 +144,13 @@ func (s *Set) MountAll(r Routers) {
 }
 
 // Start starts every registered extension. Two extensions may not both
-// provide a gate, or both a cost sink: the request path calls at most one.
+// provide the same hook: the gateway calls at most one of each.
 func Start(ctx context.Context, h Host) (*Set, error) {
 	mu.Lock()
 	exts := append([]registered(nil), list...)
 	mu.Unlock()
 	set := &Set{}
-	var gateOwner, costOwner string
+	var gateOwner, costOwner, periodOwner string
 	for _, e := range exts {
 		f, err := e.start(ctx, h)
 		if err != nil {
@@ -150,6 +167,12 @@ func Start(ctx context.Context, h Host) (*Set, error) {
 				return nil, fmt.Errorf("extension %s: %s already provides the cost sink", e.name, costOwner)
 			}
 			set.cost, costOwner = f.Cost, e.name
+		}
+		if f.PeriodEnd != nil {
+			if set.periodEnd != nil {
+				return nil, fmt.Errorf("extension %s: %s already provides the paid period", e.name, periodOwner)
+			}
+			set.periodEnd, periodOwner = f.PeriodEnd, e.name
 		}
 		if f.Mount != nil {
 			set.mounts = append(set.mounts, f.Mount)

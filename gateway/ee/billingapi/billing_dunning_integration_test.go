@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -49,7 +50,7 @@ func TestIntegration_Dunning(t *testing.T) {
 	h := &BillingHandler{DB: pool, Plans: reg, Quota: eng}
 
 	planOf := func() string {
-		id, _ := pool.UserPlanID(ctx, "u")
+		id, _ := billingdb.New(pool).UserPlanID(ctx, "u")
 		return id
 	}
 	future := time.Now().Add(30 * 24 * time.Hour).Unix()
@@ -76,7 +77,7 @@ func TestIntegration_Dunning(t *testing.T) {
 	}
 
 	// 2) Renewal payment fails → past_due. No grace: Free at once (no usage on credit).
-	if err := h.DB.SetStripeSubscriptionStatus(ctx, "cus_1", "past_due"); err != nil {
+	if err := billingdb.New(h.DB).SetStripeSubscriptionStatus(ctx, "cus_1", "past_due"); err != nil {
 		t.Fatalf("past_due: %v", err)
 	}
 	// (past_due does not itself re-run applySubscription; simulate an updated

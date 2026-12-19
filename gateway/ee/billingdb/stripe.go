@@ -1,4 +1,4 @@
-package db
+package billingdb
 
 import (
 	"context"
@@ -52,7 +52,7 @@ type BillingPlanOption struct {
 
 // GetStripeCustomerByUser returns the billing row for a user, or (nil, nil)
 // when the user has never started a checkout.
-func (p *Pool) GetStripeCustomerByUser(ctx context.Context, userID string) (*StripeCustomer, error) {
+func (p Store) GetStripeCustomerByUser(ctx context.Context, userID string) (*StripeCustomer, error) {
 	var c StripeCustomer
 	c.UserID = userID
 	err := p.QueryRow(ctx, `
@@ -72,7 +72,7 @@ func (p *Pool) GetStripeCustomerByUser(ctx context.Context, userID string) (*Str
 // UserIDForStripeCustomer reverse-resolves a Stripe customer id to a user
 // id. Returns "" (no error) when unknown — webhook events we created carry
 // user_id in metadata, so this is the defensive fallback path.
-func (p *Pool) UserIDForStripeCustomer(ctx context.Context, customerID string) (string, error) {
+func (p Store) UserIDForStripeCustomer(ctx context.Context, customerID string) (string, error) {
 	var userID string
 	err := p.QueryRow(ctx, `
 		SELECT user_id FROM gateway_stripe_customers WHERE stripe_customer_id = $1
@@ -88,7 +88,7 @@ func (p *Pool) UserIDForStripeCustomer(ctx context.Context, customerID string) (
 
 // LinkStripeCustomer records the user <-> customer mapping (called when a
 // checkout session completes). It never clobbers the subscription columns.
-func (p *Pool) LinkStripeCustomer(ctx context.Context, userID, customerID string) error {
+func (p Store) LinkStripeCustomer(ctx context.Context, userID, customerID string) error {
 	_, err := p.Exec(ctx, `
 		INSERT INTO gateway_stripe_customers (user_id, stripe_customer_id, created_at, updated_at)
 		VALUES ($1, $2, NOW(), NOW())
@@ -101,7 +101,7 @@ func (p *Pool) LinkStripeCustomer(ctx context.Context, userID, customerID string
 
 // UpsertStripeSubscription writes the full subscription state from a
 // customer.subscription.* webhook event.
-func (p *Pool) UpsertStripeSubscription(ctx context.Context, c StripeCustomer) error {
+func (p Store) UpsertStripeSubscription(ctx context.Context, c StripeCustomer) error {
 	_, err := p.Exec(ctx, `
 		INSERT INTO gateway_stripe_customers
 			(user_id, stripe_customer_id, stripe_subscription_id, subscription_status,
@@ -120,7 +120,7 @@ func (p *Pool) UpsertStripeSubscription(ctx context.Context, c StripeCustomer) e
 
 // SetStripeSubscriptionStatus updates only the status for a user (used by
 // invoice.payment_failed -> past_due without touching the plan).
-func (p *Pool) SetStripeSubscriptionStatus(ctx context.Context, customerID, status string) error {
+func (p Store) SetStripeSubscriptionStatus(ctx context.Context, customerID, status string) error {
 	_, err := p.Exec(ctx, `
 		UPDATE gateway_stripe_customers
 		SET subscription_status = $2, updated_at = NOW()
@@ -131,7 +131,7 @@ func (p *Pool) SetStripeSubscriptionStatus(ctx context.Context, customerID, stat
 
 // StripeEventSeen reports whether a webhook event id was already processed
 // (idempotency guard against Stripe's at-least-once delivery).
-func (p *Pool) StripeEventSeen(ctx context.Context, eventID string) (bool, error) {
+func (p Store) StripeEventSeen(ctx context.Context, eventID string) (bool, error) {
 	var exists bool
 	err := p.QueryRow(ctx,
 		`SELECT EXISTS (SELECT 1 FROM gateway_stripe_events WHERE event_id = $1)`,
@@ -140,7 +140,7 @@ func (p *Pool) StripeEventSeen(ctx context.Context, eventID string) (bool, error
 }
 
 // MarkStripeEvent records a processed webhook event id.
-func (p *Pool) MarkStripeEvent(ctx context.Context, eventID, eventType string) error {
+func (p Store) MarkStripeEvent(ctx context.Context, eventID, eventType string) error {
 	_, err := p.Exec(ctx, `
 		INSERT INTO gateway_stripe_events (event_id, event_type)
 		VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING
@@ -148,17 +148,10 @@ func (p *Pool) MarkStripeEvent(ctx context.Context, eventID, eventType string) e
 	return err
 }
 
-// DeleteUserQuotaCounters wipes a user's persisted usage counters (used when
-// a new billing period starts so the allowance restarts from zero).
-func (p *Pool) DeleteUserQuotaCounters(ctx context.Context, userID string) error {
-	_, err := p.Exec(ctx, `DELETE FROM gateway_quota_counters WHERE user_id=$1`, userID)
-	return err
-}
-
 // ListSubscribedCustomers returns every billing row that carries a Stripe
 // subscription id — the working set the reconciler walks to re-sync plans and
 // the local mirror against Stripe's authoritative state.
-func (p *Pool) ListSubscribedCustomers(ctx context.Context) ([]StripeCustomer, error) {
+func (p Store) ListSubscribedCustomers(ctx context.Context) ([]StripeCustomer, error) {
 	rows, err := p.Query(ctx, `
 		SELECT user_id, stripe_customer_id, stripe_subscription_id,
 		       COALESCE(subscription_status, ''), current_period_end, cancel_at_period_end,
@@ -185,7 +178,7 @@ func (p *Pool) ListSubscribedCustomers(ctx context.Context) ([]StripeCustomer, e
 // StampCycleReset records the period_start whose per_cycle quota was just
 // reset. Separate from UpsertStripeSubscription so mirror upserts can't
 // clobber it.
-func (p *Pool) StampCycleReset(ctx context.Context, userID string, periodStart time.Time) error {
+func (p Store) StampCycleReset(ctx context.Context, userID string, periodStart time.Time) error {
 	_, err := p.Exec(ctx, `
 		UPDATE gateway_stripe_customers
 		SET cycle_reset_at = $2, updated_at = NOW()
@@ -195,7 +188,7 @@ func (p *Pool) StampCycleReset(ctx context.Context, userID string, periodStart t
 }
 
 // UserPlanID returns the user's currently assigned plan id, or "" if none.
-func (p *Pool) UserPlanID(ctx context.Context, userID string) (string, error) {
+func (p Store) UserPlanID(ctx context.Context, userID string) (string, error) {
 	var id string
 	err := p.QueryRow(ctx, `SELECT plan_id FROM gateway_user_plans WHERE user_id=$1`, userID).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -206,7 +199,7 @@ func (p *Pool) UserPlanID(ctx context.Context, userID string) (string, error) {
 
 // SetCancelAtPeriodEnd mirrors the cancel-at-period-end flag locally so the
 // UI reflects a cancel/resume immediately (the webhook is authoritative).
-func (p *Pool) SetCancelAtPeriodEnd(ctx context.Context, customerID string, cancel bool) error {
+func (p Store) SetCancelAtPeriodEnd(ctx context.Context, customerID string, cancel bool) error {
 	_, err := p.Exec(ctx, `
 		UPDATE gateway_stripe_customers
 		SET cancel_at_period_end = $2, updated_at = NOW()
@@ -217,7 +210,7 @@ func (p *Pool) SetCancelAtPeriodEnd(ctx context.Context, customerID string, canc
 
 // PlanForStripePrice resolves a Stripe price id to a gateway plan + interval.
 // found=false (no error) when the price is not mapped yet.
-func (p *Pool) PlanForStripePrice(ctx context.Context, priceID string) (planID, interval string, found bool, err error) {
+func (p Store) PlanForStripePrice(ctx context.Context, priceID string) (planID, interval string, found bool, err error) {
 	err = p.QueryRow(ctx, `
 		SELECT plan_id, interval FROM gateway_stripe_price_map WHERE stripe_price_id = $1
 	`, priceID).Scan(&planID, &interval)
@@ -232,7 +225,7 @@ func (p *Pool) PlanForStripePrice(ctx context.Context, priceID string) (planID, 
 
 // UpsertStripePriceMap seeds / updates a price -> plan mapping. The FK to
 // gateway_plans rejects an unknown plan_id at the DB layer.
-func (p *Pool) UpsertStripePriceMap(ctx context.Context, priceID, planID, interval string) error {
+func (p Store) UpsertStripePriceMap(ctx context.Context, priceID, planID, interval string) error {
 	_, err := p.Exec(ctx, `
 		INSERT INTO gateway_stripe_price_map (stripe_price_id, plan_id, interval, created_at)
 		VALUES ($1, $2, $3, NOW())
@@ -243,7 +236,7 @@ func (p *Pool) UpsertStripePriceMap(ctx context.Context, priceID, planID, interv
 }
 
 // ListStripePriceMap returns every configured price mapping.
-func (p *Pool) ListStripePriceMap(ctx context.Context) ([]StripePriceMapEntry, error) {
+func (p Store) ListStripePriceMap(ctx context.Context) ([]StripePriceMapEntry, error) {
 	rows, err := p.Query(ctx, `
 		SELECT stripe_price_id, plan_id, interval
 		FROM gateway_stripe_price_map ORDER BY plan_id, interval
@@ -265,7 +258,7 @@ func (p *Pool) ListStripePriceMap(ctx context.Context) ([]StripePriceMapEntry, e
 
 // ListBillingPlanOptions returns the purchasable options (price-map joined
 // with the non-archived plans) for the UI's upgrade screen.
-func (p *Pool) ListBillingPlanOptions(ctx context.Context) ([]BillingPlanOption, error) {
+func (p Store) ListBillingPlanOptions(ctx context.Context) ([]BillingPlanOption, error) {
 	rows, err := p.Query(ctx, `
 		SELECT m.stripe_price_id, m.plan_id, p.name, m.interval
 		FROM gateway_stripe_price_map m
@@ -291,7 +284,7 @@ func (p *Pool) ListBillingPlanOptions(ctx context.Context) ([]BillingPlanOption,
 // DefaultPlanID returns the id of the plan flagged is_default (the free
 // tier a user falls back to when their subscription is canceled). Returns
 // "" (no error) when no default plan is configured.
-func (p *Pool) DefaultPlanID(ctx context.Context) (string, error) {
+func (p Store) DefaultPlanID(ctx context.Context) (string, error) {
 	var id string
 	err := p.QueryRow(ctx, `
 		SELECT id FROM gateway_plans
@@ -308,7 +301,7 @@ func (p *Pool) DefaultPlanID(ctx context.Context) (string, error) {
 }
 
 // PlanExists reports whether a plan id exists (used to validate price-map seeds).
-func (p *Pool) PlanExists(ctx context.Context, planID string) (bool, error) {
+func (p Store) PlanExists(ctx context.Context, planID string) (bool, error) {
 	var exists bool
 	err := p.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM gateway_plans WHERE id = $1)`, planID).Scan(&exists)
 	return exists, err

@@ -122,11 +122,12 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 
 	userRoutes := &routes.UserHandler{
-		MaxDays: cfg.AnalyticsMaxDays,
-		Models:  deps.Models,
-		DB:      deps.DB,
-		Plans:   deps.Plans,
-		Quota:   deps.Quota,
+		MaxDays:   cfg.AnalyticsMaxDays,
+		Models:    deps.Models,
+		DB:        deps.DB,
+		Plans:     deps.Plans,
+		Quota:     deps.Quota,
+		PeriodEnd: deps.Extensions.PeriodEnd(),
 	}
 
 	countTokensHandler := routes.NewCountTokensHandler(deps.Credentials, deps.Models)

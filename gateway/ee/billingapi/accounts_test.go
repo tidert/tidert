@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/tidert/tidert/gateway/ee/billing"
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
@@ -36,7 +37,7 @@ func accountsTestPool(t *testing.T) *db.Pool {
 func TestAccounts_ADeletedAccountStopsBeingBilled(t *testing.T) {
 	pool := accountsTestPool(t)
 	ctx := context.Background()
-	orphans, err := pool.OrphanSubscriptions(ctx)
+	orphans, err := billingdb.New(pool).OrphanSubscriptions(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,10 +50,10 @@ func TestAccounts_ADeletedAccountStopsBeingBilled(t *testing.T) {
 	}
 	rc := &billing.Reconciler{DB: pool, Stripe: &billing.Service{}}
 	rc.CancelOrphans(ctx)
-	if orphans, _ := pool.OrphanSubscriptions(ctx); len(orphans) != 0 {
+	if orphans, _ := billingdb.New(pool).OrphanSubscriptions(ctx); len(orphans) != 0 {
 		t.Fatalf("after a pass nothing of the deleted account is billed anymore: %v", orphans)
 	}
-	if c, _ := pool.GetStripeCustomerByUser(ctx, aliveUser); c == nil || c.Status != "active" {
+	if c, _ := billingdb.New(pool).GetStripeCustomerByUser(ctx, aliveUser); c == nil || c.Status != "active" {
 		t.Fatalf("a living customer is never touched: %+v", c)
 	}
 }
@@ -64,7 +65,7 @@ func TestAccounts_DeletingFromTheAppCancelsThePlan(t *testing.T) {
 	if err != nil || !closed.Plan {
 		t.Fatalf("plan canceled: %+v %v", closed, err)
 	}
-	if c, _ := pool.GetStripeCustomerByUser(ctx, aliveUser); c == nil || c.Status != "canceled" {
+	if c, _ := billingdb.New(pool).GetStripeCustomerByUser(ctx, aliveUser); c == nil || c.Status != "canceled" {
 		t.Fatalf("plan marked canceled: %+v", c)
 	}
 }
@@ -73,10 +74,10 @@ func TestAccounts_WithoutASharedUsersTableNoCustomerIsEverTakenForDeleted(t *tes
 	pool := accountsTestPool(t)
 	pool.SharedUsers = false
 	ctx := context.Background()
-	if orphans, err := pool.OrphanSubscriptions(ctx); err != nil || len(orphans) != 0 {
+	if orphans, err := billingdb.New(pool).OrphanSubscriptions(ctx); err != nil || len(orphans) != 0 {
 		t.Fatalf("no identity table, no orphan: %v %v", orphans, err)
 	}
-	alive, err := pool.ExistingUserIDs(ctx, []string{aliveUser, goneUser})
+	alive, err := billingdb.New(pool).ExistingUserIDs(ctx, []string{aliveUser, goneUser})
 	if err != nil || !alive[aliveUser] || !alive[goneUser] {
 		t.Fatalf("every customer stays billed normally: %v %v", alive, err)
 	}

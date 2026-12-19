@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -64,7 +65,7 @@ func TestIntegration_CycleReset(t *testing.T) {
 	seedCounter(24080)
 
 	// 1) Same cycle (July) → NO reset.
-	cust := db.StripeCustomer{UserID: uid, CycleResetAt: &jul1}
+	cust := billingdb.StripeCustomer{UserID: uid, CycleResetAt: &jul1}
 	did, err := rc.reconcileCycle(ctx, cust, jul1.Unix())
 	if err != nil {
 		t.Fatalf("same-cycle: %v", err)
@@ -135,7 +136,7 @@ func TestIntegration_ARenewalKeepsTheDayAndWeekCounters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	did, err := rc.reconcileCycle(ctx, db.StripeCustomer{UserID: uid, CycleResetAt: &jul1}, aug1.Unix())
+	did, err := rc.reconcileCycle(ctx, billingdb.StripeCustomer{UserID: uid, CycleResetAt: &jul1}, aug1.Unix())
 	if err != nil || !did {
 		t.Fatalf("rollover: %v %v", did, err)
 	}

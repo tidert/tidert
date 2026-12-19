@@ -9,6 +9,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/tidert/tidert/gateway/ee/billing"
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/ee/products"
 	"github.com/tidert/tidert/gateway/internal/extension"
 	"github.com/tidert/tidert/gateway/internal/safego"
@@ -22,8 +23,9 @@ func init() {
 // Start sets up Stripe billing and the products sold on top of the plans.
 func Start(ctx context.Context, h extension.Host) (extension.Features, error) {
 	cfg := h.Config
-	stripeSvc := billing.NewService(cfg.StripeSecretKey, cfg.StripeWebhookSecret)
-	catalog, err := products.ParseCatalog(cfg.Products)
+	set := loadSettings()
+	stripeSvc := billing.NewService(set.stripeSecretKey, set.stripeWebhookSecret)
+	catalog, err := products.ParseCatalog(set.products)
 	if err != nil {
 		log.Error().Err(err).Msg("products: catalog ignored")
 		catalog = nil
@@ -37,8 +39,8 @@ func Start(ctx context.Context, h extension.Host) (extension.Features, error) {
 	}
 	if stripeSvc.Enabled() {
 		log.Info().Bool("webhook_configured", stripeSvc.WebhookConfigured()).Msg("stripe billing enabled")
-		if h.Plans != nil && h.Quota != nil && cfg.StripeReconcileInterval > 0 {
-			rec := billing.NewReconciler(h.DB, stripeSvc, h.Plans, h.Quota, cfg.StripeReconcileInterval)
+		if h.Plans != nil && h.Quota != nil && set.reconcileInterval > 0 {
+			rec := billing.NewReconciler(h.DB, stripeSvc, h.Plans, h.Quota, set.reconcileInterval)
 			safego.Go("billing.reconciler", func() { rec.Run(ctx) })
 		}
 	} else {
@@ -61,6 +63,13 @@ func Start(ctx context.Context, h extension.Host) (extension.Features, error) {
 	}
 	if h.DB == nil {
 		return f, nil
+	}
+	f.PeriodEnd = func(ctx context.Context, userID string) (time.Time, bool) {
+		cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(ctx, userID)
+		if err != nil || cust == nil || cust.CurrentPeriodEnd == nil {
+			return time.Time{}, false
+		}
+		return *cust.CurrentPeriodEnd, true
 	}
 	bill := &BillingHandler{DB: h.DB, Plans: h.Plans, Quota: h.Quota, Stripe: stripeSvc}
 	prod := &ProductBillingHandler{Billing: bill, Products: store, Secret: cfg.ServiceSecret()}

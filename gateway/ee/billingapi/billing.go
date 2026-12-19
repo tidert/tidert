@@ -16,6 +16,7 @@ import (
 	"github.com/stripe/stripe-go/v82"
 
 	"github.com/tidert/tidert/gateway/ee/billing"
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -117,7 +118,7 @@ func (h *BillingHandler) CreateCheckout(w http.ResponseWriter, r *http.Request) 
 
 	// Already subscribed? Change the EXISTING subscription's price (prorated)
 	// instead of creating a second subscription (which would double-bill).
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -247,7 +248,7 @@ func (h *BillingHandler) CreatePortal(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_redirect_url", "return_url: "+err.Error()))
 		return
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -294,7 +295,7 @@ func (h *BillingHandler) ChangePlan(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_redirect_url", "return_url: "+err.Error()))
 		return
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -327,7 +328,7 @@ func (h *BillingHandler) GetSubscription(w http.ResponseWriter, r *http.Request)
 		"has_subscription": false,
 		"status":           "",
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -346,7 +347,7 @@ func (h *BillingHandler) GetSubscription(w http.ResponseWriter, r *http.Request)
 		// the change-plan flow correct.
 		if cust.SubscriptionID != "" && isLiveStatus(cust.Status) && h.Stripe.Enabled() {
 			if priceID, e := h.Stripe.SubscriptionPriceID(cust.SubscriptionID); e == nil && priceID != "" {
-				if opts, e2 := h.DB.ListBillingPlanOptions(r.Context()); e2 == nil {
+				if opts, e2 := billingdb.New(h.DB).ListBillingPlanOptions(r.Context()); e2 == nil {
 					for _, o := range opts {
 						if o.PriceID == priceID {
 							resp["plan_id"] = o.PlanID
@@ -366,7 +367,7 @@ func (h *BillingHandler) GetSubscription(w http.ResponseWriter, r *http.Request)
 // renders on its upgrade screen. Empty until the operator seeds the
 // price-map (PUT /admin/billing/price-map).
 func (h *BillingHandler) ListPlans(w http.ResponseWriter, r *http.Request) {
-	options, err := h.DB.ListBillingPlanOptions(r.Context())
+	options, err := billingdb.New(h.DB).ListBillingPlanOptions(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -404,7 +405,7 @@ func (h *BillingHandler) PaymentMethod(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, errPayload("billing_disabled", "stripe not configured"))
 		return
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -432,7 +433,7 @@ func (h *BillingHandler) Invoices(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, errPayload("billing_disabled", "stripe not configured"))
 		return
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -469,7 +470,7 @@ func (h *BillingHandler) setCancel(w http.ResponseWriter, r *http.Request, cance
 		writeJSON(w, http.StatusServiceUnavailable, errPayload("billing_disabled", "stripe not configured"))
 		return
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(r.Context(), p.UserID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(r.Context(), p.UserID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -492,7 +493,7 @@ func (h *BillingHandler) setCancel(w http.ResponseWriter, r *http.Request, cance
 			writeJSON(w, http.StatusOK, map[string]any{"cancel_at_period_end": true, "canceled_now": true})
 			return
 		}
-		_ = h.DB.SetCancelAtPeriodEnd(r.Context(), cust.CustomerID, true)
+		_ = billingdb.New(h.DB).SetCancelAtPeriodEnd(r.Context(), cust.CustomerID, true)
 		writeJSON(w, http.StatusOK, map[string]any{"cancel_at_period_end": true, "ends_at": endsAt})
 		return
 	}
@@ -502,7 +503,7 @@ func (h *BillingHandler) setCancel(w http.ResponseWriter, r *http.Request, cance
 	}
 	// Mirror the flag locally so the UI reflects it immediately; the
 	// authoritative update still arrives via customer.subscription.updated.
-	_ = h.DB.SetCancelAtPeriodEnd(r.Context(), cust.CustomerID, cancel)
+	_ = billingdb.New(h.DB).SetCancelAtPeriodEnd(r.Context(), cust.CustomerID, cancel)
 	writeJSON(w, http.StatusOK, map[string]any{"cancel_at_period_end": cancel})
 }
 
@@ -550,7 +551,7 @@ func (h *BillingHandler) creditTopup(ctx context.Context, s webhookSession) erro
 	// A project is paid with its creator's Stripe customer: linking that
 	// customer to the project would steer the creator's own billing events to it.
 	if s.Customer != "" && !db.IsProjectAccount(userID) {
-		_ = h.DB.LinkStripeCustomer(ctx, userID, s.Customer)
+		_ = billingdb.New(h.DB).LinkStripeCustomer(ctx, userID, s.Customer)
 	}
 	log.Info().Str("user", userID).Float64("usd", amountUSD).Float64("balance", newBalance).
 		Msg("billing: overage wallet topped up")
@@ -558,7 +559,7 @@ func (h *BillingHandler) creditTopup(ctx context.Context, s webhookSession) erro
 }
 
 func (h *BillingHandler) ensureCustomer(ctx context.Context, userID, email string) (string, error) {
-	cust, err := h.DB.GetStripeCustomerByUser(ctx, userID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(ctx, userID)
 	if err != nil {
 		return "", err
 	}
@@ -569,7 +570,7 @@ func (h *BillingHandler) ensureCustomer(ctx context.Context, userID, email strin
 	if err != nil {
 		return "", err
 	}
-	if linkErr := h.DB.LinkStripeCustomer(ctx, userID, customerID); linkErr != nil {
+	if linkErr := billingdb.New(h.DB).LinkStripeCustomer(ctx, userID, customerID); linkErr != nil {
 		return "", linkErr
 	}
 	return customerID, nil
@@ -654,7 +655,7 @@ func (h *BillingHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 
 	// Idempotency: Stripe delivers at-least-once. If we've already processed
 	// this event id, acknowledge with 200 and do nothing.
-	if seen, derr := h.DB.StripeEventSeen(r.Context(), event.ID); derr == nil && seen {
+	if seen, derr := billingdb.New(h.DB).StripeEventSeen(r.Context(), event.ID); derr == nil && seen {
 		writeJSON(w, http.StatusOK, map[string]any{"received": true, "duplicate": true})
 		return
 	}
@@ -668,7 +669,7 @@ func (h *BillingHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if e := h.DB.MarkStripeEvent(r.Context(), event.ID, string(event.Type)); e != nil {
+	if e := billingdb.New(h.DB).MarkStripeEvent(r.Context(), event.ID, string(event.Type)); e != nil {
 		log.Warn().Err(e).Str("event", event.ID).Msg("billing: mark event processed failed")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"received": true})
@@ -697,7 +698,7 @@ func (h *BillingHandler) processEvent(ctx context.Context, event stripe.Event) e
 		}
 		userID := h.resolveUserID(ctx, s.Metadata, s.Customer)
 		if userID != "" && s.Customer != "" && !db.IsProjectAccount(userID) {
-			return h.DB.LinkStripeCustomer(ctx, userID, s.Customer)
+			return billingdb.New(h.DB).LinkStripeCustomer(ctx, userID, s.Customer)
 		}
 		return nil
 	case "customer.subscription.created":
@@ -724,7 +725,7 @@ func (h *BillingHandler) processEvent(ctx context.Context, event stripe.Event) e
 			if stopped, err := h.stopIfCanceled(ctx, inv); stopped || err != nil {
 				return err
 			}
-			if err := h.DB.SetStripeSubscriptionStatus(ctx, inv.Customer, "past_due"); err != nil {
+			if err := billingdb.New(h.DB).SetStripeSubscriptionStatus(ctx, inv.Customer, "past_due"); err != nil {
 				return err
 			}
 			return h.revokeOnFailedCharge(ctx, inv)
@@ -743,7 +744,7 @@ func (h *BillingHandler) processEvent(ctx context.Context, event stripe.Event) e
 					return e
 				}
 				// Stamp the marker so the reconciler won't re-reset this cycle.
-				if e := h.DB.StampCycleReset(ctx, uid, time.Now().UTC()); e != nil {
+				if e := billingdb.New(h.DB).StampCycleReset(ctx, uid, time.Now().UTC()); e != nil {
 					return e
 				}
 				return nil
@@ -779,7 +780,7 @@ func (h *BillingHandler) applySubscription(ctx context.Context, sub webhookSubsc
 		t := time.Unix(periodEnd, 0).UTC()
 		pe = &t
 	}
-	if e := h.DB.UpsertStripeSubscription(ctx, db.StripeCustomer{
+	if e := billingdb.New(h.DB).UpsertStripeSubscription(ctx, billingdb.StripeCustomer{
 		UserID:            userID,
 		CustomerID:        sub.Customer,
 		SubscriptionID:    sub.ID,
@@ -811,7 +812,7 @@ func (h *BillingHandler) applySubscription(ctx context.Context, sub webhookSubsc
 	if priceID == "" || (sub.Status != "active" && sub.Status != "trialing") {
 		return nil
 	}
-	planID, _, found, err := h.DB.PlanForStripePrice(ctx, priceID)
+	planID, _, found, err := billingdb.New(h.DB).PlanForStripePrice(ctx, priceID)
 	if err != nil {
 		return err // transient DB error — retry
 	}
@@ -823,7 +824,7 @@ func (h *BillingHandler) applySubscription(ctx context.Context, sub webhookSubsc
 	// New subscription OR a plan change → start a fresh usage period so the
 	// user is never blocked by past consumption (e.g. upgrading while at the
 	// cap must unblock immediately).
-	currentPlan, _ := h.DB.UserPlanID(ctx, userID)
+	currentPlan, _ := billingdb.New(h.DB).UserPlanID(ctx, userID)
 	if isNew || currentPlan != planID {
 		if e := quota.ResetUserQuota(ctx, h.DB, h.Quota, userID); e != nil {
 			return e
@@ -861,7 +862,7 @@ func isTerminalStatus(status string) bool {
 // update arrives with a terminal (unpaid/canceled) status, so a non-paying user
 // can never keep a paid plan for free — regardless of the Stripe dunning config.
 func (h *BillingHandler) downgradeToDefault(ctx context.Context, userID, customerID, status, reason string) error {
-	defID, err := h.DB.DefaultPlanID(ctx)
+	defID, err := billingdb.New(h.DB).DefaultPlanID(ctx)
 	if err != nil {
 		return err
 	}
@@ -870,7 +871,7 @@ func (h *BillingHandler) downgradeToDefault(ctx context.Context, userID, custome
 			return e
 		}
 	}
-	return h.DB.UpsertStripeSubscription(ctx, db.StripeCustomer{
+	return billingdb.New(h.DB).UpsertStripeSubscription(ctx, billingdb.StripeCustomer{
 		UserID:     userID,
 		CustomerID: customerID,
 		Status:     status,
@@ -888,7 +889,7 @@ func (h *BillingHandler) resolveUserID(ctx context.Context, metadata map[string]
 	if customerID == "" {
 		return ""
 	}
-	uid, err := h.DB.UserIDForStripeCustomer(ctx, customerID)
+	uid, err := billingdb.New(h.DB).UserIDForStripeCustomer(ctx, customerID)
 	if err != nil {
 		log.Warn().Err(err).Str("customer", customerID).Msg("billing: customer->user lookup failed")
 		return ""
@@ -941,7 +942,7 @@ func (h *PriceMapHandler) PutStripePriceMap(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_field", "interval must be 'month' or 'year'"))
 		return
 	}
-	exists, err := h.DB.PlanExists(r.Context(), body.PlanID)
+	exists, err := billingdb.New(h.DB).PlanExists(r.Context(), body.PlanID)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -950,7 +951,7 @@ func (h *PriceMapHandler) PutStripePriceMap(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusNotFound, errPayload("not_found", "plan_not_found: "+body.PlanID))
 		return
 	}
-	if err := h.DB.UpsertStripePriceMap(r.Context(), body.StripePriceID, body.PlanID, interval); err != nil {
+	if err := billingdb.New(h.DB).UpsertStripePriceMap(r.Context(), body.StripePriceID, body.PlanID, interval); err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
 	}
@@ -966,7 +967,7 @@ func (h *PriceMapHandler) ListStripePriceMap(w http.ResponseWriter, r *http.Requ
 	if !h.requireAdmin(w, r) {
 		return
 	}
-	entries, err := h.DB.ListStripePriceMap(r.Context())
+	entries, err := billingdb.New(h.DB).ListStripePriceMap(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
 		return
@@ -997,7 +998,7 @@ func (h *BillingHandler) stopIfCanceled(ctx context.Context, inv webhookInvoice)
 	}
 	userID := h.resolveUserID(ctx, nil, inv.Customer)
 	if userID != "" {
-		if cust, _ := h.DB.GetStripeCustomerByUser(ctx, userID); cust != nil && cust.SubscriptionID == subID {
+		if cust, _ := billingdb.New(h.DB).GetStripeCustomerByUser(ctx, userID); cust != nil && cust.SubscriptionID == subID {
 			if err := h.downgradeToDefault(ctx, userID, inv.Customer, "canceled", "stripe:canceled_unpaid"); err != nil {
 				return true, err
 			}
@@ -1010,11 +1011,11 @@ func (h *BillingHandler) stopIfCanceled(ctx context.Context, inv webhookInvoice)
 // revokePaidPlan drops the user to the default plan without touching the
 // subscription mirror (it stays past_due, so a later payment restores it).
 func (h *BillingHandler) revokePaidPlan(ctx context.Context, userID, reason string) error {
-	defID, err := h.DB.DefaultPlanID(ctx)
+	defID, err := billingdb.New(h.DB).DefaultPlanID(ctx)
 	if err != nil || defID == "" {
 		return err
 	}
-	if cur, _ := h.DB.UserPlanID(ctx, userID); cur == defID {
+	if cur, _ := billingdb.New(h.DB).UserPlanID(ctx, userID); cur == defID {
 		return nil
 	}
 	return quota.AssignUserPlan(ctx, h.DB, h.Plans, h.Quota, userID, defID, nil, "stripe", "stripe", reason)
@@ -1031,7 +1032,7 @@ func (h *BillingHandler) revokeOnFailedCharge(ctx context.Context, inv webhookIn
 	if userID == "" || subID == "" {
 		return nil
 	}
-	cust, err := h.DB.GetStripeCustomerByUser(ctx, userID)
+	cust, err := billingdb.New(h.DB).GetStripeCustomerByUser(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -1057,7 +1058,7 @@ func (h *BillingHandler) cancelOtherPlanSubscriptions(ctx context.Context, custo
 		if o.PriceID == "" {
 			continue
 		}
-		if _, _, found, _ := h.DB.PlanForStripePrice(ctx, o.PriceID); !found {
+		if _, _, found, _ := billingdb.New(h.DB).PlanForStripePrice(ctx, o.PriceID); !found {
 			continue // a product subscription: cancelled on its own
 		}
 		if _, _, err := h.Stripe.ScheduleCancel(o.ID); err != nil {

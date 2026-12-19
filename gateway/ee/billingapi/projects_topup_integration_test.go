@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/tidert/tidert/gateway/ee/billingdb"
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/server/routes"
 )
@@ -42,7 +43,7 @@ func TestIntegration_ProjectsTopupKeepsCreatorBilling(t *testing.T) {
 	if bal, _, err := pool.GetOverage(ctx, "proj_p-9"); err != nil || bal != 20 {
 		t.Fatalf("project credited once with 20: bal=%v err=%v", bal, err)
 	}
-	if uid, err := pool.UserIDForStripeCustomer(ctx, "cus_alice"); err != nil || uid != "alice" {
+	if uid, err := billingdb.New(pool).UserIDForStripeCustomer(ctx, "cus_alice"); err != nil || uid != "alice" {
 		t.Fatalf("creator's Stripe customer must still map to the creator: %q err=%v", uid, err)
 	}
 	var n int
