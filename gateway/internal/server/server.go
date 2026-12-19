@@ -229,6 +229,12 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 	productRoutes := &routes.ProductBillingHandler{Billing: billingRoutes, Products: deps.Products, Secret: cfg.ServiceSecret()}
 	billingRoutes.Products = productRoutes
+	walletRoutes := &routes.InternalWalletHandler{
+		DB:     deps.DB,
+		Quota:  deps.Quota,
+		Plans:  deps.Plans,
+		Secret: cfg.ServiceSecret(),
+	}
 
 	// Stripe webhook — PUBLIC (no RequireAuth): Stripe authenticates via
 	// the signature header, verified against the signing secret. Must
@@ -245,6 +251,8 @@ func New(cfg config.Config, deps Deps) *Server {
 		r.Get("/v1/internal/products/{product}/subscriptions", productRoutes.InternalList)
 		r.Post("/v1/internal/products/{product}/grant", productRoutes.InternalGrant)
 		r.Post("/v1/internal/products/{product}/users/{user_id}/extend-trial", productRoutes.InternalExtendTrial)
+		r.Get("/v1/internal/users/{user_id}/wallet", walletRoutes.GetWallet)
+		r.Post("/v1/internal/users/{user_id}/topup", walletRoutes.Topup)
 	}
 
 	r.Group(func(pr chi.Router) {
