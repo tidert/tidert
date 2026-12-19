@@ -309,13 +309,16 @@ func New(cfg config.Config, deps Deps) *Server {
 		// Scope gate: API-key principals must carry "chat:write".
 		// JWT principals bypass the scope check (see RequireScope doc).
 		chatChain := pr.With(mw.EnforceGlobalCost(deps.GlobalCost), mw.RequireScope("chat:write"))
+		embedChain := pr.With(mw.EnforceGlobalCost(deps.GlobalCost), mw.RequireAnyScope("embeddings:write", "chat:write"))
 		if deps.Quota != nil {
 			gatedChat := chatChain.With(mw.RequireQuota(deps.Quota, deps.Products))
 			gatedChat.Post("/v1/chat/completions", chatHandler.ChatCompletions)
 			gatedChat.Post("/v1/messages", chatHandler.Messages)
+			embedChain.With(mw.RequireQuota(deps.Quota, deps.Products)).Post("/v1/embeddings", chatHandler.Embeddings)
 		} else {
 			chatChain.Post("/v1/chat/completions", chatHandler.ChatCompletions)
 			chatChain.Post("/v1/messages", chatHandler.Messages)
+			embedChain.Post("/v1/embeddings", chatHandler.Embeddings)
 		}
 		pr.With(mw.RequireAnyScope("chat:write", "count_tokens:write")).Post("/v1/messages/count_tokens", chatHandler.CountMessageTokens)
 		if deps.Traces != nil {
