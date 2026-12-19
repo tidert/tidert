@@ -7,8 +7,8 @@ import (
 
 	runtimepkg "github.com/tidert/tidert/harness/internal/runtime"
 	"github.com/tidert/tidert/harness/internal/runtime/turn"
-	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 	"github.com/tidert/tidert/runtime/pkg/harness/llm"
+	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
 func TestRun_ContextIsSettledOnceAtTheEndOfTheTurn(t *testing.T) {
