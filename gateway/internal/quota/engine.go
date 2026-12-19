@@ -2,6 +2,7 @@ package quota
 
 import (
 	"context"
+	"errors"
 	"hash/maphash"
 	"sync"
 	"time"
@@ -896,6 +897,21 @@ func (e *Engine) evaluate(ctx context.Context, userID string, reserve bool) (*Bl
 	sh := e.shard(userID)
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
+	if def.PrepaidOnly != nil && *def.PrepaidOnly {
+		if sh.overage[userID] > 0 {
+			if release, ok := sh.serveOnWalletLocked(userID, reserve); ok {
+				return nil, true, release
+			}
+			return &BlockInfo{
+				UserID: userID, BlockedUntil: now.Add(time.Second), Reason: "wallet_in_use",
+				Metric: "cost_usd", Window: "balance",
+			}, false, noRelease
+		}
+		return &BlockInfo{
+			UserID: userID, BlockedUntil: now.Add(time.Minute), Reason: "wallet_empty",
+			Metric: "cost_usd", Window: "balance",
+		}, false, noRelease
+	}
 	user := sh.counters[userID]
 	pending := float64(sh.inflight[userID])
 	for _, win := range Windows {
@@ -1083,6 +1099,20 @@ func (e *Engine) RefreshOverage(ctx context.Context) {
 		e.LoadOverage(balances)
 	}
 	e.refreshProjects(ctx)
+}
+
+func (e *Engine) RefreshUserOverage(ctx context.Context, userID string) {
+	if e.pool == nil || userID == "" {
+		return
+	}
+	bal, _, err := e.pool.GetOverage(ctx, userID)
+	if err != nil {
+		if errors.Is(err, pgxNoRows()) {
+			e.SetOverageBalance(userID, 0)
+		}
+		return
+	}
+	e.SetOverageBalance(userID, bal)
 }
 
 func windowFromKey(windowKey string) string {

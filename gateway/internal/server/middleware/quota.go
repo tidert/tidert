@@ -98,7 +98,11 @@ func RequireQuota(engine *quota.Engine, sold *products.Store) func(http.Handler)
 			if block.Reason == "wallet_in_use" {
 				message, errType = "The remaining balance is held by requests in progress. Retry in a moment.", "wallet_in_use"
 			}
+			if block.Reason == "wallet_empty" {
+				message, errType = "Insufficient wallet balance. Top up your account to continue.", "insufficient_balance"
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
+				"type": "error",
 				"error": map[string]any{
 					"message": message,
 					"type":    errType,

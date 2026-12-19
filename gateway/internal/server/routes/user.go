@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/db"
@@ -17,11 +20,12 @@ import (
 )
 
 type UserHandler struct {
-	Models  *models.Repo
-	DB      *db.Pool
-	Plans   *quota.Registry
-	Quota   *quota.Engine
-	MaxDays int
+	Models       *models.Repo
+	DB           *db.Pool
+	Plans        *quota.Registry
+	Quota        *quota.Engine
+	MaxDays      int
+	AuthDisabled bool
 }
 
 func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +47,8 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 	//                                       multiplier; 1.0 = neutral)
 	// External SDKs hitting /v1/models without the param keep the
 	// OpenRouter-style anonymized shape.
-	internalView := r.URL.Query().Get("view") == "internal"
+	_, hasPrincipal := auth.FromContext(r.Context())
+	internalView := r.URL.Query().Get("view") == "internal" && (hasPrincipal || h.AuthDisabled)
 	out := make([]map[string]any, 0, len(list))
 	for _, m := range list {
 		// SQL guarantees Categories is non-nil (COALESCE → empty array),
@@ -1026,6 +1031,32 @@ func (h *UserHandler) Credits(w http.ResponseWriter, r *http.Request) {
 				}
 				break
 			}
+		}
+	}
+	var walletBal, walletGranted float64
+	if h.DB != nil {
+		b, g, err := h.DB.GetOverage(r.Context(), uid)
+		if err == nil || errors.Is(err, pgx.ErrNoRows) {
+			walletBal = b
+			walletGranted = g
+		}
+	} else if h.Quota != nil {
+		walletBal = h.Quota.OverageBalance(uid)
+	}
+	resp["wallet_balance_usd"] = walletBal
+	resp["wallet_granted_total_usd"] = walletGranted
+	if walletBal > 0 || walletGranted > 0 {
+		if walletGranted > 0 {
+			if cur, ok := resp["total_credits"].(float64); ok {
+				resp["total_credits"] = cur + walletGranted
+			} else {
+				resp["total_credits"] = walletGranted
+			}
+		}
+		if cur, ok := resp["remaining_credits"].(float64); ok {
+			resp["remaining_credits"] = cur + walletBal
+		} else {
+			resp["remaining_credits"] = walletBal
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": resp})

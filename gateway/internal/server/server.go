@@ -125,11 +125,12 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 
 	userRoutes := &routes.UserHandler{
-		MaxDays: cfg.AnalyticsMaxDays,
-		Models:  deps.Models,
-		DB:      deps.DB,
-		Plans:   deps.Plans,
-		Quota:   deps.Quota,
+		MaxDays:      cfg.AnalyticsMaxDays,
+		Models:       deps.Models,
+		DB:           deps.DB,
+		Plans:        deps.Plans,
+		Quota:        deps.Quota,
+		AuthDisabled: cfg.AuthDisabled,
 	}
 
 	countTokensHandler := routes.NewCountTokensHandler(deps.Credentials, deps.Models)
@@ -229,6 +230,12 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 	productRoutes := &routes.ProductBillingHandler{Billing: billingRoutes, Products: deps.Products, Secret: cfg.ServiceSecret()}
 	billingRoutes.Products = productRoutes
+	walletRoutes := &routes.InternalWalletHandler{
+		DB:     deps.DB,
+		Quota:  deps.Quota,
+		Plans:  deps.Plans,
+		Secret: cfg.ServiceSecret(),
+	}
 
 	// Stripe webhook — PUBLIC (no RequireAuth): Stripe authenticates via
 	// the signature header, verified against the signing secret. Must
@@ -245,6 +252,33 @@ func New(cfg config.Config, deps Deps) *Server {
 		r.Get("/v1/internal/products/{product}/subscriptions", productRoutes.InternalList)
 		r.Post("/v1/internal/products/{product}/grant", productRoutes.InternalGrant)
 		r.Post("/v1/internal/products/{product}/users/{user_id}/extend-trial", productRoutes.InternalExtendTrial)
+		r.Get("/v1/internal/users/{user_id}/wallet", walletRoutes.GetWallet)
+		r.Post("/v1/internal/users/{user_id}/topup", walletRoutes.Topup)
+	}
+
+	if cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled {
+		authedModels := mw.RequireScope("models:read")(http.HandlerFunc(userRoutes.ListModels))
+		if deps.Limiter != nil {
+			authedModels = mw.RateLimitByAPIKey(deps.Limiter)(authedModels)
+			authedModels = mw.RateLimit(deps.Limiter)(authedModels)
+		}
+		if deps.Directory != nil {
+			authedModels = mw.RecordUser(deps.Directory)(authedModels)
+		}
+		authedModels = mw.RequireAuth(deps.Verifier, cfg.ServiceSecret())(authedModels)
+
+		publicOrAuthedModels := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.Header.Get("Authorization") != "" || strings.TrimSpace(req.Header.Get("X-Api-Key")) != "" {
+				authedModels.ServeHTTP(w, req)
+				return
+			}
+			userRoutes.ListModels(w, req)
+		})
+		if deps.IPLimiter != nil {
+			r.With(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret())).Get("/v1/models", publicOrAuthedModels)
+		} else {
+			r.Get("/v1/models", publicOrAuthedModels)
+		}
 	}
 
 	r.Group(func(pr chi.Router) {
@@ -275,11 +309,20 @@ func New(cfg config.Config, deps Deps) *Server {
 		// Scope gate: API-key principals must carry "chat:write".
 		// JWT principals bypass the scope check (see RequireScope doc).
 		chatChain := pr.With(mw.EnforceGlobalCost(deps.GlobalCost), mw.RequireScope("chat:write"))
+		embedChain := pr.With(mw.EnforceGlobalCost(deps.GlobalCost), mw.RequireAnyScope("embeddings:write", "chat:write"))
 		if deps.Quota != nil {
-			chatChain.With(mw.RequireQuota(deps.Quota, deps.Products)).Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			gatedChat := chatChain.With(mw.RequireQuota(deps.Quota, deps.Products))
+			gatedChat.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			gatedChat.Post("/v1/responses", chatHandler.Responses)
+			gatedChat.Post("/v1/messages", chatHandler.Messages)
+			embedChain.With(mw.RequireQuota(deps.Quota, deps.Products)).Post("/v1/embeddings", chatHandler.Embeddings)
 		} else {
 			chatChain.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			chatChain.Post("/v1/responses", chatHandler.Responses)
+			chatChain.Post("/v1/messages", chatHandler.Messages)
+			embedChain.Post("/v1/embeddings", chatHandler.Embeddings)
 		}
+		pr.With(mw.RequireAnyScope("chat:write", "count_tokens:write")).Post("/v1/messages/count_tokens", chatHandler.CountMessageTokens)
 		if deps.Traces != nil {
 			pr.With(mw.RequireScope("chat:write")).Post("/v1/traces", tracesHandler.Ingest)
 			pr.With(mw.RequireScope("chat:write")).Post("/v1/feedback", tracesHandler.SendFeedback)
@@ -296,8 +339,10 @@ func New(cfg config.Config, deps Deps) *Server {
 		countTokensChain := pr.With(mw.RequireScope("count_tokens:write"))
 		countTokensChain.Post("/v1/count_tokens", countTokensHandler.CountTokens)
 		// Read-side endpoints — API-key principals need "models:read".
-		readChain := pr.With(mw.RequireScope("models:read"))
-		readChain.Get("/v1/models", userRoutes.ListModels)
+		if !(cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled) {
+			readChain := pr.With(mw.RequireScope("models:read"))
+			readChain.Get("/v1/models", userRoutes.ListModels)
+		}
 		// Personal-usage endpoints — gated on "usage:read".
 		usageChain := pr.With(mw.RequireScope("usage:read"))
 		usageChain.Get("/v1/quota/me", userRoutes.QuotaMe)
