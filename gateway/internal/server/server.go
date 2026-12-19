@@ -284,10 +284,14 @@ func New(cfg config.Config, deps Deps) *Server {
 		// JWT principals bypass the scope check (see RequireScope doc).
 		chatChain := pr.With(mw.EnforceGlobalCost(deps.GlobalCost), mw.RequireScope("chat:write"))
 		if deps.Quota != nil {
-			chatChain.With(mw.RequireQuota(deps.Quota, deps.Products)).Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			gatedChat := chatChain.With(mw.RequireQuota(deps.Quota, deps.Products))
+			gatedChat.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			gatedChat.Post("/v1/messages", chatHandler.Messages)
 		} else {
 			chatChain.Post("/v1/chat/completions", chatHandler.ChatCompletions)
+			chatChain.Post("/v1/messages", chatHandler.Messages)
 		}
+		pr.With(mw.RequireAnyScope("chat:write", "count_tokens:write")).Post("/v1/messages/count_tokens", chatHandler.CountMessageTokens)
 		if deps.Traces != nil {
 			pr.With(mw.RequireScope("chat:write")).Post("/v1/traces", tracesHandler.Ingest)
 			pr.With(mw.RequireScope("chat:write")).Post("/v1/feedback", tracesHandler.SendFeedback)
