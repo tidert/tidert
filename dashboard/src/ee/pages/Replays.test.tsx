@@ -45,8 +45,8 @@ vi.mock("recharts", async () => {
   return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div style={{ width: 800, height: 300 }}>{children}</div> };
 });
 
-vi.mock("@/lib/api/evals", async (orig) => ({
-  ...(await orig<typeof import("@/lib/api/evals")>()),
+vi.mock("@/ee/api/evals", async (orig) => ({
+  ...(await orig<typeof import("@/ee/api/evals")>()),
   useRuns: () => ({ isLoading: false, isFetching: false, error: null, data: { items: [run] } }),
   useRun: () => ({ isLoading: false, error: null, data: { run, results: [result] } }),
   useComparison: () => ({ isLoading: false, error: null, data: comparison }),

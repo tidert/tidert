@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { api } from "@/lib/api/client";
 
 export type RunStatus = "queued" | "running" | "done" | "stopped" | "failed";
 export type CaseStatus = "pending" | "running" | "done" | "failed" | "skipped";

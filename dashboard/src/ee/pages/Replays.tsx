@@ -21,7 +21,7 @@ import {
   type ReplayMode,
   type RunStatus,
   type ToolUse,
-} from "@/lib/api/evals";
+} from "@/ee/api/evals";
 import { dur, tok, usd } from "@/lib/traces/format";
 import { cn } from "@/lib/utils";
 
