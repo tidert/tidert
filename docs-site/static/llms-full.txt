@@ -1782,6 +1782,197 @@ without private endpoints:
 | **Context gauge & per-turn trace waterfall** | Live context ring from `event: context` + `GET /v1/conversations/{id}/context` (`breakdown.tool_list`); per-turn trace grouped by user turn using `usage.updated` (live) and `message.usage` (`input_tokens`, `output_tokens`, `llm_calls`) + `parts[]` tool `duration_ms` on `?include=parts`. |
 | **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert`). |
 
+### Packaging a Desktop sidecar (Tauri / Electron) or local Web broker
+
+Because TideRT refuses any request carrying a project secret key (`sk_...`) and a
+browser/WebView `Origin` header (`403 server_only`), never pass `sk_...` into
+WebView JavaScript. Instead, keep `sk_...` inside the native host process (Rust
+in Tauri, Main process in Electron, or a tiny dev-server middleware) and hand
+only an `eut_...` client token to the UI:
+
+1. **First-boot sidecar config (`runtime.yaml`) and project key creation**:
+   ```yaml
+   server:
+     host: 127.0.0.1
+     port: 18920
+     public_base_url: http://127.0.0.1:18920
+     cors_origins:
+       - http://localhost:5173
+       - tauri://localhost
+       - http://tauri.localhost
+       - https://tauri.localhost
+   public_api:
+     enabled: true
+   database:
+     driver: sqlite
+     dsn: "/path/to/app-data/runtime.db"
+   sessions:
+     root: "/path/to/app-data/sessions"
+   apps:
+     root: "/path/to/app-data/apps"
+     env:
+       all: true
+     install:
+       - "/path/to/app-data/agent-bundle/code-agent"
+   ```
+
+   Mint the local operator key once before starting `tided -config runtime.yaml`:
+   ```bash
+   tided -config runtime.yaml key create --agent code-agent \
+     --origin http://localhost:5173 \
+     --origin tauri://localhost \
+     --origin http://tauri.localhost \
+     --origin https://tauri.localhost
+   ```
+
+2. **Native IPC token broker (no `Origin` header)**: when the WebView boots and
+   invokes your IPC command (for example `invoke("get_runtime_session")` in
+   Tauri), the native host calls `POST http://127.0.0.1:18920/v1/users/local/token`
+   with `Authorization: Bearer sk_...` and
+   `{"ttl": 86400, "allow_workdir": true, "agents": ["code-agent"]}`, then
+   returns `{ baseUrl: "http://127.0.0.1:18920", token: "eut_..." }` to the
+   WebView. From that point on, the WebView talks directly to
+   `http://127.0.0.1:18920/v1/*` with `Authorization: Bearer eut_...`.
+
+### Reference `app.yaml` for a multi-mode coding agent
+
+Drop this manifest into `agent-bundle/code-agent/app.yaml` (or install it with
+`tide install ./code-agent`) to enable dynamic `plan` / `build` modes,
+interactive Markdown plan reviews, live task checklists, sub-agents, workspace
+diffs, and IDE client tools:
+
+```yaml
+schema_version: 1
+
+app:
+  app_id: code-agent
+  name: Code Studio
+  version: "1.0.0"
+  category: coding
+  description: "Multi-mode coding assistant powered by TideRT /v1."
+  attachments: [document, image]
+
+dev:
+  allow_user_skills: true
+
+ui:
+  greeting: "Select a repository or describe what to build."
+  features:
+    attachments: true
+    slash_commands: true
+    skills: true
+    tasks_panel: true
+    tools_panel: true
+    show_work: true
+  thinking:
+    visible: true
+  workspace:
+    default_open: true
+    shown_views: [code, changes]
+  client_tools:
+    - name: open_file
+      description: "Open a workspace file in the IDE editor pane."
+      timeout: 15
+      parameters:
+        type: object
+        properties:
+          path: { type: string }
+          line: { type: integer }
+        required: [path]
+    - name: open_diff
+      description: "Focus the unified diff review panel in the IDE."
+      timeout: 15
+      parameters:
+        type: object
+        properties:
+          path: { type: string }
+
+runtime:
+  mode: conversation
+  entry_agent: main
+  workdir_mode: auto
+  workbench: true
+  mid_turn_messages: inject
+  default_mode: build
+  agent_can_switch_mode: true
+  context:
+    max_tokens: 128000
+    strategy: summarize
+    auto_compact: true
+  modes:
+    plan:
+      label: "Plan"
+      description: "Read-only codebase exploration and structured architecture planning"
+      tool_grants:
+        - { module: filesystem, tools: [read, glob, grep] }
+        - { module: vcs, tools: [git_status, git] }
+        - { module: lsp, tools: [diagnostics] }
+        - { module: web, tools: [search, fetch] }
+      system_prompt: |
+        Explore in read-only mode, clarify ambiguities via ask_user(response_type: "answer"),
+        then submit a structured Markdown blueprint (diagrams, tables, file plan) via
+        ask_user(response_type: "plan"). Once approved, switch to build mode and execute.
+    build:
+      label: "Build"
+      description: "Full editing, shell execution, and sub-agent delegation"
+      system_prompt: |
+        Track multi-step work with memory.set_goal, memory.task_create, and memory.task_update.
+        Edit with filesystem.edit, surface changes via open_diff, and verify with bash.run.
+
+agents:
+  - id: main
+    role: coordinator
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: "{{env.TIDE_LLM_MODEL}}"
+      config:
+        api_key: "{{env.TIDE_LLM_API_KEY}}"
+        base_url: "{{env.TIDE_LLM_BASE_URL}}"
+    delegate_to:
+      - id: explorer
+        instructions: "Delegate fast read-only repository searches to explorer."
+    modules: [filesystem, bash, vcs, lsp, web, memory, agent_spawn, context_builder]
+  - id: explorer
+    role: specialist
+    specialty: "Fast read-only codebase search and symbol tracing."
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: "{{env.TIDE_LLM_MODEL}}"
+      config:
+        api_key: "{{env.TIDE_LLM_API_KEY}}"
+        base_url: "{{env.TIDE_LLM_BASE_URL}}"
+    modules:
+      - filesystem: [read, glob, grep]
+      - vcs: [git_status, git]
+
+tools:
+  modules:
+    filesystem: {}
+    bash: {}
+    vcs: {}
+    lsp: {}
+    web: {}
+    memory: {}
+    agent_spawn: {}
+  capabilities:
+    default_policy: auto
+    approval_on_message: answer
+    grant:
+      - module: filesystem
+      - module: bash
+      - module: vcs
+      - module: lsp
+      - module: web
+      - module: memory
+      - module: agent_spawn
+      - { module: context_builder, tools: [ask_user, run_parallel, background_run, use_skill] }
+    approve:
+      - { module: filesystem, tools: [delete], reason: "Confirm permanent file deletion" }
+      - { module: vcs, tools: [commit_push, open_pr], reason: "Confirm pushing commits or opening a PR" }
+```
+
 ## Minimal zero-SDK TypeScript client (~30 lines)
 
 This reader uses standard Web Streams (`fetch` + `TextDecoder`) and runs
