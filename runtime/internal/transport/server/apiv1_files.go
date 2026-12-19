@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -43,6 +44,13 @@ var v1SkippedDirs = map[string]bool{
 	".tide-work":   true,
 }
 
+var v1GzipWriterPool = sync.Pool{
+	New: func() any {
+		w, _ := gzip.NewWriterLevel(io.Discard, gzip.DefaultCompression)
+		return w
+	},
+}
+
 func v1OKCompressed(w http.ResponseWriter, r *http.Request, status int, body any) {
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -54,9 +62,12 @@ func v1OKCompressed(w http.ResponseWriter, r *http.Request, status int, body any
 		w.Header().Set("Content-Encoding", "gzip")
 		w.Header().Set("Vary", "Accept-Encoding")
 		w.WriteHeader(status)
-		gz := gzip.NewWriter(w)
+		gz := v1GzipWriterPool.Get().(*gzip.Writer)
+		gz.Reset(w)
 		_, _ = gz.Write(raw)
 		_ = gz.Close()
+		gz.Reset(io.Discard)
+		v1GzipWriterPool.Put(gz)
 		return
 	}
 	w.WriteHeader(status)

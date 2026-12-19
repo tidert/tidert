@@ -1,14 +1,18 @@
 package server
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tidert/tidert/runtime/pkg/harness"
@@ -183,26 +187,47 @@ func v1Context(w http.ResponseWriter, r *http.Request, c map[string]any) bool {
 
 // v1Progress reads a conversation's live state: whether the agent works, the
 // agent's answers after seq, and the actions waiting for a decision.
+// Avoids st.Snapshot() so inspecting progress does not deep-clone ToolCalls or WorkspaceFiles.
 func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v1Message, pending []v1Approval) {
 	running = d.sessionRunner != nil && d.sessionRunner.IsRunning(sid)
 	st, err := d.sessionStore.State(sid)
-	if err != nil {
+	if err != nil || st == nil {
 		return running, nil, nil
 	}
-	snap := st.Snapshot()
-	for _, m := range sessionstore.ClientMessages(snap.Messages) {
-		if m.Seq > after && m.Role == "assistant" && strings.TrimSpace(m.Content) != "" {
+	var rawPending []*sessionstore.ApprovalState
+	st.RLock()
+	for i := range st.Messages {
+		m := st.Messages[i]
+		if m.Seq <= after || m.Role != "assistant" || m.Internal || sessionstore.SilentReply(m.Content) {
+			continue
+		}
+		if strings.TrimSpace(m.Content) != "" {
 			replies = append(replies, v1MessageOf(m))
 		}
 	}
-	folder := d.sessionFolder(sid)
-	for _, a := range snap.Approvals {
+	for _, a := range st.Approvals {
 		if a.Status == "pending" || a.Status == "" {
-			cp := a
-			pending = append(pending, v1BuildApprovalView(cp, folder))
+			cp := *a
+			if a.Payload != nil {
+				pm := make(map[string]any, len(a.Payload))
+				for k, v := range a.Payload {
+					pm[k] = v
+				}
+				cp.Payload = pm
+			}
+			rawPending = append(rawPending, &cp)
 		}
 	}
-	sort.Slice(pending, func(i, j int) bool { return pending[i].CreatedAt < pending[j].CreatedAt })
+	st.RUnlock()
+
+	if len(rawPending) > 0 {
+		folder := d.sessionFolder(sid)
+		pending = make([]v1Approval, 0, len(rawPending))
+		for _, a := range rawPending {
+			pending = append(pending, v1BuildApprovalView(a, folder))
+		}
+		sort.Slice(pending, func(i, j int) bool { return pending[i].CreatedAt < pending[j].CreatedAt })
+	}
 	return running, replies, pending
 }
 
@@ -227,17 +252,20 @@ func v1PublicErrorMessage(code, raw string) string {
 
 func (d *Daemon) v1LastError(sid string, after uint64, replies []v1Message) map[string]any {
 	st, err := d.sessionStore.State(sid)
-	if err != nil {
+	if err != nil || st == nil {
 		return nil
 	}
-	snap := st.Snapshot()
-	var last *sessionstore.ErrorEntry
-	for i := range snap.Errors {
-		if snap.Errors[i].Seq > after {
-			last = &snap.Errors[i]
+	var last sessionstore.ErrorEntry
+	hasLast := false
+	st.RLock()
+	for i := range st.Errors {
+		if st.Errors[i].Seq > after {
+			last = st.Errors[i]
+			hasLast = true
 		}
 	}
-	if last == nil {
+	st.RUnlock()
+	if !hasLast {
 		return nil
 	}
 	if n := len(replies); n > 0 {
@@ -286,7 +314,11 @@ func (d *Daemon) v1ConversationView(sid, agent string) map[string]any {
 }
 
 func (d *Daemon) v1ConversationViewFor(r *http.Request, sid, agent string) map[string]any {
-	running, _, pending := d.v1Progress(sid, 0)
+	return d.v1ConversationViewWithSnap(r, sid, agent, nil)
+}
+
+func (d *Daemon) v1ConversationViewWithSnap(r *http.Request, sid, agent string, preSnap *sessionstore.SessionSnapshot) map[string]any {
+	running, replies, pending := d.v1Progress(sid, 0)
 	out := map[string]any{"id": v1PublicID(sid), "agent": agent, "status": v1Status(running, pending), "pending_approvals": nonNil(pending)}
 	if root, _, isRun := v1SplitRun(sid); isRun {
 		run := d.v1RunOf(sid)
@@ -296,7 +328,6 @@ func (d *Daemon) v1ConversationViewFor(r *http.Request, sid, agent string) map[s
 		}
 	}
 	if !running && len(pending) == 0 {
-		_, replies, _ := d.v1Progress(sid, 0)
 		if failure := d.v1LastError(sid, 0, replies); failure != nil {
 			out["status"], out["last_error"] = "failed", failure
 		}
@@ -316,7 +347,12 @@ func (d *Daemon) v1ConversationViewFor(r *http.Request, sid, agent string) map[s
 				out["active_retry"] = rMap
 			}
 		}
-		snap := st.Snapshot()
+		var snap sessionstore.SessionSnapshot
+		if preSnap != nil {
+			snap = *preSnap
+		} else {
+			snap = st.Snapshot()
+		}
 		if !running && len(pending) == 0 && snap.Interrupted && out["status"] == "idle" {
 			out["turn_status"] = "interrupted"
 		}
@@ -786,7 +822,7 @@ func (d *Daemon) v1ListConversations(w http.ResponseWriter, r *http.Request) {
 	if end < len(rows) {
 		next = strconv.Itoa(end)
 	}
-	v1OK(w, http.StatusOK, map[string]any{"data": nonNil(rows[offset:end]), "next_cursor": next})
+	v1OKCompressed(w, r, http.StatusOK, map[string]any{"data": nonNil(rows[offset:end]), "next_cursor": next})
 }
 
 func (d *Daemon) v1ListStatus(sid string, turnActive bool) string {
@@ -795,22 +831,40 @@ func (d *Daemon) v1ListStatus(sid string, turnActive bool) string {
 		return "idle"
 	}
 	if d.sessionStore != nil {
+		if st, ok := d.sessionStore.LoadedState(sid); ok && st != nil {
+			blocking := false
+			st.RLock()
+			for _, a := range st.Approvals {
+				if (a.Status == "pending" || a.Status == "") && a.Kind != "mode_switch" {
+					blocking = true
+					break
+				}
+			}
+			st.RUnlock()
+			if blocking {
+				return "waiting_approval"
+			}
+			return "running"
+		}
 		_, _, pending := d.v1Progress(sid, 0)
 		return v1Status(running, pending)
 	}
 	return "running"
 }
 
-func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
-	if d.sessionStore == nil || lq == "" {
-		return false
-	}
-	st, err := d.sessionStore.State(sid)
-	if err != nil || st == nil {
-		return false
-	}
-	snap := st.Snapshot()
-	for _, m := range sessionstore.ClientMessages(snap.Messages) {
+var v1SearchScanPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 64*1024)
+		return &b
+	},
+}
+
+func v1MessagesMatchQuery(msgs []sessionstore.Message, lq string) bool {
+	for i := range msgs {
+		m := msgs[i]
+		if m.Role == "system" || m.Internal || (m.Role == "assistant" && sessionstore.SilentReply(m.Content)) {
+			continue
+		}
 		if strings.Contains(strings.ToLower(m.Content), lq) {
 			return true
 		}
@@ -818,12 +872,92 @@ func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
 	return false
 }
 
+func (d *Daemon) v1SessionContainsQuery(sid, lq string) bool {
+	if d.sessionStore == nil || lq == "" {
+		return false
+	}
+	// Fast path: if already resident in RAM, check under RLock without cloning or touching eviction.
+	if st, ok := d.sessionStore.LoadedState(sid); ok && st != nil {
+		st.RLock()
+		matched := v1MessagesMatchQuery(st.Messages, lq)
+		st.RUnlock()
+		return matched
+	}
+	// Cold path: stream-scan the JSONL journal on disk without hydrating 200 full
+	// SessionState objects into b.states in RAM during sidebar searches.
+	eventsPath := d.sessionPaths.EventsFile(sid)
+	if matched, scanned := v1EventsFileContainsQuery(eventsPath, lq); matched {
+		return true
+	} else if scanned {
+		// Only fall back to Peek if a compacted snapshot exists alongside events.jsonl.
+		dir := d.sessionPaths.SessionDir(sid)
+		if _, errJ := os.Stat(dir + "/snapshot.json"); errJ != nil {
+			if _, errB := os.Stat(dir + "/snapshot.bin"); errB != nil {
+				return false
+			}
+		}
+	}
+	st, err := d.sessionStore.Peek(sid)
+	if err != nil || st == nil {
+		return false
+	}
+	st.RLock()
+	matched := v1MessagesMatchQuery(st.Messages, lq)
+	st.RUnlock()
+	d.noteMemoryActivity()
+	return matched
+}
+
+func v1EventsFileContainsQuery(eventsPath, lq string) (matched bool, scanned bool) {
+	f, err := os.Open(eventsPath)
+	if err != nil {
+		return false, false
+	}
+	defer f.Close()
+
+	bufPtr := v1SearchScanPool.Get().(*[]byte)
+	defer v1SearchScanPool.Put(bufPtr)
+
+	sc := bufio.NewScanner(f)
+	sc.Buffer(*bufPtr, 4*1024*1024)
+	userMarker := []byte(`"user_message"`)
+	asstMarker := []byte(`"assistant_message"`)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if !bytes.Contains(line, userMarker) && !bytes.Contains(line, asstMarker) {
+			continue
+		}
+		var ev sessionstore.Event
+		if json.Unmarshal(line, &ev) != nil || ev.Message == nil {
+			continue
+		}
+		if ev.Message.Role == "system" || ev.Message.Extra[sessionstore.ExtraInternalNote] == true {
+			continue
+		}
+		txt := ev.Message.Content
+		if txt == "" {
+			var sb strings.Builder
+			for _, p := range ev.Message.Parts {
+				sb.WriteString(p.Text)
+			}
+			txt = sb.String()
+		}
+		if ev.Message.Role == "assistant" && sessionstore.SilentReply(txt) {
+			continue
+		}
+		if strings.Contains(strings.ToLower(txt), lq) {
+			return true, true
+		}
+	}
+	return false, sc.Err() == nil
+}
+
 func (d *Daemon) v1GetConversation(w http.ResponseWriter, r *http.Request) {
 	sid, agent, ok := d.v1Conversation(w, r)
 	if !ok {
 		return
 	}
-	v1OK(w, http.StatusOK, d.v1ConversationViewFor(r, sid, agent))
+	v1OKCompressed(w, r, http.StatusOK, d.v1ConversationViewFor(r, sid, agent))
 }
 
 func (d *Daemon) v1DeleteConversation(w http.ResponseWriter, r *http.Request) {
@@ -1096,12 +1230,13 @@ func (d *Daemon) v1ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snap := st.Snapshot()
+	d.noteMemoryActivity()
 	if include == "parts" || include == "all" {
 		data, next := d.v1BuildRichMessages(sid, agent, snap, after, limit)
-		out := d.v1ConversationViewFor(r, sid, agent)
+		out := d.v1ConversationViewWithSnap(r, sid, agent, &snap)
 		out["data"] = data
 		out["next_cursor"] = next
-		v1OK(w, http.StatusOK, out)
+		v1OKCompressed(w, r, http.StatusOK, out)
 		return
 	}
 	var out []v1Message
@@ -1120,7 +1255,7 @@ func (d *Daemon) v1ListMessages(w http.ResponseWriter, r *http.Request) {
 	if more {
 		next = out[len(out)-1].ID
 	}
-	v1OK(w, http.StatusOK, map[string]any{"data": nonNil(out), "next_cursor": next})
+	v1OKCompressed(w, r, http.StatusOK, map[string]any{"data": nonNil(out), "next_cursor": next})
 }
 
 func (d *Daemon) v1Cancel(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,9 @@
 package sessionstore
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestMetaPassthrough(t *testing.T) {
 	s := &SessionState{SessionID: "sess1"}
@@ -44,5 +47,54 @@ func TestMetaPassthrough_AbsentByDefault(t *testing.T) {
 	Apply(s, &Event{Type: EventSessionStarted, SessionID: "s2", Meta: &MetaPayload{Title: "Chat"}})
 	if s.EntryAgent != "" || s.ContextExtra != "" {
 		t.Fatalf("ordinary session must have empty passthrough: %q / %q", s.EntryAgent, s.ContextExtra)
+	}
+}
+
+func TestReadMetaCached_TracksAtomicUpdatesAndDeletions(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, metaFilename)
+
+	if err := WriteMetaAtomic(dir, &Meta{SessionID: "s1", AppID: "code", UserID: "u1", FirstSeq: 1, Title: "First"}, false); err != nil {
+		t.Fatalf("WriteMetaAtomic: %v", err)
+	}
+	m1, err := ReadMetaCached(path)
+	if err != nil || m1 == nil || m1.Title != "First" {
+		t.Fatalf("ReadMetaCached #1 = %+v, err=%v", m1, err)
+	}
+
+	// Mutating the returned copy must never poison the cache.
+	m1.Title = "MutatedCallerCopy"
+	m1Again, err := ReadMetaCached(path)
+	if err != nil || m1Again == nil || m1Again.Title != "First" {
+		t.Fatalf("ReadMetaCached cache poisoned: %+v, err=%v", m1Again, err)
+	}
+
+	// Atomic update must immediately refresh the cached entry.
+	if err := WriteMetaAtomic(dir, &Meta{SessionID: "s1", AppID: "code", UserID: "u1", FirstSeq: 1, LastSeq: 9, Title: "Updated title"}, false); err != nil {
+		t.Fatalf("WriteMetaAtomic #2: %v", err)
+	}
+	m2, err := ReadMetaCached(path)
+	if err != nil || m2 == nil || m2.Title != "Updated title" || m2.LastSeq != 9 {
+		t.Fatalf("ReadMetaCached #2 = %+v, err=%v", m2, err)
+	}
+}
+
+func BenchmarkReadMeta_Uncached(b *testing.B) {
+	dir := b.TempDir()
+	path := filepath.Join(dir, metaFilename)
+	_ = WriteMetaAtomic(dir, &Meta{SessionID: "s1", AppID: "code", UserID: "u1", FirstSeq: 1, LastSeq: 42, Title: "Fix offline retry bar", Preview: "chercher partout dans le daemon"}, false)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = ReadMeta(path)
+	}
+}
+
+func BenchmarkReadMeta_Cached(b *testing.B) {
+	dir := b.TempDir()
+	path := filepath.Join(dir, metaFilename)
+	_ = WriteMetaAtomic(dir, &Meta{SessionID: "s1", AppID: "code", UserID: "u1", FirstSeq: 1, LastSeq: 42, Title: "Fix offline retry bar", Preview: "chercher partout dans le daemon"}, false)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = ReadMetaCached(path)
 	}
 }

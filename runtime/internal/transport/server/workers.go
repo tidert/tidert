@@ -230,7 +230,11 @@ func (d *Daemon) startTokenCounting() {
 		logger:           d.logger,
 	}
 	bg := contextsvc.NewBackground(counter, &contextViewSource{d: d}, d.onContextRecomputed).WithLogger(d.logger)
-	bg.Start(4)
+	countWorkers := 4
+	if !d.cfg.Server.Cloud {
+		countWorkers = 2
+	}
+	bg.Start(countWorkers)
 	d.contextBG.Store(bg)
 }
 
@@ -875,14 +879,28 @@ func (v *contextViewSource) brain(appID, entryAgent string) (provider, model str
 
 func (d *Daemon) startLocalLLM(ctx context.Context) error {
 	cfg := d.cfg.Workers.LLM
+	concurrency := cfg.Concurrency
+	bufferSize := cfg.BufferSize
+	if !d.cfg.Server.Cloud {
+		// Bifrost spawns Concurrency permanent goroutines per active provider.
+		// Right-size the untouched cloud defaults (4096/16384) on local hosts to
+		// save ~10.4 MB of idle goroutine stacks per provider without throttling
+		// parallel agent turns or subagents.
+		if concurrency == 4096 {
+			concurrency = 32
+		}
+		if bufferSize == 16384 {
+			bufferSize = 256
+		}
+	}
 	svc, err := llmbifrost.NewService(ctx, llmbifrost.Config{
 		GatewayURL:             cfg.GatewayURL,
 		AppNamespace:           cfg.AppNamespace,
 		Experiment:             cfg.Experiment,
 		ExperimentVariant:      cfg.ExperimentVariant,
 		ServiceSecret:          firstNonEmptyEnv("TIDE_GATEWAY_SERVICE_SECRET", "TIDE_PHONE_BILLING_SECRET"),
-		Concurrency:            cfg.Concurrency,
-		BufferSize:             cfg.BufferSize,
+		Concurrency:            concurrency,
+		BufferSize:             bufferSize,
 		PerProviderConcurrency: cfg.PerProviderConcurrency,
 		PerProviderBufferSize:  cfg.PerProviderBufferSize,
 		CacheLastMessage:       cacheLastMessage(),

@@ -10,6 +10,7 @@ import (
 	"net/http/pprof"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"runtime/metrics"
 	rpprof "runtime/pprof"
 	"strconv"
@@ -25,6 +26,73 @@ const (
 	minInterval  = time.Minute
 	pollEvery    = 5 * time.Second
 )
+
+// TuneTargets chooses conservative Go GC and soft memory limit settings for
+// non-cloud desktop/laptop hosts based on total physical RAM. Cloud servers
+// return (0, 0) so container/orchestrator settings stay untouched.
+func TuneTargets(hostMemBytes uint64, cloud bool) (memLimitBytes int64, gcPercent int) {
+	if cloud {
+		return 0, 0
+	}
+	const giB = uint64(1) << 30
+	const miB = int64(1) << 20
+	switch {
+	case hostMemBytes > 0 && hostMemBytes <= 5*giB:
+		// 4 GB laptops: keep Go heap tightly scavenged under a 192 MiB soft ceiling.
+		return 192 * miB, 70
+	case hostMemBytes > 0 && hostMemBytes <= 9*giB:
+		// 8 GB laptops: 288 MiB soft ceiling.
+		return 288 * miB, 80
+	default:
+		// 16+ GB workstations or unknown host RAM: 448 MiB soft ceiling.
+		return 448 * miB, 85
+	}
+}
+
+// hostTotalMemoryBytes reads physical RAM on Linux via /proc/meminfo without CGO.
+func hostTotalMemoryBytes() uint64 {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if !strings.HasPrefix(line, "MemTotal:") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			if kb, err := strconv.ParseUint(fields[1], 10, 64); err == nil {
+				return kb * 1024
+			}
+		}
+		break
+	}
+	return 0
+}
+
+// TuneRuntime applies adaptive GC and soft memory ceiling defaults on local
+// machines unless the user or service explicitly configured GOMEMLIMIT / GOGC.
+func TuneRuntime(cloud bool, log *slog.Logger) {
+	memLimit, gcPct := TuneTargets(hostTotalMemoryBytes(), cloud)
+	if memLimit <= 0 && gcPct <= 0 {
+		return
+	}
+	appliedLimit := int64(0)
+	if memLimit > 0 && strings.TrimSpace(os.Getenv("GOMEMLIMIT")) == "" {
+		debug.SetMemoryLimit(memLimit)
+		appliedLimit = memLimit
+	}
+	appliedGC := 0
+	if gcPct > 0 && strings.TrimSpace(os.Getenv("GOGC")) == "" {
+		debug.SetGCPercent(gcPct)
+		appliedGC = gcPct
+	}
+	if log != nil && (appliedLimit > 0 || appliedGC > 0) {
+		log.Info("memwatch: tuned runtime GC for local host",
+			"memlimit_mb", appliedLimit>>20,
+			"gogc", appliedGC)
+	}
+}
 
 type Config struct {
 	PprofAddr   string
