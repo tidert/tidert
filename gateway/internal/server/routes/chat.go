@@ -551,12 +551,23 @@ type chatAttr struct {
 }
 
 func chatAttribution(r *http.Request) chatAttr {
+	appID := wire.Header(r.Header, "App-Id")
+	if appID == "" {
+		appID = strings.TrimSpace(r.Header.Get("X-App-Id"))
+	}
+	if appID == "" {
+		appID = strings.TrimSpace(r.Header.Get("X-Title"))
+	}
+	sessionID := wire.Header(r.Header, "Session-Id")
+	if sessionID == "" {
+		sessionID = strings.TrimSpace(r.Header.Get("X-Session-Id"))
+	}
 	attr := chatAttr{
 		RunID:         wire.Header(r.Header, "Run-Id"),
 		AgentID:       wire.Header(r.Header, "Agent-Id"),
 		AgentRole:     wire.Header(r.Header, "Agent-Role"),
-		AppID:         wire.Header(r.Header, "App-Id"),
-		SessionID:     wire.Header(r.Header, "Session-Id"),
+		AppID:         appID,
+		SessionID:     sessionID,
 		EndUser:       wire.Header(r.Header, "End-User"),
 		ClientVersion: wire.Header(r.Header, "Version"),
 		Experiment:    wire.Header(r.Header, "Experiment"),
