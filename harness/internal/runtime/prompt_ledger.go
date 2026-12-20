@@ -226,7 +226,7 @@ func (e *Engine) ledger(sessionID, model string) *promptLedger {
 		l.bySeq = map[uint64]sized{}
 		l.byHash = map[uint64]sized{}
 		l.counting = map[pieceKey]struct{}{}
-		l.frame, l.image, l.base, l.learned = 0, 0, 0, false
+		l.frame, l.image, l.base, l.learned, l.ready = 0, 0, 0, false, false
 		l.memoKeys, l.memoTok = nil, nil
 		l.anchor = nil
 		l.near = map[pieceKey]int32{}
@@ -383,11 +383,15 @@ func (l *promptLedger) learn(sent promptMeasure, real int) {
 		return
 	}
 	if size := sent.counted + l.prior*sent.messages; size >= minPlausibleTokens && sent.images == 0 && float64(real) > float64(size)*driftFrom {
-		l.drift = math.Min(float64(real)/float64(size), maxScale)
+		// The drift explains the whole gap: what was set aside as the request's own would be counted twice.
+		l.drift, l.base, l.frame, l.learned = math.Min(float64(real)/float64(size), maxScale), 0, 0, false
 		return
 	}
 	l.drift = 0
 	rest := real - sent.counted - l.base
+	if rest < 0 {
+		l.base = max(l.base+rest, 0)
+	}
 	if sent.images == 0 {
 		f := ceilDiv(rest, sent.messages)
 		if f > maxMessageFrame {

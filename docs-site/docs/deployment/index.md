@@ -61,6 +61,33 @@ Whichever way:
   (`production`, `staging`) prefixes each app id the gateway sees, on
   model calls and on agent-turn traces alike (`production/assistant`).
 
+### Local or server profile
+
+The runtime sizes itself for where it runs. `server.profile`
+(`TIDE_SERVER__PROFILE`) takes `local` or `server`; left unset, the runtime is
+`local` when `server.cloud` and `auth.enabled` are both off, and `server`
+otherwise. A team's own server with authentication on is therefore a `server`,
+even when it is not a cloud host. Any other value stops the runtime at start.
+
+| Setting | `server` | `local` |
+| --- | --- | --- |
+| `sessions.max_states_in_memory` | 100000 | 256 |
+| `sessions.state_idle_evict_after` | 30m | 3m |
+| `sessions.eviction_interval` | 1m | 30s |
+| `sessions.queue_cap_per_shard` | 16384 | 1024 |
+| `sessions.fd_cache_per_shard` | 512 | 16 |
+| `workers.llm.concurrency` | 4096 | 32 |
+| `workers.llm.buffer_size` | 16384 | 256 |
+| `runtime.token_count_workers` | 4 | 2 |
+| `runtime.summary_workers` | 8 | 2 to 4, by CPU count |
+
+These are defaults: a value set in the config file or the environment always
+wins. On a `local` runtime, Go's memory is also kept low according to the
+machine's RAM: a soft limit of 192 MiB up to 5 GiB of RAM, 288 MiB up to
+9 GiB, 448 MiB above, with `GOGC` at 70, 80 or 85. Setting `GOMEMLIMIT` or
+`GOGC` in the environment replaces them. A `server` runtime leaves Go's memory
+settings to the host.
+
 ## Updating without cutting a turn
 
 When the runtime is asked to stop (`SIGTERM` or `SIGINT`), it lets the running
@@ -83,7 +110,7 @@ Two things are yours to set:
 
 - **Retry.** Clients of the API send the message again on `503` and while the
   runtime does not answer, with the same
-  [`Idempotency-Key`](../api/api-index.md#tracing-retries-and-limits), so a
+  [`Idempotency-Key`](../api/api-index.md#tracing-idempotency-and-limits), so a
   message is never taken twice.
 
 A process killed outright loses no recorded message. The turn it cut is closed
@@ -207,13 +234,24 @@ records the call as before, and the runtime works with any gateway.
 Token counts are the provider's own. The gateway asks every provider
 to report usage, including on streams. When a provider still sends
 none (an answer cut short, a client gone, a provider that never
-reports it), the gateway estimates the tokens from the prompt it sent
-and the text it received, with the model's tokenizer when it knows it.
-Such a call is stored with `usage_source = "estimate"` (otherwise
-`"provider"`), its span carries `gateway.usage.estimated`, the
-dashboard marks it "estimated", and `/admin/usage/summary` returns
-`estimated_requests`. An estimated call never feeds the measured
-weight of a tool.
+reports it), the gateway counts the call itself, after the request is
+over, so the client never waits for it:
+
+- for a model whose tokenizer is public, it counts the prompt it sent
+  (messages, tool calls and tool definitions) and the text it received
+  with that tokenizer, exactly. The call is stored with
+  `usage_source = "counted"`, its span carries `gateway.usage.counted`,
+  and the dashboard marks it "counted by the gateway". The count leaves
+  out the few tokens the provider adds around each message;
+- for a model whose maker publishes no tokenizer, nothing can count it
+  exactly. The call is still billed, with a count in the nearest
+  vocabulary, but it is stored with `usage_source = "estimate"`, its
+  span carries `gateway.usage.estimated`, the dashboard shows its
+  tokens as "not measured", and `/admin/usage/summary` returns how many
+  such calls there were in `estimated_requests`.
+
+Otherwise `usage_source` is `"provider"`. A call that is not the
+provider's count never feeds the measured weight of a tool.
 
 A sub-agent's turn joins the trace of the turn that started it: its
 span hangs under that turn, and its own model calls and sub-agents
@@ -346,6 +384,10 @@ per line), which a replay prefers.
 | `TIDE_GATEWAY_DATASETS_MAX_EVENTS_BYTES` | Largest runtime recording accepted for a case, in bytes (no limit by default) |
 
 ### Replays
+
+:::note Enterprise feature
+Replaying a whole dataset (the Replays page, `tided eval` and `tided eval-runner`) is an enterprise feature: free to read and try in development, a TideRT Enterprise subscription in production. Replaying one conversation is open source. See [Licensing](https://github.com/tidert/tidert/blob/main/LICENSING.md).
+:::
 
 The dashboard's Replays page plays a dataset again on another version of an
 agent and sets each message beside its original: cost, input tokens, the

@@ -211,6 +211,39 @@ func visitorSessionRequest(req createSessionRequest) createSessionRequest {
 }
 
 type firstMessageFollows struct{}
+type trustedWorkdirCtx struct{}
+
+type checkedModelCtx struct{}
+
+// withCheckedModel marks a session request whose model the /v1 surface has
+// already checked against the agent's offer; a widget visitor's own choice is
+// never restored without it.
+func withCheckedModel(ctx context.Context) context.Context {
+	return context.WithValue(ctx, checkedModelCtx{}, true)
+}
+
+func checkedModelOf(ctx context.Context) bool {
+	ok, _ := ctx.Value(checkedModelCtx{}).(bool)
+	return ok
+}
+
+// visitorModelChoice is the model a visitor's session may start on: the one
+// asked for, only when the /v1 surface checked it and the agent offers it.
+func (d *Daemon) visitorModelChoice(ctx context.Context, appID, model string) string {
+	if model == "" || !checkedModelOf(ctx) || !d.v1ClientModelAllowed(ctx, appID, model) {
+		return ""
+	}
+	return model
+}
+
+func withTrustedWorkdir(ctx context.Context) context.Context {
+	return context.WithValue(ctx, trustedWorkdirCtx{}, true)
+}
+
+func trustedWorkdirOf(ctx context.Context) bool {
+	ok, _ := ctx.Value(trustedWorkdirCtx{}).(bool)
+	return ok
+}
 
 func withFirstMessageFollowing(ctx context.Context) context.Context {
 	return context.WithValue(ctx, firstMessageFollows{}, true)
@@ -230,7 +263,7 @@ func (d *Daemon) createSession(w http.ResponseWriter, r *http.Request) {
 	// before any work (no DB, no LLM), one lock-free bucket op. Disabled by
 	// default: the limiter is nil unless an operator sets limits.embed_session_rps,
 	// and Allow(nil) is always true, so this is a strict no-op until then.
-	if !d.embedSessionLimiter.Allow(appID + "|" + r.RemoteAddr) {
+	if !d.embedSessionLimiter.Allow(appID + "|" + clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited",
 			"Too many new conversations from here right now — wait a moment and try again.")
 		return
@@ -269,7 +302,15 @@ func (d *Daemon) createSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if e := embedUserOf(r.Context()); e != nil && e.valid() {
+		savedWorkdir := req.Workdir
+		savedModel := req.Model
 		req = visitorSessionRequest(req)
+		if savedWorkdir != "" && trustedWorkdirOf(r.Context()) && !d.isolatesAgents() {
+			req.Workdir = savedWorkdir
+		}
+		if m := d.visitorModelChoice(r.Context(), appID, savedModel); m != "" {
+			req.Model = m
+		}
 		if req.Message != "" {
 			if !d.visitorMayWrite(r) {
 				writeError(w, http.StatusTooManyRequests, "too_many_messages", "too many messages, wait a moment before writing again")
@@ -446,6 +487,29 @@ func (d *Daemon) createSession(w http.ResponseWriter, r *http.Request) {
 		}
 		d.sessionRunner.SetFocus(sid, req.Focus)
 		d.runTurnAsync(r.Context(), sid, appID, userID, d.resolveGatewayJWT(r), req.Mode, req.Skill, req.Template)
+	} else if initialMode := strings.TrimSpace(req.Mode); initialMode != "" {
+		modeLabel := initialMode
+		if d.appMgr != nil {
+			if def, derr := d.appMgr.GetManifest(r.Context(), appID); derr == nil && def != nil && def.Runtime != nil {
+				modeLabel = labelOf(def.Runtime.Modes, initialMode)
+			}
+		}
+		_, _ = d.sessionStore.AppendDurable(ctxApp, sessionstore.Event{
+			Type:      sessionstore.EventSystemMessage,
+			SessionID: sid,
+			AppID:     appID,
+			UserID:    userID,
+			Message: &sessionstore.MessagePayload{
+				Role:    "system",
+				Content: "Mode switched to: " + initialMode,
+				Extra: map[string]any{
+					"source":     "mode_switch",
+					"mode_id":    initialMode,
+					"mode_label": modeLabel,
+					"position":   "append",
+				},
+			},
+		})
 	}
 
 	resp := map[string]any{
@@ -499,7 +563,7 @@ func (d *Daemon) resolveWorkdir(ctx context.Context, appID, userID, sid, userWor
 		AppID:       appID,
 		UserID:      userID,
 		SessionID:   sid,
-		OwnAreaOnly: d.cfg != nil && d.cfg.Server.Cloud,
+		OwnAreaOnly: d.isolatesAgents() && !callerIsAdmin(ctx),
 	}
 	if strings.TrimSpace(userWorkdir) == "" && mode == workdir.ModeAuto && d.appMgr != nil && d.appIsChannel(ctx, appID) {
 		req.Shared = true
@@ -635,7 +699,7 @@ func (d *Daemon) sessionContextPayload(r *http.Request, snap sessionstore.Sessio
 	}
 	view := contextsvc.ResolveWithRuntimeAndGateway(snap, brain, 0, gw)
 	thr := d.sessionCompactionThreshold(snap)
-	return map[string]any{
+	out := map[string]any{
 		"total_estimated_tokens": view.TokensUsed,
 		"system_prompt_tokens":   snap.ContextSystemTokens,
 		"tools_schema_tokens":    snap.ContextToolsTokens,
@@ -650,6 +714,27 @@ func (d *Daemon) sessionContextPayload(r *http.Request, snap sessionstore.Sessio
 		"compact_at":             contextsvc.CompactionTriggerPoint(view.MaxTokens, thr),
 		"source":                 sessionstore.TokenSourceExact,
 	}
+	if b := d.contextBreakdown(r, snap); b != nil {
+		out["breakdown"] = b
+	}
+	return out
+}
+
+// contextBreakdown is what a session's context is made of, as the caller may see it: the tool list names the tools,
+// which a visitor, or anyone when the app hides its work, never sees.
+func (d *Daemon) contextBreakdown(r *http.Request, snap sessionstore.SessionSnapshot) *contextsvc.Breakdown {
+	var b contextsvc.Breakdown
+	if v, ok := d.contextTracker.Get(snap.SessionID); ok && v.Breakdown != nil {
+		b = *v.Breakdown
+	} else if snap.ContextBreakdown != nil {
+		b.ContextBreakdown = *snap.ContextBreakdown
+	} else {
+		return nil
+	}
+	if embedUserOf(r.Context()) != nil || d.appHidesWork(snap.AppID) {
+		b.ToolList = nil
+	}
+	return &b
 }
 
 func parseSubSessionID(sid string) (parentID, agentID, runID string) {
@@ -845,7 +930,11 @@ func (d *Daemon) getEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	since := parseUint64Query(r, "since", 0)
 	limit := parseIntQuery(r, "limit", 0)
-	resp := sessionstore.BuildEvents(filterClientHidden(jres.Events), sessionstore.ViewOptions{
+	visible := filterClientHidden(jres.Events)
+	if e := embedUserOf(r.Context()); e != nil && e.valid() {
+		visible, _ = visitorView(visible, nil)
+	}
+	resp := sessionstore.BuildEvents(visible, sessionstore.ViewOptions{
 		IncludePayload: true,
 		StartSeq:       since,
 		MaxEvents:      limit,
@@ -853,12 +942,11 @@ func (d *Daemon) getEvents(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// filterClientHidden is the journal as a client may see it (ClientView of each
-// event). The events with nothing to change are kept as is.
 func filterClientHidden(events []sessionstore.Event) []sessionstore.Event {
+	workHidden := sessionstore.WorkHidden
 	changed := false
 	for i := range events {
-		if events[i].Type == sessionstore.EventSystemMessage || events[i].HiddenFromClient() {
+		if events[i].Type == sessionstore.EventSystemMessage || events[i].HiddenFromClient() || (workHidden != nil && events[i].AppID != "" && workHidden(events[i].AppID)) {
 			changed = true
 			break
 		}
@@ -875,6 +963,23 @@ func filterClientHidden(events []sessionstore.Event) []sessionstore.Event {
 	return out
 }
 
+func sanitizeMessagesWithoutWork(msgs []sessionstore.Message, filterText bool) []sessionstore.Message {
+	out := make([]sessionstore.Message, 0, len(msgs))
+	for i := range msgs {
+		m := msgs[i]
+		if m.Role == "tool" {
+			continue
+		}
+		m.Reasoning = ""
+		m.ToolCallIDs = nil
+		if m.Role == "assistant" && filterText && m.Content != "" {
+			m.Content = withoutInternals(m.Content)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 func (d *Daemon) getState(w http.ResponseWriter, r *http.Request) {
 	sid := sessionIDParam(r)
 	state, err := d.requireOwnedSession(r.Context(), sid)
@@ -884,6 +989,33 @@ func (d *Daemon) getState(w http.ResponseWriter, r *http.Request) {
 	}
 	snap := state.Snapshot()
 	snap.Messages = sessionstore.ClientMessages(snap.Messages)
+	isVisitor := false
+	if e := embedUserOf(r.Context()); e != nil && e.valid() {
+		isVisitor = true
+		snap.ContextExtra = ""
+		snap.Workdir = ""
+		_, snap.Messages = visitorView(nil, snap.Messages)
+	}
+	if d.appHidesWork(snap.AppID) {
+		snap.Messages = sanitizeMessagesWithoutWork(snap.Messages, isVisitor)
+		snap.ToolCalls = nil
+		snap.Approvals = nil
+		snap.Memory = nil
+		snap.Facts = nil
+		snap.AllowedSignatures = nil
+		snap.Goal = ""
+		snap.Todos = nil
+		snap.Children = nil
+		snap.BackgroundTasks = nil
+		snap.Errors = nil
+		snap.Compactions = nil
+		snap.ContextCompaction = nil
+		snap.PreparedSummary = nil
+		snap.SummarySegments = nil
+		snap.Recalls = nil
+		snap.TreeNodes = nil
+		snap.ContextExtra = ""
+	}
 	writeJSON(w, http.StatusOK, snap)
 }
 
@@ -895,6 +1027,7 @@ func (d *Daemon) getMemory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state.RLock()
+	appID := state.AppID
 	mem := make(map[string]string, len(state.Memory))
 	for k, v := range state.Memory {
 		mem[k] = v
@@ -902,6 +1035,15 @@ func (d *Daemon) getMemory(w http.ResponseWriter, r *http.Request) {
 	facts := append([]string(nil), state.Facts...)
 	goal := state.Goal
 	state.RUnlock()
+	if d.appHidesWork(appID) || (embedUserOf(r.Context()) != nil && embedUserOf(r.Context()).valid()) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"session_id":     sid,
+			"memory":         map[string]string{},
+			"semantic_facts": []string{},
+			"goal":           "",
+		})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"session_id":     sid,
 		"memory":         mem,
@@ -918,8 +1060,17 @@ func (d *Daemon) getAgents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state.RLock()
+	appID := state.AppID
 	children := append([]sessionstore.ChildAgent(nil), state.Children...)
 	state.RUnlock()
+	if d.appHidesWork(appID) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"session_id": sid,
+			"children":   []sessionstore.ChildAgent{},
+			"count":      0,
+		})
+		return
+	}
 	resp := map[string]any{
 		"session_id": sid,
 		"children":   children,
@@ -1176,12 +1327,13 @@ func (d *Daemon) postMessage(w http.ResponseWriter, r *http.Request) {
 		defer cancelA()
 		return d.sessionStore.AppendDurable(ctxA, ev)
 	}
+	effectiveMode := strings.TrimSpace(req.Mode)
 	in := harness.TurnInput{
 		AppID:           appID,
 		SessionID:       sid,
 		UserID:          userIDOf(r.Context()),
 		UserJWT:         d.resolveGatewayJWT(r),
-		Mode:            req.Mode,
+		Mode:            effectiveMode,
 		Skill:           req.Skill,
 		Template:        req.Template,
 		ClientMessageID: req.ClientMessageID,
@@ -1440,18 +1592,40 @@ func (d *Daemon) walkSessionMeta(appID, userID string) ([]sessionSummary, error)
 			paths = append(paths, path)
 		}
 	}
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	if len(paths) <= 32 {
+		out := make([]sessionSummary, 0, len(paths))
+		for i := range paths {
+			if s := d.readSessionSummary(paths[i], appID, userID); s != nil {
+				out = append(out, *s)
+			}
+		}
+		return out, nil
+	}
 	summaries := make([]*sessionSummary, len(paths))
-	sem := make(chan struct{}, 16)
+	workers := min(4, len(paths))
+	var nextIdx int
+	var idxMu sync.Mutex
 	var wg sync.WaitGroup
-	for i := range paths {
+	for w := 0; w < workers; w++ {
 		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int) {
+		go func() {
 			defer safego.Recover("server.walkSessionMeta")
 			defer wg.Done()
-			defer func() { <-sem }()
-			summaries[i] = d.readSessionSummary(paths[i], appID, userID)
-		}(i)
+			for {
+				idxMu.Lock()
+				i := nextIdx
+				if i >= len(paths) {
+					idxMu.Unlock()
+					return
+				}
+				nextIdx++
+				idxMu.Unlock()
+				summaries[i] = d.readSessionSummary(paths[i], appID, userID)
+			}
+		}()
 	}
 	wg.Wait()
 	out := make([]sessionSummary, 0, len(paths))
@@ -1465,7 +1639,7 @@ func (d *Daemon) walkSessionMeta(appID, userID string) ([]sessionSummary, error)
 
 func (d *Daemon) readSessionSummary(path, appID, userID string) *sessionSummary {
 	dir := filepath.Dir(path)
-	meta, err := sessionstore.ReadMeta(path)
+	meta, err := sessionstore.ReadMetaCached(path)
 	if err != nil || meta == nil {
 		return nil
 	}

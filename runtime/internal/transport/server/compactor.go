@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -56,8 +57,9 @@ type contextCompactor struct {
 	// inFlight serializes compaction per session. Any caller (the turn's
 	// synchronous guard, the proactive background path, emergency) that tries to
 	// compact a session already being compacted skips immediately, so the
-	// "3 compactions in parallel" concurrency can't happen — one at a time.
-	inFlight  sync.Map // sessionID -> struct{}
+	// "3 compactions in parallel" concurrency can't happen — one at a time. A request that does not fit waits for the
+	// running one instead: without it, messages would leave the request with no summary.
+	inFlight  sync.Map // sessionID -> chan struct{}, closed when the compaction ends
 	tree      *treeBuilder
 	recalled  bool
 	treeShare float64
@@ -96,11 +98,30 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	}
 	// Serialize per session: if a compaction is already running for this session,
 	// skip this one instead of running a concurrent one. LoadOrStore is atomic,
-	// so exactly one caller wins the lock; the rest return immediately.
-	if _, busy := c.inFlight.LoadOrStore(sessionID, struct{}{}); busy {
-		return nil
+	// so exactly one caller wins the lock.
+	done := make(chan struct{})
+	for {
+		running, busy := c.inFlight.LoadOrStore(sessionID, done)
+		if !busy {
+			break
+		}
+		if !contextcompact.CauseOf(ctx).OverLimit() {
+			return nil
+		}
+		before := c.cutoffOf(sessionID)
+		select {
+		case <-running.(chan struct{}):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if c.cutoffOf(sessionID) > before {
+			return nil
+		}
 	}
-	defer c.inFlight.Delete(sessionID)
+	defer func() {
+		c.inFlight.Delete(sessionID)
+		close(done)
+	}()
 	state, err := c.store.State(sessionID)
 	if err != nil || state == nil {
 		return err
@@ -116,7 +137,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 
 	cfg, brain, agentID, byok := c.resolveContextConfig(ctx, snap.AppID, sessionID)
 
-	snap.Messages = contextcompact.Sized(snap.Messages, contextcompact.ObsParamsOf(cfg), brain.Model)
+	snap.Messages = contextcompact.Sized(snap.Messages, snap.Recalls, contextcompact.ObsParamsOf(cfg), brain.Model)
 
 	keepRecent := keepLast
 	if keepRecent <= 0 && cfg != nil {
@@ -179,13 +200,13 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	if strategy == contextcompact.StrategySummarize {
 		effectiveStrategy = contextcompact.StrategySummarize
 	}
+	need := leastGain(cause)
 	tokensBefore := viewTokens(snap, brain.Model)
 	sliding := c.nonBlocking && c.slide && contextcompact.IsHotPath(ctx)
 	var ready *contextcompact.Result
 	if strategy == contextcompact.StrategySummarize && !sliding {
-		ready = c.readyCut(snap, cut, treeRecap, brain.Model)
+		ready = c.readyCut(snap, cut, treeRecap, need, brain.Model)
 	}
-	need := leastGain(cause)
 	if ready != nil && tokensBefore-c.tokensAfter(snap, *ready, brain.Model) < need {
 		ready = nil
 		// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
@@ -803,6 +824,44 @@ func transcriptPieces(msgs []sessionstore.Message, limit int, model string) []st
 	return pieces
 }
 
+// completeFitting is complete for a text that may be longer than the model's window: it is then read in pieces, each with
+// the summary of those before.
+func (s *llmSummarizer) completeFitting(ctx context.Context, system, user string, maxTokens int) (string, error) {
+	size := tokencount.NearestCount(user, s.brain.Model)
+	limit := s.transcriptLimit(maxTokens)
+	if limit <= 0 || limit > size {
+		limit = size
+	}
+	for halved := 0; ; halved++ {
+		out, err := s.completeInPieces(ctx, system, user, limit, maxTokens)
+		if err == nil || halved == maxSummaryHalvings || !contextcompact.IsContextOverflow(err) {
+			return out, err
+		}
+		limit = max(limit/2, 1)
+	}
+}
+
+func (s *llmSummarizer) completeInPieces(ctx context.Context, system, user string, limit, maxTokens int) (string, error) {
+	recap := ""
+	for {
+		piece := user
+		if tokencount.NearestCount(user, s.brain.Model) > limit {
+			if head := tokencount.Prefix(user, s.brain.Model, limit); head != "" {
+				piece = head
+			}
+		}
+		user = user[len(piece):]
+		if recap != "" {
+			piece = "Summary of what comes before, to merge into yours:\n" + recap + "\n\n" + piece
+		}
+		out, err := s.complete(ctx, system, piece, maxTokens)
+		if err != nil || user == "" {
+			return out, err
+		}
+		recap = out
+	}
+}
+
 func (s *llmSummarizer) complete(ctx context.Context, system, user string, maxTokens int) (string, error) {
 	if s.client == nil || s.brain.Provider == "" || s.brain.Model == "" {
 		err := fmt.Errorf("summarizer: no summary brain configured")
@@ -1024,7 +1083,9 @@ func plainText(m sessionstore.Message) string {
 			if p.ToolCall != nil {
 				parts = append(parts, p.ToolCall.Name)
 				if len(p.ToolCall.Args) > 0 {
-					parts = append(parts, fmt.Sprintf("%v", p.ToolCall.Args))
+					if raw, err := json.Marshal(p.ToolCall.Args); err == nil {
+						parts = append(parts, string(raw))
+					}
 				}
 				sawPart = true
 			}
@@ -1038,18 +1099,23 @@ func plainText(m sessionstore.Message) string {
 
 // readyCut is the compaction that needs no model call: a cut of the summary tree, or the summary prepared in the
 // background.
-func (c *contextCompactor) readyCut(snap sessionstore.SessionSnapshot, cut, treeRecap int, model string) *contextcompact.Result {
+func (c *contextCompactor) readyCut(snap sessionstore.SessionSnapshot, cut, treeRecap, need int, model string) *contextcompact.Result {
+	var fromTree *contextcompact.Result
 	if c.tree != nil {
 		if r, ok := c.tree.cut(&snap, snap.Messages[cut-1].Seq, treeRecap, model); ok {
-			return &r
+			fromTree = &r
 		}
+	}
+	if fromTree != nil && viewTokens(snap, model)-c.tokensAfter(snap, *fromTree, model) >= need {
+		return fromTree
 	}
 	if c.nonBlocking {
-		if r, ok := c.tryApplyPrepared(snap); ok {
+		// The tree can be behind the conversation: the prepared summary may reach further.
+		if r, ok := c.tryApplyPrepared(snap); ok && (fromTree == nil || r.CutoffSeq > fromTree.CutoffSeq) {
 			return &r
 		}
 	}
-	return nil
+	return fromTree
 }
 
 // autoGainShare is the least share of the limit an automatic compaction must free. Under it, the context is back at its
@@ -1170,6 +1236,17 @@ func (c *contextCompactor) tokensAfter(snap sessionstore.SessionSnapshot, res co
 		return viewTokens(snap, model)
 	}
 	return messageTokens(contextcompact.ApplyViewPinned(snap.Messages, res.CutoffSeq, res.Summary, c.pinsOf(snap, res)), model)
+}
+
+func (c *contextCompactor) cutoffOf(sessionID string) uint64 {
+	st, err := c.store.State(sessionID)
+	if err != nil || st == nil {
+		return 0
+	}
+	if cc := st.Snapshot().ContextCompaction; cc != nil {
+		return cc.CutoffSeq
+	}
+	return 0
 }
 
 // causeOf is why this compaction fires. The sizes its caller did not give are the session's own.

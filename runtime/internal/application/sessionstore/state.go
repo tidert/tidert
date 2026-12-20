@@ -54,6 +54,7 @@ type SessionState struct {
 	ContextSystemTokens  int
 	ContextToolsTokens   int
 	ContextMessageTokens int
+	ContextBreakdown     *ContextBreakdown
 
 	ContextProviderTokens int
 	// ContextProviderSeq is the event that brought ContextProviderTokens: the provider read every message before it.
@@ -66,9 +67,14 @@ type SessionState struct {
 	Recalls         []RecallBlock
 	TreeNodes       []TreeNode
 
-	TokensIn  int64
-	TokensOut int64
-	UsdTotal  float64
+	TokensIn        int64
+	TokensOut       int64
+	ReasoningTokens int64
+	CacheReadTokens int64
+	LLMCalls        int
+	TurnUsage       []TurnUsage
+	CurrentTurnSeq  uint64
+	UsdTotal        float64
 
 	Title                string
 	Workspace            string
@@ -99,6 +105,17 @@ type SessionState struct {
 	EventCount uint64
 	BytesEst   int64
 	Partial    bool
+}
+
+const MaxTurnUsageEntries = 256
+
+type TurnUsage struct {
+	UserSeq         uint64 `json:"user_seq"`
+	LLMCalls        int    `json:"llm_calls,omitempty"`
+	TokensIn        int64  `json:"tokens_in,omitempty"`
+	TokensOut       int64  `json:"tokens_out,omitempty"`
+	ReasoningTokens int64  `json:"reasoning_tokens,omitempty"`
+	CacheReadTokens int64  `json:"cache_read_tokens,omitempty"`
 }
 
 type ToolSpec struct {
@@ -172,13 +189,15 @@ type ToolCallState struct {
 }
 
 type ApprovalState struct {
-	ID         string         `json:"id"`
-	Kind       string         `json:"kind"`
-	Payload    map[string]any `json:"payload,omitempty"`
-	Status     string         `json:"status"`
-	Reason     string         `json:"reason,omitempty"`
-	CreatedAt  int64          `json:"created_at"`
-	ResolvedAt int64          `json:"resolved_at,omitempty"`
+	ID             string         `json:"id"`
+	Kind           string         `json:"kind"`
+	Payload        map[string]any `json:"payload,omitempty"`
+	Status         string         `json:"status"`
+	Reason         string         `json:"reason,omitempty"`
+	RequestReason  string         `json:"request_reason,omitempty"`
+	DecisionReason string         `json:"decision_reason,omitempty"`
+	CreatedAt      int64          `json:"created_at"`
+	ResolvedAt     int64          `json:"resolved_at,omitempty"`
 
 	AgentID    string         `json:"agent_id,omitempty"`
 	ToolName   string         `json:"tool_name,omitempty"`
@@ -450,11 +469,17 @@ func (s *SessionState) Snapshot() SessionSnapshot {
 		ContextSystemTokens:      s.ContextSystemTokens,
 		ContextToolsTokens:       s.ContextToolsTokens,
 		ContextMessageTokens:     s.ContextMessageTokens,
+		ContextBreakdown:         s.ContextBreakdown,
 		ContextProviderTokens:    s.ContextProviderTokens,
 		ContextProviderSeq:       s.ContextProviderSeq,
 		ContextMeasured:          s.ContextMeasured,
 		TokensIn:                 s.TokensIn,
 		TokensOut:                s.TokensOut,
+		ReasoningTokens:          s.ReasoningTokens,
+		CacheReadTokens:          s.CacheReadTokens,
+		LLMCalls:                 s.LLMCalls,
+		TurnUsage:                append([]TurnUsage(nil), s.TurnUsage...),
+		CurrentTurnSeq:           s.CurrentTurnSeq,
 		UsdTotal:                 s.UsdTotal,
 		Title:                    s.Title,
 		Workspace:                s.Workspace,

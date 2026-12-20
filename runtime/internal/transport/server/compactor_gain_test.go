@@ -137,3 +137,62 @@ func TestCompactionGain_ARecapAsLargeAsWhatItReplacesIsNotApplied(t *testing.T) 
 		t.Fatalf("the announced compaction is closed as not applied: %+v", ev)
 	}
 }
+
+// The passages recalled beside the messages leave with them: short messages that carry long recalls are worth a compaction.
+func TestCompactionGain_TheRecallsBesideTheMessagesWeighToo(t *testing.T) {
+	g := &gainCase{bus: newCompactorTestBus(t), sid: "recalls", llm: &fakeLLM{reply: "SUMMARY"}}
+	block := strings.Repeat("recalled ", 1000)
+	for i := range 12 {
+		role, kind := "user", sessionstore.EventUserMessage
+		if i%2 == 1 {
+			role, kind = "assistant", sessionstore.EventAssistantMessage
+		}
+		seq := g.add(t, sessionstore.Event{Type: kind, Message: &sessionstore.MessagePayload{Role: role, Content: "a short message"}})
+		g.add(t, sessionstore.Event{Type: sessionstore.EventContextRecalled, Recall: &sessionstore.RecallPayload{TargetSeq: seq, Text: block}})
+	}
+	apps := &fakeApps{app: &appmgr.RuntimeApp{Definition: &schema.AppDefinition{
+		Agents: []schema.Agent{{Brain: schema.Brain{Provider: "fake", Model: "gpt-4o", Context: &schema.ContextConfig{MaxTokens: 20_000, CompressionTrigger: 0.7}}}},
+	}}}
+	g.c = newContextCompactor(g.bus, apps, g.llm, discardLog())
+	if err := g.c.CompactSession(byItself(true, 12_200), g.sid, "summarize", 2); err != nil {
+		t.Fatal(err)
+	}
+	snap := mustSnap(t, g.bus, g.sid)
+	if snap.ContextCompaction == nil || snap.ContextCompaction.CutoffSeq == 0 {
+		t.Fatal("12,000 tokens of recalls fill the context and nothing was compacted")
+	}
+}
+
+// A message sent right after a long answer finds the compaction of the last turn still running. A request that does not
+// fit waits for it: otherwise the engine takes messages out of the request and nothing sums them up.
+func TestCompactionGain_ARequestThatDoesNotFitWaitsForTheRunningCompaction(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		measured int
+		waits    bool
+	}{{"over the limit", 16_000, true}, {"over the compaction point only", 12_200, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := newGainCase(t, "SUMMARY")
+			g.llm.sleep = 400 * time.Millisecond
+			ended := make(chan error, 1)
+			go func() { ended <- g.c.CompactSession(byItself(false, 15_000), g.sid, "summarize", 2) }()
+			for g.llm.callCount() == 0 {
+				time.Sleep(time.Millisecond)
+			}
+			start := time.Now()
+			if err := g.c.CompactSession(byItself(true, tc.measured), g.sid, "summarize", 2); err != nil {
+				t.Fatal(err)
+			}
+			compacted := mustSnap(t, g.bus, g.sid).ContextCompaction != nil
+			if compacted != tc.waits {
+				t.Fatalf("after %v the context is compacted: %v, want %v", time.Since(start), compacted, tc.waits)
+			}
+			if err := <-ended; err != nil {
+				t.Fatal(err)
+			}
+			if n := g.llm.callCount(); n != 1 {
+				t.Fatalf("%d summaries written, want 1", n)
+			}
+		})
+	}
+}
