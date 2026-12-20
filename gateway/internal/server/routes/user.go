@@ -1165,9 +1165,11 @@ func (h *UserHandler) Credits(w http.ResponseWriter, r *http.Request) {
 		"total_usage":       0.0,
 		"remaining_credits": nil,
 	}
+	prepaidOnly := false
 	if h.Plans != nil {
 		def, planID, _, _, _ := h.Plans.UserPlanSnapshot(r.Context(), uid)
 		resp["plan_id"] = planID
+		prepaidOnly = def != nil && def.PrepaidOnly != nil && *def.PrepaidOnly
 		if def != nil && def.CostUSD != nil {
 			// Prefer monthly cap as the "total credits" headline; fall
 			// back to whichever window is configured.
@@ -1211,15 +1213,15 @@ func (h *UserHandler) Credits(w http.ResponseWriter, r *http.Request) {
 				resp["total_credits"] = cur + walletGranted
 			} else {
 				resp["total_credits"] = walletGranted
+				if prepaidOnly {
+					resp["total_usage"] = math.Max(0, walletGranted-walletBal)
+				}
 			}
 		}
 		if cur, ok := resp["remaining_credits"].(float64); ok {
 			resp["remaining_credits"] = cur + walletBal
 		} else {
 			resp["remaining_credits"] = walletBal
-		}
-		if total, ok := resp["total_credits"].(float64); ok {
-			resp["total_usage"] = math.Max(0, total-resp["remaining_credits"].(float64))
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": resp})
