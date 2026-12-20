@@ -37,11 +37,16 @@ func TestInternalWallet_TopupIdempotencyXAPIKeyAndPrepaidEnforcement(t *testing.
 
 	up.reply = jsonReplyUsage("hello", 1000, 500)
 	code, out := g.do("POST", "/v1/chat/completions", chatOf("hi"), xAPIKey...)
-	if code != 429 {
-		t.Fatalf("expected 429 before wallet topup, got %d: %s", code, out)
+	if code != 402 {
+		t.Fatalf("expected 402 before wallet topup, got %d: %s", code, out)
 	}
 	if up.count() != 0 {
 		t.Fatalf("blocked request reached upstream: %d", up.count())
+	}
+	for path, want := range map[string]int{"/v1/models/m1": 200, "/v1/models/no/such-model": 404} {
+		if code, out := g.do("GET", path, nil, xAPIKey...); code != want {
+			t.Fatalf("GET %s = %d, want %d: %s", path, code, want, out)
+		}
 	}
 
 	if code, _ := g.do("POST", "/v1/internal/users/amina/topup", map[string]any{"ref": "tx-1", "amount_usd": 3.50}); code != 401 {
@@ -112,4 +117,14 @@ func TestInternalWallet_TopupIdempotencyXAPIKeyAndPrepaidEnforcement(t *testing.
 		_ = json.Unmarshal(b, &w)
 		return w.GrantedTotalUSD == 3.50 && w.BalanceUSD < 3.50 && w.BalanceUSD > 3.40
 	})
+
+	_, out = g.do("GET", "/v1/credits", nil, xAPIKey...)
+	var spent struct {
+		Data struct {
+			TotalUsage float64 `json:"total_usage"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(out, &spent); err != nil || spent.Data.TotalUsage <= 0 {
+		t.Fatalf("credits must report what was spent: %v %s", err, out)
+	}
 }

@@ -107,8 +107,8 @@ func TestAnthropicMessages_ClaudeCodeUnaryToolLoopAndCountTokens(t *testing.T) {
 		"max_tokens": 1024,
 		"messages":   []map[string]any{{"role": "user", "content": "Hello"}},
 	}, claudeHeaders...)
-	if code != 429 {
-		t.Fatalf("expected 429 on empty prepaid wallet, got %d: %s", code, out)
+	if code != 402 {
+		t.Fatalf("expected 402 on empty prepaid wallet, got %d: %s", code, out)
 	}
 	var errEnv struct {
 		Type  string `json:"type"`
@@ -118,7 +118,7 @@ func TestAnthropicMessages_ClaudeCodeUnaryToolLoopAndCountTokens(t *testing.T) {
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(out, &errEnv); err != nil || errEnv.Type != "error" || errEnv.Error.Message == "" {
-		t.Fatalf("expected Anthropic-compatible error envelope on 429, got: %s", out)
+		t.Fatalf("expected Anthropic-compatible error envelope on 402, got: %s", out)
 	}
 
 	code, _ = g.do("POST", "/v1/internal/users/kofi/topup", map[string]any{

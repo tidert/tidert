@@ -71,9 +71,19 @@ func rejectAuth(w http.ResponseWriter, detail string) {
 		"detail": detail,
 		"error": map[string]any{
 			"type":    "authentication_error",
-			"message": detail,
+			"message": authMessage(detail),
 		},
 	})
+}
+
+func authMessage(detail string) string {
+	switch {
+	case detail == "missing_or_malformed_authorization_header":
+		return "No API key provided. Send it in the Authorization header: Bearer <your key>."
+	case strings.HasSuffix(detail, "api_key_not_found"):
+		return "Invalid API key. It may have been revoked or may have expired."
+	}
+	return detail
 }
 
 var embedUserRoutes = map[string]string{

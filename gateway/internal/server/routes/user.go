@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -96,16 +97,7 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, errPayload("internal_error", err.Error()))
 		return
 	}
-	p, hasPrincipal := auth.FromContext(r.Context())
-	internalView := hasQueryViewInternal(r.URL.RawQuery) && (hasPrincipal || h.AuthDisabled)
-	viewIdx := 0
-	if internalView {
-		if !hasPrincipal || p.IsAdmin() {
-			viewIdx = 2
-		} else {
-			viewIdx = 1
-		}
-	}
+	viewIdx := h.modelsView(r)
 	if gen != 0 {
 		if cached := h.modelsCache[viewIdx].Load(); cached != nil && cached.repo == h.Models && cached.gen == gen {
 			w.Header()["Content-Type"] = jsonContentTypeSlice
@@ -131,61 +123,92 @@ func (h *UserHandler) ListModels(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
+func (h *UserHandler) modelsView(r *http.Request) int {
+	p, hasPrincipal := auth.FromContext(r.Context())
+	if !hasQueryViewInternal(r.URL.RawQuery) || (!hasPrincipal && !h.AuthDisabled) {
+		return 0
+	}
+	if !hasPrincipal || p.IsAdmin() {
+		return 2
+	}
+	return 1
+}
+
+func (h *UserHandler) GetModel(w http.ResponseWriter, r *http.Request) {
+	id := pathParam(r, "*")
+	if h.Models != nil {
+		list, _, err := h.Models.ListAvailableWithGen(r.Context())
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, errPayload("internal_error", err.Error()))
+			return
+		}
+		for i := range list {
+			if list[i].Alias == id {
+				writeJSON(w, http.StatusOK, modelItem(&list[i], h.modelsView(r)))
+				return
+			}
+		}
+	}
+	writeJSON(w, http.StatusNotFound, map[string]any{"error": modelNotFoundError(id), "detail": "model_not_found"})
+}
+
+func modelItem(m *models.Model, viewIdx int) modelListItem {
+	cats := m.Categories
+	if cats == nil {
+		cats = []string{}
+	}
+	kind := m.Kind
+	if kind == "" {
+		kind = "chat"
+	}
+	levels := m.ReasoningLevels
+	if levels == nil {
+		levels = []string{}
+	}
+	item := modelListItem{
+		ID:               m.Alias,
+		Object:           "model",
+		Created:          0,
+		OwnedBy:          "tide",
+		MaxContextTokens: m.MaxContextTokens,
+		MaxOutputTokens:  m.MaxOutputTokens,
+		Kind:             kind,
+		Categories:       cats,
+		Pricing: modelPricingView{
+			InputPer1K:      m.CostPer1KInput,
+			OutputPer1K:     m.CostPer1KOutput,
+			CacheReadPer1K:  m.CostPer1KCacheRead,
+			CacheWritePer1K: m.CostPer1KCacheWrite,
+			AudioPerMinute:  m.CostPerMinuteAudio,
+			Currency:        "USD",
+		},
+		Description:       m.Description,
+		SupportsReasoning: m.SupportsReasoning,
+		ReasoningType:     reasoningTypeOrNone(*m),
+		ReasoningLevels:   levels,
+	}
+	if viewIdx >= 1 {
+		caps := deriveCapabilitiesStruct(*m, kind)
+		item.Capabilities = &caps
+		if repo, ok := m.Metadata["tokenizer_hf_repo"].(string); ok && repo != "" {
+			item.TokenizerHFRepo = repo
+		}
+		if viewIdx == 2 {
+			ps := m.ProviderSlug
+			rm := m.RealModelID
+			tm := m.TokenMultiplier
+			item.ProviderSlug = &ps
+			item.RealModelID = &rm
+			item.TokenMultiplier = &tm
+		}
+	}
+	return item
+}
+
 func buildSerializedModelsView(list []models.Model, viewIdx int) ([]byte, error) {
-	emptyStrings := make([]string, 0)
 	out := make([]modelListItem, len(list))
 	for i := range list {
-		m := &list[i]
-		cats := m.Categories
-		if cats == nil {
-			cats = emptyStrings
-		}
-		kind := m.Kind
-		if kind == "" {
-			kind = "chat"
-		}
-		levels := m.ReasoningLevels
-		if levels == nil {
-			levels = emptyStrings
-		}
-		item := modelListItem{
-			ID:               m.Alias,
-			Object:           "model",
-			Created:          0,
-			OwnedBy:          "tide",
-			MaxContextTokens: m.MaxContextTokens,
-			MaxOutputTokens:  m.MaxOutputTokens,
-			Kind:             kind,
-			Categories:       cats,
-			Pricing: modelPricingView{
-				InputPer1K:      m.CostPer1KInput,
-				OutputPer1K:     m.CostPer1KOutput,
-				CacheReadPer1K:  m.CostPer1KCacheRead,
-				CacheWritePer1K: m.CostPer1KCacheWrite,
-				AudioPerMinute:  m.CostPerMinuteAudio,
-				Currency:        "USD",
-			},
-			Description:       m.Description,
-			SupportsReasoning: m.SupportsReasoning,
-			ReasoningType:     reasoningTypeOrNone(*m),
-			ReasoningLevels:   levels,
-		}
-		if viewIdx >= 1 {
-			caps := deriveCapabilitiesStruct(*m, kind)
-			item.Capabilities = &caps
-			if repo, ok := m.Metadata["tokenizer_hf_repo"].(string); ok && repo != "" {
-				item.TokenizerHFRepo = repo
-			}
-			if viewIdx == 2 {
-				ps := m.ProviderSlug
-				rm := m.RealModelID
-				tm := m.TokenMultiplier
-				item.ProviderSlug = &ps
-				item.RealModelID = &rm
-				item.TokenMultiplier = &tm
-			}
-		}
-		out[i] = item
+		out[i] = modelItem(&list[i], viewIdx)
 	}
 	raw, err := chatJSON.Marshal(&modelListResponse{
 		Object: "list",
@@ -1194,6 +1217,9 @@ func (h *UserHandler) Credits(w http.ResponseWriter, r *http.Request) {
 			resp["remaining_credits"] = cur + walletBal
 		} else {
 			resp["remaining_credits"] = walletBal
+		}
+		if total, ok := resp["total_credits"].(float64); ok {
+			resp["total_usage"] = math.Max(0, total-resp["remaining_credits"].(float64))
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": resp})

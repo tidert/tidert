@@ -30,8 +30,8 @@ func TestEmbeddings_OpenAICompatBatchAndPrepaidBilling(t *testing.T) {
 	if code, _ := g.do("POST", "/v1/embeddings", map[string]any{
 		"model": "text-embed-3",
 		"input": []string{"first chunk", "second chunk"},
-	}, "Authorization", "Bearer "+key.Token); code != 429 {
-		t.Fatalf("expected 429 on empty prepaid wallet for /v1/embeddings, got %d", code)
+	}, "Authorization", "Bearer "+key.Token); code != 402 {
+		t.Fatalf("expected 402 on empty prepaid wallet for /v1/embeddings, got %d", code)
 	}
 
 	g.do("POST", "/v1/internal/users/fatou/topup", map[string]any{

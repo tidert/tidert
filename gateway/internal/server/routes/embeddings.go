@@ -99,6 +99,7 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": planRestrictionError(blocked.Alias),
 			"detail": map[string]any{
 				"code":     "plan_restriction_no_credential",
 				"category": "authorization",
@@ -117,6 +118,7 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": modelNotFoundError(req.Model),
 			"detail": map[string]any{
 				"code":     "model_not_provided_by_tide",
 				"category": "configuration",

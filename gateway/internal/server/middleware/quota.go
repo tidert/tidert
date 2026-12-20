@@ -77,10 +77,14 @@ func RequireQuota(engine *quota.Engine, sold *products.Store) func(http.Handler)
 			w.Header().Set("X-Quota-Current", strconv.FormatFloat(block.Actual, 'f', -1, 64))
 			retryAfter := block.BlockedUntil.UTC().Format("2006-01-02T15:04:05Z")
 			w.Header().Set("X-Quota-Reset", retryAfter)
-			if wait := time.Until(block.BlockedUntil); wait > 0 && wait < time.Minute {
+			status := http.StatusTooManyRequests
+			if block.Reason == "wallet_empty" {
+				status = http.StatusPaymentRequired
+			}
+			if wait := time.Until(block.BlockedUntil); status != http.StatusPaymentRequired && wait > 0 && wait < time.Minute {
 				w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
 			}
-			w.WriteHeader(http.StatusTooManyRequests)
+			w.WriteHeader(status)
 			// "error" is the OpenAI-shape block standard clients parse;
 			// "detail" keeps the machine-readable legacy structure. The
 			// structured fields ALSO ride in error.param (JSON string —

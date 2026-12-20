@@ -257,7 +257,14 @@ func New(cfg config.Config, deps Deps) *Server {
 	}
 
 	if cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled {
-		authedModels := mw.RequireScope("models:read")(http.HandlerFunc(userRoutes.ListModels))
+		modelRoutes := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if strings.TrimSuffix(req.URL.Path, "/") == "/v1/models" {
+				userRoutes.ListModels(w, req)
+				return
+			}
+			userRoutes.GetModel(w, req)
+		})
+		authedModels := mw.RequireScope("models:read")(modelRoutes)
 		if deps.Limiter != nil {
 			authedModels = mw.RateLimitByAPIKey(deps.Limiter)(authedModels)
 			authedModels = mw.RateLimit(deps.Limiter)(authedModels)
@@ -272,12 +279,15 @@ func New(cfg config.Config, deps Deps) *Server {
 				authedModels.ServeHTTP(w, req)
 				return
 			}
-			userRoutes.ListModels(w, req)
+			modelRoutes.ServeHTTP(w, req)
 		})
 		if deps.IPLimiter != nil {
-			r.With(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret())).Get("/v1/models", publicOrAuthedModels)
+			ipLimited := r.With(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret()))
+			ipLimited.Get("/v1/models", publicOrAuthedModels)
+			ipLimited.Get("/v1/models/*", publicOrAuthedModels)
 		} else {
 			r.Get("/v1/models", publicOrAuthedModels)
+			r.Get("/v1/models/*", publicOrAuthedModels)
 		}
 	}
 
@@ -353,6 +363,7 @@ func New(cfg config.Config, deps Deps) *Server {
 		if !(cfg.ModelsPublic && deps.Verifier != nil && !cfg.AuthDisabled) {
 			readChain := pr.With(mw.RequireScope("models:read"))
 			readChain.Get("/v1/models", userRoutes.ListModels)
+			readChain.Get("/v1/models/*", userRoutes.GetModel)
 		}
 		// Personal-usage endpoints — gated on "usage:read".
 		usageChain := pr.With(mw.RequireScope("usage:read"))
