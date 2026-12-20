@@ -74,14 +74,14 @@ func together(n int, call func(i int)) {
 	wg.Wait()
 }
 
+const balance = 0.10
+
 func TestBalances_NoBurstSpendsMoreThanTheBalanceThatPays(t *testing.T) {
-	const balance = 0.10
 	id := newIssuer(t)
 	up := newUpstream(t)
 	g := newGateway(t, func(c *config.Config) {
 		id.trust(c)
 		c.APIKeysEnabled = true
-		c.Products = `[{"id":"shop","apps":["shop-app"],"trial_days":3,"trial_tier":"try","credits_per_usd":1000,"tiers":[{"id":"try","credits":100}]}]`
 	})
 	g.routeAs(up, "m1", "up-model", id.token(t, "admin-1", "roles", []string{"admin"}))
 	plan := func(name string, def map[string]any) {
@@ -122,34 +122,37 @@ func TestBalances_NoBurstSpendsMoreThanTheBalanceThatPays(t *testing.T) {
 			}
 			return bearer(k.Token)
 		},
-		"product credits": func(t *testing.T) []string {
-			return append(bearer(id.token(t, "dora")), "X-Runtime-App-Id", "shop-app")
-		},
 	}
 	for name, open := range payers {
 		t.Run(name, func(t *testing.T) {
-			who := open(t)
-			provider := &spend{}
-			up.mu.Lock()
-			up.reply = answersToTheLimit(provider)
-			up.mu.Unlock()
-			var mu sync.Mutex
-			seen := map[int]int{}
-			together(40, func(int) {
-				code, _ := g.do("POST", "/v1/chat/completions", chatOf("q"), who...)
-				mu.Lock()
-				seen[code]++
-				mu.Unlock()
-			})
-			spent, calls := provider.total()
-			t.Logf("answers %v, %d provider calls, $%.4f of $%.2f", seen, calls, spent, balance)
-			if calls == 0 || seen[200] == 0 {
-				t.Fatal("a funded balance serves")
-			}
-			if spent > balance+1e-9 {
-				t.Fatalf("the provider charged $%.4f to a $%.2f balance", spent, balance)
-			}
+			burst(t, g, up, open(t))
 		})
+	}
+}
+
+// burst sends many requests at once to a provider that fills every answer, and
+// checks that it never charges more than the balance.
+func burst(t *testing.T, g *gateway, up *upstream, who []string) {
+	t.Helper()
+	provider := &spend{}
+	up.mu.Lock()
+	up.reply = answersToTheLimit(provider)
+	up.mu.Unlock()
+	var mu sync.Mutex
+	seen := map[int]int{}
+	together(40, func(int) {
+		code, _ := g.do("POST", "/v1/chat/completions", chatOf("q"), who...)
+		mu.Lock()
+		seen[code]++
+		mu.Unlock()
+	})
+	spent, calls := provider.total()
+	t.Logf("answers %v, %d provider calls, $%.4f of $%.2f", seen, calls, spent, balance)
+	if calls == 0 || seen[200] == 0 {
+		t.Fatal("a funded balance serves")
+	}
+	if spent > balance+1e-9 {
+		t.Fatalf("the provider charged $%.4f to a $%.2f balance", spent, balance)
 	}
 }
 

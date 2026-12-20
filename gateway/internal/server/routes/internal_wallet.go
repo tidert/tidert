@@ -15,6 +15,8 @@ import (
 	"github.com/tidert/tidert/gateway/internal/wire"
 )
 
+const internalSecretHeader = "X-Gateway-Internal-Secret"
+
 type InternalWalletHandler struct {
 	DB     *db.Pool
 	Quota  *quota.Engine

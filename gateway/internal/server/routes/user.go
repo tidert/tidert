@@ -1,6 +1,9 @@
 package routes
 
 import (
+	"github.com/tidert/tidert/gateway/internal/extension"
+	"github.com/tidert/tidert/gateway/internal/server/apiutil"
+
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -29,6 +32,7 @@ type UserHandler struct {
 	Quota        *quota.Engine
 	MaxDays      int
 	AuthDisabled bool
+	PeriodEnd    extension.PeriodEnd
 
 	modelsCache [3]atomic.Pointer[serializedModelsView]
 }
@@ -403,9 +407,9 @@ func (h *UserHandler) QuotaMe(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var cycleEnd *time.Time
-		if needCycle && h.DB != nil {
-			if cust, err := h.DB.GetStripeCustomerByUser(r.Context(), uid); err == nil && cust != nil {
-				cycleEnd = cust.CurrentPeriodEnd
+		if needCycle && h.PeriodEnd != nil {
+			if end, ok := h.PeriodEnd(r.Context(), uid); ok {
+				cycleEnd = &end
 			}
 		}
 		resetFor := func(window string, fallback time.Time) string {
@@ -1097,11 +1101,7 @@ func loadCountersForUser(ctx context.Context, pool *db.Pool, userID string) []ma
 	return out
 }
 
-func writeJSON(w http.ResponseWriter, code int, payload any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(payload)
-}
+func writeJSON(w http.ResponseWriter, code int, payload any) { apiutil.WriteJSON(w, code, payload) }
 
 // pickCostLimit returns the headline cap for the cost_usd metric:
 // monthly preferred, falling back to weekly / daily / hourly / minutely

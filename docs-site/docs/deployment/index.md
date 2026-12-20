@@ -110,7 +110,7 @@ Two things are yours to set:
 
 - **Retry.** Clients of the API send the message again on `503` and while the
   runtime does not answer, with the same
-  [`Idempotency-Key`](../api/api-index.md#tracing-retries-and-limits), so a
+  [`Idempotency-Key`](../api/api-index.md#tracing-idempotency-and-limits), so a
   message is never taken twice.
 
 A process killed outright loses no recorded message. The turn it cut is closed
@@ -384,6 +384,10 @@ per line), which a replay prefers.
 | `TIDE_GATEWAY_DATASETS_MAX_EVENTS_BYTES` | Largest runtime recording accepted for a case, in bytes (no limit by default) |
 
 ### Replays
+
+:::note Enterprise feature
+Replaying a whole dataset (the Replays page, `tided eval` and `tided eval-runner`) is an enterprise feature: free to read and try in development, a TideRT Enterprise subscription in production. Replaying one conversation is open source. See [Licensing](https://github.com/tidert/tidert/blob/main/LICENSING.md).
+:::
 
 The dashboard's Replays page plays a dataset again on another version of an
 agent and sets each message beside its original: cost, input tokens, the
