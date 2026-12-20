@@ -25,11 +25,11 @@ import (
 	"github.com/tidert/tidert/gateway/internal/categories"
 	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/extension"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
 	"github.com/tidert/tidert/gateway/internal/messagenorm"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
-	"github.com/tidert/tidert/gateway/internal/products"
 	"github.com/tidert/tidert/gateway/internal/quota"
 	"github.com/tidert/tidert/gateway/internal/responsecache"
 	"github.com/tidert/tidert/gateway/internal/routehealth"
@@ -115,7 +115,7 @@ type ChatHandler struct {
 	ResponseCache *responsecache.Cache
 	Health        *routehealth.Store
 	GlobalCost    *globalcost.Tracker
-	Products      *products.Store
+	ProductCost   extension.CostSink
 }
 
 type usageAccumulator struct {
@@ -425,6 +425,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": planRestrictionError(blocked.Alias),
 			"detail": map[string]any{
 				"code":     "plan_restriction_no_credential",
 				"category": "authorization",
@@ -444,10 +445,11 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// If we fell back to provider/model split (resolvedModel == nil) AND the
 	// provider isn't one Bifrost knows about, fail fast with a
 	// 404 shape instead of letting the dispatcher hang on an unknown upstream.
-	if resolvedModel == nil && !account.IsKnown(string(provider)) {
+	if resolvedModel == nil && (quota.WalletHoldFrom(r.Context()) != nil || !account.IsKnown(string(provider))) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": modelNotFoundError(req.Model),
 			"detail": map[string]any{
 				"code":            "model_not_provided_by_tide",
 				"category":        "configuration",
@@ -471,6 +473,17 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		req.MaxTokens != nil && *req.MaxTokens > resolvedModel.MaxOutputTokens {
 		capped := resolvedModel.MaxOutputTokens
 		req.MaxTokens = &capped
+	}
+
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		answers := takeOutputLimit(&req)
+		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, req.MaxTokens, answers)
+		if outcome != quota.Reserved {
+			quota.WriteWalletRefusal(w, r.Context(), outcome)
+			return
+		}
+		req.MaxTokens = limit
+		ctxOut = billedToTheEnd(ctxOut, req.Stream)
 	}
 
 	// Wire-format normalisation. Runs BEFORE convertMessages so
@@ -530,10 +543,13 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	attr := chatAttribution(r)
-	attr.body = body
+	if h.Content != nil && h.Content.ContentEnabled() {
+		attr.body = body
+	}
 
 	started := time.Now()
 	if req.Stream {
+		body = nil
 		h.handleStream(w, r, bfCtx, bfReq, started, resolvedModel, attr)
 		return
 	}
@@ -548,12 +564,23 @@ type chatAttr struct {
 }
 
 func chatAttribution(r *http.Request) chatAttr {
+	appID := wire.Header(r.Header, "App-Id")
+	if appID == "" {
+		appID = strings.TrimSpace(r.Header.Get("X-App-Id"))
+	}
+	if appID == "" {
+		appID = strings.TrimSpace(r.Header.Get("X-Title"))
+	}
+	sessionID := wire.Header(r.Header, "Session-Id")
+	if sessionID == "" {
+		sessionID = strings.TrimSpace(r.Header.Get("X-Session-Id"))
+	}
 	attr := chatAttr{
 		RunID:         wire.Header(r.Header, "Run-Id"),
 		AgentID:       wire.Header(r.Header, "Agent-Id"),
 		AgentRole:     wire.Header(r.Header, "Agent-Role"),
-		AppID:         wire.Header(r.Header, "App-Id"),
-		SessionID:     wire.Header(r.Header, "Session-Id"),
+		AppID:         appID,
+		SessionID:     sessionID,
 		EndUser:       wire.Header(r.Header, "End-User"),
 		ClientVersion: wire.Header(r.Header, "Version"),
 		Experiment:    wire.Header(r.Header, "Experiment"),
@@ -1197,7 +1224,7 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 	// OpenAI-shaped clients receive the right signal even though the
 	// raw text already streamed past. Index by choice index to support
 	// multi-choice streams.
-	xmlBuffer := map[int]*strings.Builder{}
+	var xmlBuffer map[int]*strings.Builder
 	streamID := ""
 	xmlLastModel := ""
 
@@ -1324,18 +1351,13 @@ func (h *ChatHandler) handleStream(w http.ResponseWriter, r *http.Request, ctx *
 					if d.Content == nil || *d.Content == "" {
 						continue
 					}
-					buf, ok := xmlBuffer[ch.Index]
-					if !ok {
-						buf = &strings.Builder{}
-						xmlBuffer[ch.Index] = buf
-					}
-					buf.WriteString(*d.Content)
+					captureStreamXMLCandidate(&xmlBuffer, ch.Index, *d.Content)
 				}
 			}
 			if streamID == "" {
 				streamID = streamResponseID(chunk)
 			}
-			if err := writeSSEEvent(w, bifrostStreamChunkToLiteLLM(chunk, streamID)); err != nil {
+			if err := writeSSEStreamChunk(w, chunk, streamID); err != nil {
 				log.Warn().Err(err).Msg("failed to write stream chunk")
 				continue
 			}
@@ -1708,6 +1730,15 @@ func (h *ChatHandler) tryAlternativeAlias(r *http.Request, alias string, rawBody
 	}
 	altReq.Model = alias
 	captureExtraParams(&altReq, rawBody)
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		answers := takeOutputLimit(&altReq)
+		limit, outcome := reserveWallet(r.Context(), resolved, rawBody, altReq.MaxTokens, answers)
+		if outcome != quota.Reserved {
+			return nil, nil, "", 0, nil, nil, false
+		}
+		altReq.MaxTokens = limit
+		ctxOut = billedToTheEnd(ctxOut, false)
+	}
 	normalizeRequestForProvider(&altReq, string(provider), realModel)
 
 	messages := convertMessages(altReq.Messages)
@@ -1896,10 +1927,7 @@ func extractUsageTokens(cached any) (int, int) {
 }
 
 func (h *ChatHandler) incrementQuota(r *http.Request, e db.UsageEvent, m *models.Model) {
-	if sub, ok := products.FromContext(r.Context()); ok {
-		if e.TotalCostUSD > 0 {
-			h.Products.Record(sub, e.TotalCostUSD)
-		}
+	if h.ProductCost != nil && h.ProductCost(r.Context(), e.TotalCostUSD) {
 		return
 	}
 	if h.Quota == nil || e.UserID == "" {

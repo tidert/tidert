@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Go 1.27.4+ (the version in `go.mod`)
+- Go 1.27.5+ (the version in `go.mod`)
 - Make
 - SQLite (dev) or PostgreSQL (production)
 
@@ -17,9 +17,14 @@ make build
 make run
 ```
 
+TideRT credits the people who contribute, not their tools. Write with any assistant you like, but no commit may name an AI tool as its author or co-author: a check of the pull request refuses it. Two settings do it for you:
+
+- `git config core.hooksPath .githooks` removes the lines that Claude Code, Cursor, Copilot and others add to a commit message.
+- Claude Code reads `.claude/settings.json` of this repository, which already turns its credit lines off.
+
 ## Find your way
 
-[runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) maps the code and the path of a message. Issues labelled `good first issue` are scoped for a first contribution.
+[runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) maps the code and the path of a message. Issues labelled `good first issue` are scoped for a first contribution. Questions while you work: ask on [Discord](https://tidert.com/discord).
 
 ## Before you start
 
@@ -97,7 +102,7 @@ Open a [GitHub issue](https://github.com/tidert/tidert/issues) with steps to rep
 
 ## License and sign-off
 
-Each directory is under the licence of its nearest `LICENSE` file: the runtime, the harness, the gateway and the dashboard under PolyForm Shield 1.0.0, the SDK (`runtime/pkg/`), the clients and the examples under Apache-2.0. Enterprise features (`ee/` directories) are under the TideRT Enterprise License and are written by the maintainers only. [LICENSING.md](LICENSING.md) explains what each allows.
+Everything is under Apache-2.0, except enterprise features: `ee/` directories, files whose name contains `.ee.` and test files ending in `.ee_test.go` are under the TideRT Enterprise License and are written by the maintainers only. [LICENSING.md](LICENSING.md) explains what each allows.
 
 Every contributor accepts the [Contributor License Agreement](CLA.md): you keep your copyright, and the owner of TideRT may license your contribution under any terms, now and later. Accept it once, by ticking its box in your first pull request.
 

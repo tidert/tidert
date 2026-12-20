@@ -52,18 +52,19 @@ const (
 // JWT session by design — a programmatic key minting other programmatic
 // keys is a surface most prod systems forbid.
 var validScopes = map[string]bool{
-	"chat:write":      true,
-	"chat:read":       true,
-	"models:read":     true,
-	"usage:read":      true,
-	"audio:write":     true,
-	"images:write":    true,
-	"videos:write":    true,
-	"realtime:write":  true,
-	"decisions:write": true,
-	"evals:run":       true,
-	"keys:read":       true,
-	"keys:manage":     true,
+	"chat:write":       true,
+	"chat:read":        true,
+	"embeddings:write": true,
+	"models:read":      true,
+	"usage:read":       true,
+	"audio:write":      true,
+	"images:write":     true,
+	"videos:write":     true,
+	"realtime:write":   true,
+	"decisions:write":  true,
+	"evals:run":        true,
+	"keys:read":        true,
+	"keys:manage":      true,
 }
 
 type createKeyRequest struct {
@@ -683,6 +684,10 @@ func (h *APIKeysHandler) AdminRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"object": "api_key", "id": id, "deleted": true})
 }
+
+// EvalRunScope lets an API key run evaluations: claim runs, read their cases
+// and report results. It reaches nothing else of the admin API.
+const EvalRunScope = "evals:run"
 
 // callerHoldsScopes reports whether the caller may hand out these scopes:
 // a signed-in user may, an API key only the scopes it holds itself.
