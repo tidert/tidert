@@ -18,6 +18,7 @@ The open-source part is complete on its own: it builds, runs in production and p
 Today:
 
 - **Billing and products** (`gateway/ee/billing`, `gateway/ee/products`, `gateway/ee/billingapi`): charge your own customers through Stripe, sell plans, top-ups and per-product subscriptions, follow unpaid invoices.
+- **Margins** (`gateway/ee/margin`, the margin fields of the dashboard): bill models above or below what the providers charge, with a gateway-wide margin or one per model.
 - **Evaluation runs** (`gateway/ee/evals`, `gateway/ee/evalsapi`, `tided eval` and `tided eval-runner`, the Replays page of the dashboard in `dashboard/src/ee`): replay a whole dataset on a new model, prompt or runtime version and compare it message by message.
 
 Everything else is Apache-2.0, including the quota engine, plans, limits, spend caps, prepaid balances, traces, alerts, datasets, replaying a single conversation (`tided replay`), experiments, routing, caching and the audit timeline.

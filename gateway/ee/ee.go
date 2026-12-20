@@ -6,4 +6,5 @@ package ee
 import (
 	_ "github.com/tidert/tidert/gateway/ee/billingapi"
 	_ "github.com/tidert/tidert/gateway/ee/evalsapi"
+	_ "github.com/tidert/tidert/gateway/ee/margin"
 )

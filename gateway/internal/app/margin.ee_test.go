@@ -5,27 +5,11 @@ import (
 	"encoding/json"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/tidert/tidert/gateway/internal/config"
+	"github.com/tidert/tidert/gateway/internal/models"
 )
-
-func (g *gateway) chargeOf(user string) (billed, upstream float64) {
-	g.t.Helper()
-	eventually(g.t, "usage row of "+user, func() bool {
-		return g.pool.QueryRow(context.Background(), `SELECT total_cost_usd, upstream_cost_usd FROM gateway_usage_events WHERE user_id = $1`, user).Scan(&billed, &upstream) == nil
-	})
-	return
-}
-
-func (g *gateway) spent() float64 {
-	g.t.Helper()
-	var s struct {
-		Spent float64 `json:"spent_usd"`
-	}
-	_, out := g.do("GET", "/admin/cost-cap", nil, g.adminAuth...)
-	_ = json.Unmarshal(out, &s)
-	return s.Spent
-}
 
 func TestMargin_TheDeveloperSetsWhereTheCostComesFromAndTheirMargin(t *testing.T) {
 	const reported = 0.004321
@@ -147,5 +131,25 @@ func TestMargin_TheSummaryShowsWhatWasBilledPaidAndEarned(t *testing.T) {
 	}
 	if s.Totals.Requests != 3 || s.Totals.Tokens != 3*1100 || math.Abs(s.Totals.Cost-0.015) > 1e-9 || s.ActiveUsers != 1 {
 		t.Fatalf("three calls of one user: %+v, %d active users", s.Totals, s.ActiveUsers)
+	}
+}
+
+func TestMargin_ADefaultSavedByAnotherInstanceIsReadFromTheDatabase(t *testing.T) {
+	g := newGateway(t, nil)
+	repo := models.NewRepo(g.pool, time.Minute)
+	defer func() {
+		_, _ = g.pool.Exec(context.Background(), `UPDATE gateway_runtime_settings SET value = '0' WHERE key = 'default_markup_percent'`)
+		repo.ReloadSettings(context.Background())
+	}()
+	if _, err := g.pool.Exec(context.Background(), `INSERT INTO gateway_runtime_settings (key, value) VALUES ('default_markup_percent', '30')`); err != nil {
+		t.Fatal(err)
+	}
+	m := models.Model{CostPer1KInput: 1, TokenMultiplier: 1}
+	if c := m.ChargeFor(models.Usage{PromptTokens: 1000}, 0); c.MarkupPercent != 0 {
+		t.Fatalf("before the reload: %+v", c)
+	}
+	repo.ReloadSettings(context.Background())
+	if c := m.ChargeFor(models.Usage{PromptTokens: 1000}, 0); c.MarkupPercent != 30 || math.Abs(c.Billed-1.3) > 1e-12 {
+		t.Fatalf("after the reload: %+v", c)
 	}
 }

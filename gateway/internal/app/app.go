@@ -256,7 +256,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		credCipher = cipher
 		credRepo = credentials.NewRepo(pool, cipher, time.Duration(cfg.CredentialTTLSeconds)*time.Second)
 		modelRepo = models.NewRepo(pool, 60*time.Second)
-		modelRepo.ReloadDefaultMarkup(ctx)
+		modelRepo.ReloadSettings(ctx)
 		log.Info().Msg("credentials + models repos initialised (db-resolved keys)")
 	} else if pool != nil {
 		log.Warn().Msg("MASTER_KEY missing — falling back to env-var keys only (no per-request credential resolution)")

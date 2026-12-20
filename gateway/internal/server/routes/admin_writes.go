@@ -390,9 +390,15 @@ func (h *AdminWritesHandler) CreateModel(w http.ResponseWriter, r *http.Request)
 	if pricingSource == "" {
 		pricingSource = "auto"
 	}
-	if msg := validateMargin(pricingSource, body.MarkupPercent); msg != "" {
+	if msg := validatePricingSource(pricingSource); msg != "" {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_pricing", msg))
 		return
+	}
+	if body.MarkupPercent != nil {
+		if msg := models.CheckMargin(*body.MarkupPercent); msg != "" {
+			writeJSON(w, http.StatusBadRequest, errPayload("invalid_pricing", msg))
+			return
+		}
 	}
 	tiers := []models.PriceTier{}
 	if body.PriceTiers != nil {
@@ -571,7 +577,7 @@ func (h *AdminWritesHandler) PatchModel(w http.ResponseWriter, r *http.Request) 
 	}
 	if v, ok := body["pricing_source"]; ok {
 		src, _ := v.(string)
-		if msg := validateMargin(src, nil); msg != "" {
+		if msg := validatePricingSource(src); msg != "" {
 			writeJSON(w, http.StatusBadRequest, errPayload("invalid_pricing", msg))
 			return
 		}
@@ -615,7 +621,7 @@ func (h *AdminWritesHandler) PatchModel(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusBadRequest, errPayload("invalid_pricing", "markup_percent must be a number or null"))
 			return
 		}
-		if msg := validateMargin("auto", &m); msg != "" {
+		if msg := models.CheckMargin(m); msg != "" {
 			writeJSON(w, http.StatusBadRequest, errPayload("invalid_pricing", msg))
 			return
 		}
@@ -1445,17 +1451,10 @@ func buildUpdateSet(body map[string]any, allowed []string) (string, []any, error
 var _ = pgx.ErrNoRows
 var _ = time.Now
 
-// maxMarkupPercent bounds the margin: ten times the cost at most.
-const maxMarkupPercent = 1000
-
-// validateMargin checks where a model's cost comes from and its margin. A
-// negative margin is a discount, down to -100% (free).
-func validateMargin(pricingSource string, markup *float64) string {
+// validatePricingSource checks where a model's cost comes from.
+func validatePricingSource(pricingSource string) string {
 	if pricingSource != "auto" && pricingSource != "price_list" {
 		return fmt.Sprintf("pricing_source must be auto or price_list (got %q)", pricingSource)
-	}
-	if markup != nil && (*markup < -100 || *markup > maxMarkupPercent) {
-		return fmt.Sprintf("markup_percent must be between -100 and %d (got %g)", maxMarkupPercent, *markup)
 	}
 	return ""
 }
