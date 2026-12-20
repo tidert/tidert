@@ -283,8 +283,8 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 	if quota.WalletHoldFrom(r.Context()) != nil {
 		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, chatReq.MaxTokens, 1)
 		if outcome != quota.Reserved {
-			status, kind, message := walletRefusal(outcome)
-			if status == http.StatusTooManyRequests {
+			status, kind, message := quota.WalletRefusal(r.Context(), outcome)
+			if outcome == quota.WalletInUse {
 				w.Header().Set("Retry-After", "1")
 			}
 			writeAnthropicError(w, status, kind, message)

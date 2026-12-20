@@ -2,7 +2,10 @@ package quota
 
 import (
 	"context"
+	"encoding/json"
 	"math"
+	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -43,30 +46,88 @@ const (
 	WalletTooLow
 )
 
-// WalletHold is what one request sets aside on a prepaid wallet: the most it
-// can cost, from the moment its model is known until its real cost is charged.
+// WalletHold is what one request sets aside on the balance that pays for it:
+// the most it can cost, from the moment its model is known until its real cost
+// is charged. The balance is a user's wallet, a project's, or the credits left
+// on a subscription.
 type WalletHold struct {
-	engine  *Engine
-	userID  string
+	lock    sync.Locker
+	holds   map[string]float64
+	key     string
+	balance func() float64
+	charge  func(costUSD float64)
+	payer   Payer
 	release func()
 	amount  float64
 	refs    atomic.Int32
 }
 
-// PrepaidHold takes over an admitted request's release on a prepaid plan. It is
-// nil on any other plan, whose requests keep the usual-cost hold.
-func (e *Engine) PrepaidHold(ctx context.Context, userID string, release func()) *WalletHold {
+type Payer int
+
+const (
+	PayerWallet Payer = iota
+	PayerProject
+	PayerCredits
+)
+
+// HoldWallet takes over the release of a request admitted on a wallet.
+func (e *Engine) HoldWallet(userID string, release func()) *WalletHold {
 	if e == nil {
 		return nil
 	}
 	billTo := e.BillingIdentity(userID)
-	def, _, err := e.registry.ResolveForUser(ctx, billTo)
-	if err != nil || def == nil || def.PrepaidOnly == nil || !*def.PrepaidOnly {
-		return nil
+	payer := PayerWallet
+	if IsProjectIdentity(userID) {
+		payer = PayerProject
 	}
-	h := &WalletHold{engine: e, userID: billTo, release: release}
+	sh := e.shard(billTo)
+	h := &WalletHold{
+		lock: &sh.mu, holds: sh.holds, key: billTo, payer: payer, release: release,
+		balance: func() float64 { return sh.overage[billTo] },
+		charge:  func(cost float64) { e.ChargeOverage(billTo, cost) },
+	}
 	h.refs.Store(1)
 	return h
+}
+
+// CreditHolds keeps what the requests of a subscription have set aside.
+type CreditHolds struct {
+	mu    sync.Mutex
+	holds map[string]float64
+}
+
+func NewCreditHolds() *CreditHolds { return &CreditHolds{holds: map[string]float64{}} }
+
+// Hold opens the hold of one request paid by the credits of key. balance is
+// what is left of them in USD, charge takes a request's real cost from them.
+func (c *CreditHolds) Hold(key string, balance func() float64, charge func(costUSD float64)) *WalletHold {
+	h := &WalletHold{lock: &c.mu, holds: c.holds, key: key, payer: PayerCredits, balance: balance, charge: charge, release: func() {}}
+	h.refs.Store(1)
+	return h
+}
+
+func (h *WalletHold) Payer() Payer { return h.payer }
+
+// Charge takes a request's real cost from the balance that pays for it.
+func (h *WalletHold) Charge(costUSD float64) {
+	if costUSD > 0 {
+		h.charge(costUSD)
+	}
+}
+
+// Settle records what a finished request used: on the plan's counters, or by
+// its cost alone when a balance pays for it.
+func Settle(ctx context.Context, plan interface{ Record(string, []Increment) }, userID string, used []Increment) {
+	h := WalletHoldFrom(ctx)
+	if h == nil {
+		plan.Record(userID, used)
+		return
+	}
+	for _, u := range used {
+		if u.Metric == "cost_usd" {
+			h.Charge(u.Delta)
+		}
+	}
 }
 
 // Reserve sets aside inputUSD plus the output tokens wanted, and returns how
@@ -87,14 +148,12 @@ func (h *WalletHold) Reserve(ctx context.Context, inputUSD, outputTokenUSD float
 
 func (h *WalletHold) reserve(inputUSD, outputTokenUSD float64, wanted int, named bool) (int, Reservation) {
 	h.release()
-	sh := h.engine.shard(h.userID)
-	sh.mu.Lock()
-	defer sh.mu.Unlock()
-	sh.unholdLocked(h.userID, h.amount)
-	h.amount = 0
+	h.lock.Lock()
+	defer h.lock.Unlock()
+	h.giveBackLocked()
 
-	others := sh.holds[h.userID]
-	free := sh.overage[h.userID] - others
+	others := h.holds[h.key]
+	free := h.balance() - others
 	refusal := WalletTooLow
 	if others > 0 {
 		refusal = WalletInUse
@@ -122,7 +181,7 @@ func (h *WalletHold) reserve(inputUSD, outputTokenUSD float64, wanted int, named
 		}
 	}
 	h.amount = inputUSD + float64(granted)*outputTokenUSD
-	sh.holds[h.userID] += h.amount
+	h.holds[h.key] += h.amount
 	return granted, Reserved
 }
 
@@ -138,28 +197,67 @@ func (h *WalletHold) Release() {
 		return
 	}
 	h.release()
-	sh := h.engine.shard(h.userID)
-	sh.mu.Lock()
-	sh.unholdLocked(h.userID, h.amount)
-	h.amount = 0
-	sh.mu.Unlock()
+	h.lock.Lock()
+	h.giveBackLocked()
+	h.lock.Unlock()
 }
 
-func (sh *shard) unholdLocked(userID string, amount float64) {
-	if amount <= 0 {
-		return
+func (h *WalletHold) giveBackLocked() {
+	if h.amount > 0 {
+		if left := h.holds[h.key] - h.amount; left > 1e-12 {
+			h.holds[h.key] = left
+		} else {
+			delete(h.holds, h.key)
+		}
 	}
-	if left := sh.holds[userID] - amount; left > 1e-12 {
-		sh.holds[userID] = left
-	} else {
-		delete(sh.holds, userID)
-	}
+	h.amount = 0
 }
 
 type walletHoldKey struct{}
 
 func WithWalletHold(ctx context.Context, h *WalletHold) context.Context {
 	return context.WithValue(ctx, walletHoldKey{}, h)
+}
+
+// BilledToTheEnd keeps a request paid by a balance running when its caller hangs
+// up: the provider charges for it all the same.
+func BilledToTheEnd(ctx context.Context) context.Context {
+	if WalletHoldFrom(ctx) == nil {
+		return ctx
+	}
+	return context.WithoutCancel(ctx)
+}
+
+// WalletRefusal words a refused reservation for whoever sees it: the visitors of
+// a project are never told about its creator's balance.
+func WalletRefusal(ctx context.Context, outcome Reservation) (status int, kind, message string) {
+	payer := PayerWallet
+	if h := WalletHoldFrom(ctx); h != nil {
+		payer = h.payer
+	}
+	switch {
+	case outcome == WalletInUse:
+		return http.StatusTooManyRequests, "wallet_in_use", "Too many requests at once for the remaining credit. Retry in a moment."
+	case payer == PayerProject:
+		return http.StatusTooManyRequests, "project_balance_exhausted", "This service is temporarily unavailable."
+	case payer == PayerCredits:
+		return http.StatusTooManyRequests, "quota_exceeded", "The credits left for this product do not cover this request. Move to a bigger plan or wait for the next period."
+	}
+	return http.StatusPaymentRequired, "insufficient_balance", "Insufficient wallet balance for this request. Top up your account to continue."
+}
+
+func WriteWalletRefusal(w http.ResponseWriter, ctx context.Context, outcome Reservation) {
+	status, kind, message := WalletRefusal(ctx, outcome)
+	w.Header().Set("Content-Type", "application/json")
+	if outcome == WalletInUse {
+		w.Header().Set("Retry-After", "1")
+	}
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"type":   "error",
+		"error":  map[string]any{"message": message, "type": kind, "code": "quota_exceeded"},
+		"detail": map[string]any{"code": "quota_exceeded", "reason": kind, "metric": "cost_usd", "window": "balance"},
+	})
 }
 
 func WalletHoldFrom(ctx context.Context) *WalletHold {

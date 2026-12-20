@@ -3,6 +3,7 @@ package quota
 import (
 	"context"
 	"math"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,10 +21,7 @@ func admitHold(t testing.TB, e *Engine) *WalletHold {
 	if block != nil {
 		t.Fatalf("refused at the door: %+v", block)
 	}
-	h := e.PrepaidHold(context.Background(), "u1", release)
-	if h == nil {
-		t.Fatal("a prepaid plan must hold the cost")
-	}
+	h := e.HoldWallet("u1", release)
 	return h
 }
 
@@ -63,7 +61,7 @@ func TestWalletHold_ParallelRequestsNeverPassTheBalance(t *testing.T) {
 			if block != nil {
 				return
 			}
-			h := e.PrepaidHold(context.Background(), "u1", release)
+			h := e.HoldWallet("u1", release)
 			defer h.Release()
 			granted, got := h.reserve(input, perToken, 128_000, false)
 			if got != Reserved {
@@ -108,12 +106,64 @@ func TestWalletHold_ARequestWaitsForTheOneBeforeItInsteadOfFailing(t *testing.T)
 	}
 }
 
-func TestWalletHold_OtherPlansKeepTheirOwnRule(t *testing.T) {
-	e := syncTestEngine(&Definition{Requests: &Metric{PerDay: &Rule{Limit: 5}}})
-	if h := e.PrepaidHold(context.Background(), "u1", func() {}); h != nil {
-		t.Fatal("only prepaid plans hold the full cost")
+func TestWalletHold_EveryBalanceIsHeldTheSameWay(t *testing.T) {
+	spent := syncTestEngine(&Definition{Requests: &Metric{PerDay: &Rule{Limit: 1}}})
+	spent.Record("u1", []Increment{{Metric: "requests", Delta: 1}})
+	spent.SetOverageBalance("u1", 1)
+	project := syncTestEngine(nil)
+	project.SetOverageBalance("proj_a", 1)
+	credits := NewCreditHolds()
+	left := 1.0
+
+	open := map[string]func() *WalletHold{
+		"wallet after the plan": func() *WalletHold {
+			block, overage, release := spent.Admit(context.Background(), "u1")
+			if block != nil || !overage {
+				t.Fatalf("the wallet serves once the plan is spent: %+v", block)
+			}
+			return spent.HoldWallet("u1", release)
+		},
+		"published project": func() *WalletHold {
+			block, overage, release := project.Admit(context.Background(), "proj_a")
+			if block != nil || !overage {
+				t.Fatalf("a funded project is served: %+v", block)
+			}
+			return project.HoldWallet("proj_a", release)
+		},
+		"subscription credits": func() *WalletHold {
+			return credits.Hold("k", func() float64 { return left }, func(c float64) { left -= c })
+		},
 	}
-	if e.PrepaidHold(context.Background(), "u1", nil) != nil || math.IsNaN(e.OverageBalance("u1")) {
-		t.Fatal("unexpected hold")
+	for name, hold := range open {
+		first, second := hold(), hold()
+		if _, got := first.reserve(0.8, 0, 0, true); got != Reserved {
+			t.Fatalf("%s: %v", name, got)
+		}
+		if _, got := second.reserve(0.8, 0, 0, true); got != WalletInUse {
+			t.Fatalf("%s: two requests share $1 and both leave: %v", name, got)
+		}
+		first.Charge(0.8)
+		first.Release()
+		if _, got := second.reserve(0.8, 0, 0, true); got != WalletTooLow {
+			t.Fatalf("%s: the first one was not debited: %v", name, got)
+		}
+		second.Release()
+	}
+}
+
+func TestSettle_ABalancePaysAndThePlanIsLeftAlone(t *testing.T) {
+	e := prepaidEngine(1)
+	ctx := WithWalletHold(context.Background(), admitHold(t, e))
+	Settle(ctx, e, "u1", []Increment{{Metric: "requests", Delta: 1}, {Metric: "cost_usd", Delta: 0.25}})
+	if got := e.OverageBalance("u1"); math.Abs(got-0.75) > 1e-9 {
+		t.Fatalf("balance %.4f, want 0.75", got)
+	}
+}
+
+func TestWalletRefusal_AVisitorIsNeverToldAboutTheCreatorsBalance(t *testing.T) {
+	e := syncTestEngine(nil)
+	ctx := WithWalletHold(context.Background(), e.HoldWallet("proj_a", func() {}))
+	if _, kind, message := WalletRefusal(ctx, WalletTooLow); kind != "project_balance_exhausted" || strings.Contains(strings.ToLower(message), "balance") {
+		t.Fatalf("%s: %s", kind, message)
 	}
 }

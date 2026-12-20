@@ -3,8 +3,6 @@ package routes
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"net/http"
 
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -92,32 +90,9 @@ func takeOutputLimit(req *openAIChatRequest) int {
 	return 1
 }
 
-// billedToTheEnd keeps a prepaid request running when its caller hangs up before
-// an answer that is not streamed: the provider charges for it all the same.
 func billedToTheEnd(ctx context.Context, stream bool) context.Context {
-	if stream || quota.WalletHoldFrom(ctx) == nil {
+	if stream {
 		return ctx
 	}
-	return context.WithoutCancel(ctx)
-}
-
-func walletRefusal(outcome quota.Reservation) (status int, kind, message string) {
-	if outcome == quota.WalletInUse {
-		return http.StatusTooManyRequests, "wallet_in_use", "Too many requests at once for the remaining credit. Retry in a moment."
-	}
-	return http.StatusPaymentRequired, "insufficient_balance", "Insufficient wallet balance for this request. Top up your account to continue."
-}
-
-func writeWalletRefusal(w http.ResponseWriter, outcome quota.Reservation) {
-	status, kind, message := walletRefusal(outcome)
-	w.Header().Set("Content-Type", "application/json")
-	if status == http.StatusTooManyRequests {
-		w.Header().Set("Retry-After", "1")
-	}
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"type":   "error",
-		"error":  map[string]any{"message": message, "type": kind, "code": "quota_exceeded"},
-		"detail": map[string]any{"code": "quota_exceeded", "reason": kind, "metric": "cost_usd", "window": "balance"},
-	})
+	return quota.BilledToTheEnd(ctx)
 }

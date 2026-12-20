@@ -147,7 +147,7 @@ func (h *AudioHandler) Transcriptions(w http.ResponseWriter, r *http.Request) {
 		longest := float64(size) / 1000
 		atMost := longest / 60 * modelEntry.CostPerMinuteAudio * max(modelEntry.TokenMultiplier, 1)
 		if _, outcome := hold.Reserve(r.Context(), atMost, 0, 0, true); outcome != quota.Reserved {
-			writeWalletRefusal(w, outcome)
+			quota.WriteWalletRefusal(w, r.Context(), outcome)
 			return
 		}
 	}
@@ -188,11 +188,7 @@ func (h *AudioHandler) Transcriptions(w http.ResponseWriter, r *http.Request) {
 		if cost > 0 {
 			incs = append(incs, quota.Increment{Metric: "cost_usd", Delta: cost})
 		}
-		if cost > 0 && quota.WalletHoldFrom(r.Context()) != nil {
-			h.Quota.ChargeOverage(h.Quota.BillingIdentity(p.UserID), cost)
-		} else {
-			h.Quota.Record(p.UserID, incs)
-		}
+		quota.Settle(r.Context(), h.Quota, p.UserID, incs)
 	}
 
 	switch responseFormat {

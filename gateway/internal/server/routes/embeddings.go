@@ -134,7 +134,7 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 	if quota.WalletHoldFrom(r.Context()) != nil {
 		none := 0
 		if _, outcome := reserveWallet(r.Context(), resolvedModel, body, &none, 1); outcome != quota.Reserved {
-			writeWalletRefusal(w, outcome)
+			quota.WriteWalletRefusal(w, r.Context(), outcome)
 			return
 		}
 		ctxOut = billedToTheEnd(ctxOut, false)

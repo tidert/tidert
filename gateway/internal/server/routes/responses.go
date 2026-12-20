@@ -142,7 +142,7 @@ func (h *ChatHandler) Responses(w http.ResponseWriter, r *http.Request) {
 		}
 		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, params.MaxOutputTokens, 1)
 		if outcome != quota.Reserved {
-			writeWalletRefusal(w, outcome)
+			quota.WriteWalletRefusal(w, r.Context(), outcome)
 			return
 		}
 		params.MaxOutputTokens = limit

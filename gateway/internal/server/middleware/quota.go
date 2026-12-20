@@ -45,7 +45,12 @@ func RequireQuota(engine *quota.Engine, sold *products.Store) func(http.Handler)
 					writeProductBlock(w, block)
 					return
 				}
-				next.ServeHTTP(w, r.WithContext(products.WithSubscription(r.Context(), sub)))
+				ctx := products.WithSubscription(r.Context(), sub)
+				if hold := sold.Hold(sub); hold != nil {
+					defer hold.Release()
+					ctx = quota.WithWalletHold(ctx, hold)
+				}
+				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
 			if engine == nil {
@@ -66,7 +71,7 @@ func RequireQuota(engine *quota.Engine, sold *products.Store) func(http.Handler)
 			if block == nil {
 				hold := (*quota.WalletHold)(nil)
 				if overageMode {
-					hold = engine.PrepaidHold(r.Context(), p.UserID, release)
+					hold = engine.HoldWallet(p.UserID, release)
 				}
 				if hold != nil {
 					defer hold.Release()
