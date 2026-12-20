@@ -74,20 +74,22 @@ type shard struct {
 	// holds is what requests served on the wallet have set aside and not yet
 	// spent; usual is each user's usual use per request of each metric, which
 	// sizes a hold and what a request in flight counts against a limit.
-	holds map[string]float64
-	usual map[string]map[string]float64
+	holds       map[string]float64
+	walletCalls map[string]int
+	usual       map[string]map[string]float64
 }
 
 func newShard() *shard {
 	return &shard{
-		counters: make(map[string]map[string]*Bucket),
-		blocks:   make(map[string]*BlockInfo),
-		dirty:    make(map[string]struct{}),
-		overage:  make(map[string]float64),
-		sessions: make(map[string]map[string]time.Time),
-		inflight: make(map[string]int),
-		holds:    make(map[string]float64),
-		usual:    make(map[string]map[string]float64),
+		counters:    make(map[string]map[string]*Bucket),
+		blocks:      make(map[string]*BlockInfo),
+		dirty:       make(map[string]struct{}),
+		overage:     make(map[string]float64),
+		sessions:    make(map[string]map[string]time.Time),
+		inflight:    make(map[string]int),
+		holds:       make(map[string]float64),
+		walletCalls: make(map[string]int),
+		usual:       make(map[string]map[string]float64),
 	}
 }
 
@@ -271,6 +273,11 @@ func (e *Engine) ClearBlock(userID string) {
 // user whose requests have no cost history yet.
 const minWalletHold = 0.0005
 
+const (
+	smallWalletUSD      = 5.0
+	smallWalletParallel = 10
+)
+
 // firstGuess is what a request counts for, per metric, before the user has
 // any history: a short exchange.
 var firstGuess = map[string]float64{
@@ -312,6 +319,7 @@ func (sh *shard) holdWalletLocked(userID string) (func(), bool) {
 	}
 	hold := max(sh.usualLocked(userID, "cost_usd"), minWalletHold)
 	sh.holds[userID] += hold
+	sh.walletCalls[userID]++
 	var once sync.Once
 	return func() {
 		once.Do(func() {
@@ -320,6 +328,11 @@ func (sh *shard) holdWalletLocked(userID string) (func(), bool) {
 				sh.holds[userID] = left
 			} else {
 				delete(sh.holds, userID)
+			}
+			if sh.walletCalls[userID] <= 1 {
+				delete(sh.walletCalls, userID)
+			} else {
+				sh.walletCalls[userID]--
 			}
 			sh.mu.Unlock()
 		})
@@ -899,8 +912,11 @@ func (e *Engine) evaluate(ctx context.Context, userID string, reserve bool) (*Bl
 	defer sh.mu.Unlock()
 	if def.PrepaidOnly != nil && *def.PrepaidOnly {
 		if sh.overage[userID] > 0 {
-			if release, ok := sh.serveOnWalletLocked(userID, reserve); ok {
-				return nil, true, release
+			crowded := sh.overage[userID] < smallWalletUSD && sh.walletCalls[userID] >= smallWalletParallel
+			if !crowded {
+				if release, ok := sh.serveOnWalletLocked(userID, reserve); ok {
+					return nil, true, release
+				}
 			}
 			return &BlockInfo{
 				UserID: userID, BlockedUntil: now.Add(time.Second), Reason: "wallet_in_use",
