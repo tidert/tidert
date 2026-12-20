@@ -16,6 +16,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
 	"github.com/tidert/tidert/gateway/internal/routing"
 	"github.com/tidert/tidert/gateway/internal/truncation"
 )
@@ -114,7 +115,7 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if resolvedModel == nil && !account.IsKnown(string(provider)) {
+	if resolvedModel == nil && (quota.WalletHoldFrom(r.Context()) != nil || !account.IsKnown(string(provider))) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -128,6 +129,15 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 			},
 		})
 		return
+	}
+
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		none := 0
+		if _, outcome := reserveWallet(r.Context(), resolvedModel, body, &none, 1); outcome != quota.Reserved {
+			writeWalletRefusal(w, outcome)
+			return
+		}
+		ctxOut = billedToTheEnd(ctxOut, false)
 	}
 
 	var params *schemas.EmbeddingParameters

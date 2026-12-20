@@ -445,7 +445,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// If we fell back to provider/model split (resolvedModel == nil) AND the
 	// provider isn't one Bifrost knows about, fail fast with a
 	// 404 shape instead of letting the dispatcher hang on an unknown upstream.
-	if resolvedModel == nil && !account.IsKnown(string(provider)) {
+	if resolvedModel == nil && (quota.WalletHoldFrom(r.Context()) != nil || !account.IsKnown(string(provider))) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -473,6 +473,17 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		req.MaxTokens != nil && *req.MaxTokens > resolvedModel.MaxOutputTokens {
 		capped := resolvedModel.MaxOutputTokens
 		req.MaxTokens = &capped
+	}
+
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		answers := takeOutputLimit(&req)
+		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, req.MaxTokens, answers)
+		if outcome != quota.Reserved {
+			writeWalletRefusal(w, outcome)
+			return
+		}
+		req.MaxTokens = limit
+		ctxOut = billedToTheEnd(ctxOut, req.Stream)
 	}
 
 	// Wire-format normalisation. Runs BEFORE convertMessages so
@@ -1719,6 +1730,15 @@ func (h *ChatHandler) tryAlternativeAlias(r *http.Request, alias string, rawBody
 	}
 	altReq.Model = alias
 	captureExtraParams(&altReq, rawBody)
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		answers := takeOutputLimit(&altReq)
+		limit, outcome := reserveWallet(r.Context(), resolved, rawBody, altReq.MaxTokens, answers)
+		if outcome != quota.Reserved {
+			return nil, nil, "", 0, nil, nil, false
+		}
+		altReq.MaxTokens = limit
+		ctxOut = billedToTheEnd(ctxOut, false)
+	}
 	normalizeRequestForProvider(&altReq, string(provider), realModel)
 
 	messages := convertMessages(altReq.Messages)

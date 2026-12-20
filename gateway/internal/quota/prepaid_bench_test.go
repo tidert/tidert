@@ -19,3 +19,13 @@ func BenchmarkAdmit_PrepaidWallet(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkWalletHold_WholePath(b *testing.B) {
+	e := prepaidEngine(50)
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		h := admitHold(b, e)
+		h.Reserve(context.Background(), 0.01, 0.000002, 32_000, false)
+		h.Release()
+	}
+}

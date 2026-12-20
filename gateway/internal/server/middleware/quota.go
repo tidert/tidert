@@ -57,8 +57,23 @@ func RequireQuota(engine *quota.Engine, sold *products.Store) func(http.Handler)
 			ctx := quota.WithSessionID(r.Context(), wire.Header(r.Header, "Session-Id"))
 			r = r.WithContext(ctx)
 			block, overageMode, release := engine.Admit(r.Context(), p.UserID)
+			if block != nil && block.Reason == "wallet_in_use" {
+				quota.WaitForWallet(r.Context(), func() bool {
+					block, overageMode, release = engine.Admit(r.Context(), p.UserID)
+					return block == nil || block.Reason != "wallet_in_use"
+				})
+			}
 			if block == nil {
-				defer release()
+				hold := (*quota.WalletHold)(nil)
+				if overageMode {
+					hold = engine.PrepaidHold(r.Context(), p.UserID, release)
+				}
+				if hold != nil {
+					defer hold.Release()
+					r = r.WithContext(quota.WithWalletHold(r.Context(), hold))
+				} else {
+					defer release()
+				}
 				if overageMode {
 					// Plan is exhausted but the USD wallet is covering this
 					// request — tag it so the async recorder debits the wallet

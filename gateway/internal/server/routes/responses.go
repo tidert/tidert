@@ -18,6 +18,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
 	"github.com/tidert/tidert/gateway/internal/routing"
 )
 
@@ -114,7 +115,7 @@ func (h *ChatHandler) Responses(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if resolvedModel == nil && !account.IsKnown(string(provider)) {
+	if resolvedModel == nil && (quota.WalletHoldFrom(r.Context()) != nil || !account.IsKnown(string(provider))) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -134,6 +135,19 @@ func (h *ChatHandler) Responses(w http.ResponseWriter, r *http.Request) {
 		params.MaxOutputTokens != nil && *params.MaxOutputTokens > resolvedModel.MaxOutputTokens {
 		capped := resolvedModel.MaxOutputTokens
 		params.MaxOutputTokens = &capped
+	}
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		if params.MaxOutputTokens != nil && *params.MaxOutputTokens <= 0 {
+			params.MaxOutputTokens = nil
+		}
+		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, params.MaxOutputTokens, 1)
+		if outcome != quota.Reserved {
+			writeWalletRefusal(w, outcome)
+			return
+		}
+		params.MaxOutputTokens = limit
+		params.Background = nil
+		ctxOut = billedToTheEnd(ctxOut, env.Stream)
 	}
 	if isReasoningModel(model) {
 		params.Temperature = nil

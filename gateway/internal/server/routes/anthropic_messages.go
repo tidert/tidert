@@ -18,6 +18,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/account"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/quota"
 	"github.com/tidert/tidert/gateway/internal/responsecache"
 	"github.com/tidert/tidert/gateway/internal/truncation"
 )
@@ -267,7 +268,7 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("plan '%s' does not allow access to provider '%s' for model '%s'", blocked.PlanID, blocked.Provider, blocked.Alias))
 		return
 	}
-	if resolvedModel == nil && !account.IsKnown(string(provider)) {
+	if resolvedModel == nil && (quota.WalletHoldFrom(r.Context()) != nil || !account.IsKnown(string(provider))) {
 		writeAnthropicError(w, http.StatusNotFound, "not_found_error",
 			fmt.Sprintf("model '%s' (provider: %s) is not available on this gateway", chatReq.Model, string(provider)))
 		return
@@ -277,6 +278,20 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 		chatReq.MaxTokens != nil && *chatReq.MaxTokens > resolvedModel.MaxOutputTokens {
 		capped := resolvedModel.MaxOutputTokens
 		chatReq.MaxTokens = &capped
+	}
+
+	if quota.WalletHoldFrom(r.Context()) != nil {
+		limit, outcome := reserveWallet(r.Context(), resolvedModel, body, chatReq.MaxTokens, 1)
+		if outcome != quota.Reserved {
+			status, kind, message := walletRefusal(outcome)
+			if status == http.StatusTooManyRequests {
+				w.Header().Set("Retry-After", "1")
+			}
+			writeAnthropicError(w, status, kind, message)
+			return
+		}
+		chatReq.MaxTokens = limit
+		ctxOut = billedToTheEnd(ctxOut, chatReq.Stream)
 	}
 
 	applyAnthropicThinkingToChatRequest(&chatReq, areq.Thinking, provider, model)
