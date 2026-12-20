@@ -11,7 +11,7 @@ found=$(gh api "repos/$repo/pulls/$pr/commits" --paginate --jq '.[] | .sha[0:8] 
   "\($s)\tauthor: \(.commit.author.name) <\(.commit.author.email)>",
   "\($s)\tcommitter: \(.commit.committer.name) <\(.commit.committer.email)>",
   (.commit.message | split("\n")[] | select(test("^\\s*co-authored-by:"; "i")) as $l | "\($s)\t\($l)"),
-  (.commit.message | split("\n")[] | select(test("(generated|created|written|made|coded|authored) (with|by|using)"; "i")) as $l | "\($s)\t\($l)")' |
+  (.commit.message | split("\n")[] | select(test("^\\W*(generated|created|written|made|coded|authored) (with|by|using) "; "i")) as $l | "\($s)\t\($l)")' |
   grep -iE "$tools" || true)
 
 if [ -n "$found" ]; then
