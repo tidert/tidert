@@ -114,6 +114,7 @@ type Daemon struct {
 	bridge          *SocketIOBridge
 	workspaceLive   *workspaceLive
 	blobStore       *blobstore.Store
+	v1Uploads       v1UploadGrants
 	// objects are the buckets every file lives in: R2 in production, so no file stays on any server.
 	objects         objstore.Buckets
 	officeConverter *officeConverter
@@ -201,6 +202,8 @@ type Daemon struct {
 	streams streamsEnd
 	// stopServices stops what Start started, once the turns are over.
 	stopServices context.CancelFunc
+	memActivity  atomic.Uint64
+	cfgMu        sync.RWMutex
 	cfgPath      string
 }
 
@@ -215,12 +218,15 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 	if isolatesAgents(cfg) && os.Getenv(bashmod.SandboxEnv) == "" {
 		_ = os.Setenv(bashmod.SandboxEnv, "bwrap")
 	}
+	if err := bashmod.ValidateSandboxEnv(); err != nil {
+		return nil, err
+	}
 	var cgroupSetupErr error
 	cgroupEnvelope := cgjail.Envelope()
 	if cfg.Server.Cloud && os.Getenv(cgjail.RequiredEnv) == "" {
 		_ = os.Setenv(cgjail.RequiredEnv, "1")
 	}
-	if cfg.Server.Cloud && os.Getenv(cgjail.JailsEnv) == "" {
+	if isolatesAgents(cfg) && os.Getenv(cgjail.JailsEnv) == "" {
 		if jails, jerr := cgjail.Setup(cgroupEnvelope); jerr == nil {
 			_ = os.Setenv(cgjail.JailsEnv, jails)
 		} else {
@@ -342,7 +348,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		CORSOrigins:     cfg.Server.CORSOrigins,
 		ProjectOrigin:   projectOrigin,
 		Middlewares: []func(nethttp.Handler) nethttp.Handler{
-			httplimit.Middleware(ipLimiter, func(r *nethttp.Request) string { return r.RemoteAddr }),
+			httplimit.Middleware(ipLimiter, clientIP),
 		},
 	}, logger)
 
@@ -732,6 +738,7 @@ func (d *Daemon) buildEngine() {
 		host.Replay = d.replays
 	}
 	host.ContextTouch = d.touchContext
+	host.ContextSettle = d.settleContext
 	host.DrainMidTurnInject = d.drainMidTurnInject
 	host.ApprovalSummary = func(userID, toolName string, params map[string]any) string {
 		summary, _ := humanApproval(toolName, params, UserLocale(userID))
@@ -983,7 +990,10 @@ func (d *Daemon) buildEngine() {
 	}
 	d.compactor = compactor
 	if !contextBGSummaryDisabled() {
-		workers := 8
+		workers := d.cfg.Runtime.SummaryWorkers
+		if workers <= 0 {
+			workers = 8
+		}
 		sm := newSummaryMaintainer(d.sessionStore, compactor, d.llmClient, d.logger)
 		sm.Start(workers)
 		d.summaryMaintainer = sm
@@ -1160,7 +1170,6 @@ func (d *Daemon) Start(ctx context.Context) error {
 		}
 	}
 	d.mirrorAttachments()
-	d.followRecall()
 	for _, keys := range d.keySets {
 		if err := keys.Start(ctx); err != nil {
 			return fmt.Errorf("daemon: jwks of %s: %w", keys.cfg.Issuer, err)
@@ -1171,6 +1180,7 @@ func (d *Daemon) Start(ctx context.Context) error {
 	}
 	d.startWorkers(ctx)
 	d.buildEngine()
+	d.followRecall()
 	safego.Go("server.runSignInPrune", func() { d.runSignInPrune(ctx) })
 	d.subscribeToEventBus()
 	d.subscribeBrowserFrames()

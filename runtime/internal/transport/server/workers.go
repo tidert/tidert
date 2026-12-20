@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -229,7 +230,11 @@ func (d *Daemon) startTokenCounting() {
 		logger:           d.logger,
 	}
 	bg := contextsvc.NewBackground(counter, &contextViewSource{d: d}, d.onContextRecomputed).WithLogger(d.logger)
-	bg.Start(4)
+	countWorkers := d.cfg.Runtime.TokenCountWorkers
+	if countWorkers <= 0 {
+		countWorkers = 4
+	}
+	bg.Start(countWorkers)
 	d.contextBG.Store(bg)
 }
 
@@ -239,10 +244,106 @@ func (d *Daemon) touchContext(sessionID string) {
 	}
 }
 
+func (d *Daemon) settleContext(sessionID string) {
+	d.emitMeasuredContext(sessionID)
+	if bg := d.contextBG.Load(); bg != nil {
+		bg.Touch(sessionID)
+	}
+}
+
 func (d *Daemon) touchContextSync(sessionID string) {
+	d.emitMeasuredContext(sessionID)
 	if bg := d.contextBG.Load(); bg != nil {
 		bg.Recompute(sessionID)
 	}
+}
+
+func sameContextBreakdown(a, b *sessionstore.ContextBreakdown) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (d *Daemon) emitMeasuredContext(sessionID string) bool {
+	if d == nil || d.sessionStore == nil || sessionID == "" {
+		return false
+	}
+	em, ok := d.engine.(harness.ContextMeasurer)
+	if !ok {
+		return false
+	}
+	st, err := d.sessionStore.State(sessionID)
+	if err != nil || st == nil {
+		return false
+	}
+	snap := st.Snapshot()
+	resBrain := d.sessionWindowBrain(snap)
+	m, ok := em.MeasureContext(sessionID, resBrain.Model)
+	if !ok || m.Total <= 0 {
+		return false
+	}
+	breakdown := breakdownOf(m.Parts)
+	persisted := persistedBreakdown(breakdown)
+	gw := d.gatewayModelWindow(resBrain.Model)
+	res := contextsvc.ResolveWithRuntimeAndGateway(snap, resBrain, 0, gw)
+	if !res.WindowKnown && resBrain.Model != "" {
+		d.warmModelWindowOnce(snap.UserID, resBrain.Model)
+	}
+	resThr := d.sessionCompactionThreshold(snap)
+	pressure := res.Pressure
+	available := res.Remaining
+	if res.MaxTokens > 0 {
+		pressure = float64(m.Total) / float64(res.MaxTokens)
+		available = res.MaxTokens - m.Total
+		if available < 0 {
+			available = 0
+		}
+	}
+	same := snap.ContextMeasured &&
+		snap.ContextTokens == m.Total &&
+		snap.ContextSystemTokens == m.System &&
+		snap.ContextToolsTokens == m.Tools &&
+		snap.ContextMessageTokens == m.Messages &&
+		sameContextBreakdown(snap.ContextBreakdown, persisted)
+	if same && d.contextTracker != nil {
+		if prev, hasPrev := d.contextTracker.Get(sessionID); hasPrev {
+			same = prev.Window == res.Window && prev.Limit == res.MaxTokens && prev.WindowKnown == res.WindowKnown
+		}
+	}
+	if !same {
+		_, _ = d.sessionStore.Append(context.Background(), sessionstore.Event{
+			Type:      sessionstore.EventContextTokens,
+			SessionID: sessionID,
+			AppID:     snap.AppID,
+			UserID:    snap.UserID,
+			CtxTokens: &sessionstore.ContextTokensPayload{
+				Measured:    true,
+				Total:       m.Total,
+				System:      m.System,
+				Tools:       m.Tools,
+				Messages:    m.Messages,
+				Window:      res.Window,
+				Limit:       res.MaxTokens,
+				WindowKnown: res.WindowKnown,
+				Source:      sessionstore.TokenSourceExact,
+				Threshold:   resThr,
+				CompactAt:   contextsvc.CompactionTriggerPoint(res.MaxTokens, resThr),
+				Pressure:    pressure,
+				Available:   available,
+				Breakdown:   persisted,
+			},
+		})
+		snap = st.Snapshot()
+	}
+	if d.contextTracker != nil {
+		view := contextsvc.ViewFromSnapshotWithRuntimeAndGateway(snap, resBrain, 0, gw).
+			WithExactTotal(m.Total, m.System, m.Tools, m.Messages).
+			WithBreakdown(breakdown)
+		d.contextTracker.Put(sessionID, view)
+	}
+	d.maybeTriggerCompaction(sessionID, snap.CompactionInflight, m.Total, res.WindowKnown, res.MaxTokens, resThr)
+	return true
 }
 
 func (d *Daemon) preWarmContext(sessionID, appID string) {
@@ -277,9 +378,11 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 
 	total, system, tools, messages := r.Total, r.System, r.Tools, r.Messages
 	measured := false
+	var breakdown *contextsvc.Breakdown
 	if em, ok := d.engine.(harness.ContextMeasurer); ok {
 		if m, ok := em.MeasureContext(r.SessionID, d.sessionWindowBrain(snap).Model); ok && m.Total > 0 {
 			total, system, tools, messages, measured = m.Total, m.System, m.Tools, m.Messages, true
+			breakdown = breakdownOf(m.Parts)
 		}
 	}
 	if !measured && snap.ContextProviderTokens > total {
@@ -302,20 +405,9 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 		})
 	}
 
-	if d.contextTracker != nil {
-		view := contextsvc.ViewFromSnapshot(snap, d.sessionWindowBrain(snap)).
-			WithExactTotal(total, system, tools, messages)
-		d.contextTracker.Put(r.SessionID, view)
-	}
 	resBrain := d.sessionWindowBrain(snap)
-	// Use the gateway's real window when the model is gateway-served (the POST
-	// path already warmed the catalogue with the user's bearer, so this cached
-	// read needs none). gatewayModelWindow returns 0 for a BYOK model absent
-	// from the catalogue, so PickWindow falls back to the app's yaml window -
-	// exactly the "gateway window for gateway models, yaml window for BYOK"
-	// rule. Without this the background recount resolved a stale/fallback
-	// window and the ring's pressure diverged (doubled) from the POST/poll.
-	res := contextsvc.ResolveWithRuntimeAndGateway(snap, resBrain, 0, d.gatewayModelWindow(resBrain.Model))
+	gw := d.gatewayModelWindow(resBrain.Model)
+	res := contextsvc.ResolveWithRuntimeAndGateway(snap, resBrain, 0, gw)
 	if !res.WindowKnown && resBrain.Model != "" {
 		d.warmModelWindowOnce(snap.UserID, resBrain.Model)
 	}
@@ -329,26 +421,50 @@ func (d *Daemon) onContextRecomputed(r contextsvc.Result) {
 			available = 0
 		}
 	}
-	_, _ = d.sessionStore.Append(context.Background(), sessionstore.Event{
-		Type:      sessionstore.EventContextTokens,
-		SessionID: r.SessionID,
-		CtxTokens: &sessionstore.ContextTokensPayload{
-			Measured:    measured,
-			Total:       total,
-			System:      system,
-			Tools:       tools,
-			Messages:    messages,
-			Window:      res.Window,
-			Limit:       res.MaxTokens,
-			WindowKnown: res.WindowKnown,
-			Source:      sessionstore.TokenSourceExact,
-			Threshold:   resThr,
-			CompactAt:   contextsvc.CompactionTriggerPoint(res.MaxTokens, resThr),
-			Pressure:    pressure,
-			Available:   available,
-			Generation:  r.Generation,
-		},
-	})
+	persisted := persistedBreakdown(breakdown)
+	same := snap.ContextMeasured == measured &&
+		snap.ContextTokens == total &&
+		snap.ContextSystemTokens == system &&
+		snap.ContextToolsTokens == tools &&
+		snap.ContextMessageTokens == messages &&
+		sameContextBreakdown(snap.ContextBreakdown, persisted)
+	if same && d.contextTracker != nil {
+		if prev, hasPrev := d.contextTracker.Get(r.SessionID); hasPrev {
+			same = prev.Window == res.Window && prev.Limit == res.MaxTokens && prev.WindowKnown == res.WindowKnown
+		}
+	}
+	if !same {
+		_, _ = d.sessionStore.Append(context.Background(), sessionstore.Event{
+			Type:      sessionstore.EventContextTokens,
+			SessionID: r.SessionID,
+			AppID:     snap.AppID,
+			UserID:    snap.UserID,
+			CtxTokens: &sessionstore.ContextTokensPayload{
+				Measured:    measured,
+				Total:       total,
+				System:      system,
+				Tools:       tools,
+				Messages:    messages,
+				Window:      res.Window,
+				Limit:       res.MaxTokens,
+				WindowKnown: res.WindowKnown,
+				Source:      sessionstore.TokenSourceExact,
+				Threshold:   resThr,
+				CompactAt:   contextsvc.CompactionTriggerPoint(res.MaxTokens, resThr),
+				Pressure:    pressure,
+				Available:   available,
+				Generation:  r.Generation,
+				Breakdown:   persisted,
+			},
+		})
+		snap = st.Snapshot()
+	}
+	if d.contextTracker != nil {
+		view := contextsvc.ViewFromSnapshotWithRuntimeAndGateway(snap, resBrain, 0, gw).
+			WithExactTotal(total, system, tools, messages).
+			WithBreakdown(breakdown)
+		d.contextTracker.Put(r.SessionID, view)
+	}
 	d.maybeTriggerCompaction(r.SessionID, snap.CompactionInflight, total, res.WindowKnown, res.MaxTokens, resThr)
 }
 
@@ -716,6 +832,13 @@ func (v *contextViewSource) ContextView(sessionID string) (contextsvc.View, bool
 	}
 	var byok bool
 	view.Provider, view.Model, byok = v.brain(snap.AppID, snap.EntryAgent)
+	sb := v.d.sessionWindowBrain(snap)
+	if sb.Provider != "" {
+		view.Provider = sb.Provider
+	}
+	if sb.Model != "" {
+		view.Model = sb.Model
+	}
 	// Credentials are read from the database, and only a model its provider must count needs them.
 	if _, here := tokencount.OfflineExactCount("", view.Model); here {
 		return view, true
@@ -1030,4 +1153,26 @@ func cacheLastMessage() bool {
 		return envOn("TIDE_LLM_CACHE_LAST_MESSAGE")
 	}
 	return envOn("TIDE_CONTEXT_RECALL")
+}
+
+func breakdownOf(p harness.ContextParts) *contextsvc.Breakdown {
+	b := &contextsvc.Breakdown{ContextBreakdown: sessionstore.ContextBreakdown{
+		Total: p.Total, Instructions: p.Instructions, Tools: p.Tools, Summary: p.Summary, Recalls: p.Recalls,
+		User: p.User, LastUser: p.LastUser, Assistant: p.Assistant, ToolCalls: p.ToolCalls, ToolResults: p.ToolResults,
+		Media: p.Media, Framing: p.Framing, FramingMeasured: p.FramingMeasured, Exact: p.Exact,
+	}}
+	for _, t := range p.ToolList {
+		b.ToolList = append(b.ToolList, contextsvc.ToolTokens{Name: t.Name, Tokens: t.Tokens})
+	}
+	sort.SliceStable(b.ToolList, func(i, j int) bool { return b.ToolList[i].Tokens > b.ToolList[j].Tokens })
+	return b
+}
+
+// persistedBreakdown is the part of a breakdown the session's journal keeps: the tool list is read from the view.
+func persistedBreakdown(b *contextsvc.Breakdown) *sessionstore.ContextBreakdown {
+	if b == nil {
+		return nil
+	}
+	out := b.ContextBreakdown
+	return &out
 }

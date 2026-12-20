@@ -512,6 +512,30 @@ type ContextTokensPayload struct {
 	Pressure   float64 `json:"pressure,omitempty"`
 	Available  int     `json:"available,omitempty"`
 	Generation uint64  `json:"generation,omitempty"`
+	// Breakdown is what the context is made of. Absent from events written before it existed.
+	Breakdown *ContextBreakdown `json:"breakdown,omitempty"`
+}
+
+// ContextBreakdown splits a session's context into what it is made of, in tokens of the model's own tokenizer or as
+// its provider counts them. The parts add up to Total, the context's size, unless the provider counted fewer tokens than
+// the pieces hold: Framing is then 0 and not measured. Framing is what the provider adds around the messages:
+// FramingMeasured says it comes from the provider's count of the last request. LastUser is part of User. Exact is false
+// while a piece is still being counted.
+type ContextBreakdown struct {
+	Total           int  `json:"total"`
+	Instructions    int  `json:"instructions"`
+	Tools           int  `json:"tools"`
+	Summary         int  `json:"summary"`
+	Recalls         int  `json:"recalls"`
+	User            int  `json:"user"`
+	LastUser        int  `json:"last_user"`
+	Assistant       int  `json:"assistant"`
+	ToolCalls       int  `json:"tool_calls"`
+	ToolResults     int  `json:"tool_results"`
+	Media           int  `json:"media"`
+	Framing         int  `json:"framing"`
+	FramingMeasured bool `json:"framing_measured"`
+	Exact           bool `json:"exact"`
 }
 
 type ContextSummaryPayload struct {
@@ -656,7 +680,12 @@ func (e Event) ClientView() (Event, bool) {
 		e.Message = &msg
 	}
 	if WorkHidden != nil && e.AppID != "" && WorkHidden(e.AppID) {
-		if e.Type == EventAssistantReasoningDelta || e.Type == EventAssistantDelta {
+		switch e.Type {
+		case EventAssistantReasoningDelta, EventAssistantDelta,
+			EventMemoryRemember, EventMemoryFactAdded,
+			EventGoalSet, EventTodoAdded, EventTodoUpdated, EventToolAllowed,
+			EventCostUpdate, EventTokenUsage, EventContextTokens,
+			EventContextCompacted, EventContextSummaryPrepared:
 			return e, false
 		}
 		e = e.withoutWork()
@@ -705,6 +734,11 @@ func shownApproval(payload map[string]any) map[string]any {
 }
 
 func (e Event) withoutWork() Event {
+	if e.Meta != nil && e.Meta.ContextExtra != "" {
+		meta := *e.Meta
+		meta.ContextExtra = ""
+		e.Meta = &meta
+	}
 	if e.Tool != nil {
 		e.Tool = &ToolPayload{CallID: e.Tool.CallID, Name: e.Tool.Name, Status: e.Tool.Status, LiveTokens: e.Tool.LiveTokens, DurationMs: e.Tool.DurationMs, Parts: shownParts(e.Tool.Parts)}
 	}

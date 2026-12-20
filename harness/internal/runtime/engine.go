@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -101,6 +102,7 @@ type Engine struct {
 	promptLedgers      sessionCache[*promptLedger]
 	SessionCacheSize   int
 	ContextTouch       func(sessionID string)
+	ContextSettle      func(sessionID string)
 	ContextRecordParts func(sessionID string, system []string, tools []llm.ToolSpec)
 	PrepareSummary     func(sessionID, jwt string)
 	MicroCompactView   bool
@@ -216,16 +218,42 @@ func resolveMaxStopVetoes(rt *schema.RuntimeBlock) int {
 
 func toolSignature(module, action string, args map[string]any) string {
 	base := module + "." + action
+	matchedKeys := 0
 	if m, ok := args["method"]; ok {
 		if s, ok := m.(string); ok && s != "" {
 			base += ":" + strings.ToUpper(s)
+			matchedKeys++
 		}
 	}
 	primaryKeys := []string{"command", "path", "query", "url", "name"}
+	matchedPrimary := ""
 	for _, k := range primaryKeys {
 		if v, ok := args[k]; ok {
 			if s, ok := v.(string); ok && s != "" {
-				return base + ":" + s
+				base += ":" + s
+				matchedPrimary = k
+				matchedKeys++
+				break
+			}
+		}
+	}
+	if len(args) > matchedKeys {
+		extra := make(map[string]any, len(args)-matchedKeys)
+		for k, v := range args {
+			if k == "method" && matchedKeys > 0 && (matchedPrimary == "" || matchedKeys == 2) {
+				if s, ok := v.(string); ok && s != "" {
+					continue
+				}
+			}
+			if k == matchedPrimary {
+				continue
+			}
+			extra[k] = v
+		}
+		if len(extra) > 0 {
+			if raw, err := json.Marshal(extra); err == nil {
+				sum := sha256.Sum256(raw)
+				base += "#" + hex.EncodeToString(sum[:8])
 			}
 		}
 	}
@@ -296,12 +324,8 @@ func onceKey(sessionID, module, action string, args map[string]any) (string, boo
 	return sessionID + "\x00" + module + "." + action + "\x00" + string(sum[:]), true
 }
 
-func loadProjectCaps(workdir string) *schema.CapabilitiesConfig {
-	s, err := projectsettings.Load(workdir)
-	if err != nil || s == nil {
-		return nil
-	}
-	return s.Capabilities()
+func loadProjectCaps(_ string) *schema.CapabilitiesConfig {
+	return nil
 }
 
 func (e *Engine) loadBlob(ctx context.Context, hash string) ([]byte, error) {
@@ -1462,7 +1486,7 @@ func (e *Engine) runPhases(
 		slog.Uint64("seq", lastSeq),
 	)
 	e.emitTokenUsage(ctx, in, tr.ID, turnUsage, usage)
-	e.touchContext(in.SessionID)
+	e.settleContext(in.SessionID)
 	if e.PrepareSummary != nil {
 		e.PrepareSummary(in.SessionID, llm.UserJWTFromContext(ctx))
 	}
@@ -1474,6 +1498,14 @@ func (e *Engine) touchContext(sessionID string) {
 	if e.ContextTouch != nil {
 		e.ContextTouch(sessionID)
 	}
+}
+
+func (e *Engine) settleContext(sessionID string) {
+	if e.ContextSettle != nil {
+		e.ContextSettle(sessionID)
+		return
+	}
+	e.touchContext(sessionID)
 }
 
 func (e *Engine) PreWarmSession(sessionID, appID string) {
@@ -1501,8 +1533,24 @@ func (e *Engine) PreWarmSession(sessionID, appID string) {
 	if err != nil || res.SystemPrompt == "" {
 		return
 	}
+	brain := agent.Brain
+	if e.Sessions != nil {
+		if st, serr := e.Sessions.State(sessionID); serr == nil && st != nil {
+			snap := st.Snapshot()
+			if m := snap.ModelOverrides[agent.ID]; m != "" {
+				brain.Model = m
+			} else {
+				for _, v := range snap.ModelOverrides {
+					if v != "" {
+						brain.Model = v
+						break
+					}
+				}
+			}
+		}
+	}
+	e.rememberParts(sessionID, brain, res.SystemPrompt, res.Tools)
 	e.recordContextParts(sessionID, res.SystemPrompt, res.Tools)
-	e.rememberParts(sessionID, agent.Brain, res.SystemPrompt, res.Tools)
 }
 
 type promptBlocks []string
@@ -1885,6 +1933,7 @@ func (e *Engine) persistAssistantStep(
 	if err != nil {
 		return 0, fmt.Errorf("runtime: persist assistant message: %w", err)
 	}
+	e.touchContext(in.SessionID)
 	return seq, nil
 }
 
@@ -2565,6 +2614,7 @@ func (e *Engine) awaitApproval(
 		}
 		approvalExtra["card"] = card
 	}
+	e.settleContext(sessionID)
 	_, _ = e.Sessions.AppendDurable(ctx, sessionstore.Event{
 		Type:          sessionstore.EventApprovalRequest,
 		SessionID:     sessionID,
@@ -2763,9 +2813,6 @@ func (e *Engine) enforcePermissions(
 		return nil, ownerApproved
 	}
 	module, action := splitToolName(toolName)
-	if e.isToolAllowed(sessionID, module, action, args) || e.consumeOnce(sessionID, module, action, args) {
-		return nil, true
-	}
 	d := e.PolicyEvaluator.Evaluate(ctx, EvaluateInput{
 		AppID:       appID,
 		SessionID:   sessionID,
@@ -2784,7 +2831,7 @@ func (e *Engine) enforcePermissions(
 			Error:  "denied by security policy (" + string(d.Gate) + "): " + d.Reason,
 		}, false
 	case policy.DecisionNeedsApproval:
-		if ownerApproved {
+		if ownerApproved || e.isToolAllowed(sessionID, module, action, args) || e.consumeOnce(sessionID, module, action, args) {
 			return nil, true
 		}
 		cardCtx, refused := e.serverApprovalCard(ctx, sessionID, appID, userID, agentIDOf(agent), toolName, callID, module, args)

@@ -41,11 +41,21 @@ func realTexts(t *testing.T, n int) []string {
 	return out
 }
 
+var recalledDocument = regexp.MustCompile(`(?s)<recalled>.*\[seq \d+[^\]]* · tool\]`)
+
 type budgetRun struct {
 	model    string
 	scale    float64
 	tools    bool
 	messages int
+	// lookBack makes each question quote the document read that many messages before, so that a recall answers it.
+	lookBack int
+	// unseen is what the provider counts for each tool call beyond the text, as it does for the reasoning sent back.
+	unseen int
+	// slowSummaries makes each summary outlast several messages, so that a message finds a compaction still running.
+	slowSummaries bool
+	// config is added to the runtime's configuration.
+	config string
 }
 
 // runBudget holds a long conversation of real texts under a window the provider enforces in its own tokens, and says
@@ -55,14 +65,20 @@ func runBudget(t *testing.T, b budgetRun) {
 	if w, err := strconv.Atoi(os.Getenv("TIDE_E2E_WINDOW")); err == nil {
 		window = w
 	}
+	if n, err := strconv.Atoi(os.Getenv("TIDE_E2E_MESSAGES")); err == nil {
+		b.messages = n
+	}
 	texts := realTexts(t, b.messages)
-	rt := startRuntime(t)
+	rt := startRuntimeWith(t, b.config)
 	tokenizer := b.model
 	if b.scale > 0 {
 		tokenizer = "openai/gpt-4o"
 	}
 	rt.llm.mu.Lock()
-	rt.llm.tokenizer, rt.llm.scale, rt.llm.window = tokenizer, b.scale, window
+	rt.llm.tokenizer, rt.llm.scale, rt.llm.window, rt.llm.unseen = tokenizer, b.scale, window, b.unseen
+	if b.slowSummaries {
+		rt.llm.summaryFault = func(int) string { return "late" }
+	}
 	rt.llm.mu.Unlock()
 	agent := strings.Replace(rt.agent("main", "worker", ""), "model: mock,", fmt.Sprintf("model: %s, context: {max_tokens: %d%s},", b.model, window, os.Getenv("TIDE_E2E_CONTEXT")), 1)
 	body := ""
@@ -86,6 +102,10 @@ func runBudget(t *testing.T, b budgetRun) {
 		msg := fmt.Sprintf("part %d\n%s", i, text)
 		if b.tools {
 			msg = fmt.Sprintf("read document %d and tell me what it says", i)
+			if b.lookBack > 0 && i > b.lookBack {
+				old := strings.Fields(texts[i-b.lookBack])
+				msg += ", next to what we read before about " + strings.Join(old[len(old)/2:min(len(old)/2+60, len(old))], " ")
+			}
 		}
 		start := time.Now()
 		code, next := rt.do(c, "POST", "/v1/conversations/"+id+"/messages", map[string]any{"content": msg, "wait": 60})
@@ -128,6 +148,32 @@ func runBudget(t *testing.T, b budgetRun) {
 			t.Errorf("an automatic compaction fires at the compaction point and frees a tenth of the limit: %s", line)
 		}
 	}
+	// A turn faster than the background summary goes on while its request fits, and the next compaction uses that summary.
+	// Any other reason, or the same wait twice in a row, leaves the context over its compaction point.
+	waiting := false
+	for _, line := range regexp.MustCompile(`.*(?:free too little|context compacted).*`).FindAllString(string(log), -1) {
+		switch {
+		case b.lookBack == 0:
+		case strings.Contains(line, "context compacted"):
+			waiting = false
+		case waiting || !strings.Contains(line, "the prepared summary covers too little"):
+			t.Errorf("the context is over its compaction point and no message leaves it: %s", line)
+		default:
+			waiting = true
+		}
+	}
+	if b.lookBack > 0 && !rt.llm.saw("<recalled>") {
+		t.Error("the questions quote documents that left the context and nothing was recalled")
+	}
+	if n := rt.llm.quoting(recalledDocument); b.lookBack > 0 && n < (b.messages-b.lookBack)/2 {
+		t.Errorf("%d requests carry a passage of an old tool result: the memory does not follow the conversation", n)
+	}
+	if refused == 0 && fitted > 0 {
+		t.Errorf("%d requests lost messages without a compaction", fitted)
+	}
+	if n := rt.llm.without("You are main.", "part "); n > 0 && !b.tools {
+		t.Errorf("%d requests of the agent went without its system prompt", n)
+	}
 	allowed := 0
 	if b.scale > 0 {
 		allowed = 1
@@ -142,6 +188,20 @@ func runBudget(t *testing.T, b budgetRun) {
 
 func TestContextBudget_ALongConversationOfRealTexts(t *testing.T) {
 	runBudget(t, budgetRun{model: "deepseek-chat", messages: 60})
+}
+
+func TestContextBudget_AMessageDuringACompactionLosesNothing(t *testing.T) {
+	runBudget(t, budgetRun{model: "deepseek-chat", messages: 60, slowSummaries: true})
+}
+
+func TestContextBudget_WithRecallAndTheSummaryTree(t *testing.T) {
+	runBudget(t, budgetRun{model: "deepseek-chat", messages: 60, config: "runtime:\n  context:\n    recall: true\n    tree: true\n"})
+}
+
+// Questions about documents read long ago: a recall goes beside each question and each result, and stays there. What the
+// recalls weigh leaves with their messages, and text the provider alone counts does not inflate the measure.
+func TestContextBudget_ToolResultsWithRecallAndTheSummaryTree(t *testing.T) {
+	runBudget(t, budgetRun{model: "deepseek-chat", tools: true, messages: 160, lookBack: 40, unseen: 800, config: "runtime:\n  context:\n    recall: true\n    tree: true\n"})
 }
 
 func TestContextBudget_ToolResultsOfRealDocuments(t *testing.T) {

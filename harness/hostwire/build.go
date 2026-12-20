@@ -32,6 +32,7 @@ func Build(h harness.Host) (harness.Harness, error) {
 
 	eng.Streaming = rc.Streaming
 	eng.ContextTouch = h.ContextTouch
+	eng.ContextSettle = h.ContextSettle
 	eng.DrainMidTurnInject = h.DrainMidTurnInject
 	eng.ApprovalSummary = h.ApprovalSummary
 	eng.ContextRecordParts = h.ContextRecordParts
@@ -140,7 +141,6 @@ func Build(h harness.Host) (harness.Harness, error) {
 		Functions:             h.Functions,
 		ModeSwitch:            h.ModeSwitch,
 		SessionEvents:         h.SessionEvents,
-		AppCaller:             runtime.NewAppCaller(eng),
 		AgentMessenger:        h.AgentMessenger,
 		WebBaseURL:            h.Config.Server.WebBaseURL,
 		KnowledgeSearch:       h.KnowledgeSearch,
