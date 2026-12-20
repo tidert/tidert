@@ -7,12 +7,15 @@ repo=$1
 pr=$2
 tools='anthropic|claude code|claude\.ai|cursor|copilot|openai|chatgpt|codex|devin-ai|devin\.ai|gemini|google-labs-jules|\baider\b|windsurf|codeium|\bcline\b|kiro\.dev|tabnine|sourcegraph'
 
-found=$(gh api "repos/$repo/pulls/$pr/commits" --paginate --jq '.[] | .sha[0:8] as $s |
-  "\($s)\tauthor: \(.commit.author.name) <\(.commit.author.email)>",
+found=$({
+ gh api "repos/$repo/pulls/$pr" --jq '"pull request\topened by: \(.user.login)"'
+ gh api "repos/$repo/pulls/$pr/commits" --paginate --jq '.[] | .sha[0:8] as $s |
+  "\($s)\tauthor: \(.commit.author.name) <\(.commit.author.email)> \(.author.login // "")",
   "\($s)\tcommitter: \(.commit.committer.name) <\(.commit.committer.email)>",
-  (.commit.message | split("\n")[] | select(test("^\\s*co-authored-by:"; "i")) as $l | "\($s)\t\($l)"),
-  (.commit.message | split("\n")[] | select(test("^\\W*(generated|created|written|made|coded|authored) (with|by|using) "; "i")) as $l | "\($s)\t\($l)")' |
-  grep -iE "$tools" || true)
+  (.commit.message | split("\n")[] | select(test("^\\s*(co-authored-by|made-with|assisted-by|ai-assisted-by|generated-by|generated-with|created-by|written-by|authored-by):"; "i")) as $l | "\($s)\t\($l)"),
+  (.commit.message | split("\n")[] | select(test("^\\s*(x-ai-[a-z-]+|agent-logs-url):"; "i")) as $l | "\($s)\t\($l) (AI tool trailer)"),
+  (.commit.message | split("\n")[] | select(test("^\\W*(generated|created|written|made|coded|authored) (with|by|using) "; "i")) as $l | "\($s)\t\($l)")'
+} | grep -iE "$tools|AI tool trailer" || true)
 
 if [ -n "$found" ]; then
   echo "These commits name an AI tool. TideRT credits the people who contribute, not their tools:"
