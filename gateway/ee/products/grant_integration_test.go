@@ -13,16 +13,16 @@ import (
 
 func TestPaymentsArrivingTogetherEachBuyTheirMonthsEvenOnTwoGateways(t *testing.T) {
 	pool, ctx := dbtest.Open(t)
-	cat, err := ParseCatalog(nandi)
+	cat, err := ParseCatalog(shopCatalog)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a, b := NewStore(pool, cat), NewStore(pool, cat)
 	now := time.Now().UTC().Truncate(time.Second)
 	pay := func(ref string) Payment {
-		return Payment{Ref: ref, UserID: "owner", Product: "nandi", Tier: "essentiel", Months: 1, Amount: 9900, Currency: "XOF"}
+		return Payment{Ref: ref, UserID: "owner", Product: "shop", Tier: "essentiel", Months: 1, Amount: 9900, Currency: "XOF"}
 	}
-	first, applied, err := a.Grant(ctx, pay("jeko:0"), now)
+	first, applied, err := a.Grant(ctx, pay("pay:0"), now)
 	if err != nil || !applied {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestPaymentsArrivingTogetherEachBuyTheirMonthsEvenOnTwoGateways(t *testing.
 				if _, _, err := s.Grant(ctx, pay(ref), now); err != nil {
 					t.Error(err)
 				}
-			}(s, fmt.Sprintf("jeko:%d", i))
+			}(s, fmt.Sprintf("pay:%d", i))
 		}
 	}
 	wg.Wait()
@@ -44,7 +44,7 @@ func TestPaymentsArrivingTogetherEachBuyTheirMonthsEvenOnTwoGateways(t *testing.
 	if err := fresh.Reload(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := fresh.Subscription("owner", "nandi")
+	got, _ := fresh.Subscription("owner", "shop")
 	if want := first.PeriodEnd.AddDate(0, n, 0); !got.PeriodEnd.Equal(want) {
 		t.Fatalf("eleven payments of one month, some sent twice and on two gateways at once, buy exactly eleven months: got %v, want %v", got.PeriodEnd, want)
 	}
