@@ -783,7 +783,9 @@ var errStillSaving = errors.New("the conversation's last messages are still bein
 // them are written.
 func (d *Daemon) eraseSession(ctx context.Context, appID, sid string) error {
 	for _, s := range d.sessionFamily(sid) {
+		d.sessionStore.Erase(s)
 		if err := d.sessionStore.FlushSession(ctx, s); err != nil {
+			d.sessionStore.Unerase(s)
 			return errStillSaving
 		}
 		d.sessionStore.DropFD(s)
@@ -1381,10 +1383,6 @@ func (d *Daemon) runTurnAsyncMsg(sid, appID, userID, userJWT, mode, skill, templ
 	if d.sessionRunner == nil {
 		return
 	}
-	// Bind EntryModelWindow before the turn so compaction / pressure never
-	// see a cold gateway catalog and fall through to a fabricated 32k.
-	d.followAppModel(context.Background(), userID, appID, sid, userJWT)
-	d.ensureSessionModelWindow(context.Background(), userID, appID, sid, userJWT)
 	d.sessionRunner.WakeTurn(harness.TurnInput{
 		AppID:           appID,
 		SessionID:       sid,
