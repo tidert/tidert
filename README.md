@@ -5,12 +5,15 @@
   </picture>
 </p>
 
-<p align="center"><b>The complete agent backend, ready to plug into your product.</b></p>
+<p align="center"><b>The open-source backend for AI agents: everything you'd build around LangGraph, in one runtime.</b></p>
+
+<p align="center">The open-source alternative to OpenAI's Assistants API, with your models, on your servers.</p>
 
 <p align="center">
-  <a href="LICENSING.md"><img alt="License: FSL-1.1-ALv2" src="https://img.shields.io/badge/license-FSL--1.1--ALv2-4F46E5"></a>
+  <a href="LICENSING.md"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-4F46E5"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white">
   <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-0D1117">
+  <a href="https://tidert.com/discord"><img alt="Discord" src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -18,7 +21,8 @@
   <a href="https://tidert.dev/">Documentation</a> ·
   <a href="runtime/examples">Examples</a> ·
   <a href="runtime/ARCHITECTURE.md">Architecture</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://tidert.com/discord">Discord</a>
 </p>
 
 <p align="center">
@@ -29,7 +33,7 @@
 
 Everything a team builds today around a framework like LangGraph, delivered as one Go runtime on a plain Linux VM: agents, API and live event stream, durable sessions, end users, MCP tools, human approvals, knowledge base and channels. No Kubernetes, no KVM, no license key in production. Your models, your infra.
 
-Your product exposes its tools over MCP and its users through token exchange; its screens talk to the conversations API. Nothing to build around the engine.
+Your product exposes its tools over MCP and its users through token exchange, straight from the sign-in it already has (Supabase, Auth0, Clerk, Keycloak or any provider that publishes its keys); its screens talk to the conversations API. Nothing to build around the engine.
 
 ## Quick start
 
@@ -105,6 +109,8 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 
 **A finished backend, not a framework.** A framework gives you a loop. TideRT gives you the server, end-user auth, conversation storage, recovery after a crash, approvals, quotas, streaming and channels, together.
 
+**Your users, as they are.** Already signing people in with Supabase, Auth0, Clerk or Keycloak? Point the runtime at your provider in a few lines of config: each user talks to your agents under their own identity, sees only their own conversations, and your tools run with their token, so rules such as Supabase row-level security still apply. No account to create, no password stored. See [Use your existing users](docs-site/docs/howtos/use-your-existing-users.md).
+
 **Agents in a manifest.** Model, roles, sub-agents, tools and the actions that need a person's approval are declared in one file, kept in Git, reviewed and deployed like the rest of your code.
 
 **Runs anywhere.** A recent Linux with cgroups v2, SQLite or Postgres. One VM is enough; Kubernetes is possible, never required.
@@ -115,7 +121,7 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 
 **See every step.** The gateway's dashboard shows each conversation as a trace: every model call and tool call, its duration and cost, and the tokens each tool's result added to the context. Failures are grouped by cause, and alerts reach Telegram, Slack or a webhook.
 
-**Prove each change on your real conversations.** Freeze past conversations into a dataset, then replay them on a new runtime version, model or prompt. Tools answer from the recording, or run for real on a test environment, where each call is marked fixed, broken or still failing. The dashboard sets every replayed message beside its original: cost, context, time, tools. See [Replay a conversation](docs-site/docs/howtos/replay-a-conversation.md).
+**Prove each change on your real conversations.** Freeze past conversations into a dataset, then replay them on a new runtime version, model or prompt. Tools answer from the recording, or run for real on a test environment, where each call is marked fixed, broken or still failing. Replaying one conversation is open source; replaying a whole dataset and comparing it in the dashboard, message by message, is an [enterprise feature](LICENSING.md#what-is-in-the-enterprise-features). See [Replay a conversation](docs-site/docs/howtos/replay-a-conversation.md).
 
 **Model-neutral.** Anthropic, OpenAI, Ollama or any OpenAI-compatible provider. Standard protocols: MCP for tools.
 
@@ -125,7 +131,7 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 |---|---|---|
 | 1. Describe the agent | Model, instructions, skills, allowed tools, tools that need the user's approval | App manifest |
 | 2. Hand over its tools | Exposes its own tools over MCP; the runtime calls them with the user's token, under the user's rights | MCP module |
-| 3. Recognise its users | Exchanges the token from its identity provider for a runtime token scoped to its agents | OAuth token exchange |
+| 3. Recognise its users | Exchanges the token from its identity provider (Supabase, Auth0, Clerk…) for a runtime token scoped to its agents: [Use your existing users](docs-site/docs/howtos/use-your-existing-users.md) | OAuth token exchange |
 | 4. Talk to the agent | Opens a conversation, sends messages, follows the answer as it streams | `/v1/conversations`, `/v1/events` (SSE, resumable by event id) |
 | 5. Ask for approval | A sensitive action waits for the user's decision in the product's UI | `/v1/conversations/{id}/approvals` |
 | 6. Go further | WhatsApp, Telegram or voice, knowledge base | Channels, knowledge |
@@ -201,11 +207,12 @@ export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
 
 ## How the repository is laid out
 
-Three parts, each on its own, each with its own build and tests:
+Four parts, each with its own build and tests:
 
 | Directory | What it is | Go module |
 |---|---|---|
 | [`runtime/`](runtime) | The agent runtime: the daemon `tided`, its workers, the app language, the built-in modules and the SDK (`runtime/pkg`). How it works inside: [runtime/ARCHITECTURE.md](runtime/ARCHITECTURE.md) | `github.com/tidert/tidert/runtime` |
+| [`harness/`](harness) | The default agent loop, which the daemon runs behind a public contract (`runtime/pkg/harness`) | `github.com/tidert/tidert/harness` |
 | [`gateway/`](gateway) | The model gateway: providers, keys, quotas, usage and costs | `github.com/tidert/tidert/gateway` |
 | [`dashboard/`](dashboard) | The gateway's web dashboard | (TypeScript) |
 
@@ -248,10 +255,12 @@ tided run    # foreground (dev)
 
 ## Support and services
 
-The software is the same for everyone. The team that writes it offers support with a service commitment, assisted deployment, training, security and compliance audits, and custom development contributed back to this repository. Certified partner programme for integrators and sovereign clouds.
+Everything needed to run TideRT in production is open source, with no limit on users, agents or traffic. The team that writes it offers support with a service commitment, assisted deployment, training, security and compliance audits, and custom development contributed back to this repository. Certified partner programme for integrators and sovereign clouds.
 
 ## Community
 
+- [Discord](https://tidert.com/discord): questions, help with a setup, what you build, and talk with the maintainers and other contributors.
+- [GitHub Discussions](https://github.com/tidert/tidert/discussions): ideas and longer questions.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to build, test and propose a change.
 - [GOVERNANCE.md](GOVERNANCE.md): areas, roles, how decisions are made. [MAINTAINERS.md](MAINTAINERS.md) lists who holds them.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies everywhere in the project.
@@ -259,12 +268,11 @@ The software is the same for everyone. The team that writes it offers support wi
 
 ## License
 
-Free to use, embed and modify in your own products, commercial ones included.
+TideRT is open source: free to use, embed, modify and host, commercial use included. The enterprise features are kept apart, and everything else works without them.
 
 | Part | Licence |
 |---|---|
-| Runtime (`runtime/`) and gateway (`gateway/`) | [FSL-1.1-ALv2](LICENSE): everything is allowed except offering TideRT as a competing agent runtime or hosted service. Each version becomes Apache-2.0 two years after its release. |
-| Module and middleware SDK (`runtime/pkg/`), CLI and clients (`clients/`), dashboard (`dashboard/`), examples (`runtime/examples/`) | [Apache-2.0](runtime/pkg/LICENSE) |
-| Enterprise features (`ee/` directories) | [TideRT Enterprise License](LICENSE_EE.md): free in development, a subscription in production |
+| Runtime (`runtime/`), harness (`harness/`), gateway (`gateway/`), dashboard (`dashboard/`), SDK (`runtime/pkg/`), CLI and clients (`clients/`), examples (`runtime/examples/`) | [Apache-2.0](LICENSE) |
+| Enterprise features (`ee/` directories, `*.ee.*` files) | [TideRT Enterprise License](LICENSE_EE.md): free in development, a subscription in production |
 
 [LICENSING.md](LICENSING.md) answers the usual questions, [TRADEMARKS.md](TRADEMARKS.md) says how the name may be used, and [NOTICE](NOTICE) lists third-party components.

@@ -127,13 +127,13 @@ func newAPIHarness(t *testing.T) *apiHarness {
 		}},
 	}
 
-	d.sessionRunner = newSessionRunner(func(ctx context.Context, in harness.TurnInput) error {
+	d.sessionRunner = newSessionRunner(d.turnOnTheAppModel(func(ctx context.Context, in harness.TurnInput) error {
 		if d.engine == nil {
 			return nil
 		}
 		_, err := d.engine.Run(ctx, in)
 		return err
-	}, turnSafetyCutoff, d.logger)
+	}), turnSafetyCutoff, d.logger)
 
 	r := chi.NewRouter()
 	r.Group(func(r chi.Router) {
@@ -497,8 +497,8 @@ func TestAPI_SecretsCRUD(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("get: %d", code)
 	}
-	if !strings.Contains(string(body), `"value":"sk-test"`) {
-		t.Fatalf("get body: %s", body)
+	if strings.Contains(string(body), "sk-test") || !strings.Contains(string(body), `"value":"********"`) {
+		t.Fatalf("get body leaked plaintext secret: %s", body)
 	}
 
 	code, body = h.do(t, "GET", "/api/apps/app-1/secrets", "user-A", "")

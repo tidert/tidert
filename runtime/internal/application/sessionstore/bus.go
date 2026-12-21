@@ -18,6 +18,7 @@ import (
 var (
 	ErrNoSessionID        = errors.New("bus: event has empty session_id")
 	ErrBusStopped         = errors.New("bus: stopped")
+	ErrSessionErased      = errors.New("bus: session erased")
 	ErrEmptySIDSubscribe  = errors.New("bus: Subscribe requires a non-empty session_id; use SubscribeAll for the bridge-only global subscription")
 	ErrEmptyUserSubscribe = errors.New("bus: SubscribeUser requires a non-empty user id")
 	ErrNilCallback        = errors.New("bus: nil callback")
@@ -56,6 +57,9 @@ type Bus struct {
 	statesCount atomic.Int64
 
 	sessionLocks sync.Map
+
+	erased      sync.Map
+	erasedCount atomic.Int64
 
 	subsMu      sync.RWMutex
 	subsPerSID  map[string][]*subscription
@@ -277,6 +281,9 @@ func (b *Bus) Append(ctx context.Context, ev Event) (uint64, error) {
 
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -328,6 +335,9 @@ func (b *Bus) AppendBlocking(ctx context.Context, ev Event) (uint64, error) {
 
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -388,6 +398,9 @@ func (b *Bus) AppendDurableBatch(ctx context.Context, evs []Event) ([]uint64, er
 
 	lock := b.lockSessionValidated(sid)
 	defer lock.Unlock()
+	if err := b.refuseErased(sid, evs...); err != nil {
+		return nil, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(sid)
 	if err != nil {
@@ -552,6 +565,9 @@ func (b *Bus) commitBatch(batch []*durableReq) {
 func (b *Bus) appendDurableOne(ctx context.Context, ev Event) (uint64, error) {
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -596,6 +612,16 @@ func (b *Bus) AppendMany(ctx context.Context, evs []Event) ([]uint64, error) {
 	return out, nil
 }
 
+func (b *Bus) LoadedState(sid string) (*SessionState, bool) {
+	if sid == "" {
+		return nil, false
+	}
+	if s, ok := b.states.Load(sid); ok {
+		return s.(*SessionState), true
+	}
+	return nil, false
+}
+
 // Peek reads a session without keeping it: the one in memory as it is, without counting as a use (so idle
 // eviction still frees it), else read from disk and let go. For watchers that look at many sessions often.
 func (b *Bus) Peek(sid string) (*SessionState, error) {
@@ -605,11 +631,27 @@ func (b *Bus) Peek(sid string) (*SessionState, error) {
 	if s, ok := b.states.Load(sid); ok {
 		return s.(*SessionState), nil
 	}
-	res, err := Load(b.cfg.Paths, sid, LoadOptions{Mode: JSONLStrict})
+	res, err := b.load(sid)
 	if err != nil {
 		return nil, err
 	}
 	return res.State, nil
+}
+
+// load reads a session from disk. A damaged line in its journal is reported, kept aside and skipped: it must cost that
+// line, not the whole conversation.
+func (b *Bus) load(sid string) (*LoadResult, error) {
+	res, err := Load(b.cfg.Paths, sid, LoadOptions{Mode: JSONLStrict})
+	if err == nil {
+		return res, nil
+	}
+	saved, again := Load(b.cfg.Paths, sid, LoadOptions{Mode: JSONLBestEffort})
+	if again != nil {
+		return nil, err
+	}
+	b.log.Warn("bus: a session's journal has a damaged line, left by a crash or the disk; the rest was loaded",
+		slog.String("sid", sid), slog.Int("bad_lines", saved.BadEventLines), slog.String("err", err.Error()))
+	return saved, nil
 }
 
 func (b *Bus) State(sid string) (*SessionState, error) {
@@ -620,7 +662,7 @@ func (b *Bus) State(sid string) (*SessionState, error) {
 		b.touchSession(sid)
 		return s.(*SessionState), nil
 	}
-	res, err := Load(b.cfg.Paths, sid, LoadOptions{Mode: JSONLStrict})
+	res, err := b.load(sid)
 	if err != nil {
 		return nil, err
 	}
@@ -654,7 +696,7 @@ func (b *Bus) stateForLocked(sid string) *SessionState {
 	if s, ok := b.states.Load(sid); ok {
 		return s.(*SessionState)
 	}
-	res, err := Load(b.cfg.Paths, sid, LoadOptions{Mode: JSONLStrict})
+	res, err := b.load(sid)
 	if err != nil {
 		b.log.Warn("bus: cold load failed, starting empty session",
 			slog.String("sid", sid), slog.String("err", err.Error()))
@@ -1011,6 +1053,64 @@ func (b *Bus) SyncMetaToDisk(sid string) error {
 	state.RUnlock()
 	dir := b.cfg.Paths.SessionDir(sid)
 	return WriteMetaAtomic(dir, meta, false)
+}
+
+// Erase marks a session as erased before its files are removed: from then on
+// every write to it is refused, so a background writer that read the session
+// before the erase cannot bring it back. Only a new session_started event, a
+// deliberate new conversation with the same id, lifts the mark.
+func (b *Bus) Erase(sid string) {
+	if sid == "" {
+		return
+	}
+	mu := b.lockSessionValidated(sid)
+	if _, loaded := b.erased.LoadOrStore(sid, b.cfg.Now()); !loaded {
+		if b.erasedCount.Add(1) > maxErasedMarks {
+			b.pruneErased()
+		}
+	}
+	mu.Unlock()
+}
+
+// Unerase lifts the mark of an erase that did not go through.
+func (b *Bus) Unerase(sid string) {
+	mu := b.lockSessionValidated(sid)
+	if _, ok := b.erased.LoadAndDelete(sid); ok {
+		b.erasedCount.Add(-1)
+	}
+	mu.Unlock()
+}
+
+const (
+	maxErasedMarks = 100_000
+	erasedMarkTTL  = time.Hour
+)
+
+func (b *Bus) refuseErased(sid string, evs ...Event) error {
+	if _, ok := b.erased.Load(sid); !ok {
+		return nil
+	}
+	for i := range evs {
+		if evs[i].Type == EventSessionStarted {
+			if _, ok := b.erased.LoadAndDelete(sid); ok {
+				b.erasedCount.Add(-1)
+			}
+			return nil
+		}
+	}
+	return ErrSessionErased
+}
+
+func (b *Bus) pruneErased() {
+	cutoff := b.cfg.Now().Add(-erasedMarkTTL)
+	b.erased.Range(func(k, v any) bool {
+		if v.(time.Time).Before(cutoff) {
+			if _, ok := b.erased.LoadAndDelete(k); ok {
+				b.erasedCount.Add(-1)
+			}
+		}
+		return true
+	})
 }
 
 func (b *Bus) Drop(sid string) {
