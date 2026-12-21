@@ -12,6 +12,8 @@ The model is the easy part. A framework gives you the agent loop in an afternoon
 
 That's **TideRT**: the open-source backend for AI agents. Everything you'd build around LangGraph, in one runtime. Your models, your servers. Apache-2.0.
 
+👉 **[Try it in five minutes](/blog/the-backend-for-ai-agents#see-it-in-five-minutes)** · **[Star it on GitHub](https://github.com/tidert/tidert)** · **[Pick a first issue](https://github.com/tidert/tidert/issues?q=is%3Aopen+label%3A%22good+first+issue%22)**
+
 <!-- truncate -->
 
 ## What you end up building around the framework
@@ -65,10 +67,27 @@ The [quick start](https://github.com/tidert/tidert#quick-start) takes you from n
 
 ## Honest status
 
-TideRT is young: v0.5.0 is the first public release. There are rough edges, and we'd rather hear about them than hide them. If you try it on your product and something doesn't fit, [tell us](https://github.com/tidert/tidert/discussions).
+TideRT is young: v0.5.0 is the first public release. There are rough edges, and we'd rather hear about them than hide them. That's exactly why now is the best time to use it and to join: what you report or build today shapes what it becomes.
 
-## Build it with us
+## Use it, and tell us
 
-We want TideRT to become the open backend every team uses to put agents in their product, and that won't be built by one team. If you write Go, run agents in production, or care about docs and developer experience, there are [good first issues](https://github.com/tidert/tidert/issues?q=is%3Aopen+label%3A%22good+first+issue%22) waiting, and every pull request gets a real review.
+If you're putting an agent inside a product, try TideRT on it. Whether it fits perfectly or breaks on the first day, [tell us in the Discussions](https://github.com/tidert/tidert/discussions) or on [Discord](https://tidert.com/discord). A real use case is the most valuable thing you can give a young project, and we answer every message.
 
-If it's useful to you, a ⭐ on [GitHub](https://github.com/tidert/tidert) is how other developers find it.
+## Why contribute
+
+- **Learn how agents really run in production.** Users and permissions, tools, approvals, streaming, crash recovery, costs, long conversations: it's all in one readable Go codebase, with an [architecture map](https://github.com/tidert/tidert/blob/main/runtime/ARCHITECTURE.md) to find your way.
+- **Your work ships.** What you merge goes straight into a runtime built to run real agents for real users.
+- **Every pull request gets a real review** from the people who wrote the code, usually fast.
+- **Get in early.** The first contributors shape the project, and they're credited for it as it grows.
+
+## Where to start
+
+There are **52 issues** labelled [good first issue](https://github.com/tidert/tidert/issues?q=is%3Aopen+label%3A%22good+first+issue%22), each scoped and accepted:
+
+- **Docs and developer experience** (35 issues): clearer guides, better examples, smoother first steps. No Go required.
+- **Runtime** (7) and **gateway** (6): Go issues in the core and the LLM gateway.
+- **Dashboard** (2): TypeScript and React.
+
+Comment on an issue to have it assigned, read [CONTRIBUTING.md](https://github.com/tidert/tidert/blob/main/CONTRIBUTING.md), and open your pull request. Stuck? Ask on [Discord](https://tidert.com/discord).
+
+Not ready to code? A ⭐ on [GitHub](https://github.com/tidert/tidert) helps more than you think: it's how other developers find the project. Sharing this post with a team that's building agents helps too.
