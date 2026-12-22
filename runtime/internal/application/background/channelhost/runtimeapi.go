@@ -43,7 +43,7 @@ func NewAPI(base string, key func(instance string) string) *API {
 	transport.MaxIdleConns, transport.MaxIdleConnsPerHost = 0, 1024
 	return &API{base: strings.TrimRight(base, "/"), key: key, http: &http.Client{Transport: transport, Timeout: apiWait + 30*time.Second},
 		ApprovalText: "This needs your approval. Open the app to approve it.",
-		ResumeText: "[The runtime restarted while you were answering this message. Go on from what the conversation shows is already done, and do not do it again.]"}
+		ResumeText:   "[The runtime restarted while you were answering this message. Go on from what the conversation shows is already done, and do not do it again.]"}
 }
 
 func (a *API) Open(ctx context.Context, instance, app string, person Person) (string, error) {

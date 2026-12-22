@@ -41,6 +41,12 @@ func NewManager(people *Directory, wanted func() ([]Wanted, error), every time.D
 // Serve gives the manager its host, whose runtime takes its keys from Key.
 func (m *Manager) Serve(host *Host) *Manager {
 	m.host = host
+	host.wanted = func(id string) bool {
+		m.mu.RLock()
+		defer m.mu.RUnlock()
+		_, ok := m.keys[id]
+		return ok
+	}
 	return m
 }
 
@@ -102,7 +108,8 @@ func (m *Manager) reconcile(ctx context.Context) {
 	m.mu.Unlock()
 
 	for id, was := range m.opened {
-		if is, ok := now[id]; ok && reflect.DeepEqual(was, is) {
+		if is, ok := now[id]; ok && reflect.DeepEqual(was.Spec, is.Spec) && reflect.DeepEqual(was.Values, is.Values) {
+			m.opened[id] = is
 			continue
 		}
 		if err := m.host.CloseInstance(ctx, id); err != nil && !errors.Is(err, channel.ErrClosed) {

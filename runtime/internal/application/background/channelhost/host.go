@@ -89,7 +89,7 @@ func (s Settings) withDefaults() Settings {
 		s.Keep = 7 * 24 * time.Hour
 	}
 	if s.Lease <= 0 {
-		s.Lease = time.Minute
+		s.Lease = 20 * time.Second
 	}
 	if s.Poll <= 0 {
 		s.Poll = 500 * time.Millisecond
@@ -106,6 +106,8 @@ func (s Settings) withDefaults() Settings {
 
 // Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
 type Host struct {
+	// wanted says that an instance that is not open should be: it is opening, or cannot open for now.
+	wanted  func(instance string) bool
 	queue   cq.Store
 	catalog channel.Catalog
 	people  People
@@ -258,6 +260,11 @@ func (h *Host) nudge(d cq.Direction) {
 func (h *Host) ServeWebhook(w http.ResponseWriter, r *http.Request, instanceID, path string) {
 	_, plugin, ok := h.instance(instanceID)
 	if !ok {
+		if h.wanted != nil && h.wanted(instanceID) {
+			w.Header().Set("Retry-After", "2")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		http.NotFound(w, r)
 		return
 	}
