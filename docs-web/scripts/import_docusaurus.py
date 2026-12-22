@@ -42,6 +42,12 @@ def url(out):
     return "/docs/" + u if u else "/docs"
 
 
+def table_pipes(line):
+    if not line.lstrip().startswith("|"):
+        return line
+    return re.sub(r"`[^`]*`", lambda m: re.sub(r"(?<!\\)\|", r"\\|", m.group(0)), line)
+
+
 def admonitions(body):
     out, stack, fence = [], [], False
     for line in body.split("\n"):
@@ -50,6 +56,7 @@ def admonitions(body):
         if fence or re.match(r"^\s*```", line):
             out.append(line)
             continue
+        line = table_pipes(line)
         m = re.match(r"^:::([a-z]+)\s*(.*)$", line)
         if m and m.group(1) in CALLOUT:
             title = m.group(2).strip()

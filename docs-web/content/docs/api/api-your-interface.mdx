@@ -639,7 +639,7 @@ without private endpoints:
 | **Live turn rollup, compaction & retry banners** | `stream: true` on `POST /v1/conversations`, `POST .../messages`, and `POST .../approvals/{id}`; `thinking.delta`, `tool.progress` (`streaming` / `running`), `tool.call`, `tool.result`, `context.compacting` / `context.compacted`, `turn.retry`, `mode.changed`, and opt-out `approval.requested` (`kind: "mode_switch"`). |
 | **Plan & Markdown artifact viewer** | `approval.requested` (`kind: "question"`, `response_type: "plan"`, `content`, `steps`) + historical `approval` parts in `?include=parts`; approve with edited Markdown `answer` and atomic `mode: "build"`. Dock live `plan.updated` (`goal`, `todo`) checklist above the composer during execution. |
 | **Context gauge & per-turn trace waterfall** | Live context ring from `event: context` + `GET /v1/conversations/{id}/context` (`breakdown.tool_list`); per-turn trace grouped by user turn using `usage.updated` (live) and `message.usage` (`input_tokens`, `output_tokens`, `llm_calls`) + `parts[]` tool `duration_ms` on `?include=parts`. |
-| **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert`). |
+| **Workspace explorer & diff review** | `GET\|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert`). |
 
 ### Packaging a Desktop sidecar (Tauri / Electron) or local Web broker
 
