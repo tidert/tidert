@@ -5,6 +5,8 @@ import sys
 SRC = os.path.abspath(sys.argv[1])
 DST = os.path.abspath(sys.argv[2])
 ONLY = set(sys.argv[3:])
+HANDWRITTEN = {os.path.join("(runtime)", "index.mdx")}
+unresolved = 0
 TABS = {"gateway", "api", "reference"}
 CALLOUT = {"note": "info", "info": "info", "tip": "idea", "warning": "warn", "caution": "warn", "danger": "error"}
 KEEP = ("title", "description", "sidebar_label")
@@ -105,8 +107,15 @@ for root, _, names in os.walk(SRC):
             meta, _ = front(open(os.path.join(root, n)).read())
             files[rel] = target(rel, meta)
 
+if not ONLY:
+    for root, _, names in os.walk(DST):
+        for n in names:
+            p = os.path.join(root, n)
+            if n.endswith(".mdx") and os.path.relpath(p, DST) not in HANDWRITTEN:
+                os.remove(p)
+
 for rel, out in files.items():
-    if ONLY and rel not in ONLY:
+    if (ONLY and rel not in ONLY) or out in HANDWRITTEN:
         continue
     meta, body = front(open(os.path.join(SRC, rel)).read())
     body, meta = lead(body, meta)
@@ -123,6 +132,8 @@ for rel, out in files.items():
         if hit is None and not os.path.splitext(src)[1]:
             hit = next((k for k in files if os.path.dirname(k) == src and files[k].endswith("index.mdx")), None)
         if hit is None:
+            global unresolved
+            unresolved += 1
             print("unresolved", rel, href, file=sys.stderr)
             return m.group(0)
         return f"{m.group(1)}({url(files[hit])}{'#' + anchor if anchor else ''})"
@@ -136,4 +147,6 @@ for rel, out in files.items():
     dest = os.path.join(DST, out)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     open(dest, "w").write(f"---\n{head}\n---\n\n{body.rstrip()}\n")
-    print(rel, "->", out)
+
+print(f"{len(files)} pages converted, {unresolved} unresolved links")
+sys.exit(1 if unresolved else 0)

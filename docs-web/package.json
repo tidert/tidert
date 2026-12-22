@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "types:check": "next typegen && tsc --noEmit"
+    "types:check": "next typegen && tsc --noEmit",
+    "llms": "node scripts/generate-llms.mjs",
+    "content": "python3 scripts/import_docusaurus.py ../docs-site/docs content/docs"
   },
   "dependencies": {
     "fumadocs-core": "17.0.3",
