@@ -1,8 +1,12 @@
 ---
 title: "Advanced 1 - Sub-agent isolation"
-description: "In tutorial 4 you spawned specialists in parallel. Each specialist got the **full** module set the parent app declares. That's fine for trusted teams of agents but wrong when you want a coordinator who can do everything and a worker who can only read."
 sidebar_label: "Advanced 1: Isolation"
 ---
+
+In tutorial 4 you spawned specialists in parallel. Each specialist
+got the **full** module set the parent app declares. That's fine
+for trusted teams of agents but wrong when you want a coordinator
+who can do everything and a worker who can only read.
 
 This tutorial uses **per-agent module restriction** to give each
 specialist a different slice of the toolbox. The reader sees

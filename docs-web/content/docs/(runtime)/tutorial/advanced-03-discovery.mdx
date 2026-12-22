@@ -1,8 +1,11 @@
 ---
 title: "Advanced 3 - Discovery mode for large toolsets"
-description: "Earlier tutorials assume **direct** tool injection: every tool's full JSON schema is visible up front. That works for small apps. Large toolsets waste context and make the model pick worse tools."
 sidebar_label: "Advanced 3: Discovery"
 ---
+
+Earlier tutorials assume **direct** tool injection: every tool's
+full JSON schema is visible up front. That works for small apps.
+Large toolsets waste context and make the model pick worse tools.
 
 **Discovery mode** keeps `context_builder` meta-tools visible and
 hides most domain tools behind search. The agent finds a tool with

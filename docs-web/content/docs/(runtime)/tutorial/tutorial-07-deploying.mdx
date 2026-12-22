@@ -1,8 +1,14 @@
 ---
 title: "7. Deploying"
-description: "The first six tutorials all stayed in dev mode: `default_policy: auto`, every action available, broad timeouts. Production needs the opposite: **deny-by-default**, an explicit allowlist, a credentials contract, and context compaction so a long-running session doesn't blow the token budget."
 sidebar_label: "7. Deploy"
 ---
+
+The first six tutorials all stayed in dev mode: `default_policy:
+auto`, every action available, broad timeouts.
+Production needs the opposite: **deny-by-default**, an explicit
+allowlist, a credentials contract, and
+context compaction so a long-running session doesn't blow the
+token budget.
 
 This page walks through one **production-shape YAML** and proves
 that each piece does what it claims to do against a live daemon.

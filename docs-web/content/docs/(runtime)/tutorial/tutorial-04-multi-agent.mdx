@@ -1,8 +1,13 @@
 ---
 title: "4. Multi-agent team"
-description: "In step 3 a single agent did everything: think, call tools, reply. In this step you split the work across **specialists** that the **coordinator** delegates to. The coordinator is the agent the user talks to; each specialist is a fresh agent loop spawned on demand through the `Agent` tool."
 sidebar_label: "4. Multi-agent"
 ---
+
+In step 3 a single agent did everything: think, call tools, reply.
+In this step you split the work across **specialists** that the
+**coordinator** delegates to. The coordinator is the agent the user
+talks to; each specialist is a fresh agent loop spawned on demand
+through the `Agent` tool.
 
 You add one module (`agent_spawn`) and declare more than one entry
 under `agents:`. The coordinator picks who to dispatch to and runs

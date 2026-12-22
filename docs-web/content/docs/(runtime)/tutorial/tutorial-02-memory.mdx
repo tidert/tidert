@@ -1,8 +1,11 @@
 ---
 title: "2. Conversation with memory"
-description: "In step 1 you deployed a stateless echo bot. In this step you give the agent **working memory**: it can record facts the user shares and have them re-injected into its context on later turns."
 sidebar_label: "2. Memory"
 ---
+
+In step 1 you deployed a stateless echo bot. In this step you give
+the agent **working memory**: it can record facts the user shares
+and have them re-injected into its context on later turns.
 
 The change is small: add the `memory` module under `tools.modules`
 and let the default capability policy grant the memory actions.

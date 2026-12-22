@@ -1,8 +1,13 @@
 ---
 title: "Advanced 12 - MCP server integration"
-description: "The **Model Context Protocol** (MCP) is Anthropic's open spec for \"tool servers\": small subprocesses that expose a typed catalogue of tools, resources, and prompts over a JSON-RPC stream. The ecosystem is large - filesystem, GitHub, Notion, Slack, Linear, Postgres, Puppeteer, etc. - and growing."
 sidebar_label: "Advanced 12: MCP server"
 ---
+
+The **Model Context Protocol** (MCP) is Anthropic's open spec
+for "tool servers": small subprocesses that expose a typed
+catalogue of tools, resources, and prompts over a JSON-RPC
+stream. The ecosystem is large - filesystem, GitHub, Notion,
+Slack, Linear, Postgres, Puppeteer, etc. - and growing.
 
 A TideRT app can connect to **any MCP server** with one
 config block. The daemon spawns the subprocess, performs the

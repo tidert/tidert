@@ -75,12 +75,16 @@ def admonitions(body):
 
 def lead(body, meta):
     body = body.lstrip("\n")
-    body = re.sub(r"^# [^\n]*\n+", "", body, count=1)
+    h1 = re.match(r"^# ([^\n]*)\n+", body)
+    if h1:
+        if "title" not in meta:
+            meta["title"] = h1.group(1).strip().replace("`", "")
+        body = body[h1.end():]
     if "description" in meta:
         return body, meta
     para, _, rest = body.partition("\n\n")
     flat = " ".join(para.split())
-    if flat and len(flat) <= 300 and not re.match(r"^[`|!<>#\-*\d\[]", flat) and "](" not in flat and not flat.endswith(":"):
+    if flat and len(flat) <= 300 and not re.match(r"^[`|!<>#\-*\d\[]", flat) and "](" not in flat and not flat.endswith(":") and not re.search(r"[`*_<{]", flat):
         meta["description"] = flat
         return rest.lstrip("\n"), meta
     return body, meta
@@ -125,6 +129,9 @@ for rel, out in files.items():
 
     parts = re.split(r"(^\s*```[\s\S]*?^\s*```[ \t]*$)", body, flags=re.M)
     body = "".join(x if i % 2 else re.sub(r"(\[(?:`[^`]*`|[^\]`])*\])\(([^)\s]+)\)", link, x) for i, x in enumerate(parts))
+    for k in ("title", "sidebar_label"):
+        if k in meta:
+            meta[k] = meta[k].replace("`", "")
     head = "\n".join(f"{k}: {yaml(meta[k])}" for k in KEEP if k in meta)
     dest = os.path.join(DST, out)
     os.makedirs(os.path.dirname(dest), exist_ok=True)

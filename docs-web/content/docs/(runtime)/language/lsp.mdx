@@ -1,6 +1,12 @@
 ---
-description: "The `lsp` module runs language servers (pyright, gopls, typescript-language-server, ruff, ...) and exposes diagnostics to the agent, plus a third tool for the special case of an agent editing a TideRT app's own source: `lsp.diagnostics`, `lsp.notify_change`, and `lsp.reload_app`."
+title: "LSP - Real-Time Code Diagnostics"
 ---
+
+The `lsp` module runs language servers (pyright, gopls,
+typescript-language-server, ruff, ...) and exposes diagnostics to
+the agent, plus a third tool for the special case of an agent
+editing a TideRT app's own source: `lsp.diagnostics`,
+`lsp.notify_change`, and `lsp.reload_app`.
 
 Agents **can** call these tools when the module is granted. Hooks
 such as `lsp_diagnose` can also call them after edits.
