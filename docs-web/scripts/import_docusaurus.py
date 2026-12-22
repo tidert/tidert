@@ -24,9 +24,9 @@ def front(text):
 
 def target(rel, meta):
     d, name = os.path.split(rel)
-    stem = os.path.splitext(name)[0]
+    stem = re.sub(r"^\d+[-_.]", "", os.path.splitext(name)[0])
     slug = meta.get("slug", "").strip("\"'")
-    if slug == "/" or (slug.endswith("/") and slug.strip("/") == d):
+    if slug == "/" or (slug.endswith("/") and slug.strip("/") == d) or stem in ("index", "README"):
         stem = "index"
     else:
         stem = meta.get("id", stem).strip("\"'")

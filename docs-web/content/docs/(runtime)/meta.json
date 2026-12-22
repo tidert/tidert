@@ -3,5 +3,19 @@
   "description": "Agents, manifest and tools",
   "icon": "Boxes",
   "root": true,
-  "pages": ["index", "install", "---Get started---", "language/getting-started", "---Language---", "language/index"]
+  "pages": [
+    "index",
+    "install",
+    "language/getting-started",
+    "---Learn---",
+    "tutorial",
+    "concepts",
+    "howtos",
+    "---Build---",
+    "language",
+    "---Ship---",
+    "deployment",
+    "examples",
+    "versioning"
+  ]
 }
