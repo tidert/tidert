@@ -1,0 +1,7 @@
+{
+  "title": "Reference",
+  "description": "Modules and runtime features",
+  "icon": "BookOpen",
+  "root": true,
+  "pages": ["modules"]
+}

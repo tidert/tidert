@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+:root {
+  --color-fd-primary: #0068d6;
+  --color-fd-ring: #0068d6;
+}
+
+.dark {
+  --color-fd-primary: #3d97ff;
+  --color-fd-ring: #3d97ff;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+.prose img {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.08);
+}

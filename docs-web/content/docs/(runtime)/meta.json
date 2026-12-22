@@ -1,0 +1,7 @@
+{
+  "title": "Runtime",
+  "description": "Agents, manifest and tools",
+  "icon": "Boxes",
+  "root": true,
+  "pages": ["index", "install", "---Get started---", "language/getting-started", "---Language---", "language/index"]
+}
