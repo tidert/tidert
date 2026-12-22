@@ -335,7 +335,7 @@ An answer typed as text ("yes", "1") is accepted when the channel has no buttons
 
 ## 13. Implementation
 
-Behind the feature gate `channelPlugins` (experimental, RFC 0003). Each change is usable and tested on its own.
+Behind the feature gate `channel_plugins` (experimental, RFC 0003). Each change is usable and tested on its own.
 
 1. Protocol types, plugin process supervision, the Go SDK, an echo plugin and the conformance suite.
 2. The host: webhooks, stored events, links and link codes, conversation turns, delivery.
