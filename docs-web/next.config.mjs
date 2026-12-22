@@ -4,6 +4,7 @@ const withMDX = createMDX();
 
 const config = {
   output: 'export',
+  images: { unoptimized: true },
   reactStrictMode: true,
 };
 
