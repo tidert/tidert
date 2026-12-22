@@ -11,6 +11,8 @@ type Link struct {
 	Sender       string
 	UserID       string
 	Conversation string
+	// App is the app the conversation is with. Empty: the instance's.
+	App string
 	// Ask is what the conversation waits for from this sender, as the host stored it.
 	Ask []byte
 }

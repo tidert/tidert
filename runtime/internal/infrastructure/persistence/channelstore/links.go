@@ -15,6 +15,7 @@ type linkRow struct {
 	Sender       string `gorm:"primaryKey;size:191"`
 	UserID       string `gorm:"size:191;not null;index"`
 	Conversation string `gorm:"size:191;not null;default:''"`
+	App          string `gorm:"size:191;not null;default:''"`
 	Ask          []byte
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -23,7 +24,7 @@ type linkRow struct {
 func (linkRow) TableName() string { return "channel_links" }
 
 func (l linkRow) link() *cq.Link {
-	return &cq.Link{Instance: l.Instance, Sender: l.Sender, UserID: l.UserID, Conversation: l.Conversation, Ask: l.Ask}
+	return &cq.Link{Instance: l.Instance, Sender: l.Sender, UserID: l.UserID, Conversation: l.Conversation, App: l.App, Ask: l.Ask}
 }
 
 type codeRow struct {
@@ -53,8 +54,8 @@ func (s *Store) SaveLink(ctx context.Context, link cq.Link) error {
 func saveLink(tx *gorm.DB, link cq.Link) error {
 	return tx.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "instance"}, {Name: "sender"}},
-		DoUpdates: clause.AssignmentColumns([]string{"user_id", "conversation", "ask", "updated_at"}),
-	}).Create(&linkRow{Instance: link.Instance, Sender: link.Sender, UserID: link.UserID, Conversation: link.Conversation, Ask: link.Ask}).Error
+		DoUpdates: clause.AssignmentColumns([]string{"user_id", "conversation", "app", "ask", "updated_at"}),
+	}).Create(&linkRow{Instance: link.Instance, Sender: link.Sender, UserID: link.UserID, Conversation: link.Conversation, App: link.App, Ask: link.Ask}).Error
 }
 
 func (s *Store) SetConversation(ctx context.Context, link cq.Link, conversation string) error {

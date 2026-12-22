@@ -5,8 +5,12 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -115,7 +119,7 @@ func startChannelsWith(t *testing.T, users, modules string) *channelRig {
 	t.Helper()
 	t.Setenv("TIDE_BG_OPS_TOKEN", channelOpsToken)
 	hooks := fmt.Sprintf("http://127.0.0.1:%d", freePort(t))
-	rt := startRuntimeWith(t, "features:\n  channel_plugins: true\nbackground:\n  manage: true\n  ops_url: "+hooks+"\n")
+	rt := startRuntimeWith(t, "features:\n  channel_plugins: true\nbackground:\n  manage: true\n  ops_url: "+hooks+"\n  public_url: "+hooks+"\n")
 	g := &channelRig{runtime: rt, platform: newPlatform(t), hooks: hooks}
 	dir := filepath.Join(rt.home, ".tide", "channels", "echo", "1.0.0")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -408,4 +412,134 @@ func waitForLong(t *testing.T, what string, limit time.Duration, cond func() boo
 		}
 	}
 	t.Fatalf("timed out waiting for %s", what)
+}
+
+// decider is the app's own server: it checks the signature of each call and answers what the test says.
+type decider struct {
+	mu    sync.Mutex
+	calls []map[string]any
+	bad   int
+	files []string
+	srv   *httptest.Server
+}
+
+func newDecider(t *testing.T, answer func(ask map[string]any, text string) map[string]any) *decider {
+	d := &decider{}
+	d.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		m := hmac.New(sha256.New, []byte("resolver-secret"))
+		_, _ = fmt.Fprintf(m, "%s.%s.%s", r.Header.Get("Webhook-Id"), r.Header.Get("Webhook-Timestamp"), body)
+		var ask map[string]any
+		_ = json.Unmarshal(body, &ask)
+		message, _ := ask["message"].(map[string]any)
+		text, _ := message["text"].(string)
+		var file string
+		for _, a := range asList(message["attachments"]) {
+			if u, _ := a["url"].(string); u != "" {
+				if res, err := http.Get(u); err == nil {
+					raw, _ := io.ReadAll(res.Body)
+					_ = res.Body.Close()
+					forged, err := http.Get(strings.Replace(u, "ref=", "ref=x", 1))
+					if err == nil {
+						_ = forged.Body.Close()
+						file = fmt.Sprintf("%s|%d", raw, forged.StatusCode)
+					}
+				}
+			}
+		}
+		d.mu.Lock()
+		d.calls = append(d.calls, ask)
+		if r.Header.Get("Webhook-Signature") != "v1,"+base64.StdEncoding.EncodeToString(m.Sum(nil)) {
+			d.bad++
+		}
+		if file != "" {
+			d.files = append(d.files, file)
+		}
+		d.mu.Unlock()
+		out := answer(ask, text)
+		if out == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(out)
+	}))
+	t.Cleanup(d.srv.Close)
+	return d
+}
+
+func (d *decider) seen() (calls []map[string]any, bad int, files []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]map[string]any(nil), d.calls...), d.bad, append([]string(nil), d.files...)
+}
+
+func TestChannelPlugin_TheAppsServerDecides(t *testing.T) {
+	var g *channelRig
+	var mu sync.Mutex
+	down, user, token := true, "artist-1", ""
+	d := newDecider(t, func(_ map[string]any, text string) map[string]any {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.Contains(text, "nobody"):
+			return map[string]any{"action": "ignore"}
+		case strings.Contains(text, "price"):
+			return map[string]any{"action": "reply", "replies": []string{"See our website"}}
+		case strings.Contains(text, "outage") && down:
+			down = false
+			return nil
+		}
+		return map[string]any{"action": "run", "user": user, "token": token, "context": map[string]any{"today": "a snowy tuesday"}, "append": "(filed with the show)"}
+	})
+	g = startChannels(t, fmt.Sprintf("mode: resolver, resolver: {url: %q, secret: resolver-secret}", d.srv.URL))
+
+	g.say(`{"id":"1","from":"p","text":"nobody"}`)
+	g.say(`{"id":"2","from":"p","text":"what price"}`)
+	waitFor(t, "the reply of the app", func() bool { return g.platform.count("See our website") == 1 })
+	if g.llm.callCount() != 0 || len(g.platform.all()) != 1 {
+		t.Fatalf("the model was called, or a message to ignore was answered: %q", g.platform.all())
+	}
+
+	g.say(`{"id":"3","from":"p","text":"after the outage"}`)
+	waitFor(t, "the answer once the server is back", func() bool { return g.platform.count("after the outage") == 1 })
+	if !g.llm.saw("(filed with the show)") || !g.llm.saw("a snowy tuesday") {
+		t.Errorf("the agent did not get what the app added")
+	}
+	g.say(`{"id":"4","from":"p","media":{"type":"file","ref":"plan","mime":"text/plain","name":"plan.txt","size":19}}`)
+	waitFor(t, "the answer to the document", func() bool { return len(g.platform.all()) == 3 })
+
+	conversations := func(who string) int {
+		_, out := g.do(call{key: g.key, user: who}, "GET", "/v1/conversations", nil)
+		return len(asList(out["data"]))
+	}
+	if n := conversations("artist-1"); n != 1 {
+		t.Errorf("artist-1 has %d conversations", n)
+	}
+
+	// The same phone now belongs to someone else, whose token the app gives.
+	_, minted := g.do(call{key: g.key}, "POST", "/v1/users/artist-2/token", map[string]any{})
+	mu.Lock()
+	user = "artist-2"
+	token, _ = minted["token"].(string)
+	missing := token == ""
+	mu.Unlock()
+	if missing {
+		t.Fatalf("no token: %v", minted)
+	}
+	g.say(`{"id":"5","from":"p","text":"who am I"}`)
+	waitFor(t, "the answer to the second user", func() bool { return g.platform.count("who am I") == 1 })
+	if a, b := conversations("artist-1"), conversations("artist-2"); a != 1 || b != 1 {
+		t.Errorf("artist-1 has %d conversations and artist-2 has %d", a, b)
+	}
+
+	calls, bad, files := d.seen()
+	if bad != 0 {
+		t.Errorf("%d calls of %d were not signed", bad, len(calls))
+	}
+	if len(files) != 1 || files[0] != "doors open at 19h45|404" {
+		t.Errorf("the app read %q; a forged address must answer 404", files)
+	}
+	if calls[2]["id"] != calls[3]["id"] {
+		t.Errorf("one message was asked about under two ids: %v, %v", calls[2]["id"], calls[3]["id"])
+	}
 }

@@ -33,6 +33,8 @@ type Users struct {
 	UnknownText string
 	LinkedText  string
 	BadCodeText string
+
+	Resolver Resolver
 }
 
 func (u Users) withDefaults() Users {
@@ -136,6 +138,10 @@ func guestID(instance, sender string) string {
 
 func (d *Directory) KeepConversation(ctx context.Context, spec InstanceSpec, sender string, person Person, conversation string) error {
 	return d.links.SetConversation(ctx, cq.Link{Instance: spec.ID, Sender: sender, UserID: person.UserID}, conversation)
+}
+
+func (d *Directory) KeepLink(ctx context.Context, link cq.Link) error {
+	return d.links.SaveLink(ctx, link)
 }
 
 func (d *Directory) KeepAsk(ctx context.Context, instance, sender string, ask []byte) error {
