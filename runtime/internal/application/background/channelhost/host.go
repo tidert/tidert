@@ -1,0 +1,467 @@
+package channelhost
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+
+	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/pkg/channel"
+)
+
+// Person is who a sender is for the app. No person, no turn.
+type Person struct {
+	UserID       string
+	Conversation string
+	Context      map[string]any
+}
+
+// Verdict is what to do with a message: run a turn as Person, or only send Replies.
+type Verdict struct {
+	Person  *Person
+	Replies []string
+}
+
+// People decides who is writing. An error keeps the message for later: nobody is answered on a doubt.
+type People interface {
+	Identify(ctx context.Context, instance InstanceSpec, ev channel.Event) (Verdict, error)
+}
+
+type Turn struct {
+	App    string
+	Person Person
+	// MessageID is the same each time one message is tried again, so that the runtime runs it once.
+	MessageID string
+	Text      string
+}
+
+// Runtime runs a turn to its end. An error is retried when channel.IsRetryable says so.
+type Runtime interface {
+	Run(ctx context.Context, turn Turn) (answer string, err error)
+}
+
+type InstanceSpec struct {
+	ID       string
+	App      string
+	Channel  string
+	Instance channel.Instance
+}
+
+type Settings struct {
+	Workers     int
+	Lease       time.Duration
+	Poll        time.Duration
+	MaxAttempts int
+	// MaxWebhookBytes bounds a platform's post. 0 means no limit.
+	MaxWebhookBytes int64
+	// FailureText is what a person reads when their message could not be answered.
+	FailureText string
+	Plugin      Options
+}
+
+func (s Settings) withDefaults() Settings {
+	if s.Workers <= 0 {
+		s.Workers = 16
+	}
+	if s.Lease <= 0 {
+		s.Lease = time.Minute
+	}
+	if s.Poll <= 0 {
+		s.Poll = 500 * time.Millisecond
+	}
+	if s.MaxAttempts <= 0 {
+		s.MaxAttempts = 8
+	}
+	if s.FailureText == "" {
+		s.FailureText = "Sorry, I couldn't answer that message. Please try again."
+	}
+	s.Plugin = s.Plugin.withDefaults()
+	return s
+}
+
+// Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
+type Host struct {
+	queue   cq.Store
+	catalog channel.Catalog
+	people  People
+	runtime Runtime
+	set     Settings
+
+	mu        sync.RWMutex
+	instances map[string]InstanceSpec
+	plugins   map[string]*Supervisor
+
+	wake chan struct{}
+}
+
+func NewHost(queue cq.Store, catalog channel.Catalog, people People, runtime Runtime, set Settings) *Host {
+	return &Host{queue: queue, catalog: catalog, people: people, runtime: runtime, set: set.withDefaults(),
+		instances: map[string]InstanceSpec{}, plugins: map[string]*Supervisor{}, wake: make(chan struct{}, 1)}
+}
+
+// Open starts serving an instance. Its values are the app's settings, checked against the plugin's manifest.
+func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]any) error {
+	installed, err := h.catalog.Resolve(spec.Channel)
+	if err != nil {
+		return err
+	}
+	spec.Channel = installed.Name + "@" + installed.Version
+	spec.Instance.ID = spec.ID
+	if spec.Instance.Config, spec.Instance.Secrets, err = installed.SplitConfig(values); err != nil {
+		return err
+	}
+	h.mu.Lock()
+	plugin := h.plugins[spec.Channel]
+	if plugin == nil {
+		plugin = NewSupervisor(installed.Manifest, h.answerPlugin(spec.Channel), h.set.Plugin)
+		h.plugins[spec.Channel] = plugin
+	}
+	// Known before it opens: a polling plugin may hand over events at once.
+	h.instances[spec.ID] = spec
+	h.mu.Unlock()
+	if err := plugin.Open(ctx, spec.Instance); err != nil {
+		if !channel.IsRetryable(err) {
+			h.mu.Lock()
+			delete(h.instances, spec.ID)
+			h.mu.Unlock()
+		}
+		return fmt.Errorf("channel instance %s: %w", spec.ID, err)
+	}
+	return nil
+}
+
+func (h *Host) CloseInstance(ctx context.Context, id string) error {
+	spec, plugin, ok := h.instance(id)
+	if !ok {
+		return nil
+	}
+	h.mu.Lock()
+	delete(h.instances, spec.ID)
+	h.mu.Unlock()
+	return plugin.CloseInstance(ctx, id)
+}
+
+func (h *Host) instance(id string) (InstanceSpec, *Supervisor, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	spec, ok := h.instances[id]
+	return spec, h.plugins[spec.Channel], ok
+}
+
+// answerPlugin serves the calls of one channel's plugin, which reaches the instances of that channel only.
+func (h *Host) answerPlugin(owner string) channel.HostFunc {
+	own := func(id string) error {
+		if spec, _, ok := h.instance(id); !ok || spec.Channel != owner {
+			return channel.Errorf(channel.CodeInvalidParams, "no instance %q in this channel", id)
+		}
+		return nil
+	}
+	return func(ctx context.Context, method string, raw json.RawMessage) (any, error) {
+		switch method {
+		case channel.MethodEvents:
+			var in channel.EventsParams
+			if err := json.Unmarshal(raw, &in); err != nil {
+				return nil, channel.Errorf(channel.CodeInvalidParams, "%v", err)
+			}
+			if err := own(in.Instance); err != nil {
+				return nil, err
+			}
+			return struct{}{}, h.store(ctx, in.Instance, in.Events)
+		case channel.MethodStateGet, channel.MethodStateSet:
+			var in channel.StateParams
+			if err := json.Unmarshal(raw, &in); err != nil {
+				return nil, channel.Errorf(channel.CodeInvalidParams, "%v", err)
+			}
+			if err := own(in.Instance); err != nil {
+				return nil, err
+			}
+			if method == channel.MethodStateSet {
+				return struct{}{}, h.queue.SetPluginState(ctx, in.Instance, in.Key, in.Value)
+			}
+			value, err := h.queue.PluginState(ctx, in.Instance, in.Key)
+			return channel.StateResult{Value: value}, err
+		}
+		return nil, channel.Errorf(channel.CodeMethodNotFound, "unknown method %q", method)
+	}
+}
+
+func (h *Host) store(ctx context.Context, instance string, events []channel.Event) error {
+	items := make([]cq.NewItem, 0, len(events))
+	for _, ev := range events {
+		if ev.ID == "" || ev.Chat.ID == "" || ev.Sender.ID == "" {
+			return channel.Errorf(channel.CodeInvalidParams, "an event needs id, sender.id and chat.id")
+		}
+		payload, err := json.Marshal(ev)
+		if err != nil {
+			return err
+		}
+		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: ev.Chat.ID, Key: ev.ID, Payload: payload})
+	}
+	if _, err := h.queue.Add(ctx, items...); err != nil {
+		return channel.Temporary(0, "the events could not be stored")
+	}
+	h.nudge()
+	return nil
+}
+
+func (h *Host) nudge() {
+	select {
+	case h.wake <- struct{}{}:
+	default:
+	}
+}
+
+// ServeWebhook passes a platform's post to the plugin, and answers the platform once its events are stored:
+// on any doubt it answers an error, and the platform sends them again.
+func (h *Host) ServeWebhook(w http.ResponseWriter, r *http.Request, instanceID, path string) {
+	_, plugin, ok := h.instance(instanceID)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	reader := r.Body
+	if h.set.MaxWebhookBytes > 0 {
+		reader = http.MaxBytesReader(w, r.Body, h.set.MaxWebhookBytes)
+	}
+	body, err := io.ReadAll(reader)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "unreadable body", http.StatusBadRequest)
+		return
+	}
+	var answer channel.WebhookResponse
+	err = plugin.Call(r.Context(), channel.MethodWebhook, channel.WebhookRequest{
+		Instance: instanceID, Method: r.Method, Path: path, Query: r.URL.Query(), Headers: r.Header, Body: body,
+	}, &answer)
+	if err == nil && len(answer.Events) > 0 {
+		err = h.store(r.Context(), instanceID, answer.Events)
+	}
+	if err != nil {
+		h.set.Plugin.Log.Warn("channel: webhook not taken", "instance", instanceID, "err", err.Error())
+		http.Error(w, "try again", http.StatusServiceUnavailable)
+		return
+	}
+	for k, v := range answer.Headers {
+		w.Header().Set(k, v)
+	}
+	if answer.Status == 0 {
+		answer.Status = http.StatusOK
+	}
+	w.WriteHeader(answer.Status)
+	_, _ = w.Write(answer.Body)
+}
+
+// Run answers and delivers until ctx ends, then lets the work in hand finish within a lease.
+func (h *Host) Run(ctx context.Context) {
+	slots := make(chan struct{}, h.set.Workers)
+	var running sync.WaitGroup
+	tick := time.NewTicker(h.set.Poll)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		for _, direction := range []cq.Direction{cq.Outbound, cq.Inbound} {
+			free := h.set.Workers - len(slots)
+			if free == 0 {
+				break
+			}
+			items, err := h.queue.Claim(ctx, direction, free, h.set.Lease)
+			if err != nil && ctx.Err() == nil {
+				h.set.Plugin.Log.Warn("channel: queue not read", "err", err.Error())
+			}
+			for _, it := range items {
+				slots <- struct{}{}
+				running.Add(1)
+				go func() {
+					defer running.Done()
+					defer func() { <-slots; h.nudge() }()
+					safego.Run("channel.item", func() { h.handle(context.WithoutCancel(ctx), it) })
+				}()
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-h.wake:
+		case <-tick.C:
+		}
+	}
+	running.Wait()
+	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for _, p := range h.plugins {
+		p.Stop(stopCtx)
+	}
+}
+
+func (h *Host) handle(ctx context.Context, it cq.Item) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go h.keep(ctx, cancel, it)
+
+	var produced []cq.NewItem
+	var err error
+	if it.Direction == cq.Outbound {
+		err = h.deliver(ctx, it)
+	} else {
+		produced, err = h.answer(ctx, it)
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	switch {
+	case err == nil:
+		err = h.queue.Finish(ctx, it, produced...)
+	case channel.IsRetryable(err) && it.Attempts < h.set.MaxAttempts:
+		err = h.queue.Retry(ctx, it, retryDelay(err, it.Attempts), err.Error())
+	default:
+		h.set.Plugin.Log.Error("channel: gave up on a message", "instance", it.Instance, "item", it.ID, "direction", string(it.Direction), "attempts", it.Attempts, "err", err.Error())
+		var apology []cq.NewItem
+		if it.Direction == cq.Inbound {
+			apology = h.replies(it, 0, h.set.FailureText)
+		}
+		err = h.queue.Fail(ctx, it, err.Error(), apology...)
+	}
+	if err != nil {
+		h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
+	}
+}
+
+// keep holds the lease while the item is worked on, and stops the work if another instance took it over.
+func (h *Host) keep(ctx context.Context, stop context.CancelFunc, it cq.Item) {
+	tick := time.NewTicker(h.set.Lease / 3)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if errors.Is(h.queue.Extend(ctx, it, h.set.Lease), cq.ErrLeaseLost) {
+				stop()
+				return
+			}
+		}
+	}
+}
+
+func retryDelay(err error, attempts int) time.Duration {
+	var e *channel.Error
+	if errors.As(err, &e) && e.RetryAfter > 0 {
+		return e.RetryAfter
+	}
+	return min(time.Second<<min(attempts, 10), 5*time.Minute)
+}
+
+func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
+	var ev channel.Event
+	if err := json.Unmarshal(it.Payload, &ev); err != nil {
+		return nil, err
+	}
+	spec, plugin, ok := h.instance(it.Instance)
+	if !ok {
+		return nil, channel.Temporary(0, "instance %s is not open here", it.Instance)
+	}
+	// Groups need their own rules on whose rights a tool runs with (RFC 0004, open questions).
+	if ev.Type == channel.EventStatus || ev.Chat.Kind == channel.ChatGroup {
+		return nil, nil
+	}
+	caps, err := plugin.Capabilities(ctx)
+	if err != nil {
+		return nil, err
+	}
+	verdict, err := h.people.Identify(ctx, spec, ev)
+	if err != nil {
+		return nil, err
+	}
+	if verdict.Person == nil {
+		return h.replies(it, caps.Text.MaxLength, verdict.Replies...), nil
+	}
+	text := messageText(ev)
+	if text == "" {
+		return nil, nil
+	}
+	if caps.Typing {
+		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
+		defer stop()
+	}
+	reply, err := h.runtime.Run(ctx, Turn{App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
+	if err != nil {
+		return nil, err
+	}
+	return h.replies(it, caps.Text.MaxLength, reply), nil
+}
+
+func messageText(ev channel.Event) string {
+	var text string
+	for _, p := range ev.Parts {
+		if p.Type == channel.PartText && p.Text != "" {
+			if text != "" {
+				text += "\n"
+			}
+			text += p.Text
+		}
+	}
+	return text
+}
+
+func (h *Host) typing(ctx context.Context, plugin *Supervisor, instance, chat string) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	go func() {
+		tick := time.NewTicker(5 * time.Second)
+		defer tick.Stop()
+		for {
+			_ = plugin.Call(ctx, channel.MethodTyping, channel.TypingParams{Instance: instance, Target: channel.Target{ChatID: chat}}, nil)
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
+	return cancel
+}
+
+type outbound struct {
+	Target  channel.Target  `json:"target"`
+	Message channel.Message `json:"message"`
+}
+
+// replies are the messages that answer an inbound item. Their keys depend on the item only.
+func (h *Host) replies(it cq.Item, limit int, texts ...string) []cq.NewItem {
+	var ev channel.Event
+	if json.Unmarshal(it.Payload, &ev) != nil || ev.Chat.ID == "" {
+		return nil
+	}
+	var out []cq.NewItem
+	for _, text := range texts {
+		for _, part := range splitText(text, limit) {
+			payload, err := json.Marshal(outbound{Target: channel.Target{ChatID: ev.Chat.ID}, Message: channel.Message{Type: channel.MessageText, Text: part}})
+			if err != nil {
+				continue
+			}
+			out = append(out, cq.NewItem{Direction: cq.Outbound, Instance: it.Instance, Chat: ev.Chat.ID, Key: fmt.Sprintf("reply:%d:%d", it.ID, len(out)), Payload: payload})
+		}
+	}
+	return out
+}
+
+func (h *Host) deliver(ctx context.Context, it cq.Item) error {
+	var out outbound
+	if err := json.Unmarshal(it.Payload, &out); err != nil {
+		return err
+	}
+	_, plugin, ok := h.instance(it.Instance)
+	if !ok {
+		return channel.Temporary(0, "instance %s is not open here", it.Instance)
+	}
+	return plugin.Call(ctx, channel.MethodSend, channel.SendParams{Instance: it.Instance, Target: out.Target, Message: out.Message, IdempotencyKey: it.Key}, nil)
+}
