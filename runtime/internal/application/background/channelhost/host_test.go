@@ -53,11 +53,15 @@ func (fakePeople) Identify(_ context.Context, _ InstanceSpec, ev channel.Event, 
 	return Verdict{Person: &Person{UserID: "user-" + ev.Sender.ID}}, nil
 }
 
-func (fakePeople) KeepConversation(context.Context, InstanceSpec, string, Person, string) error {
+func (fakePeople) KeepConversation(context.Context, InstanceSpec, string, string, Person) error {
 	return nil
 }
 
-func (fakePeople) KeepLink(context.Context, cq.Link) error { return nil }
+func (fakePeople) Tell(context.Context, cq.Link, string, int, ...cq.NewItem) (bool, error) {
+	return false, nil
+}
+func (fakePeople) ClearTold(context.Context, string, string, []byte) error { return nil }
+func (fakePeople) KeepLink(context.Context, cq.Link) error                 { return nil }
 
 func (fakePeople) KeepAsk(context.Context, string, string, []byte) error { return nil }
 

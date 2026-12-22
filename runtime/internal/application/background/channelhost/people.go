@@ -146,8 +146,16 @@ func guestID(instance, sender string) string {
 	return "channel-" + hex.EncodeToString(sum[:16])
 }
 
-func (d *Directory) KeepConversation(ctx context.Context, spec InstanceSpec, sender string, person Person, conversation string) error {
-	return d.links.SetConversation(ctx, cq.Link{Instance: spec.ID, Sender: sender, UserID: person.UserID}, conversation)
+func (d *Directory) KeepConversation(ctx context.Context, spec InstanceSpec, sender, chat string, person Person) error {
+	return d.links.SetConversation(ctx, cq.Link{Instance: spec.ID, Sender: sender, UserID: person.UserID, Conversation: person.Conversation, Chat: chat})
+}
+
+func (d *Directory) Tell(ctx context.Context, link cq.Link, text string, limit int, items ...cq.NewItem) (bool, error) {
+	return d.links.Tell(ctx, link, text, limit, items...)
+}
+
+func (d *Directory) ClearTold(ctx context.Context, instance, sender string, read []byte) error {
+	return d.links.ClearTold(ctx, instance, sender, read)
 }
 
 func (d *Directory) KeepLink(ctx context.Context, link cq.Link) error {

@@ -45,8 +45,12 @@ type Verdict struct {
 type People interface {
 	// link is the sender's, or nil when they have none.
 	Identify(ctx context.Context, instance InstanceSpec, ev channel.Event, link *cq.Link) (Verdict, error)
-	// KeepConversation records the conversation opened for a sender, for their next messages.
-	KeepConversation(ctx context.Context, instance InstanceSpec, sender string, person Person, conversation string) error
+	// KeepConversation records the conversation of a person and their chat, for their next messages.
+	KeepConversation(ctx context.Context, instance InstanceSpec, sender, chat string, person Person) error
+	// Tell stores messages of the app for a person, once, and what the agent must know of them.
+	Tell(ctx context.Context, link cq.Link, text string, limit int, items ...cq.NewItem) (bool, error)
+	// ClearTold forgets what the app told a sender, once the agent has read it.
+	ClearTold(ctx context.Context, instance, sender string, read []byte) error
 	KeepLink(ctx context.Context, link cq.Link) error
 	// KeepAsk keeps what the conversation waits for from the sender. nil: nothing.
 	KeepAsk(ctx context.Context, instance, sender string, ask []byte) error
@@ -138,6 +142,8 @@ type Settings struct {
 	Lease       time.Duration
 	Poll        time.Duration
 	MaxAttempts int
+	// ToldBytes is how much of what the app sent the agent reads with the person's next message.
+	ToldBytes int
 	// MaxWebhookBytes bounds a platform's post. 0 means no limit.
 	MaxWebhookBytes int64
 	// FailureText is what a person reads when their message could not be answered.
@@ -165,6 +171,9 @@ func (s Settings) withDefaults() Settings {
 	}
 	if s.Poll <= 0 {
 		s.Poll = 500 * time.Millisecond
+	}
+	if s.ToldBytes <= 0 {
+		s.ToldBytes = 16 << 10
 	}
 	if s.MaxAttempts <= 0 {
 		s.MaxAttempts = 8
@@ -632,7 +641,16 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files}
 	reply, err := h.decide(ctx, ev, open, turn)
 	if errors.Is(err, errNoDecision) {
-		reply, err = h.turn(ctx, spec, ev.Sender.ID, turn)
+		var told []byte
+		if it.Link != nil {
+			told = it.Link.Told
+		}
+		turn.Text = withTold(told, turn.Text)
+		if reply, err = h.turn(ctx, spec, ev, turn); err == nil && len(told) > 0 {
+			if err := h.people.ClearTold(ctx, spec.ID, ev.Sender.ID, told); err != nil {
+				h.set.Plugin.Log.Warn("channel: the agent will read again what the app told", "instance", spec.ID, "err", err.Error())
+			}
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -684,7 +702,7 @@ func (h *Host) decide(ctx context.Context, ev channel.Event, open *openAsk, turn
 	return closed, nil
 }
 
-func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn Turn) (Answer, error) {
+func (h *Host) turn(ctx context.Context, spec InstanceSpec, ev channel.Event, turn Turn) (Answer, error) {
 	if turn.Person.Conversation != "" {
 		reply, err := h.runtime.Run(ctx, turn)
 		if !errors.Is(err, ErrNoConversation) {
@@ -696,10 +714,10 @@ func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn 
 		return Answer{}, err
 	}
 	// Kept before the turn: a retry must find the conversation where the message already is.
-	if err := h.people.KeepConversation(ctx, spec, sender, turn.Person, conversation); err != nil {
+	turn.Person.Conversation = conversation
+	if err := h.people.KeepConversation(ctx, spec, ev.Sender.ID, ev.Chat.ID, turn.Person); err != nil {
 		return Answer{}, channel.Temporary(0, "the conversation could not be kept")
 	}
-	turn.Person.Conversation = conversation
 	return h.runtime.Run(ctx, turn)
 }
 
@@ -738,6 +756,8 @@ type outbound struct {
 	Message channel.Message `json:"message"`
 	// File is read from the runtime when the message goes out.
 	File *heldFile `json:"file,omitempty"`
+	// Parts is on the first message of a text the app sends: how many messages carry it.
+	Parts int `json:"parts,omitempty"`
 }
 
 // replies are the messages that answer an inbound item. Their keys depend on the item only.

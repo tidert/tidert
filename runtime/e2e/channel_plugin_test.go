@@ -228,6 +228,52 @@ func TestChannelPlugin_TheAgentKnowsWhatTheAppSaysOfTheSender(t *testing.T) {
 	}
 }
 
+func TestChannelPlugin_TheAppWritesFirst(t *testing.T) {
+	g := startChannels(t, "mode: linked")
+	owner := call{key: g.key}
+	const at = "/v1/channels/support.chat"
+	send := func(c call, body map[string]any) (int, map[string]any) { return g.do(c, "POST", at+"/messages", body) }
+	reminder := map[string]any{"user": "sam", "text": "Your show starts at 20h", "client_message_id": "r/1"}
+	if code, out := send(owner, reminder); code != http.StatusNotFound {
+		t.Fatalf("a message to a person nobody linked: %d %v", code, out)
+	}
+	g.do(owner, "PUT", at+"/links/33612", map[string]any{"user": "sam"})
+	if code, _ := send(call{key: g.runtime.key("support")}, reminder); code != http.StatusNotFound {
+		t.Fatalf("another project wrote to sam: %d", code)
+	}
+	for range 2 {
+		if code, out := send(owner, reminder); code != http.StatusOK || str(out["id"]) != "r/1" || str(out["sender"]) != "33612" {
+			t.Fatalf("send: %d %v", code, out)
+		}
+	}
+	waitFor(t, "the reminder", func() bool { return g.platform.count("33612: Your show starts at 20h") == 1 })
+	waitFor(t, "its status", func() bool {
+		_, out := g.do(owner, "GET", at+"/messages/r%2F1", nil)
+		return str(out["status"]) == "sent"
+	})
+	g.write("1", "33612", "what is the address")
+	waitFor(t, "the answer", func() bool { return g.platform.count("what is the address") == 1 })
+	if !g.llm.sawTogether("what is the address", "Your show starts at 20h") {
+		t.Errorf("the agent does not know what the app sent")
+	}
+	g.write("2", "33612", "thanks")
+	waitFor(t, "the second answer", func() bool { return g.platform.count("Echo: thanks") == 1 })
+	if g.platform.count("Your show starts at 20h") != 2 { // the reminder, and the echo of the first message
+		t.Errorf("the reminder was sent again, or read twice: %q", g.platform.all())
+	}
+	if code, out := g.do(owner, "GET", at+"/messages/none", nil); code != http.StatusNotFound {
+		t.Errorf("a message nobody sent: %v", out)
+	}
+	g.do(owner, "PUT", at+"/links/44700", map[string]any{"user": "sam"})
+	if code, _ := send(owner, map[string]any{"user": "sam", "text": "x"}); code != http.StatusConflict {
+		t.Errorf("a user with two phones: %d", code)
+	}
+	if code, _ := send(owner, map[string]any{"sender": "44700", "text": "on this phone"}); code != http.StatusOK {
+		t.Errorf("one phone of two: %d", code)
+	}
+	waitFor(t, "the message to the second phone", func() bool { return g.platform.count("44700: on this phone") == 1 })
+}
+
 // A channel its author writes in another language, with no SDK, gets links, codes and context from the host.
 func TestChannelPlugin_AChannelWrittenByAnyoneHasLinksAndContext(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {

@@ -140,7 +140,7 @@ func (h *Host) resolve(ctx context.Context, spec InstanceSpec, it cq.Item, ev ch
 		return Verdict{Person: &person}, nil
 	}
 	// Another user, app or conversation: what the former one was asked is not theirs to answer.
-	if err := h.people.KeepLink(ctx, cq.Link{Instance: spec.ID, Sender: ev.Sender.ID, UserID: person.UserID, App: app, Conversation: person.Conversation}); err != nil {
+	if err := h.people.KeepLink(ctx, cq.Link{Instance: spec.ID, Sender: ev.Sender.ID, UserID: person.UserID, App: app, Conversation: person.Conversation, Chat: ev.Chat.ID}); err != nil {
 		return Verdict{}, channel.Temporary(0, "the link could not be stored")
 	}
 	return Verdict{Person: &person, Moved: true}, nil

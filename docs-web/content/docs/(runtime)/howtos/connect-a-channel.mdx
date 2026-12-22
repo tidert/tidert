@@ -133,6 +133,27 @@ There are two places, for two kinds of information:
 Neither of them protects your data. `"role": "manager"` in a context tells the agent something, and does not stop it
 from calling a tool. A tool that acts on data must check the rights of the user it is called for.
 
+## 6. Write first
+
+Your server can send a message to a linked person who is not writing, such as a reminder:
+
+```bash
+curl -X POST "https://agents.example.com/v1/channels/support.chat/messages" \
+  -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "text": "Your show starts at 20:00.", "client_message_id": "reminder-42" }'
+```
+
+The agent does not run and no model is called. The message goes out as it is. When the person writes next, the agent
+reads what you sent with their message, so "what is the address?" makes sense to it.
+
+- `client_message_id` is yours. The same one sent again is not sent twice, so you can retry safely.
+- A user with several senders on the channel gives `409 several_senders`: use `sender` instead of `user`.
+- `GET /v1/channels/{channel}/messages/{id}` says whether it is `queued`, `sent` or `failed`, and why. `sent` means
+  that the platform took it, not that the person read it.
+
+Some platforms refuse a message to a person who has not written for a while. It is then `failed`.
+
 ## Who may write
 
 | `users.mode` | What happens to a new sender |

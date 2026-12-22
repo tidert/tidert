@@ -277,8 +277,8 @@ conversation:
 `message.received`, `turn.completed` (text, tool calls and their errors), `message.sent`, `message.failed`,
 `link.created`. Signed, delivered at least once, in order within a conversation.
 
-To write first (a reminder, a result of your own job): `POST /v1/channels/{instance}/messages` with a link
-or a user and a message. The reply window applies (section 9).
+To write first (a reminder, a result of your own job): `POST /v1/channels/{instance}/messages` with a sender
+or a user and a text. The agent reads it with the person's next message. The reply window applies (section 9).
 
 ## 8. A turn
 
