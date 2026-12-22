@@ -158,6 +158,7 @@ func applyLocked(s *SessionState, ev *Event) {
 		tc.UnifiedDiff = ev.Tool.UnifiedDiff
 		tc.PreviousContent = ev.Tool.PreviousContent
 		tc.NewContent = ev.Tool.NewContent
+		tc.Files = ev.Tool.Files
 		if tc.DurationMs == 0 && tc.StartedAt > 0 && tc.CompletedAt > tc.StartedAt {
 			elapsedNano := tc.CompletedAt - tc.StartedAt
 			for _, ap := range s.Approvals {

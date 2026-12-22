@@ -433,6 +433,29 @@ func (d *Daemon) v1ConversationViewWithSnap(r *http.Request, sid, agent string, 
 	return out
 }
 
+// v1GivenFiles lists the files the tools gave to the user after seq, in order.
+func (d *Daemon) v1GivenFiles(sid string, after uint64) []sessionstore.BlobRef {
+	st, err := d.sessionStore.State(sid)
+	if err != nil || st == nil {
+		return nil
+	}
+	var calls []*sessionstore.ToolCallState
+	st.RLock()
+	for _, c := range st.ToolCalls {
+		if c.CompletedSeq > after && len(c.Files) > 0 {
+			cp := *c
+			calls = append(calls, &cp)
+		}
+	}
+	st.RUnlock()
+	sort.Slice(calls, func(i, j int) bool { return calls[i].CompletedSeq < calls[j].CompletedSeq })
+	var out []sessionstore.BlobRef
+	for _, c := range calls {
+		out = append(out, c.Files...)
+	}
+	return out
+}
+
 func (d *Daemon) v1LastSeq(sid string) uint64 {
 	if d.sessionStore == nil {
 		return 0
@@ -486,6 +509,9 @@ func (d *Daemon) v1Await(r *http.Request, sid string, seq uint64, clientID strin
 				if failure := d.v1LastError(sid, seq, replies); failure != nil && (seq > 0 || clientID == "") {
 					out["status"], out["error"] = "failed", failure
 				}
+			}
+			if files := d.v1GivenFiles(sid, seq); len(files) > 0 && (seq > 0 || clientID == "") {
+				out["files"] = files
 			}
 			if n := len(replies); n > 0 {
 				out["reply"] = replies[n-1].Content

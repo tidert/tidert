@@ -51,10 +51,12 @@ type Turn struct {
 type Runtime interface {
 	// Open starts the conversation of a person who has none.
 	Open(ctx context.Context, instance, app string, person Person) (conversation string, err error)
-	Run(ctx context.Context, turn Turn) (answer string, err error)
+	Run(ctx context.Context, turn Turn) (Answer, error)
 	// Upload gives the runtime a file of this person, to send with a message.
 	Upload(ctx context.Context, instance string, person Person, path, name, mime string) (Attachment, error)
 	Transcribe(ctx context.Context, instance, app string, person Person, path, name, mime string) (string, error)
+	// Download writes a file of a conversation to path.
+	Download(ctx context.Context, instance string, person Person, hash, path string) error
 }
 
 type InstanceSpec struct {
@@ -63,6 +65,15 @@ type InstanceSpec struct {
 	Channel  string
 	Users    Users
 	Instance channel.Instance
+}
+
+// Answer is what a turn says to the person, and the files it gives them.
+type Answer struct {
+	Text  string
+	Files []Attachment
+	// User and Conversation say where the files are read from.
+	User         string
+	Conversation string
 }
 
 type Settings struct {
@@ -77,6 +88,8 @@ type Settings struct {
 	MaxWebhookBytes int64
 	// FailureText is what a person reads when their message could not be answered.
 	FailureText string
+	// FileFailureText is what they read when a file could not be sent. %s is its name.
+	FileFailureText string
 	// Keep is how long a handled message stays stored. It must outlast the time a platform repeats a post.
 	Keep   time.Duration
 	Plugin Options
@@ -103,6 +116,9 @@ func (s Settings) withDefaults() Settings {
 	}
 	if s.FailureText == "" {
 		s.FailureText = "Sorry, I couldn't answer that message. Please try again."
+	}
+	if s.FileFailureText == "" {
+		s.FileFailureText = "Sorry, I couldn't send you the file %s."
 	}
 	s.Plugin = s.Plugin.withDefaults()
 	return s
@@ -517,14 +533,15 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if err != nil || (text == "" && len(files) == 0) {
 		return nil, err
 	}
-	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files})
+	person := *verdict.Person
+	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files})
 	if err != nil {
 		return nil, err
 	}
-	return h.replies(it, caps.Text.MaxLength, reply), nil
+	return append(h.replies(it, caps.Text.MaxLength, reply.Text), h.fileReplies(it, reply)...), nil
 }
 
-func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn Turn) (string, error) {
+func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn Turn) (Answer, error) {
 	if turn.Person.Conversation != "" {
 		reply, err := h.runtime.Run(ctx, turn)
 		if !errors.Is(err, ErrNoConversation) {
@@ -533,11 +550,11 @@ func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn 
 	}
 	conversation, err := h.runtime.Open(ctx, turn.Instance, turn.App, turn.Person)
 	if err != nil {
-		return "", err
+		return Answer{}, err
 	}
 	// Kept before the turn: a retry must find the conversation where the message already is.
 	if err := h.people.KeepConversation(ctx, spec, sender, turn.Person, conversation); err != nil {
-		return "", channel.Temporary(0, "the conversation could not be kept")
+		return Answer{}, channel.Temporary(0, "the conversation could not be kept")
 	}
 	turn.Person.Conversation = conversation
 	return h.runtime.Run(ctx, turn)
@@ -576,6 +593,8 @@ func (h *Host) typing(ctx context.Context, plugin *Supervisor, instance, chat st
 type outbound struct {
 	Target  channel.Target  `json:"target"`
 	Message channel.Message `json:"message"`
+	// File is read from the runtime when the message goes out.
+	File *heldFile `json:"file,omitempty"`
 }
 
 // replies are the messages that answer an inbound item. Their keys depend on the item only.
@@ -606,5 +625,11 @@ func (h *Host) deliver(ctx context.Context, it cq.Item) error {
 	if !ok {
 		return channel.Temporary(0, "instance %s is not open here", it.Instance)
 	}
-	return plugin.Call(ctx, channel.MethodSend, channel.SendParams{Instance: it.Instance, Target: out.Target, Message: out.Message, IdempotencyKey: it.Key}, nil)
+	send := func(m channel.Message, key string) error {
+		return plugin.Call(ctx, channel.MethodSend, channel.SendParams{Instance: it.Instance, Target: out.Target, Message: m, IdempotencyKey: key}, nil)
+	}
+	if out.File == nil {
+		return send(out.Message, it.Key)
+	}
+	return h.deliverFile(ctx, it, plugin, *out.File, send)
 }

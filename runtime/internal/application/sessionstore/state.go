@@ -186,6 +186,7 @@ type ToolCallState struct {
 	UnifiedDiff     string         `json:"unified_diff,omitempty"`
 	PreviousContent string         `json:"previous_content,omitempty"`
 	NewContent      string         `json:"new_content,omitempty"`
+	Files           []BlobRef      `json:"files,omitempty"`
 }
 
 type ApprovalState struct {

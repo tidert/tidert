@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 const channelOpsToken = "e2e-ops-token"
@@ -35,12 +38,21 @@ func newPlatform(t *testing.T) *platform {
 			_, _ = w.Write([]byte("doors open at 19h45"))
 			return
 		}
-		var in struct{ To, Text string }
+		var in struct {
+			To, Text string
+			File     struct {
+				Name    string
+				Content []byte
+			}
+		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		if key := r.Header.Get("Idempotency-Key"); !p.seen[key] {
 			p.seen[key] = true
+			if in.File.Name != "" {
+				in.Text = "<" + in.File.Name + "> " + string(in.File.Content)
+			}
 			p.sent = append(p.sent, in.To+": "+in.Text)
 		}
 		_, _ = w.Write([]byte(`{"id":"m"}`))
@@ -80,6 +92,12 @@ type channelRig struct {
 // startChannels starts a runtime whose app "support" answers on the echo plugin, installed in the user's own directory.
 func startChannels(t *testing.T, users string) *channelRig {
 	t.Helper()
+	return startChannelsWith(t, users, "")
+}
+
+// startChannelsWith adds modules to the app.
+func startChannelsWith(t *testing.T, users, modules string) *channelRig {
+	t.Helper()
 	t.Setenv("TIDE_BG_OPS_TOKEN", channelOpsToken)
 	hooks := fmt.Sprintf("http://127.0.0.1:%d", freePort(t))
 	rt := startRuntimeWith(t, "features:\n  channel_plugins: true\nbackground:\n  manage: true\n  ops_url: "+hooks+"\n")
@@ -110,7 +128,7 @@ func startChannels(t *testing.T, users string) *channelRig {
             conversation:
               key: "{{secret.KEY}}"
               users: {%s}
-`, g.platform.srv.URL, users))
+%s`, g.platform.srv.URL, users, modules))
 	for name, value := range map[string]string{"HOOK": "s3cret", "KEY": g.key} {
 		rt.run("tide", "secret", "set", "support", name, value)
 	}
@@ -210,6 +228,32 @@ func TestChannelPlugin_ADocumentReachesTheAgent(t *testing.T) {
 	}
 	if g.platform.count("could not be read") != 0 || g.platform.count("Sorry") != 0 {
 		t.Errorf("the document was refused: %q", g.platform.all())
+	}
+}
+
+func TestChannelPlugin_AToolGivesAFileToThePerson(t *testing.T) {
+	srv := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "office", Version: "v1"}, nil)
+	mcpsdk.AddTool(srv, &mcpsdk.Tool{Name: "get_contract", Description: "Gives the contract."},
+		func(context.Context, *mcpsdk.CallToolRequest, map[string]any) (*mcpsdk.CallToolResult, any, error) {
+			return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.EmbeddedResource{
+				Annotations: &mcpsdk.Annotations{Audience: []mcpsdk.Role{"user"}},
+				Resource:    &mcpsdk.ResourceContents{URI: "office://contract.txt", MIMEType: "text/plain", Text: "the fee is 900"},
+			}}}, nil, nil
+		})
+	office := httptest.NewServer(mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return srv }, nil))
+	defer office.Close()
+
+	g := startChannelsWith(t, "mode: open", fmt.Sprintf("    mcp:\n      config:\n        servers:\n          office: {transport: streamable_http, url: %q}\n", office.URL))
+	g.llm.setRules(rule{When: "contract please", Tool: "get_contract"})
+	if code := g.post("/channels/support.chat", map[string]string{"X-Echo-Secret": "s3cret"}, `{"id":"1","from":"phone-1","text":"contract please"}`); code != http.StatusOK {
+		t.Fatalf("the message was answered %d", code)
+	}
+	waitFor(t, "the answer and the file", func() bool { return len(g.platform.all()) >= 2 })
+	if all := g.platform.all(); len(all) != 2 || !strings.HasPrefix(all[0], "phone-1: Done:") || all[1] != "phone-1: <contract.txt> the fee is 900" {
+		t.Errorf("the person received %q", all)
+	}
+	if g.llm.saw("the fee is 900") || !g.llm.saw("contract.txt") {
+		t.Errorf("the model must know the file and not read it")
 	}
 }
 

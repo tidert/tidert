@@ -63,7 +63,7 @@ func (a *API) Open(ctx context.Context, instance, app string, person Person) (st
 // Run posts the message and waits for the end of the turn. Each wait posts the same message id, which the runtime
 // runs once: a turn of an hour, a lost connection or another host taking over never runs it twice. A turn cut by a
 // restart of the runtime is over, so the agent gets the message again, under an id every host derives the same way.
-func (a *API) Run(ctx context.Context, turn Turn) (string, error) {
+func (a *API) Run(ctx context.Context, turn Turn) (Answer, error) {
 	body := map[string]any{"content": turn.Text, "client_message_id": turn.MessageID, "wait": int(apiWait.Seconds())}
 	if len(turn.Person.Context) > 0 {
 		body["context"] = turn.Person.Context
@@ -73,19 +73,21 @@ func (a *API) Run(ctx context.Context, turn Turn) (string, error) {
 	}
 	path := "/v1/conversations/" + url.PathEscape(turn.Person.Conversation) + "/messages"
 	resumes := 0
+	var given []Attachment // by the turns a restart cut
 	for {
 		var out struct {
 			Status  string `json:"status"`
 			Replies []struct {
 				Content string `json:"content"`
 			} `json:"replies"`
+			Files []Attachment `json:"files"`
 			Error struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 			} `json:"error"`
 		}
 		if err := a.post(ctx, turn.Instance, turn.Person, path, body, &out); err != nil {
-			return "", err
+			return Answer{}, err
 		}
 		var said []string
 		for _, r := range out.Replies {
@@ -93,25 +95,28 @@ func (a *API) Run(ctx context.Context, turn Turn) (string, error) {
 				said = append(said, text)
 			}
 		}
+		answer := Answer{Text: strings.Join(said, "\n\n"), Files: append(given, out.Files...), User: turn.Person.UserID, Conversation: turn.Person.Conversation}
 		switch out.Status {
 		case "completed":
-			return strings.Join(said, "\n\n"), nil
+			return answer, nil
 		case "waiting_approval":
-			return strings.Join(append(said, a.ApprovalText), "\n\n"), nil
+			answer.Text = strings.Join(append(said, a.ApprovalText), "\n\n")
+			return answer, nil
 		case "running", "idle":
 			// Not settled yet: wait again.
 		default:
 			if out.Error.Code == "daemon_restarted" && resumes < maxResumes {
 				resumes++
+				given = append(given, out.Files...)
 				body["client_message_id"] = turn.MessageID + ".resume" + strconv.Itoa(resumes)
 				body["content"] = a.ResumeText + "\n\n" + turn.Text
 				continue
 			}
-			return "", errors.New("the turn ended " + out.Status + ": " + out.Error.Message)
+			return Answer{}, errors.New("the turn ended " + out.Status + ": " + out.Error.Message)
 		}
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return Answer{}, ctx.Err()
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
@@ -156,27 +161,62 @@ func (a *API) sendFile(ctx context.Context, instance string, person Person, to, 
 }
 
 func (a *API) send(ctx context.Context, instance string, person Person, path, contentType string, body io.Reader, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.base+path, body)
+	resp, err := a.do(ctx, http.MethodPost, instance, person, path, contentType, body)
 	if err != nil {
 		return err
-	}
-	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("Authorization", "Bearer "+a.key(instance))
-	req.Header.Set(brand.UserHeader, person.UserID)
-	resp, err := a.http.Do(req)
-	if err != nil {
-		return channel.Temporary(0, "the runtime does not answer: %v", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	answer, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return channel.Temporary(0, "the runtime's answer was cut: %v", err)
 	}
+	if err := json.Unmarshal(answer, out); err != nil {
+		return channel.Temporary(0, "the runtime's answer cannot be read: %v", err)
+	}
+	return nil
+}
+
+// Download writes a file of the person's conversation to path.
+func (a *API) Download(ctx context.Context, instance string, person Person, hash, path string) error {
+	from := "/v1/files/" + url.PathEscape(hash) + "?" + url.Values{"conversation": {person.Conversation}}.Encode()
+	resp, err := a.do(ctx, http.MethodGet, instance, person, from, "", nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	f, err := os.Create(path)
+	if err != nil {
+		return channel.Temporary(0, "no room for the file: %v", err)
+	}
+	if _, err = io.Copy(f, resp.Body); err != nil {
+		_ = f.Close()
+		return channel.Temporary(0, "the file was cut: %v", err)
+	}
+	return f.Close()
+}
+
+// do returns the runtime's answer when it accepted the request. The caller closes its body.
+func (a *API) do(ctx context.Context, method, instance string, person Person, path, contentType string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, a.base+path, body)
+	if err != nil {
+		return nil, err
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	req.Header.Set("Authorization", "Bearer "+a.key(instance))
+	req.Header.Set(brand.UserHeader, person.UserID)
+	resp, err := a.http.Do(req)
+	if err != nil {
+		return nil, channel.Temporary(0, "the runtime does not answer: %v", err)
+	}
 	if resp.StatusCode < 300 {
-		if err := json.Unmarshal(answer, out); err != nil {
-			return channel.Temporary(0, "the runtime's answer cannot be read: %v", err)
-		}
-		return nil
+		return resp, nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	answer, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, channel.Temporary(0, "the runtime's answer was cut: %v", err)
 	}
 	var refused struct {
 		Error struct {
@@ -187,15 +227,15 @@ func (a *API) send(ctx context.Context, instance string, person Person, path, co
 	}
 	_ = json.Unmarshal(answer, &refused)
 	if refused.Error.Code == "conversation_not_found" {
-		return ErrNoConversation
+		return nil, ErrNoConversation
 	}
 	why := "the runtime refused: " + strconv.Itoa(resp.StatusCode) + " " + refused.Error.Code + " " + refused.Error.Message
 	if refused.Error.Code == "transcription_unavailable" {
-		return errors.New(why) // this runtime has no speech service: trying again changes nothing
+		return nil, errors.New(why) // this runtime has no speech service: trying again changes nothing
 	}
 	if refused.Error.Retryable || resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 		after, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
-		return channel.Temporary(time.Duration(after)*time.Second, "%s", why)
+		return nil, channel.Temporary(time.Duration(after)*time.Second, "%s", why)
 	}
-	return errors.New(why)
+	return nil, errors.New(why)
 }

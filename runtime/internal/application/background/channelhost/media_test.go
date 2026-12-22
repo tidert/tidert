@@ -7,10 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
@@ -92,5 +95,69 @@ func TestReceivedFilesReachTheTurn(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(tmp, "channel-media-*")); len(left) != 0 {
 		t.Errorf("received files left on the disk: %v", left)
+	}
+}
+
+func TestAFileOfAnAnswerIsSentOrSaid(t *testing.T) {
+	var mu sync.Mutex
+	var got []string
+	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Text string
+			File struct {
+				Name    string
+				Content []byte
+			}
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		mu.Lock()
+		defer mu.Unlock()
+		got = append(got, r.Header.Get("Idempotency-Key")+" "+in.Text+in.File.Name+" "+string(in.File.Content))
+		_, _ = io.WriteString(w, `{"id":"m"}`)
+	}))
+	defer platform.Close()
+	busy := true
+	runtime := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("Runtime-User") != "u1" || r.URL.Query().Get("conversation") != "c1" || r.URL.Path != "/v1/files/h1":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"error":{"code":"file_not_found","message":"no file"}}`)
+		case busy:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		default:
+			_, _ = io.WriteString(w, "the contract")
+		}
+	}))
+	defer runtime.Close()
+
+	root := t.TempDir()
+	installEcho(t, root, "1.0.0")
+	h := NewHost(newStore(t), channel.Catalog{Dirs: []string{root}}, fakePeople{}, NewAPI(runtime.URL, func(string) string { return "sk" }), Settings{})
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := h.Open(ctx, InstanceSpec{ID: "one", App: "helper", Channel: "echo@1"}, map[string]any{"api_base": platform.URL, "webhook_secret": "s"}); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = h.CloseInstance(context.Background(), "one") }()
+
+	in := cq.Item{ID: 7, Instance: "one", Payload: []byte(`{"chat":{"id":"+33"}}`)}
+	out := h.fileReplies(in, Answer{User: "u1", Conversation: "c1", Files: []Attachment{
+		{Hash: "h1", Name: "contract.pdf", Size: 12}, {Hash: "h2", Name: "lost.pdf", Size: 1}, {Hash: "h1", Name: "film.mov", Size: 1 << 40},
+	}})
+	if len(out) != 3 {
+		t.Fatalf("%d messages for 3 files", len(out))
+	}
+	if err := h.deliver(ctx, cq.Item{Instance: "one", Key: out[0].Key, Payload: out[0].Payload, Attempts: 1}); !channel.IsRetryable(err) {
+		t.Fatalf("a runtime that is busy is asked again later: %v", err)
+	}
+	busy = false
+	for _, item := range out {
+		if err := h.deliver(ctx, cq.Item{Instance: "one", Key: item.Key, Payload: item.Payload, Attempts: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"reply:7:file:0 contract.pdf the contract", "reply:7:file:1:failed Sorry, I couldn't send you the file lost.pdf. ", "reply:7:file:2:failed Sorry, I couldn't send you the file film.mov. "}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%q", got)
 	}
 }

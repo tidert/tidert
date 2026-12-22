@@ -2,11 +2,14 @@ package channelhost
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
@@ -109,4 +112,58 @@ func unread(p channel.Part) string {
 		what += " (" + p.Name + ")"
 	}
 	return "[The person sent " + what + " that could not be read.]"
+}
+
+// heldFile is a file the runtime keeps in a conversation.
+type heldFile struct {
+	Attachment
+	User         string `json:"user"`
+	Conversation string `json:"conversation"`
+}
+
+func (h *Host) fileReplies(it cq.Item, a Answer) []cq.NewItem {
+	var ev channel.Event
+	if json.Unmarshal(it.Payload, &ev) != nil {
+		return nil
+	}
+	var out []cq.NewItem
+	for i, f := range a.Files {
+		payload, err := json.Marshal(outbound{Target: channel.Target{ChatID: ev.Chat.ID}, Message: channel.Message{Type: channel.MessageFile}, File: &heldFile{Attachment: f, User: a.User, Conversation: a.Conversation}})
+		if err != nil {
+			continue
+		}
+		out = append(out, cq.NewItem{Direction: cq.Outbound, Instance: it.Instance, Chat: ev.Chat.ID, Key: fmt.Sprintf("reply:%d:file:%d", it.ID, i), Payload: payload})
+	}
+	return out
+}
+
+// deliverFile sends a file, or tells the person that it could not be sent.
+func (h *Host) deliverFile(ctx context.Context, it cq.Item, plugin *Supervisor, f heldFile, send func(channel.Message, string) error) error {
+	err := func() error {
+		caps, err := plugin.Capabilities(ctx)
+		if err != nil {
+			return err
+		}
+		if caps.Files == nil {
+			return channel.Errorf(channel.CodeUnsupported, "this channel sends no file")
+		}
+		if limit := caps.Files.MaxBytes; limit > 0 && f.Size > limit {
+			return channel.Errorf(channel.CodeUnsupported, "the file is larger than %d bytes", limit)
+		}
+		dir, err := os.MkdirTemp("", "channel-media-")
+		if err != nil {
+			return channel.Temporary(0, "no room for a file to send: %v", err)
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+		path := filepath.Join(dir, "file")
+		if err := h.runtime.Download(ctx, it.Instance, Person{UserID: f.User, Conversation: f.Conversation}, f.Hash, path); err != nil {
+			return err
+		}
+		return send(channel.Message{Type: channel.MessageFile, File: &channel.OutboundFile{Path: path, Name: f.Name, MIME: f.MIME}}, it.Key)
+	}()
+	if err == nil || ctx.Err() != nil || (channel.IsRetryable(err) && it.Attempts < h.set.MaxAttempts) {
+		return err
+	}
+	h.set.Plugin.Log.Error("channel: a file could not be sent", "instance", it.Instance, "item", it.ID, "err", err.Error())
+	return send(channel.Message{Type: channel.MessageText, Text: fmt.Sprintf(h.set.FileFailureText, f.Name)}, it.Key+":failed")
 }

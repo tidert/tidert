@@ -149,7 +149,8 @@ func TestAPersonKeepsOneConversationUntilItIsDeleted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return h.turn(ctx, spec, "+33", Turn{Instance: spec.ID, App: spec.App, Person: *v.Person, MessageID: id, Text: text})
+		answer, err := h.turn(ctx, spec, "+33", Turn{Instance: spec.ID, App: spec.App, Person: *v.Person, MessageID: id, Text: text})
+		return answer.Text, err
 	}
 	if _, err := say("m1", "one"); !channel.IsRetryable(err) {
 		t.Fatalf("a restarting runtime is not retried: %v", err)
@@ -196,21 +197,21 @@ func TestATurnCutByARestartGoesOn(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		asked = append(asked, in.ID)
 		if len(asked) <= cuts {
-			_, _ = w.Write([]byte(`{"status":"failed","error":{"code":"daemon_restarted","message":"restarted"}}`))
+			_, _ = w.Write([]byte(`{"status":"failed","files":[{"hash":"h1"}],"error":{"code":"daemon_restarted","message":"restarted"}}`))
 			return
 		}
 		if !strings.HasSuffix(in.Content, "pay the bill") || in.Content == "pay the bill" {
 			t.Errorf("the agent is not told that it already began: %q", in.Content)
 		}
-		_, _ = w.Write([]byte(`{"status":"completed","replies":[{"content":"paid"}]}`))
+		_, _ = w.Write([]byte(`{"status":"completed","files":[{"hash":"h2"}],"replies":[{"content":"paid"}]}`))
 	}))
 	defer server.Close()
-	run := func() (string, error) {
+	run := func() (Answer, error) {
 		asked = nil
 		return NewAPI(server.URL, func(string) string { return "sk" }).Run(context.Background(), Turn{MessageID: "m", Text: "pay the bill", Person: Person{UserID: "u", Conversation: "c"}})
 	}
-	if got, err := run(); got != "paid" || err != nil || strings.Join(asked, " ") != "m m.resume1" {
-		t.Fatalf("%q, %v, asked %v", got, err, asked)
+	if got, err := run(); got.Text != "paid" || len(got.Files) != 2 || got.Files[0].Hash != "h1" || err != nil || strings.Join(asked, " ") != "m m.resume1" {
+		t.Fatalf("%+v, %v, asked %v", got, err, asked)
 	}
 	cuts = 100
 	if _, err := run(); err == nil || channel.IsRetryable(err) || len(asked) != maxResumes+1 {

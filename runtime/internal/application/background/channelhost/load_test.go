@@ -20,12 +20,12 @@ type slowRuntime struct {
 
 func (s slowRuntime) Open(context.Context, string, string, Person) (string, error) { return "c", nil }
 
-func (s slowRuntime) Run(ctx context.Context, _ Turn) (string, error) {
+func (s slowRuntime) Run(ctx context.Context, _ Turn) (Answer, error) {
 	select {
 	case <-time.After(s.turn):
 	case <-ctx.Done():
 	}
-	return "ok", nil
+	return Answer{Text: "ok"}, nil
 }
 
 // BenchmarkManyChatsAtOnce: n people write at the same moment, each turn lasts a second.

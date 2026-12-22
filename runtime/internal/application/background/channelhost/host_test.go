@@ -68,6 +68,10 @@ func (noMedia) Transcribe(context.Context, string, string, Person, string, strin
 	return "", errors.New("no voice note expected")
 }
 
+func (noMedia) Download(context.Context, string, Person, string, string) error {
+	return errors.New("no file expected")
+}
+
 type fakeRuntime struct {
 	noMedia
 
@@ -78,11 +82,12 @@ type fakeRuntime struct {
 
 func (f *fakeRuntime) Open(context.Context, string, string, Person) (string, error) { return "c", nil }
 
-func (f *fakeRuntime) Run(_ context.Context, t Turn) (string, error) {
+func (f *fakeRuntime) Run(_ context.Context, t Turn) (Answer, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.turns = append(f.turns, t)
-	return f.run(t)
+	text, err := f.run(t)
+	return Answer{Text: text}, err
 }
 
 type world struct {

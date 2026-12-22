@@ -143,10 +143,20 @@ func (e *echo) Send(ctx context.Context, p channel.SendParams) (channel.SendResu
 	if err != nil {
 		return channel.SendResult{}, err
 	}
-	if p.Message.Type != channel.MessageText {
-		return channel.SendResult{}, channel.Errorf(channel.CodeUnsupported, "this channel sends text only")
+	out := map[string]any{"to": p.Target.ChatID}
+	switch {
+	case p.Message.Type == channel.MessageText:
+		out["text"] = p.Message.Text
+	case p.Message.Type == channel.MessageFile && p.Message.File != nil:
+		content, err := os.ReadFile(p.Message.File.Path)
+		if err != nil {
+			return channel.SendResult{}, err
+		}
+		out["file"] = map[string]any{"name": p.Message.File.Name, "mime": p.Message.File.MIME, "content": content}
+	default:
+		return channel.SendResult{}, channel.Errorf(channel.CodeUnsupported, "this channel does not send %q", p.Message.Type)
 	}
-	body, err := json.Marshal(map[string]string{"to": p.Target.ChatID, "text": p.Message.Text})
+	body, err := json.Marshal(out)
 	if err != nil {
 		return channel.SendResult{}, err
 	}
@@ -167,11 +177,11 @@ func (e *echo) Send(ctx context.Context, p channel.SendParams) (channel.SendResu
 	case res.StatusCode >= 300:
 		return channel.SendResult{}, channel.Errorf(channel.CodePlatform, "the platform refused the message (%d)", res.StatusCode)
 	}
-	var out struct {
+	var sent struct {
 		ID string `json:"id"`
 	}
-	_ = json.NewDecoder(res.Body).Decode(&out)
-	return channel.SendResult{MessageID: out.ID}, nil
+	_ = json.NewDecoder(res.Body).Decode(&sent)
+	return channel.SendResult{MessageID: sent.ID}, nil
 }
 
 func main() {
