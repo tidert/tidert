@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // Plugin is what every channel implements. The optional interfaces below add to it.
@@ -132,7 +134,7 @@ func (s *server) handle(ctx context.Context, method string, raw json.RawMessage)
 		return struct{}{}, nil
 	case MethodShutdown:
 		// Answer first, then leave.
-		defer func() { go s.shutdown() }()
+		defer safego.Go("channel.shutdown", s.shutdown)
 		return struct{}{}, nil
 	}
 	return nil, Errorf(CodeMethodNotFound, "unknown method %q", method)
