@@ -156,17 +156,17 @@ write, edit, or delete.
 
 - Use `Glob` to find files (`Glob(pattern="**/*.md")`) and `Grep`
   to search inside them. Both ship with the `filesystem` module.
-- See the [filesystem module reference](../../reference/modules/filesystem.mdx)
+- See the [filesystem module reference](/docs/reference/modules/filesystem)
   for the full action list (and the hidden parameters that handle
   encoding, fuzzy editing, image reads, etc.).
 - For change review on top of what `filesystem` writes - a
   shadow git repo the agent commits approved edits into, with
   diff/approve/reject/revert per file - see the
-  [workspace module](../../reference/modules/workspace.mdx). It
+  [workspace module](/docs/reference/modules/workspace). It
   tracks the same real workdir on disk, not a separate virtual
   copy.
 
-Next: [4. Multi-agent team](./tutorial-04-multi-agent.mdx) - one coordinator
+Next: [4. Multi-agent team](/docs/tutorial/tutorial-04-multi-agent) - one coordinator
 dispatching work to specialists in parallel. Or jump to
-[Give an agent a knowledge base](../howtos/howtos-rag.mdx) - a how-to that
+[Give an agent a knowledge base](/docs/howtos/howtos-rag) - a how-to that
 puts the rag module to work over a folder of markdowns.

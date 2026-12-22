@@ -6,6 +6,7 @@ export default defineConfig({
     remarkPlugins: (plugins) => [remarkMdxMermaid, ...plugins],
     rehypeCodeOptions: {
       themes: { light: 'github-light', dark: 'github-dark-dimmed' },
+      fallbackLanguage: 'text',
     },
   },
 });

@@ -64,7 +64,7 @@ mode:
   This is how Build gets full access.
 
 The final tool surface is the intersection of three things: the app's grants, the
-agent's own [`agents[].modules`](03-agents.md#tool-surface) allowlist (if any),
+agent's own [`agents[].modules`](/docs/language/agents#tool-surface) allowlist (if any),
 **and** the active mode's `tool_grants`. Meta-tools (`ask_user`, `change_mode`,
 …) are always available regardless of mode.
 
@@ -143,5 +143,5 @@ tools:
 
 ## Related
 
-- [Agents - Tool surface](./agents.mdx#tool-surface) - the per-agent `modules` ceiling that combines with modes
-- [Security / capabilities](./security.mdx) - `tool_grants` shares the `capabilities.grant` shape
+- [Agents - Tool surface](/docs/language/agents#tool-surface) - the per-agent `modules` ceiling that combines with modes
+- [Security / capabilities](/docs/language/security) - `tool_grants` shares the `capabilities.grant` shape

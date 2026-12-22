@@ -47,9 +47,9 @@ is set.
 |-----------|-------------|
 | `memory_index` (above) | Facts the agent discovers and writes itself. |
 | `agents[].system_prompt` | Short standing rules, fixed at author time. |
-| [`context:` sections](./app-config.mdx#top-level-blocks-appdefinition) | Per-turn injected blocks (custom text, folders). |
-| [`dev.skills`](./skills.mdx) | Longer playbooks invoked as slash commands. |
-| Cognitive [`memory`](./memory.mdx) module | In-session goal / tasks / facts (`remember`, `set_goal`). |
+| [`context:` sections](/docs/language/app-config#top-level-blocks-appdefinition) | Per-turn injected blocks (custom text, folders). |
+| [`dev.skills`](/docs/language/skills) | Longer playbooks invoked as slash commands. |
+| Cognitive [`memory`](/docs/language/memory) module | In-session goal / tasks / facts (`remember`, `set_goal`). |
 
 Example combining author-time rules with agent-written memory:
 
@@ -72,6 +72,6 @@ agents:
 
 ## Related
 
-- [Context management](./context-management.mdx)
-- [Memory module](./memory.mdx)
-- [App configuration](./app-config.mdx)
+- [Context management](/docs/language/context-management)
+- [Memory module](/docs/language/memory)
+- [App configuration](/docs/language/app-config)

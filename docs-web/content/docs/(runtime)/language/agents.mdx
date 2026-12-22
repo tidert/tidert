@@ -29,8 +29,8 @@ agents:
 | `system_prompt` / `prompt` | The agent's instructions. Either key works (`prompt` is an alias). |
 | `plan_first` | Optional bool - ask the agent to plan before acting. |
 | `specialty` | One-line description of what this agent is for. Only meaningful on a specialist that's also named in a coordinator's `delegate_to` - that's the text the coordinator actually sees. A specialty on an agent nobody delegates to is inert. |
-| `delegate_to` | List of specialist agent ids. Required on the **coordinator** for `agent_spawn` to know its team exists - see [Multi-agent → `delegate_to`](./multi-agent.mdx#delegate_to---required-for-the-coordinator-to-know-its-team). |
-| `capabilities` | Skill names to auto-load into this agent's prompt - see [Skills](./skills.mdx). |
+| `delegate_to` | List of specialist agent ids. Required on the **coordinator** for `agent_spawn` to know its team exists - see [Multi-agent → `delegate_to`](/docs/language/multi-agent#delegate_to---required-for-the-coordinator-to-know-its-team). |
+| `capabilities` | Skill names to auto-load into this agent's prompt - see [Skills](/docs/language/skills). |
 | `modules` | Which modules this agent can call - a list of module ids, or a map of `module: [tool, ...]` to grant specific tools only. |
 | `pool` | `max_workers` (parallel spawn concurrency cap), `progress` (bool, surface per-worker progress), `auto_retry` (int, retries on a failed spawned run). Only relevant on a coordinator that spawns many specialists in one turn. |
 | `instructions.file` | Path to a file merged into `system_prompt` at compile time - a missing file is a compile error. A way to keep a long prompt in its own file. |
@@ -53,7 +53,7 @@ nested under anything.
 | `reasoning_effort` | Forwarded verbatim to the provider (`minimal`/`low`/`medium`/`high` on OpenAI reasoning models; other providers vary) - only the default a fresh session starts with, a live session can override it. |
 | `timeout` | Per-call timeout, seconds. |
 | `context` | Brain-level context window policy. |
-| `fallback` | A full nested `Brain` the runtime switches to, for the rest of the turn, the moment this one fails with a billing/quota error - see [Brain fallback](../tutorial/advanced-06-fallback.mdx). |
+| `fallback` | A full nested `Brain` the runtime switches to, for the rest of the turn, the moment this one fails with a billing/quota error - see [Brain fallback](/docs/tutorial/advanced-06-fallback). |
 | `vision`, `image_detail`, `max_images_per_turn` | Multimodal image input controls. |
 
 ### Where the model runs: directly, or through your gateway
@@ -81,7 +81,7 @@ provider keys, applies plans and quotas, and records each call's cost per
 customer in its traces. `model` is then a model the gateway serves, and
 `api_key` is not used (the compiler still asks for one: any value does).
 An app can keep calling its provider directly with its own key: pin it in
-the manifest with `runtime.locked.byok: true` ([Locked settings](../../reference/runtime/locked.mdx)),
+the manifest with `runtime.locked.byok: true` ([Locked settings](/docs/reference/runtime/locked)),
 or switch it with `PUT /api/apps/{app_id}/byok`.
 
 ## Roles and spawn
@@ -94,17 +94,17 @@ any agent with the `agent_spawn` module can call `Agent(...)`. What
 which specialists exist and what each is for. Without both
 conditions, spawn still works if granted, but the agent has to be
 told who to spawn - it won't know on its own. See
-[Multi-agent](./multi-agent.mdx).
+[Multi-agent](/docs/language/multi-agent).
 
 ## Tool surface
 
 Per-agent `modules` plus app `tools.capabilities` decide what the
 agent may call. Injection mode:
-[Tools](./tools.mdx).
+[Tools](/docs/language/tools).
 
 ## Related
 
-- [App config](./app-config.mdx)
-- [Multi-agent](./multi-agent.mdx)
-- [Security](./security.mdx)
-- [YAML building blocks](../concepts/yaml-surface.mdx)
+- [App config](/docs/language/app-config)
+- [Multi-agent](/docs/language/multi-agent)
+- [Security](/docs/language/security)
+- [YAML building blocks](/docs/concepts/yaml-surface)

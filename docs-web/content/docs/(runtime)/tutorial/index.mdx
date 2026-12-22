@@ -8,18 +8,18 @@ description: "A linear path from \"hello world\" to a production-shape multi-age
 - A running daemon (`tided -config config.yaml run`)
 - Either a local Ollama instance OR an API key for one of the
   supported providers
-  ([Agents → Brain](../language/agents.mdx#brain))
+  ([Agents → Brain](/docs/language/agents#brain))
 
 ## Steps
 
 | Step                                                          | What you build                             | What you learn                                            |
 |---------------------------------------------------------------|--------------------------------------------|-----------------------------------------------------------|
-| [1. Getting started](../language/getting-started.mdx)       | Hello-world chatbot                        | Install, validate, deploy, chat from the CLI              |
-| [2. Conversation with memory](./tutorial-02-memory.mdx) | Assistant that remembers facts you tell it | System prompts, the memory module, `Remember`, auto-recall |
-| [3. Add a tool](./tutorial-03-tool.mdx)                             | Bot that reads files in your workspace     | Modules, capabilities, the filesystem module              |
-| [4. Multi-agent team](./tutorial-04-multi-agent.mdx)                      | Coordinator + 2 parallel specialists       | The `Agent` tool, role-based delegation, isolation        |
-| [5. Background mode](./tutorial-05-background.mdx)                   | Cron-driven monitor                        | Triggers, channels, payload schemas                       |
-| [7. Deploying](./tutorial-07-deploying.mdx)                               | Production-shape app with deny-by-default  | Capabilities, credential schema                           |
+| [1. Getting started](/docs/language/getting-started)       | Hello-world chatbot                        | Install, validate, deploy, chat from the CLI              |
+| [2. Conversation with memory](/docs/tutorial/tutorial-02-memory) | Assistant that remembers facts you tell it | System prompts, the memory module, `Remember`, auto-recall |
+| [3. Add a tool](/docs/tutorial/tutorial-03-tool)                             | Bot that reads files in your workspace     | Modules, capabilities, the filesystem module              |
+| [4. Multi-agent team](/docs/tutorial/tutorial-04-multi-agent)                      | Coordinator + 2 parallel specialists       | The `Agent` tool, role-based delegation, isolation        |
+| [5. Background mode](/docs/tutorial/tutorial-05-background)                   | Cron-driven monitor                        | Triggers, channels, payload schemas                       |
+| [7. Deploying](/docs/tutorial/tutorial-07-deploying)                               | Production-shape app with deny-by-default  | Capabilities, credential schema                           |
 
 Every step is written and tested live: each YAML deploys against
 the daemon, every transcript shown is the verbatim output, every

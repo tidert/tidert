@@ -1,8 +1,12 @@
 ---
 title: "Advanced 5 - Middleware pipeline"
-description: "The capabilities gate decides which actions the agent **can** call. [Tool hooks](../language/31-tool-hooks.md) act **around** each call. Middleware sits at a third layer: it wraps **the LLM call itself**, before the request leaves the daemon and after the response comes back."
 sidebar_label: "Advanced 5: Middleware"
 ---
+
+The capabilities gate decides which actions the agent **can** call.
+[Tool hooks](/docs/language/tool-hooks) act **around** each call. Middleware
+sits at a third layer: it wraps **the LLM call itself**, before
+the request leaves the daemon and after the response comes back.
 
 That's where you intercept secrets the user pasted into the
 prompt, block dangerous content patterns, or add runtime-computed
@@ -182,7 +186,7 @@ loading; every custom app middleware dispatches through a worker.
 
 The full middleware reference (every built-in's parameters, the
 app-level vs module-level layers, and this `custom:` dispatch) is
-in [Middleware](../language/middleware.mdx).
+in [Middleware](/docs/language/middleware).
 
 ## Where each layer fits
 
@@ -203,9 +207,9 @@ augmentation all live here.
 
 - Full middleware reference (every built-in, the app-level and
   module-level layers, custom-middleware authoring):
-  [Middleware](../language/middleware.mdx).
+  [Middleware](/docs/language/middleware).
 - The sister concept at the **tool-call** level instead of the
   LLM-call level:
-  [Tool hooks](../language/tool-hooks.mdx).
+  [Tool hooks](/docs/language/tool-hooks).
 - To refuse a tool outright, or ask before it runs:
-  [Security 2 - The gate chain](./security-02-gates.mdx).
+  [Security 2 - The gate chain](/docs/tutorial/security-02-gates).

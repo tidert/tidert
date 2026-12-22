@@ -176,7 +176,7 @@ one user-facing message. Two `Agent()` tool calls fired in total
 
 The example above uses **per-agent module restriction**. There's
 also **per-app capability restriction** (covered in
-[tutorial 7](./tutorial-07-deploying.mdx)). They compose:
+[tutorial 7](/docs/tutorial/tutorial-07-deploying)). They compose:
 
 - `agents[].modules` filters which **actions a specific agent**
   can see, regardless of what the parent app grants.
@@ -218,12 +218,12 @@ is not in its world.
 ## Going further
 
 - The full multi-agent reference is in
-  [Multi-Agent](../language/multi-agent.mdx). It covers shared
+  [Multi-Agent](/docs/language/multi-agent). It covers shared
   modules, abort cleanup, granular filtering for nested spawns,
   and the seven modes of the `Agent` tool.
 - For tools the coordinator wants to **gate per request** rather
   than per agent, use a `gate` in a
-  [tool hook](../language/tool-hooks.mdx): it is evaluated at
+  [tool hook](/docs/language/tool-hooks): it is evaluated at
   each call, not at agent construction.
 - For the daemon-level gate (deny by default for the whole app)
-  see [tutorial 7](./tutorial-07-deploying.mdx) on capabilities.
+  see [tutorial 7](/docs/tutorial/tutorial-07-deploying) on capabilities.

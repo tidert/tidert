@@ -162,7 +162,7 @@ the call could not be expressed in the first place.
 If the agent had been clever and tried to invoke an unknown tool
 name, the security gate chain would have rejected it at
 gate 1a (module access) or gate 4 (policy). The
-[security reference](../language/security.mdx#how-a-tool-call-is-gated---the-gate-chain)
+[security reference](/docs/language/security#how-a-tool-call-is-gated---the-gate-chain)
 documents the gate sequence in detail.
 
 ## Other things you'll want
@@ -172,7 +172,7 @@ The YAML above is the application layer. For a real deploy, also:
 - **Deny-by-default capabilities** and explicit grants (this page).
 - **`security.credentials_schema`** so users supply keys safely.
 - **Knowledge base and memory stores** appropriate to your host (see
-  [Knowledge bases](../language/rag.mdx)) when you leave a single machine.
+  [Knowledge bases](/docs/language/rag)) when you leave a single machine.
 - Platform TLS / auth in front of TideRT is an ops concern;
   keep app secrets in `{{secret.X}}`, never in git.
   Tighten or loosen depending on traffic profile.
@@ -205,6 +205,6 @@ deployment that:
   can render a form for
 
 That's the full end-to-end shape. The
-[Reference](../reference/) and [Language](../language/) sections
+[Reference](/docs/reference) and [Language](/docs/language) sections
 are where the granular knobs live; come back to them whenever
 the runtime's behaviour surprises you.

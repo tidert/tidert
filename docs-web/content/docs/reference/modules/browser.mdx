@@ -6,7 +6,7 @@ sidebar_label: "browser"
 
 Drive a real browser: `open` a page, `act` on it (click, type), `read` the parts
 that matter. It holds a session and can change pages, so it is its own
-capability - distinct from [web](./web.mdx) (search/fetch of the public web).
+capability - distinct from [web](/docs/reference/modules/web) (search/fetch of the public web).
 
 <Callout type="idea" title="Exact tools and parameters">
 
@@ -39,7 +39,7 @@ tools:
 
 ## A working app
 
-Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](../../(runtime)/language/agents.mdx#where-the-model-runs-directly-or-through-your-gateway)).
+Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](/docs/language/agents#where-the-model-runs-directly-or-through-your-gateway)).
 
 ```yaml
 app:
@@ -72,5 +72,5 @@ tools:
 
 ## Related
 
-- [web](./web.mdx) - search + fetch (no session)
-- [Security / capabilities](../../(runtime)/language/security.mdx) - the `approve` gate
+- [web](/docs/reference/modules/web) - search + fetch (no session)
+- [Security / capabilities](/docs/language/security) - the `approve` gate

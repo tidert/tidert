@@ -20,7 +20,7 @@ write to "../../../../../../tmp/outside.txt"
 → denied by workdir policy: path escapes the workdir
 ```
 
-See [Workdir Sandbox](../../reference/runtime/workdir-sandbox.mdx) for
+See [Workdir Sandbox](/docs/reference/runtime/workdir-sandbox) for
 the full mechanism.
 
 **Cross-user session isolation.** A session belongs to exactly one
@@ -40,7 +40,7 @@ via tool output.
 ## Writing your own checks well
 
 A hook can refuse a shell command by its text (`gate` on `tool_start`, see
-[Advanced 13](./advanced-13-locking-down.mdx)). Keep in mind that a
+[Advanced 13](/docs/tutorial/advanced-13-locking-down)). Keep in mind that a
 keyword catches only the exact spelling you wrote, and command-line
 syntax has a lot of equivalent ways to say the same thing.
 
@@ -52,9 +52,9 @@ patterns after the fact.
 ## Going further
 
 - Every hook condition and how to combine them:
-  [Tool hooks](../language/tool-hooks.mdx).
+  [Tool hooks](/docs/language/tool-hooks).
 - The path-confinement mechanism verified above:
-  [Workdir Sandbox](../../reference/runtime/workdir-sandbox.mdx).
+  [Workdir Sandbox](/docs/reference/runtime/workdir-sandbox).
 - The audit log captures every tool call (denied or
   executed), useful for reviewing your app's behavior over time:
-  [Security 7 - Audit](./security-07-audit.mdx).
+  [Security 7 - Audit](/docs/tutorial/security-07-audit).

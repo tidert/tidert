@@ -47,7 +47,7 @@ Save as `bg-bot.yaml`. The agent gets `bash.run` (gated normally,
 so it needs a `grant` row) plus the always-available
 `background_run` primitive - meta-tools like it bypass the gate
 chain entirely (`meta_tool_bypass`, see
-[Security architecture](../language/security.mdx#what-never-reaches-the-gate-chain-at-all)),
+[Security architecture](/docs/language/security#what-never-reaches-the-gate-chain-at-all)),
 so they can't be restricted via `grant`/`deny` either. The row
 below is harmless but not load-bearing.
 
@@ -180,9 +180,9 @@ runtime:
 
 - The full primitive reference (every mode, every parameter,
   the cancellation guarantees):
-  [Built-in tools - background_run](../language/builtin-tools.mdx).
+  [Built-in tools - background_run](/docs/language/builtin-tools).
 - The companion **`run_parallel`** primitive that fires N
   tools in true parallelism (concurrent execution):
-  [Execution primitives](../language/primitives.mdx).
+  [Execution primitives](/docs/language/primitives).
 - For tool-output **chaining** as a related but distinct
-  pattern: [Advanced 7 - Hooks pipe](./advanced-07-pipe.mdx).
+  pattern: [Advanced 7 - Hooks pipe](/docs/tutorial/advanced-07-pipe).

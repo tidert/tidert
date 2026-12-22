@@ -17,7 +17,7 @@ header.
 | `GET /v1/users` | List project users, oldest first (`limit` 1 to 100, `cursor` = `next_cursor`). |
 | `POST /v1/users/{id}/token` | Mint a short-lived `eut_...` client bearer token for Web, Desktop, or Terminal apps. |
 | `POST /v1/users/{id}/sign-out` | Immediately revoke every active client token and browser session held by the user. |
-| `DELETE /v1/users/{id}` | Permanently delete the user, their sessions, plan assignment, usage counters, custom [skills](../reference/runtime/user-skills.mdx), and every conversation (including sub-agent runs and memory). Content-addressed blobs uploaded via `POST /v1/files` remain in the store. If an active conversation is still flushing, the runtime disables the user and returns `503 delete_incomplete`; retry the same `DELETE` to finish. |
+| `DELETE /v1/users/{id}` | Permanently delete the user, their sessions, plan assignment, usage counters, custom [skills](/docs/reference/runtime/user-skills), and every conversation (including sub-agent runs and memory). Content-addressed blobs uploaded via `POST /v1/files` remain in the store. If an active conversation is still flushing, the runtime disables the user and returns `503 delete_incomplete`; retry the same `DELETE` to finish. |
 
 ```bash
 curl -X PUT https://agents.example.com/v1/users/user_482 \
@@ -191,4 +191,4 @@ curl -X POST https://agents.example.com/v1/users/user_482/launch \
 Per-user OAuth and API-token connectors (Gmail, Google Calendar, Slack, GitHub,
 custom MCP servers) are tied to your user ID for each end user. Your custom
 interface can list, connect, and disconnect them directly via
-[`/v1/agents/{agent}/connectors`](./api-agents-and-files.mdx#user-connectors).
+[`/v1/agents/{agent}/connectors`](/docs/api/api-agents-and-files#user-connectors).

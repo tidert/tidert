@@ -7,7 +7,7 @@ injected for session-tree key-value sharing.
 
 ## `role: coordinator` - the one value that changes behavior
 
-`agents[].role` is open text (see [Agents](./agents.mdx)) - `worker`,
+`agents[].role` is open text (see [Agents](/docs/language/agents)) - `worker`,
 `specialist`, `assistant`, or a made-up label like `developer` are
 all just descriptive. The exact string `coordinator` is the single
 exception: it's what gates the automatic specialist-prompt injection
@@ -140,6 +140,6 @@ context; default is isolated (task + optional `memory_seed` only).
 
 ## Related
 
-- [agent_spawn](../../reference/modules/agent_spawn.mdx)
-- [Flows](./flows.mdx) for deterministic graphs
-- [Built-in tools](./builtin-tools.mdx)
+- [agent_spawn](/docs/reference/modules/agent_spawn)
+- [Flows](/docs/language/flows) for deterministic graphs
+- [Built-in tools](/docs/language/builtin-tools)

@@ -346,7 +346,7 @@ Every `routes[].when` / `expr` expression, `flow.approval`'s
 `agent` / `tool` / `transform` step's `params` can reference these
 via `{{...}}`. `system_prompt` (agent or mode override) is a
 **separate, compile-time-only** resolver - it never sees this flow
-context, see [App config](./app-config.mdx).
+context, see [App config](/docs/language/app-config).
 
 ## Compile-time guarantees
 
@@ -368,10 +368,10 @@ the graph from `entry` to flag it as unreachable.
 ## Cross-references
 
 - App-config top-level blocks:
-  [App Configuration](./app-config.mdx#top-level-blocks-appdefinition)
+  [App Configuration](/docs/language/app-config#top-level-blocks-appdefinition)
 - Multi-agent without flow (implicit coordination):
-  [Multi-Agent](./multi-agent.mdx)
+  [Multi-Agent](/docs/language/multi-agent)
 - Tool hooks fired around node execution:
-  [Tool Hooks](./tool-hooks.mdx)
+  [Tool Hooks](/docs/language/tool-hooks)
 - Capabilities applied to flow nodes:
-  [Security](./security.mdx)
+  [Security](/docs/language/security)

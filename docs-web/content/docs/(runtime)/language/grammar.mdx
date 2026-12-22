@@ -4,7 +4,7 @@ title: "YAML grammar"
 
 The formal grammar of the `schema_version: 1` TideRT YAML
 language. This page is the **structural** companion to
-[App Configuration](./app-config.mdx); it lists every block, every
+[App Configuration](/docs/language/app-config); it lists every block, every
 accepted shape, and every type, in canonical form. For per-field
 semantics and worked examples, follow the per-block links.
 
@@ -64,7 +64,7 @@ AppMeta  ::= {
 QuickPrompt  ::= { label: string, message: string, [icon: string] }
 ```
 
-See [App Configuration -> app](./app-config.mdx#app) for
+See [App Configuration -> app](/docs/language/app-config#app) for
 field semantics.
 
 ## `runtime:` RuntimeBlock
@@ -108,7 +108,7 @@ ContextConfig ::= {
                   }
 ```
 
-See [App Configuration -> runtime](./app-config.mdx#runtime).
+See [App Configuration -> runtime](/docs/language/app-config#runtime).
 
 ## `agents:` AgentDefinition list
 
@@ -150,7 +150,7 @@ AgentBrain ::= {
                }
 ```
 
-See [Agents](./agents.mdx#brain) for backend selection and the
+See [Agents](/docs/language/agents#brain) for backend selection and the
 credential vs inline-config tradeoff.
 
 ## `tools:` ToolsBlock
@@ -182,7 +182,7 @@ CapabilitiesConfig ::= {
 CapabilityGrant ::= { module: string, [ actions: [string, ...] ], [ reason: string ] }
 ```
 
-See [App Configuration -> tools](./app-config.mdx#tools).
+See [App Configuration -> tools](/docs/language/app-config#tools).
 
 ## `security:` SecurityBlock
 
@@ -194,13 +194,13 @@ SecurityBlock ::= {
 ```
 
 Each sub-block is covered in
-[Credentials](../../reference/runtime/credentials.mdx)
-and [Guard](./guard.mdx).
+[Credentials](/docs/reference/runtime/credentials)
+and [Guard](/docs/language/guard).
 
 ## `ui:` UIBlock
 
 Like every other block, unknown keys are rejected. See
-[Client manifest](./client-manifest.mdx) for the full list of
+[Client manifest](/docs/language/client-manifest) for the full list of
 sub-blocks (theme, features, workspace, widgets, slash_commands,
 quick_prompts, greeting, layout, density, thinking, tool_calls,
 composer, visual, activity).
@@ -220,7 +220,7 @@ IncludeBlock ::= {
                  }
 ```
 
-See [Skills System](./skills.mdx) and [Bundle namespaces](./bundle-namespaces.mdx).
+See [Skills System](/docs/language/skills) and [Bundle namespaces](/docs/language/bundle-namespaces).
 
 ## `flow:` FlowConfig
 
@@ -238,13 +238,13 @@ FlowNode  ::= { id: string, type: ("agent" | "tool" | "parallel"
               # apply depend on which type is set
 ```
 
-See [Flows](./flows.mdx) for the per-node-type fields and the
+See [Flows](/docs/language/flows) for the per-node-type fields and the
 route expression syntax.
 
 ## Templates
 
 The compiler resolves `{{...}}` expressions recursively across
-every string in the YAML. See [Expressions -> Namespaces](./expressions.mdx#namespaces).
+every string in the YAML. See [Expressions -> Namespaces](/docs/language/expressions#namespaces).
 
 ```ebnf
 Template     ::= "{{" Expr "}}"
@@ -274,6 +274,6 @@ module's `prepare` pipeline).
 `{{include:./shared/header.md}}` is **not** part of the template
 DSL above. It is handled by a dedicated include pass that runs
 before template resolution and inlines the referenced file's text.
-See [Bundle namespaces](./bundle-namespaces.mdx) for the full
+See [Bundle namespaces](/docs/language/bundle-namespaces) for the full
 include semantics (search order, depth limit, circular-import
 detection).

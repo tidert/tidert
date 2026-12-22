@@ -1,8 +1,13 @@
 ---
 title: "Advanced 13 - Locking down the toolset (3 mechanisms)"
-description: "You almost never want every loaded module's full action set exposed to the agent. Some tools are dangerous, some are internal, some belong to a different agent's job. TideRT gives you **three orthogonal mechanisms** to restrict what the LLM can do, each operating at a different layer:"
 sidebar_label: "Advanced 13: Locking down tools"
 ---
+
+You almost never want every loaded module's full action set
+exposed to the agent. Some tools are dangerous, some are
+internal, some belong to a different agent's job. TideRT
+gives you **three orthogonal mechanisms** to restrict what the
+LLM can do, each operating at a different layer:
 
 | Mechanism | Layer | What the LLM sees | What happens if it tries |
 |---|---|---|---|
@@ -184,8 +189,8 @@ commands the agent needs, or ask before each one.
 
 `content_contains` reads the `command` argument of a shell call; it
 does not read the arguments of other tools. To judge those, use the
-[guard](../language/guard.mdx). Every condition is in
-[Tool hooks](../language/tool-hooks.mdx).
+[guard](/docs/language/guard). Every condition is in
+[Tool hooks](/docs/language/tool-hooks).
 
 ## Picking the right mechanism
 
@@ -223,11 +228,11 @@ provocation against the live daemon.
 ## Going further
 
 - Every hook event, condition and action:
-  [Tool hooks](../language/tool-hooks.mdx).
-- [Capability gates in depth](./security-02-gates.mdx) walks
+  [Tool hooks](/docs/language/tool-hooks).
+- [Capability gates in depth](/docs/tutorial/security-02-gates) walks
   through the gate chain (module, hidden, risk_level,
   permissions, policy, classification, rate_limit) that run
   on every tool call.
 - For tooling that should run but require **user approval**
   before each invocation:
-  [Security 1 - Approval queue](./security-01-approval.mdx).
+  [Security 1 - Approval queue](/docs/tutorial/security-01-approval).

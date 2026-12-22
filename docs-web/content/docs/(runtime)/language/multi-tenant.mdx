@@ -83,14 +83,14 @@ from two unrelated mechanisms:
 - **Per-user credentials** - `credential.scope: per_user` stores
   a secret encrypted per `(user_id, provider)` - the only scope
   with real behavior today, see
-  [credentials.md](../../reference/runtime/credentials.mdx).
+  [credentials.md](/docs/reference/runtime/credentials).
 - **Per-session memory** - goals, facts, and tasks are keyed by
   session id, and a session belongs to one user, so two users'
-  sessions never share state. See [Cognitive Memory](./memory.mdx).
+  sessions never share state. See [Cognitive Memory](/docs/language/memory).
 
 ## Cross-references
 
 - Per-user credentials (a different, unrelated per-user concept):
-  [credentials.md](../../reference/runtime/credentials.mdx)
+  [credentials.md](/docs/reference/runtime/credentials)
 - Per-session memory isolation:
-  [Cognitive Memory](./memory.mdx)
+  [Cognitive Memory](/docs/language/memory)

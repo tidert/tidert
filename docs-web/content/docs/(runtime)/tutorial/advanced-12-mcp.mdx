@@ -80,7 +80,7 @@ servers:
 ```
 
 For production, keep secrets in the
-[credentials vault](../../reference/runtime/credentials.mdx)
+[credentials vault](/docs/reference/runtime/credentials)
 (`credential:` block on the server entry).
 
 ## The agent's view
@@ -171,7 +171,7 @@ or more tools (the filesystem server alone covers read,
 write, edit, list, search, allowed-directories, ...). Five
 MCP servers can flood the agent's tool schema with 50+
 entries - that's where
-[discovery mode](./advanced-03-discovery.mdx) starts to pay off.
+[discovery mode](/docs/tutorial/advanced-03-discovery) starts to pay off.
 
 **Per-app isolation**. Each app gets its own `mcp` module
 instance. Two apps both connecting to `filesystem` get two
@@ -180,7 +180,7 @@ unload is handled automatically.
 
 **Trust boundary**. MCP servers run as subprocesses with the
 daemon's permissions. The
-[security/sandbox tutorial](./security-06-sandbox.mdx) has the
+[security/sandbox tutorial](/docs/tutorial/security-06-sandbox) has the
 full story; the short version is *don't connect to MCP
 servers you can't audit*.
 
@@ -188,6 +188,6 @@ servers you can't audit*.
 
 - The full MCP module reference (action list, transports,
   OAuth flow):
-  [mcp module](../../reference/modules/mcp.mdx).
+  [mcp module](/docs/reference/modules/mcp).
 - Native integrations for Gmail, Slack and others, without an
-  MCP server: [connector module](../../reference/modules/connector.mdx).
+  MCP server: [connector module](/docs/reference/modules/connector).

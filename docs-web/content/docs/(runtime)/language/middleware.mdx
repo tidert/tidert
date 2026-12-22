@@ -1,6 +1,10 @@
 ---
-description: "Middleware sits between the agent loop and the data flowing through it - intercepting, transforming, masking, or even short-circuiting LLM calls and tool calls. Two pipelines exist:"
+
 ---
+
+Middleware sits between the agent loop and the data flowing through
+it - intercepting, transforming, masking, or even short-circuiting
+LLM calls and tool calls. Two pipelines exist:
 
 | Pipeline | Wraps |
 |----------|-------|
@@ -106,7 +110,7 @@ configurable per entry.
 
 Retrieve chunks for the latest user message and inject them into
 the system prompt before the LLM call, when the app has a knowledge
-base wired (see [Knowledge bases](./rag.mdx)) - a no-op otherwise.
+base wired (see [Knowledge bases](/docs/language/rag)) - a no-op otherwise.
 
 ```yaml
 - rag_inject:
@@ -267,6 +271,6 @@ error pointing at the bad entry. Unknown middleware names fail closed at compile
 ## Cross-references
 
 - App-config block reference (`runtime.middleware`, `tools.modules.<id>.middleware`):
-  [App Configuration](./app-config.mdx)
+  [App Configuration](/docs/language/app-config)
 - Hooks vs middleware (different timing, different scope):
-  [Tool Hooks](./tool-hooks.mdx)
+  [Tool Hooks](/docs/language/tool-hooks)

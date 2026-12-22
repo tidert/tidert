@@ -16,7 +16,7 @@ description: "Authoritative for the daemon - every tool listed here is real and 
 Injection of these depends on the agent having tools (offered
 alongside `background_run`); `wait` needs nothing beyond that. Injection
 of the discovery set also depends on `runtime.tool_injection` and
-catalog size (see [Tools](./tools.mdx)).
+catalog size (see [Tools](/docs/language/tools)).
 
 ### Conditionally injected
 
@@ -24,7 +24,7 @@ catalog size (see [Tools](./tools.mdx)).
 |------|------|
 | `ask_user` | Ask-user enabled |
 | `call_app` | Call-app enabled |
-| `use_skill` | The app ships skills, or allows [user skills](../../reference/runtime/user-skills.mdx) |
+| `use_skill` | The app ships skills, or allows [user skills](/docs/reference/runtime/user-skills) |
 | `memory.*` | Memory enabled |
 | `agent` + `kv` | Agent spawn enabled |
 | `report_problem` | Granted by name (see below) |
@@ -74,7 +74,7 @@ Use `search_tools` modes to browse by category, and
 
 Declare `tools.modules.scheduler`. Params: `schedule` (5-field cron),
 `message`, optional `context`, `reply`, `reports`. See
-[scheduler](../../reference/modules/scheduler.mdx).
+[scheduler](/docs/reference/modules/scheduler).
 
 ## Memory
 
@@ -84,7 +84,7 @@ Declare `tools.modules.scheduler`. Params: `schedule` (5-field cron),
 
 One tool `agent` with modes (spawn / batch / wait / status / list /
 cancel). Coordinator only. See
-[agent_spawn](../../reference/modules/agent_spawn.mdx).
+[agent_spawn](/docs/reference/modules/agent_spawn).
 
 ## File tools (`filesystem`)
 
@@ -117,6 +117,6 @@ Database: `connect`, `query`, `disconnect`. HTTP: `request`,
 
 ## Related
 
-- [Primitives](./primitives.mdx)
-- [YAML building blocks](../concepts/yaml-surface.mdx)
+- [Primitives](/docs/language/primitives)
+- [YAML building blocks](/docs/concepts/yaml-surface)
 - [Modules](/docs/reference/modules/)

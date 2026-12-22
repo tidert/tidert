@@ -24,7 +24,7 @@ For the lifetime of `schema_version: 1`:
 - **No required field is added.** Every existing YAML keeps
   parsing without modification.
 - **No required field is removed.** Every field documented under
-  [Language](language/) keeps doing what it did.
+  [Language](/docs/language) keeps doing what it did.
 - **No field type is narrowed.** A field that accepts a string
   today won't reject the same string after an upgrade.
 - **Default values are stable.** If a field's default changed, the
@@ -54,7 +54,7 @@ are listed in the release notes published with each minor.
 ## Daemon version
 
 The daemon's own version follows SemVer (`MAJOR.MINOR.PATCH`).
-The public HTTP API (`/v1`) is described in [the API](../api/api-index.mdx);
+The public HTTP API (`/v1`) is described in [the API](/docs/api/api-index);
 other routes of the runtime are internal and may change between
 releases.
 
@@ -64,7 +64,7 @@ Two flat root keys are still accepted directly - `modules:` and
 `capabilities:`, folded into `tools.modules` / `tools.capabilities`
 at compile time. Nothing else at the root is aliased: any other
 flat top-level key (an old `execution:`, `channels:`, ...) is an unknown-key compile error, not a silent reshape. See
-[App Configuration → Top-level blocks](./language/app-config.mdx#top-level-blocks-appdefinition)
+[App Configuration → Top-level blocks](/docs/language/app-config#top-level-blocks-appdefinition)
 for the two real aliases in full.
 
 ## Feature gates

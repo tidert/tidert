@@ -103,7 +103,7 @@ curl -X POST https://agents.example.com/v1/conversations \
 Each user only lists and opens their own conversations: another user
 asking for one of them by its id gets `404 conversation_not_found`, and
 an agent outside `apps` answers `404 agent_not_found`. The
-[conversations API](../../api/api-conversations.mdx) covers messages, live
+[conversations API](/docs/api/api-conversations) covers messages, live
 events and approvals.
 
 ## Without a backend
@@ -158,5 +158,5 @@ included.
 - `tenant_claim: app_metadata.org_id` puts users of the same
   organization together and refuses a token without it.
 - `user_id_claim` reads the user id from another claim than `sub`.
-- All the fields: [Authentication](../language/auth.mdx) and the
-  [API overview](../../api/api-index.mdx).
+- All the fields: [Authentication](/docs/language/auth) and the
+  [API overview](/docs/api/api-index).

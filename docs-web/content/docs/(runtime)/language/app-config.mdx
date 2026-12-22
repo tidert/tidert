@@ -4,7 +4,7 @@ description: "Canonical app YAML for TideRT. Unknown keys are rejected when the 
 
 > Tool names in examples must match registered modules. Prefer
 > `database.query`, `http.request`, `scheduler.schedule`. See
-> [YAML building blocks](../concepts/yaml-surface.mdx).
+> [YAML building blocks](/docs/concepts/yaml-surface).
 
 ## Top-level blocks (`AppDefinition`)
 
@@ -58,7 +58,7 @@ Typical fields: `app_id`, `name`, `short_name`, `version`,
 | `flow` | Accepted by the schema, but not read anywhere - the flow engine only looks at the top-level `flow:` block. Declare flows there, not here. |
 | `mid_turn_messages` | Mid-turn message policy |
 | `session_titles` | `false` turns off the automatic title of this app's conversations, which costs one model call per conversation. Default `true`. With it off, the client names its conversations itself |
-| `locked` | Publisher-fixed settings applied on every install (`byok` today) - see [Locked settings](../../reference/runtime/locked.mdx) |
+| `locked` | Publisher-fixed settings applied on every install (`byok` today) - see [Locked settings](/docs/reference/runtime/locked) |
 | `sub_agents` | The limits of this app's sub-agents, all optional - see below |
 
 ### Sub-agents
@@ -97,14 +97,14 @@ bound every app when its operator sets them; they are unset by default.
 `tide-background` arms one listener per entry under
 `tools.modules.channels.config.providers`. Seven adapters:
 `cron`, `webhook`, `rss`, `telegram`, `discord`, `whatsapp`,
-`connector`. See [Channels](./channels.mdx).
+`connector`. See [Channels](/docs/language/channels).
 
 ### Durable project knowledge
 
 A context section, not a runtime field:
 `context.sections[].builtin: memory_index` injects
 `.tide/memory/` every turn and lets the agent write to it. See
-[Project memory](./rules.mdx).
+[Project memory](/docs/language/rules).
 
 ## `agents[]`
 
@@ -150,7 +150,7 @@ runtime:
 
 `add_used: at_compaction` keeps the list the same for the whole turn, so the
 provider's prompt cache holds; see
-[Tool search](../../reference/runtime/tool-search.mdx#keep-the-list-put-add_used).
+[Tool search](/docs/reference/runtime/tool-search#keep-the-list-put-add_used).
 
 An agent that does different work can have its own core. It replaces the
 app's for that agent only, so a coordinator keeps a short list while a
@@ -184,7 +184,7 @@ tools:
 
 Background triggers (cron, webhook, RSS, Telegram, Discord, WhatsApp,
 connector) are a separate module, not a `tools` sibling: see
-[`tools.modules.channels`](./channels.mdx).
+[`tools.modules.channels`](/docs/language/channels).
 
 ### `tools.modules.<id>` (`ModuleBlock`)
 
@@ -195,7 +195,7 @@ connector) are a separate module, not a `tools` sibling: see
 | `constraints` | e.g. `allowed_actions`, `blocked_actions` |
 | `middleware` | Module middleware entries |
 | `credential` | Credential reference |
-| `editable` | Publisher opt-in letting installers customize this module's own config - unset/false (default) means the installer's app settings never show a tab for it at all. See [Let installers customize a module](../howtos/let-installers-customize-modules.mdx) |
+| `editable` | Publisher opt-in letting installers customize this module's own config - unset/false (default) means the installer's app settings never show a tab for it at all. See [Let installers customize a module](/docs/howtos/let-installers-customize-modules) |
 
 YAML alias: `workspace` under modules/grants (file I/O intent) is
 rewritten to `filesystem`. The Git module remains registered as
@@ -209,7 +209,7 @@ security:
   guard: {}                # a decision model checks some calls
 ```
 
-See [Credentials](../../reference/runtime/credentials.mdx) and [Guard](./guard.mdx).
+See [Credentials](/docs/reference/runtime/credentials) and [Guard](/docs/language/guard).
 
 ## Minimal valid sketch
 
@@ -240,7 +240,7 @@ tools:
 
 ## Related
 
-- [YAML building blocks](../concepts/yaml-surface.mdx)
-- [Tools](./tools.mdx)
+- [YAML building blocks](/docs/concepts/yaml-surface)
+- [Tools](/docs/language/tools)
 - [Modules](/docs/reference/modules/)
-- [Client manifest](./client-manifest.mdx)
+- [Client manifest](/docs/language/client-manifest)

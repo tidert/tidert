@@ -147,7 +147,7 @@ tools:
 `call_app` shows up whenever the daemon has app-to-app calling
 wired up - it's a meta-tool, so it bypasses the capability gate
 chain entirely (`meta_tool_bypass`, see
-[Security architecture](../language/security.mdx#what-never-reaches-the-gate-chain-at-all))
+[Security architecture](/docs/language/security#what-never-reaches-the-gate-chain-at-all))
 and can't be restricted via `grant`/`deny`. The `grant` row above
 is harmless but not what makes it available.
 
@@ -191,13 +191,13 @@ translator's context window growing.
 
 `runtime.mode: pipeline` is **not executed** — the compiler rejects it.
 For a fixed chain without an LLM picking the next app, use a
-[`flow:` graph](../language/flows.mdx) (agent/tool nodes + routes)
+[`flow:` graph](/docs/language/flows) (agent/tool nodes + routes)
 or keep calling one-shot apps via `call_app` from a thin coordinator.
 
 ## Resilience patterns
 
 A composer app gets resilient when it pairs `call_app` with
-**brain fallback** ([Advanced 6](./advanced-06-fallback.mdx)):
+**brain fallback** ([Advanced 6](/docs/tutorial/advanced-06-fallback)):
 the composer's primary brain might fail with 402, but the call
 to the target app uses the target's own brain config (with its
 own fallback). One billing failure on the composer's side
@@ -216,7 +216,7 @@ based on the error message.
 
 - The full app-composition reference (input/output schemas,
   pipeline mode, error semantics):
-  [Composition](../language/composition.mdx).
+  [Composition](/docs/language/composition).
 - The `context_builder` module that exposes `call_app` plus
   the discovery meta-tools:
-  [context_builder reference](../../reference/modules/context_builder.mdx).
+  [context_builder reference](/docs/reference/modules/context_builder).

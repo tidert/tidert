@@ -35,9 +35,21 @@ def target(rel, meta):
     return os.path.normpath(os.path.join(base, stem + ".mdx"))
 
 
+def url(out):
+    u = re.sub(r"\(runtime\)/?", "", out)
+    u = re.sub(r"\.mdx$", "", u)
+    u = re.sub(r"(^|/)index$", "", u)
+    return "/docs/" + u if u else "/docs"
+
+
 def admonitions(body):
-    out, stack = [], []
+    out, stack, fence = [], [], False
     for line in body.split("\n"):
+        if re.match(r"^\s*```", line):
+            fence = not fence
+        if fence or re.match(r"^\s*```", line):
+            out.append(line)
+            continue
         m = re.match(r"^:::([a-z]+)\s*(.*)$", line)
         if m and m.group(1) in CALLOUT:
             title = m.group(2).strip()
@@ -61,7 +73,7 @@ def lead(body, meta):
         return body, meta
     para, _, rest = body.partition("\n\n")
     flat = " ".join(para.split())
-    if flat and len(flat) <= 300 and not re.match(r"^[`|!<>#\-*\d\[]", flat):
+    if flat and len(flat) <= 300 and not re.match(r"^[`|!<>#\-*\d\[]", flat) and "](" not in flat and not flat.endswith(":"):
         meta["description"] = flat
         return rest.lstrip("\n"), meta
     return body, meta
@@ -92,17 +104,20 @@ for rel, out in files.items():
     def link(m):
         href = m.group(2)
         path, _, anchor = href.partition("#")
-        if re.match(r"^[a-z]+:|^/", path) or not path.endswith((".md", ".mdx")):
+        if not path or re.match(r"^[a-z]+:|^/", path):
             return m.group(0)
         src = os.path.normpath(os.path.join(os.path.dirname(rel), path))
-        if src not in files:
+        cands = [src, src + ".md", src + ".mdx", os.path.join(src, "index.md"), os.path.join(src, "index.mdx")]
+        hit = next((c for c in cands if c in files), None)
+        if hit is None and not os.path.splitext(src)[1]:
+            hit = next((k for k in files if os.path.dirname(k) == src and files[k].endswith("index.mdx")), None)
+        if hit is None:
+            print("unresolved", rel, href, file=sys.stderr)
             return m.group(0)
-        new = os.path.relpath(files[src], os.path.dirname(out))
-        if not new.startswith("."):
-            new = "./" + new
-        return f"{m.group(1)}({new}{'#' + anchor if anchor else ''})"
+        return f"{m.group(1)}({url(files[hit])}{'#' + anchor if anchor else ''})"
 
-    body = re.sub(r"(\[[^\]]*\])\(([^)\s]+)\)", link, body)
+    parts = re.split(r"(^\s*```[\s\S]*?^\s*```[ \t]*$)", body, flags=re.M)
+    body = "".join(x if i % 2 else re.sub(r"(\[(?:`[^`]*`|[^\]`])*\])\(([^)\s]+)\)", link, x) for i, x in enumerate(parts))
     head = "\n".join(f"{k}: {yaml(meta[k])}" for k in KEEP if k in meta)
     dest = os.path.join(DST, out)
     os.makedirs(os.path.dirname(dest), exist_ok=True)

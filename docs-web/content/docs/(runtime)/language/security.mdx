@@ -1,7 +1,9 @@
 ---
 title: "Security Architecture"
-description: "TideRT decides what an agent may do in one block of the YAML, checked before every tool call:"
 ---
+
+TideRT decides what an agent may do in one block of the YAML, checked
+before every tool call:
 
 | Block | Source | Layer | What it controls |
 |-------|--------|-------|------------------|
@@ -209,20 +211,20 @@ tool calls, not a separate global table:
 There's no admin-wide audit query API - a decision lives in the
 session it happened in, reviewed the same way as any other event
 in that session's transcript / activity view. See
-[Security 7 - Audit trail](../tutorial/security-07-audit.mdx) for
+[Security 7 - Audit trail](/docs/tutorial/security-07-audit) for
 what that looks like from the app-author side.
 
 ## Cross-references
 
-- Block-level reference: [App Configuration](./app-config.mdx)
+- Block-level reference: [App Configuration](/docs/language/app-config)
   - `tools.capabilities`.
-- Checking that the user asked for a call: [Guard](./guard.mdx).
-- Refusing a shell command by its text: [Tool hooks](./tool-hooks.mdx),
+- Checking that the user asked for a call: [Guard](/docs/language/guard).
+- Refusing a shell command by its text: [Tool hooks](/docs/language/tool-hooks),
   action `gate`.
 - Credentials vault (separate from the gate engine):
-  [credentials.md](../../reference/runtime/credentials.mdx).
+  [credentials.md](/docs/reference/runtime/credentials).
 - Per-module security knobs (filesystem path sandboxing, web egress
   filtering, ...): [Module reference](/docs/reference/modules/).
 - Who can see and run an installed app (debug vs production
   visibility, install ownership):
-  [Install visibility](./multi-tenant.mdx).
+  [Install visibility](/docs/language/multi-tenant).

@@ -55,7 +55,7 @@ workers:
 ```
 
 See [Daemon configuration](/docs/install) and
-[Deployment shapes](../deployment/index.mdx).
+[Deployment shapes](/docs/deployment).
 
 ## Hardening checklist
 
@@ -66,13 +66,13 @@ See [Daemon configuration](/docs/install) and
 - [ ] Secrets only via the vault / env, never in app YAML
 - [ ] Database DSN and session root on durable disks
 - [ ] OS service installed (`tided install`) with restart-on-failure
-- [ ] The platform waits 120 seconds before it kills the runtime ([Updating without cutting a turn](../deployment/index.mdx#updating-without-cutting-a-turn))
+- [ ] The platform waits 120 seconds before it kills the runtime ([Updating without cutting a turn](/docs/deployment#updating-without-cutting-a-turn))
 - [ ] OAuth redirect URLs match the public origin
 - [ ] Backup plan for `database` + `sessions` roots
 
 ## Cross-references
 
 - Install / download: [Install](/docs/install)
-- Inventory: [YAML building blocks](../concepts/yaml-surface.mdx)
-- Install / service: [Install](../install.mdx)
-- Multi-tenant installs: [45-multi-tenant](./multi-tenant.mdx)
+- Inventory: [YAML building blocks](/docs/concepts/yaml-surface)
+- Install / service: [Install](/docs/install)
+- Multi-tenant installs: [45-multi-tenant](/docs/language/multi-tenant)

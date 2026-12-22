@@ -89,7 +89,7 @@ The YAML anchor (`&deepseek` / `*deepseek`) reuses the same brain
 across the three agents to avoid copy-paste. Anything is allowed
 here: a different model per specialist, a cheaper one for the
 coordinator, etc. Read more on agent shapes in the
-[Agents reference](../language/agents.mdx).
+[Agents reference](/docs/language/agents).
 
 ## Deploy and chat
 
@@ -160,7 +160,7 @@ exposes the `Agent` tool to the coordinator. Its modes - spawn one
 specialist or a batch, wait for one or several previously-spawned
 runs, poll status, cancel (with or without its sub-tree), list -
 are documented in the
-[agent_spawn module reference](../../reference/modules/agent_spawn.mdx).
+[agent_spawn module reference](/docs/reference/modules/agent_spawn).
 
 ```yaml
 tools:
@@ -186,7 +186,7 @@ This isn't optional decoration - it does two real things at once:
   `Agent(specialist="summarizer", ...)` call would be rejected
   outright, even though `agent_spawn` is granted and `summarizer` is a
   real agent in the file. See [Multi-agent
-  reference](../language/multi-agent.mdx) for the full mechanics.
+  reference](/docs/language/multi-agent) for the full mechanics.
 
 ## When to use this pattern
 
@@ -209,11 +209,11 @@ session - their context dies with the spawn.
   `run_ids=[...]`, `cancel=true`/`cancel_tree=true`, `list=true`,
   batch spawn via `agents: [...]`, parallel `Agent()` calls in one
   turn) is in the
-  [agent_spawn reference](../../reference/modules/agent_spawn.mdx).
+  [agent_spawn reference](/docs/reference/modules/agent_spawn).
 - Granular per-specialist tool restriction:
   `agents[].modules: [{filesystem: [read]}]`. The specialist sees
   only the listed actions, not the coordinator's full toolbox.
-  See [Multi-agent](../language/multi-agent.mdx).
+  See [Multi-agent](/docs/language/multi-agent).
 - Modules are shared across the whole app, not just some of
   them: a module is instantiated once per app, so the
   coordinator and every specialist talk to the same `memory`,
@@ -221,6 +221,6 @@ session - their context dies with the spawn.
   no per-specialist fresh copy. The same workdir is shared too,
   so files written by one specialist are visible to the next.
 
-Next: explore the [Agent tool reference](../../reference/modules/agent_spawn.mdx)
+Next: explore the [Agent tool reference](/docs/reference/modules/agent_spawn)
 or pick a [module from the index](/docs/reference/modules/) for your
 next experiment.

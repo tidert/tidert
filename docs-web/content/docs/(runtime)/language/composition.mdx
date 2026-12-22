@@ -40,7 +40,7 @@ calling agent as a normal tool result.
 - Both apps must be available in the same TideRT instance.
 - `call_app` is a meta-tool - it bypasses the capability gate
   chain entirely, so `max_risk_level`/`grant`/`deny` don't apply
-  to it (see [Security architecture](./security.mdx#what-never-reaches-the-gate-chain-at-all)).
+  to it (see [Security architecture](/docs/language/security#what-never-reaches-the-gate-chain-at-all)).
 
 ### Example
 
@@ -73,7 +73,7 @@ meta-tool.
 The compiler rejects them; the daemon never executes them.
 
 For a fixed chain of agents/tools (ETL-shaped), declare a [`flow:`
-graph](./flows.mdx) with `tool` / `agent` nodes and linear routes — or
+graph](/docs/language/flows) with `tool` / `agent` nodes and linear routes — or
 compose deployed one-shot apps via `call_app` from a coordinator.
 
 ```yaml title="app.yaml (preferred)"
@@ -111,7 +111,7 @@ same instance, so they see the same files and the same memory
 state. `agents[].modules` can still restrict which of those a
 given specialist can *use*, but doesn't give it a private copy.
 
-This is documented in detail in [Multi-Agent](./multi-agent.mdx);
+This is documented in detail in [Multi-Agent](/docs/language/multi-agent);
 the relevant block is `agents[].delegate_to`, `agents[].pool`, and the `agent_spawn.agent` tool with its 7
 modes.
 
@@ -124,15 +124,15 @@ modes.
 | **Strictly linear** workflow with stable step boundaries. | A `flow:` graph. |
 | **Agent decides at runtime** which sub-app to call. | `call_app`. |
 | Coordinator should **fan-out in parallel** to N specialists, each in its own context window. | Multi-agent (`pool.max_workers` + parallel `Agent(...)` in the same turn). |
-| Conditional routing (`if X then app_A else app_B`), approval gates, decision nodes. | [`flow:` block](./flows.mdx). |
+| Conditional routing (`if X then app_A else app_B`), approval gates, decision nodes. | [`flow:` block](/docs/language/flows). |
 
 ## Cross-references
 
 - App-config block reference for `runtime:`:
-  [App Configuration → runtime](./app-config.mdx#runtime)
+  [App Configuration → runtime](/docs/language/app-config#runtime)
 - Built-in tool `call_app`:
-  [Built-in Tools → always-available primitives](./builtin-tools.mdx#discovery-and-primitives-context_builder)
+  [Built-in Tools → always-available primitives](/docs/language/builtin-tools#discovery-and-primitives-context_builder)
 - Multi-agent + `Agent` tool:
-  [Multi-Agent](./multi-agent.mdx)
+  [Multi-Agent](/docs/language/multi-agent)
 - Declarative orchestration graph:
-  [Flows](./flows.mdx)
+  [Flows](/docs/language/flows)

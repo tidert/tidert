@@ -57,7 +57,7 @@ nothing at runtime (see below).
 
 `use_skill` is one of the
 always-available primitives - see
-[Built-in Tools → use_skill](./builtin-tools.mdx#discovery-and-primitives-context_builder).
+[Built-in Tools → use_skill](/docs/language/builtin-tools#discovery-and-primitives-context_builder).
 
 When the LLM calls `use_skill(command='/commit')`, the runtime
 looks up the matching skill entry, returns the file content as
@@ -217,18 +217,18 @@ dev:
 
 The agent then knows the name and the description of each of its user's skills,
 and loads one with `use_skill` when it applies. The API to manage them is in
-[User skills](../../reference/runtime/user-skills.mdx).
+[User skills](/docs/reference/runtime/user-skills).
 
 ## Cross-references
 
 - The `use_skill` tool (always-available primitive):
-  [Built-in Tools → use_skill](./builtin-tools.mdx#discovery-and-primitives-context_builder)
+  [Built-in Tools → use_skill](/docs/language/builtin-tools#discovery-and-primitives-context_builder)
 - `dev.skills` file resolution:
-  [Bundle namespaces → `{{skill.X}}`](./bundle-namespaces.mdx#skillx---slash-command-skill-files)
+  [Bundle namespaces → `{{skill.X}}`](/docs/language/bundle-namespaces#skillx---slash-command-skill-files)
 - The `dev.include` fragmentation block (separate from skills):
-  [Bundle namespaces → `{{include:path}}`](./bundle-namespaces.mdx#includepath---yaml-fragment-inlining)
+  [Bundle namespaces → `{{include:path}}`](/docs/language/bundle-namespaces#includepath---yaml-fragment-inlining)
 - Pure client-side slash palette (`ui.slash_commands`):
-  [Client Manifest](./client-manifest.mdx)
-- Bundle namespace deep dive (`{{prompt.X}}`, `{{skill.X}}`, `{{include:}}`): [Bundle namespaces](./bundle-namespaces.mdx)
+  [Client Manifest](/docs/language/client-manifest)
+- Bundle namespace deep dive (`{{prompt.X}}`, `{{skill.X}}`, `{{include:}}`): [Bundle namespaces](/docs/language/bundle-namespaces)
 - Skills your users write:
-  [User skills](../../reference/runtime/user-skills.mdx)
+  [User skills](/docs/reference/runtime/user-skills)

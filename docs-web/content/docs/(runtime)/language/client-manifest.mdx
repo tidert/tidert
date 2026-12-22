@@ -1,6 +1,11 @@
 ---
-description: "TideRT does not draw your screens: your product does, through the [API](../api/api-your-interface.md). The `ui:` block is where an app tells that interface how it wants to be shown, and where a few settings change what the runtime itself does."
+
 ---
+
+TideRT does not draw your screens: your product does, through the
+[API](/docs/api/api-your-interface). The `ui:` block is where an app tells
+that interface how it wants to be shown, and where a few settings change
+what the runtime itself does.
 
 The runtime checks `ui:` when it compiles the app (an unknown key is an
 error) and exposes it on `GET /v1/agents/{agent}` (`interface`) as well as
@@ -10,7 +15,7 @@ error) and exposes it on `GET /v1/agents/{agent}` (`interface`) as well as
 
 | Field | Effect in the runtime |
 |---|---|
-| `client_tools` | Tools the agent calls and your interface runs. See [A tool your interface runs](../../api/api-your-interface.mdx#a-tool-your-interface-runs). |
+| `client_tools` | Tools the agent calls and your interface runs. See [A tool your interface runs](/docs/api/api-your-interface#a-tool-your-interface-runs). |
 | `tool_calls.inject_intent` | Adds an `intent` parameter to every tool, in which the model says why it makes the call. The runtime removes it before the tool runs; your interface can show it. |
 | `features.show_work: false` | The conversation's events no longer carry the agent's text and reasoning as they stream: only the finished messages. |
 | `features.choices: false` | On WhatsApp and Telegram, the agent's answers never carry tap-to-answer options. On by default. |
@@ -55,6 +60,6 @@ follows the manifest shows only what the author turned on.
 
 ## Related
 
-- [Plug in your interface](../../api/api-your-interface.mdx)
-- [App config](./app-config.mdx)
-- [YAML building blocks](../concepts/yaml-surface.mdx)
+- [Plug in your interface](/docs/api/api-your-interface)
+- [App config](/docs/language/app-config)
+- [YAML building blocks](/docs/concepts/yaml-surface)

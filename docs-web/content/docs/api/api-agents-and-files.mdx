@@ -80,7 +80,7 @@ curl https://agents.example.com/v1/agents/my-shop-42be/functions/list_recent_ord
 
 ## User skills and prompt snippets
 
-When an agent enables [user skills](../reference/runtime/user-skills.mdx)
+When an agent enables [user skills](/docs/reference/runtime/user-skills)
 (`dev.allow_user_skills: true`), each end user can maintain personal procedures
 that the agent loads automatically when relevant:
 
@@ -113,7 +113,7 @@ and connect accounts per user:
 
 For products that already hold the user's upstream token on their backend, you
 can also deposit `mcp_tokens` in one round trip inside
-[`POST /v1/users/{id}/token`](./api-users.mdx#client-tokens-post-v1usersidtoken)
+[`POST /v1/users/{id}/token`](/docs/api/api-users#client-tokens-post-v1usersidtoken)
 or `/oauth/token`.
 
 ## File uploads and attachment downloads

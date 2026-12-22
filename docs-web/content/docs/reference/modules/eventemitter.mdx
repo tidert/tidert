@@ -40,13 +40,13 @@ call goes on unchanged; publishing never makes a tool call fail.
 
 | Event | Emitted by | `data` |
 |---|---|---|
-| `bash.command.executed` | [bash](./bash.mdx) `run`, exit code 0 | `command`, `exit_code`, `duration_ms` |
+| `bash.command.executed` | [bash](/docs/reference/modules/bash) `run`, exit code 0 | `command`, `exit_code`, `duration_ms` |
 | `bash.command.failed` | bash `run`, non-zero exit code | `command`, `exit_code`, `duration_ms` |
 | `bash.command.timed_out` | bash `run`, timed out | `command`, `duration_ms` |
-| `http.request.success` | [http](./http.mdx), a response was received (any status) | `url`, `method`, `status_code`, `content_type` |
+| `http.request.success` | [http](/docs/reference/modules/http), a response was received (any status) | `url`, `method`, `status_code`, `content_type` |
 | `http.request.timeout` | http, the request timed out | `url`, `method`, `timeout` |
 | `http.request.error` | http, the request failed | `url`, `method`, `error` |
-| `<module>.browser.live` | [browser](./browser.mdx) / [web](./web.mdx), live view started or stopped | `active`, `url` (when starting) |
+| `<module>.browser.live` | [browser](/docs/reference/modules/browser) / [web](/docs/reference/modules/web), live view started or stopped | `active`, `url` (when starting) |
 | `<module>.browser.frame` | browser / web, one screencast frame | `frame` (base64 image), `url` |
 
 The browser events are forwarded to the session's live view (as
@@ -74,5 +74,5 @@ when it is full, and nothing is kept across restarts.
 
 ## Related
 
-- [bash](./bash.mdx), [http](./http.mdx), [browser](./browser.mdx) - the modules that emit events
-- [Module reference](./index.mdx)
+- [bash](/docs/reference/modules/bash), [http](/docs/reference/modules/http), [browser](/docs/reference/modules/browser) - the modules that emit events
+- [Module reference](/docs/reference/modules)

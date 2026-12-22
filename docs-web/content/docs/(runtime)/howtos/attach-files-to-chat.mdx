@@ -10,11 +10,11 @@ The composer accepts files in three ways:
 
 - **Paperclip button**: opens the native file picker, scoped
   to the categories declared in
-  [`app.attachments`](../language/app-config.mdx) (`image`,
+  [`app.attachments`](/docs/language/app-config) (`image`,
   `document`, `audio`, `video`, or `*`/`all`). Also needs
   `ui.features.attachments: true` and
   `ui.composer.file_upload: true` - see
-  [Client manifest](../language/client-manifest.mdx).
+  [Client manifest](/docs/language/client-manifest).
 - **Drag-and-drop**: drop a file or a batch anywhere over the
   message area while the composer is focused.
 - **Paste from clipboard**: a screenshot pasted from the
@@ -150,7 +150,7 @@ section is skipped entirely on turns with nothing attached,
 instead of injecting an empty line.
 
 `filesystem` is scoped to the session's workdir by default (see
-[Workdir sandbox](../../reference/runtime/workdir-sandbox.mdx)) - the
+[Workdir sandbox](/docs/reference/runtime/workdir-sandbox)) - the
 grant above sees `attachments/` alongside anything else in that
 workdir, not the rest of the filesystem.
 
@@ -195,10 +195,10 @@ Check, in order:
 
 ## Going further
 
-- The schema field: [`app.attachments`](../language/app-config.mdx)
-- [Client manifest](../language/client-manifest.mdx) - the
+- The schema field: [`app.attachments`](/docs/language/app-config)
+- [Client manifest](/docs/language/client-manifest) - the
   `ui.features.attachments` / `ui.composer.file_upload` toggles
   that show the paperclip button
-- [Workdir sandbox](../../reference/runtime/workdir-sandbox.mdx) - how
+- [Workdir sandbox](/docs/reference/runtime/workdir-sandbox) - how
   `filesystem` gets scoped to the session workdir
-- [filesystem module](../../reference/modules/filesystem.mdx)
+- [filesystem module](/docs/reference/modules/filesystem)

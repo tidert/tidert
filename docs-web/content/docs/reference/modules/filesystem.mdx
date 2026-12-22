@@ -6,8 +6,8 @@ sidebar_label: "filesystem"
 
 Read, write, edit and search files in the agent's own workdir. This is the
 module an app uses to work on a project: source files, config, generated
-output. Git-backed change tracking is the separate [workspace](./workspace.mdx)
-module; shell file ops like `mv`/`cp` live in [bash](./bash.mdx).
+output. Git-backed change tracking is the separate [workspace](/docs/reference/modules/workspace)
+module; shell file ops like `mv`/`cp` live in [bash](/docs/reference/modules/bash).
 
 <Callout type="idea" title="Exact tools and parameters">
 
@@ -54,12 +54,12 @@ also searches every mount**, and any hit inside a mount comes back with a
 `mount:<name>/...` prefix in its path - so you can tell a reference hit from a
 workdir hit and read it back by that exact path. Pass the `mount` param only to
 restrict a search to one mount. `write`/`edit`/`delete` inside a mount are always
-rejected. Full sandboxing rules: [Workdir Sandbox](../runtime/workdir-sandbox.mdx#mounts-a-second-read-only-folder-independent-of-the-workdir).
+rejected. Full sandboxing rules: [Workdir Sandbox](/docs/reference/runtime/workdir-sandbox#mounts-a-second-read-only-folder-independent-of-the-workdir).
 
 ## A working app
 
 A minimal app that grants the whole filesystem surface and tells the agent how
-to use it. Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](../../(runtime)/language/agents.mdx#where-the-model-runs-directly-or-through-your-gateway)).
+to use it. Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](/docs/language/agents#where-the-model-runs-directly-or-through-your-gateway)).
 
 ```yaml
 app:
@@ -91,7 +91,7 @@ tools:
 
 ## Related
 
-- [Built-in tools](../../(runtime)/language/builtin-tools.mdx)
-- [bash](./bash.mdx) - shell file ops (`mv`, `cp`, ...)
-- [workspace](./workspace.mdx) - git-backed change tracking
-- [Workdir Sandbox](../runtime/workdir-sandbox.mdx) - `allowed_paths` and `mounts`
+- [Built-in tools](/docs/language/builtin-tools)
+- [bash](/docs/reference/modules/bash) - shell file ops (`mv`, `cp`, ...)
+- [workspace](/docs/reference/modules/workspace) - git-backed change tracking
+- [Workdir Sandbox](/docs/reference/runtime/workdir-sandbox) - `allowed_paths` and `mounts`

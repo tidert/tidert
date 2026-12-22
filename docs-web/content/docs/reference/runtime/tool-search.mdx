@@ -132,7 +132,7 @@ benchmark (57.4% first, 81.5% in the first 4).
 ## Isolation and permissions
 
 - A search only ranks the tools the agent is granted: the index is built after
-  the [gates](../../(runtime)/tutorial/security-02-gates.mdx) (capabilities, risk, hidden
+  the [gates](/docs/tutorial/security-02-gates) (capabilities, risk, hidden
   tools). A tool the agent may not call is never found, by name, by words or by
   meaning, and is never sent to a decision model.
 - Each user has the index of their own tools. MCP servers can give users
@@ -279,6 +279,6 @@ other.
 
 ## Related
 
-- [`context_builder`](../modules/context_builder.mdx): `search_tools`, `get_tool`, `execute_tool`.
-- [`decide`](../modules/decide.mdx): the same decision models, as a tool for your agents.
-- [Gates](../../(runtime)/tutorial/security-02-gates.mdx): what an agent may call.
+- [`context_builder`](/docs/reference/modules/context_builder): `search_tools`, `get_tool`, `execute_tool`.
+- [`decide`](/docs/reference/modules/decide): the same decision models, as a tool for your agents.
+- [Gates](/docs/tutorial/security-02-gates): what an agent may call.

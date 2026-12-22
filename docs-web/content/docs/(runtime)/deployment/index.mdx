@@ -7,14 +7,14 @@ description: "How to ship TideRT apps: local installs and production hardening t
 
 | Page | What it covers |
 |------|----------------|
-| [Production checklist](../language/production.mdx) | Harden `app.yaml` (capabilities, credentials, sandbox) |
-| [Multi-tenant installs](../language/multi-tenant.mdx) | System-wide vs per-user apps |
+| [Production checklist](/docs/language/production) | Harden `app.yaml` (capabilities, credentials, sandbox) |
+| [Multi-tenant installs](/docs/language/multi-tenant) | System-wide vs per-user apps |
 
 ## On your machine
 
-1. Install TideRT ([Install](../install.mdx)) and start `tided`.
+1. Install TideRT ([Install](/docs/install)) and start `tided`.
 2. `tide install ./my-app` compiles the app and reports what is wrong.
-3. `tide chat my-app`, or call it through [the API](../../api/api-index.mdx).
+3. `tide chat my-app`, or call it through [the API](/docs/api/api-index).
 
 ## In production
 
@@ -44,7 +44,7 @@ its environment blocks.
 
 Whichever way:
 
-- `TIDE_AUTH__ENABLED=true` with your identity provider ([Authentication](../language/auth.mdx)),
+- `TIDE_AUTH__ENABLED=true` with your identity provider ([Authentication](/docs/language/auth)),
   before the runtime listens on anything but `127.0.0.1`;
 - TLS at a reverse proxy in front, and `TIDE_SERVER__PUBLIC_BASE_URL` set to
   the public address;
@@ -105,7 +105,7 @@ Two things are yours to set:
 
 - **Retry.** Clients of the API send the message again on `503` and while the
   runtime does not answer, with the same
-  [`Idempotency-Key`](../../api/api-index.mdx#tracing-idempotency-and-limits), so a
+  [`Idempotency-Key`](/docs/api/api-index#tracing-idempotency-and-limits), so a
   message is never taken twice.
 
 A process killed outright loses no recorded message. The turn it cut is closed
@@ -119,7 +119,7 @@ it acts again.
 - Declare `security.credentials_schema` for user-supplied keys
 - Prefer deny lists for write / shell when the agent is read-only
 - Keep secrets in `{{secret.X}}`, never inline in git
-- See [YAML building blocks](../concepts/yaml-surface.mdx)
+- See [YAML building blocks](/docs/concepts/yaml-surface)
 
 ## Context and memory
 
@@ -138,7 +138,7 @@ runtime:
 they are relevant. `tree` lets a compaction take a summary written in
 the background, with no model call. Both are off by default. Every
 setting, its environment variable and its default are listed in
-[Daemon settings](../language/context-management.mdx#daemon-settings-config-file-or-environment).
+[Daemon settings](/docs/language/context-management#daemon-settings-config-file-or-environment).
 An app's own `runtime.context`, in its `app.yaml`, sets its budget,
 strategy and whether its memory is shared across a user's conversations.
 
@@ -399,7 +399,7 @@ forecast, labelled so; what the replay really cost is measured as it runs.
 
 The gateway never calls a runtime. A run waits until a runner next to the
 runtime under test takes it (`tided eval-runner`, see
-[Replay a conversation](../howtos/replay-a-conversation.mdx#run-replays-from-the-dashboard)).
+[Replay a conversation](/docs/howtos/replay-a-conversation#run-replays-from-the-dashboard)).
 The runner reports each conversation as it starts, so the page follows the
 run live, and reads the run's spend before each message: the run stops at
 its budget, or when someone presses Stop. Each replay and its original also

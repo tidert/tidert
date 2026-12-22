@@ -130,14 +130,14 @@ which is what `hello.yaml` uses: an interactive multi-turn chat.
 agent once, and returns it through `runtime.output`. `background`
 hands control to the daemon, which wakes the agent on cron
 schedules, HTTP webhooks, RSS feeds, and the rest of the channel
-providers documented in [Channels](./channels.mdx). The
+providers documented in [Channels](/docs/language/channels). The
 `one_shot` input/output contract is detailed in
-[App Configuration → runtime](./app-config.mdx#runtime).
+[App Configuration → runtime](/docs/language/app-config#runtime).
 
 A fourth value, `pipeline`, exists in the schema but the compiler
 rejects it outright (`mode: pipeline is not executed by the
 daemon`) - to chain apps together, use a `flow:` graph or `call_app`
-instead. See [Composition](./composition.mdx).
+instead. See [Composition](/docs/language/composition).
 
 ## Using different providers
 
@@ -191,7 +191,7 @@ brain:
 ```
 
 `provider` is a free-form label, not validated against a catalog -
-see [Agents → Brain](./agents.mdx#brain) for exactly what is and
+see [Agents → Brain](/docs/language/agents#brain) for exactly what is and
 isn't checked at compile time.
 
 For local model servers, the shape is the same; you point
@@ -216,7 +216,7 @@ on for local models. Small or older local models sometimes answer
 with a tool call shaped as plain text anyway even though they got
 the real schema; when that happens a format-recovery parser tries
 to salvage a call out of the text before giving up - see
-[Tools → When a model answers in plain text instead of calling a tool](./tools.mdx#when-a-model-answers-in-plain-text-instead-of-calling-a-tool).
+[Tools → When a model answers in plain text instead of calling a tool](/docs/language/tools#when-a-model-answers-in-plain-text-instead-of-calling-a-tool).
 
 ## Useful CLI commands
 
@@ -233,10 +233,10 @@ tide sessions <app-id>                   # list recent sessions
 ## Next steps
 
 Once `hello.yaml` is running, the natural next page is
-[App Configuration](./app-config.mdx) for the full reference of
-the YAML surface. From there, [Agents](./agents.mdx) covers brain
-fallback and multi-agent setups, [Tools](./tools.mdx) explains how
+[App Configuration](/docs/language/app-config) for the full reference of
+the YAML surface. From there, [Agents](/docs/language/agents) covers brain
+fallback and multi-agent setups, [Tools](/docs/language/tools) explains how
 tool schemas reach the LLM, and
-[Context Management](./context-management.mdx) goes into
-compaction and token budgeting. [Examples](./examples.mdx) has
+[Context Management](/docs/language/context-management) goes into
+compaction and token budgeting. [Examples](/docs/language/examples) has
 end-to-end real apps if you'd rather learn by reading whole YAMLs.

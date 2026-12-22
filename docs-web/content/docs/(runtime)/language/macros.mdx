@@ -26,12 +26,12 @@ dev:
       path: skills/review.md
 ```
 
-Full reference: [Skills System](./skills.mdx).
+Full reference: [Skills System](/docs/language/skills).
 
 ### Reusable orchestration → **Flows**
 
 For deterministic graphs (triage → specialist → approval → output),
-use the [`flow:` block](./flows.mdx). Flow nodes (agent, tool,
+use the [`flow:` block](/docs/language/flows). Flow nodes (agent, tool,
 parallel, approval, decision, terminal) compose with a fully
 implemented runtime, schema validation, and reachability checks.
 
@@ -39,8 +39,8 @@ implemented runtime, schema validation, and reachability checks.
 
 For sharing prompt content across agents, use the
 filesystem-backed namespaces (`{{prompt.X}}`, `{{skill.X}}`, `{{include:path}}`) - verified in
-[Expressions → Namespaces](./expressions.mdx#namespaces) and
-documented further in [Bundle namespaces](./bundle-namespaces.mdx).
+[Expressions → Namespaces](/docs/language/expressions#namespaces) and
+documented further in [Bundle namespaces](/docs/language/bundle-namespaces).
 
 ```yaml
 agents:
@@ -55,17 +55,17 @@ agents:
 
 For composable multi-step flows where each step is itself an agent
 turn, use the multi-agent pattern via `Agent(...)` - coordinator
-spawns specialists. See [Multi-Agent](./multi-agent.mdx).
+spawns specialists. See [Multi-Agent](/docs/language/multi-agent).
 
 ## Cross-references
 
 - Top-level blocks:
-  [App Configuration](./app-config.mdx#top-level-blocks-appdefinition)
+  [App Configuration](/docs/language/app-config#top-level-blocks-appdefinition)
 - Skills (the closest match for "user-callable reusable commands"):
-  [Skills System](./skills.mdx)
+  [Skills System](/docs/language/skills)
 - Flows (the closest match for "scripted orchestration"):
-  [Flows](./flows.mdx)
+  [Flows](/docs/language/flows)
 - Bundle namespaces (`{{prompt.X}}`, `{{include:}}`):
-  [Bundle namespaces](./bundle-namespaces.mdx)
+  [Bundle namespaces](/docs/language/bundle-namespaces)
 - Multi-agent coordination:
-  [Multi-Agent](./multi-agent.mdx)
+  [Multi-Agent](/docs/language/multi-agent)

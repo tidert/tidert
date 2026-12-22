@@ -14,7 +14,7 @@ Injection depends on tool_injection mode:
 
 | Tool | Role |
 |------|------|
-| `search_tools` | Three modes: `query` (ranked by meaning and keywords, see [Tool search](../runtime/tool-search.mdx)), `category` (list tools in a domain, paginated), **no args** (list domains). |
+| `search_tools` | Three modes: `query` (ranked by meaning and keywords, see [Tool search](/docs/reference/runtime/tool-search)), `category` (list tools in a domain, paginated), **no args** (list domains). |
 | `get_tool` | Full schema for one tool |
 | `execute_tool` | Run a tool by name + `params` object |
 | `run_parallel` | Concurrent calls via `tasks: [{tool, args}, ...]` (legacy `actions`/`name`/`params` also accepted) |
@@ -35,11 +35,11 @@ Injection depends on tool_injection mode:
 `kv(key, value?)`, `kv(key, delete=true)`, `kv(list=true)`.
 
 Use `search_tools` to browse by category, `background_run(watch=true, ...)`
-for a watch loop, and [`scheduler`](./scheduler.mdx) for recurring
+for a watch loop, and [`scheduler`](/docs/reference/modules/scheduler) for recurring
 session wake-ups.
 
 ## Related
 
-- [Built-in tools](../../(runtime)/language/builtin-tools.mdx)
-- [Primitives](../../(runtime)/language/primitives.mdx)
-- [Tools / injection](../../(runtime)/language/tools.mdx)
+- [Built-in tools](/docs/language/builtin-tools)
+- [Primitives](/docs/language/primitives)
+- [Tools / injection](/docs/language/tools)

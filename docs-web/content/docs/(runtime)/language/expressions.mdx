@@ -110,17 +110,17 @@ substitution) at runtime, using their own engines:
 
 - **Flow routes** (`flow:` block, `routes[].when`) - boolean
   expressions over the flow context (`category == 'refund'`, `approvals.gate == 'approve'`, `default`). Documented in
-  [Flows](./flows.mdx). The schema only checks the `when` field is
+  [Flows](/docs/language/flows). The schema only checks the `when` field is
   a non-empty string - the syntax is validated when the route
   fires.
 - **Hook conditions** (`runtime.hooks[].condition`) - declarative
   condition tree (`context_pressure`, `tool_calls`, `tool_failed`, `content_contains`, `error_type`, `expression`, plus composite
   `all_of`/`any_of`/`not`). Documented in
-  [Tool Hooks](./tool-hooks.mdx).
+  [Tool Hooks](/docs/language/tool-hooks).
 - **Channel activation `prepare:` steps** - module action results
   are bound to a name (`as: caller`) and become available as
   `{{caller.X}}` in subsequent activations of the same channel.
-  Documented in [Channels](./channels.mdx).
+  Documented in [Channels](/docs/language/channels).
 
 These engines accept richer syntax than the template resolver -
 boolean operators, dotted paths, comparisons. But they are
@@ -145,11 +145,11 @@ dev:
 ## Cross-references
 
 - Flow route expressions (`when:`):
-  [Flows](./flows.mdx#routes-and-edges)
+  [Flows](/docs/language/flows#routes-and-edges)
 - Hook conditions (registered conditions + composite operators):
-  [Tool Hooks](./tool-hooks.mdx)
+  [Tool Hooks](/docs/language/tool-hooks)
 - Channel activation pipeline (`prepare:`):
-  [Channels (Bidirectional I/O)](./channels.mdx)
+  [Channels (Bidirectional I/O)](/docs/language/channels)
 - Bundle namespaces deep dive (`{{prompt.X}}`, `{{include:}}`,
   frontmatter, hot reload):
-  [Bundle namespaces](./bundle-namespaces.mdx)
+  [Bundle namespaces](/docs/language/bundle-namespaces)

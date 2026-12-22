@@ -3,7 +3,7 @@ title: "Advanced 10 - Parallel tool execution with run_parallel"
 sidebar_label: "Advanced 10: run_parallel"
 ---
 
-[Tutorial 4](./tutorial-04-multi-agent.mdx) showed how to spawn parallel
+[Tutorial 4](/docs/tutorial/tutorial-04-multi-agent) showed how to spawn parallel
 **sub-agents**. That's the right pattern when the work needs
 distinct system prompts or specialised brains. For the simpler
 case - **fire N independent tool calls and wait for all of
@@ -29,7 +29,7 @@ in the agent's view, N parallel calls internally.
 The constraint: the calls must be **independent**.
 If call B needs the result of call A, you want sequential
 chaining (a normal agent loop) or a hook pipe
-([Advanced 7](./advanced-07-pipe.mdx)), not parallel
+([Advanced 7](/docs/tutorial/advanced-07-pipe)), not parallel
 fan-out.
 
 ## The YAML
@@ -88,7 +88,7 @@ tools:
 `run_parallel` is a meta-tool exposed by `context_builder`
 (auto-loaded) and always available - like `background_run`, it
 bypasses the gate chain entirely (`meta_tool_bypass`, see
-[Security architecture](../language/security.mdx#what-never-reaches-the-gate-chain-at-all)),
+[Security architecture](/docs/language/security#what-never-reaches-the-gate-chain-at-all)),
 so the `grant` row above is harmless but not what makes it
 callable.
 
@@ -166,7 +166,7 @@ fetches are reported alongside the successful ones, the agent
 decides what to do with the partial result.
 
 To **abort siblings on first failure**, fall back to spawning a
-sub-agent ([Tutorial 4](./tutorial-04-multi-agent.mdx)) - sub-agents have
+sub-agent ([Tutorial 4](/docs/tutorial/tutorial-04-multi-agent)) - sub-agents have
 isolated lifecycles and can be cancelled cleanly. `run_parallel`
 is for "best-effort batch", sub-agent spawn is for "ordered
 operation with cleanup semantics".
@@ -193,10 +193,10 @@ the smallest and the cheapest.
 
 - The full primitive reference (every parameter, the
   result schema, error semantics):
-  [Execution primitives](../language/primitives.mdx).
+  [Execution primitives](/docs/language/primitives).
 - The companion `background_run` primitive for long-running
   fire-and-forget calls:
-  [Advanced 9 - background_run](./advanced-09-bgrun.mdx).
+  [Advanced 9 - background_run](/docs/tutorial/advanced-09-bgrun).
 - For a richer parallel pattern with isolated
   sub-agents:
-  [Tutorial 4 - Multi-agent team](./tutorial-04-multi-agent.mdx).
+  [Tutorial 4 - Multi-agent team](/docs/tutorial/tutorial-04-multi-agent).

@@ -6,8 +6,8 @@ sidebar_label: "web"
 
 Answer from the live web: `search` finds sources, `fetch` pulls a page back as
 clean text/markdown (not raw HTML). This is the module for research and
-question-answering; for driving a page interactively use [browser](./browser.mdx),
-for raw API calls use [http](./http.mdx).
+question-answering; for driving a page interactively use [browser](/docs/reference/modules/browser),
+for raw API calls use [http](/docs/reference/modules/http).
 
 <Callout type="idea" title="Exact tools and parameters">
 
@@ -28,7 +28,7 @@ The default search backend is DuckDuckGo (no API key). Module `config` can set
 
 ## A working app
 
-Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](../../(runtime)/language/agents.mdx#where-the-model-runs-directly-or-through-your-gateway)).
+Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](/docs/language/agents#where-the-model-runs-directly-or-through-your-gateway)).
 
 ```yaml
 app:
@@ -61,5 +61,5 @@ tools:
 
 ## Related
 
-- [http](./http.mdx) - raw HTTP verbs and requests
-- [browser](./browser.mdx) - interactive browser control
+- [http](/docs/reference/modules/http) - raw HTTP verbs and requests
+- [browser](/docs/reference/modules/browser) - interactive browser control

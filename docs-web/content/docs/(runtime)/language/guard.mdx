@@ -10,7 +10,7 @@ mentioned. Permissions cannot see that. The tool is allowed; this call is the
 mistake.
 
 The **guard** checks a call right before it runs. A small, fast
-[decision model](../../reference/modules/decide.mdx) reads what the user wrote and
+[decision model](/docs/reference/modules/decide) reads what the user wrote and
 what the call would do, and answers the questions you wrote in plain language.
 If the answer is no, the call is blocked, or the user is asked first.
 
@@ -29,7 +29,7 @@ security:
 
 That is a complete guard: before those two tools run, the model checks that the
 user asked for it. If not, the user gets the usual
-[approval request](../tutorial/security-01-approval.mdx), and decides.
+[approval request](/docs/tutorial/security-01-approval), and decides.
 
 The server needs a decision model, set once for all apps:
 
@@ -61,7 +61,7 @@ flowchart LR
     U -- no --> T[ask the user, or block]
 ```
 
-The guard comes after [capabilities](./security.mdx) and never loosens them: a
+The guard comes after [capabilities](/docs/language/security) and never loosens them: a
 denied tool stays denied. If a person has just approved this very call, the
 rules that ask are satisfied, so nobody is asked twice. Rules that block still
 apply.
@@ -149,7 +149,7 @@ It carries the rule's `message`, or by default *You did not ask for this action
 yourself. Do you want it done?* The model's reasons and probabilities never
 reach the user; they stay in the trace.
 
-Clients of the [public API](../../reference/runtime/index.mdx) receive, on
+Clients of the [public API](/docs/reference/runtime) receive, on
 `approval.requested`, a `guard` object with the `rule` and every language of its
 `message`, and a `reason` in the default language. Show the message in your
 user's language.
@@ -209,7 +209,7 @@ rest. It follows `on_failure`.
 
 1. Set `mode: observe` and use the app. Nothing is stopped.
 2. Read the decisions. Each judged call carries `tide.tool.guard.decision`,
-   `.rule`, `.reason` and `.ms` on its span in the [trace](../deployment/index.mdx#traces-of-agent-turns),
+   `.rule`, `.reason` and `.ms` on its span in the [trace](/docs/deployment#traces-of-agent-turns),
    and a `security_decision` event in its session.
 3. Reword the rules that stop good calls, or move their threshold.
 4. Remove `mode` to enforce.
@@ -230,7 +230,7 @@ Answers took 0.31 s at the median and 0.48 s at the 95th percentile. The sample
 is small and your tools are different: observe before you enforce.
 
 A decision model can be wrong. Use the guard for mistakes that permissions
-cannot see, and keep [capabilities](./security.mdx) for what must never happen:
+cannot see, and keep [capabilities](/docs/language/security) for what must never happen:
 `deny` does not depend on a model.
 
 ## What leaves the server
@@ -243,6 +243,6 @@ behind your gateway, if this must not leave your network.
 
 ## Related
 
-- [Security](./security.mdx): grant, approve and deny
-- [Tool hooks](./tool-hooks.mdx): refuse a shell command by its text, with no model
-- [decide module](../../reference/modules/decide.mdx): the same models, as a tool for your agent
+- [Security](/docs/language/security): grant, approve and deny
+- [Tool hooks](/docs/language/tool-hooks): refuse a shell command by its text, with no model
+- [decide module](/docs/reference/modules/decide): the same models, as a tool for your agent

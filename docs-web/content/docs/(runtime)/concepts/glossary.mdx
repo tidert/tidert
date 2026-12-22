@@ -14,7 +14,7 @@ description: "Terms used when writing TideRT app YAML."
 | **Channel** | Background I/O declared under `tools.modules.channels.config.providers` (webhook, cron, rss, telegram, discord, whatsapp, …). |
 | **Compaction** | Summarising or trimming old messages when context fills up (`brain.context` / `compact_context` hooks). |
 | **Context window** | Token budget for a model call. Often set via `agents[].brain.context`. |
-| **Coordinator** | Agent that delegates with the `agent` tool (`role: coordinator`). Can only spawn ids listed in its own `delegate_to` - see [Multi-agent](../language/multi-agent.mdx). |
+| **Coordinator** | Agent that delegates with the `agent` tool (`role: coordinator`). Can only spawn ids listed in its own `delegate_to` - see [Multi-agent](/docs/language/multi-agent). |
 | **Credential** | Named secret referenced from YAML (`{{secret.X}}` or credential refs on the brain). |
 | **Discovery** | Tool injection where the model uses `search_tools` / `get_tool` instead of seeing every schema up front. |
 | **FQN** | Fully-qualified tool id: `module.action` (example `filesystem.write`). |

@@ -1,6 +1,11 @@
 ---
-description: "Background apps activate without a live chat turn. State is held in background sessions (per user / app), routed by [channel providers](40-channels.md), and executed by tide-background + the daemon."
+
 ---
+
+Background apps activate without a live chat turn. State is held in
+background sessions (per user / app), routed by
+[channel providers](/docs/language/channels), and executed by
+tide-background + the daemon.
 
 ## Session limits
 
@@ -25,7 +30,7 @@ session instead of one shared thread - that's a per-provider
 concern, not a top-level runtime setting: set `activation.session`
 to a template (e.g. `"{{event.payload.user_id}}"`) and
 `activation.owner` on the channel provider. See
-[Channels → Activation](./channels.mdx#activation).
+[Channels → Activation](/docs/language/channels#activation).
 
 ## Wiring
 
@@ -35,12 +40,12 @@ to a template (e.g. `"{{event.payload.user_id}}"`) and
 
 Exact REST paths and payload fields: verify against the running
 daemon's own OpenAPI docs. See
-[Channels](./channels.mdx) for the YAML shape.
+[Channels](/docs/language/channels) for the YAML shape.
 
 Session wake-ups from an agent turn:
-[scheduler.schedule](../../reference/modules/scheduler.mdx).
+[scheduler.schedule](/docs/reference/modules/scheduler).
 
 ## Related
 
-- [Channels](./channels.mdx)
-- [Primitives](./primitives.mdx)
+- [Channels](/docs/language/channels)
+- [Primitives](/docs/language/primitives)

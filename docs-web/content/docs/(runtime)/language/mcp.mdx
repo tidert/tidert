@@ -27,7 +27,7 @@ tools:
 
 A user can also install a server once for themselves and apps then
 reference it by its id; see
-[Install an MCP server](../howtos/install-an-mcp-server.mdx).
+[Install an MCP server](/docs/howtos/install-an-mcp-server).
 
 ## Remote servers (SSE / streamable HTTP)
 
@@ -59,7 +59,7 @@ For a server that needs a real OAuth exchange rather than a static bearer
 token, an inline `auth:` block (`type`, `client_id`, `client_secret`,
 `scopes`, `authorize_url`, `token_url`, `pkce`, ...) exists for advanced
 cases, but prefer a per-user install with its OAuth connect flow - it's what
-the [install howto](../howtos/install-an-mcp-server.mdx) covers, and it
+the [install howto](/docs/howtos/install-an-mcp-server) covers, and it
 avoids hand-rolling a token refresh cycle in your own app.
 
 ## Tools of a host application
@@ -92,6 +92,6 @@ when the server advertises them.
 
 ## Related
 
-- [mcp module](../../reference/modules/mcp.mdx)
-- [Install an MCP server](../howtos/install-an-mcp-server.mdx)
-- [YAML building blocks](../concepts/yaml-surface.mdx)
+- [mcp module](/docs/reference/modules/mcp)
+- [Install an MCP server](/docs/howtos/install-an-mcp-server)
+- [YAML building blocks](/docs/concepts/yaml-surface)

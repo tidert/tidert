@@ -21,13 +21,13 @@ TIDE_CONNECTORS_SECRET=...        # shared secret between the runtime and the se
 TideRT does not include a connector service yet. Without these variables
 the `connector` module exposes no tools, and the `/api/connectors/*`
 routes have nothing to serve. Until then, reach outside services through
-their MCP servers ([mcp](./mcp.mdx)).
+their MCP servers ([mcp](/docs/reference/modules/mcp)).
 
 ## Connectors or MCP
 
 When a connector service is connected, a connector needs **no server
 URL**, the user connects the account in one click, and its actions show up
-as ordinary tools. Prefer `connector` over [`mcp`](./mcp.mdx) when a
+as ordinary tools. Prefer `connector` over [`mcp`](/docs/reference/modules/mcp) when a
 connector fits; use `mcp` for a service no connector covers.
 
 ## How it works
@@ -71,7 +71,7 @@ connect.
 
 ## A working app
 
-Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](../../(runtime)/language/agents.mdx#where-the-model-runs-directly-or-through-your-gateway)).
+Compiles as-is. The brain calls the provider directly with your key; on a runtime connected to a TideRT gateway, use a model the gateway serves instead (see [where the model runs](/docs/language/agents#where-the-model-runs-directly-or-through-your-gateway)).
 
 ```yaml
 app:
@@ -105,5 +105,5 @@ actions - the runtime simply injects nothing for services that aren't connected.
 
 ## Related
 
-- [mcp](./mcp.mdx) - raw MCP servers, the fallback when no connector fits
-- [channels](./channels.mdx) - inbound connector *events* for background apps
+- [mcp](/docs/reference/modules/mcp) - raw MCP servers, the fallback when no connector fits
+- [channels](/docs/reference/modules/channels) - inbound connector *events* for background apps

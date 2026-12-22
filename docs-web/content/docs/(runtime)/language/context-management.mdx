@@ -10,7 +10,7 @@ description: "Model context windows are finite. TideRT helps you keep long chats
 | System prompt | Your `system_prompt` and related injects |
 | Tool schemas | Larger when many modules are granted |
 | Conversation history | Grows every turn |
-| Working memory | The goal, tasks and facts the agent saved with the [`memory` module](../../reference/modules/memory.mdx), when the app declares it |
+| Working memory | The goal, tasks and facts the agent saved with the [`memory` module](/docs/reference/modules/memory), when the app declares it |
 | Recalled passages | Earlier messages brought back by [recall](#recall-memory-beyond-the-visible-context), when it is on |
 
 When **token pressure** (used / max) crosses your threshold,
@@ -52,7 +52,7 @@ Clients get the split in three places:
 - the `context_tokens` event, field `breakdown` (without `tool_list`);
 - the session's `context`, field `breakdown`;
 - `GET /v1/conversations/{id}/context`, and the `context` event of the
-  [public stream](../../api/api-your-interface.mdx#4-render-each-sse-event).
+  [public stream](/docs/api/api-your-interface#4-render-each-sse-event).
 
 A visitor of an embedded agent, and anyone using an app that hides its work
 (`ui.features.show_work: false`), sees the parts but never `tool_list`: tool
@@ -125,7 +125,7 @@ agents:
         keep_recent: 8
 ```
 
-Full field list: [App configuration](./app-config.mdx).
+Full field list: [App configuration](/docs/language/app-config).
 
 ## Context sections
 
@@ -606,12 +606,12 @@ To let an app remember a user from one conversation to the next, set
 - Keep `memory: session` unless your users expect the agent to
   remember them across conversations.
 - Grant fewer tools if tool schemas dominate the window
-  ([discovery](../tutorial/advanced-03-discovery.mdx)).
+  ([discovery](/docs/tutorial/advanced-03-discovery)).
 
 ## Related
 
-- [Project memory](./rules.mdx) - `memory_index` and the context builtins
-- [`memory` module](../../reference/modules/memory.mdx) - goal, tasks and facts the agent saves itself
-- [App config - context](./app-config.mdx)
-- [Hooks](./tool-hooks.mdx)
-- [YAML building blocks](../concepts/yaml-surface.mdx)
+- [Project memory](/docs/language/rules) - `memory_index` and the context builtins
+- [`memory` module](/docs/reference/modules/memory) - goal, tasks and facts the agent saves itself
+- [App config - context](/docs/language/app-config)
+- [Hooks](/docs/language/tool-hooks)
+- [YAML building blocks](/docs/concepts/yaml-surface)

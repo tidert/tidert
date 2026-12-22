@@ -1,6 +1,11 @@
 ---
-description: "Complete app YAML sketches. Prefer tool names from [YAML building blocks](../concepts/yaml-surface.md). Top-level blocks: `app`, `runtime`, `agents`, `tools`, `security`, `ui`, `dev`, `flow`, plus optional templates / requirements / docs / ..."
+
 ---
+
+Complete app YAML sketches. Prefer tool names from
+[YAML building blocks](/docs/concepts/yaml-surface). Top-level blocks:
+`app`, `runtime`, `agents`, `tools`, `security`, `ui`, `dev`, `flow`,
+plus optional templates / requirements / docs / ...
 
 `channels:` lives under `tools:` (not top-level).
 
@@ -265,7 +270,7 @@ agents:
 
 Read-only filesystem + database access, with explicit
 `grant:` / `deny:` and `max_risk_level: low`. Demonstrates
-the security model in [Security](./security.mdx).
+the security model in [Security](/docs/language/security).
 
 ```yaml title="app.yaml"
 app:
@@ -329,7 +334,7 @@ coordinator is required, not optional: it both builds the automatic
 "Available specialists" prompt block and is the actual runtime
 authorization list - a coordinator can only spawn an id that's in
 its own `delegate_to`, even with `agent_spawn` granted and `worker`
-a real agent in the file. See [Multi-agent](./multi-agent.mdx).
+a real agent in the file. See [Multi-agent](/docs/language/multi-agent).
 
 ```yaml title="app.yaml"
 app:
@@ -383,7 +388,7 @@ ui:
   greeting: "Multi-agent system ready."
 ```
 
-See [Multi-agent](./multi-agent.mdx) for real `agent` modes
+See [Multi-agent](/docs/language/multi-agent) for real `agent` modes
 (`agent`/`task`, batch `agents`, `wait`, `list`, `cancel`). There
 is no `reassign` tool param in this build.
 ## 9 · Background mode with channel providers
@@ -391,7 +396,7 @@ is no `reassign` tool param in this build.
 A daemon app that sweeps an inbox folder every 10 minutes and
 emits an hourly summary. TideRT has no file watcher: polling on
 a cron is how you pick up new files today. See
-[Channels](./channels.mdx) for the adapters that arm.
+[Channels](/docs/language/channels) for the adapters that arm.
 
 ```yaml title="app.yaml"
 app:
@@ -457,7 +462,7 @@ dev:
 > the provider's `activation.session` (`per_event` default, or a
 > template like `{{event.payload.user_id}}` to group one user's
 > events into a recurring session) - see
-> [Background Sessions](./background-sessions.mdx).
+> [Background Sessions](/docs/language/background-sessions).
 
 ## 10 · Parallel execution + background tasks
 
@@ -606,13 +611,13 @@ ui:
 
 **Key takeaways:**
 
-- The `cron` [channel provider](./channels.mdx) is what actually
+- The `cron` [channel provider](/docs/language/channels) is what actually
   wakes this app - `runtime:` alone does not arm anything.
 - The agent posts to `{{secret.SLACK_WEBHOOK_URL}}` itself via
   `http.request`, the same tool it uses for the health check.
 - `scheduler.schedule` is a different mechanism, for scheduling a
   wake-up **from inside a live agent turn** (e.g. "check back on
-  this in an hour") - see [scheduler](../../reference/modules/scheduler.mdx).
+  this in an hour") - see [scheduler](/docs/reference/modules/scheduler).
   It is not needed here since the `cron` provider already covers the
   recurring wake-up.
 
@@ -779,7 +784,7 @@ ui:
   virtual tools under `mcp`, not modules declared separately.
 - **Auto-refresh** - the OAuth refresh loop renews tokens
   within 10 min of expiry
-  ([credentials.md](../../reference/runtime/credentials.mdx)).
+  ([credentials.md](/docs/reference/runtime/credentials)).
 - **`requires_oauth` flow** - when the user hasn't yet
   authorised, the tool result carries an `auth_url` the agent
   surfaces.
@@ -865,16 +870,16 @@ ui:
 ## Cross-references
 
 - Block-by-block YAML reference:
-  [App Configuration](./app-config.mdx)
+  [App Configuration](/docs/language/app-config)
 - Agents + brains + sub-agent dispatch (`Agent` tool, 7
-  modes): [Agents](./agents.mdx)
+  modes): [Agents](/docs/language/agents)
 - Background activation + session modes:
-  [Channels](./channels.mdx), [Background Sessions](./background-sessions.mdx)
+  [Channels](/docs/language/channels), [Background Sessions](/docs/language/background-sessions)
 - Channels (cron, webhook, telegram, discord, whatsapp, rss,
-  connector): [Channels](./channels.mdx)
+  connector): [Channels](/docs/language/channels)
 - Security model + capabilities resolution:
-  [Security](./security.mdx)
+  [Security](/docs/language/security)
 - Credentials vault, OAuth flow, encryption:
-  [credentials.md](../../reference/runtime/credentials.mdx)
+  [credentials.md](/docs/reference/runtime/credentials)
 - Calling third-party HTTP APIs from an app:
-  [External APIs](./api-integration.mdx)
+  [External APIs](/docs/language/api-integration)

@@ -3,8 +3,8 @@ title: "Security 4 - Hidden actions vs deny"
 sidebar_label: "Security 4: Hidden vs deny"
 ---
 
-[Security 1](./security-01-approval.mdx) covered `approve` and
-[Security 2](./security-02-gates.mdx) covered the gate sequence. Two
+[Security 1](/docs/tutorial/security-01-approval) covered `approve` and
+[Security 2](/docs/tutorial/security-02-gates) covered the gate sequence. Two
 adjacent capability primitives are easy to confuse: **`hidden_actions`**
 and **`deny`**. From the LLM's point of view they look identical -
 the action is not in the tool list. Internally they behave
@@ -145,7 +145,7 @@ agent's behalf.
 - You want a **record of the attempt**. Every denied attempt
   appends a `security_decision` event (gate `gate4_policy`) into
   that call's own session, reviewable from the session's activity
-  view - see [Security 7 - Audit trail](./security-07-audit.mdx).
+  view - see [Security 7 - Audit trail](/docs/tutorial/security-07-audit).
 
 The two compose. A `deny` row in `deny`, plus a corresponding
 entry in `hidden_actions` for redundancy, is a defence-in-depth
@@ -192,10 +192,10 @@ anyway documents intent and makes the YAML readable.
 ## Going further
 
 - The gate sequence, including gate 1b (hidden) and gate 4
-  (deny): [Security 2 - Gates](./security-02-gates.mdx).
+  (deny): [Security 2 - Gates](/docs/tutorial/security-02-gates).
 - The full capability schema:
-  [Security architecture](../language/security.mdx).
+  [Security architecture](/docs/language/security).
 - For the related concept of **per-agent module restriction**
   (a different mechanism that hides actions per-agent rather
   than per-app):
-  [Advanced 1 - Sub-agent isolation](./advanced-01-isolation.mdx).
+  [Advanced 1 - Sub-agent isolation](/docs/tutorial/advanced-01-isolation).

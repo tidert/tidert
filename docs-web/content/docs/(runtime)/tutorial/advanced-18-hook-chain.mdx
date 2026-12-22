@@ -1,8 +1,12 @@
 ---
 title: "Advanced 18 - Composing hook primitives around a tool"
-description: "The Hooks V2 engine exposes a small set of primitive actions that compose into non-trivial workflows without writing any middleware. This tutorial wires two primitives around a single tool surface (`bash.run`):"
 sidebar_label: "Advanced 18: Hook composition"
 ---
+
+The Hooks V2 engine exposes a small set of primitive actions
+that compose into non-trivial workflows without writing any
+middleware. This tutorial wires two primitives around a single
+tool surface (`bash.run`):
 
 - **`transform_params`** on `tool_start` to inject a default
   parameter (`timeout: 10`) when the agent omits it.
@@ -184,15 +188,15 @@ exercised in this tutorial:
   tool. Example pattern: pipe everyresult into
   `memory.remember` for an auto-trace.
 - **`gate`** blocks the tool call with a reason; see
-  [Advanced 13](./advanced-13-locking-down.mdx).
+  [Advanced 13](/docs/tutorial/advanced-13-locking-down).
 - **`lsp_diagnose`** runs the LSP module's `notify_change` on
   any write-like tool and injects the diagnostics into the
-  result. See [Advanced 16](./advanced-16-selfcorrect-builtin.mdx)
+  result. See [Advanced 16](/docs/tutorial/advanced-16-selfcorrect-builtin)
   for the inline workspace-side equivalent.
 - **`compact_context`**, **`module_action`**,
   **`module_action_inject`**, **`shell`**, **`log`**,
   **`notify`**, **`inject_message`**: covered in the
-  [Hooks reference](../../reference/runtime/hooks.mdx).
+  [Hooks reference](/docs/reference/runtime/hooks).
 
 ## When to reach for this
 
@@ -210,7 +214,7 @@ Hooks are NOT the right tool for:
 
 - Cross-turn pipelines where step B genuinely needs to wait
   for step A to land in chat. Use sub-agents
-  ([Advanced 15](./advanced-15-parallel-spawn.mdx)) or the
+  ([Advanced 15](/docs/tutorial/advanced-15-parallel-spawn)) or the
   agent loop itself.
 - User-facing decision points. The agent should call
   `AskUser`, not the hook.
