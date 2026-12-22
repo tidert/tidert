@@ -16,6 +16,8 @@ type Direction string
 const (
 	Inbound  Direction = "in"
 	Outbound Direction = "out"
+	// Event is for the app's server: what happened in a chat.
+	Event Direction = "event"
 )
 
 // Item is a leased message. Items of one chat and one direction are handled in order.

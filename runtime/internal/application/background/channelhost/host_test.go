@@ -76,7 +76,7 @@ func (noMedia) Transcribe(context.Context, string, string, Person, string, strin
 	return "", errors.New("no voice note expected")
 }
 
-func (noMedia) Download(context.Context, string, Person, string, string) error {
+func (noMedia) Download(context.Context, string, Person, Attachment, string) error {
 	return errors.New("no file expected")
 }
 

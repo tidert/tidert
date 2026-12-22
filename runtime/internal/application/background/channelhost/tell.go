@@ -15,6 +15,7 @@ import (
 var (
 	ErrNoLink         = errors.New("this sender is not linked")
 	ErrSeveralSenders = errors.New("this user has several senders on this channel")
+	ErrFileRefused    = errors.New("this channel does not send this file")
 	ErrNoMessage      = errors.New("no such message on this channel")
 )
 
@@ -36,8 +37,8 @@ type Told struct {
 
 func tellKey(id string, part int) string { return fmt.Sprintf("app:%s:%d", id, part) }
 
-// Tell sends a text to a linked person who may not be writing. The same id is sent once.
-func (h *Host) Tell(ctx context.Context, link cq.Link, id, text string) error {
+// Tell sends a text, then files, to a linked person who may not be writing. The same id is sent once.
+func (h *Host) Tell(ctx context.Context, link cq.Link, id, text string, files []Attachment) error {
 	_, plugin, ok := h.instance(link.Instance)
 	if !ok {
 		return channel.Temporary(0, "instance %s is not open here", link.Instance)
@@ -47,12 +48,23 @@ func (h *Host) Tell(ctx context.Context, link cq.Link, id, text string) error {
 		return err
 	}
 	chat := cmp.Or(link.Chat, link.Sender)
-	parts := splitMessages(text, caps.Text.MaxLength)
-	items := make([]cq.NewItem, len(parts))
-	for i, m := range parts {
-		out := outbound{Target: channel.Target{ChatID: chat}, Message: m}
+	var outs []outbound
+	for _, m := range splitMessages(text, caps.Text.MaxLength) {
+		outs = append(outs, outbound{Message: m})
+	}
+	told := text
+	for _, f := range files {
+		if caps.Files == nil || (caps.Files.MaxBytes > 0 && f.Size > caps.Files.MaxBytes) {
+			return ErrFileRefused
+		}
+		outs = append(outs, outbound{Message: channel.Message{Type: channel.MessageFile}, File: &heldFile{Attachment: f, User: link.UserID}})
+		told = strings.TrimLeft(told+"\n[File] "+f.Name, "\n")
+	}
+	items := make([]cq.NewItem, len(outs))
+	for i, out := range outs {
+		out.Target, out.ID = channel.Target{ChatID: chat}, id
 		if i == 0 {
-			out.Parts = len(parts)
+			out.Parts = len(outs)
 		}
 		payload, err := json.Marshal(out)
 		if err != nil {
@@ -60,7 +72,7 @@ func (h *Host) Tell(ctx context.Context, link cq.Link, id, text string) error {
 		}
 		items[i] = cq.NewItem{Direction: cq.Outbound, Instance: link.Instance, Chat: chat, Sender: link.Sender, Key: tellKey(id, i), Payload: payload}
 	}
-	if _, err := h.people.Tell(ctx, link, text, h.set.ToldBytes, items...); err != nil {
+	if _, err := h.people.Tell(ctx, link, told, h.set.ToldBytes, items...); err != nil {
 		return err
 	}
 	h.nudge(cq.Outbound)
@@ -113,7 +125,7 @@ func withTold(told []byte, text string) string {
 }
 
 // Tell sends a text to a sender, or to the only sender of a user.
-func (m *Manager) Tell(ctx context.Context, project, instance, sender, userID, id, text string) (*Told, error) {
+func (m *Manager) Tell(ctx context.Context, project, instance, sender, userID, id, text string, files []Attachment) (*Told, error) {
 	if err := m.owned(ctx, project, instance); err != nil {
 		return nil, err
 	}
@@ -138,7 +150,7 @@ func (m *Manager) Tell(ctx context.Context, project, instance, sender, userID, i
 	if link == nil {
 		return nil, ErrNoLink
 	}
-	if err := m.host.Tell(ctx, *link, id, text); err != nil {
+	if err := m.host.Tell(ctx, *link, id, text, files); err != nil {
 		return nil, err
 	}
 	return m.host.told(ctx, instance, id)

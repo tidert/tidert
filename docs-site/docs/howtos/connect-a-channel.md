@@ -157,7 +157,55 @@ reads what you sent with their message, so "what is the address?" makes sense to
 - `GET /v1/channels/{channel}/messages/{id}` says whether it is `queued`, `sent` or `failed`, and why. `sent` means
   that the platform took it, not that the person read it.
 
+To send a file, upload it with the same project key, then name it in `attachments`. `text` is then optional:
+
+```bash
+curl "https://agents.example.com/v1/files?name=rider.pdf" \
+  -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/pdf" --data-binary @rider.pdf
+```
+
+```json
+{ "user": "u_123", "text": "Here is the rider.",
+  "attachments": [{ "hash": "<the hash you received>", "name": "rider.pdf", "mime": "application/pdf" }] }
+```
+
+A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
+
 Some platforms refuse a message to a person who has not written for a while. It is then `failed`.
+
+## 7. Hear what happens
+
+Your server can receive what happens on the channel, for example to show the conversation to your team:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  events:
+    url: https://app.example.com/channel/events
+    secret: "{{secret.EVENTS_SECRET}}"
+```
+
+| `type` | When |
+| --- | --- |
+| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
+| `message.failed` | A message could not be sent. `error` says why. |
+| `link.created` | A person linked their account with a code. |
+
+```json
+{ "id": "channel-event-81", "type": "message.sent", "at": "2026-12-22T21:04:53Z",
+  "instance": "support.chat", "app": "support", "sender": "33612345678", "user": "u_123",
+  "message": { "type": "text", "text": "Your show starts at 20:00.", "client_message_id": "reminder-42" } }
+```
+
+- Each request is signed as the [Standard Webhooks](https://www.standardwebhooks.com) specification says. Check the signature.
+- Answer with a `2xx` status. Otherwise the event is sent again, 8 attempts in all, and those behind it in the same chat wait.
+- An event can come twice. Its `id` does not change: use it to ignore the second one.
+- In one chat, events come in the order in which they happened.
+- `user` is the user the sender is linked to when the event is sent. It is absent if there is none.
+- A long answer is sent in several messages, and gives one event for each.
+
+Without `events`, nothing is stored or sent for this.
 
 ## Who may write
 

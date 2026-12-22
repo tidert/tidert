@@ -112,7 +112,7 @@ func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.
 			return Verdict{}, channel.Temporary(0, "the code could not be read")
 		// A linked sender's code is spent when this message is handled a second time after a crash.
 		case linked != nil || link != nil:
-			return Verdict{Replies: []string{users.LinkedText}}, nil
+			return Verdict{Replies: []string{users.LinkedText}, Linked: linked != nil}, nil
 		case users.Mode == UsersLinked:
 			return Verdict{Replies: []string{users.BadCodeText}}, nil
 		}

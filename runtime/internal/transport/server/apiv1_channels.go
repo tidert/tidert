@@ -77,6 +77,8 @@ func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Princi
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "link_not_found", Message: "this sender is not linked to a user"})
 	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "no such message"):
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "message_not_found", Message: "no message with this id was sent on this channel, or it is too old"})
+	case err == nil && status == http.StatusUnprocessableEntity:
+		v1Invalid(w, r, "attachments", "this channel sends no file, or not one of this size")
 	case err == nil && status == http.StatusConflict:
 		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "several_senders", Message: "this user has several senders on this channel: name one with sender"})
 	case err == nil && status == http.StatusNotFound:
@@ -199,10 +201,11 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		User   string `json:"user"`
-		Sender string `json:"sender"`
-		Text   string `json:"text"`
-		ID     string `json:"client_message_id"`
+		User   string         `json:"user"`
+		Sender string         `json:"sender"`
+		Text   string         `json:"text"`
+		ID     string         `json:"client_message_id"`
+		Files  []v1Attachment `json:"attachments"`
 	}
 	if !v1Decode(w, r, &in) {
 		return
@@ -216,17 +219,32 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 	case len(in.Sender) > v1MaxSender:
 		v1Invalid(w, r, "sender", "at most 191 characters")
 		return
-	case strings.TrimSpace(in.Text) == "" || len(in.Text) > v1MaxContent:
-		v1Invalid(w, r, "text", "1 to 100000 characters")
+	case strings.TrimSpace(in.Text) == "" && len(in.Files) == 0:
+		v1Invalid(w, r, "text", "give a text, attachments, or both")
+		return
+	case len(in.Text) > v1MaxContent:
+		v1Invalid(w, r, "text", "at most 100000 characters")
 		return
 	case in.ID != "" && !v1ClientIDRe.MatchString(in.ID):
 		v1Invalid(w, r, "client_message_id", "1 to 128 visible ASCII characters")
 		return
 	}
+	refs, ok := d.v1Attachments(w, r, in.Files)
+	if !ok {
+		return
+	}
+	files := make([]map[string]any, len(refs))
+	for i, f := range refs {
+		if f.Name == "" {
+			v1Invalid(w, r, "attachments", "each file needs a name: the person sees it")
+			return
+		}
+		files[i] = map[string]any{"hash": f.Hash, "mime": f.Mime, "size": f.Size, "name": f.Name, "grant": d.fileGrant(p.Project.ID, f.Hash, time.Now().Add(fileGrantLasts))}
+	}
 	if in.ID == "" {
 		in.ID = "msg_" + uuid.NewString()
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, map[string]string{"text": in.Text})
+	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, map[string]any{"text": in.Text, "files": files})
 }
 
 func (d *Daemon) v1ChannelMessage(w http.ResponseWriter, r *http.Request) {

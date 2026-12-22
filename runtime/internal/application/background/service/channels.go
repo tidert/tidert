@@ -42,6 +42,8 @@ func (s *Service) channelRoutes(m *http.ServeMux) {
 			switch {
 			case errors.Is(err, channelhost.ErrNoLink), errors.Is(err, channelhost.ErrNoInstance), errors.Is(err, channelhost.ErrNoMessage):
 				http.Error(w, err.Error(), http.StatusNotFound)
+			case errors.Is(err, channelhost.ErrFileRefused):
+				http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			case errors.Is(err, channelhost.ErrSeveralSenders):
 				http.Error(w, err.Error(), http.StatusConflict)
 			case err != nil:
@@ -153,13 +155,14 @@ func showTold(t *channelhost.Told, err error) (any, error) {
 
 func (s *Service) tell(r *http.Request) (any, error) {
 	var in struct {
-		Text string `json:"text"`
+		Text  string                   `json:"text"`
+		Files []channelhost.Attachment `json:"files"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
 		return nil, err
 	}
 	q := r.URL.Query()
-	return showTold(s.plugins.Tell(r.Context(), r.PathValue("project"), r.PathValue("instance"), q.Get("sender"), q.Get("user"), q.Get("id"), in.Text))
+	return showTold(s.plugins.Tell(r.Context(), r.PathValue("project"), r.PathValue("instance"), q.Get("sender"), q.Get("user"), q.Get("id"), in.Text, in.Files))
 }
 
 func (s *Service) told(r *http.Request) (any, error) {
