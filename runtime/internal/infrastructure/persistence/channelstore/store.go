@@ -72,7 +72,7 @@ type Store struct {
 var _ cq.Store = (*Store)(nil)
 
 func New(db *gorm.DB) (*Store, error) {
-	if err := db.AutoMigrate(&row{}, &pluginState{}); err != nil {
+	if err := db.AutoMigrate(&row{}, &pluginState{}, &linkRow{}, &codeRow{}); err != nil {
 		return nil, err
 	}
 	return &Store{db: db}, nil

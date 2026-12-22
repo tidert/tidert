@@ -32,6 +32,8 @@ type Verdict struct {
 // People decides who is writing. An error keeps the message for later: nobody is answered on a doubt.
 type People interface {
 	Identify(ctx context.Context, instance InstanceSpec, ev channel.Event) (Verdict, error)
+	// KeepConversation records the conversation opened for a sender, for their next messages.
+	KeepConversation(ctx context.Context, instance InstanceSpec, sender string, person Person, conversation string) error
 }
 
 type Turn struct {
@@ -44,6 +46,8 @@ type Turn struct {
 
 // Runtime runs a turn to its end. An error is retried when channel.IsRetryable says so.
 type Runtime interface {
+	// Open starts the conversation of a person who has none.
+	Open(ctx context.Context, app string, person Person) (conversation string, err error)
 	Run(ctx context.Context, turn Turn) (answer string, err error)
 }
 
@@ -51,6 +55,7 @@ type InstanceSpec struct {
 	ID       string
 	App      string
 	Channel  string
+	Users    Users
 	Instance channel.Instance
 }
 
@@ -489,11 +494,30 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
 		defer stop()
 	}
-	reply, err := h.runtime.Run(ctx, Turn{App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
+	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
 	if err != nil {
 		return nil, err
 	}
 	return h.replies(it, caps.Text.MaxLength, reply), nil
+}
+
+func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn Turn) (string, error) {
+	if turn.Person.Conversation != "" {
+		reply, err := h.runtime.Run(ctx, turn)
+		if !errors.Is(err, ErrNoConversation) {
+			return reply, err
+		}
+	}
+	conversation, err := h.runtime.Open(ctx, turn.App, turn.Person)
+	if err != nil {
+		return "", err
+	}
+	// Kept before the turn: a retry must find the conversation where the message already is.
+	if err := h.people.KeepConversation(ctx, spec, sender, turn.Person, conversation); err != nil {
+		return "", channel.Temporary(0, "the conversation could not be kept")
+	}
+	turn.Person.Conversation = conversation
+	return h.runtime.Run(ctx, turn)
 }
 
 func messageText(ev channel.Event) string {

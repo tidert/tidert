@@ -15,6 +15,8 @@ import (
 
 type slowRuntime struct{ turn time.Duration }
 
+func (s slowRuntime) Open(context.Context, string, Person) (string, error) { return "c", nil }
+
 func (s slowRuntime) Run(ctx context.Context, _ Turn) (string, error) {
 	select {
 	case <-time.After(s.turn):
