@@ -189,7 +189,7 @@ func (s *Store) Purge(ctx context.Context, before time.Time, limit int) (int, er
 }
 
 func (s *Store) Following(ctx context.Context, it cq.Item) ([]cq.Item, error) {
-	lane := newRow(cq.NewItem{Direction: it.Direction, Instance: it.Instance, Chat: it.Chat}, time.Time{}).Lane
+	lane := laneOf(it.Direction, it.Instance, it.Chat)
 	var rows []row
 	err := s.db.WithContext(ctx).Where("lane = ? AND id > ? AND state IN ('pending', 'leased')", lane, it.ID).Order("id").Find(&rows).Error
 	out := make([]cq.Item, len(rows))
@@ -214,6 +214,16 @@ func (s *Store) Absorb(ctx context.Context, it cq.Item, followers []cq.Item, pay
 		}
 		return res.Error
 	})
+}
+
+func laneOf(d cq.Direction, instance, chat string) string {
+	return newRow(cq.NewItem{Direction: d, Instance: instance, Chat: chat}, time.Time{}).Lane
+}
+
+func (s *Store) Drop(ctx context.Context, chat string, before cq.Item) error {
+	return s.db.WithContext(ctx).Model(&row{}).
+		Where("lane = ? AND id < ? AND state IN ('pending', 'leased')", laneOf(cq.Inbound, before.Instance, chat), before.ID).
+		Updates(map[string]any{"state": itemDone, "ended_at": time.Now().UTC(), "locked_until": nil, "claim_token": "", "last_error": "stopped by the person"}).Error
 }
 
 func (s *Store) Finish(ctx context.Context, it cq.Item, produced ...cq.NewItem) error {

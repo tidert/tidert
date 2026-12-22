@@ -52,9 +52,7 @@ func (h *Host) gather(ctx context.Context, b Batch, it cq.Item, ev channel.Event
 			}
 			continue
 		}
-		if taken == 0 {
-			return ev, nil
-		}
+		// Stored even when nothing followed: a message stopped during the wait must not start its turn.
 		payload, err := json.Marshal(merged)
 		if err != nil {
 			return ev, err

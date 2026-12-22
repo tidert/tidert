@@ -329,6 +329,20 @@ func TestChannelPlugin_MessagesSentTogetherAreOneTurn(t *testing.T) {
 	}
 }
 
+func TestChannelPlugin_StopGivesUpWhatWaits(t *testing.T) {
+	g := startChannels(t, "mode: open}\n              batch: {idle: 2s, max: 10s")
+	g.say(`{"id":"1","from":"p","text":"book the hotel"}`)
+	time.Sleep(300 * time.Millisecond)
+	g.say(`{"id":"2","from":"p","text":"/stop"}`)
+	waitFor(t, "the stop", func() bool { return g.platform.count("Stopped.") == 1 })
+	g.say(`{"id":"3","from":"p","text":"hello"}`)
+	waitFor(t, "the next answer", func() bool { return g.platform.count("Echo: hello") == 1 })
+	time.Sleep(2 * time.Second)
+	if g.llm.saw("book the hotel") || len(g.platform.all()) != 2 {
+		t.Errorf("the stopped message was still handled: %q", g.platform.all())
+	}
+}
+
 func TestChannelPlugin_StopDoesNotWaitForTheTurn(t *testing.T) {
 	g := startChannels(t, "mode: open")
 	g.llm.setDelay(15 * time.Second)

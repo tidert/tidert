@@ -565,6 +565,10 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	}
 	person := *verdict.Person
 	if isStop(ev) {
+		// What the person sent before is given up too: the turn at work, and the messages that wait behind it.
+		if err := h.queue.Drop(ctx, ev.Chat.ID, it); err != nil {
+			return nil, channel.Temporary(0, "the messages that wait could not be stopped")
+		}
 		if person.Conversation != "" {
 			if err := h.runtime.Cancel(ctx, spec.ID, person); err != nil && !errors.Is(err, ErrNoConversation) {
 				return nil, err
