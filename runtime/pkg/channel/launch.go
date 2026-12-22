@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // HostFunc answers the calls of a plugin. A nil one refuses them all.
@@ -60,16 +62,16 @@ func Launch(ctx context.Context, m Manifest, host HostFunc, log *slog.Logger) (*
 		return nil, fmt.Errorf("channel %s: cannot start: %w", m.Name, err)
 	}
 	p := &Process{cmd: cmd, stdin: stdin, exit: make(chan struct{})}
-	go forwardLogs(logs, log.With("channel", m.Name))
-	go func() {
+	safego.Go("channel.logs", func() { forwardLogs(logs, log.With("channel", m.Name)) })
+	safego.Go("channel.wait", func() {
+		defer close(p.exit)
 		err := cmd.Wait()
 		_ = outWriter.Close()
 		_ = logWriter.Close()
 		if err != nil {
 			log.Warn("channel: plugin exited", "channel", m.Name, "err", err.Error())
 		}
-		close(p.exit)
-	}()
+	})
 	p.conn = NewConn(context.WithoutCancel(ctx), stdout, stdin, host)
 
 	if err := p.Call(ctx, MethodInitialize, InitializeParams{Protocols: Supported()}, &p.Info); err != nil {

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
 // ErrClosed is returned by calls on a connection whose other side is gone.
@@ -54,7 +56,7 @@ type Conn struct {
 // NewConn serves r until it ends; handler may be nil for a side that takes no request.
 func NewConn(ctx context.Context, r io.Reader, w io.Writer, handler Handler) *Conn {
 	c := &Conn{w: w, handler: handler, pending: map[int64]chan wireMessage{}, done: make(chan struct{})}
-	go c.read(ctx, bufio.NewReader(r))
+	safego.Go("channel.read", func() { c.read(ctx, bufio.NewReader(r)) })
 	return c
 }
 
@@ -172,7 +174,7 @@ func (c *Conn) receive(ctx context.Context, line []byte) {
 		}
 		return
 	}
-	go c.serve(ctx, m)
+	safego.Go("channel.serve", func() { c.serve(ctx, m) })
 }
 
 func (c *Conn) serve(ctx context.Context, m wireMessage) {
