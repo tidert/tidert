@@ -106,7 +106,11 @@ func (o openAsk) several(text string) *Decision {
 	return &Decision{Approve: true, Answer: strings.Join(answers, ", ")}
 }
 
-func askKey(chat string) string { return hostKeys + "ask." + chat }
+// askKey has one length, whatever a platform uses as a chat id.
+func askKey(chat string) string {
+	sum := sha256.Sum256([]byte(chat))
+	return hostKeys + "ask." + hex.EncodeToString(sum[:])
+}
 
 func (h *Host) openAsk(ctx context.Context, it cq.Item) (*openAsk, error) {
 	raw, err := h.queue.PluginState(ctx, it.Instance, askKey(it.Chat))
