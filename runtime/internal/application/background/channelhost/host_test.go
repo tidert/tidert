@@ -7,37 +7,40 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore/channeltestdb"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
-func newStore(t *testing.T) *channelstore.Store {
+var stores sync.Map
+
+func newStore(t testing.TB) *channelstore.Store {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "channels.db")), &gorm.Config{Logger: logger.Discard})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = sql.Close() })
+	db := channeltestdb.Open(t)
 	s, err := channelstore.New(db)
 	if err != nil {
 		t.Fatal(err)
 	}
+	stores.Store(s, db)
 	return s
+}
+
+// seedDone gives the chat "long" a past of n handled messages.
+func seedDone(t testing.TB, s *channelstore.Store, n int) {
+	t.Helper()
+	db, _ := stores.Load(s)
+	if err := db.(*gorm.DB).Exec(`WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM k WHERE i < ?)
+		INSERT INTO channel_items (direction, instance, chat, lane, key, payload, state, attempts, run_after, ended_at, claim_token)
+		SELECT 'in', 'one', 'long', 'in:one:long', 'in:one:past' || i, '{}', 'done', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '' FROM k`, n).Error; err != nil {
+		t.Fatal(err)
+	}
 }
 
 type fakePeople struct{}
@@ -69,9 +72,17 @@ type world struct {
 	down    chan struct{}
 }
 
-func newWorld(t *testing.T, run func(Turn) (string, error)) *world {
+func newWorld(t testing.TB, run func(Turn) (string, error)) *world {
 	t.Helper()
-	w := &world{runtime: &fakeRuntime{run: run}, sent: make(chan string, 32), down: make(chan struct{}, 32)}
+	fake := &fakeRuntime{run: run}
+	w := newWorldOn(t, fake)
+	w.runtime = fake
+	return w
+}
+
+func newWorldOn(t testing.TB, runtime Runtime) *world {
+	t.Helper()
+	w := &world{sent: make(chan string, 4096), down: make(chan struct{}, 32)}
 	platform := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		select {
 		case <-w.down:
@@ -86,7 +97,7 @@ func newWorld(t *testing.T, run func(Turn) (string, error)) *world {
 	}))
 	root := t.TempDir()
 	installEcho(t, root, "1.0.0")
-	host := NewHost(newStore(t), channel.Catalog{Dirs: []string{root}}, fakePeople{}, w.runtime, Settings{Poll: 10 * time.Millisecond, MaxAttempts: 3, FailureText: "sorry"})
+	host := NewHost(newStore(t), channel.Catalog{Dirs: []string{root}}, fakePeople{}, runtime, Settings{Poll: 10 * time.Millisecond, MaxAttempts: 3, FailureText: "sorry"})
 	w.host = host
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := host.Open(ctx, InstanceSpec{ID: "support", App: "helper", Channel: "echo@1"}, map[string]any{"api_base": platform.URL, "webhook_secret": "s"}); err != nil {
@@ -98,7 +109,7 @@ func newWorld(t *testing.T, run func(Turn) (string, error)) *world {
 	return w
 }
 
-func (w *world) post(t *testing.T, secret, id, from, text string) int {
+func (w *world) post(t testing.TB, secret, id, from, text string) int {
 	t.Helper()
 	body, _ := json.Marshal(map[string]string{"id": id, "from": from, "text": text})
 	r := httptest.NewRequest(http.MethodPost, "/channels/support", strings.NewReader(string(body)))

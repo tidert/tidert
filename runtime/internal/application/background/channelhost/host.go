@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -54,7 +55,10 @@ type InstanceSpec struct {
 }
 
 type Settings struct {
-	Workers     int
+	// Turns and Sends are how many answers this instance waits for, and how many messages it delivers, at once.
+	// They are separate: slow agents never hold back a message that is ready to go.
+	Turns       int
+	Sends       int
 	Lease       time.Duration
 	Poll        time.Duration
 	MaxAttempts int
@@ -62,12 +66,20 @@ type Settings struct {
 	MaxWebhookBytes int64
 	// FailureText is what a person reads when their message could not be answered.
 	FailureText string
-	Plugin      Options
+	// Keep is how long a handled message stays stored. It must outlast the time a platform repeats a post.
+	Keep   time.Duration
+	Plugin Options
 }
 
 func (s Settings) withDefaults() Settings {
-	if s.Workers <= 0 {
-		s.Workers = 16
+	if s.Turns <= 0 {
+		s.Turns = 2000
+	}
+	if s.Sends <= 0 {
+		s.Sends = 128
+	}
+	if s.Keep <= 0 {
+		s.Keep = 7 * 24 * time.Hour
 	}
 	if s.Lease <= 0 {
 		s.Lease = time.Minute
@@ -97,12 +109,23 @@ type Host struct {
 	instances map[string]InstanceSpec
 	plugins   map[string]*Supervisor
 
-	wake chan struct{}
+	atWork sync.Map // claim (id, token) → *work
+	wake   map[cq.Direction]chan struct{}
+}
+
+type claimKey struct {
+	id    uint64
+	token string
+}
+
+type work struct {
+	item cq.Item
+	stop context.CancelFunc
 }
 
 func NewHost(queue cq.Store, catalog channel.Catalog, people People, runtime Runtime, set Settings) *Host {
 	return &Host{queue: queue, catalog: catalog, people: people, runtime: runtime, set: set.withDefaults(),
-		instances: map[string]InstanceSpec{}, plugins: map[string]*Supervisor{}, wake: make(chan struct{}, 1)}
+		instances: map[string]InstanceSpec{}, plugins: map[string]*Supervisor{}, wake: map[cq.Direction]chan struct{}{cq.Inbound: make(chan struct{}, 1), cq.Outbound: make(chan struct{}, 1)}}
 }
 
 // Open starts serving an instance. Its values are the app's settings, checked against the plugin's manifest.
@@ -206,13 +229,13 @@ func (h *Host) store(ctx context.Context, instance string, events []channel.Even
 	if _, err := h.queue.Add(ctx, items...); err != nil {
 		return channel.Temporary(0, "the events could not be stored")
 	}
-	h.nudge()
+	h.nudge(cq.Inbound)
 	return nil
 }
 
-func (h *Host) nudge() {
+func (h *Host) nudge(d cq.Direction) {
 	select {
-	case h.wake <- struct{}{}:
+	case h.wake[d] <- struct{}{}:
 	default:
 	}
 }
@@ -261,39 +284,18 @@ func (h *Host) ServeWebhook(w http.ResponseWriter, r *http.Request, instanceID, 
 	_, _ = w.Write(answer.Body)
 }
 
-// Run answers and delivers until ctx ends, then lets the work in hand finish within a lease.
+// Run answers and delivers until ctx ends, then lets the work in hand finish.
 func (h *Host) Run(ctx context.Context) {
-	slots := make(chan struct{}, h.set.Workers)
-	var running sync.WaitGroup
-	tick := time.NewTicker(h.set.Poll)
-	defer tick.Stop()
-	for ctx.Err() == nil {
-		for _, direction := range []cq.Direction{cq.Outbound, cq.Inbound} {
-			free := h.set.Workers - len(slots)
-			if free == 0 {
-				break
-			}
-			items, err := h.queue.Claim(ctx, direction, free, h.set.Lease)
-			if err != nil && ctx.Err() == nil {
-				h.set.Plugin.Log.Warn("channel: queue not read", "err", err.Error())
-			}
-			for _, it := range items {
-				slots <- struct{}{}
-				running.Add(1)
-				go func() {
-					defer running.Done()
-					defer func() { <-slots; h.nudge() }()
-					safego.Run("channel.item", func() { h.handle(context.WithoutCancel(ctx), it) })
-				}()
-			}
-		}
-		select {
-		case <-ctx.Done():
-		case <-h.wake:
-		case <-tick.C:
-		}
-	}
-	running.Wait()
+	working, workDone := context.WithCancel(context.WithoutCancel(ctx))
+	var loops, upkeep sync.WaitGroup
+	loops.Go(func() { h.work(ctx, cq.Inbound, h.set.Turns) })
+	loops.Go(func() { h.work(ctx, cq.Outbound, h.set.Sends) })
+	upkeep.Go(func() { h.keepLeases(working) })
+	upkeep.Go(func() { h.purge(ctx) })
+	loops.Wait()
+	workDone()
+	upkeep.Wait()
+
 	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	h.mu.RLock()
@@ -303,10 +305,100 @@ func (h *Host) Run(ctx context.Context) {
 	}
 }
 
+// claimBatch bounds one transaction; a full batch is followed by the next at once.
+const claimBatch = 200
+
+func (h *Host) work(ctx context.Context, direction cq.Direction, limit int) {
+	slots := make(chan struct{}, limit)
+	var running sync.WaitGroup
+	defer running.Wait()
+	tick := time.NewTicker(h.set.Poll)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		batch := min(limit-len(slots), claimBatch)
+		var items []cq.Item
+		if batch > 0 {
+			var err error
+			if items, err = h.queue.Claim(ctx, direction, batch, h.set.Lease); err != nil && ctx.Err() == nil {
+				h.set.Plugin.Log.Warn("channel: queue not read", "err", err.Error())
+			}
+		}
+		for _, it := range items {
+			slots <- struct{}{}
+			running.Go(func() {
+				// The next message of this chat, or a slot, may be waiting for this one.
+				defer func() { <-slots; h.nudge(direction) }()
+				safego.Run("channel.item", func() { h.handle(context.WithoutCancel(ctx), it) })
+			})
+		}
+		if batch > 0 && len(items) == batch {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+		case <-h.wake[direction]:
+		case <-tick.C:
+		}
+	}
+}
+
+// keepLeases holds every lease at work with one write, and stops the work another instance took over.
+func (h *Host) keepLeases(ctx context.Context) {
+	tick := time.NewTicker(h.set.Lease / 3)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		var items []cq.Item
+		h.atWork.Range(func(_, v any) bool {
+			items = append(items, v.(*work).item)
+			return true
+		})
+		for chunk := range slices.Chunk(items, 1000) {
+			lost, err := h.queue.Extend(ctx, chunk, h.set.Lease)
+			if err != nil && ctx.Err() == nil {
+				h.set.Plugin.Log.Warn("channel: leases not kept", "err", err.Error())
+			}
+			for _, it := range lost {
+				if v, ok := h.atWork.Load(claimKey{it.ID, it.ClaimToken}); ok {
+					v.(*work).stop()
+				}
+			}
+		}
+	}
+}
+
+func (h *Host) purge(ctx context.Context) {
+	tick := time.NewTicker(min(h.set.Keep, 10*time.Minute))
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		for ctx.Err() == nil {
+			const batch = 1000
+			n, err := h.queue.Purge(ctx, time.Now().UTC().Add(-h.set.Keep), batch)
+			if err != nil && ctx.Err() == nil {
+				h.set.Plugin.Log.Warn("channel: old messages not deleted", "err", err.Error())
+			}
+			if err != nil || n < batch {
+				break
+			}
+		}
+	}
+}
+
 func (h *Host) handle(ctx context.Context, it cq.Item) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	go h.keep(ctx, cancel, it)
+	key := claimKey{it.ID, it.ClaimToken}
+	h.atWork.Store(key, &work{item: it, stop: cancel})
+	defer h.atWork.Delete(key)
 
 	var produced []cq.NewItem
 	var err error
@@ -334,22 +426,8 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	if err != nil {
 		h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
 	}
-}
-
-// keep holds the lease while the item is worked on, and stops the work if another instance took it over.
-func (h *Host) keep(ctx context.Context, stop context.CancelFunc, it cq.Item) {
-	tick := time.NewTicker(h.set.Lease / 3)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-			if errors.Is(h.queue.Extend(ctx, it, h.set.Lease), cq.ErrLeaseLost) {
-				stop()
-				return
-			}
-		}
+	if it.Direction == cq.Inbound {
+		h.nudge(cq.Outbound)
 	}
 }
 

@@ -4,35 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
-
 	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore/channeltestdb"
 )
 
 func newStore(t *testing.T) *Store {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "queue.db")), &gorm.Config{Logger: logger.Discard})
+	db := channeltestdb.Open(t)
+	s, err := New(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sql, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	sql.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = sql.Close() })
-	q, err := New(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return q
+	return s
 }
 
 func in(chat, key string) cq.NewItem {
@@ -174,5 +161,45 @@ func TestManyWorkersHandleEveryMessageOnceAndInOrder(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+func TestLeasesAreKeptTogetherAndTheLostOnesNamed(t *testing.T) {
+	t.Parallel()
+	q, ctx := newStore(t), context.Background()
+	if _, err := q.Add(ctx, in("a", "a1"), in("b", "b1")); err != nil {
+		t.Fatal(err)
+	}
+	stale := claim(t, q, cq.Inbound, time.Millisecond)
+	time.Sleep(5 * time.Millisecond)
+	fresh := claim(t, q, cq.Inbound, 50*time.Millisecond)
+	lost, err := q.Extend(ctx, append(stale[:1:1], fresh...), time.Minute)
+	if err != nil || len(lost) != 1 || lost[0].ClaimToken != stale[0].ClaimToken {
+		t.Fatalf("lost %v, %v", lost, err)
+	}
+	time.Sleep(60 * time.Millisecond)
+	if again := claim(t, q, cq.Inbound, time.Minute); len(again) != 0 {
+		t.Fatalf("a kept lease was taken: %v", again)
+	}
+}
+
+func TestPurgeDeletesWhatEndedOnly(t *testing.T) {
+	t.Parallel()
+	q, ctx := newStore(t), context.Background()
+	if _, err := q.Add(ctx, in("a", "a1"), in("b", "b1"), in("c", "c1")); err != nil {
+		t.Fatal(err)
+	}
+	items := claim(t, q, cq.Inbound, time.Minute)
+	if err := errors.Join(q.Finish(ctx, items[0]), q.Fail(ctx, items[1], "no")); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := q.Purge(ctx, time.Now().UTC().Add(-time.Hour), 10); n != 0 || err != nil {
+		t.Fatalf("recent items deleted: %d %v", n, err)
+	}
+	if n, err := q.Purge(ctx, time.Now().UTC().Add(time.Minute), 10); n != 2 || err != nil {
+		t.Fatalf("deleted %d, want 2: %v", n, err)
+	}
+	if err := q.Finish(ctx, items[2]); err != nil {
+		t.Fatalf("an unfinished item was deleted: %v", err)
 	}
 }

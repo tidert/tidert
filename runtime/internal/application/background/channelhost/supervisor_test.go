@@ -20,7 +20,7 @@ import (
 const echoSource = "../../../../pkg/channel/examples/echo"
 
 // installEcho builds the example plugin into root/echo/version.
-func installEcho(t *testing.T, root, version string) string {
+func installEcho(t testing.TB, root, version string) string {
 	t.Helper()
 	dir := filepath.Join(root, "echo", version)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

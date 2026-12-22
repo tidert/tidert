@@ -45,8 +45,8 @@ type Store interface {
 	Add(ctx context.Context, items ...NewItem) (int, error)
 	// Claim leases up to limit items, one per chat.
 	Claim(ctx context.Context, direction Direction, limit int, lease time.Duration) ([]Item, error)
-	// Extend keeps a lease while its worker is still at work.
-	Extend(ctx context.Context, it Item, lease time.Duration) error
+	// Extend keeps the leases of the items at work, in one write, and returns those another worker has taken over.
+	Extend(ctx context.Context, items []Item, lease time.Duration) (lost []Item, err error)
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,
 	// and a message is never marked handled without its answer.
 	Finish(ctx context.Context, it Item, produced ...NewItem) error
@@ -54,6 +54,8 @@ type Store interface {
 	Retry(ctx context.Context, it Item, after time.Duration, reason string) error
 	// Fail gives up on an item and frees its chat, storing what the person must be told in the same transaction.
 	Fail(ctx context.Context, it Item, reason string, produced ...NewItem) error
+	// Purge deletes up to limit items that ended before a time, and returns how many.
+	Purge(ctx context.Context, before time.Time, limit int) (int, error)
 
 	PluginState(ctx context.Context, instance, key string) (json.RawMessage, error)
 	SetPluginState(ctx context.Context, instance, key string, value json.RawMessage) error
