@@ -33,6 +33,7 @@ func (e *echo) Info() channel.Info {
 		Text:    channel.TextCapability{MaxLength: 2000},
 		Inbound: []channel.PartType{channel.PartText, channel.PartAudio, channel.PartImage, channel.PartFile},
 		Files:   &channel.FileCapability{MaxBytes: 20 << 20},
+		Choices: &channel.ChoiceCapability{Max: 3},
 	}}
 }
 
@@ -78,6 +79,8 @@ func (e *echo) Webhook(_ context.Context, req channel.WebhookRequest) (channel.W
 		Text string `json:"text"`
 		// Media is a file the platform serves at /media/{ref}.
 		Media *channel.Part `json:"media"`
+		// Choice is the id of a pressed button.
+		Choice string `json:"choice"`
 	}
 	if json.Unmarshal(req.Body, &in) != nil || in.ID == "" || in.From == "" {
 		return channel.WebhookResponse{Status: http.StatusBadRequest}, nil
@@ -89,9 +92,14 @@ func (e *echo) Webhook(_ context.Context, req channel.WebhookRequest) (channel.W
 	if in.Media != nil {
 		parts = append(parts, *in.Media)
 	}
+	kind := channel.EventMessage
+	if in.Choice != "" {
+		kind = channel.EventChoice
+	}
 	return channel.WebhookResponse{Status: http.StatusOK, Events: []channel.Event{{
 		ID:     in.ID,
-		Type:   channel.EventMessage,
+		Type:   kind,
+		Choice: in.Choice,
 		At:     time.Now().UTC(),
 		Sender: channel.Party{ID: in.From},
 		Chat:   channel.Chat{ID: in.From, Kind: channel.ChatPrivate},
@@ -153,6 +161,8 @@ func (e *echo) Send(ctx context.Context, p channel.SendParams) (channel.SendResu
 			return channel.SendResult{}, err
 		}
 		out["file"] = map[string]any{"name": p.Message.File.Name, "mime": p.Message.File.MIME, "content": content}
+	case p.Message.Type == channel.MessageChoices:
+		out["text"], out["choices"] = p.Message.Text, p.Message.Choices
 	default:
 		return channel.SendResult{}, channel.Errorf(channel.CodeUnsupported, "this channel does not send %q", p.Message.Type)
 	}

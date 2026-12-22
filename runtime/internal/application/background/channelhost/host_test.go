@@ -72,6 +72,12 @@ func (noMedia) Download(context.Context, string, Person, string, string) error {
 	return errors.New("no file expected")
 }
 
+func (noMedia) Decide(context.Context, Turn, string, Decision) (Answer, error) {
+	return Answer{}, errors.New("no decision expected")
+}
+
+func (noMedia) Cancel(context.Context, string, Person) error { return errors.New("no stop expected") }
+
 type fakeRuntime struct {
 	noMedia
 

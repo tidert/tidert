@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +53,10 @@ type Runtime interface {
 	// Open starts the conversation of a person who has none.
 	Open(ctx context.Context, instance, app string, person Person) (conversation string, err error)
 	Run(ctx context.Context, turn Turn) (Answer, error)
+	// Decide answers an ask and waits for the turn it frees. ErrAskClosed means that nothing waits for this decision.
+	Decide(ctx context.Context, turn Turn, ask string, d Decision) (Answer, error)
+	// Cancel stops the turn of a conversation, if there is one.
+	Cancel(ctx context.Context, instance string, person Person) error
 	// Upload gives the runtime a file of this person, to send with a message.
 	Upload(ctx context.Context, instance string, person Person, path, name, mime string) (Attachment, error)
 	Transcribe(ctx context.Context, instance, app string, person Person, path, name, mime string) (string, error)
@@ -71,9 +76,41 @@ type InstanceSpec struct {
 type Answer struct {
 	Text  string
 	Files []Attachment
+	// Asks are what the turn waits for, oldest first.
+	Asks []Ask
 	// User and Conversation say where the files are read from.
 	User         string
 	Conversation string
+}
+
+// Texts are the words of the host itself.
+type Texts struct {
+	ApproveAction string
+	Approve       string
+	Deny          string
+	ReplyNumber   string
+	ReplySeveral  string
+	OpenApp       string
+	AskClosed     string
+	Stopped       string
+}
+
+func (t Texts) withDefaults() Texts {
+	for field, text := range map[*string]string{
+		&t.ApproveAction: "I need your approval for this action:",
+		&t.Approve:       "Approve",
+		&t.Deny:          "Refuse",
+		&t.ReplyNumber:   "Reply with the number of your choice.",
+		&t.ReplySeveral:  "Reply with the numbers of your choices, for example 1, 2.",
+		&t.OpenApp:       "Open the app to answer.",
+		&t.AskClosed:     "This question is already closed.",
+		&t.Stopped:       "Stopped.",
+	} {
+		if *field == "" {
+			*field = text
+		}
+	}
+	return t
 }
 
 type Settings struct {
@@ -90,6 +127,7 @@ type Settings struct {
 	FailureText string
 	// FileFailureText is what they read when a file could not be sent. %s is its name.
 	FileFailureText string
+	Texts           Texts
 	// Keep is how long a handled message stays stored. It must outlast the time a platform repeats a post.
 	Keep   time.Duration
 	Plugin Options
@@ -120,6 +158,7 @@ func (s Settings) withDefaults() Settings {
 	if s.FileFailureText == "" {
 		s.FileFailureText = "Sorry, I couldn't send you the file %s."
 	}
+	s.Texts = s.Texts.withDefaults()
 	s.Plugin = s.Plugin.withDefaults()
 	return s
 }
@@ -239,6 +278,9 @@ func (h *Host) answerPlugin(owner string) channel.HostFunc {
 			if err := own(in.Instance); err != nil {
 				return nil, err
 			}
+			if strings.HasPrefix(in.Key, hostKeys) {
+				return nil, channel.Errorf(channel.CodeInvalidParams, "a state key cannot start with %q", hostKeys)
+			}
 			if method == channel.MethodStateSet {
 				return struct{}{}, h.queue.SetPluginState(ctx, in.Instance, in.Key, in.Value)
 			}
@@ -259,7 +301,7 @@ func (h *Host) store(ctx context.Context, instance string, events []channel.Even
 		if err != nil {
 			return err
 		}
-		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: ev.Chat.ID, Key: ev.ID, Payload: payload})
+		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: laneOf(ev), Key: ev.ID, Payload: payload})
 	}
 	if _, err := h.queue.Add(ctx, items...); err != nil {
 		return channel.Temporary(0, "the events could not be stored")
@@ -521,6 +563,15 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if verdict.Person == nil {
 		return h.replies(it, caps.Text.MaxLength, verdict.Replies...), nil
 	}
+	person := *verdict.Person
+	if isStop(ev) {
+		if person.Conversation != "" {
+			if err := h.runtime.Cancel(ctx, spec.ID, person); err != nil && !errors.Is(err, ErrNoConversation) {
+				return nil, err
+			}
+		}
+		return h.replies(it, caps.Text.MaxLength, h.set.Texts.Stopped), nil
+	}
 	if caps.Typing {
 		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
 		defer stop()
@@ -529,16 +580,60 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if caps.Files != nil {
 		limit = caps.Files.MaxBytes
 	}
-	text, files, err := h.read(ctx, spec, plugin, limit, *verdict.Person, ev)
-	if err != nil || (text == "" && len(files) == 0) {
+	text, files, err := h.read(ctx, spec, plugin, limit, person, ev)
+	if err != nil || (text == "" && len(files) == 0 && ev.Type != channel.EventChoice) {
 		return nil, err
 	}
-	person := *verdict.Person
-	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files})
+	open, err := h.openAsk(ctx, it)
 	if err != nil {
 		return nil, err
 	}
-	return append(h.replies(it, caps.Text.MaxLength, reply.Text), h.fileReplies(it, reply)...), nil
+	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files}
+	reply, err := h.decide(ctx, ev, open, turn)
+	if errors.Is(err, errNoDecision) {
+		reply, err = h.turn(ctx, spec, ev.Sender.ID, turn)
+	}
+	if err != nil {
+		return nil, err
+	}
+	asks, err := h.showAsk(ctx, it, caps, open, reply.Asks)
+	if err != nil {
+		return nil, err
+	}
+	out := append(h.replies(it, caps.Text.MaxLength, reply.Text), h.fileReplies(it, reply)...)
+	return append(out, asks...), nil
+}
+
+var errNoDecision = errors.New("the message decides nothing")
+
+// decide handles a message that answers the open ask: a button, or words when they do.
+func (h *Host) decide(ctx context.Context, ev channel.Event, open *openAsk, turn Turn) (Answer, error) {
+	button := ev.Type == channel.EventChoice
+	var d *Decision
+	switch {
+	case open == nil:
+	case button:
+		d = open.pressed(ev.Choice)
+	case len(turn.Files) == 0:
+		d = open.typed(turn.Text)
+	}
+	if d == nil && !button {
+		return Answer{}, errNoDecision
+	}
+	if d != nil {
+		answer, err := h.runtime.Decide(ctx, turn, open.Ask.ID, *d)
+		switch {
+		case errors.Is(err, ErrAskClosed) && !button:
+			return Answer{}, errNoDecision // it is an ordinary message now
+		case !errors.Is(err, ErrAskClosed):
+			return answer, err
+		}
+	}
+	closed := Answer{Text: h.set.Texts.AskClosed}
+	if d == nil && open != nil {
+		closed.Asks = []Ask{open.Ask} // an older button: the open ask is shown again
+	}
+	return closed, nil
 }
 
 func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn Turn) (Answer, error) {
@@ -599,21 +694,11 @@ type outbound struct {
 
 // replies are the messages that answer an inbound item. Their keys depend on the item only.
 func (h *Host) replies(it cq.Item, limit int, texts ...string) []cq.NewItem {
-	var ev channel.Event
-	if json.Unmarshal(it.Payload, &ev) != nil || ev.Chat.ID == "" {
-		return nil
-	}
-	var out []cq.NewItem
+	var out []channel.Message
 	for _, text := range texts {
-		for _, part := range splitText(text, limit) {
-			payload, err := json.Marshal(outbound{Target: channel.Target{ChatID: ev.Chat.ID}, Message: channel.Message{Type: channel.MessageText, Text: part}})
-			if err != nil {
-				continue
-			}
-			out = append(out, cq.NewItem{Direction: cq.Outbound, Instance: it.Instance, Chat: ev.Chat.ID, Key: fmt.Sprintf("reply:%d:%d", it.ID, len(out)), Payload: payload})
-		}
+		out = append(out, splitMessages(text, limit)...)
 	}
-	return out
+	return h.messages(it, "text", out...)
 }
 
 func (h *Host) deliver(ctx context.Context, it cq.Item) error {

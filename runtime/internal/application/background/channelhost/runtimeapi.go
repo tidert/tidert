@@ -20,13 +20,16 @@ import (
 // ErrNoConversation means the conversation of a person was deleted: they start a new one.
 var ErrNoConversation = errors.New("the conversation no longer exists")
 
+// ErrAskClosed says that nothing waits for this decision any more.
+var ErrAskClosed = errors.New("nothing waits for this decision")
+
 // API runs turns through the runtime's public API, with the rights of a project key acting for one named user.
 type API struct {
 	base string
 	key  func(instance string) string
 	http *http.Client
-	// ApprovalText is what a person reads when a turn stops to ask for their approval.
-	ApprovalText string
+	// Texts are the words of an approval.
+	Texts Texts
 	// ResumeText precedes a message whose turn was cut by a restart of the runtime, when the agent gets it again.
 	ResumeText string
 }
@@ -43,8 +46,7 @@ func NewAPI(base string, key func(instance string) string) *API {
 	// Every waiting turn holds a connection to the same host: keep them instead of opening one per call.
 	transport.MaxIdleConns, transport.MaxIdleConnsPerHost = 0, 1024
 	return &API{base: strings.TrimRight(base, "/"), key: key, http: &http.Client{Transport: transport, Timeout: apiWait + 30*time.Second},
-		ApprovalText: "This needs your approval. Open the app to approve it.",
-		ResumeText:   "[The runtime restarted while you were answering this message. Go on from what the conversation shows is already done, and do not do it again.]"}
+		ResumeText: "[The runtime restarted while you were answering this message. Go on from what the conversation shows is already done, and do not do it again.]"}
 }
 
 func (a *API) Open(ctx context.Context, instance, app string, person Person) (string, error) {
@@ -64,14 +66,42 @@ func (a *API) Open(ctx context.Context, instance, app string, person Person) (st
 // runs once: a turn of an hour, a lost connection or another host taking over never runs it twice. A turn cut by a
 // restart of the runtime is over, so the agent gets the message again, under an id every host derives the same way.
 func (a *API) Run(ctx context.Context, turn Turn) (Answer, error) {
-	body := map[string]any{"content": turn.Text, "client_message_id": turn.MessageID, "wait": int(apiWait.Seconds())}
-	if len(turn.Person.Context) > 0 {
-		body["context"] = turn.Person.Context
+	return a.follow(ctx, turn, nil, "")
+}
+
+// Decide sends a decision. Sending it again returns what the turn did since.
+func (a *API) Decide(ctx context.Context, turn Turn, ask string, d Decision) (Answer, error) {
+	body := map[string]any{"decision": "deny", "wait": int(apiWait.Seconds())}
+	if d.Approve {
+		body["decision"] = "approve"
 	}
-	if len(turn.Files) > 0 {
-		body["attachments"] = turn.Files
+	if d.Answer != "" {
+		body["answer"] = d.Answer
 	}
-	path := "/v1/conversations/" + url.PathEscape(turn.Person.Conversation) + "/messages"
+	return a.follow(ctx, turn, body, "/v1/conversations/"+url.PathEscape(turn.Person.Conversation)+"/approvals/"+url.PathEscape(ask))
+}
+
+func (a *API) Cancel(ctx context.Context, instance string, person Person) error {
+	var out struct{}
+	return a.post(ctx, instance, person, "/v1/conversations/"+url.PathEscape(person.Conversation)+"/cancel", map[string]any{}, &out)
+}
+
+// follow sends a message, or the decision of an ask, and waits until its turn ends or asks something.
+func (a *API) follow(ctx context.Context, turn Turn, body map[string]any, path string) (Answer, error) {
+	message := func(id, text string) {
+		// A message sent instead of a decision closes the ask: its action is not run.
+		body = map[string]any{"content": text, "client_message_id": id, "wait": int(apiWait.Seconds()), "supersede_approvals": true}
+		if len(turn.Person.Context) > 0 {
+			body["context"] = turn.Person.Context
+		}
+		if len(turn.Files) > 0 {
+			body["attachments"] = turn.Files
+		}
+		path = "/v1/conversations/" + url.PathEscape(turn.Person.Conversation) + "/messages"
+	}
+	if body == nil {
+		message(turn.MessageID, turn.Text)
+	}
 	resumes := 0
 	var given []Attachment // by the turns a restart cut
 	for {
@@ -80,8 +110,9 @@ func (a *API) Run(ctx context.Context, turn Turn) (Answer, error) {
 			Replies []struct {
 				Content string `json:"content"`
 			} `json:"replies"`
-			Files []Attachment `json:"files"`
-			Error struct {
+			Files   []Attachment `json:"files"`
+			Pending []apiAsk     `json:"pending_approvals"`
+			Error   struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 			} `json:"error"`
@@ -100,7 +131,11 @@ func (a *API) Run(ctx context.Context, turn Turn) (Answer, error) {
 		case "completed":
 			return answer, nil
 		case "waiting_approval":
-			answer.Text = strings.Join(append(said, a.ApprovalText), "\n\n")
+			for _, p := range out.Pending {
+				if ask, ok := a.Texts.withDefaults().ask(p); ok {
+					answer.Asks = append(answer.Asks, ask)
+				}
+			}
 			return answer, nil
 		case "running", "idle":
 			// Not settled yet: wait again.
@@ -108,8 +143,7 @@ func (a *API) Run(ctx context.Context, turn Turn) (Answer, error) {
 			if out.Error.Code == "daemon_restarted" && resumes < maxResumes {
 				resumes++
 				given = append(given, out.Files...)
-				body["client_message_id"] = turn.MessageID + ".resume" + strconv.Itoa(resumes)
-				body["content"] = a.ResumeText + "\n\n" + turn.Text
+				message(turn.MessageID+".resume"+strconv.Itoa(resumes), a.ResumeText+"\n\n"+turn.Text)
 				continue
 			}
 			return Answer{}, errors.New("the turn ended " + out.Status + ": " + out.Error.Message)
@@ -228,6 +262,9 @@ func (a *API) do(ctx context.Context, method, instance string, person Person, pa
 	_ = json.Unmarshal(answer, &refused)
 	if refused.Error.Code == "conversation_not_found" {
 		return nil, ErrNoConversation
+	}
+	if refused.Error.Code == "approval_not_found" {
+		return nil, ErrAskClosed
 	}
 	why := "the runtime refused: " + strconv.Itoa(resp.StatusCode) + " " + refused.Error.Code + " " + refused.Error.Message
 	if refused.Error.Code == "transcription_unavailable" {

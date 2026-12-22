@@ -216,6 +216,7 @@ func applyLocked(s *SessionState, ev *Event) {
 		ap.DecisionReason = ev.Approval.Reason
 		ap.Reason = ev.Approval.Reason
 		ap.ResolvedAt = ev.TsUnixNano
+		ap.ResolvedSeq = ev.Seq
 
 	case EventMemoryRemember:
 		if ev.Memory == nil || ev.Memory.Key == "" {

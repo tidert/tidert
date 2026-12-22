@@ -29,6 +29,8 @@ type platform struct {
 	mu   sync.Mutex
 	seen map[string]bool
 	sent []string
+	// buttons are the ids of every button sent, in order.
+	buttons []string
 }
 
 func newPlatform(t *testing.T) *platform {
@@ -44,6 +46,7 @@ func newPlatform(t *testing.T) *platform {
 				Name    string
 				Content []byte
 			}
+			Choices []struct{ ID, Label string }
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		p.mu.Lock()
@@ -54,6 +57,9 @@ func newPlatform(t *testing.T) *platform {
 				in.Text = "<" + in.File.Name + "> " + string(in.File.Content)
 			}
 			p.sent = append(p.sent, in.To+": "+in.Text)
+			for _, c := range in.Choices {
+				p.buttons = append(p.buttons, c.ID)
+			}
 		}
 		_, _ = w.Write([]byte(`{"id":"m"}`))
 	}))
@@ -70,6 +76,15 @@ func (p *platform) all() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return append([]string(nil), p.sent...)
+}
+
+func (p *platform) button(i int) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if i >= len(p.buttons) {
+		return ""
+	}
+	return p.buttons[i]
 }
 
 func (p *platform) count(part string) int {
@@ -254,6 +269,65 @@ func TestChannelPlugin_AToolGivesAFileToThePerson(t *testing.T) {
 	}
 	if g.llm.saw("the fee is 900") || !g.llm.saw("contract.txt") {
 		t.Errorf("the model must know the file and not read it")
+	}
+}
+
+const approveWrites = `    filesystem: {}
+  capabilities:
+    default_policy: block
+    approve:
+      - module: filesystem
+        actions: [write]
+`
+
+func (g *channelRig) say(body string) {
+	g.t.Helper()
+	if code := g.post("/channels/support.chat", map[string]string{"X-Echo-Secret": "s3cret"}, body); code != http.StatusOK {
+		g.t.Fatalf("the message %s was answered %d", body, code)
+	}
+}
+
+func TestChannelPlugin_AnActionIsApprovedFromTheChat(t *testing.T) {
+	g := startChannelsWith(t, "mode: open", approveWrites)
+	g.llm.setRules(writeRule("save the rule", "everywhere"))
+	file := func() string { body, _ := written(g.home, "note.txt"); return body }
+
+	g.say(`{"id":"1","from":"p","text":"save the rule"}`)
+	waitFor(t, "the first buttons", func() bool { return g.platform.button(1) != "" })
+	g.say(`{"id":"2","from":"p","text":"yes go ahead"}`)
+	waitFor(t, "an answer to the words", func() bool { return g.platform.count("Echo:") == 1 })
+	g.say(fmt.Sprintf(`{"id":"3","from":"p","choice":%q}`, g.platform.button(0)))
+	waitFor(t, "the old button to be refused", func() bool { return g.platform.count("already closed") == 1 })
+	if file() != "" {
+		t.Fatal("the action ran without an approval")
+	}
+
+	g.say(`{"id":"4","from":"p","text":"save the rule"}`)
+	waitFor(t, "the second buttons", func() bool { return g.platform.button(3) != "" })
+	g.say(fmt.Sprintf(`{"id":"5","from":"p","choice":%q}`, g.platform.button(2)))
+	waitFor(t, "the approved write", func() bool { return file() == "everywhere" })
+	waitFor(t, "the end of the turn", func() bool { return g.platform.count("Done:") == 1 })
+	if g.platform.count("Sorry") != 0 {
+		t.Errorf("the person received %q", g.platform.all())
+	}
+}
+
+func TestChannelPlugin_StopDoesNotWaitForTheTurn(t *testing.T) {
+	g := startChannels(t, "mode: open")
+	g.llm.setDelay(15 * time.Second)
+	g.say(`{"id":"1","from":"p","text":"write a book"}`)
+	waitFor(t, "the turn to start", func() bool { return g.llm.callCount() > 0 })
+	began := time.Now()
+	g.say(`{"id":"2","from":"p","text":"/stop"}`)
+	waitFor(t, "the stop", func() bool { return g.platform.count("Stopped.") == 1 })
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("the stop took %s", took)
+	}
+	g.llm.setDelay(0)
+	g.say(`{"id":"3","from":"p","text":"hello"}`)
+	waitFor(t, "the next answer", func() bool { return g.platform.count("Echo: hello") == 1 })
+	if g.platform.count("Sorry") != 0 || g.platform.count("write a book") != 0 {
+		t.Errorf("the person received %q", g.platform.all())
 	}
 }
 

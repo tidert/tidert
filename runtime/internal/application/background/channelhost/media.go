@@ -122,17 +122,14 @@ type heldFile struct {
 }
 
 func (h *Host) fileReplies(it cq.Item, a Answer) []cq.NewItem {
-	var ev channel.Event
-	if json.Unmarshal(it.Payload, &ev) != nil {
-		return nil
-	}
+	chat := chatOf(it)
 	var out []cq.NewItem
 	for i, f := range a.Files {
-		payload, err := json.Marshal(outbound{Target: channel.Target{ChatID: ev.Chat.ID}, Message: channel.Message{Type: channel.MessageFile}, File: &heldFile{Attachment: f, User: a.User, Conversation: a.Conversation}})
+		payload, err := json.Marshal(outbound{Target: channel.Target{ChatID: chat}, Message: channel.Message{Type: channel.MessageFile}, File: &heldFile{Attachment: f, User: a.User, Conversation: a.Conversation}})
 		if err != nil {
 			continue
 		}
-		out = append(out, cq.NewItem{Direction: cq.Outbound, Instance: it.Instance, Chat: ev.Chat.ID, Key: fmt.Sprintf("reply:%d:file:%d", it.ID, i), Payload: payload})
+		out = append(out, cq.NewItem{Direction: cq.Outbound, Instance: it.Instance, Chat: chat, Key: fmt.Sprintf("reply:%d:file:%d", it.ID, i), Payload: payload})
 	}
 	return out
 }
