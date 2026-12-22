@@ -44,6 +44,7 @@ type Turn struct {
 	// MessageID is the same each time one message is tried again, so that the runtime runs it once.
 	MessageID string
 	Text      string
+	Files     []Attachment
 }
 
 // Runtime runs a turn to its end. An error is retried when channel.IsRetryable says so.
@@ -51,6 +52,9 @@ type Runtime interface {
 	// Open starts the conversation of a person who has none.
 	Open(ctx context.Context, instance, app string, person Person) (conversation string, err error)
 	Run(ctx context.Context, turn Turn) (answer string, err error)
+	// Upload gives the runtime a file of this person, to send with a message.
+	Upload(ctx context.Context, instance string, person Person, path, name, mime string) (Attachment, error)
+	Transcribe(ctx context.Context, instance, app string, person Person, path, name, mime string) (string, error)
 }
 
 type InstanceSpec struct {
@@ -501,15 +505,19 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if verdict.Person == nil {
 		return h.replies(it, caps.Text.MaxLength, verdict.Replies...), nil
 	}
-	text := messageText(ev)
-	if text == "" {
-		return nil, nil
-	}
 	if caps.Typing {
 		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
 		defer stop()
 	}
-	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
+	var limit int64
+	if caps.Files != nil {
+		limit = caps.Files.MaxBytes
+	}
+	text, files, err := h.read(ctx, spec, plugin, limit, *verdict.Person, ev)
+	if err != nil || (text == "" && len(files) == 0) {
+		return nil, err
+	}
+	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files})
 	if err != nil {
 		return nil, err
 	}

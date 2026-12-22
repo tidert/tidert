@@ -57,7 +57,20 @@ func (fakePeople) KeepConversation(context.Context, InstanceSpec, string, Person
 	return nil
 }
 
+// noMedia is a runtime that takes no file.
+type noMedia struct{}
+
+func (noMedia) Upload(context.Context, string, Person, string, string, string) (Attachment, error) {
+	return Attachment{}, errors.New("no file expected")
+}
+
+func (noMedia) Transcribe(context.Context, string, string, Person, string, string, string) (string, error) {
+	return "", errors.New("no voice note expected")
+}
+
 type fakeRuntime struct {
+	noMedia
+
 	mu    sync.Mutex
 	turns []Turn
 	run   func(Turn) (string, error)

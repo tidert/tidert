@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +68,9 @@ func (a *API) Run(ctx context.Context, turn Turn) (string, error) {
 	if len(turn.Person.Context) > 0 {
 		body["context"] = turn.Person.Context
 	}
+	if len(turn.Files) > 0 {
+		body["attachments"] = turn.Files
+	}
 	path := "/v1/conversations/" + url.PathEscape(turn.Person.Conversation) + "/messages"
 	resumes := 0
 	for {
@@ -118,11 +122,45 @@ func (a *API) post(ctx context.Context, instance string, person Person, path str
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.base+path, bytes.NewReader(raw))
+	return a.send(ctx, instance, person, path, "application/json", bytes.NewReader(raw), out)
+}
+
+// Upload stores a file under the person's name.
+func (a *API) Upload(ctx context.Context, instance string, person Person, path, name, mime string) (Attachment, error) {
+	var out Attachment
+	return out, a.sendFile(ctx, instance, person, "/v1/files?"+url.Values{"name": {name}}.Encode(), path, mime, &out)
+}
+
+// Transcribe returns what is said in an audio file.
+func (a *API) Transcribe(ctx context.Context, instance, app string, person Person, path, name, mime string) (string, error) {
+	var out struct {
+		Text string `json:"text"`
+	}
+	err := a.sendFile(ctx, instance, person, "/v1/audio/transcriptions?"+url.Values{"agent": {app}, "name": {name}}.Encode(), path, mime, &out)
+	if err == nil && strings.TrimSpace(out.Text) == "" {
+		err = errors.New("nothing was heard in the audio")
+	}
+	return strings.TrimSpace(out.Text), err
+}
+
+func (a *API) sendFile(ctx context.Context, instance string, person Person, to, path, mime string, out any) error {
+	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	defer func() { _ = f.Close() }()
+	if mime == "" {
+		mime = "application/octet-stream"
+	}
+	return a.send(ctx, instance, person, to, mime, f, out)
+}
+
+func (a *API) send(ctx context.Context, instance string, person Person, path, contentType string, body io.Reader, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.base+path, body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Authorization", "Bearer "+a.key(instance))
 	req.Header.Set(brand.UserHeader, person.UserID)
 	resp, err := a.http.Do(req)
@@ -152,6 +190,9 @@ func (a *API) post(ctx context.Context, instance string, person Person, path str
 		return ErrNoConversation
 	}
 	why := "the runtime refused: " + strconv.Itoa(resp.StatusCode) + " " + refused.Error.Code + " " + refused.Error.Message
+	if refused.Error.Code == "transcription_unavailable" {
+		return errors.New(why) // this runtime has no speech service: trying again changes nothing
+	}
 	if refused.Error.Retryable || resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
 		after, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
 		return channel.Temporary(time.Duration(after)*time.Second, "%s", why)

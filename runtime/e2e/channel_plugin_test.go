@@ -31,6 +31,10 @@ type platform struct {
 func newPlatform(t *testing.T) *platform {
 	p := &platform{seen: map[string]bool{}}
 	p.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte("doors open at 19h45"))
+			return
+		}
 		var in struct{ To, Text string }
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		p.mu.Lock()
@@ -191,6 +195,21 @@ func TestChannelPlugin_ALinkedPersonTalksToTheirOwnAgent(t *testing.T) {
 	}
 	if n := g.platform.count("my order is late"); n != 1 {
 		t.Fatalf("a message delivered twice by the platform was answered %d times: %v", n, g.platform.all())
+	}
+}
+
+func TestChannelPlugin_ADocumentReachesTheAgent(t *testing.T) {
+	g := startChannels(t, "mode: open")
+	body := `{"id":"1","from":"phone-1","media":{"type":"file","ref":"plan","mime":"text/plain","name":"plan.txt","size":19}}`
+	if code := g.post("/channels/support.chat", map[string]string{"X-Echo-Secret": "s3cret"}, body); code != http.StatusOK {
+		t.Fatalf("the platform's document was answered %d", code)
+	}
+	waitFor(t, "an answer", func() bool { return len(g.platform.all()) == 1 })
+	if !g.llm.saw("doors open at 19h45") {
+		t.Errorf("the agent did not read the document: answered %q", g.platform.all())
+	}
+	if g.platform.count("could not be read") != 0 || g.platform.count("Sorry") != 0 {
+		t.Errorf("the document was refused: %q", g.platform.all())
 	}
 }
 
