@@ -50,3 +50,10 @@ body {
 .prose :where(table) {
   font-size: 0.875rem;
 }
+
+.prose img[src*='dialog-'] {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+}
