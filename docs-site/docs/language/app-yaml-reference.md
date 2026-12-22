@@ -20,7 +20,10 @@ How to read it:
 - An unknown key anywhere is an error, except inside `config`, `params`,
   `constraints` and the other free maps named as such below.
 - A field marked **no effect** is accepted when the app compiles but
-  nothing in this version acts on it.
+  nothing in this version acts on it. For the ones that would change how
+  the app runs, `tide install` prints a warning, `TRT-W0015`, that names
+  the field. `runtime.max_turns` and `runtime.timeout` get the same warning
+  when the app declares no `runtime.modes`.
 
 Every value below is what this version does, checked by running it.
 
@@ -508,12 +511,12 @@ The top-level `context.sections[]` takes the same fields for every agent.
 | `security.credentials_schema.providers[].transport` | `stdio`, `sse`, `streamable_http`, `http` | For an `mcp_server`. |
 | `security.credentials_schema.providers[].command` | list of strings | For a `stdio` MCP server. |
 | `security.credentials_schema.providers[].url` | URL | For an HTTP MCP server. |
-| `security.credentials_schema.providers[].test` | map | **No effect.** |
+| `security.credentials_schema.providers[].test` | map | For your interface: the runtime does not use it. |
 | `security.credentials_schema.providers[].docs_url` | URL | For your interface: the runtime does not use it. |
-| `security.credentials_schema.providers[].oauth_provider` | string | **No effect.** |
-| `security.credentials_schema.providers[].oauth_scopes` | list of strings | **No effect.** |
-| `security.credentials_schema.providers[].env_template` | map | **No effect.** |
-| `security.credentials_schema.providers[].health_check` | map | **No effect.** |
+| `security.credentials_schema.providers[].oauth_provider` | string | For your interface: the runtime does not use it. |
+| `security.credentials_schema.providers[].oauth_scopes` | list of strings | For your interface: the runtime does not use it. |
+| `security.credentials_schema.providers[].env_template` | map | For your interface: the runtime does not use it. |
+| `security.credentials_schema.providers[].health_check` | map | For your interface: the runtime does not use it. |
 | `security.guard` | object | A model that reads each risky call and stops those nobody asked for. See [Guard](43-guard.md). |
 | `security.guard.mode` | `enforce`, `observe`, `off` | Default `enforce`. |
 | `security.guard.model` | string | A decision model for this app instead of the server's. |
