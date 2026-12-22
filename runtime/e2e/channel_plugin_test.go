@@ -228,6 +228,62 @@ func TestChannelPlugin_TheAgentKnowsWhatTheAppSaysOfTheSender(t *testing.T) {
 	}
 }
 
+// A channel its author writes in another language, with no SDK, gets links, codes and context from the host.
+func TestChannelPlugin_AChannelWrittenByAnyoneHasLinksAndContext(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("needs python3")
+	}
+	g := startChannels(t, "mode: linked")
+	if err := os.CopyFS(filepath.Join(g.home, ".tide", "channels", "chatbox", "1.0.0"), os.DirFS("../pkg/channel/examples/chatbox")); err != nil {
+		t.Fatal(err)
+	}
+	key := g.runtime.key("desk")
+	g.install("desk", "", fmt.Sprintf(`tools:
+  modules:
+    channels:
+      config:
+        providers:
+          box:
+            channel: chatbox@1
+            config: {api_base: %q, webhook_token: "{{secret.TOKEN}}"}
+            conversation: {key: "{{secret.KEY}}"}
+`, g.platform.srv.URL))
+	g.run("tide", "secret", "set", "desk", "TOKEN", "t0ken")
+	time.Sleep(500 * time.Millisecond)
+	if code := g.post("/channels/desk.box", map[string]string{"X-Chatbox-Token": "t0ken"}, "{}"); code == http.StatusBadRequest {
+		t.Errorf("the channel opened without the project's key")
+	}
+	g.run("tide", "secret", "set", "desk", "KEY", key)
+	post := func(id, from, text string) int {
+		body, _ := json.Marshal(map[string]string{"message_id": id, "user": from, "body": text})
+		return g.post("/channels/desk.box", map[string]string{"X-Chatbox-Token": "t0ken"}, string(body))
+	}
+	waitFor(t, "the channel to open", func() bool {
+		return g.post("/channels/desk.box", map[string]string{"X-Chatbox-Token": "t0ken"}, "{}") == http.StatusBadRequest
+	})
+	owner := call{key: key}
+	if code, out := g.do(owner, "PUT", "/v1/channels/desk.box/links/ana-1", map[string]any{"user": "ana", "context": map[string]any{"city": "based-in-oslo"}}); code != http.StatusOK {
+		t.Fatalf("link: %d %v", code, out)
+	}
+	post("1", "ana-1", "good morning")
+	waitFor(t, "the answer to ana", func() bool { return g.platform.count("ana-1: Echo: good morning") == 1 })
+	if !g.llm.sawTogether("good morning", "based-in-oslo") {
+		t.Errorf("the agent did not learn the city")
+	}
+
+	_, out := g.do(owner, "POST", "/v1/channels/desk.box/link-codes", map[string]any{"user": "bob", "context": map[string]any{"city": "based-in-rome"}})
+	post("2", "bob-1", "/start "+str(out["code"]))
+	waitFor(t, "bob's link", func() bool { return g.platform.count("bob-1:") == 1 })
+	post("3", "bob-1", "good evening")
+	waitFor(t, "the answer to bob", func() bool { return g.platform.count("bob-1: Echo: good evening") == 1 })
+	if !g.llm.sawTogether("good evening", "based-in-rome") || g.llm.sawTogether("good evening", "based-in-oslo") {
+		t.Errorf("the agent did not get bob's city, or got ana's")
+	}
+	if code, out := g.do(owner, "GET", "/v1/channels/support.chat/links", nil); code != http.StatusNotFound {
+		t.Errorf("one app's key read the links of another project's channel: %d %v", code, out)
+	}
+}
+
 func TestChannelPlugin_TheAppSaysWhoASenderIs(t *testing.T) {
 	g := startChannels(t, "mode: linked, unknown_text: who are you")
 	owner, stranger := call{key: g.key}, call{key: g.runtime.key("support")}

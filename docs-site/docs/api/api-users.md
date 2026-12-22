@@ -108,6 +108,8 @@ curl -X PUT https://agents.example.com/v1/users/user_482 \
 
 Experimental: needs the `channel_plugins` [feature gate](../versioning.md).
 
+[How to connect a messaging channel](../howtos/connect-a-channel.md) shows links in use.
+
 A messaging platform names a person by its own id: a phone number, a chat account. A link says which of your
 users that is. Once it is set, their messages run as that user, with no call to your server.
 

@@ -81,7 +81,7 @@ func hashCode(code string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// codeIn reads the code of "/start <code>", or of a message that is only a code.
+// codeIn reads the code of "/start <code>", sent as a command or as plain text, or of a message that is only a code.
 func codeIn(ev channel.Event) (code string, asked bool) {
 	text := messageText(ev)
 	if ev.Type == channel.EventCommand && ev.Command != nil {
@@ -89,6 +89,8 @@ func codeIn(ev channel.Event) (code string, asked bool) {
 			return "", false
 		}
 		text, asked = ev.Command.Args, true
+	} else if first, rest, _ := strings.Cut(strings.TrimSpace(text), " "); strings.EqualFold(first, "/start") {
+		text, asked = rest, true
 	}
 	code = strings.ToUpper(strings.TrimSpace(text))
 	if len(code) != codeLength {

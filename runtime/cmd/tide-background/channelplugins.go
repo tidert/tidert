@@ -56,6 +56,10 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 			if p.Err == nil && spec.Users.Mode == channelhost.UsersResolver && users.Resolver.Secret == "" {
 				p.Err = errors.New("the secret of the resolver is not set")
 			}
+			// Open without its key, a channel would take messages that it cannot give to the app.
+			if p.Err == nil && p.Conversation.Key == "" && spec.Users.Mode != channelhost.UsersResolver {
+				p.Err = errors.New("conversation.key is not set")
+			}
 			idle, most, err := p.Conversation.Batch.Durations()
 			if err != nil && p.Err == nil {
 				p.Err = err
