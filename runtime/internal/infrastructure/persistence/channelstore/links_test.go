@@ -36,7 +36,7 @@ func TestACodeLinksOneSenderOnce(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	links, err := s.ListLinks(ctx, "one", "", 10)
+	links, err := s.ListLinks(ctx, "one", "", "", 10)
 	if won != 1 || len(links) != 1 || links[0].UserID != "ana" || err != nil {
 		t.Fatalf("%d senders used the code; links %v, %v", won, links, err)
 	}

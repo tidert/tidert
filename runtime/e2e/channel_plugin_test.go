@@ -186,24 +186,67 @@ func (g *channelRig) write(id, from, text string) {
 
 func (g *channelRig) linkCode(user string) string {
 	g.t.Helper()
-	body, _ := json.Marshal(map[string]string{"user_id": user})
-	req, _ := http.NewRequest(http.MethodPost, g.hooks+"/ops/channels/support.chat/link-codes", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+channelOpsToken)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		g.t.Fatal(err)
+	code, out := g.do(call{key: g.key}, "POST", "/v1/channels/support.chat/link-codes", map[string]any{"user": user})
+	if str(out["code"]) == "" {
+		g.t.Fatalf("no code: %d %v", code, out)
 	}
-	defer res.Body.Close()
-	var out struct{ Code string }
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil || out.Code == "" {
-		g.t.Fatalf("no code: %d %v", res.StatusCode, err)
+	return str(out["code"])
+}
+
+func TestChannelPlugin_TheAppSaysWhoASenderIs(t *testing.T) {
+	g := startChannels(t, "mode: linked, unknown_text: who are you")
+	owner, stranger := call{key: g.key}, call{key: g.runtime.key("support")}
+	const at = "/v1/channels/support.chat/links"
+	link := func(c call, sender, user string) (int, map[string]any) {
+		return g.do(c, "PUT", at+"/"+sender, map[string]any{"user": user})
 	}
-	return out.Code
+	if code, out := link(stranger, "+33612", "sam"); code != http.StatusNotFound {
+		t.Fatalf("another project linked a phone here: %d %v", code, out)
+	}
+	if code, out := link(call{key: g.key, user: "sam"}, "+33612", "sam"); code < 400 {
+		t.Fatalf("a call made for one user linked a phone: %d %v", code, out)
+	}
+	if code, out := link(owner, "+33612", "sam"); code != http.StatusOK || str(out["user"]) != "sam" || str(out["sender"]) != "+33612" {
+		t.Fatalf("the link: %d %v", code, out)
+	}
+
+	g.write("1", "+33612", "when do I play")
+	waitFor(t, "the answer to sam", func() bool { return g.platform.count("Echo: when do I play") == 1 })
+	_, before := g.do(owner, "GET", at+"/+33612", nil)
+	link(owner, "+33612", "sam")
+	if _, after := g.do(owner, "GET", at+"/+33612", nil); str(before["conversation"]) == "" || after["conversation"] != before["conversation"] {
+		t.Errorf("the same link sent again changed the conversation: %v, %v", before, after)
+	}
+
+	link(owner, "+33612", "kim")
+	g.write("2", "+33612", "and me")
+	waitFor(t, "the answer to kim", func() bool { return g.platform.count("Echo: and me") == 1 })
+	for _, who := range []string{"sam", "kim"} {
+		if _, out := g.do(call{key: g.key, user: who}, "GET", "/v1/conversations", nil); len(asList(out["data"])) != 1 {
+			t.Errorf("%s has %v", who, out)
+		}
+	}
+	link(owner, "+44700", "kim")
+	if _, out := g.do(owner, "GET", at+"?user=kim&limit=1", nil); len(asList(out["data"])) != 1 || str(out["next_cursor"]) == "" {
+		t.Errorf("the first page of kim's links: %v", out)
+	}
+	if _, out := g.do(owner, "GET", at+"?user=sam", nil); len(asList(out["data"])) != 0 {
+		t.Errorf("sam still has %v", out)
+	}
+
+	if code, out := g.do(owner, "DELETE", "/v1/users/kim", nil); code != http.StatusOK {
+		t.Fatalf("delete kim: %d %v", code, out)
+	}
+	if _, out := g.do(owner, "GET", at, nil); len(asList(out["data"])) != 0 {
+		t.Errorf("a deleted user is still linked: %v", out)
+	}
+	g.write("3", "+33612", "still there?")
+	waitFor(t, "the answer to a stranger", func() bool { return g.platform.count("who are you") == 1 })
 }
 
 func TestChannelPlugin_ALinkedPersonTalksToTheirOwnAgent(t *testing.T) {
 	g := startChannels(t, "mode: linked, unknown_text: who are you, linked_text: welcome")
-	if code := g.post("/ops/channels/support.chat/link-codes", nil, `{"user_id":"u1"}`); code != http.StatusUnauthorized {
+	if code := g.post("/ops/projects/p/channels/support.chat/link-codes?user=u1", nil, ""); code != http.StatusUnauthorized {
 		t.Fatalf("a code was given without the ops token: %d", code)
 	}
 

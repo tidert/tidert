@@ -26,10 +26,15 @@ type Links interface {
 	// SetConversation records the conversation of a link that still belongs to the same user.
 	// SetAsk keeps what the conversation waits for. nil: nothing.
 	SetAsk(ctx context.Context, instance, sender string, ask []byte) error
+	// Assign links a sender to a user. The same user again changes nothing; another starts without the former one's
+	// conversation.
+	Assign(ctx context.Context, instance, sender, userID string) error
+	// ForgetUser removes the links and the codes of a user on some instances.
+	ForgetUser(ctx context.Context, instances []string, userID string) error
 	SetConversation(ctx context.Context, link Link, conversation string) error
 	DeleteLink(ctx context.Context, instance, sender string) error
-	// ListLinks returns links in the order of their senders, after one sender.
-	ListLinks(ctx context.Context, instance, after string, limit int) ([]Link, error)
+	// ListLinks returns links in the order of their senders, after one sender. userID keeps those of one user.
+	ListLinks(ctx context.Context, instance, userID, after string, limit int) ([]Link, error)
 
 	SaveCode(ctx context.Context, instance, codeHash, userID string, expires time.Time) error
 	// Redeem links the sender to the user of a code, once. It returns nil when the code is unknown, used or expired.

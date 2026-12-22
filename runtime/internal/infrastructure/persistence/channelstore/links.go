@@ -58,6 +58,23 @@ func saveLink(tx *gorm.DB, link cq.Link) error {
 	}).Create(&linkRow{Instance: link.Instance, Sender: link.Sender, UserID: link.UserID, Conversation: link.Conversation, App: link.App, Ask: link.Ask}).Error
 }
 
+func (s *Store) Assign(ctx context.Context, instance, sender, userID string) error {
+	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "instance"}, {Name: "sender"}},
+		DoUpdates: clause.AssignmentColumns([]string{"user_id", "conversation", "app", "ask", "updated_at"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "channel_links.user_id <> excluded.user_id"}}},
+	}).Create(&linkRow{Instance: instance, Sender: sender, UserID: userID}).Error
+}
+
+func (s *Store) ForgetUser(ctx context.Context, instances []string, userID string) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ? AND instance IN ?", userID, instances).Delete(&linkRow{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("user_id = ? AND instance IN ?", userID, instances).Delete(&codeRow{}).Error
+	})
+}
+
 func (s *Store) SetConversation(ctx context.Context, link cq.Link, conversation string) error {
 	return s.db.WithContext(ctx).Model(&linkRow{}).
 		Where("instance = ? AND sender = ? AND user_id = ?", link.Instance, link.Sender, link.UserID).
@@ -72,9 +89,13 @@ func (s *Store) DeleteLink(ctx context.Context, instance, sender string) error {
 	return s.db.WithContext(ctx).Where("instance = ? AND sender = ?", instance, sender).Delete(&linkRow{}).Error
 }
 
-func (s *Store) ListLinks(ctx context.Context, instance, after string, limit int) ([]cq.Link, error) {
+func (s *Store) ListLinks(ctx context.Context, instance, userID, after string, limit int) ([]cq.Link, error) {
 	var rows []linkRow
-	if err := s.db.WithContext(ctx).Where("instance = ? AND sender > ?", instance, after).Order("sender").Limit(limit).Find(&rows).Error; err != nil {
+	q := s.db.WithContext(ctx).Where("instance = ? AND sender > ?", instance, after)
+	if userID != "" {
+		q = q.Where("user_id = ?", userID)
+	}
+	if err := q.Order("sender").Limit(limit).Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := make([]cq.Link, len(rows))

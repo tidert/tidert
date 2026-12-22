@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/platform/brand"
@@ -30,6 +31,8 @@ type API struct {
 	base string
 	key  func(instance string) string
 	http *http.Client
+	// projects holds the id of the project of each key.
+	projects sync.Map
 	// Renew returns a new token for a person whose own has expired.
 	Renew func(ctx context.Context, instance string, person Person) (string, error)
 	// Texts are the words of an approval.
@@ -209,7 +212,11 @@ func (a *API) sendFile(ctx context.Context, instance string, person Person, to, 
 }
 
 func (a *API) send(ctx context.Context, instance string, person Person, path, contentType string, body io.Reader, out any) error {
-	resp, err := a.do(ctx, http.MethodPost, instance, person, path, contentType, body)
+	return a.call(ctx, http.MethodPost, instance, person, path, contentType, body, out)
+}
+
+func (a *API) call(ctx context.Context, method, instance string, person Person, path, contentType string, body io.Reader, out any) error {
+	resp, err := a.do(ctx, method, instance, person, path, contentType, body)
 	if err != nil {
 		return err
 	}

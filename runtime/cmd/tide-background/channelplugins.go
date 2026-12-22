@@ -75,7 +75,7 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 		channelhost.Settings{Turns: cfg.ChannelTurns, Sends: cfg.ChannelSends, Plugin: channelhost.Options{Log: log}})
 	api.Renew = host.Renew
 	log.Info("background: channel plugins are on (experimental)", "dirs", channelDirs())
-	return manager.Serve(host), nil
+	return manager.Serve(host, api), nil
 }
 
 // channelDirs is where plugins are looked for: the user's own first, then the ones shipped beside the binary.

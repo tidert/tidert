@@ -218,17 +218,18 @@ the app's compaction and memory.
 
 | `users.mode` | A new sender |
 |---|---|
-| `linked` (default) | must send a link code, or `/start <code>`. A code is created for a user through `POST /v1/channels/{instance}/link-codes`. |
+| `linked` (default) | must send a link code, or `/start <code>`. A code is created for a user through `POST /v1/channels/{instance}/link-codes`. A product that already knows the sender links them itself, once: `PUT /v1/channels/{instance}/links/{sender}`. |
 | `allowlist` | is answered if listed. |
 | `open` | gets a guest user of their own, with no other right. |
 | `resolver` | is decided by your server, below. |
 
-Links are listed and removed with `GET` and `DELETE /v1/channels/{instance}/links`. A removed or paused
+Links are listed and removed with `GET /v1/channels/{instance}/links` and `DELETE /v1/channels/{instance}/links/{sender}`. Only the project whose key the instance acts with can do so. A removed or paused
 link is no longer answered.
 
 ### 7.1 The resolver: your users, your rules
 
-A product with its own accounts answers one HTTP call:
+Links are enough for most products, and cost no call. A product that must decide on each message answers one HTTP
+call instead:
 
 ```yaml
 conversation:
