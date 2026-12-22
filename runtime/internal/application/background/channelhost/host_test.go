@@ -63,7 +63,7 @@ type fakeRuntime struct {
 	run   func(Turn) (string, error)
 }
 
-func (f *fakeRuntime) Open(context.Context, string, Person) (string, error) { return "c", nil }
+func (f *fakeRuntime) Open(context.Context, string, string, Person) (string, error) { return "c", nil }
 
 func (f *fakeRuntime) Run(_ context.Context, t Turn) (string, error) {
 	f.mu.Lock()

@@ -43,8 +43,8 @@ type NewItem struct {
 type Store interface {
 	// Add stores items all together or not at all, and skips the ones already stored. It returns how many are new.
 	Add(ctx context.Context, items ...NewItem) (int, error)
-	// Claim leases up to limit items, one per chat.
-	Claim(ctx context.Context, direction Direction, limit int, lease time.Duration) ([]Item, error)
+	// Claim leases up to limit items of these channel instances, one per chat.
+	Claim(ctx context.Context, direction Direction, instances []string, limit int, lease time.Duration) ([]Item, error)
 	// Extend keeps the leases of the items at work, in one write, and returns those another worker has taken over.
 	Extend(ctx context.Context, items []Item, lease time.Duration) (lost []Item, err error)
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,

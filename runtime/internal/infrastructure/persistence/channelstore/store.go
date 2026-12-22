@@ -101,13 +101,13 @@ const claimable = `direction = @direction AND run_after <= @now
 	AND NOT EXISTS (SELECT 1 FROM channel_items earlier
 		WHERE earlier.lane = channel_items.lane AND earlier.id < channel_items.id AND earlier.state IN ('pending', 'leased'))`
 
-func (s *Store) Claim(ctx context.Context, direction cq.Direction, limit int, lease time.Duration) ([]cq.Item, error) {
+func (s *Store) Claim(ctx context.Context, direction cq.Direction, instances []string, limit int, lease time.Duration) ([]cq.Item, error) {
 	now := time.Now().UTC()
 	args := map[string]any{"direction": direction, "now": now}
 	token := uuid.NewString()
 	var rows []row
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		sel := tx.Model(&row{}).Where(claimable, args).Order("id").Limit(limit)
+		sel := tx.Model(&row{}).Where("instance IN ?", instances).Where(claimable, args).Order("id").Limit(limit)
 		if tx.Name() == "postgres" {
 			sel = sel.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"})
 		}

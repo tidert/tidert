@@ -28,7 +28,7 @@ func in(chat, key string) cq.NewItem {
 
 func claim(t *testing.T, q *Store, d cq.Direction, lease time.Duration) []cq.Item {
 	t.Helper()
-	items, err := q.Claim(context.Background(), d, 10, lease)
+	items, err := q.Claim(context.Background(), d, []string{"one"}, 10, lease)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestManyWorkersHandleEveryMessageOnceAndInOrder(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for {
-				items, err := q.Claim(ctx, cq.Inbound, 3, time.Minute)
+				items, err := q.Claim(ctx, cq.Inbound, []string{"one"}, 3, time.Minute)
 				if err != nil {
 					t.Error(err)
 					return
@@ -201,5 +201,19 @@ func TestPurgeDeletesWhatEndedOnly(t *testing.T) {
 	}
 	if err := q.Finish(ctx, items[2]); err != nil {
 		t.Fatalf("an unfinished item was deleted: %v", err)
+	}
+}
+
+func TestAnInstanceThatIsNotOpenHereIsLeftToTheOthers(t *testing.T) {
+	t.Parallel()
+	q, ctx := newStore(t), context.Background()
+	if _, err := q.Add(ctx, in("a", "a1")); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := q.Claim(ctx, cq.Inbound, []string{"two"}, 10, time.Minute); len(items) != 0 || err != nil {
+		t.Fatal(items, err)
+	}
+	if items := claim(t, q, cq.Inbound, time.Minute); len(items) != 1 || items[0].Attempts != 1 {
+		t.Fatalf("%+v", items)
 	}
 }

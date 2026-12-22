@@ -15,7 +15,7 @@ import (
 
 type slowRuntime struct{ turn time.Duration }
 
-func (s slowRuntime) Open(context.Context, string, Person) (string, error) { return "c", nil }
+func (s slowRuntime) Open(context.Context, string, string, Person) (string, error) { return "c", nil }
 
 func (s slowRuntime) Run(ctx context.Context, _ Turn) (string, error) {
 	select {
@@ -76,7 +76,7 @@ func BenchmarkClaimInALongChat(b *testing.B) {
 				if _, err := s.Add(ctx, item(fmt.Sprint("new", i))); err != nil {
 					b.Fatal(err)
 				}
-				got, err := s.Claim(ctx, cq.Inbound, 1, time.Minute)
+				got, err := s.Claim(ctx, cq.Inbound, []string{"one"}, 1, time.Minute)
 				if err != nil || len(got) != 1 {
 					b.Fatal(len(got), err)
 				}

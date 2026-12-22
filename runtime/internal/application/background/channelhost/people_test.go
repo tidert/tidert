@@ -142,14 +142,14 @@ func TestAPersonKeepsOneConversationUntilItIsDeleted(t *testing.T) {
 	server := httptest.NewServer(api)
 	defer server.Close()
 	store := newStore(t)
-	h := &Host{people: NewDirectory(store), runtime: NewAPI(server.URL+"/", func(app string) string { return "sk_" + app })}
+	h := &Host{people: NewDirectory(store), runtime: NewAPI(server.URL+"/", func(instance string) string { return "sk_" + instance })}
 	spec, ctx := InstanceSpec{ID: "one", App: "helper", Users: Users{Mode: UsersOpen}}, context.Background()
 	say := func(id, text string) (string, error) {
 		v, err := h.people.Identify(ctx, spec, said("+33", text))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return h.turn(ctx, spec, "+33", Turn{App: spec.App, Person: *v.Person, MessageID: id, Text: text})
+		return h.turn(ctx, spec, "+33", Turn{Instance: spec.ID, App: spec.App, Person: *v.Person, MessageID: id, Text: text})
 	}
 	if _, err := say("m1", "one"); !channel.IsRetryable(err) {
 		t.Fatalf("a restarting runtime is not retried: %v", err)
@@ -165,7 +165,7 @@ func TestAPersonKeepsOneConversationUntilItIsDeleted(t *testing.T) {
 	}
 	user := guestID("one", "+33")
 	for _, call := range api.calls {
-		if !strings.HasPrefix(call, "Bearer sk_helper "+user+" ") {
+		if !strings.HasPrefix(call, "Bearer sk_one "+user+" ") {
 			t.Errorf("a call without the key or the user: %q", call)
 		}
 	}
@@ -181,5 +181,39 @@ func TestARefusalOfTheRuntimeIsFinal(t *testing.T) {
 	_, err := NewAPI(server.URL, func(string) string { return "sk" }).Run(context.Background(), Turn{Person: Person{UserID: "u", Conversation: "c"}})
 	if err == nil || channel.IsRetryable(err) || errors.Is(err, ErrNoConversation) || !strings.Contains(err.Error(), "user_disabled") {
 		t.Fatal(err)
+	}
+}
+
+func TestATurnCutByARestartGoesOn(t *testing.T) {
+	t.Parallel()
+	var asked []string
+	cuts := 1
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Content string `json:"content"`
+			ID      string `json:"client_message_id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		asked = append(asked, in.ID)
+		if len(asked) <= cuts {
+			_, _ = w.Write([]byte(`{"status":"failed","error":{"code":"daemon_restarted","message":"restarted"}}`))
+			return
+		}
+		if !strings.HasSuffix(in.Content, "pay the bill") || in.Content == "pay the bill" {
+			t.Errorf("the agent is not told that it already began: %q", in.Content)
+		}
+		_, _ = w.Write([]byte(`{"status":"completed","replies":[{"content":"paid"}]}`))
+	}))
+	defer server.Close()
+	run := func() (string, error) {
+		asked = nil
+		return NewAPI(server.URL, func(string) string { return "sk" }).Run(context.Background(), Turn{MessageID: "m", Text: "pay the bill", Person: Person{UserID: "u", Conversation: "c"}})
+	}
+	if got, err := run(); got != "paid" || err != nil || strings.Join(asked, " ") != "m m.resume1" {
+		t.Fatalf("%q, %v, asked %v", got, err, asked)
+	}
+	cuts = 100
+	if _, err := run(); err == nil || channel.IsRetryable(err) || len(asked) != maxResumes+1 {
+		t.Fatalf("a runtime that restarts every time: %v, asked %v", err, asked)
 	}
 }

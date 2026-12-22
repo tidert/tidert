@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -37,8 +38,9 @@ type People interface {
 }
 
 type Turn struct {
-	App    string
-	Person Person
+	Instance string
+	App      string
+	Person   Person
 	// MessageID is the same each time one message is tried again, so that the runtime runs it once.
 	MessageID string
 	Text      string
@@ -47,7 +49,7 @@ type Turn struct {
 // Runtime runs a turn to its end. An error is retried when channel.IsRetryable says so.
 type Runtime interface {
 	// Open starts the conversation of a person who has none.
-	Open(ctx context.Context, app string, person Person) (conversation string, err error)
+	Open(ctx context.Context, instance, app string, person Person) (conversation string, err error)
 	Run(ctx context.Context, turn Turn) (answer string, err error)
 }
 
@@ -173,6 +175,12 @@ func (h *Host) CloseInstance(ctx context.Context, id string) error {
 	delete(h.instances, spec.ID)
 	h.mu.Unlock()
 	return plugin.CloseInstance(ctx, id)
+}
+
+func (h *Host) open() []string {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return slices.Sorted(maps.Keys(h.instances))
 }
 
 func (h *Host) instance(id string) (InstanceSpec, *Supervisor, bool) {
@@ -333,9 +341,9 @@ func (h *Host) work(ctx context.Context, direction cq.Direction, limit int) {
 	for ctx.Err() == nil {
 		batch := min(limit-len(slots), claimBatch)
 		var items []cq.Item
-		if batch > 0 {
+		if open := h.open(); batch > 0 && len(open) > 0 {
 			var err error
-			if items, err = h.queue.Claim(ctx, direction, batch, h.set.Lease); err != nil && ctx.Err() == nil {
+			if items, err = h.queue.Claim(ctx, direction, open, batch, h.set.Lease); err != nil && ctx.Err() == nil {
 				h.set.Plugin.Log.Warn("channel: queue not read", "err", err.Error())
 			}
 		}
@@ -494,7 +502,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
 		defer stop()
 	}
-	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
+	reply, err := h.turn(ctx, spec, ev.Sender.ID, Turn{Instance: spec.ID, App: spec.App, Person: *verdict.Person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text})
 	if err != nil {
 		return nil, err
 	}
@@ -508,7 +516,7 @@ func (h *Host) turn(ctx context.Context, spec InstanceSpec, sender string, turn 
 			return reply, err
 		}
 	}
-	conversation, err := h.runtime.Open(ctx, turn.App, turn.Person)
+	conversation, err := h.runtime.Open(ctx, turn.Instance, turn.App, turn.Person)
 	if err != nil {
 		return "", err
 	}
