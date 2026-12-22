@@ -69,6 +69,7 @@ type InstanceSpec struct {
 	App      string
 	Channel  string
 	Users    Users
+	Batch    Batch
 	Instance channel.Instance
 }
 
@@ -575,6 +576,9 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if caps.Typing {
 		stop := h.typing(ctx, plugin, it.Instance, ev.Chat.ID)
 		defer stop()
+	}
+	if ev, err = h.gather(ctx, spec.Batch, it, ev); err != nil {
+		return nil, err
 	}
 	var limit int64
 	if caps.Files != nil {

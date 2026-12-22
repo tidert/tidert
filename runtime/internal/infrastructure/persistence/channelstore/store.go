@@ -49,7 +49,7 @@ type row struct {
 func (row) TableName() string { return "channel_items" }
 
 func (r row) item() cq.Item {
-	return cq.Item{ID: r.ID, Direction: r.Direction, Instance: r.Instance, Chat: r.Chat, Key: r.Key, Payload: r.Payload, Attempts: r.Attempts, ClaimToken: r.ClaimToken}
+	return cq.Item{ID: r.ID, Direction: r.Direction, Instance: r.Instance, Chat: r.Chat, Key: r.Key, Payload: r.Payload, Attempts: r.Attempts, ClaimToken: r.ClaimToken, At: r.CreatedAt}
 }
 
 func newRow(n cq.NewItem, now time.Time) row {
@@ -165,6 +165,34 @@ func (s *Store) Purge(ctx context.Context, before time.Time, limit int) (int, er
 	old := s.db.Model(&row{}).Select("id").Where("ended_at < ?", before.UTC()).Limit(limit)
 	res := s.db.WithContext(ctx).Where("id IN (?)", old).Delete(&row{})
 	return int(res.RowsAffected), res.Error
+}
+
+func (s *Store) Following(ctx context.Context, it cq.Item) ([]cq.Item, error) {
+	lane := newRow(cq.NewItem{Direction: it.Direction, Instance: it.Instance, Chat: it.Chat}, time.Time{}).Lane
+	var rows []row
+	err := s.db.WithContext(ctx).Where("lane = ? AND id > ? AND state IN ('pending', 'leased')", lane, it.ID).Order("id").Find(&rows).Error
+	out := make([]cq.Item, len(rows))
+	for i, r := range rows {
+		out[i] = r.item()
+	}
+	return out, err
+}
+
+func (s *Store) Absorb(ctx context.Context, it cq.Item, followers []cq.Item, payload []byte) error {
+	ids := make([]uint64, len(followers))
+	for i, f := range followers {
+		ids[i] = f.ID
+	}
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := held(tx, it, map[string]any{"payload": payload}); err != nil {
+			return err
+		}
+		res := tx.Model(&row{}).Where("id IN ? AND state = ?", ids, itemPending).Updates(map[string]any{"state": itemDone, "ended_at": time.Now().UTC()})
+		if res.Error == nil && res.RowsAffected != int64(len(ids)) {
+			return cq.ErrLeaseLost
+		}
+		return res.Error
+	})
 }
 
 func (s *Store) Finish(ctx context.Context, it cq.Item, produced ...cq.NewItem) error {

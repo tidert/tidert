@@ -312,6 +312,23 @@ func TestChannelPlugin_AnActionIsApprovedFromTheChat(t *testing.T) {
 	}
 }
 
+func TestChannelPlugin_MessagesSentTogetherAreOneTurn(t *testing.T) {
+	g := startChannels(t, "mode: open}\n              batch: {idle: 1s, max: 10s")
+	g.say(`{"id":"1","from":"p","text":"hello"}`)
+	g.say(`{"id":"2","from":"p","text":"I am Sam"}`)
+	g.say(`{"id":"3","from":"p","media":{"type":"file","ref":"plan","mime":"text/plain","name":"plan.txt","size":19}}`)
+	g.say(`{"id":"4","from":"other","text":"alone"}`)
+	waitFor(t, "both answers", func() bool { return g.platform.count("Echo:") == 2 })
+	if g.platform.count("Echo: hello\nI am Sam") != 1 || !g.llm.saw("doors open at 19h45") {
+		t.Errorf("the three messages were not read together: %q", g.platform.all())
+	}
+	g.say(`{"id":"5","from":"p","text":"and now?"}`)
+	waitFor(t, "the next answer", func() bool { return g.platform.count("Echo: and now?") == 1 })
+	if n := len(g.platform.all()); n != 3 {
+		t.Errorf("%d answers for 3 turns: %q", n, g.platform.all())
+	}
+}
+
 func TestChannelPlugin_StopDoesNotWaitForTheTurn(t *testing.T) {
 	g := startChannels(t, "mode: open")
 	g.llm.setDelay(15 * time.Second)

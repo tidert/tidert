@@ -28,6 +28,8 @@ type Item struct {
 	Payload    []byte
 	Attempts   int
 	ClaimToken string
+	// At is when the item was stored.
+	At time.Time
 }
 
 type NewItem struct {
@@ -47,6 +49,10 @@ type Store interface {
 	Claim(ctx context.Context, direction Direction, instances []string, limit int, lease time.Duration) ([]Item, error)
 	// Extend keeps the leases of the items at work, in one write, and returns those another worker has taken over.
 	Extend(ctx context.Context, items []Item, lease time.Duration) (lost []Item, err error)
+	// Following returns the messages that wait behind an item in its chat, oldest first.
+	Following(ctx context.Context, it Item) ([]Item, error)
+	// Absorb gives an item a new payload and ends the followers it now holds, all together or not at all.
+	Absorb(ctx context.Context, it Item, followers []Item, payload []byte) error
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,
 	// and a message is never marked handled without its answer.
 	Finish(ctx context.Context, it Item, produced ...NewItem) error
