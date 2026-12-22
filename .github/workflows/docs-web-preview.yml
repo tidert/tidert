@@ -28,3 +28,9 @@ jobs:
           name: docs-web
           path: docs-web/out
           retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-web-chunks
+          path: docs-web/.next/server/chunks/content_docs_*
+          retention-days: 2
