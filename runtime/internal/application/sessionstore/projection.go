@@ -770,6 +770,9 @@ func applyLocked(s *SessionState, ev *Event) {
 		s.ContextProviderTokens = 0
 		s.ContextProviderSeq = 0
 		if s.ContextCompaction == nil || ev.CtxCompact.CutoffSeq >= s.ContextCompaction.CutoffSeq {
+			if s.ContextCompaction == nil || s.ContextCompaction.AtSeq != ev.Seq {
+				s.ContextCompactions++
+			}
 			pins := ev.CtxCompact.PinnedSeqs
 			if !ev.CtxCompact.PinnedSet && s.ContextCompaction != nil {
 				pins = s.ContextCompaction.PinnedSeqs
