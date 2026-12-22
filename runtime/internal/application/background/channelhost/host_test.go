@@ -14,6 +14,7 @@ import (
 
 	"gorm.io/gorm"
 
+	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore/channeltestdb"
 	"github.com/tidert/tidert/runtime/pkg/channel"
@@ -242,5 +243,34 @@ func TestSplitTextKeepsWordsAndCharacters(t *testing.T) {
 		if strings.Join(got, "|") != strings.Join(c.want, "|") {
 			t.Errorf("%q/%d: %q", c.text, c.limit, got)
 		}
+	}
+}
+
+func TestAMessageThatPanicsIsGivenUpAndItsChatGoesOn(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, func(turn Turn) (string, error) {
+		if turn.Text == "poison" {
+			panic("boom")
+		}
+		return "fine", nil
+	})
+	w.post(t, "s", "e1", "sam", "poison")
+	w.post(t, "s", "e2", "sam", "hi")
+	if got := w.receive(t); got != "sam: sorry" {
+		t.Fatal(got)
+	}
+	if got := w.receive(t); got != "sam: fine" {
+		t.Fatal(got)
+	}
+}
+
+func TestAMessageThatKeepsKillingItsWorkerIsGivenUp(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, func(Turn) (string, error) { return "never", nil })
+	payload, _ := json.Marshal(channel.Event{ID: "e1", Sender: channel.Party{ID: "sam"}, Chat: channel.Chat{ID: "sam"}, Parts: []channel.Part{{Type: channel.PartText, Text: "hi"}}})
+	// As claimed after three workers died on it.
+	w.host.handle(context.Background(), cq.Item{ID: 1, Direction: cq.Inbound, Instance: "support", Chat: "sam", Payload: payload, Attempts: 4})
+	if len(w.runtime.turns) != 0 {
+		t.Fatal("the message ran a fourth time")
 	}
 }

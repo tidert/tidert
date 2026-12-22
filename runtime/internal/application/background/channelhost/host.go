@@ -288,10 +288,10 @@ func (h *Host) ServeWebhook(w http.ResponseWriter, r *http.Request, instanceID, 
 func (h *Host) Run(ctx context.Context) {
 	working, workDone := context.WithCancel(context.WithoutCancel(ctx))
 	var loops, upkeep sync.WaitGroup
-	loops.Go(func() { h.work(ctx, cq.Inbound, h.set.Turns) })
-	loops.Go(func() { h.work(ctx, cq.Outbound, h.set.Sends) })
-	upkeep.Go(func() { h.keepLeases(working) })
-	upkeep.Go(func() { h.purge(ctx) })
+	loops.Go(func() { h.always(ctx, "channel.in", func() { h.work(ctx, cq.Inbound, h.set.Turns) }) })
+	loops.Go(func() { h.always(ctx, "channel.out", func() { h.work(ctx, cq.Outbound, h.set.Sends) }) })
+	upkeep.Go(func() { h.always(working, "channel.leases", func() { h.keepLeases(working) }) })
+	upkeep.Go(func() { h.always(ctx, "channel.purge", func() { h.purge(ctx) }) })
 	loops.Wait()
 	workDone()
 	upkeep.Wait()
@@ -302,6 +302,17 @@ func (h *Host) Run(ctx context.Context) {
 	defer h.mu.RUnlock()
 	for _, p := range h.plugins {
 		p.Stop(stopCtx)
+	}
+}
+
+// always runs a loop until ctx ends, and starts it again if it panics.
+func (h *Host) always(ctx context.Context, name string, loop func()) {
+	for ctx.Err() == nil {
+		safego.Run(name, loop)
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
 	}
 }
 
@@ -400,13 +411,7 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	h.atWork.Store(key, &work{item: it, stop: cancel})
 	defer h.atWork.Delete(key)
 
-	var produced []cq.NewItem
-	var err error
-	if it.Direction == cq.Outbound {
-		err = h.deliver(ctx, it)
-	} else {
-		produced, err = h.answer(ctx, it)
-	}
+	produced, err := h.process(ctx, it)
 	if ctx.Err() != nil {
 		return
 	}
@@ -429,6 +434,19 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	if it.Direction == cq.Inbound {
 		h.nudge(cq.Outbound)
 	}
+}
+
+// process does the work of an item. A panic is an error like another, and an item whose workers keep dying is not
+// tried forever: either would block its chat.
+func (h *Host) process(ctx context.Context, it cq.Item) (produced []cq.NewItem, err error) {
+	defer safego.RecoverErr("channel.item", &err)
+	if it.Attempts > h.set.MaxAttempts {
+		return nil, fmt.Errorf("no worker finished it in %d attempts", h.set.MaxAttempts)
+	}
+	if it.Direction == cq.Outbound {
+		return nil, h.deliver(ctx, it)
+	}
+	return h.answer(ctx, it)
 }
 
 func retryDelay(err error, attempts int) time.Duration {
@@ -493,7 +511,7 @@ func messageText(ev channel.Event) string {
 
 func (h *Host) typing(ctx context.Context, plugin *Supervisor, instance, chat string) func() {
 	ctx, cancel := context.WithCancel(ctx)
-	go func() {
+	safego.Go("channel.typing", func() {
 		tick := time.NewTicker(5 * time.Second)
 		defer tick.Stop()
 		for {
@@ -504,7 +522,7 @@ func (h *Host) typing(ctx context.Context, plugin *Supervisor, instance, chat st
 			case <-tick.C:
 			}
 		}
-	}()
+	})
 	return cancel
 }
 
