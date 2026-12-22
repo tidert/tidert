@@ -39,8 +39,8 @@ type Channels interface {
 	ServeWebhook(w http.ResponseWriter, r *http.Request, instance, path string)
 	Refresh()
 	// The operations on links are for the project that owns the instance.
-	NewCode(ctx context.Context, project, instance, userID string, lasts time.Duration) (string, error)
-	SetLink(ctx context.Context, project, instance, sender, userID string) (*cq.Link, error)
+	NewCode(ctx context.Context, project, instance, userID string, about []byte, lasts time.Duration) (string, error)
+	SetLink(ctx context.Context, project, instance, sender, userID string, about []byte) (*cq.Link, error)
 	Link(ctx context.Context, project, instance, sender string) (*cq.Link, error)
 	Links(ctx context.Context, project, instance, userID, after string, limit int) ([]cq.Link, error)
 	DeleteLink(ctx context.Context, project, instance, sender string) error

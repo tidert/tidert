@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -65,13 +67,13 @@ const codeLength = 10
 var codeEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 // NewCode creates a code that links whoever sends it to a user, once, before it expires. Only its hash is stored.
-func (d *Directory) NewCode(ctx context.Context, instance, userID string, lasts time.Duration) (string, error) {
+func (d *Directory) NewCode(ctx context.Context, instance, userID string, about []byte, lasts time.Duration) (string, error) {
 	raw := make([]byte, codeLength)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
 	code := codeEncoding.EncodeToString(raw)[:codeLength]
-	return code, d.links.SaveCode(ctx, instance, hashCode(code), userID, time.Now().Add(lasts))
+	return code, d.links.SaveCode(ctx, instance, hashCode(code), userID, about, time.Now().Add(lasts))
 }
 
 func hashCode(code string) string {
@@ -127,7 +129,13 @@ func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.
 	if asked {
 		return Verdict{Replies: []string{users.LinkedText}}, nil
 	}
-	return Verdict{Person: &Person{UserID: link.UserID, Conversation: link.Conversation}}, nil
+	person := Person{UserID: link.UserID, Conversation: link.Conversation}
+	if len(link.Context) > 0 {
+		if err := json.Unmarshal(link.Context, &person.Context); err != nil {
+			return Verdict{}, errors.New("the context of the link is not a JSON object")
+		}
+	}
+	return Verdict{Person: &person}, nil
 }
 
 // guestID names a sender without spelling their phone number or handle in the runtime's user ids.

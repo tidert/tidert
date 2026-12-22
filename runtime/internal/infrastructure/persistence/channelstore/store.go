@@ -108,6 +108,7 @@ type claimed struct {
 	UserID       *string
 	Conversation *string
 	App          *string
+	Context      []byte
 	Ask          []byte
 }
 
@@ -126,7 +127,7 @@ func (s *Store) Claim(ctx context.Context, direction cq.Direction, instances []s
 			sel = sel.Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "channel_items"}, Options: "SKIP LOCKED"})
 		}
 		var found []claimed
-		err := sel.Select("channel_items.id, link.user_id, link.conversation, link.app, link.ask").Scan(&found).Error
+		err := sel.Select("channel_items.id, link.user_id, link.conversation, link.app, link.context, link.ask").Scan(&found).Error
 		if err != nil || len(found) == 0 {
 			return err
 		}
@@ -146,7 +147,7 @@ func (s *Store) Claim(ctx context.Context, direction cq.Direction, instances []s
 	for i, r := range rows {
 		out[i] = r.item()
 		if l := links[r.ID]; l.UserID != nil {
-			out[i].Link = &cq.Link{Instance: r.Instance, Sender: r.Sender, UserID: *l.UserID, Conversation: *l.Conversation, App: *l.App, Ask: l.Ask}
+			out[i].Link = &cq.Link{Instance: r.Instance, Sender: r.Sender, UserID: *l.UserID, Conversation: *l.Conversation, App: *l.App, Context: l.Context, Ask: l.Ask}
 		}
 	}
 	return out, nil

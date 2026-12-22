@@ -45,7 +45,7 @@ func TestLinkingASender(t *testing.T) {
 	d := NewDirectory(newStore(t))
 	spec := InstanceSpec{ID: "one", Users: Users{UnknownText: "unknown", LinkedText: "linked", BadCodeText: "bad"}}
 	code := func(user string) string {
-		c, err := d.NewCode(context.Background(), "one", user, time.Minute)
+		c, err := d.NewCode(context.Background(), "one", user, nil, time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}

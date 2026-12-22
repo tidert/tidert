@@ -1,9 +1,11 @@
 package service
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/tidert/tidert/runtime/internal/application/background/channelhost"
 	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -51,26 +53,44 @@ func (s *Service) channelRoutes(m *http.ServeMux) {
 var errNoLink = errors.New("this sender is not linked")
 
 type link struct {
-	Sender       string `json:"sender"`
-	User         string `json:"user"`
-	Conversation string `json:"conversation,omitempty"`
+	Sender       string          `json:"sender"`
+	User         string          `json:"user"`
+	Conversation string          `json:"conversation,omitempty"`
+	Context      json.RawMessage `json:"context,omitempty"`
 }
 
 func linkOf(l cq.Link) link {
-	return link{Sender: l.Sender, User: l.UserID, Conversation: l.Conversation}
+	return link{Sender: l.Sender, User: l.UserID, Conversation: l.Conversation, Context: l.Context}
+}
+
+// aboutSender reads the context of a link from the body. nil when the caller gave none.
+func aboutSender(r *http.Request) ([]byte, error) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<16))
+	if err != nil || len(raw) == 0 {
+		return nil, err
+	}
+	return raw, nil
 }
 
 func (s *Service) newLinkCode(r *http.Request) (any, error) {
+	about, err := aboutSender(r)
+	if err != nil {
+		return nil, err
+	}
 	lasts := linkCodeLasts
 	if n, _ := strconv.Atoi(r.URL.Query().Get("ttl")); n > 0 {
 		lasts = min(time.Duration(n)*time.Second, linkCodeLastsMax)
 	}
-	code, err := s.plugins.NewCode(r.Context(), r.PathValue("project"), r.PathValue("instance"), r.URL.Query().Get("user"), lasts)
+	code, err := s.plugins.NewCode(r.Context(), r.PathValue("project"), r.PathValue("instance"), r.URL.Query().Get("user"), about, lasts)
 	return map[string]any{"code": code, "expires_in": int(lasts.Seconds())}, err
 }
 
 func (s *Service) setLink(r *http.Request) (any, error) {
-	return found(s.plugins.SetLink(r.Context(), r.PathValue("project"), r.PathValue("instance"), r.URL.Query().Get("sender"), r.URL.Query().Get("user")))
+	about, err := aboutSender(r)
+	if err != nil {
+		return nil, err
+	}
+	return found(s.plugins.SetLink(r.Context(), r.PathValue("project"), r.PathValue("instance"), r.URL.Query().Get("sender"), r.URL.Query().Get("user"), about))
 }
 
 func (s *Service) getLink(r *http.Request) (any, error) {

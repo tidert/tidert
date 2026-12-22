@@ -193,6 +193,41 @@ func (g *channelRig) linkCode(user string) string {
 	return str(out["code"])
 }
 
+func TestChannelPlugin_TheAgentKnowsWhatTheAppSaysOfTheSender(t *testing.T) {
+	g := startChannels(t, "mode: linked")
+	owner := call{key: g.key}
+	const at = "/v1/channels/support.chat/links/33612"
+	if code, out := g.do(owner, "PUT", "/v1/users/sam", map[string]any{"claims": map[string]any{"role": "tour-manager-role"}}); code >= 300 {
+		t.Fatalf("claims: %d %v", code, out)
+	}
+	if code, out := g.do(owner, "PUT", at, map[string]any{"user": "sam", "context": map[string]any{"city": "based-in-lyon"}}); code != http.StatusOK {
+		t.Fatalf("link: %d %v", code, out)
+	}
+	g.write("1", "33612", "hello")
+	waitFor(t, "the first answer", func() bool { return g.platform.count("Echo: hello") == 1 })
+	if !g.llm.sawTogether("hello", "based-in-lyon", "tour-manager-role") {
+		t.Errorf("the agent did not learn the city and the role")
+	}
+	g.do(owner, "PUT", at, map[string]any{"user": "sam", "context": map[string]any{"city": "moved-to-paris"}})
+	g.write("2", "33612", "again")
+	waitFor(t, "the second answer", func() bool { return g.platform.count("Echo: again") == 1 })
+	if !g.llm.sawTogether("again", "moved-to-paris") {
+		t.Errorf("the agent did not learn the new city")
+	}
+	if code, out := g.do(owner, "PUT", at, map[string]any{"user": "sam", "context": map[string]any{"big": strings.Repeat("x", 17<<10)}}); code != http.StatusUnprocessableEntity {
+		t.Errorf("a context of 17 KB: %d %v", code, out)
+	}
+
+	_, code := g.do(owner, "POST", "/v1/channels/support.chat/link-codes", map[string]any{"user": "kim", "context": map[string]any{"city": "lives-in-rome"}})
+	g.write("3", "44700", str(code["code"]))
+	waitFor(t, "the link", func() bool { return g.platform.count("44700:") == 1 })
+	g.write("4", "44700", "ciao")
+	waitFor(t, "the answer to kim", func() bool { return g.platform.count("Echo: ciao") == 1 })
+	if !g.llm.sawTogether("ciao", "lives-in-rome") || g.llm.sawTogether("ciao", "moved-to-paris") {
+		t.Errorf("kim's agent did not get kim's context, or got sam's")
+	}
+}
+
 func TestChannelPlugin_TheAppSaysWhoASenderIs(t *testing.T) {
 	g := startChannels(t, "mode: linked, unknown_text: who are you")
 	owner, stranger := call{key: g.key}, call{key: g.runtime.key("support")}

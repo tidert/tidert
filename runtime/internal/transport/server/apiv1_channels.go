@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -29,9 +30,9 @@ const (
 var channelOpsClient = &http.Client{Timeout: 15 * time.Second}
 
 // channelOps calls the background service about the channels of a project.
-func (d *Daemon) channelOps(ctx context.Context, method, project, path string, q url.Values) (int, []byte, error) {
+func (d *Daemon) channelOps(ctx context.Context, method, project, path string, q url.Values, body []byte) (int, []byte, error) {
 	at := strings.TrimRight(d.cfg.Background.OpsURL, "/") + "/ops/projects/" + url.PathEscape(project) + "/channels/" + path + "?" + q.Encode()
-	req, err := http.NewRequestWithContext(ctx, method, at, nil)
+	req, err := http.NewRequestWithContext(ctx, method, at, bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -43,8 +44,8 @@ func (d *Daemon) channelOps(ctx context.Context, method, project, path string, q
 		return 0, nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	return resp.StatusCode, body, err
+	answer, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	return resp.StatusCode, answer, err
 }
 
 func (d *Daemon) backgroundOpsToken() string {
@@ -58,12 +59,19 @@ func (d *Daemon) channelPluginsOn() bool {
 	return d.cfg != nil && d.cfg.Background.OpsURL != "" && bgchannels.Plugins.Enabled()
 }
 
-func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values) {
+func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, about map[string]any) {
 	if !d.channelPluginsOn() {
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "channel plugins are not turned on in this runtime"})
 		return
 	}
-	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(chi.URLParam(r, "channel"))+"/"+path, q)
+	if !v1Context(w, r, about) {
+		return
+	}
+	var sent []byte
+	if about != nil {
+		sent, _ = json.Marshal(about)
+	}
+	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(chi.URLParam(r, "channel"))+"/"+path, q, sent)
 	switch {
 	case err == nil && status == http.StatusOK:
 		v1OK(w, http.StatusOK, json.RawMessage(body))
@@ -111,12 +119,13 @@ func (d *Daemon) v1PutChannelLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		User string `json:"user"`
+		User    string         `json:"user"`
+		Context map[string]any `json:"context"`
 	}
 	if !v1Decode(w, r, &in) || !v1LinkedUser(w, r, in.User) {
 		return
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPut, "link", url.Values{"sender": {sender}, "user": {in.User}})
+	d.v1ChannelOp(w, r, p, http.MethodPut, "link", url.Values{"sender": {sender}, "user": {in.User}}, in.Context)
 }
 
 func (d *Daemon) v1ChannelLink(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +134,7 @@ func (d *Daemon) v1ChannelLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sender, ok := v1Sender(w, r); ok {
-		d.v1ChannelOp(w, r, p, r.Method, "link", url.Values{"sender": {sender}})
+		d.v1ChannelOp(w, r, p, r.Method, "link", url.Values{"sender": {sender}}, nil)
 	}
 }
 
@@ -144,7 +153,7 @@ func (d *Daemon) v1ChannelLinks(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	d.v1ChannelOp(w, r, p, http.MethodGet, "links", url.Values{"user": {in.Get("user")}, "cursor": {in.Get("cursor")}, "limit": {strconv.Itoa(limit)}})
+	d.v1ChannelOp(w, r, p, http.MethodGet, "links", url.Values{"user": {in.Get("user")}, "cursor": {in.Get("cursor")}, "limit": {strconv.Itoa(limit)}}, nil)
 }
 
 func (d *Daemon) v1ChannelLinkCode(w http.ResponseWriter, r *http.Request) {
@@ -153,8 +162,9 @@ func (d *Daemon) v1ChannelLinkCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		User string `json:"user"`
-		TTL  int    `json:"ttl"`
+		User    string         `json:"user"`
+		TTL     int            `json:"ttl"`
+		Context map[string]any `json:"context"`
 	}
 	if !v1Decode(w, r, &in) || !v1LinkedUser(w, r, in.User) {
 		return
@@ -163,7 +173,7 @@ func (d *Daemon) v1ChannelLinkCode(w http.ResponseWriter, r *http.Request) {
 		v1Invalid(w, r, "ttl", "at most 86400 seconds")
 		return
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPost, "link-codes", url.Values{"user": {in.User}, "ttl": {strconv.Itoa(in.TTL)}})
+	d.v1ChannelOp(w, r, p, http.MethodPost, "link-codes", url.Values{"user": {in.User}, "ttl": {strconv.Itoa(in.TTL)}}, in.Context)
 }
 
 // forgetChannelUser removes the links of a deleted user: a message from their phone must not bring the user back.
@@ -171,7 +181,7 @@ func (d *Daemon) forgetChannelUser(ctx context.Context, project, user string) er
 	if !d.channelPluginsOn() {
 		return nil
 	}
-	status, _, err := d.channelOps(ctx, http.MethodDelete, project, "users", url.Values{"user": {user}})
+	status, _, err := d.channelOps(ctx, http.MethodDelete, project, "users", url.Values{"user": {user}}, nil)
 	if err == nil && status != http.StatusOK {
 		err = &channelOpsError{status}
 	}

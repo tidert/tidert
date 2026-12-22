@@ -49,18 +49,18 @@ func (m *Manager) owned(ctx context.Context, project, instance string) error {
 	return nil
 }
 
-func (m *Manager) NewCode(ctx context.Context, project, instance, userID string, lasts time.Duration) (string, error) {
+func (m *Manager) NewCode(ctx context.Context, project, instance, userID string, about []byte, lasts time.Duration) (string, error) {
 	if err := m.owned(ctx, project, instance); err != nil {
 		return "", err
 	}
-	return m.people.NewCode(ctx, instance, userID, lasts)
+	return m.people.NewCode(ctx, instance, userID, about, lasts)
 }
 
-func (m *Manager) SetLink(ctx context.Context, project, instance, sender, userID string) (*cq.Link, error) {
+func (m *Manager) SetLink(ctx context.Context, project, instance, sender, userID string, about []byte) (*cq.Link, error) {
 	if err := m.owned(ctx, project, instance); err != nil {
 		return nil, err
 	}
-	if err := m.people.links.Assign(ctx, instance, sender, userID); err != nil {
+	if err := m.people.links.Assign(ctx, instance, sender, userID, about); err != nil {
 		return nil, err
 	}
 	return m.people.links.Link(ctx, instance, sender)
