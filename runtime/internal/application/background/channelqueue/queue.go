@@ -29,10 +29,15 @@ type Item struct {
 	Attempts   int
 	ClaimToken string
 	// At is when the item was stored.
-	At time.Time
+	At     time.Time
+	Sender string
+	// Link is the sender's, read with the claim: nil when they have none.
+	Link *Link
 }
 
 type NewItem struct {
+	// Sender is who wrote an inbound item.
+	Sender    string
 	Direction Direction
 	Instance  string
 	Chat      string

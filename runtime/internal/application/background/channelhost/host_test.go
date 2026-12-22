@@ -46,7 +46,7 @@ func seedDone(t testing.TB, s *channelstore.Store, n int) {
 
 type fakePeople struct{}
 
-func (fakePeople) Identify(_ context.Context, _ InstanceSpec, ev channel.Event) (Verdict, error) {
+func (fakePeople) Identify(_ context.Context, _ InstanceSpec, ev channel.Event, _ *cq.Link) (Verdict, error) {
 	if ev.Sender.ID == "stranger" {
 		return Verdict{Replies: []string{"Who are you?"}}, nil
 	}
@@ -56,6 +56,8 @@ func (fakePeople) Identify(_ context.Context, _ InstanceSpec, ev channel.Event) 
 func (fakePeople) KeepConversation(context.Context, InstanceSpec, string, Person, string) error {
 	return nil
 }
+
+func (fakePeople) KeepAsk(context.Context, string, string, []byte) error { return nil }
 
 // noMedia is a runtime that takes no file.
 type noMedia struct{}

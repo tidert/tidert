@@ -9,7 +9,6 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -33,9 +32,12 @@ type Verdict struct {
 
 // People decides who is writing. An error keeps the message for later: nobody is answered on a doubt.
 type People interface {
-	Identify(ctx context.Context, instance InstanceSpec, ev channel.Event) (Verdict, error)
+	// link is the sender's, or nil when they have none.
+	Identify(ctx context.Context, instance InstanceSpec, ev channel.Event, link *cq.Link) (Verdict, error)
 	// KeepConversation records the conversation opened for a sender, for their next messages.
 	KeepConversation(ctx context.Context, instance InstanceSpec, sender string, person Person, conversation string) error
+	// KeepAsk keeps what the conversation waits for from the sender. nil: nothing.
+	KeepAsk(ctx context.Context, instance, sender string, ask []byte) error
 }
 
 type Turn struct {
@@ -279,9 +281,6 @@ func (h *Host) answerPlugin(owner string) channel.HostFunc {
 			if err := own(in.Instance); err != nil {
 				return nil, err
 			}
-			if strings.HasPrefix(in.Key, hostKeys) {
-				return nil, channel.Errorf(channel.CodeInvalidParams, "a state key cannot start with %q", hostKeys)
-			}
 			if method == channel.MethodStateSet {
 				return struct{}{}, h.queue.SetPluginState(ctx, in.Instance, in.Key, in.Value)
 			}
@@ -302,7 +301,7 @@ func (h *Host) store(ctx context.Context, instance string, events []channel.Even
 		if err != nil {
 			return err
 		}
-		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: laneOf(ev), Key: ev.ID, Payload: payload})
+		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: laneOf(ev), Sender: ev.Sender.ID, Key: ev.ID, Payload: payload})
 	}
 	if _, err := h.queue.Add(ctx, items...); err != nil {
 		return channel.Temporary(0, "the events could not be stored")
@@ -557,7 +556,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	verdict, err := h.people.Identify(ctx, spec, ev)
+	verdict, err := h.people.Identify(ctx, spec, ev, it.Link)
 	if err != nil {
 		return nil, err
 	}
@@ -588,10 +587,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if err != nil || (text == "" && len(files) == 0 && ev.Type != channel.EventChoice) {
 		return nil, err
 	}
-	open, err := h.openAsk(ctx, it)
-	if err != nil {
-		return nil, err
-	}
+	open := openAskOf(it.Link)
 	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files}
 	reply, err := h.decide(ctx, ev, open, turn)
 	if errors.Is(err, errNoDecision) {
@@ -600,7 +596,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	asks, err := h.showAsk(ctx, it, caps, open, reply.Asks)
+	asks, err := h.showAsk(ctx, it, ev.Sender.ID, caps, open, reply.Asks)
 	if err != nil {
 		return nil, err
 	}

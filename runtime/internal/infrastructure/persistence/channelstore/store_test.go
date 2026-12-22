@@ -74,7 +74,7 @@ func TestAnItemAbsorbsTheOnesBehindItOrNone(t *testing.T) {
 	if again := claim(t, q, cq.Inbound, time.Minute); len(again) != 1 || string(again[0].Payload) != "a1+a2" {
 		t.Fatalf("after a crash: %v", again)
 	}
-	if err := q.Finish(ctx, claimed(t, q, first.ID)); err != nil {
+	if err := q.Finish(ctx, heldNow(t, q, first.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if next := claim(t, q, cq.Inbound, time.Minute); len(next) != 1 || string(next[0].Payload) != "a3" {
@@ -82,8 +82,8 @@ func TestAnItemAbsorbsTheOnesBehindItOrNone(t *testing.T) {
 	}
 }
 
-// claimed reads an item back as the worker that holds it sees it.
-func claimed(t *testing.T, q *Store, id uint64) cq.Item {
+// heldNow reads an item back as the worker that holds it sees it.
+func heldNow(t *testing.T, q *Store, id uint64) cq.Item {
 	t.Helper()
 	var r row
 	if err := q.db.First(&r, id).Error; err != nil {

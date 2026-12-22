@@ -14,9 +14,6 @@ import (
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
-// hostKeys starts the state keys of the host. A plugin cannot use them.
-const hostKeys = "host."
-
 // Ask is what a turn waits for: the approval of an action, or the answer to a question.
 type Ask struct {
 	ID   string `json:"id"`
@@ -106,33 +103,19 @@ func (o openAsk) several(text string) *Decision {
 	return &Decision{Approve: true, Answer: strings.Join(answers, ", ")}
 }
 
-// askKey has one length, whatever a platform uses as a chat id.
-func askKey(chat string) string {
-	sum := sha256.Sum256([]byte(chat))
-	return hostKeys + "ask." + hex.EncodeToString(sum[:])
-}
-
-func (h *Host) openAsk(ctx context.Context, it cq.Item) (*openAsk, error) {
-	raw, err := h.queue.PluginState(ctx, it.Instance, askKey(it.Chat))
-	if err != nil {
-		return nil, channel.Temporary(0, "the open question could not be read")
-	}
+func openAskOf(link *cq.Link) *openAsk {
 	var open openAsk
-	if len(raw) == 0 || json.Unmarshal(raw, &open) != nil || open.Ask.ID == "" {
-		return nil, nil
+	if link == nil || len(link.Ask) == 0 || json.Unmarshal(link.Ask, &open) != nil {
+		return nil
 	}
-	return &open, nil
+	return &open
 }
 
 // showAsk keeps the first ask of an answer as the open one, and returns the messages that show it. was is the ask the
 // person already has in front of them.
-func (h *Host) showAsk(ctx context.Context, it cq.Item, caps channel.Capabilities, was *openAsk, asks []Ask) ([]cq.NewItem, error) {
-	keep := func(open openAsk) error {
-		raw, err := json.Marshal(open)
-		if err != nil {
-			return err
-		}
-		if err := h.queue.SetPluginState(ctx, it.Instance, askKey(it.Chat), raw); err != nil {
+func (h *Host) showAsk(ctx context.Context, it cq.Item, sender string, caps channel.Capabilities, was *openAsk, asks []Ask) ([]cq.NewItem, error) {
+	keep := func(raw []byte) error {
+		if err := h.people.KeepAsk(ctx, it.Instance, sender, raw); err != nil {
 			return channel.Temporary(0, "the question could not be kept")
 		}
 		return nil
@@ -141,11 +124,15 @@ func (h *Host) showAsk(ctx context.Context, it cq.Item, caps channel.Capabilitie
 		if was == nil {
 			return nil, nil
 		}
-		return nil, keep(openAsk{})
+		return nil, keep(nil)
 	}
 	ask := asks[0]
 	buttons := caps.Choices != nil && len(ask.Options) > 0 && !ask.Multiple && (caps.Choices.Max == 0 || len(ask.Options) <= caps.Choices.Max)
-	if err := keep(openAsk{Ask: ask, Buttons: buttons}); err != nil {
+	raw, err := json.Marshal(openAsk{Ask: ask, Buttons: buttons})
+	if err != nil {
+		return nil, err
+	}
+	if err := keep(raw); err != nil {
 		return nil, err
 	}
 	if !buttons {

@@ -26,7 +26,11 @@ func start(sender, args string) channel.Event {
 
 func identify(t *testing.T, d *Directory, spec InstanceSpec, ev channel.Event) (user, reply string) {
 	t.Helper()
-	v, err := d.Identify(context.Background(), spec, ev)
+	link, err := d.links.Link(context.Background(), spec.ID, ev.Sender.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := d.Identify(context.Background(), spec, ev, link)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +149,11 @@ func TestAPersonKeepsOneConversationUntilItIsDeleted(t *testing.T) {
 	h := &Host{people: NewDirectory(store), runtime: NewAPI(server.URL+"/", func(instance string) string { return "sk_" + instance })}
 	spec, ctx := InstanceSpec{ID: "one", App: "helper", Users: Users{Mode: UsersOpen}}, context.Background()
 	say := func(id, text string) (string, error) {
-		v, err := h.people.Identify(ctx, spec, said("+33", text))
+		link, err := store.Link(ctx, spec.ID, "+33")
+		if err != nil {
+			t.Fatal(err)
+		}
+		v, err := h.people.Identify(ctx, spec, said("+33", text), link)
 		if err != nil {
 			t.Fatal(err)
 		}
