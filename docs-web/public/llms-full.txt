@@ -227,14 +227,15 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 }
 ```
 
-Download an attachment belonging to one of the user's conversations:
+Download a file of one of the user's conversations, whether the user attached it or a
+tool gave it to them:
 
 ```
 GET /v1/files/{hash}?conversation={conversation_id}
 ```
 
 The runtime verifies that the caller owns `{conversation_id}` and that `{hash}`
-was attached to a message in that conversation before serving the bytes with
+belongs to that conversation before serving the bytes with
 `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
 
 ## Audio transcription (`POST /v1/audio/transcriptions`)
@@ -519,7 +520,7 @@ curl -N https://agents.example.com/v1/conversations/34428ad3-.../messages \
 | `context` | Optional per-turn JSON object (up to 16 KB). |
 | `client` | Optional `{ "surface": "...", "tools": [...] }`. |
 | `client_message_id` | Optional printable ASCII correlation ID (1 to 128 chars) echoed on the user `message` event and deduplicated across retries. |
-| `supersede_approvals` | When `true`, automatically denies any open `pending_approvals` on the conversation before dispatching the new turn. |
+| `supersede_approvals` | When `true`, automatically denies any open `pending_approvals` on the conversation before dispatching the new turn. A message sent again with the same `client_message_id` leaves them open. |
 | `wait` | `0` to `100` seconds when `stream` is `false`. |
 | `stream` | `true` streams SSE events directly on this response (`event: conversation` first, then turn events until `turn.ended` or `approval.requested`). |
 | `agents` | `"all"` multiplexes sub-agent events when `stream: true`. |
@@ -665,6 +666,25 @@ POST /v1/conversations/{id}/approvals/{approval}
 | `wait` | `0` to `100` seconds to wait for the resumed turn when `stream` is `false`. |
 | `stream` | `true` streams the resumed turn as `text/event-stream` on this response. |
 | `agents` | `"all"` includes sub-agent events when `stream: true`. |
+
+A decision sent again, for example after a lost response, returns what followed the
+first one. The opposite decision on a resolved approval returns `404`.
+
+## Files given by tools
+
+A tool can [give the user a file](/docs/reference/modules/mcp#files-for-the-user).
+It is listed in `files`, on the `tool.result` event and on the response of a request
+with `wait`:
+
+```json
+{
+  "files": [
+    { "hash": "9f86...", "name": "invoice-42.pdf", "mime": "application/pdf", "size": 18420 }
+  ]
+}
+```
+
+Download it with `GET /v1/files/{hash}?conversation={id}`.
 
 ## Sub-agents
 
@@ -1122,6 +1142,43 @@ curl -X PUT https://agents.example.com/v1/users/user_482 \
   typed in chat.
 - Custom functions and hooks read them via `ctx.user.claims` alongside
   `ctx.user.external_id`.
+
+## Channel links
+
+Experimental: needs the `channel_plugins` [feature gate](/docs/versioning).
+
+[How to connect a messaging channel](/docs/howtos/connect-a-channel) shows links in use.
+
+A messaging platform names a person by its own id: a phone number, a chat account. A link says which of your
+users that is. Once it is set, their messages run as that user, with no call to your server.
+
+```bash
+curl -X PUT "https://agents.example.com/v1/channels/support.chat/links/33612345678" \
+  -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "context": { "city": "Lyon", "language": "fr" } }'
+```
+
+`context` is optional: a JSON object of up to 16 KB that the agent gets with each message of this sender, as the
+[`context` of a message](/docs/api/api-conversations). It informs the agent and grants nothing. Put what your app must be
+able to trust everywhere, such as a role, in the user's [verified claims](#verified-claims-claims).
+
+The channel is `<agent>.<provider>`, the provider being its name in the agent's `app.yaml`. The sender is the
+id the platform gives, written as the channel receives it. On a channel that knows people by phone number, any
+writing with the country code works: `+33 6 12 34 56 78` or `33612345678`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `PUT /v1/channels/{channel}/links/{sender}` | Link a sender to a `user`. For the same user, the conversation goes on, and a `context` replaces the one before (`{}` clears it). For another user, the sender starts a new conversation. |
+| `GET /v1/channels/{channel}/links/{sender}` | Read the `user`, the `context` and the `conversation` of a sender. `404 link_not_found` when there is none. |
+| `GET /v1/channels/{channel}/links` | List links in the order of their senders (`user`, `limit` 1 to 100, `cursor` = `next_cursor`). |
+| `DELETE /v1/channels/{channel}/links/{sender}` | Remove a link. |
+| `POST /v1/channels/{channel}/link-codes` | Create a `code` for a `user`, with an optional `context` (`ttl` in seconds, 900 by default, 86400 at most). Whoever sends it on the channel, once, is linked to that user. Use it when you do not know the sender's id. |
+| `POST /v1/channels/{channel}/messages` | Send a `text`, `attachments` or both to a linked `user` or `sender` who is not writing. `client_message_id` makes a retry safe. |
+| `GET /v1/channels/{channel}/messages/{id}` | Read its `status`: `queued`, `sent` or `failed`, with the `error`. |
+
+Only the project whose key the channel acts with can read or change its links, or send on it: any other gets
+`404 channel_not_found`. Deleting a user removes their links.
 
 ## Plans
 
@@ -4463,6 +4520,8 @@ to the full module reference instead of repeating it.
 | Attach files to a chat session (paperclip menu)  | [Attach files to chat](/docs/howtos/attach-files-to-chat)     |
 | Replay a conversation on a new runtime or model | [Replay a conversation](/docs/howtos/replay-a-conversation) |
 | Install an MCP server (app or per user)          | [Install an MCP server](/docs/howtos/install-an-mcp-server)   |
+| Let people write to your agent from a messaging platform | [Connect a messaging channel](/docs/howtos/connect-a-channel) |
+| Write a channel for a new platform, in any language | [Write a channel](/docs/howtos/write-a-channel) |
 | Sign your users in with Supabase, Auth0, Clerk…  | [Use your existing users](/docs/howtos/use-your-existing-users) |
 
 ## Linked recipes
@@ -5045,6 +5104,402 @@ the diff review and file panels.
 | `key create: the public API is off in this config` | Add `public_api: enabled: true` to the config and restart the runtime. |
 | `401 invalid or revoked key` right after `key create` | The key went to another database: run `tided key create` from the directory the runtime runs from (`~/.tide`). |
 | `403 workdir_forbidden` | Send a token with `allow_workdir: true`, not the `sk_` key. |
+
+
+========================================================================
+# How to connect a messaging channel
+Source: https://tidert.dev/docs/howtos/connect-a-channel
+========================================================================
+
+Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
+
+## How it works
+
+A channel is a small program that knows one platform. It reads the platform's messages and sends answers. The
+runtime does everything else, the same way for every channel:
+
+| The channel | The runtime |
+| --- | --- |
+| Checks and reads what the platform posts | Knows which of your users is writing |
+| Sends a message, a file, buttons | Gives the agent the context of that person |
+| Downloads a file | Keeps one conversation per person, in order |
+| | Stores each message before it confirms it to the platform |
+| | Retries, drops duplicates, splits long texts |
+| | Asks for approvals and questions in the chat |
+
+So links, link codes and context work with every channel: the ones you install and the ones
+[you write](/docs/howtos/write-a-channel). The channel has nothing to do for them.
+
+## 1. Turn channels on
+
+In the runtime's configuration file:
+
+```yaml
+features:
+  channel_plugins: true
+background:
+  manage: true
+  public_url: https://hooks.example.com
+```
+
+`public_url` is the address the platform can reach. It must lead to `tide-background`.
+
+## 2. Install a channel
+
+WhatsApp is shipped with the runtime: see [How to connect WhatsApp](/docs/howtos/connect-whatsapp). Any other channel is a
+directory. Copy it to `~/.tide/channels/<name>/<version>/`:
+
+```bash
+mkdir -p ~/.tide/channels/chatbox
+cp -r runtime/pkg/channel/examples/chatbox ~/.tide/channels/chatbox/1.0.0
+```
+
+`chatbox` is an example channel in Python, for a platform that posts JSON. An upgrade of the runtime never writes in
+this directory. A channel is code that you run: install one only if you trust it.
+
+## 3. Add it to the app
+
+```yaml
+tools:
+  modules:
+    channels:
+      config:
+        providers:
+          chat:
+            channel: chatbox@1
+            config:
+              api_base: https://platform.example.com
+              webhook_token: "{{secret.CHATBOX_TOKEN}}"
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users: { mode: linked }
+```
+
+Then set the secrets, for an app named `support`:
+
+```bash
+tide secret set support CHATBOX_TOKEN <the platform's token>
+tide secret set support PROJECT_KEY sk_...
+```
+
+- `channel` is the name and the version: `chatbox@1` takes the highest installed `1.x.y`, read when `tide-background` starts.
+- `config` is what the channel asks for. Its `channel.yaml` lists the settings.
+- `conversation.key` is a [secret project key](/docs/api/api-index#1-project-secret-key-sk_). The people who write are users of its project. The channel stays closed
+  until the key is set.
+
+The id of this channel is `support.chat`: the app, a dot, the provider's name. Give the platform this webhook address:
+
+```text
+https://hooks.example.com/channels/support.chat
+```
+
+## 4. Say who is writing
+
+A platform names a person by its own id, such as a phone number. Your server tells the runtime, once, which user that
+is. The runtime keeps it: no request goes to your server when the person writes.
+
+**You know the sender's id.** Link it:
+
+```bash
+curl -X PUT "https://agents.example.com/v1/channels/support.chat/links/33612345678" \
+  -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "context": { "city": "Lyon", "language": "fr" } }'
+```
+
+**You do not know it.** Create a code and show it to the person. They send it on the channel, once, and are linked:
+
+```bash
+curl -X POST "https://agents.example.com/v1/channels/support.chat/link-codes" \
+  -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "context": { "city": "Lyon" }, "ttl": 900 }'
+```
+
+The code works when it is the whole message, or after `/start`.
+
+Write the sender exactly as the channel receives it: `33612345678` and `+33612345678` are two senders. To see the
+right form, link one person with a code and read `GET /v1/channels/support.chat/links`.
+
+Every endpoint is in [Channel links](/docs/api/api-users#channel-links).
+
+## 5. Tell the agent about the person
+
+There are two places, for two kinds of information:
+
+| | `context` of the link | `claims` of the user |
+| --- | --- | --- |
+| For | City, language, team, current project | Role, plan, organization |
+| Holds | Any JSON object, up to 16 KB | Up to 1,000 bytes |
+| Seen by the agent | With each message of this sender | Everywhere the user talks to the agent |
+| Set with | The link or the link code | [`PUT /v1/users/{id}`](/docs/api/api-users) |
+
+- To change the context, send the same link again with the new one. It replaces the former one from the next message,
+  and the conversation goes on. `{}` clears it. Without `context`, it stays as it is.
+- When a sender is linked to another user, the conversation and the context of the former one are not passed on.
+- When you delete a user, their links are removed.
+
+Neither of them protects your data. `"role": "manager"` in a context tells the agent something, and does not stop it
+from calling a tool. A tool that acts on data must check the rights of the user it is called for.
+
+## 6. Write first
+
+Your server can send a message to a linked person who is not writing, such as a reminder:
+
+```bash
+curl -X POST "https://agents.example.com/v1/channels/support.chat/messages" \
+  -H "Authorization: Bearer $SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "text": "Your show starts at 20:00.", "client_message_id": "reminder-42" }'
+```
+
+The agent does not run and no model is called. The message goes out as it is. When the person writes next, the agent
+reads what you sent with their message, so "what is the address?" makes sense to it.
+
+- `client_message_id` is yours. The same one sent again is not sent twice, so you can retry safely.
+- A user with several senders on the channel gives `409 several_senders`: use `sender` instead of `user`.
+- `GET /v1/channels/{channel}/messages/{id}` says whether it is `queued`, `sent` or `failed`, and why. `sent` means
+  that the platform took it, not that the person read it.
+
+To send a file, upload it with the same project key, then name it in `attachments`. `text` is then optional:
+
+```bash
+curl "https://agents.example.com/v1/files?name=rider.pdf" \
+  -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/pdf" --data-binary @rider.pdf
+```
+
+```json
+{ "user": "u_123", "text": "Here is the rider.",
+  "attachments": [{ "hash": "<the hash you received>", "name": "rider.pdf", "mime": "application/pdf" }] }
+```
+
+A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
+
+Some platforms refuse a message to a person who has not written for a while. It is then `failed`.
+
+## 7. Hear what happens
+
+Your server can receive what happens on the channel, for example to show the conversation to your team:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  events:
+    url: https://app.example.com/channel/events
+    secret: "{{secret.EVENTS_SECRET}}"
+```
+
+| `type` | When |
+| --- | --- |
+| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
+| `message.failed` | A message could not be sent. `error` says why. |
+| `link.created` | A person linked their account with a code. |
+
+```json
+{ "id": "channel-event-81", "type": "message.sent", "at": "2026-12-22T21:04:53Z",
+  "instance": "support.chat", "app": "support", "sender": "33612345678", "user": "u_123",
+  "message": { "type": "text", "text": "Your show starts at 20:00.", "client_message_id": "reminder-42" } }
+```
+
+- Each request is signed as the [Standard Webhooks](https://www.standardwebhooks.com) specification says. Check the signature.
+- Answer with a `2xx` status. Otherwise the event is sent again, 8 attempts in all, and those behind it in the same chat wait.
+- An event can come twice. Its `id` does not change: use it to ignore the second one.
+- In one chat, events come in the order in which they happened.
+- `user` is the user the sender is linked to when the event is sent. It is absent if there is none.
+- A long answer is sent in several messages, and gives one event for each.
+
+Without `events`, nothing is stored or sent for this.
+
+## Who may write
+
+| `users.mode` | What happens to a new sender |
+| --- | --- |
+| `linked` (default) | They must be linked, by your server or with a code. |
+| `allowlist` | They are answered if their id is in `users.allow`. |
+| `open` | Anyone is answered, each as a guest user of their own. |
+| `resolver` | Your server decides on each message. |
+
+An allowed sender or a guest can be linked too.
+
+The runtime's own answers can be replaced: `unknown_text` (a sender who is not linked), `linked_text` (the code
+worked) and `bad_code_text` (it did not).
+
+### Decide on each message
+
+Links are enough for most products. Use `resolver` when your server must see each message first, for example to answer
+some of them without the agent. It adds the time of one request to each message.
+
+```yaml
+users:
+  mode: resolver
+  resolver:
+    url: https://app.example.com/channel/resolve
+    secret: "{{secret.RESOLVER_SECRET}}"
+```
+
+The runtime posts the sender, the user it knows for them and the message, signed as the
+[Standard Webhooks](https://www.standardwebhooks.com) specification says. Your server answers one of these:
+
+```json
+{ "action": "run", "user": "u_123", "context": { "city": "Lyon" } }
+```
+
+```json
+{ "action": "reply", "replies": ["Your plan has ended."] }
+```
+
+```json
+{ "action": "ignore" }
+```
+
+If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
+meantime.
+
+## In the conversation
+
+- **Several messages in a row.** By default each one gets an answer. With `conversation.batch: { idle: 2s, max: 10s }`, the
+  runtime waits for 2 seconds of silence, 10 at most, and answers them together.
+- **Stopping.** `/stop` stops the answer being written and drops the messages that wait behind it.
+- **Approvals and questions.** They are asked in the chat, with buttons when the platform has them, else by number.
+- **Files.** A file that a tool gives for the user is sent in the chat, if the channel can send files.
+- **Groups.** Messages from groups are not answered.
+
+## If something does not work
+
+| What you see | What to check |
+| --- | --- |
+| The webhook address answers `404` | The channel is not in the app, or `channel_plugins` is off. |
+| It answers `503` | The channel is asked for and not open: a secret is missing, or it did not start. The log of `tide-background` says why. |
+| `404 channel_not_found` from the API | The id is not `<app>.<provider>`, or your key is not from the project of `conversation.key`. |
+| "I don't know this account yet" | The sender is not linked. Compare its form with the ids in `GET /v1/channels/{channel}/links`. |
+
+
+========================================================================
+# How to connect WhatsApp
+Source: https://tidert.dev/docs/howtos/connect-whatsapp
+========================================================================
+
+The runtime ships with a WhatsApp channel for the Meta Cloud API. In this guide you connect a WhatsApp number to an
+app. Read [How to connect a messaging channel](/docs/howtos/connect-a-channel) first: links, context, files and events work
+as described there.
+
+Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
+
+## 1. Get four values from Meta
+
+In your app on [developers.facebook.com](https://developers.facebook.com), with the WhatsApp product added:
+
+| Setting | Where |
+| --- | --- |
+| `phone_number_id` | WhatsApp, API setup. It is the id of the number, not the number. |
+| `access_token` | A system user of your business, with the `whatsapp_business_messaging` permission. The token shown in API setup is temporary. |
+| `app_secret` | App settings, Basic. The channel refuses every message that is not signed with it. |
+| `verify_token` | You choose it: any long random text. |
+
+## 2. Add the channel to the app
+
+There is nothing to install.
+
+```yaml
+tools:
+  modules:
+    channels:
+      config:
+        providers:
+          phone:
+            channel: whatsapp@1
+            config:
+              phone_number_id: "106540352242922"
+              access_token: "{{secret.WHATSAPP_TOKEN}}"
+              app_secret: "{{secret.WHATSAPP_APP_SECRET}}"
+              verify_token: "{{secret.WHATSAPP_VERIFY_TOKEN}}"
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users: { mode: linked }
+```
+
+Set each secret with `tide secret set <app> <name> <value>`.
+
+| Optional setting | Default | |
+| --- | --- | --- |
+| `list_button` | `Choose` | The label of the button that opens a list of choices |
+| `api_version` | `v27.0` | The version of Meta's Graph API |
+| `api_base` | `https://graph.facebook.com` | Another address, for tests |
+
+## 3. Give Meta the address
+
+For an app named `support` and the provider `phone`, the address is:
+
+```text
+https://hooks.example.com/channels/support.phone
+```
+
+In WhatsApp, Configuration, enter this address and your `verify_token`, then subscribe to the `messages` field. The
+runtime must be running: Meta calls the address at once to check it.
+
+Meta sends the messages of all the numbers of one Meta app to one address. A channel serves one number, and leaves out
+the messages of the others with a line in the log. For several numbers, give each its own address in Meta's settings.
+
+## 4. Link people
+
+Send a [link code](/docs/howtos/connect-a-channel#4-say-who-is-writing), or link a number that your product already checked:
+
+```bash
+curl -X PUT "https://agents.example.com/v1/channels/support.phone/links/%2B33%206%2012%2034%2056%2078" \
+  -H "Authorization: Bearer $SECRET_KEY" -H "Content-Type: application/json" \
+  -d '{"user": "u_123"}'
+```
+
+Write the number as you like: `+33 6 12 34 56 78`, `0033612345678` and `33612345678` are the same sender. The country
+code is required: `06 12 34 56 78` is refused, because it does not say in which country.
+
+**People with a username.** WhatsApp can hide the number of a person who has a username, and give an id such as
+`FR.13491208655302741918` instead. The channel keeps the id under which it first saw each person, so someone you linked by
+number and who wrote at least once stays linked. If their number is hidden from their first message, a link made with
+the number does not apply: use a link code.
+
+When a person changes their number, WhatsApp gives them a new identity. They link their account again.
+
+## What people can send and receive
+
+| On WhatsApp | For the agent |
+| --- | --- |
+| Text | The text |
+| Voice note, audio | Its transcription, marked as a voice note |
+| Image, sticker, document, video | A file, with its caption |
+| Location, contact card | A line of text that describes it |
+| A press on a button or a list | The choice |
+| Reaction | Nothing |
+
+| From the agent | On WhatsApp |
+| --- | --- |
+| Markdown | WhatsApp's own bold, italics, lists and code |
+| Up to 3 short choices | Buttons |
+| 4 to 10 choices, or long labels | A list |
+| JPEG and PNG up to 5 MB, MP4 up to 16 MB, audio up to 16 MB | An image, a video, an audio message |
+| Other files up to 100 MB | A document |
+
+The person sees "typing…" and the read mark while the agent works.
+
+## Limits
+
+- **24 hours.** WhatsApp refuses a free message to someone who has not written for 24 hours. An answer to a message is in
+  time. A message that [your product sends first](/docs/howtos/connect-a-channel#6-write-first) may be refused; message templates are not supported yet.
+- WhatsApp may take a message and fail to deliver it later. The channel logs the reason. The state of the message
+  stays `sent`.
+- WhatsApp has no key against duplicates. If it takes a message and the connection is lost before its answer, the
+  message is sent again.
+- Groups are not answered.
+
+## Troubleshooting
+
+| What you see | Why |
+| --- | --- |
+| Meta cannot validate the address | The runtime is not reachable, or `verify_token` is not the same on both sides |
+| `401` in Meta's webhook log | `app_secret` is wrong |
+| "a message for the number … was left out" in the log | `phone_number_id` is not the number that received the message |
+| "access_token is refused or has expired" | Create a permanent token. Messages wait and are tried again |
 
 
 ========================================================================
@@ -6218,6 +6673,237 @@ included.
 - `user_id_claim` reads the user id from another claim than `sub`.
 - All the fields: [Authentication](/docs/language/auth) and the
   [API overview](/docs/api/api-index).
+
+
+========================================================================
+# How to write a channel
+Source: https://tidert.dev/docs/howtos/write-a-channel
+========================================================================
+
+Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and the protocol may change.
+
+## What you write, and what you get
+
+Your program turns the platform's posts into events, and sends messages. That is all it must do.
+
+The runtime then gives it, with no code of yours: links between senders and users, link codes, the context of each
+person, one conversation per person, storage, retries, long texts cut to your limit, batching, `/stop`, and approvals
+asked in the chat. [How to connect a messaging channel](/docs/howtos/connect-a-channel) describes them.
+
+## 1. The directory
+
+```text
+chatbox/
+  channel.yaml       what the channel is and how to start it
+  chatbox.py         the program
+  conformance.yaml   the cases it is checked with
+```
+
+The whole example is in `runtime/pkg/channel/examples/chatbox`. It uses only Python's standard library.
+
+```yaml
+name: chatbox
+version: 1.0.0
+protocol: "1"
+description: An example channel in Python, with no SDK.
+command: ["python3", "chatbox.py"]
+config:
+  type: object
+  required: [api_base, webhook_token]
+  properties:
+    api_base: { type: string }
+    webhook_token: { type: string, secret: true }
+```
+
+`command` runs in this directory. `config` lists the settings an app gives. Those marked `secret: true` reach your
+program apart from the others. The runtime refuses a missing setting, or one that is not listed.
+
+## 2. The program
+
+The runtime starts your program and speaks [JSON-RPC 2.0](https://www.jsonrpc.org/specification) with it: one JSON
+message per line, requests on stdin, answers on stdout. Print logs on stderr: they go to the runtime's log.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"send","params":{"instance":"support.chat"}}
+{"jsonrpc":"2.0","id":1,"result":{"message_id":"m-1"}}
+```
+
+One program serves every app that uses the channel. Each use is an *instance*, with its own settings: one number, one
+bot. Requests come at the same time, so answer each in its own thread or task.
+
+### Say what the channel can do
+
+`initialize` is the first request. The runtime never asks for more than what you announce:
+
+```python
+def initialize(params):
+    return {
+        "name": "chatbox",
+        "version": "1.0.0",
+        "protocol": "1",
+        "capabilities": {"text": {"max_length": 1000}, "inbound": ["text"]},
+    }
+```
+
+### Open an instance
+
+`instance.open` gives the settings. Keep them by id, and refuse settings that cannot work with the code `-32001`.
+
+### Read what the platform posts
+
+`webhook` gives one HTTP request as it came. `body` is in base64. Check that it comes from the platform, then return
+the HTTP answer and the events:
+
+```python
+def webhook(params):
+    expected = account(params)["token"]
+    given = (params.get("headers") or {}).get("X-Chatbox-Token", [""])[0]
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        return {"status": 401}
+    try:
+        post = json.loads(base64.b64decode(params.get("body") or ""))
+        event = {
+            "id": post["message_id"],
+            "type": "message",
+            "at": datetime.now(timezone.utc).isoformat(),
+            "sender": {"id": post["user"]},
+            "chat": {"id": post["user"], "kind": "private"},
+            "parts": [{"type": "text", "text": post["body"]}],
+        }
+    except (ValueError, KeyError, TypeError):
+        return {"status": 400}
+    return {"status": 200, "events": [event]}
+```
+
+- `id` must be the platform's own id for the message. The runtime uses it to drop a message posted twice.
+- `sender.id` is what a product links to its user. Always write a person the same way, and say in your
+  documentation how: products need it to create links.
+- The platform gets your `status` only after the events are stored. If they cannot be, it gets `503` and posts again.
+
+### Send a message
+
+`send` gives one message. `target.chat_id` is the `chat.id` of your event. `idempotency_key` is the same on each retry:
+give it to the platform if it accepts one, so that a message is never shown twice.
+
+When the platform fails, say whether to try again:
+
+```json
+{"code": -32002, "message": "the platform answered 503", "data": {"retryable": true, "retry_after_ms": 2000}}
+```
+
+A retryable error is tried again, 8 attempts in all, after `retry_after_ms` or a delay that grows. Any other is given up.
+
+## 3. Check it
+
+`conformance.yaml` holds a few posts of your platform and what your channel must make of them. Start from the example's
+and replace its posts with real ones, without personal data. Then, in a clone of the repository:
+
+```bash
+cd runtime
+go run ./pkg/channel/channelcheck pkg/channel/examples/chatbox
+```
+
+```text
+ok    starts and agrees on a protocol version
+ok    webhook: a forged post is refused
+ok    send 1 is retryable when the platform is down
+```
+
+The check starts your program against a fake platform and calls every method it needs. It prints one line per rule and
+exits with `1` if one fails.
+
+## 4. Install it
+
+Copy the directory to `~/.tide/channels/<name>/<version>/` and use it in an app as `channel: chatbox@1`
+([How to connect a messaging channel](/docs/howtos/connect-a-channel)).
+
+To release a new version, raise `version` in `channel.yaml` and in `initialize`, and install it beside the former one.
+Apps on `chatbox@1` take the highest `1.x.y` when `tide-background` starts again. To change a channel that comes with the
+runtime, install yours under the same name: yours is used, and an upgrade does not touch it.
+
+## Protocol reference
+
+### Requests your program answers
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `initialize` | `protocols` | `name`, `version`, `protocol`, `capabilities` |
+| `instance.open` | `id`, `config`, `secrets`, `webhook_url` | `{}` |
+| `instance.close` | `instance` | `{}` |
+| `webhook` | `instance`, `method`, `path`, `query`, `headers`, `body` (base64) | `status`, `headers`, `body` (base64), `events` |
+| `send` | `instance`, `target`, `message`, `idempotency_key` | `message_id` |
+| `typing` | `instance`, `target` | `{}`, if you announce `typing` |
+| `media.fetch` | `instance`, `ref`, `max_bytes`, `path` | `mime`, `name`, `size`, after writing the file at `path` |
+| `health` | | `{}` |
+| `shutdown` | | `{}`, then your program ends |
+
+Answer a method you do not know with the error `-32601`, and ignore a field you do not know: later versions add some.
+
+### Requests your program can make
+
+They are for a platform with no webhooks, which you poll or hold a socket to.
+
+| Method | Parameters | Use |
+| --- | --- | --- |
+| `events` | `instance`, `events` | Hand over messages. Move your offset only once it has answered: they are then stored. |
+| `state.get` | `instance`, `key` | Read a `value` you kept, such as the offset. |
+| `state.set` | `instance`, `key`, `value` | Keep a JSON value. It survives a restart. |
+
+Keep nothing on disk. Your program can be stopped at any time and started on another machine.
+
+### Events
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The platform's id of the event |
+| `type` | `message`, `choice` (a button was pressed), `command` or `status` |
+| `at` | When it was written, as `2026-12-22T21:04:53Z` |
+| `sender` | `id`, and `name` if you know it |
+| `chat` | `id`, and `kind`: `private` or `group`. Groups are not answered. |
+| `parts` | A list of `text`, `audio`, `image` or `file` parts. A text has `text`. The others have `ref`, and `mime`, `size` and `name` if you know them. |
+| `choice` | For a `choice`: the id of the button, as you received it in `send` |
+| `command` | For a `command`: `name` and `args`. The runtime handles `start` (a link code) and `stop`. If your platform has no commands, send plain messages: `/start <code>` and `/stop` are recognised in them too. |
+
+`ref` is any text that lets `media.fetch` find the file later.
+
+### Messages
+
+`message.type` in `send` is one of these:
+
+| Type | Fields | Sent if you announce |
+| --- | --- | --- |
+| `text` | `text`, in Markdown | always |
+| `file` | `file`: `path`, `name`, `mime`, `caption` | `files` |
+| `choices` | `text`, `choices`: a list of `id` and `label` | `choices` |
+
+### Capabilities
+
+| Field | Meaning |
+| --- | --- |
+| `text.max_length` | Longest text, in UTF-16 units (an emoji counts as 2). Longer ones come in several messages. |
+| `inbound` | The types of parts you can give |
+| `files.max_bytes` | You can send files. The largest size, for the files you send and those you fetch. |
+| `choices.max` | You can send buttons, up to this number. Without it, the runtime asks by number. |
+| `typing` | You can show that an answer is being written. `target.reply_to` is the message being answered |
+| `typing_seconds` | How long the platform shows it after one call. The host calls again before the end. By default, every 5 seconds |
+| `sender_id: "phone"` | Senders are phone numbers, as digits with the country code: `33612345678`. The host then writes the numbers an app gives the same way |
+
+### Errors
+
+| Code | Meaning |
+| --- | --- |
+| `-32601` | Unknown method |
+| `-32602` | Wrong parameters |
+| `-32603` | Your program failed |
+| `-32001` | The instance cannot work with these settings |
+| `-32002` | The platform refused or failed |
+| `-32003` | The channel cannot do this |
+| `-32004` | Too large |
+
+### What your program receives
+
+It gets a few environment variables, such as `PATH`, `HOME` and the proxy settings, and none of the runtime's. Its secrets come only in
+`instance.open`. It cannot reach the instances of another channel, and it never gets a user's rights. If it stops, it is started again.
 
 
 ========================================================================
@@ -8607,7 +9293,9 @@ below.
 runs on its own — with no one chatting — wakes up: on a schedule, an incoming
 webhook, a new message on a bot, an RSS item. If your app "does X every
 minute/hour/day" or "does X whenever Y happens", it is a background app with a
-channel, not a `conversation`. A conversation app has no channels.
+channel, not a `conversation`. A conversation app has none of the channels
+of this page. To let people talk to one from a messaging platform, see
+[How to connect a messaging channel](/docs/howtos/connect-a-channel).
 
 > **`cron` channel vs the `scheduler` module — don't confuse them.** For a
 > standalone app that runs on a timer, use a **`cron` channel** on a
@@ -15820,6 +16508,33 @@ tools:
 
 Full field-by-field coverage, including the inline OAuth `auth:` block,
 is on the [MCP language page](/docs/language/mcp#remote-servers-sse--streamable-http).
+
+## Files for the user
+
+A tool gives the user a file by returning a resource whose `annotations.audience`
+contains `user`: an embedded resource, a `resource_link` over `https`, or a
+`resource_link` the server answers to with `resources/read`.
+
+```json
+{
+  "content": [
+    { "type": "text", "text": "The invoice is ready." },
+    {
+      "type": "resource_link",
+      "uri": "https://files.example.com/invoice-42.pdf",
+      "name": "invoice-42.pdf",
+      "mimeType": "application/pdf",
+      "annotations": { "audience": ["user"] }
+    }
+  ]
+}
+```
+
+The file is stored with the conversation and listed in `files`, on the
+`tool.result` event and on the answer of a request that waits for the turn. The
+agent is told that the file was given and does not read it; add `assistant` to
+the audience when it must. One result carries up to 32 MB of files, and a link
+to a private network address is refused.
 
 ## Related
 

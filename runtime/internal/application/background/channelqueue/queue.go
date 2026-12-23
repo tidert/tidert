@@ -16,6 +16,8 @@ type Direction string
 const (
 	Inbound  Direction = "in"
 	Outbound Direction = "out"
+	// Event is for the app's server: what happened in a chat.
+	Event Direction = "event"
 )
 
 // Item is a leased message. Items of one chat and one direction are handled in order.
@@ -28,9 +30,26 @@ type Item struct {
 	Payload    []byte
 	Attempts   int
 	ClaimToken string
+	// At is when the item was stored.
+	At     time.Time
+	Sender string
+	// Link is the sender's, read with the claim: nil when they have none.
+	Link *Link
+}
+
+// Outcome is where a send is.
+type Outcome struct {
+	Key     string
+	Sender  string
+	Payload []byte
+	Done    bool
+	Failed  bool
+	Reason  string
 }
 
 type NewItem struct {
+	// Sender is who wrote an inbound item.
+	Sender    string
 	Direction Direction
 	Instance  string
 	Chat      string
@@ -47,6 +66,12 @@ type Store interface {
 	Claim(ctx context.Context, direction Direction, instances []string, limit int, lease time.Duration) ([]Item, error)
 	// Extend keeps the leases of the items at work, in one write, and returns those another worker has taken over.
 	Extend(ctx context.Context, items []Item, lease time.Duration) (lost []Item, err error)
+	// Following returns the messages that wait behind an item in its chat, oldest first.
+	Following(ctx context.Context, it Item) ([]Item, error)
+	// Absorb gives an item a new payload and ends the followers it now holds, all together or not at all.
+	Absorb(ctx context.Context, it Item, followers []Item, payload []byte) error
+	// Drop ends the unfinished inbound items of a chat stored before an item. Their workers lose them.
+	Drop(ctx context.Context, chat string, before Item) error
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,
 	// and a message is never marked handled without its answer.
 	Finish(ctx context.Context, it Item, produced ...NewItem) error
@@ -54,6 +79,8 @@ type Store interface {
 	Retry(ctx context.Context, it Item, after time.Duration, reason string) error
 	// Fail gives up on an item and frees its chat, storing what the person must be told in the same transaction.
 	Fail(ctx context.Context, it Item, reason string, produced ...NewItem) error
+	// Outcomes reads what became of outbound items, by key.
+	Outcomes(ctx context.Context, instance string, keys []string) ([]Outcome, error)
 	// Purge deletes up to limit items that ended before a time, and returns how many.
 	Purge(ctx context.Context, before time.Time, limit int) (int, error)
 

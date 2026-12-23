@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -45,7 +46,29 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 			spec := channelhost.InstanceSpec{ID: id, App: p.AppID, Channel: p.Channel, Users: channelhost.Users{
 				Mode: channelhost.UsersMode(users.Mode), Allow: users.Allow,
 				UnknownText: users.UnknownText, LinkedText: users.LinkedText, BadCodeText: users.BadCodeText,
+				Resolver: channelhost.Resolver{URL: users.Resolver.URL, Secret: users.Resolver.Secret, Apps: users.Resolver.Apps},
 			}}
+			timeout, err := users.Resolver.Wait()
+			if err != nil && p.Err == nil {
+				p.Err = err
+			}
+			spec.Users.Resolver.Timeout = timeout
+			if p.Err == nil && spec.Users.Mode == channelhost.UsersResolver && users.Resolver.Secret == "" {
+				p.Err = errors.New("the secret of the resolver is not set")
+			}
+			// Open without its key, a channel would take messages that it cannot give to the app.
+			if p.Err == nil && p.Conversation.Key == "" && spec.Users.Mode != channelhost.UsersResolver {
+				p.Err = errors.New("conversation.key is not set")
+			}
+			idle, most, err := p.Conversation.Batch.Durations()
+			if err != nil && p.Err == nil {
+				p.Err = err
+			}
+			spec.Events = channelhost.EventSink{URL: p.Conversation.Events.URL, Secret: p.Conversation.Events.Secret}
+			if p.Err == nil && spec.Events.URL != "" && spec.Events.Secret == "" {
+				p.Err = errors.New("the secret of the events address is not set")
+			}
+			spec.Batch = channelhost.Batch{Idle: idle, Max: most}
 			if cfg.PublicURL != "" {
 				spec.Instance.WebhookURL = strings.TrimRight(cfg.PublicURL, "/") + "/channels/" + id
 			}
@@ -55,10 +78,12 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 	}
 	people := channelhost.NewDirectory(store)
 	manager := channelhost.NewManager(people, wanted, time.Duration(max(cfg.RescanSec, 1))*time.Second)
-	host := channelhost.NewHost(store, channel.Catalog{Dirs: channelDirs()}, people, channelhost.NewAPI(cfg.DaemonURL, manager.Key),
+	api := channelhost.NewAPI(cfg.DaemonURL, manager.Key)
+	host := channelhost.NewHost(store, channel.Catalog{Dirs: channelDirs()}, people, api,
 		channelhost.Settings{Turns: cfg.ChannelTurns, Sends: cfg.ChannelSends, Plugin: channelhost.Options{Log: log}})
+	api.Renew = host.Renew
 	log.Info("background: channel plugins are on (experimental)", "dirs", channelDirs())
-	return manager.Serve(host), nil
+	return manager.Serve(host, api), nil
 }
 
 // channelDirs is where plugins are looked for: the user's own first, then the ones shipped beside the binary.

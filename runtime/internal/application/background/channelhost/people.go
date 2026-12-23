@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -33,6 +35,8 @@ type Users struct {
 	UnknownText string
 	LinkedText  string
 	BadCodeText string
+
+	Resolver Resolver
 }
 
 func (u Users) withDefaults() Users {
@@ -63,13 +67,13 @@ const codeLength = 10
 var codeEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 // NewCode creates a code that links whoever sends it to a user, once, before it expires. Only its hash is stored.
-func (d *Directory) NewCode(ctx context.Context, instance, userID string, lasts time.Duration) (string, error) {
+func (d *Directory) NewCode(ctx context.Context, instance, userID string, about []byte, lasts time.Duration) (string, error) {
 	raw := make([]byte, codeLength)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
 	code := codeEncoding.EncodeToString(raw)[:codeLength]
-	return code, d.links.SaveCode(ctx, instance, hashCode(code), userID, time.Now().Add(lasts))
+	return code, d.links.SaveCode(ctx, instance, hashCode(code), userID, about, time.Now().Add(lasts))
 }
 
 func hashCode(code string) string {
@@ -77,7 +81,7 @@ func hashCode(code string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// codeIn reads the code of "/start <code>", or of a message that is only a code.
+// codeIn reads the code of "/start <code>", sent as a command or as plain text, or of a message that is only a code.
 func codeIn(ev channel.Event) (code string, asked bool) {
 	text := messageText(ev)
 	if ev.Type == channel.EventCommand && ev.Command != nil {
@@ -85,6 +89,8 @@ func codeIn(ev channel.Event) (code string, asked bool) {
 			return "", false
 		}
 		text, asked = ev.Command.Args, true
+	} else if first, rest, _ := strings.Cut(strings.TrimSpace(text), " "); strings.EqualFold(first, "/start") {
+		text, asked = rest, true
 	}
 	code = strings.ToUpper(strings.TrimSpace(text))
 	if len(code) != codeLength {
@@ -96,12 +102,8 @@ func codeIn(ev channel.Event) (code string, asked bool) {
 	return code, asked
 }
 
-func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.Event) (Verdict, error) {
+func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.Event, link *cq.Link) (Verdict, error) {
 	users := spec.Users.withDefaults()
-	link, err := d.links.Link(ctx, spec.ID, ev.Sender.ID)
-	if err != nil {
-		return Verdict{}, channel.Temporary(0, "the links could not be read")
-	}
 	code, asked := codeIn(ev)
 	if code != "" && (asked || link == nil) {
 		linked, err := d.links.Redeem(ctx, spec.ID, hashCode(code), ev.Sender.ID)
@@ -110,7 +112,7 @@ func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.
 			return Verdict{}, channel.Temporary(0, "the code could not be read")
 		// A linked sender's code is spent when this message is handled a second time after a crash.
 		case linked != nil || link != nil:
-			return Verdict{Replies: []string{users.LinkedText}}, nil
+			return Verdict{Replies: []string{users.LinkedText}, Linked: linked != nil}, nil
 		case users.Mode == UsersLinked:
 			return Verdict{Replies: []string{users.BadCodeText}}, nil
 		}
@@ -129,7 +131,13 @@ func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.
 	if asked {
 		return Verdict{Replies: []string{users.LinkedText}}, nil
 	}
-	return Verdict{Person: &Person{UserID: link.UserID, Conversation: link.Conversation}}, nil
+	person := Person{UserID: link.UserID, Conversation: link.Conversation}
+	if len(link.Context) > 0 {
+		if err := json.Unmarshal(link.Context, &person.Context); err != nil {
+			return Verdict{}, errors.New("the context of the link is not a JSON object")
+		}
+	}
+	return Verdict{Person: &person}, nil
 }
 
 // guestID names a sender without spelling their phone number or handle in the runtime's user ids.
@@ -138,6 +146,22 @@ func guestID(instance, sender string) string {
 	return "channel-" + hex.EncodeToString(sum[:16])
 }
 
-func (d *Directory) KeepConversation(ctx context.Context, spec InstanceSpec, sender string, person Person, conversation string) error {
-	return d.links.SetConversation(ctx, cq.Link{Instance: spec.ID, Sender: sender, UserID: person.UserID}, conversation)
+func (d *Directory) KeepConversation(ctx context.Context, spec InstanceSpec, sender, chat string, person Person) error {
+	return d.links.SetConversation(ctx, cq.Link{Instance: spec.ID, Sender: sender, UserID: person.UserID, Conversation: person.Conversation, Chat: chat})
+}
+
+func (d *Directory) Tell(ctx context.Context, link cq.Link, text string, limit int, items ...cq.NewItem) (bool, error) {
+	return d.links.Tell(ctx, link, text, limit, items...)
+}
+
+func (d *Directory) ClearTold(ctx context.Context, instance, sender string, read []byte) error {
+	return d.links.ClearTold(ctx, instance, sender, read)
+}
+
+func (d *Directory) KeepLink(ctx context.Context, link cq.Link) error {
+	return d.links.SaveLink(ctx, link)
+}
+
+func (d *Directory) KeepAsk(ctx context.Context, instance, sender string, ask []byte) error {
+	return d.links.SetAsk(ctx, instance, sender, ask)
 }

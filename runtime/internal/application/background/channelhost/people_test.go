@@ -26,7 +26,11 @@ func start(sender, args string) channel.Event {
 
 func identify(t *testing.T, d *Directory, spec InstanceSpec, ev channel.Event) (user, reply string) {
 	t.Helper()
-	v, err := d.Identify(context.Background(), spec, ev)
+	link, err := d.links.Link(context.Background(), spec.ID, ev.Sender.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := d.Identify(context.Background(), spec, ev, link)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,13 +45,13 @@ func TestLinkingASender(t *testing.T) {
 	d := NewDirectory(newStore(t))
 	spec := InstanceSpec{ID: "one", Users: Users{UnknownText: "unknown", LinkedText: "linked", BadCodeText: "bad"}}
 	code := func(user string) string {
-		c, err := d.NewCode(context.Background(), "one", user, time.Minute)
+		c, err := d.NewCode(context.Background(), "one", user, nil, time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return c
 	}
-	ana, ben := code("ana"), code("ben")
+	ana, ben, cleo := code("ana"), code("ben"), code("cleo")
 	for _, step := range []struct {
 		name        string
 		ev          channel.Event
@@ -63,6 +67,8 @@ func TestLinkingASender(t *testing.T) {
 		{"still the same person", said("+33", "hello"), "ana", ""},
 		{"linked to another user", start("+33", ben), "", "linked"},
 		{"the other user", said("+33", "hello"), "ben", ""},
+		{"start typed as text", said("+55", "/start "+cleo), "", "linked"},
+		{"the third person", said("+55", "hello"), "cleo", ""},
 	} {
 		if user, reply := identify(t, d, spec, step.ev); user != step.user || reply != step.reply {
 			t.Fatalf("%s: user %q, reply %q", step.name, user, reply)
@@ -145,11 +151,16 @@ func TestAPersonKeepsOneConversationUntilItIsDeleted(t *testing.T) {
 	h := &Host{people: NewDirectory(store), runtime: NewAPI(server.URL+"/", func(instance string) string { return "sk_" + instance })}
 	spec, ctx := InstanceSpec{ID: "one", App: "helper", Users: Users{Mode: UsersOpen}}, context.Background()
 	say := func(id, text string) (string, error) {
-		v, err := h.people.Identify(ctx, spec, said("+33", text))
+		link, err := store.Link(ctx, spec.ID, "+33")
 		if err != nil {
 			t.Fatal(err)
 		}
-		return h.turn(ctx, spec, "+33", Turn{Instance: spec.ID, App: spec.App, Person: *v.Person, MessageID: id, Text: text})
+		v, err := h.people.Identify(ctx, spec, said("+33", text), link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, err := h.turn(ctx, spec, said("+33", text), Turn{Instance: spec.ID, App: spec.App, Person: *v.Person, MessageID: id, Text: text})
+		return answer.Text, err
 	}
 	if _, err := say("m1", "one"); !channel.IsRetryable(err) {
 		t.Fatalf("a restarting runtime is not retried: %v", err)
@@ -196,21 +207,21 @@ func TestATurnCutByARestartGoesOn(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		asked = append(asked, in.ID)
 		if len(asked) <= cuts {
-			_, _ = w.Write([]byte(`{"status":"failed","error":{"code":"daemon_restarted","message":"restarted"}}`))
+			_, _ = w.Write([]byte(`{"status":"failed","files":[{"hash":"h1"}],"error":{"code":"daemon_restarted","message":"restarted"}}`))
 			return
 		}
 		if !strings.HasSuffix(in.Content, "pay the bill") || in.Content == "pay the bill" {
 			t.Errorf("the agent is not told that it already began: %q", in.Content)
 		}
-		_, _ = w.Write([]byte(`{"status":"completed","replies":[{"content":"paid"}]}`))
+		_, _ = w.Write([]byte(`{"status":"completed","files":[{"hash":"h2"}],"replies":[{"content":"paid"}]}`))
 	}))
 	defer server.Close()
-	run := func() (string, error) {
+	run := func() (Answer, error) {
 		asked = nil
 		return NewAPI(server.URL, func(string) string { return "sk" }).Run(context.Background(), Turn{MessageID: "m", Text: "pay the bill", Person: Person{UserID: "u", Conversation: "c"}})
 	}
-	if got, err := run(); got != "paid" || err != nil || strings.Join(asked, " ") != "m m.resume1" {
-		t.Fatalf("%q, %v, asked %v", got, err, asked)
+	if got, err := run(); got.Text != "paid" || len(got.Files) != 2 || got.Files[0].Hash != "h1" || err != nil || strings.Join(asked, " ") != "m m.resume1" {
+		t.Fatalf("%+v, %v, asked %v", got, err, asked)
 	}
 	cuts = 100
 	if _, err := run(); err == nil || channel.IsRetryable(err) || len(asked) != maxResumes+1 {
