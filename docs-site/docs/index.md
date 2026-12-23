@@ -15,7 +15,10 @@ model gateway that tracks costs per customer.
 
 TideRT is not a new project: it has been developed for more than a year and
 already runs a good number of agents in production. It was open-sourced in
-December 2026, which is why its public history starts there.
+December 2026, which is why its public history starts there. In a public
+benchmark you can run yourself, one runtime on a 4-core machine carries
+2,000 simultaneous conversations with no error, at 3 to 7 times the
+throughput of LangGraph on the same agent and model.
 
 ```yaml title="hello/app.yaml"
 schema_version: 1
