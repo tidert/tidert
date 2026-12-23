@@ -35,6 +35,10 @@ Everything a team builds today around a framework like LangGraph, delivered as o
 
 Your product exposes its tools over MCP and its users through token exchange, straight from the sign-in it already has (Supabase, Auth0, Clerk, Keycloak or any provider that publishes its keys); its screens talk to the conversations API. Nothing to build around the engine.
 
+## Not a new project
+
+TideRT has been developed for more than a year and already runs a good number of agents in production, behind the commercial products of the team that writes it. We open-sourced it in December 2026, so this repository's history starts there: the earlier history stayed private. The versions are still 0.x because the public API is settling, not because the code is new.
+
 ## Quick start
 
 From nothing to a conversation with your own agent in five minutes. You need a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).

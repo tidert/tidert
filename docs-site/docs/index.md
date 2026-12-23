@@ -13,6 +13,10 @@ your agents in a manifest; TideRT runs them behind an API, with durable
 sessions, your end users, MCP tools, human approvals, channels, and a
 model gateway that tracks costs per customer.
 
+TideRT is not a new project: it has been developed for more than a year and
+already runs a good number of agents in production. It was open-sourced in
+December 2026, which is why its public history starts there.
+
 ```yaml title="hello/app.yaml"
 schema_version: 1
 
