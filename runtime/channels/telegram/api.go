@@ -95,6 +95,8 @@ func (b *bot) write(ctx context.Context, body map[string]any, text string) (chan
 // methodOf is how Telegram shows a file. What it cannot show as such is sent as a document.
 func methodOf(mime string, size int64) (method, field string) {
 	switch {
+	case mime == "audio/ogg" || mime == "audio/opus":
+		return "sendVoice", "voice"
 	case (mime == "image/jpeg" || mime == "image/png") && size <= maxPhoto:
 		return "sendPhoto", "photo"
 	case mime == "video/mp4":

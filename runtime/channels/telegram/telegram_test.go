@@ -292,6 +292,7 @@ func TestAFileGoesAsWhatItIs(t *testing.T) {
 		{"rider.pdf", "application/pdf", "sendDocument", "document"},
 		{"stage.jpg", "image/jpeg", "sendPhoto", "photo"},
 		{"wide.png", "image/png", "sendDocument", "document"},
+		{"hello.ogg", "audio/ogg; codecs=opus", "sendVoice", "voice"},
 		{"demo.mp3", "audio/mpeg", "sendAudio", "audio"},
 		{"été.mp4", "video/mp4", "sendVideo", "video"},
 	} {
