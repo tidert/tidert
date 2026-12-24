@@ -144,7 +144,7 @@ func (d *Daemon) v1AddKnowledgeDocument(w http.ResponseWriter, r *http.Request) 
 		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "files_unavailable", Message: "file storage is not available"})
 		return
 	}
-	if !d.v1Uploads.allowed(req.FileHash, v1UploadOwners(v1PrincipalOf(r.Context()))...) {
+	if !d.v1UploadAllowed(r.Context(), req.FileHash, v1UploadOwners(v1PrincipalOf(r.Context()))...) {
 		v1Invalid(w, r, "file_hash", "no file with hash "+req.FileHash+": upload it with POST /v1/files first")
 		return
 	}

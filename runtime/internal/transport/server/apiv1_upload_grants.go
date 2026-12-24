@@ -1,8 +1,14 @@
 package server
 
 import (
+	"context"
+	"log/slog"
+	"math/rand/v2"
 	"sync"
 	"time"
+
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -82,4 +88,55 @@ func v1UploadOwners(p *v1Principal) []string {
 		out = append(out, "anonymous")
 	}
 	return out
+}
+
+func (d *Daemon) v1GrantUpload(ctx context.Context, hash string, owners ...string) {
+	d.v1Uploads.grant(hash, owners...)
+	if d.gdb == nil {
+		return
+	}
+	now := time.Now().UTC()
+	rows := make([]models.PublicUploadGrant, 0, len(owners))
+	for _, o := range owners {
+		if o != "" {
+			rows = append(rows, models.PublicUploadGrant{Owner: o, Hash: hash, GrantedAt: now})
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	db := d.gdb.WithContext(ctx)
+	if err := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "owner"}, {Name: "hash"}},
+		DoUpdates: clause.AssignmentColumns([]string{"granted_at"}),
+	}).Create(&rows).Error; err != nil {
+		slog.Warn("api v1: upload grant not stored, it lasts until the runtime restarts", "err", err.Error())
+		return
+	}
+	if rand.IntN(200) == 0 {
+		db.Where("granted_at < ?", now.Add(-v1UploadGrantTTL)).Delete(&models.PublicUploadGrant{})
+	}
+}
+
+func (d *Daemon) v1UploadAllowed(ctx context.Context, hash string, owners ...string) bool {
+	if d.v1Uploads.allowed(hash, owners...) {
+		return true
+	}
+	if d.gdb == nil {
+		return false
+	}
+	var named []string
+	for _, o := range owners {
+		if o != "" {
+			named = append(named, o)
+		}
+	}
+	if len(named) == 0 {
+		return false
+	}
+	var n int64
+	err := d.gdb.WithContext(ctx).Model(&models.PublicUploadGrant{}).
+		Where("hash = ? AND owner IN ? AND granted_at > ?", hash, named, time.Now().UTC().Add(-v1UploadGrantTTL)).
+		Count(&n).Error
+	return err == nil && n > 0
 }
