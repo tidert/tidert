@@ -3156,7 +3156,7 @@ up end to end.
 | `auth.audience` | | Must be in the tokens' `aud`. |
 | `auth.user_id_claim` | `sub` | Claim holding the user id. |
 | `auth.jwks_refresh_interval` | `24h` | How often the keys are read again anyway. |
-| `auth.jwks_failure_backoff` | `30s` | Wait before trying again after the keys could not be read. |
+| `auth.jwks_failure_backoff` | `30s` | Wait before trying again after the keys could not be read. The runtime starts without the keys of a provider that is away, and refuses its tokens until they are read. |
 | `auth.jwt_leeway` | `1m` | Clock difference tolerated on a token's times. |
 | `auth.service_url` | | A TideRT auth service. Set, the runtime forwards `/auth/*` to it. |
 | `auth.dev_mode` | `false` | Lets requests with no token through, as an anonymous user. For tests on your machine only, never on a server. |
@@ -5188,10 +5188,11 @@ features:
   channel_plugins: true
 background:
   manage: true
-  public_url: https://hooks.example.com
+  public_url: https://agents.example.com
 ```
 
-`public_url` is the address the platform can reach. It must lead to `tide-background`.
+`public_url` is the address the platform can reach: the runtime's own public address. The runtime passes `/channels/` on to
+`tide-background`, whose own port stays private. The platform's posts and the files your server fetches go through it.
 
 ## 2. Install a channel
 
@@ -5240,7 +5241,7 @@ tide secret set support PROJECT_KEY sk_...
 The id of this channel is `support.chat`: the app, a dot, the provider's name. Give the platform this webhook address:
 
 ```text
-https://hooks.example.com/channels/support.chat
+https://agents.example.com/channels/support.chat
 ```
 
 ## 4. Say who is writing
@@ -5339,6 +5340,8 @@ take only a template, a message that the platform approved before. Give one with
 - If the person wrote recently, your message goes out and the template is not used.
 - If not, the template goes out, and your message is `waiting`. It is sent as soon as they write, before the answer to
   what they wrote. A message that waits for more than 7 days is deleted.
+- The template goes out once per window: the messages that follow wait behind the same one.
+- If the platform cannot deliver the template, your message keeps waiting, and its `error` says why.
 - Without a template, the message is `failed`.
 - With a template and no text or file, the template is always sent.
 
@@ -5704,7 +5707,7 @@ Set each secret with `tide secret set <app> <name> <value>`.
 For an app named `support` and the provider `phone`, the address is:
 
 ```text
-https://hooks.example.com/channels/support.phone
+https://agents.example.com/channels/support.phone
 ```
 
 In WhatsApp, Configuration, enter this address and your `verify_token`, then subscribe to the `messages` field. The
