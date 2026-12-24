@@ -1135,11 +1135,15 @@ func (e *Engine) runPhases(
 		emptyNudged   bool
 	)
 
-	conv := adapter.NewConverter(adapter.Options{
+	convOpts := adapter.Options{
 		LoadBlob:   e.loadBlob,
 		Report:     &slogReporter{log: e.Logger},
 		ExtractDoc: docextract.ExtractNow,
-	})
+	}
+	if v := agent.Brain.Vision; v != nil && !*v {
+		convOpts.ImageToText = docextract.OCRNow
+	}
+	conv := adapter.NewConverter(convOpts)
 	var mainCompactCtx *schema.ContextConfig
 	if ma := resolveAgent(app.Definition, ""); ma != nil {
 		mainCompactCtx = ma.Brain.Context

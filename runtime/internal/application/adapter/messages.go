@@ -21,6 +21,7 @@ type Options struct {
 	LoadBlob        BlobLoader
 	Report          Reporter
 	ExtractDoc      func(hash, mime string, data []byte) (string, bool)
+	ImageToText     func(hash, mime string, data []byte) (string, bool)
 	DropAttachments bool
 }
 
@@ -319,6 +320,14 @@ func loadBinaryPart(ctx context.Context, p sessionstore.MessagePart, opts Option
 		}, true
 	}
 
+	if p.Type == sessionstore.PartTypeImage {
+		if opts.ImageToText != nil {
+			if txt, ok := opts.ImageToText(p.Blob.Hash, p.Blob.Mime, data); ok {
+				return llm.ContentPart{Type: llm.ContentTypeText, Text: inlineTextAttachment(p.Blob.Mime, []byte(txt))}, true
+			}
+		}
+		return llm.ContentPart{Type: llm.ContentTypeImage, Mime: p.Blob.Mime, Data: data}, true
+	}
 	if opts.ExtractDoc != nil {
 		if txt, ok := opts.ExtractDoc(p.Blob.Hash, p.Blob.Mime, data); ok {
 			return llm.ContentPart{
