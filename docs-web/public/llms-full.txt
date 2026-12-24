@@ -899,7 +899,7 @@ arrive inline on the parent stream with `conversation` (the `sub_` ID) and
 | `DELETE /v1/conversations/{id}/queue/{entry}` | Cancel and remove one queued message before it runs. |
 | `POST /v1/conversations/{id}/compact` | Trigger context window compaction (`keep_recent` optional) and return updated token metrics. |
 | `POST /v1/conversations/{id}/fork` | Branch a new conversation from the current state or before a journal sequence number (`message.seq`) with `{"before_seq": 24, "title": "Alternative branch"}`. Preserves explicit user repository `workdir` paths untouched while cloning auto-managed session folders. Returns the new conversation view (`201`) with `forked_from`. |
-| `GET /v1/conversations/{id}/export` | Download the conversation transcript (`?format=markdown` default, or `?format=json`). |
+| `GET /v1/conversations/{id}/export` | Download the conversation transcript (`?format=markdown` default, or `?format=json`), or with `?format=events` its recording: the session events of the conversation and of its sub-agents, one JSON object per line (`application/x-ndjson`), as `tided replay -events` reads them. |
 | `GET /v1/workspace` | Inspect a local working directory, child `directories`, `parent`, `home`, `is_project`, and `git` (`is_repo`, `branch`, `head`, `detached`, `root`) before opening a conversation (`allow_workdir: true` tokens only). |
 | `POST /v1/workspace/git-init` | Initialize a Git repository and diff baseline in a local working directory (`{"workdir": "/abs/path"}`, `allow_workdir: true` tokens only). |
 | `GET /v1/workspace/files` | List and search files (`?workdir=...&q=...`) in a local working directory before opening a conversation (`allow_workdir: true` tokens only). |
@@ -1360,7 +1360,7 @@ writing with the country code works: `+33 6 12 34 56 78` or `33612345678`.
 | `DELETE /v1/channels/{channel}/links/{sender}` | Remove a link. |
 | `POST /v1/channels/{channel}/link-codes` | Create a `code` for a `user`, with an optional `context` (`ttl` in seconds, 900 by default, 86400 at most). Whoever sends it on the channel, once, is linked to that user. Use it when you do not know the sender's id. |
 | `POST /v1/channels/{channel}/messages` | Send a `text`, `attachments` or both to a linked `user` or `sender` who is not writing, with an optional `template` (`name`, `language`, `params`) for when the platform takes no free message. `client_message_id` makes a retry safe. |
-| `POST /v1/channels/{channel}/turns` | Have the agent work for a linked `user` or `sender` who is not writing, and send them its answer. `text` says what to do; `context` and `template` are optional. The same `client_message_id` runs once. `409 answer_pending` while a turn waits for this person's answer; a question whose turn has ended stays open and refuses nothing. |
+| `POST /v1/channels/{channel}/turns` | Have the agent work for a linked `user` or `sender` who is not writing, and send them its answer. `text` says what to do; `context` (with the link's context, at most 16 KB of JSON, else `422` on `context`) and `template` are optional. The same `client_message_id` runs once. `409 answer_pending` while a turn waits for this person's answer; a question whose turn has ended stays open and refuses nothing. |
 | `GET /v1/channels/{channel}/messages/{id}` | Read its `status`: `queued`, `waiting` (for the person to write), `sent` or `failed`, with the `error`. |
 
 Only the project whose key the channel acts with can read or change its links, or send on it: any other gets
@@ -5569,7 +5569,8 @@ The agent works in the person's conversation, with their rights, and its answer 
 ends with no text and no file, nothing is sent.
 
 - The turn waits behind the messages of the person, so it never cuts an answer.
-- `context` is added to what the agent knows of the person, for this turn only.
+- `context` is added to what the agent knows of the person, for this turn only. With the link's context it may hold
+  16 KB of JSON at most; more is refused with `422` on `context`.
 - While the agent waits for an approval or an answer, the request is refused with `409 answer_pending`. Ask again later
   with the same `client_message_id`. The agent waits for `approval_timeout` at most, one hour by default.
 - After that, the question stays open and your turns run. They never answer in the person's place: the person can still
@@ -6636,9 +6637,20 @@ curl http://127.0.0.1:8000/api/mcp/servers \
        "secrets":{"GITHUB_PERSONAL_ACCESS_TOKEN":"ghp_..."}}'
 ```
 
-`secrets` are stored sealed, never returned. For a remote server,
-send `url` instead of `command`; with `"auth_type":"oauth2"`, the
-answer carries a `connect_url` that finishes the browser round-trip.
+The install answers `201` with `server` and `requires_connect`.
+`secrets` are stored sealed, never returned.
+
+A server started with `command` (stdio) runs a program on the host, so
+only a caller who may act on the host installs one: anyone when
+authentication is off, an administrator when it is on. It is also refused
+with `403 module_disabled` when the runtime's config turns the `bash`
+module off.
+
+For a remote server, send `url` instead of `command`. With
+`"auth_type":"oauth2"` the answer also carries `connect_url`
+(`/api/mcp/servers/{id}/connect`): call it with `POST`, open the
+`auth_url` it returns, and the provider sends the user back to the
+runtime, which stores the token.
 `POST /api/mcp/servers/{id}/test` checks that the server starts and
 lists its tools.
 
@@ -6659,14 +6671,12 @@ installed, never another user's install, even with the same id. A
 user who has not installed it gets no tools from it.
 `GET /api/mcp/servers` lists the caller's installs.
 
-## Reasoning models - bump `max_tokens`
+## Reasoning models - keep `max_tokens` high enough
 
-If your agent uses an OpenAI reasoning model (`gpt-5*`, `o1`, `o3`), keep `max_tokens` ≥ `4096`. These models burn
-part of the budget on internal reasoning **before** producing
-visible output or tool calls; leave `max_tokens` unset or too low
-(the daemon doesn't apply its own default - an unset value is
-passed straight through, so the provider's own default applies)
-and you'll often see empty assistant turns and no tool invocation.
+OpenAI reasoning models (`gpt-5*`, `o1`, `o3`) spend part of the output
+budget on internal reasoning **before** they write text or call a tool.
+With `max_tokens` set too low, you see empty assistant turns and no tool
+call. Leave it unset, or keep it at `4096` or more:
 
 ```yaml
 agents:
@@ -6677,9 +6687,9 @@ agents:
       max_tokens: 4096     # don't go below this for MCP-heavy apps
 ```
 
-Non-reasoning models (Claude, GPT-4o, DeepSeek v3, Llama)
-are unaffected - they spend the budget on visible output directly,
-so a low or unset `max_tokens` doesn't starve them the same way.
+When `max_tokens` is unset, the runtime asks for up to 64,000 output
+tokens, lowered to the room left in the model's context window, so the
+provider's own default never cuts a turn short.
 
 ## When the install fails
 
@@ -6705,52 +6715,54 @@ Source: https://tidert.dev/docs/howtos/let-installers-customize-modules
 ========================================================================
 
 Every module your app uses (a database connection, a knowledge base, an
-MCP server, a channel...) ships with the config values you gave it
-in your app's own configuration. By default, that's the whole
-story: installers get exactly what you configured, and nothing
-about that module shows up in their own app settings at all.
+MCP server, a channel...) runs with the config you gave it under
+`tools.modules`. By default that is all: the people who use the app cannot
+read or change it.
 
-Sometimes that's not what you want. Maybe your app's knowledge base
-should point at a folder the installer picks themselves, or your
-database module should use their own connection instead of yours.
-For those cases, you can open up a specific module for the
-installer to see and change - without opening up the others.
+Sometimes each user should bring their own value: the folder a knowledge
+base reads, the connection a database module uses. You can open one module
+for that, and keep the others closed.
 
-## The default: invisible, not just locked
+## Open one module
 
-Unless you say otherwise, a module's settings never appear as a tab
-in an installer's app settings. This isn't the same as showing a
-greyed-out, disabled panel - there's simply nothing there. As far
-as the installer's app settings are concerned, that module doesn't
-have anything to configure.
+Set `editable: true` on the module's block:
 
-This is deliberate: most modules exist to make your app work a
-specific way, and most installers should never need to think about
-them.
+```yaml
+tools:
+  modules:
+    database:
+      editable: true
+      config:
+        databases:
+          - name: main
+            kind: postgres
+            dsn: "{{secret.DB_DSN}}"
+```
 
-## Turning it on for one module
+It is off by default, and it is a choice per module: opening `database`
+leaves every other module closed. The change takes effect once the app is
+installed again or reloaded (`tide app-reload <app>`).
 
-In the app's YAML, set `editable: true` on the module's block under
-`tools.modules`. It's off by default. Turn it on, and from the next
-install or redeploy onward, that
-module gets its own tab in every installer's app settings, where
-they can see and edit its config - the values you set stay as the
-starting point, and the installer's own changes are theirs alone,
-per install.
+## What a user's interface does
 
-This is a per-module choice. Turning it on for your knowledge base
-doesn't touch your database module, your MCP servers, or anything
-else - each one keeps its own switch.
+Two routes of the runtime's API read and write a user's own settings:
 
-## What this doesn't change
+| Route | What it does |
+| --- | --- |
+| `GET /api/apps/{app}/module-settings` | Lists the open modules that declare a config schema: `modules: [{module_id, description, schema, value}]`. `value` is your config with this user's changes on top; a field the schema marks `format: password` reads `••• set`. |
+| `PUT /api/apps/{app}/modules/{module}/config` | Saves the user's settings for this module, sent as the whole config object. Only the fields that differ from yours are stored. A secret sent back as `••• set` keeps its value. |
 
-Whether a module's settings tab is editable *at all* is a separate
-question from whether it's currently usable. An installer whose app
-isn't running in BYOK mode still sees a locked, greyed-out form
-inside a tab you've opened up for them - the same behavior as
-before, just now something they can see is there rather than a tab
-that's missing entirely. Turning a module's tab on and enabling
-BYOK are two different switches for two different concerns.
+A closed module answers `403 module_locked`; a module that the app does
+not declare, `404`. The settings belong to the user who sent them: another
+user of the same app keeps your values.
+
+## When the changes are used
+
+A user's settings replace yours in their calls only while BYOK is on for
+the app (`PUT /api/apps/{app}/byok` with `{"enabled": true}`; the app's
+`byok` field says whether it is). With BYOK off they are kept but not used,
+and every call runs with your config. The `channels` module is the
+exception: its per-user settings, such as a schedule, are used either way.
 
 ## Going further
 
@@ -6788,8 +6800,17 @@ replays cost one atomic load per tool call. Turn them off with
 
 ## Run one
 
-1. Export the original conversation's session events, sub-agents included, one
-   JSON object per line.
+1. Export the original conversation's recording: its session events,
+   sub-agents included, one JSON object per line.
+
+   ```bash
+   curl -s "https://runtime.example.com/v1/conversations/$CONVERSATION/export?format=events" \
+     -H "Authorization: Bearer $KEY" -H "Runtime-User: $USER" > original.jsonl
+   ```
+
+   A caller exports only a conversation it may read. On the runtime's own
+   machine the same events are in `events.jsonl` under `sessions.root`, one
+   folder per conversation and per sub-agent.
 2. Look at the plan. Nothing is sent without `-yes`:
 
    ```bash
@@ -6806,6 +6827,7 @@ replays cost one atomic load per tool call. Turn them off with
      -runtime https://runtime.example.com -model openai/gpt-6-luna -yes
    ```
 
+`-agent` replays with another agent than the original's.
 Approvals are granted automatically. Run replays on a test organization: the
 model calls are real and cost money, and in live mode so are the tool calls.
 Pass `-mode recorded` for a recorded replay.
@@ -8680,7 +8702,7 @@ same fields.
 | `agents[].brain.config` | map | Connection settings: `api_key`, `base_url`, and what the backend reads. |
 | `agents[].brain.credential` | string or map | A stored credential instead of a key in `config`. |
 | `agents[].brain.temperature` | 0–2 | Sent to the model. |
-| `agents[].brain.max_tokens` | int > 0 | Longest answer, sent to the model. |
+| `agents[].brain.max_tokens` | int > 0 | Longest answer, sent to the model. Unset: up to 64,000, lowered to the room left in the context window. |
 | `agents[].brain.top_p` | 0–1 | Sent to the model. |
 | `agents[].brain.reasoning_effort` | string | Sent to the provider as is (`minimal`…`high` on OpenAI reasoning models). A conversation can change it. |
 | `agents[].brain.timeout` | seconds > 0 | Longest model call. |
