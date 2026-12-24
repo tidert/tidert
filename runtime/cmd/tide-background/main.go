@@ -169,7 +169,7 @@ func rearmFunc(client *daemonclient.Client, st *store.Store, mgr *processor.Mana
 		// restarted for a trigger that must stay paused.
 		wasPaused := false
 		if prev, perr := st.GetTrigger(ctx, processor.TriggerIDForUser(req.AppID, req.Provider, req.BoundUserID)); perr == nil {
-			wasPaused = !prev.Enabled
+			wasPaused = !prev.Enabled || prev.AppPaused
 		}
 
 		switch req.Adapter {
