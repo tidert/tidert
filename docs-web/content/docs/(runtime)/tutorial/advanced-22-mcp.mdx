@@ -127,9 +127,10 @@ by the runtime as external output (replayed on v0.6.0):
 ```
 
 `thoughtHistoryLength` counts every thought the server process has
-seen. The process is shared (see below), so a second conversation
-starts from where the first one stopped: in the replay, its first
-thought came back with `thoughtHistoryLength: 3`.
+seen. The process belongs to one user of one app (see below): in
+the replay, the same user's second conversation continued from
+the first (`thoughtHistoryLength: 2`), while another app started
+at 1.
 
 The calls below show what the agent sends.
 
@@ -220,12 +221,12 @@ servers:
   automation, Slack, GitHub, internal company tools) and you
   do not want to re-implement it as a TideRT module.
 - You want a well-defined tool surface with zero custom code:
-  one process per server configuration. Apps that declare the same
-  server name with the same `command`, `args` and `env` share one
-  process, and so do their users, unless the server signs each
-  user in with their own token. A server that keeps state between
-  calls therefore needs its own `env` (a distinct storage path,
-  say) in each app that must not see the others' data.
+  one connection per server, app and user: a local server runs
+  one process for each user of each app, so what a server keeps
+  between calls stays with that user. A user's conversations in
+  the same app share it. The daemon keeps at most 20 such local
+  processes and 1000 remote connections, closing the least
+  recently used first.
 - You need the LLM to call a tool that's already well-defined
   by an external spec (MCP enforces JSON-RPC schema, so the
   tool's params are typed and validated upstream).
