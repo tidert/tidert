@@ -275,6 +275,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Post("/conversations/{conversation}/files/ops", d.v1ConversationFileOp)
 		r.Post("/conversations/{conversation}/files/link", d.v1ConversationFileLink)
 		r.Get("/conversations/{conversation}/files/diff", d.v1ConversationFilesDiff)
+		r.Get("/conversations/{conversation}/files/history", d.v1ConversationFileHistory)
 		r.Post("/conversations/{conversation}/files/review", d.v1ConversationFilesReview)
 		r.Get("/workspace", d.v1WorkspaceInspect)
 		r.Post("/workspace/git-init", d.v1WorkspaceGitInit)
