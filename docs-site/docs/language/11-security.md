@@ -66,24 +66,23 @@ the module". `reason` is human-readable, surfaced on `deny` events.
 
 Every tool call not otherwise bypassed (see below) passes through
 the same in-order gate sequence; the first `deny` decision stops the
-chain, and a resolved `approve` at gate 4 raises
-`ApprovalRequiredError` instead of denying. The audit log records
+chain, and a resolved `approve` at gate 4 pauses the call for
+approval instead of denying. The audit log records
 the decision with the gate name.
 
-Real order - note **1c and 1d run between 1a and 1b**, not after:
+Real order - note **1c runs between 1a and 1b**, not after:
 
 | Gate | Code label | Triggers when... |
 |------|------------|-------------------|
-| 0 | `gate0_inactive` | The app is deployed but not active (`app.enabled: false`). No admin bypass - `Gate0Inactive` checks `AppActive` unconditionally. |
-| 1a | `gate1a_module` | The agent's profile can't access the module (`hidden_modules` or per-agent `modules` restriction filters it out). |
+| 0 | `gate0_inactive` | The app is installed but disabled (`tide disable <app>`). |
+| 1a | `gate1a_module` | The agent's per-agent `modules` restriction leaves the module out. |
 | 1c | `gate1c_mcp_server` | Module is `mcp_<server>` and the app has an `allowed_servers` list that doesn't include `<server>`. No-op if the app declares no MCP server allowlist. |
-| 1d | `gate1d_connector` | Module is `connector` and the user hasn't connected + associated that connector in Settings → Connectors. No-op if the app uses no connectors. |
-| 1b | `gate1b_hidden` | The action is in `hidden_actions` for this module. |
+| 1b | `gate1b_hidden` | The action is in `hidden_actions`, or its module in `hidden_modules`. |
 | 2 | `gate2_risk` | Action's declared risk exceeds `max_risk_level`, with no explicit grant or per-action policy. |
-| 3 | `gate3_permissions` | Action declares `required_permissions` (symbolic, e.g. `fs.write`, `net.http`) and the profile lacks them. |
+| 3 | `gate3_permissions` | Action declares a required permission and no `grant` or `approve` entry names it. Among the built-in modules only `bash.run` declares one. |
 | 4 | `gate4_policy` | Resolved action policy is `block` (denied) or `approve` (paused for HITL). |
-| 5 | `gate5_classification` | Per-tool data-classification rule rejects the params (e.g. PII detected in a non-PII-allowed channel). |
-| 6 | `gate6_rate_limit` | Checked separately, after the gate chain passes: per-action rate limit window exceeded (`PolicyContext.RateLimiter`). |
+| 5 | `gate5_classification` | The tool's declared `data_classification` ranks above `max_data_classification`. A static comparison, not a scan of the params; no built-in module declares one. |
+| 6 | `gate6_rate_limit` | Checked after the chain passes, and when gate 4 asks for approval: the `rate_limits` window is exceeded. |
 
 > **Common gotcha — declaring a module is not granting it.** Putting a module
 > under `tools.modules` makes it *available*; it does NOT permit its actions.
