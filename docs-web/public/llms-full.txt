@@ -130,8 +130,21 @@ curl https://agents.example.com/v1/agents/classifier/invoke \
 }
 ```
 
-If the agent is configured for multi-turn chat rather than `one_shot`, the
-endpoint returns `422 not_one_shot`.
+- `input` is required, at most 100 000 characters. When the agent declares
+  `runtime.input.type: json`, it must hold valid JSON as a string.
+- `timeout_seconds` is optional, from 0 to 300; 0 or absent means the
+  runtime's default of 15 minutes.
+- `output` is the agent's final text, or the parsed JSON value when the agent
+  declares `runtime.output.type: json`.
+
+| Status | `error.code` | When |
+| --- | --- | --- |
+| `404` | `agent_not_found` | No agent with this id for this key. |
+| `422` | `not_one_shot` | The agent uses conversations; open one with `POST /v1/conversations`. |
+| `422` | `invalid_request` | `input` missing or too long, `timeout_seconds` out of range. |
+| `502` | `invoke_failed` | The run did not finish, or its output broke `runtime.output`. Retryable. |
+| `503` | `unavailable` | One-shot invocation is not ready yet; `Retry-After: 5`. |
+| `504` | `timeout` | The run took longer than the timeout. Retryable. |
 
 ## Deterministic screen functions (`POST /v1/agents/{agent}/functions/{function}`)
 
@@ -153,6 +166,11 @@ curl https://agents.example.com/v1/agents/my-shop-42be/functions/list_recent_ord
   ]
 }
 ```
+
+The body is the function's arguments as one JSON object; it may be empty.
+`output` is whatever the function returns. A function that is missing, or
+not marked `screen: true`, answers `404 function_not_found`; a function
+that raises an error answers `422 function_error` with its message.
 
 ## User skills and prompt snippets
 
@@ -266,21 +284,35 @@ curl https://agents.example.com/v1/audio/transcriptions \
 
 ## Pre-conversation local workspace and Git initialization
 
-On a single-user local daemon (`server.profile: local`), a client holding an
-`eut_` token minted with `"allow_workdir": true` (or a local admin account key)
-can browse folders, inspect Git branch metadata, initialize Git on an
-unversioned project folder, and power `@file` autocomplete on an empty chat
-before any conversation is created:
+These routes read the machine the runtime runs on, so they answer only to:
+
+- an `eut_` token minted with `"allow_workdir": true` by a key made with
+  `tided key create`, on a runtime with `auth.enabled: false` and
+  `server.cloud: false`;
+- an account key, when `auth.enabled` is false or the account is an
+  administrator, and the account does not come from a trusted issuer
+  (`auth.issuers`).
+
+Any other caller gets `403 workdir_forbidden`. With them a client can browse
+folders, inspect Git branch metadata, initialize Git on an unversioned project
+folder, and power `@file` autocomplete on an empty chat before any
+conversation is created:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/workspace?workdir=<abs_path>` | Inspect `<abs_path>` (defaults to the user's home directory when omitted): returns `workdir`, `name`, `parent`, `home`, `is_project`, `directories: [{name, path, is_git_repo, is_project}]`, and optional `git: {is_repo, branch, head, detached, root}`. |
+| `GET /v1/workspace?workdir=<abs_path>` | Inspect `<abs_path>` (defaults to the user's home directory when omitted): returns `workdir`, `name`, `parent`, `home`, `is_project`, `directories: [{name, path, is_git_repo, is_project}]`, and `git: {is_repo, branch, head, root}` when the folder is in a Git repository, with `detached: true` on a detached head. |
 | `POST /v1/workspace/git-init` | Initialize a Git repository and workspace diff baseline in `{"workdir": "/abs/path"}`. Returns `201 Created` (`initialized: true`, `git`) when newly initialized, or `200 OK` (`initialized: false`, `git`) if already inside a Git repository. |
 | `GET /v1/workspace/files?workdir=<abs_path>&q=<filter>` | List and search regular files in `<abs_path>` (`workdir`, `data: [{path, size, type, modified_at}]`, `files`, `truncated`, optional `git`). |
 | `GET /v1/workspace/files/content?workdir=<abs_path>&path=<rel>` | Read a UTF-8 text file up to 200 KB (`workdir`, `path`, `size`, `type`, `content`). |
 
+`workdir` takes an absolute path, `~` or `~/...`; omitted, it is the home
+directory of the user the runtime runs as. A relative path or a file answers
+`422 invalid_request` on `workdir`, a missing folder `404 workdir_not_found`.
 Hidden directories (`~/.ssh`, `~/.config`, `.git`) and symlinks resolving
 through hidden directories are always refused with `403 workdir_forbidden`.
+A file's `type` comes from its extension through a table that is the same on
+every machine (`text/typescript`, `text/x-go`, `application/json`...); an
+unknown extension is `application/octet-stream`.
 
 ```bash
 curl -X POST http://127.0.0.1:8000/v1/workspace/git-init \
@@ -316,6 +348,7 @@ review workflow:
 | `POST /v1/conversations/{id}/files/ops` | Move (`{"op": "move", "path": "a.txt", "to": "dir/b.txt"}`) or delete (`{"op": "delete", "path": "a.txt"}`) a workspace file. |
 | `POST /v1/conversations/{id}/files/link` | Issue a short-lived signed download URL (`{"path": "report.pdf"}` -> `{"url": "/s/files/...", "expires_in": 300}`) suitable for `<a href>` or binary downloads. |
 | `GET /v1/conversations/{id}/files/diff` | Inspect pending workspace changes (`?path=<rel>` for one file's unified diff, or omit `path` for `data: [{path, status, validation, additions, deletions, diff}]`, `files`, and combined `diff`). |
+| `GET /v1/conversations/{id}/files/history?path=<rel>` | List the approved revisions of one file, oldest first: `{path, data: [{revision, message, approved_at, additions, deletions, size}]}`. `revision` is the number `revert` takes. |
 | `POST /v1/conversations/{id}/files/review` | Review agent file edits: `{"action": "approve" \| "reject" \| "commit" \| "revert", "paths": ["src/app.ts"], "all": true, "message": "..."}` (omit `paths` on `approve` to accept all pending changes; `reject` requires explicit `paths`, or `"all": true` on auto-managed workspaces; `revert` takes `path` and 1-based `revision`). |
 
 Every workspace file operation is confined to the conversation root via
@@ -389,12 +422,30 @@ curl -X POST https://agents.example.com/v1/conversations/$CONVERSATION_ID/files/
   -H "Content-Type: application/json" \
   -d '{"action":"reject","all":true}'
 
-# 4. Restore one file to a 1-based historical revision as a new pending change
+# 4. Restore one file to an approved revision as a new pending change
+curl "https://agents.example.com/v1/conversations/$CONVERSATION_ID/files/history?path=src/token.mjs" \
+  -H "Authorization: Bearer $TOKEN"
 curl -X POST https://agents.example.com/v1/conversations/$CONVERSATION_ID/files/review \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"action":"revert","path":"src/token.mjs","revision":1}'
 ```
+
+`files/history` answers, for a file approved twice:
+
+```json
+{
+  "path": "src/token.mjs",
+  "data": [
+    { "revision": 1, "message": "Approve all changes", "approved_at": "2026-12-24T20:32:39Z", "additions": 1, "deletions": 0, "size": 10 },
+    { "revision": 2, "message": "Approve all changes", "approved_at": "2026-12-24T20:32:39Z", "additions": 1, "deletions": 1, "size": 10 }
+  ]
+}
+```
+
+`revert` answers `{"reverted": 1}`: the file holds the content of that
+revision again, and `files/diff` lists it as a pending change to approve or
+reject.
 
 Once `approve` or `reject` succeeds, a subsequent `GET .../files/diff` returns
 `data: []` (`count: 0`). Render an empty pending-changes state when `data` is
@@ -408,10 +459,24 @@ scopes can query and manage RAG knowledge bases:
 | Endpoint | Scope | Purpose |
 | --- | --- | --- |
 | `GET /v1/knowledge` | `knowledge:read` | List knowledge bases (`data: [{id, name, created_at}]`). |
-| `POST /v1/knowledge/{kb}/search` | `knowledge:read` | Semantic/hybrid search (`{"query": "...", "top_k": 8}`). |
-| `GET /v1/knowledge/{kb}/documents` | `knowledge:read` | List indexed documents in `{kb}`. |
-| `POST /v1/knowledge/{kb}/documents` | `knowledge:write` | Index an uploaded file (`{"file_hash": "...", "name": "guide.pdf", "folder": "..."}`) or crawl a URL (`{"url": "https://...", "folder": "..."}`). |
+| `POST /v1/knowledge/{kb}/search` | `knowledge:read` | Search (`{"query": "...", "top_k": 8}`): `data: [{text, source, chunk, score}]`, best first. |
+| `GET /v1/knowledge/{kb}/documents` | `knowledge:read` | List the documents of `{kb}`, newest first (`data: [{id, name, folder, source_type, status, chunks, bytes, created_at}]`). |
+| `POST /v1/knowledge/{kb}/documents` | `knowledge:write` | Index an uploaded file (`{"file_hash": "...", "name": "guide.pdf", "folder": "..."}`) or crawl a URL (`{"url": "https://...", "folder": "..."}`); answers `201` with the document. |
 | `DELETE /v1/knowledge/{kb}/documents/{document}` | `knowledge:write` | Remove a document and its chunks from `{kb}`. |
+
+These routes answer only to an account key or a connected application; a
+project key or an end user's token gets `403 account_only`.
+
+- `query` takes 1 to 2 000 characters. `top_k` takes 1 to 20; 0 or absent
+  means 8, and any other value answers `422 invalid_request` on `top_k`.
+- A document is indexed after the answer: its `status` is `indexing`, then
+  `ready` with its `chunks`, or `failed` with an `error`. Poll
+  `GET .../documents` until it leaves `indexing`.
+- `source_type` is `file` or `website`. A website adds its `url` and the
+  number of `pages` read.
+- Give either `file_hash` or `url`, not both. `file_hash` needs `name` with
+  its extension and an upload of yours from the last 24 hours (see
+  [File uploads](#file-uploads-and-attachment-downloads)).
 
 
 ========================================================================
