@@ -527,19 +527,30 @@ calls:
      per-conversation workspace automatically.
    - On a local single-user daemon (`auth.enabled: false`, `server.cloud: false`),
      mint the local token with `"allow_workdir": true` on
-     `POST /v1/users/{id}/token` (`GET /v1/me` reports `"allow_workdir": true`
-     so your UI knows local directory inspection is enabled).
+     `POST /v1/users/{id}/token`, with a key made by `tided key create` on that
+     machine (`GET /v1/me` reports `"allow_workdir": true` so your UI knows
+     local directory inspection is enabled). Any other daemon or key answers
+     `403 workdir_forbidden`.
    - **Pre-conversation folder picker, Git branch badge, one-click `git init`, and empty-chat `@file` autocomplete**:
      Before any conversation exists, call:
      - `GET /v1/workspace?workdir=/Users/ada/projects/checkout` to list child
-       `directories` (`name`, `path`, `is_git_repo`, `is_project`), `parent`,
-       `home`, and `git` (`is_repo`, `branch`, `head`, `detached`, `root`).
+       `directories` (`name`, `path`, `is_git_repo`, `is_project`), with
+       `workdir`, `name`, `is_project`, `parent`, `home`, and `git` (`is_repo`,
+       `branch`, `head`, `root`, and `detached: true` on a detached head). `git`
+       is absent when the folder is not in a Git repository.
      - `POST /v1/workspace/git-init` with `{"workdir": "/Users/ada/projects/new-app"}`
        when `git` is absent so the user can initialize a Git repository and its
        diff baseline in one click (`201 Created`, returning `initialized: true`
        and `git`).
      - `GET /v1/workspace/files?workdir=/Users/ada/projects/checkout&q=...` to
        populate `@file` mentions and the workspace file tree on an empty chat.
+       Each file has `path`, `size`, `modified_at` and `type`, a media type
+       read from the extension by a table that is the same on every machine:
+       code and text files have a `text/...` type (`text/typescript`,
+       `text/x-go`, `text/markdown`...) or `application/json`,
+       `application/yaml` or `application/toml`; an unknown extension is
+       `application/octet-stream`. Paths with a hidden segment (`.env`,
+       `.git/...`) are never listed or read.
      - `GET /v1/workspace/files/content?workdir=/Users/ada/projects/checkout&path=src/index.ts`
        to preview source files before opening a session.
    - Pass `"workdir": "/path/to/repo"` and the selected `"mode"` on
@@ -561,10 +572,11 @@ calls:
 2. **Switch mode, model, reasoning effort, or compact context**:
    - Pass `"mode": "<mode_id>"` on `POST /v1/conversations/{id}/messages` to
      switch into any mode listed in `interface.modes` on the next turn.
-   - Call `PATCH /v1/conversations/{id}` while idle with
+   - Call `PATCH /v1/conversations/{id}` with
      `{"model": "...", "reasoning_effort": "high", "title": "..."}` to change
      model, reasoning effort (`none`, `minimal`, `low`, `medium`, `high`,
-     `xhigh`), or title.
+     `xhigh`), or title. It is accepted at any time: a turn already running
+     keeps its model, and the next turn uses the new one.
    - Call `POST /v1/conversations/{id}/compact` when `context_window.ratio`
      grows high to compact older turns and refresh `used_tokens`.
    - Drive your context gauge directly from `event: context` frames during
@@ -621,6 +633,12 @@ calls:
      (or pass `"paths": ["src/token.mjs"]` for specific files).
    - Commit pending workspace edits in Git: `{"action": "commit", "message": "feat: enforce token generation"}`
      (with optional `"paths"`).
+   - Bring one file back to an approved revision: `{"action": "revert", "path": "src/token.mjs", "revision": 2}`.
+     The content of that revision is written as a new pending change, which
+     the user then approves or rejects; the history is kept. The revisions
+     come from `GET /v1/conversations/{id}/files/history?path=src/token.mjs`:
+     `data` lists them oldest first, each with `revision` (the number `revert`
+     takes), `message`, `approved_at`, `additions` and `deletions`.
    - Re-fetch `GET /v1/conversations/{id}/files/diff` and
      `GET /v1/conversations/{id}/files` after the `200 OK` response.
 
@@ -654,7 +672,7 @@ without private endpoints:
 | **Live turn rollup, compaction & retry banners** | `stream: true` on `POST /v1/conversations`, `POST .../messages`, and `POST .../approvals/{id}`; `thinking.delta`, `tool.progress` (`streaming` / `running`), `tool.call`, `tool.result`, `context.compacting` / `context.compacted`, `turn.retry`, `mode.changed`, and opt-out `approval.requested` (`kind: "mode_switch"`). |
 | **Plan & Markdown artifact viewer** | `approval.requested` (`kind: "question"`, `response_type: "plan"`, `content`, `steps`) + historical `approval` parts in `?include=parts`; approve with edited Markdown `answer` and atomic `mode: "build"`. Dock live `plan.updated` (`goal`, `todo`) checklist above the composer during execution. |
 | **Context gauge & per-turn trace waterfall** | Live context ring from `event: context` + `GET /v1/conversations/{id}/context` (`breakdown.tool_list`); per-turn trace grouped by user turn using `usage.updated` (live) and `message.usage` (`input_tokens`, `output_tokens`, `llm_calls`) + `parts[]` tool `duration_ms` on `?include=parts`. |
-| **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert`). |
+| **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), `GET .../files/history?path=...`, and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert` with a `revision` from `files/history`). |
 
 ### Packaging a Desktop sidecar (Tauri / Electron) or local Web broker
 
@@ -770,7 +788,6 @@ runtime:
   mode: conversation
   entry_agent: main
   workdir_mode: auto
-  workbench: true
   mid_turn_messages: inject
   default_mode: build
   agent_can_switch_mode: true
