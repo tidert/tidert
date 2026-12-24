@@ -50,7 +50,7 @@ compile error.
 | `grant` | list[CapabilityGrant] | `[]` | Explicit allows. |
 | `approve` | list[CapabilityGrant] | `[]` | Each call pauses for user approval. |
 | `deny` | list[CapabilityGrant] | `[]` | Hard block. |
-| `approval_timeout` | int [30, 3600] | `3600` | Seconds before an unanswered approval auto-denies. |
+| `approval_timeout` | int [30, 3600] | `3600` | Seconds the turn waits for an answer. Past it the request stays pending and the turn ends; it is not denied. |
 | `approval_on_message` | `wait` \| `answer` | `wait` | What a message the user writes does to a card that waits. `wait`: the message is held until they decide. `answer`: the card closes, the action is not run, and the agent reads the message at once. |
 | `hidden_modules` | list[string] | `[]` | Modules hidden from the agent index but still callable from setup steps / hooks / channels. |
 | `hidden_actions` | list[CapabilityGrant] | `[]` | Specific actions hidden but executable internally. |
@@ -142,12 +142,14 @@ There is no per-grant override of the app-level default - a
 `CapabilityGrant` only has `module`, `tools`/`actions`, and `reason`;
 matching one always resolves to `auto`.
 
-When the resolved policy is `approve`, the gate raises
-`ApprovalRequiredError` and the runtime enqueues an entry in the
-the approval queue. The user picks `approve` / `deny` (or the app's
-custom choices); the runtime resumes the turn with the choice
-threaded back into the agent's context. If no answer comes within
-`approval_timeout` seconds, the call auto-denies.
+When the resolved policy is `approve`, the session records an
+`approval_request` and the turn waits. The user approves or denies;
+on approval the call runs, on denial the agent is told the action
+was not done. An `approval_request` hook with a `gate` action can
+decide instead of a person. If no answer comes within
+`approval_timeout` seconds, nothing is denied: the request stays
+pending, the agent stops, and the turn ends. Approving it later,
+even the next day, starts a new turn that runs the action.
 
 People often type instead of clicking ("yes, but only for this
 client"). With `approval_on_message: answer`, that message is the
