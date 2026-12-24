@@ -149,6 +149,27 @@ and connect accounts per user:
 | `POST /v1/agents/{agent}/connectors/{connector}/connect` | Start an OAuth 2.0 flow (returns `{"id", "status": "pending", "authorize_url", "state", "expires_in": 600}`) or deposit a direct token (`{"access_token": "...", "refresh_token": "...", "expires_in": 3600}`). |
 | `DELETE /v1/agents/{agent}/connectors/{connector}` | Revoke and remove the user's stored credentials for this connector. |
 
+`DELETE` answers `{"id", "status": "disconnected", "deleted": true}`. An
+unknown connector answers `404 connector_not_found`; a runtime without
+connector authentication `503 oauth_unavailable`.
+
+The OAuth 2.0 flow, step by step:
+
+1. `POST .../connect` with no body answers `authorize_url`. Open it in a
+   popup, a redirect, or the system browser on a desktop or terminal.
+2. The user signs in at the provider, which sends them back to the runtime
+   at `{server.public_base_url}/api/oauth/mcp/callback`; register that
+   address as the redirect URI of your OAuth app at the provider. The page
+   says "Authorization complete. You can close this window."
+3. Your interface calls `GET .../connectors` until the connector's
+   `status` is `connected`. The link expires after `expires_in` seconds.
+
+A connector in `token_deposit` mode never opens a browser: `connect` without
+an `access_token` answers `422 invalid_request` on `access_token`. A deposit
+takes `access_token` and optionally `refresh_token`, `token_type`, `scope`,
+and either `expires_at` (Unix seconds) or `expires_in`; it answers
+`{"id", "status": "connected"}`.
+
 For products that already hold the user's upstream token on their backend, you
 can also deposit `mcp_tokens` in one round trip inside
 [`POST /v1/users/{id}/token`](./api-users.md#client-tokens-post-v1usersidtoken)
@@ -193,6 +214,11 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 }
 ```
 
+The upload answers `201`. `mime` is the part's or the body's `Content-Type`,
+`application/octet-stream` when there is none. An empty file answers
+`422 invalid_request`; a file over 32 MB `413 file_refused`; a multipart body
+without a `file` field `422 invalid_request` on `file`.
+
 Download a file of one of the user's conversations, whether the user attached it or a
 tool gave it to them:
 
@@ -225,6 +251,14 @@ curl https://agents.example.com/v1/audio/transcriptions \
   "language": "fr"
 }
 ```
+
+`language` is in the answer only when the request gave one. `agent`, when
+given, must be an agent of the key, or the answer is `404 agent_not_found`.
+The model is `voice.stt_model` of the runtime's config (`whisper-1` when
+unset). Errors: `413 audio_too_large` over 25 MB, `422 invalid_request` on
+`file` for an empty or missing file, `502 transcription_failed` (retryable)
+when the model did not answer within 60 seconds or failed, and
+`503 transcription_unavailable` when the runtime has no transcription.
 
 ## Pre-conversation local workspace and Git initialization
 
