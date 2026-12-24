@@ -12,13 +12,16 @@ import (
 
 	"github.com/tidert/tidert/harness/internal/runtime/context/ctxinject"
 	"github.com/tidert/tidert/runtime/pkg/harness/appmgr"
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 	"github.com/tidert/tidert/runtime/pkg/harness/schema"
 	"github.com/tidert/tidert/runtime/pkg/harness/sessionstore"
 )
 
-func (e *Engine) contextSectionsText(in TurnInput, agent *schema.Agent, app *appmgr.RuntimeApp, snap sessionstore.SessionSnapshot) string {
+// contextSections renders the app's context: the part that stays the same through the conversation, for the system
+// prompt, and the part that describes this message only (see ctxinject.Split).
+func (e *Engine) contextSections(in TurnInput, agent *schema.Agent, app *appmgr.RuntimeApp, snap sessionstore.SessionSnapshot) (stable, turn string) {
 	if app == nil || app.Definition == nil {
-		return ""
+		return "", ""
 	}
 	var agentCtx *schema.ContextBlock
 	if agent != nil {
@@ -69,7 +72,7 @@ func (e *Engine) contextSectionsText(in TurnInput, agent *schema.Agent, app *app
 		}
 	}
 	if len(sections) == 0 {
-		return ""
+		return "", ""
 	}
 	data := ctxinject.Data{
 		User: userBag(in.UserID, in.UserJWT),
@@ -103,7 +106,26 @@ func (e *Engine) contextSectionsText(in TurnInput, agent *schema.Agent, app *app
 	} else if agent != nil {
 		data.Agent = map[string]any{"id": agent.ID, "role": agent.Role}
 	}
-	return ctxinject.Render(sections, data)
+	same, perTurn := ctxinject.Split(sections)
+	return ctxinject.Render(same, data), ctxinject.Render(perTurn, data)
+}
+
+// withTurnContext puts the turn's context right before the user's last message. It keeps that place for the whole turn,
+// so every request of the turn reads the ones before it from the provider's cache.
+func withTurnContext(msgs []llm.ChatMessage, turnContext string) []llm.ChatMessage {
+	if turnContext == "" {
+		return msgs
+	}
+	at := 0
+	for i := range msgs {
+		if msgs[i].Role == "user" {
+			at = i
+		}
+	}
+	out := make([]llm.ChatMessage, 0, len(msgs)+1)
+	out = append(out, msgs[:at]...)
+	out = append(out, llm.ChatMessage{Role: "system", Content: turnContext})
+	return append(out, msgs[at:]...)
 }
 
 func (e *Engine) businessVars(sessionID string, agent *schema.Agent) (map[string]any, map[string]any) {
