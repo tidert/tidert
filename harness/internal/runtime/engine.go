@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/harness/internal/runtime/decision"
 	"github.com/tidert/tidert/harness/internal/runtime/flow"
 	"github.com/tidert/tidert/harness/internal/runtime/guard"
 	"github.com/tidert/tidert/harness/internal/runtime/projectsettings"
@@ -924,6 +925,7 @@ func (e *Engine) runPhases(
 	in TurnInput,
 ) (*TurnResult, hooks.Payload, error) {
 	ctx = llm.WithUserJWT(ctx, in.UserJWT)
+	ctx = decision.WithCaller(ctx, decision.Caller{AppID: in.AppID, SessionID: in.SessionID, AgentID: agentRunID(in.AgentRunID, agent.ID)})
 	if e.ModelWindowWarm != nil && in.UserJWT != "" {
 		e.ModelWindowWarm(in.UserJWT, agent.Brain.Model)
 	}
@@ -1056,9 +1058,8 @@ func (e *Engine) runPhases(
 		blocks.add(contextExtra)
 	}
 
-	if cs := e.contextSectionsText(in, agent, app, snap); cs != "" {
-		blocks.add(cs)
-	}
+	stableContext, turnContext := e.contextSections(in, agent, app, snap)
+	blocks.add(stableContext)
 
 	if in.Template != "" && app.Definition != nil {
 		for i := range app.Definition.Templates {
@@ -1117,6 +1118,10 @@ func (e *Engine) runPhases(
 	e.injectTemplateDirective(ctx, in, tr.ID, app, &snap)
 	systemPrompt = blocks.text()
 	systemPrompt = e.expandBusinessVars(in.SessionID, agent, systemPrompt)
+	turnContext = turnContextBlock(e.expandBusinessVars(in.SessionID, agent, turnContext))
+	if agent.Brain.Kind == "image" || agent.Brain.Kind == "video" {
+		turnContext = "" // the user's message is the whole prompt of the picture
+	}
 	if e.LanguageNote != nil && in.SessionID != "" {
 		if note := e.LanguageNote(in.SessionID); note != "" {
 			systemPrompt = strings.TrimRight(systemPrompt, "\n") + "\n\n" + note
@@ -1174,7 +1179,7 @@ func (e *Engine) runPhases(
 			tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
 		}
 
-		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, tools: tools,
+		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: tools,
 			toolsMemo: &toolsMemo, guard: true, pol: compactPol, keep: &guardKeep, pressure: &pressure})
 		if perr != nil {
 			return nil, hooks.Payload{}, perr
@@ -1202,7 +1207,7 @@ func (e *Engine) runPhases(
 			CorrelationID: tr.StepID,
 			TraceParent:   traceid.TraceParent(in.SessionID, tr.ID, in.TraceParent),
 		}
-		e.recordContextParts(in.SessionID, systemPrompt, tools)
+		e.recordContextParts(in.SessionID, tools, systemPrompt, turnContext)
 		if agent.Brain.Temperature != nil {
 			req.Temperature = agent.Brain.Temperature
 		}
@@ -1251,6 +1256,8 @@ func (e *Engine) runPhases(
 			}
 		}
 
+		req.Messages = withTurnContext(req.Messages, turnContext)
+
 		if !shortCircuited {
 			var r *llm.ChatResponse
 			var err error
@@ -1270,7 +1277,7 @@ func (e *Engine) runPhases(
 					if pressure < maxContextPressure {
 						pressure++
 					}
-					npp, nerr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, tools: req.Tools,
+					npp, nerr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: req.Tools,
 						toolsMemo: &toolsMemo, keep: &guardKeep, pressure: &pressure})
 					if nerr != nil {
 						return nil, hooks.Payload{}, nerr
@@ -1290,6 +1297,7 @@ func (e *Engine) runPhases(
 							break
 						}
 					}
+					req.Messages = withTurnContext(req.Messages, turnContext)
 					tr.StepID = fmt.Sprintf("%s:c%d", baseStepID, refusals)
 					continue
 				}
@@ -1560,7 +1568,7 @@ func (e *Engine) PreWarmSession(sessionID, appID string) {
 		}
 	}
 	e.rememberParts(sessionID, brain, res.SystemPrompt, res.Tools)
-	e.recordContextParts(sessionID, res.SystemPrompt, res.Tools)
+	e.recordContextParts(sessionID, res.Tools, res.SystemPrompt)
 }
 
 type promptBlocks []string
@@ -1575,13 +1583,15 @@ func (p promptBlocks) text() string {
 	return strings.Join(p, "\n\n")
 }
 
-func (e *Engine) recordContextParts(sessionID, systemPrompt string, tools []llm.ToolSpec) {
+func (e *Engine) recordContextParts(sessionID string, tools []llm.ToolSpec, system ...string) {
 	if e.ContextRecordParts == nil {
 		return
 	}
 	var sys []string
-	if systemPrompt != "" {
-		sys = []string{systemPrompt}
+	for _, text := range system {
+		if text != "" {
+			sys = append(sys, text)
+		}
 	}
 	e.ContextRecordParts(sessionID, sys, tools)
 }
@@ -1690,8 +1700,9 @@ func obsUnderPressure(p contextcompact.ObsParams, pressure int) contextcompact.O
 	p.MinChars = min(p.MinChars, 1000)
 	p.HeadChars = min(p.HeadChars, 800>>(pressure-1))
 	p.TailChars = min(p.TailChars, 300>>(pressure-1))
-	// Under pressure the context must shrink now: no batching.
+	// Under pressure the context must shrink now: no batching, no waiting for a pause.
 	p.ClearBatch = 1
+	p.IdleGap = 0
 	return p
 }
 
