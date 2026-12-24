@@ -1116,7 +1116,7 @@ func (e *Engine) runPhases(
 	e.injectTemplateDirective(ctx, in, tr.ID, app, &snap)
 	systemPrompt = blocks.text()
 	systemPrompt = e.expandBusinessVars(in.SessionID, agent, systemPrompt)
-	turnContext = e.expandBusinessVars(in.SessionID, agent, turnContext)
+	turnContext = turnContextBlock(e.expandBusinessVars(in.SessionID, agent, turnContext))
 	if e.LanguageNote != nil && in.SessionID != "" {
 		if note := e.LanguageNote(in.SessionID); note != "" {
 			systemPrompt = strings.TrimRight(systemPrompt, "\n") + "\n\n" + note

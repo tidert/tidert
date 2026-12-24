@@ -45,8 +45,8 @@ func TestPromptCache_WhatChangesAtEachMessageLeavesTheConversationInTheCache(t *
 				}
 			}
 		}
-		if said < 0 || said != ask-1 {
-			t.Fatalf("call %d: the context is message %d and the question message %d; it belongs right before the question", n, said, ask)
+		if said < 0 || said != ask {
+			t.Fatalf("call %d: the context is in message %d and the question in message %d; it belongs with the question", n, said, ask)
 		}
 		if n == 0 {
 			continue

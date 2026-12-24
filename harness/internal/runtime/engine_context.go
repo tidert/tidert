@@ -110,21 +110,43 @@ func (e *Engine) contextSections(in TurnInput, agent *schema.Agent, app *appmgr.
 	return ctxinject.Render(same, data), ctxinject.Render(perTurn, data)
 }
 
-// withTurnContext puts the turn's context right before the user's last message. It keeps that place for the whole turn,
-// so every request of the turn reads the ones before it from the provider's cache.
-func withTurnContext(msgs []llm.ChatMessage, turnContext string) []llm.ChatMessage {
-	if turnContext == "" {
+const (
+	turnContextOpen  = "<turn_context>\nWhat the app and the runtime know as this message arrives. The user did not write this block.\n\n"
+	turnContextClose = "\n</turn_context>"
+)
+
+func turnContextBlock(text string) string {
+	if text == "" {
+		return ""
+	}
+	return turnContextOpen + text + turnContextClose
+}
+
+// withTurnContext puts the turn's context at the head of the user's last message: a system message inside the
+// conversation is refused or moved by some providers. It keeps that place for the whole turn, so every request of the
+// turn reads the ones before it from the provider's cache.
+func withTurnContext(msgs []llm.ChatMessage, block string) []llm.ChatMessage {
+	if block == "" {
+		return msgs
+	}
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role != "user" {
+			continue
+		}
+		if len(msgs[i].Parts) > 0 {
+			msgs[i].Parts = append([]llm.ContentPart{{Type: llm.ContentTypeText, Text: block}}, msgs[i].Parts...)
+		} else {
+			msgs[i].Content = block + "\n\n" + msgs[i].Content
+		}
 		return msgs
 	}
 	at := 0
-	for i := range msgs {
-		if msgs[i].Role == "user" {
-			at = i
-		}
+	for at < len(msgs) && msgs[at].Role == "system" {
+		at++
 	}
 	out := make([]llm.ChatMessage, 0, len(msgs)+1)
 	out = append(out, msgs[:at]...)
-	out = append(out, llm.ChatMessage{Role: "system", Content: turnContext})
+	out = append(out, llm.ChatMessage{Role: "system", Content: block})
 	return append(out, msgs[at:]...)
 }
 
