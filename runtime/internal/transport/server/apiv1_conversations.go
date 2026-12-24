@@ -476,7 +476,7 @@ func (d *Daemon) v1GivenFiles(sid string, after uint64) []sessionstore.BlobRef {
 	return out
 }
 
-// v1TurnCalls lists the calls made after seq, in order, without their results. Nothing when the app hides its work.
+// v1TurnCalls lists the calls made or ended after seq, in order, without their results. Nothing when the app hides its work.
 func (d *Daemon) v1TurnCalls(sid string, after uint64, running bool) []map[string]any {
 	st, err := d.sessionStore.State(sid)
 	if err != nil || st == nil {
@@ -486,7 +486,7 @@ func (d *Daemon) v1TurnCalls(sid string, after uint64, running bool) []map[strin
 	st.RLock()
 	app := st.AppID
 	for _, c := range st.ToolCalls {
-		if c.StartedSeq > after {
+		if c.StartedSeq > after || c.CompletedSeq > after {
 			cp := *c
 			cp.Output, cp.UnifiedDiff, cp.PreviousContent, cp.NewContent, cp.Files = nil, "", "", "", nil
 			calls = append(calls, &cp)
