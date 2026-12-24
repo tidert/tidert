@@ -166,8 +166,8 @@ func (d *Daemon) v1PutUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fresh, err := st.EndUserByID(r.Context(), p.Project.ID, u.ID)
-	if err != nil {
+	fresh, err := st.FindEndUser(r.Context(), p.Project.ID, u.ExternalID)
+	if err != nil && !(errors.Is(err, publicapi.ErrDisabled) && fresh != nil) {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return
 	}
