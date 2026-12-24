@@ -136,6 +136,9 @@ By default, `GET /v1/conversations/{id}/messages` returns flat `{ id, seq, role,
 entries, oldest first (`after=<message_id>`, `limit=1..100`, 50 by default).
 `attachments` (`hash`, `mime`, `size`, `name`) appears on a message that
 carries files, and a message of files alone is listed with `content: ""`.
+`client_message_id` appears on a user message sent with one, so an interface
+that reloads after a lost connection knows which of its pending bubbles were
+recorded; it is the same with `include=parts`.
 
 Both forms list the whole conversation, also after its context was
 summarized: a summary shortens what the model reads, never what your users
