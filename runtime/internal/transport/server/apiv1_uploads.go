@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"strings"
 
@@ -113,9 +115,21 @@ func (d *Daemon) v1Attachments(w http.ResponseWriter, r *http.Request, in []v1At
 		}
 		mime := strings.TrimSpace(a.Mime)
 		if mime == "" {
-			mime = "application/octet-stream"
+			mime = d.v1SniffMime(r.Context(), a.Hash)
 		}
 		out = append(out, sessionstore.BlobRef{Hash: a.Hash, Mime: mime, Size: size, Name: v1FileName(a.Name)})
 	}
 	return out, true
+}
+
+func (d *Daemon) v1SniffMime(ctx context.Context, hash string) string {
+	rc, err := d.blobStore.Get(ctx, hash)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	defer rc.Close()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(rc, head)
+	mime, _, _ := strings.Cut(http.DetectContentType(head[:n]), ";")
+	return strings.TrimSpace(mime)
 }
