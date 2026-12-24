@@ -27,6 +27,7 @@ func TestV1_AnUploadStaysUsableAfterARestart(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("upload: %d %v", code, file)
 	}
+	x.d.v1GrantWrites.Wait()
 	x.d.v1Uploads = v1UploadGrants{}
 
 	attach := func(who map[string]string) (int, map[string]any) {

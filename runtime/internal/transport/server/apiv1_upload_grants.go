@@ -96,7 +96,7 @@ func (d *Daemon) v1GrantUpload(ctx context.Context, hash string, owners ...strin
 		return
 	}
 	now := time.Now().UTC()
-	rows := make([]models.PublicUploadGrant, 0, len(owners))
+	var rows []models.PublicUploadGrant
 	for _, o := range owners {
 		if o != "" {
 			rows = append(rows, models.PublicUploadGrant{Owner: o, Hash: hash, GrantedAt: now})
@@ -105,16 +105,63 @@ func (d *Daemon) v1GrantUpload(ctx context.Context, hash string, owners ...strin
 	if len(rows) == 0 {
 		return
 	}
+	d.v1GrantOnce.Do(func() {
+		d.v1GrantQueue = make(chan []models.PublicUploadGrant, 4096)
+		go d.v1StoreGrants()
+	})
+	d.v1GrantWrites.Add(1)
+	select {
+	case d.v1GrantQueue <- rows:
+	default:
+		d.v1WriteGrants(rows)
+		d.v1GrantWrites.Done()
+	}
+}
+
+func (d *Daemon) v1StoreGrants() {
+	for rows := range d.v1GrantQueue {
+		batch, n := rows, 1
+	more:
+		for len(batch) < 500 {
+			select {
+			case next := <-d.v1GrantQueue:
+				batch = append(batch, next...)
+				n++
+			default:
+				break more
+			}
+		}
+		d.v1WriteGrants(batch)
+		for range n {
+			d.v1GrantWrites.Done()
+		}
+	}
+}
+
+func (d *Daemon) v1WriteGrants(rows []models.PublicUploadGrant) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	db := d.gdb.WithContext(ctx)
+	seen := make(map[[2]string]int, len(rows))
+	unique := rows[:0:0]
+	for _, r := range rows {
+		k := [2]string{r.Owner, r.Hash}
+		if i, ok := seen[k]; ok {
+			unique[i] = r
+			continue
+		}
+		seen[k] = len(unique)
+		unique = append(unique, r)
+	}
 	if err := db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "owner"}, {Name: "hash"}},
 		DoUpdates: clause.AssignmentColumns([]string{"granted_at"}),
-	}).Create(&rows).Error; err != nil {
-		slog.Warn("api v1: upload grant not stored, it lasts until the runtime restarts", "err", err.Error())
+	}).Create(&unique).Error; err != nil {
+		slog.Warn("api v1: upload grants not stored, they last until the runtime restarts", "rows", len(unique), "err", err.Error())
 		return
 	}
 	if rand.IntN(200) == 0 {
-		db.Where("granted_at < ?", now.Add(-v1UploadGrantTTL)).Delete(&models.PublicUploadGrant{})
+		db.Where("granted_at < ?", time.Now().UTC().Add(-v1UploadGrantTTL)).Delete(&models.PublicUploadGrant{})
 	}
 }
 
