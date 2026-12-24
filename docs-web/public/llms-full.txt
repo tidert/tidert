@@ -17181,7 +17181,7 @@ a fallback).
 
 ```mermaid
 flowchart LR
-    yaml["<b>YAML</b><br/>credential: { ref, scope, provider }"] --> session["<b>Session start</b><br/>resolves per_user by (user_id, provider)<br/>hot-swaps live providers"]
+    yaml["<b>YAML</b><br/>credential: { ref, scope, provider }"] --> session["<b>Each turn</b><br/>resolves per_user by (user_id, brain.provider)"]
     classDef step fill:#1a1a1a,stroke:#A78BFA,stroke-width:1.5px,color:#E6E6E6;
     classDef leaf fill:#0d0d0d,stroke:#3B82F6,stroke-width:1.5px,color:#E6E6E6;
     class yaml step;
@@ -17201,27 +17201,13 @@ The schema accepts three scope values on `credential.scope`:
 There's no system-wide or app-shared credential store behind the
 latter two today; every vault row belongs to one user, keyed by
 `(user_id, provider_name)`. `ref` isn't part of the lookup either -
-at session start the daemon takes that user's most recently
+at each turn the daemon takes that user's most recently
 updated vault entry for the brain's `provider`, not a specific
 named `ref`. OAuth flows go through the same per-user path.
 
 ## YAML reference
 
-Two equivalent shapes:
-
 ```yaml
-# Compact form (defaults to scope: per_user)
-agents:
-  - id: assistant
-    brain:
-      provider: openai
-      model: gpt-4o
-      backend: openai_compat
-      credential: openai_main
-```
-
-```yaml
-# Explicit form (recommended)
 agents:
   - id: assistant
     brain:
@@ -17234,9 +17220,15 @@ agents:
         provider: openai
 ```
 
-`credential.ref` and `credential.scope` parse and are shown back
-in the UI, but the actual lookup at session start ignores both -
-see [Scopes](#scopes) above for what really drives resolution.
+`credential.ref`, `credential.scope` and `credential.provider`
+parse, but the lookup ignores them and uses `brain.provider` - see
+[Scopes](#scopes) above for what really drives resolution.
+
+`credential` can also be a plain string, but then it is not a
+reference: the string is sent as the API key itself (or, written
+as `{{secret.X}}`, the app secret `X`). `credential: openai_main`
+sends `Bearer openai_main` when the user has no vault entry for the
+provider.
 
 ## Modules expose slots
 
@@ -17339,9 +17331,11 @@ server, that last step reads only the variables listed in
 it; a user who sets their own key uses theirs. A user never reads
 another user's value.
 
-App credential *schema* (what keys an app expects) is declared in YAML
-under `security.credentials_schema`. Values are stored with
-`tide secret`, not inlined in the manifest.
+An app can declare what keys it expects under
+`security.credentials_schema`; today that is only checked at
+compile time, and no install form is generated from it. Values are
+stored with `tide secret` or in the vault, not inlined in the
+manifest.
 
 ## Migration from `{{secret.X}}` / `{{env.X}}`
 
@@ -23115,14 +23109,14 @@ and the other two values compile without error but don't change
 resolution - there's no system-wide or app-shared credential store
 behind them yet.
 
-Resolution for a `brain.credential` is by `(user_id, provider)`,
-not by `ref`: at session start the daemon looks up the signed-in
-user's vault entry for that provider name and takes the most
-recently updated one. `ref` and `scope` are accepted in the YAML
-(and shown back in the UI) but aren't consulted during lookup - if
-a user stores two credentials for the same provider, whichever was
-saved or edited most recently wins, regardless of which `ref` the
-app declared.
+Resolution for a brain is by the user and the brain's `provider`,
+not by `ref`: at each turn the daemon looks up the signed-in user's
+vault entry for `brain.provider` and takes the most recently
+updated one. `ref`, `scope` and `credential.provider` are accepted
+in the YAML but aren't consulted during lookup - if a user stores
+two credentials for the same provider, whichever was saved or
+edited most recently wins, regardless of which `ref` the app
+declared.
 
 ```yaml
 agents:
@@ -23136,12 +23130,9 @@ agents:
         provider: deepseek
 ```
 
-## The schema's other job
+## `credentials_schema`
 
-`security.credentials_schema` declares what an app *expects* -
-the client (chat UI, install flow) reads it and renders a typed
-form so a user installing the app can fill in exactly the secrets
-it needs:
+`security.credentials_schema` declares what an app *expects*:
 
 ```yaml
 security:
@@ -23151,29 +23142,23 @@ security:
         label: "Notion workspace"
         type: oauth2
         scope: per_user
-        oauth_provider: notion          # pre-registered OAuth flow
       - name: stripe_secret
         label: "Stripe API key"
         type: api_key
-        scope: per_app_shared
+        scope: per_user
         fields:
           - name: api_key
             type: secret
             required: true
-            validation_regex: "^sk_(live|test)_[a-zA-Z0-9]{24,}$"
 ```
 
-The user sees an install page with two fields: an OAuth button for
-Notion and a text input for the Stripe key, validated against the
-regex before it's submitted. `type: oauth2` skips field rendering
-entirely - the client opens the provider's authorization page and
-the daemon handles the token exchange.
-
-There's no compile-time cross-check between an agent's
-`credential.ref` and the names declared in `credentials_schema` -
-the two are independent; a typo'd `ref` surfaces at runtime, as a
-"credential missing" resolution failure when the session starts,
-not as a compile error.
+Today it is only checked when the app compiles: `type`, `scope` and
+each field's `type` must be known values, and a provider of type
+`mcp_server` must name a server the app declares. Neither the
+daemon nor the clients in this repository read it yet: no install
+form is generated from it. Users add their keys in Settings ›
+Credentials; an app's owner sets the keys behind `{{secret.X}}`
+with `tide secret set`.
 
 ## Encryption
 
@@ -23188,16 +23173,21 @@ for the exact format.
 
 ## Resolution at runtime
 
-When a session starts, the daemon resolves the brain's credential
-by looking up `(user_id, provider)` in the vault and taking the
-most recently updated matching entry. If nothing matches, the
-session fails with a structured "credential missing" error instead
-of attempting the LLM call and hitting a cryptic 401.
+An agent whose brain declares a `credential`, a `config.api_key` or
+a `config.base_url` brings its own model key. At each turn the
+daemon looks up the user's vault entry for `brain.provider`. When
+one exists, its key is used, even over a key written in the app; its
+`base_url` fills in only when the app set none. When none exists
+and the app gives no key either, the turn stops before any model
+call with:
 
-It's resolved at session start and hot-swapped onto the live LLM
-provider instance; the agent loop never sees a stale key. This
-path is the same regardless of which `scope` the YAML declares -
-see [Scopes](#scopes) above.
+```text
+runtime: this app uses your own keys but you have no deepseek credential — add one in Settings › Credentials, or turn BYOK off for this app
+```
+
+A key rotated in the vault applies from the next turn. This path is
+the same regardless of which `scope` the YAML declares - see
+[Scopes](#scopes) above.
 
 The full lifecycle - OAuth refresh, the built-in provider catalog,
 the credential type list - is documented in
