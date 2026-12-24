@@ -44,6 +44,8 @@ type SystemOne struct {
 	URL string
 	// APIKey is sent as a bearer token. It is never logged nor returned in an error.
 	APIKey string
+	// UserToken sends the token of the user the turn runs for, when the context has one, instead of APIKey.
+	UserToken bool
 	// Model names the decision model used when a request names none, for example jev-1.13.0.
 	Model string
 	// HTTP is the client used; nil uses http.DefaultClient. The caller's context bounds every request.

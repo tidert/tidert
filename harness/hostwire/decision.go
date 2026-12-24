@@ -16,6 +16,8 @@ type decisionModel struct {
 	// Use names the feature in the log.
 	Use             string
 	URL, Model, Env string
+	// UserToken sends the user's token instead of the key.
+	UserToken bool
 }
 
 // open returns the client of the decision model, or nil when no URL is set. A missing key is reported, never guessed.
@@ -32,7 +34,7 @@ func (c decisionModel) open() *decision.SystemOne {
 		}
 	}
 	slog.Info(c.Use+": decision model on", "url", url, "model", c.Model)
-	return &decision.SystemOne{URL: url, APIKey: key, Model: c.Model, HTTP: &http.Client{Transport: decisionTransport}}
+	return &decision.SystemOne{URL: url, APIKey: key, UserToken: c.UserToken, Model: c.Model, HTTP: &http.Client{Transport: decisionTransport}}
 }
 
 // decisionTransport keeps enough open connections for many calls at once: net/http keeps two per host by default, and
