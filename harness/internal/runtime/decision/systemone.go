@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"github.com/tidert/tidert/runtime/pkg/harness/llm"
 )
 
 // Question is one typed question of a request.
@@ -52,6 +54,16 @@ type SystemOne struct {
 	HTTP *http.Client
 }
 
+// bearer is what the request is authorized with. The user's token is renewed first: a long turn can outlive it.
+func (s *SystemOne) bearer(ctx context.Context) string {
+	if s.UserToken {
+		if token := llm.FreshJWT(llm.UserJWTFromContext(ctx)); token != "" {
+			return token
+		}
+	}
+	return s.APIKey
+}
+
 // maxAnswerBytes bounds what is read of an answer; a real one is a few hundred bytes.
 const maxAnswerBytes = 1 << 20
 
@@ -76,8 +88,8 @@ func (s *SystemOne) Ask(ctx context.Context, model string, state any, questions 
 		return nil, err
 	}
 	req.Header.Set("content-type", "application/json")
-	if s.APIKey != "" {
-		req.Header.Set("authorization", "Bearer "+s.APIKey)
+	if key := s.bearer(ctx); key != "" {
+		req.Header.Set("authorization", "Bearer "+key)
 	}
 	client := s.HTTP
 	if client == nil {
