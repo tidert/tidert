@@ -27,7 +27,9 @@ curl -X PUT https://agents.example.com/v1/users/user_482 \
 ```
 
 Setting `"disabled": true` blocks all new and in-flight API calls for that user
-with `403 user_disabled`.
+with `403 user_disabled`, and the response shows `"disabled": true`. Set
+`"disabled": false` to let them back in; tokens issued before stay revoked, so
+mint new ones.
 
 ## Client tokens (`POST /v1/users/{id}/token`)
 
@@ -78,9 +80,10 @@ How the runtime validates `eut_...` tokens:
   ```
 - **Native processes and Terminal apps**: requests without an `Origin` header
   are accepted directly.
-- **Revocation**: calling `POST /v1/users/{id}/sign-out` increments the user's
-  token generation counter in memory, invalidating all previously issued
-  `eut_...` tokens immediately.
+- **Revocation**: `POST /v1/users/{id}/sign-out` invalidates every `eut_...`
+  token issued to the user before it, at once and for good: the revocation is
+  stored with the user, so a restart of the runtime does not bring a token
+  back. Disabling the user (`"disabled": true`) revokes them the same way.
 
 ## Verified claims (`claims`)
 

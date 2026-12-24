@@ -299,7 +299,9 @@ Download it with `GET /v1/files/{hash}?conversation={id}`.
 ## Sub-agents
 
 An agent can delegate parallel tasks to sub-agents. Each sub-agent run owns a
-conversation whose ID starts with `sub_`:
+conversation whose ID starts with `sub_`. `GET /v1/conversations/{id}/agents`
+lists the runs in the order they started (`limit` 1 to 200, 50 by default;
+`cursor` = `next_cursor`):
 
 ```bash
 curl https://agents.example.com/v1/conversations/34428ad3-.../agents \
@@ -327,7 +329,10 @@ curl https://agents.example.com/v1/conversations/34428ad3-.../agents \
 }
 ```
 
-`status` is `queued`, `running`, `completed`, `failed`, or `cancelled`. You can
+`status` is `queued`, `running`, `completed`, `failed`, or `cancelled`.
+`ended_at` and `result` appear once the run ends, `error` when it failed,
+`current_tool` while it runs a tool, and `parent_run` for a sub-agent started
+by another sub-agent. You can
 read a `sub_` conversation, inspect its `?include=parts` messages, approve its
 actions, or `POST /v1/conversations/{sub_id}/cancel` to stop that sub-agent
 alone. Sending new user messages to or deleting a `sub_` conversation directly
@@ -358,3 +363,7 @@ arrive inline on the parent stream with `conversation` (the `sub_` ID) and
 | `GET /v1/conversations/{id}/pins` | List pinned messages in the conversation (`message_id`, `text`, `author`, `pinned_at`). |
 | `POST /v1/conversations/{id}/pins` | Pin or unpin a message: `{"message_id": "27", "pinned": true, "text": "..."}`. |
 | `POST /v1/conversations/{id}/voice` | Open a real-time bidirectional voice room for voice-enabled agents. |
+| `POST /v1/conversations/{id}/replay` | Make a new conversation replay a recorded one: its tools answer from the recording. Project secret key only. See [Replay a conversation](../howtos/replay-a-conversation.md). |
+| `POST /v1/conversations/{id}/replay/history?before=N` | Give a new conversation the recorded one's history up to its `N`-th message, so the replay starts there. |
+| `GET /v1/conversations/{id}/replay` | How the replayed calls found their answers so far. |
+| `DELETE /v1/conversations/{id}/replay` | Forget the recording (`204`). |

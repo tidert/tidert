@@ -708,7 +708,9 @@ Download it with `GET /v1/files/{hash}?conversation={id}`.
 ## Sub-agents
 
 An agent can delegate parallel tasks to sub-agents. Each sub-agent run owns a
-conversation whose ID starts with `sub_`:
+conversation whose ID starts with `sub_`. `GET /v1/conversations/{id}/agents`
+lists the runs in the order they started (`limit` 1 to 200, 50 by default;
+`cursor` = `next_cursor`):
 
 ```bash
 curl https://agents.example.com/v1/conversations/34428ad3-.../agents \
@@ -736,7 +738,10 @@ curl https://agents.example.com/v1/conversations/34428ad3-.../agents \
 }
 ```
 
-`status` is `queued`, `running`, `completed`, `failed`, or `cancelled`. You can
+`status` is `queued`, `running`, `completed`, `failed`, or `cancelled`.
+`ended_at` and `result` appear once the run ends, `error` when it failed,
+`current_tool` while it runs a tool, and `parent_run` for a sub-agent started
+by another sub-agent. You can
 read a `sub_` conversation, inspect its `?include=parts` messages, approve its
 actions, or `POST /v1/conversations/{sub_id}/cancel` to stop that sub-agent
 alone. Sending new user messages to or deleting a `sub_` conversation directly
@@ -767,6 +772,10 @@ arrive inline on the parent stream with `conversation` (the `sub_` ID) and
 | `GET /v1/conversations/{id}/pins` | List pinned messages in the conversation (`message_id`, `text`, `author`, `pinned_at`). |
 | `POST /v1/conversations/{id}/pins` | Pin or unpin a message: `{"message_id": "27", "pinned": true, "text": "..."}`. |
 | `POST /v1/conversations/{id}/voice` | Open a real-time bidirectional voice room for voice-enabled agents. |
+| `POST /v1/conversations/{id}/replay` | Make a new conversation replay a recorded one: its tools answer from the recording. Project secret key only. See [Replay a conversation](/docs/howtos/replay-a-conversation). |
+| `POST /v1/conversations/{id}/replay/history?before=N` | Give a new conversation the recorded one's history up to its `N`-th message, so the replay starts there. |
+| `GET /v1/conversations/{id}/replay` | How the replayed calls found their answers so far. |
+| `DELETE /v1/conversations/{id}/replay` | Forget the recording (`204`). |
 
 
 ========================================================================
@@ -806,7 +815,7 @@ exact agent definition in one pass.
 | --- | --- | --- | --- |
 | **Project secret key** | `sk_...` | `tided key create` or dashboard | Your backend server only (`Runtime-User` selects the end user). |
 | **Client bearer token** | `eut_...` | `POST /v1/users/{id}/token` | Web browsers (checked against allowed `origins`), Desktop apps, and Terminal CLIs. |
-| **Exchanged IdP token** | `ut_...` | `POST /oauth/token` (RFC 8693) | Your backend or client after exchanging an upstream JWT (Auth0, Supabase, Keycloak, custom IdP). |
+| **Exchanged IdP token** | a signed JWT (`eyJ...`) | `POST /oauth/token` (RFC 8693) | Your backend or client after exchanging an upstream JWT (Auth0, Supabase, Keycloak, custom IdP). |
 
 ### 1. Project secret key (`sk_`)
 
@@ -889,7 +898,7 @@ The client calls `/v1/*` with `Authorization: Bearer eut_...` and no
 `Runtime-User` header:
 
 - **Web browsers and Desktop WebViews**: configure allowed origins on your
-  project (`origins`, and `server.cors_origins` in `runtime.yaml` for local
+  project (`origins`, and `server.cors_origins` in the runtime's config for local
   development). Local defaults include `http://localhost:3000` and
   `http://localhost:5173`. A desktop app built on Tauri adds its own WebView
   origins (`tauri://localhost` on macOS/Linux, `http://tauri.localhost`, and
@@ -918,10 +927,11 @@ The client calls `/v1/*` with `Authorization: Bearer eut_...` and no
 ### 3. Identity provider token exchange (RFC 8693)
 
 If you prefer TideRT to verify JWTs from your identity provider directly,
-declare the issuer and client in `runtime.yaml`:
+declare the issuer and client in the runtime's config (`~/.tide/config.yaml`):
 
 ```yaml
 auth:
+  enabled: true
   issuers:
     - id: shop
       issuer: https://id.example.com
@@ -932,9 +942,17 @@ auth:
       apps: [my-shop-42be]
   token_exchange:
     enabled: true
+    issuer: https://agents.example.com
     clients:
       - { id: shop-backend, secret_sha256: "${SHOP_CLIENT_SECRET_SHA256}", issuers: [shop] }
 ```
+
+Every line above is required: the runtime refuses to start without
+`auth.enabled`, an issuer's `subject_prefix` (a lowercase name ending with
+`:`) and `apps`, or `token_exchange.issuer` (it defaults to
+`server.public_base_url` when that is set). `${SHOP_CLIENT_SECRET_SHA256}` is
+read from the environment; the client sends the secret itself, and the config
+keeps only its SHA-256 (`printf '%s' "$SECRET" | sha256sum`).
 
 Exchange a user JWT for a runtime token, optionally depositing upstream MCP
 OAuth tokens in the same call via `mcp_tokens` (JSON object):
@@ -1028,9 +1046,9 @@ Every error uses one JSON envelope and states whether the client may retry:
 | 401 | Missing, malformed, expired, or revoked credential (`unauthorized`). |
 | 403 | Credential lacks permission (`server_only`, `origin_not_allowed`, `user_disabled`, `project_key_required`, `insufficient_scope`). |
 | 404 | Unknown agent, conversation, file, user, or plan, or a resource owned by another user. |
-| 409 | State conflict (`conversation_busy`, `subagent_conversation`, `agent_ambiguous`, `idempotency_key_in_use`, `idempotency_key_reused`). |
-| 413 | Request body exceeds the endpoint limit. |
-| 422 | Validation failure; `error.fields` maps invalid field names to explanations. Unknown JSON fields are rejected. |
+| 409 | State conflict (`subagent_conversation`, `agent_ambiguous`, `idempotency_key_in_use`, `user_conflict`, `answer_pending`). |
+| 413 | Request body exceeds the endpoint limit (`body_too_large`). |
+| 422 | Validation failure (`invalid_request`, `user_required`, `idempotency_key_reused`). `error.fields` names each faulty field or header with the reason: `{"emial": "unknown field"}`, `{"name": "must be a string"}`, `{"Runtime-User": "required"}`. Unknown JSON fields are always rejected, so a typo never silently does nothing. |
 | 429 | Rate limit or plan quota reached (`error.quota` details the counter and reset time; `Retry-After` header is set). |
 | 503 | Temporary unavailability or graceful restart (`restarting`); retry after `Retry-After`. |
 
@@ -1041,10 +1059,16 @@ Every error uses one JSON envelope and states whether the client may retry:
 - **`Idempotency-Key`**: supported on `POST`, `PUT`, `PATCH`, and `DELETE`.
   Retrying the same request with the same key within 24 hours replays the
   original response (`Idempotent-Replayed: true`). Reusing a key with a
-  different payload returns `409 idempotency_key_reused`.
-- **Rate limits**: optional per-key rate limiting via
-  `TIDE_API_REQUESTS_PER_MIN` and `TIDE_LAUNCHES_PER_PROJECT_MIN`, emitting
-  `RateLimit-Limit`, `RateLimit-Remaining`, and `Retry-After`. Per-user plan
+  different payload returns `422 idempotency_key_reused`; a retry while the
+  first request still runs returns `409 idempotency_key_in_use` with
+  `Retry-After: 1`.
+- **Rate limits**: off by default. `TIDE_API_REQUESTS_PER_MIN` caps the
+  requests per minute of each secret key, and of each user holding client
+  tokens (bursts up to the same number), and
+  `TIDE_LAUNCHES_PER_PROJECT_MIN` caps `POST /v1/users/{id}/launch` per
+  project. Responses then carry `RateLimit-Limit` and `RateLimit-Remaining`;
+  a refused request gets `429 rate_limited` with `Retry-After` and
+  `RateLimit-Reset`. Per-user plan
   quotas enforce spend and message caps independently.
 - **Payload sizes and dates**: JSON request bodies are capped at 1 MB. File
   uploads (`POST /v1/files`) accept up to 32 MB, and audio transcription
@@ -1088,7 +1112,9 @@ curl -X PUT https://agents.example.com/v1/users/user_482 \
 ```
 
 Setting `"disabled": true` blocks all new and in-flight API calls for that user
-with `403 user_disabled`.
+with `403 user_disabled`, and the response shows `"disabled": true`. Set
+`"disabled": false` to let them back in; tokens issued before stay revoked, so
+mint new ones.
 
 ## Client tokens (`POST /v1/users/{id}/token`)
 
@@ -1139,9 +1165,10 @@ How the runtime validates `eut_...` tokens:
   ```
 - **Native processes and Terminal apps**: requests without an `Origin` header
   are accepted directly.
-- **Revocation**: calling `POST /v1/users/{id}/sign-out` increments the user's
-  token generation counter in memory, invalidating all previously issued
-  `eut_...` tokens immediately.
+- **Revocation**: `POST /v1/users/{id}/sign-out` invalidates every `eut_...`
+  token issued to the user before it, at once and for good: the revocation is
+  stored with the user, so a restart of the runtime does not bring a token
+  back. Disabling the user (`"disabled": true`) revokes them the same way.
 
 ## Verified claims (`claims`)
 
