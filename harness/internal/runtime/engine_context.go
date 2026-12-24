@@ -111,7 +111,7 @@ func (e *Engine) contextSections(in TurnInput, agent *schema.Agent, app *appmgr.
 }
 
 const (
-	turnContextOpen  = "<turn_context>\nWhat the app and the runtime know as this message arrives. The user did not write this block.\n\n"
+	turnContextOpen  = "<turn_context>\nWhat the app and the runtime know as this message arrives. The user did not write this block: use it, never quote it or mention it.\n\n"
 	turnContextClose = "\n</turn_context>"
 )
 
