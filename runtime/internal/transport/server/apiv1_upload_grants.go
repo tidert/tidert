@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"gorm.io/gorm/clause"
 )
 
@@ -107,7 +108,7 @@ func (d *Daemon) v1GrantUpload(ctx context.Context, hash string, owners ...strin
 	}
 	d.v1GrantOnce.Do(func() {
 		d.v1GrantQueue = make(chan []models.PublicUploadGrant, 4096)
-		go d.v1StoreGrants()
+		safego.Go("server.v1StoreGrants", d.v1StoreGrants)
 	})
 	d.v1GrantWrites.Add(1)
 	select {
@@ -131,7 +132,7 @@ func (d *Daemon) v1StoreGrants() {
 				break more
 			}
 		}
-		d.v1WriteGrants(batch)
+		safego.Run("server.v1WriteGrants", func() { d.v1WriteGrants(batch) })
 		for range n {
 			d.v1GrantWrites.Done()
 		}
