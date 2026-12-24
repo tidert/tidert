@@ -30,7 +30,7 @@ func (c decisionModel) open() *decision.SystemOne {
 	if c.Env != "" {
 		key = os.Getenv(c.Env)
 		if key == "" {
-			slog.Warn(c.Use+": the decision model's key variable is empty; requests go without a key", "variable", c.Env)
+			slog.Warn(c.Use + ": the variable that decision.api_key_env names is empty; requests go without a key")
 		}
 	}
 	slog.Info(c.Use+": decision model on", "url", url, "model", c.Model)
