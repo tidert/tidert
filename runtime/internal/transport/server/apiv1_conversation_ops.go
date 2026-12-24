@@ -237,8 +237,12 @@ func (d *Daemon) v1ExportConversation(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = "markdown"
 	}
+	if format == "events" {
+		d.v1ExportEvents(w, r, sid)
+		return
+	}
 	if format != "markdown" && format != "json" {
-		v1Invalid(w, r, "format", "markdown or json")
+		v1Invalid(w, r, "format", "markdown, json or events")
 		return
 	}
 	x := d.v1Call(r, http.MethodGet, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/export", url.Values{"format": {format}}, nil)

@@ -370,7 +370,7 @@ arrive inline on the parent stream with `conversation` (the `sub_` ID) and
 | `DELETE /v1/conversations/{id}/queue/{entry}` | Cancel and remove one queued message before it runs. |
 | `POST /v1/conversations/{id}/compact` | Trigger context window compaction (`keep_recent` optional) and return updated token metrics. |
 | `POST /v1/conversations/{id}/fork` | Branch a new conversation from the current state or before a journal sequence number (`message.seq`) with `{"before_seq": 24, "title": "Alternative branch"}`. Preserves explicit user repository `workdir` paths untouched while cloning auto-managed session folders. Returns the new conversation view (`201`) with `forked_from`. |
-| `GET /v1/conversations/{id}/export` | Download the conversation transcript (`?format=markdown` default, or `?format=json`). |
+| `GET /v1/conversations/{id}/export` | Download the conversation transcript (`?format=markdown` default, or `?format=json`), or with `?format=events` its recording: the session events of the conversation and of its sub-agents, one JSON object per line (`application/x-ndjson`), as `tided replay -events` reads them. |
 | `GET /v1/workspace` | Inspect a local working directory, child `directories`, `parent`, `home`, `is_project`, and `git` (`is_repo`, `branch`, `head`, `detached`, `root`) before opening a conversation (`allow_workdir: true` tokens only). |
 | `POST /v1/workspace/git-init` | Initialize a Git repository and diff baseline in a local working directory (`{"workdir": "/abs/path"}`, `allow_workdir: true` tokens only). |
 | `GET /v1/workspace/files` | List and search files (`?workdir=...&q=...`) in a local working directory before opening a conversation (`allow_workdir: true` tokens only). |
