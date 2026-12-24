@@ -7130,6 +7130,7 @@ The steps are the same; only the issuer block changes.
 | Auth0 | `https://<tenant>.auth0.com/` | `https://<tenant>.auth0.com/.well-known/jwks.json` | your API identifier |
 | Clerk | `https://<your-frontend-api>` | `https://<your-frontend-api>/.well-known/jwks.json` | none by default: leave it out |
 | Keycloak | `https://<host>/realms/<realm>` | `https://<host>/realms/<realm>/protocol/openid-connect/certs` | `account` by default, or your client id with an audience mapper |
+| Okta | `https://<org>.okta.com/oauth2/default` | `https://<org>.okta.com/oauth2/default/v1/keys` | `api://default` for the `default` authorization server |
 
 Read the exact `iss` and `aud` from one of your own tokens before you
 copy a row: they must match character for character, trailing slash
@@ -7284,7 +7285,9 @@ exits with `1` if one fails.
 ## 4. Install it
 
 Copy the directory to `~/.tide/channels/<name>/<version>/` and use it in an app as `channel: chatbox@1`
-([How to connect a messaging channel](/docs/howtos/connect-a-channel)).
+([How to connect a messaging channel](/docs/howtos/connect-a-channel)). `~/.tide` is the home of the user that runs
+`tide-background`; `TIDE_DATA_DIR` replaces it, and `TIDE_BG_CHANNELS_DIR` names the channels folder itself. The
+channels shipped with the runtime are in `channels/` beside the `tide-background` binary.
 
 To release a new version, raise `version` in `channel.yaml` and in `initialize`, and install it beside the former one.
 Apps on `chatbox@1` take the highest `1.x.y` when `tide-background` starts again. To change a channel that comes with the
@@ -15210,7 +15213,7 @@ turn-changing effect is dropped (e.g. a `gate` on `turn_end` never blocks).
 | `transform_params` | **·**`transformation` (object) | Merges rendered keys into the tool's arguments. | `tool_start` |
 | `transform_result` | **·**`transformation` (object) | Merges rendered keys into the tool's result. | `tool_end` |
 | `lsp_diagnose` | `path_field`, `content_field` | Runs the compiler on the edited file and appends its diagnostics to the tool result. | `tool_end` |
-| `module_action_inject` | `module`, **·**`action`, `params`, `role`(=user) | Calls a tool and injects its output back as a message. | any event |
+| `module_action_inject` | `module`, **·**`action`, `params`, `role`(=user), `prefix` | Calls a tool and injects its output back as a message; `prefix` is a line put before it. | any event |
 | `compact_context` | `strategy` (`truncate`\|`summarize`), `keep_last` (int) | Compacts the session context. | any event |
 | `module_action` | `module`, **·**`action`, `params` | Calls a tool; result discarded (side effect only). | any (detached) |
 | `log` | **·**`message`, `level` | Writes a server log line. | any (detached) |
@@ -24325,9 +24328,10 @@ sessions each fire opens:
 tide sessions daily-monitor
 ```
 
-Then restore the weekday schedule, or `tide uninstall daily-monitor`:
-`tide disable` keeps the schedule firing, and each fire then fails
-because the app is off.
+Then restore the weekday schedule, or stop the app with
+`tide disable daily-monitor`: its schedules and other triggers pause until
+`tide enable daily-monitor`, which brings back each of them as it was (one
+you paused yourself stays paused). `tide uninstall` removes them.
 
 You can also keep a conversation-mode sibling app that uses
 `scheduler.schedule` from a chat turn (see
