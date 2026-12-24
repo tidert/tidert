@@ -49,3 +49,17 @@ func TestLoadBinaryPart_AnImageStaysTheSameFromOneTurnToTheNext(t *testing.T) {
 		t.Fatalf("a model that cannot see reads the image's text from the first turn: %q %q", blind.Type, blind.Text)
 	}
 }
+
+func TestLoadBinaryPart_AFileItCannotShowPointsToTheWorkspaceOnlyWhenThereIsOne(t *testing.T) {
+	zip := sessionstore.MessagePart{Type: sessionstore.PartTypeFile, Blob: &sessionstore.BlobRef{Hash: "z", Mime: "application/zip", Name: "photos.zip"}}
+	opts := bytesOpts([]byte("PK\x03\x04"))
+	with, _ := loadBinaryPart(context.Background(), zip, opts)
+	if !strings.Contains(with.Text, "attachments/photos.zip") {
+		t.Fatalf("with a workspace: %q", with.Text)
+	}
+	opts.NoWorkdir = true
+	without, _ := loadBinaryPart(context.Background(), zip, opts)
+	if strings.Contains(without.Text, "attachments/") || !strings.Contains(without.Text, "photos.zip") {
+		t.Fatalf("without a workspace the agent is not sent to a file that does not exist: %q", without.Text)
+	}
+}
