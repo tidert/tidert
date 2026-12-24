@@ -212,12 +212,14 @@ tool calls, not a separate global table:
 | `app_id` | Identifier of the deployed app. |
 | `agent_id` | Which agent the call was on. |
 | `session_id` | Active session. |
+| `user_id` | The user the call ran for. |
 | `module` / `action` | The (module, action) pair. |
 | `risk_level` | Effective risk level used during gating. |
-| `params_redacted` | Sanitised parameters (secrets redacted). |
+| `params` | The call's parameters, secrets redacted. |
 | `decision` | `allow`, `deny`, or `needs_approval`. |
 | `gate` | The gate that produced the decision. |
 | `reason` | Human-readable explanation. |
+| `caller` | `llm` for a call the model made. |
 
 There's no admin-wide audit query API - a decision lives in the
 session it happened in, reviewed the same way as any other event
