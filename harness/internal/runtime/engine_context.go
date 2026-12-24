@@ -124,7 +124,8 @@ func turnContextBlock(text string) string {
 
 // withTurnContext puts the turn's context at the head of the user's last message: a system message inside the
 // conversation is refused or moved by some providers. It keeps that place for the whole turn, so every request of the
-// turn reads the ones before it from the provider's cache.
+// turn reads the ones before it from the provider's cache. It is added after the middlewares ran: they check what the user
+// wrote, not this block.
 func withTurnContext(msgs []llm.ChatMessage, block string) []llm.ChatMessage {
 	if block == "" {
 		return msgs

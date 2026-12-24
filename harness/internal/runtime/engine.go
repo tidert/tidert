@@ -1117,6 +1117,9 @@ func (e *Engine) runPhases(
 	systemPrompt = blocks.text()
 	systemPrompt = e.expandBusinessVars(in.SessionID, agent, systemPrompt)
 	turnContext = turnContextBlock(e.expandBusinessVars(in.SessionID, agent, turnContext))
+	if agent.Brain.Kind == "image" || agent.Brain.Kind == "video" {
+		turnContext = "" // the user's message is the whole prompt of the picture
+	}
 	if e.LanguageNote != nil && in.SessionID != "" {
 		if note := e.LanguageNote(in.SessionID); note != "" {
 			systemPrompt = strings.TrimRight(systemPrompt, "\n") + "\n\n" + note
@@ -1246,6 +1249,8 @@ func (e *Engine) runPhases(
 			}
 		}
 
+		req.Messages = withTurnContext(req.Messages, turnContext)
+
 		if !shortCircuited {
 			var r *llm.ChatResponse
 			var err error
@@ -1285,6 +1290,7 @@ func (e *Engine) runPhases(
 							break
 						}
 					}
+					req.Messages = withTurnContext(req.Messages, turnContext)
 					tr.StepID = fmt.Sprintf("%s:c%d", baseStepID, refusals)
 					continue
 				}

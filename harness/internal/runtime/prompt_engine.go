@@ -124,7 +124,7 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 		e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
 	}
 	return preparedPrompt{
-		msgs:    withTurnContext(e.convertView(ctx, pi.conv, *snap, pi.systemPrompt, in.SessionID, brain, view), pi.turnContext),
+		msgs:    e.convertView(ctx, pi.conv, *snap, pi.systemPrompt, in.SessionID, brain, view),
 		ledger:  l,
 		measure: m,
 		window:  window,
