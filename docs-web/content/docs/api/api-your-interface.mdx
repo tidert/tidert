@@ -215,6 +215,37 @@ conversation events also carry `id: <seq>` for `Last-Event-ID` resumption.
 | `error` | `code`, `message`, `retryable` | Show a user-safe failure notice (`message` is already sanitized for user display, e.g. `daemon_restarted`); offer a one-click Retry when `retryable` is `true`. |
 | `turn.ended` | `status` (`done`, `errored`, `interrupted`) | Hide the working indicator and re-enable input. |
 
+### Error codes on the `error` event
+
+`retryable` is `true` only for `rate_limited`, `service_unavailable`,
+`network_error`, `timeout`, `provider_error`, `session_busy`, `turn_stalled`
+and `daemon_restarted`: sending the same message again may work. Every other
+code needs a change first.
+
+| `code` | Meaning |
+| --- | --- |
+| `model_key_missing` | The agent's model key is not set: `tide secret set <agent> <NAME>`, or a BYOK credential is missing. |
+| `auth_error` | The provider refused the key or token. |
+| `insufficient_balance`, `subscription_required` | The account's balance or subscription stops the call. |
+| `model_not_found_at_provider`, `model_not_in_gateway_catalog`, `model_not_provided_by_tide`, `model_unavailable` | The model name is wrong, or the gateway or provider does not serve it. |
+| `context_overflow` | The conversation no longer fits the model's window. |
+| `invalid_argument` | The provider rejected the request's parameters. |
+| `permission_denied` | A permission check refused the step. |
+| `provider_refused`, `provider_error` | The provider refused the request or failed. |
+| `rate_limited` | The provider limits the rate; wait a moment. |
+| `network_error` | The provider could not be reached. |
+| `service_unavailable` | The service is unavailable for now. |
+| `session_busy` | Another turn holds the conversation. |
+| `turn_stalled` | A tool or model call made no progress within the safety window. |
+| `agent_loop_killed` | The agent kept calling the same failing tool; the turn was stopped. |
+| `daemon_restarted` | The runtime restarted before the turn finished. |
+| `join_refused`, `member_unavailable` | On a channel conversation, a member could not join or answer. |
+| `internal_error` | Anything else; `message` says what happened. |
+
+For an end user of a published agent, the `message` of a billing,
+configuration or authentication error is "This assistant is not available
+right now.", never its cause.
+
 ### Clean tool names and parsed results
 
 MCP and module tool events carry both the raw identifier (`name`, such as
