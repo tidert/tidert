@@ -495,7 +495,7 @@ func (d *Daemon) v1CallAgentFunction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var args map[string]any
-	if r.ContentLength > 0 && !v1Decode(w, r, &args) {
+	if requestHasBody(r) && !v1Decode(w, r, &args) {
 		return
 	}
 	caller := v1Caller(v1PrincipalOf(r.Context()))
@@ -670,7 +670,7 @@ func (d *Daemon) v1ConnectConnector(w http.ResponseWriter, r *http.Request) {
 		ExpiresIn    int64  `json:"expires_in"`
 		Scope        string `json:"scope"`
 	}
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
 	caller := v1Caller(v1PrincipalOf(r.Context()))

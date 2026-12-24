@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -127,6 +128,31 @@ func v1Invalid(w http.ResponseWriter, r *http.Request, field, why string) {
 
 // v1Decode reads a JSON body strictly: unknown fields and trailing data are
 // refused, so a typo never silently does nothing.
+func requestHasBody(r *http.Request) bool {
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
+		return false
+	}
+	if r.ContentLength > 0 {
+		return true
+	}
+	br := bufio.NewReader(r.Body)
+	for {
+		b, err := br.ReadByte()
+		if err != nil {
+			r.Body, r.ContentLength = http.NoBody, 0
+			return false
+		}
+		if b != ' ' && b != '\t' && b != '\n' && b != '\r' {
+			_ = br.UnreadByte()
+			r.Body = struct {
+				io.Reader
+				io.Closer
+			}{br, r.Body}
+			return true
+		}
+	}
+}
+
 func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	if r.Body == nil || r.ContentLength == 0 {
 		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "a JSON body is required"})
@@ -135,6 +161,10 @@ func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(out); err != nil {
+		if errors.Is(err, io.EOF) {
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "a JSON body is required"})
+			return false
+		}
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: "the body is larger than 1 MB"})

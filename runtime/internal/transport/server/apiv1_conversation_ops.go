@@ -158,7 +158,7 @@ func (d *Daemon) v1CompactConversation(w http.ResponseWriter, r *http.Request) {
 	if !ok || v1RefuseRun(w, r, sid, "compact") {
 		return
 	}
-	if r.ContentLength > 0 {
+	if requestHasBody(r) {
 		var empty struct{}
 		if !v1Decode(w, r, &empty) {
 			return
@@ -188,7 +188,7 @@ func (d *Daemon) v1ForkConversation(w http.ResponseWriter, r *http.Request) {
 		BeforeSeq uint64 `json:"before_seq"`
 		Title     string `json:"title"`
 	}
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
 	if len(req.Title) > v1MaxTitle {
@@ -481,7 +481,7 @@ func (d *Daemon) v1OpenVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body map[string]any
-	if r.ContentLength > 0 && !v1Decode(w, r, &body) {
+	if requestHasBody(r) && !v1Decode(w, r, &body) {
 		return
 	}
 	if body == nil {

@@ -258,7 +258,7 @@ type v1LaunchReq struct {
 // connected accounts follow them from one device to another.
 func (d *Daemon) v1LaunchUser(w http.ResponseWriter, r *http.Request) {
 	var req v1LaunchReq
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
 	p, u, ok := d.v1PathUser(w, r, true)
