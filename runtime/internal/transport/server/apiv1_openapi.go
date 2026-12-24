@@ -329,6 +329,9 @@ func v1OpenAPIPaths() map[string]map[string]any {
 			"post":   op("Load deterministic replay"),
 			"delete": op("End deterministic replay"),
 		},
+		"/v1/conversations/{conversation}/replay/history": {
+			"post": op("Give a new conversation a recorded conversation's history up to its before-th message"),
+		},
 		"/v1/events": {
 			"get": op("Stream live SSE events across all conversations of the caller"),
 		},
