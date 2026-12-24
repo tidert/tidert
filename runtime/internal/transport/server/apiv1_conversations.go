@@ -50,6 +50,7 @@ type v1Message struct {
 	Attachments []v1Attachment `json:"attachments,omitempty"`
 	CreatedAt   string         `json:"created_at,omitempty"`
 	From        *v1From        `json:"from,omitempty"`
+	ClientID    string         `json:"client_message_id,omitempty"`
 }
 
 // v1From names the agent that wrote a message another agent sent through
@@ -778,12 +779,12 @@ func (d *Daemon) v1CreateConversation(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Stream {
 		family := req.Agents == "all" || r.URL.Query().Get("agents") == "all"
-		d.v1StreamFromStartOpts(w, r, made.SessionID, out, family, func() map[string]any {
-			_, fail := d.v1PostWithOpts(r, made.SessionID, req.Agent, req.Message, postOpts, mergedCtx, req.Focus, 0, files)
+		d.v1StreamFromStartOpts(w, r, made.SessionID, out, family, func() (map[string]any, map[string]any) {
+			res, fail := d.v1PostWithOpts(r, made.SessionID, req.Agent, req.Message, postOpts, mergedCtx, req.Focus, 0, files)
 			if fail != nil {
 				delete(fail, "status")
 			}
-			return fail
+			return res, fail
 		})
 		return
 	}
@@ -1417,9 +1418,15 @@ func (d *Daemon) v1ListMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snap := st.Snapshot()
+	clientIDs := st.ClientMessageIDs()
 	d.noteMemoryActivity()
 	if include == "parts" || include == "all" {
 		data, next := d.v1BuildRichMessages(sid, agent, snap, after, limit)
+		for _, item := range data {
+			if seq, ok := item["seq"].(uint64); ok && clientIDs[seq] != "" {
+				item["client_message_id"] = clientIDs[seq]
+			}
+		}
 		out := d.v1ConversationViewWithSnap(r, sid, agent, &snap)
 		out["data"] = data
 		out["next_cursor"] = next
@@ -1436,7 +1443,9 @@ func (d *Daemon) v1ListMessages(w http.ResponseWriter, r *http.Request) {
 			more = true
 			break
 		}
-		out = append(out, v1MessageOf(m))
+		msg := v1MessageOf(m)
+		msg.ClientID = clientIDs[m.Seq]
+		out = append(out, msg)
 	}
 	var next any
 	if more {
@@ -1551,7 +1560,17 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		maxReason = v1MaxContent
 	}
 	if len(reason) > maxReason {
-		v1Invalid(w, r, "reason", "at most "+strconv.Itoa(maxReason)+" characters")
+		field := "reason"
+		switch {
+		case req.Reason != "":
+		case req.Answer != nil:
+			field = "answer"
+		case req.Output != nil:
+			field = "output"
+		case req.Error != "":
+			field = "error"
+		}
+		v1Invalid(w, r, field, "at most "+strconv.Itoa(maxReason)+" characters")
 		return
 	}
 	if d.sessionStore != nil {

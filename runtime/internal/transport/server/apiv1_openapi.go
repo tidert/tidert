@@ -153,12 +153,15 @@ func v1OpenAPISchemas() map[string]any {
 			"error":  str,
 		}, "type"),
 		"Message": obj(map[string]any{
-			"id":          str,
-			"role":        map[string]any{"type": "string", "enum": []string{"user", "assistant"}},
-			"content":     str,
-			"created_at":  str,
-			"attachments": map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/Attachment"}},
-			"parts":       map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/MessagePart"}},
+			"id":                str,
+			"role":              map[string]any{"type": "string", "enum": []string{"user", "assistant"}},
+			"content":           str,
+			"created_at":        str,
+			"attachments":       map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/Attachment"}},
+			"parts":             map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/MessagePart"}},
+			"seq":               map[string]any{"type": "integer"},
+			"client_message_id": str,
+			"from":              obj(map[string]any{"agent": str, "conversation": str, "kind": str}, "agent"),
 		}, "id", "role", "content"),
 	}
 }
