@@ -244,7 +244,9 @@ belongs to that conversation before serving the bytes with
 
 Turn recorded voice dictation (up to 25 MB) into text for the composer using
 either `multipart/form-data` (`file` or `audio` field, optional `language` and
-`agent`) or raw audio bytes (`?name=clip.webm&language=fr`):
+`agent`) or raw audio bytes with an audio `Content-Type` such as `audio/webm`
+(`?name=clip.webm&language=fr`). Any other body, JSON for example, is refused
+with `415 unsupported_media_type`:
 
 ```bash
 curl https://agents.example.com/v1/audio/transcriptions \

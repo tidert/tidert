@@ -639,6 +639,10 @@ func (d *Daemon) v1TranscribeAudio(w http.ResponseWriter, r *http.Request) {
 		lang = strings.TrimSpace(r.FormValue("language"))
 		agentID = strings.TrimSpace(r.FormValue("agent"))
 	} else {
+		if !v1RawAudioType(ct) {
+			v1Fail(w, r, v1Problem{Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type", Message: "send the audio as the multipart field file, or as raw bytes with an audio Content-Type such as audio/webm", Fields: map[string]string{"Content-Type": "multipart/form-data, audio/*, video/* or application/octet-stream"}})
+			return
+		}
 		data, err := io.ReadAll(r.Body)
 		if err != nil {
 			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "audio_too_large", Message: "audio exceeds 25 MB"})
@@ -688,6 +692,18 @@ func (d *Daemon) v1TranscribeAudio(w http.ResponseWriter, r *http.Request) {
 		out["language"] = lang
 	}
 	v1OK(w, http.StatusOK, out)
+}
+
+func v1RawAudioType(ct string) bool {
+	base, _, _ := strings.Cut(ct, ";")
+	base = strings.TrimSpace(base)
+	switch {
+	case base == "", base == "application/octet-stream", base == "application/ogg":
+		return true
+	case strings.HasPrefix(base, "audio/"), strings.HasPrefix(base, "video/"):
+		return true
+	}
+	return false
 }
 
 var _ = json.Marshal
