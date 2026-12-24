@@ -109,16 +109,33 @@ that the agent loads automatically when relevant:
 | --- | --- |
 | `GET /v1/agents/{agent}/skills` | List the current user's skills for this agent. |
 | `GET /v1/agents/{agent}/skills/{skill}` | Read one skill (`name`, `description`, `instructions`). |
-| `PUT /v1/agents/{agent}/skills/{skill}` | Create or update a user skill (`{"description": "...", "instructions": "..."}`). |
-| `DELETE /v1/agents/{agent}/skills/{skill}` | Delete a user skill. |
+| `PUT /v1/agents/{agent}/skills/{skill}` | Create (`201`) or update (`200`) a user skill (`{"description": "...", "instructions": "..."}`). |
+| `DELETE /v1/agents/{agent}/skills/{skill}` | Delete a user skill (`{"name", "deleted": true}`). |
+
+A skill is `{name, description, instructions, created_at, updated_at}`; the
+list leaves out `instructions`. Its name is 1 to 64 characters among `a-z`,
+`0-9` and `-`, starting with a letter or a digit; upper case is lowered.
+`description` is required, at most 300 characters: the agent reads it to
+decide when to load the skill. `instructions` is required. A project key
+names the user with the `Runtime-User` header. An agent without
+`dev.allow_user_skills: true` answers `403 user_skills_disabled`; an unknown
+skill `404 skill_not_found`; two writes of the same skill at once
+`409 skill_conflict`, to send again.
 
 Users can also save reusable prompt snippets for the composer:
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /v1/agents/{agent}/snippets` | List saved snippets for this user and agent. |
-| `PUT /v1/agents/{agent}/snippets/{snippet}` | Create or update a snippet (`{"title": "...", "body": "...", "emoji": "...", "tags": [...]}`). |
-| `DELETE /v1/agents/{agent}/snippets/{snippet}` | Delete a snippet. |
+| `PUT /v1/agents/{agent}/snippets/{snippet}` | Create (`201`) or update (`200`) a snippet (`{"title": "...", "body": "...", "emoji": "...", "tags": [...]}`). |
+| `DELETE /v1/agents/{agent}/snippets/{snippet}` | Delete a snippet (`{"id", "deleted": true}`); unknown answers `404 snippet_not_found`. |
+
+`{snippet}` is a name you choose, such as `greeting`, or the `id` the list
+gives. The same name always reaches the same snippet of that user, so
+sending a `PUT` again updates it instead of adding another. A snippet is
+`{id, app_id, title, body, emoji, tags, created_at, updated_at}`; its `id`
+is a UUID the runtime derives from the name. `title` (at most 200
+characters) and `body` are required; `emoji` takes at most 16 characters.
 
 ## User connectors
 
