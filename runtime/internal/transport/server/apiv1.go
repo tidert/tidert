@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -139,13 +140,18 @@ func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: "the body is larger than 1 MB"})
 			return false
 		}
-		msg := "invalid JSON"
-		if strings.HasPrefix(err.Error(), "json: unknown field ") {
-			msg = "unknown field " + strings.TrimPrefix(err.Error(), "json: unknown field ")
-		} else if errors.As(err, new(*json.UnmarshalTypeError)) {
-			msg = "a field has the wrong type: " + err.Error()
+		if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			name = strings.Trim(name, `"`)
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "unknown field " + strconv.Quote(name), Fields: map[string]string{name: "unknown field"}})
+			return false
 		}
-		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: msg})
+		var wrongType *json.UnmarshalTypeError
+		if errors.As(err, &wrongType) && wrongType.Field != "" {
+			why := "must be " + jsonKind(wrongType.Type)
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: wrongType.Field + ": " + why, Fields: map[string]string{wrongType.Field: why}})
+			return false
+		}
+		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "invalid JSON: " + strings.TrimPrefix(err.Error(), "json: ")})
 		return false
 	}
 	if dec.More() {
@@ -153,6 +159,30 @@ func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 		return false
 	}
 	return true
+}
+
+func jsonKind(t reflect.Type) string {
+	if t == nil {
+		return "another type"
+	}
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.String:
+		return "a string"
+	case reflect.Bool:
+		return "true or false"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "a whole number"
+	case reflect.Float32, reflect.Float64:
+		return "a number"
+	case reflect.Slice, reflect.Array:
+		return "a list"
+	case reflect.Map, reflect.Struct:
+		return "an object"
+	}
+	return "another type"
 }
 
 // ---------------------------------------------------------------- mount
