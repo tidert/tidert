@@ -1,0 +1,24 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-2026-07-28"]
+permissions:
+  contents: read
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {dir: [runtime, harness]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache: false}
+      - run: cd ${{ matrix.dir }} && go mod tidy && git diff --exit-code -- go.mod go.sum
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: cd runtime && go vet ./internal/infrastructure/modules/mcp/ && go test ./internal/infrastructure/modules/mcp/
