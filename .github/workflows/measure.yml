@@ -1,0 +1,23 @@
+name: measure
+on:
+  push:
+    branches: [test/mcp-installed]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: store, cmd: "go vet ./internal/infrastructure/mcpservers ./internal/transport/server && go test -race -count=3 ./internal/infrastructure/mcpservers ./internal/infrastructure/modules/mcp"}
+          - {name: server, cmd: "go test -short -run 'MCP|Managed|Catalog|V1' ./internal/transport/server"}
+          - {name: speed, cmd: "set -e; P=./internal/infrastructure/mcpservers; go test -c -o /tmp/new $P; git checkout origin/fix/mcp-tokens-in-memory -- internal/infrastructure/mcpservers; cp ../.github/red/store_test.go internal/infrastructure/mcpservers/; go test -c -o /tmp/old $P; for i in 1 2 3 4 5; do for v in old new; do /tmp/$v -test.run '^$' -test.bench Reveal -test.benchtime 5000x -test.benchmem | grep ^Benchmark | sed \"s/^/$v /\"; done; done; go test $P"}
+    name: ${{ matrix.name }}
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: ${{ matrix.cmd }}
