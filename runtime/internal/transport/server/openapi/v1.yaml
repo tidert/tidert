@@ -1,0 +1,2484 @@
+openapi: 3.1.0
+info:
+  description: HTTP, JSON and Server-Sent Events interface for Web, Desktop and Terminal clients without
+    an SDK.
+  title: TideRT Public Client API
+  version: 1.0.0
+security:
+- BearerAuth: []
+components:
+  parameters:
+    Conversation:
+      name: conversation
+      in: path
+      required: true
+      description: The conversation id.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      description: How many items per page, 1 to 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the previous page.
+      schema:
+        type: string
+    IdempotencyKey:
+      description: Idempotency key replaying the original response for 24 hours on retries.
+      in: header
+      name: Idempotency-Key
+      required: false
+      schema:
+        maxLength: 255
+        minLength: 1
+        type: string
+    RuntimeUser:
+      description: External user identifier when calling from a backend with a project secret key (sk_).
+      in: header
+      name: Runtime-User
+      required: false
+      schema:
+        maxLength: 128
+        minLength: 1
+        type: string
+    TraceId:
+      description: Caller trace identifier echoed on responses and errors.
+      in: header
+      name: X-Trace-Id
+      required: false
+      schema:
+        maxLength: 64
+        minLength: 1
+        type: string
+  responses:
+    Error:
+      description: The error. Its `code` says what went wrong; see [Errors](/docs/api/api-index#errors).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Approval:
+      type: object
+      description: |
+        A card that waits for the user: a tool call to approve, a question, a client tool to run,
+        or a mode switch. `kind` says which; the fields that apply to it are present.
+        Answer it with `POST /v1/conversations/{conversation}/approvals/{id}`.
+      required: [id, action]
+      properties:
+        id:
+          type: string
+          description: Answer at `POST /v1/conversations/{conversation}/approvals/{id}`.
+        kind:
+          type: string
+          enum: [tool_call, question, client_tool, mode_switch]
+        action:
+          type: string
+          description: The tool the card is about, such as `mcp_shop.update_events`. Empty on a question.
+        tool:
+          type: string
+          description: The tool's name without its server.
+        server:
+          type: string
+          description: The MCP server or module the tool belongs to.
+        call_id:
+          type: string
+          description: Id of the tool call, the same as on `tool.call`.
+        params:
+          type: object
+          description: The arguments the agent gave the tool.
+        risk:
+          type: string
+          enum: [low, medium, high]
+          description: How risky the app declares the tool.
+        card:
+          type: string
+          description: A sentence that says what the call will do, written for the user. Show it on the card.
+        reason:
+          type: string
+          description: Why the runtime asks, when a guard rule asked.
+        guard:
+          $ref: '#/components/schemas/Guard'
+        created_at:
+          type: string
+          format: date-time
+        turn_ended:
+          type: boolean
+          description: No turn waits for this card any more. Answering it starts a new turn.
+        question:
+          type: string
+          description: '`kind: question`: the text to show.'
+        response_type:
+          type: string
+          enum: [answer, approval, plan, connect, secret]
+          description: |
+            `kind: question`: what the user does. `answer`: they answer. `approval`: they approve
+            or reject what `content` shows. `plan`: they review a plan. `connect`: they connect the
+            service `connector`. `secret`: they give a value stored under `secret_key`.
+        content:
+          type: string
+          description: Markdown. With `answer`, a text to edit in place; with `approval`, what is approved; with `plan`, the plan.
+        steps:
+          type: array
+          description: With `plan`, its steps.
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+              detail:
+                type: string
+        approve_label:
+          type: string
+          maxLength: 40
+          description: Text of the approve button, for `approval` and `plan`.
+        deny_label:
+          type: string
+          maxLength: 40
+        choices:
+          type: array
+          description: Options to tap.
+          items:
+            type: string
+        recommended:
+          type: string
+          description: The choice the agent suggests.
+        allow_multiple:
+          type: boolean
+          description: Several choices may be picked. Answer with an array.
+        min_select:
+          type: integer
+          description: With `allow_multiple`, the fewest picks.
+        max_select:
+          type: integer
+          description: With `allow_multiple`, the most picks.
+        allow_custom:
+          type: boolean
+          description: The user may type an answer not offered. Present on every question with `choices` or `form`.
+        default:
+          type: string
+          description: Prefill the answer with it.
+        placeholder:
+          type: string
+          description: Hint in the empty answer field.
+        multiline:
+          type: boolean
+          description: The answer is long; offer a text area.
+        accept_files:
+          type: boolean
+          description: The user may answer with files, sent as a message with `mid_turn_mode` `answer`.
+        form:
+          type: array
+          description: Several answers at once. Answer with an object keyed by each field's `name`.
+          items:
+            $ref: '#/components/schemas/FormField'
+        connector:
+          type: string
+          description: With `connect`, the connector to connect.
+        secret_key:
+          type: string
+          description: With `secret`, the name the value is stored under, such as `STRIPE_API_KEY`.
+        help_url:
+          type: string
+          description: With `secret`, a page that says where to find the value.
+        from:
+          type: string
+          description: '`kind: mode_switch`: the mode left.'
+        to:
+          type: string
+          description: The mode entered.
+        from_label:
+          type: string
+        to_label:
+          type: string
+        timeout_ms:
+          type: integer
+          description: The switch applies after this delay unless the user denies it.
+    Guard:
+      type: object
+      description: The guard rule that asked for the approval.
+      required: [rule]
+      properties:
+        rule:
+          type: string
+          description: The rule's name in the app.
+        message:
+          type: object
+          description: The rule's message to the user, keyed by language (`en`, `fr`...). Show the user's own.
+          additionalProperties:
+            type: string
+    FormField:
+      type: object
+      description: One field of a form.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Its key in the answer object.
+        label:
+          type: string
+          description: Text to show. Show `name` when absent.
+        type:
+          type: string
+          description: |
+            `text`, `textarea`, `number`, `integer`, `boolean`, `select`, `multiselect`, `email`, `url`,
+            `date`, `time`, `phone`, `location`, `hours`, `password`, `range`, `rating` or `photo`.
+            Absent: a text field, or a `select` when `options` is given. Any other value: show a text field.
+        options:
+          type: array
+          description: For `select` and `multiselect`, the values to pick; for `photo`, image URLs.
+          items:
+            type: string
+        required:
+          type: boolean
+          description: The answer must hold it (`422` with `fields["answer.<name>"]` otherwise).
+        description:
+          type: string
+        placeholder:
+          type: string
+        default: {}
+        allow_custom:
+          type: boolean
+        min:
+          type: number
+        max:
+          type: number
+        step:
+          type: number
+        min_length:
+          type: integer
+        max_length:
+          type: integer
+        pattern:
+          type: string
+          description: A regular expression the value must match.
+        country:
+          type: string
+          description: For `phone`, the default country (ISO code such as `CI`).
+        countries:
+          type: array
+          description: For `phone`, the only countries offered.
+          items:
+            type: string
+    Attachment:
+      properties:
+        hash:
+          type: string
+        mime:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+      required:
+      - hash
+      - mime
+      - size
+      type: object
+    Conversation:
+      type: object
+      description: A conversation between one user and one agent, as `GET /v1/conversations/{conversation}` returns it.
+      required: [id, agent, status, pending_approvals]
+      properties: &conversation
+        id:
+          type: string
+          description: The conversation id. Every later call names it.
+        agent:
+          type: string
+          description: Id of the agent the conversation talks to.
+        status:
+          type: string
+          enum: [idle, running, waiting_approval, failed, completed, cancelled]
+          description: |
+            `idle`: nothing runs, the user can write. `running`: the agent works.
+            `waiting_approval`: a card in `pending_approvals` waits for the user.
+            `failed`: the last turn ended on an error, described in `last_error`.
+            A sub-agent run (with `run`) also reads `completed` or `cancelled`.
+        turn_status:
+          type: string
+          enum: [interrupted]
+          description: '`interrupted` when the last turn was stopped before its end.'
+        title:
+          type: string
+          description: Title, set by you or written by the runtime after the first exchange. Empty until then.
+        created_at:
+          type: string
+          format: date-time
+        last_seq:
+          type: integer
+          description: Sequence number of the last event. Pass it as `Last-Event-ID` to follow the conversation from there.
+        mode:
+          type: string
+          description: Id of the active mode, among the agent's `modes`.
+        reasoning_effort:
+          type: string
+          description: Reasoning effort chosen for the conversation.
+        model:
+          type: string
+          description: Model chosen for the conversation, when one was set.
+        workdir:
+          type: string
+          description: Local folder the agent works in. Only for local or admin callers.
+        git:
+          $ref: '#/components/schemas/GitInfo'
+        pending_approvals:
+          type: array
+          description: Cards that wait for the user, oldest first. Empty when none.
+          items:
+            $ref: '#/components/schemas/Approval'
+        last_error:
+          $ref: '#/components/schemas/TurnError'
+        active_retry:
+          $ref: '#/components/schemas/Retry'
+        context_window:
+          $ref: '#/components/schemas/ContextWindow'
+        usage:
+          $ref: '#/components/schemas/Usage'
+        queue:
+          type: array
+          description: Messages sent while a turn ran, waiting their turn. Absent when none.
+          items:
+            $ref: '#/components/schemas/QueueEntry'
+        goal:
+          type: string
+          description: The goal the agent set itself, when it set one.
+        todos:
+          type: array
+          description: The agent's task list, in order.
+          items:
+            $ref: '#/components/schemas/Todo'
+        widgets:
+          type: object
+          description: Live widgets the agent opened, keyed by id.
+          additionalProperties:
+            $ref: '#/components/schemas/Widget'
+        previews:
+          type: object
+          description: Previews the agent opened (a web page it serves, a document), keyed by id.
+          additionalProperties:
+            $ref: '#/components/schemas/Preview'
+        parent:
+          type: string
+          description: On a sub-agent run, the id of the conversation that started it.
+        run:
+          $ref: '#/components/schemas/Run'
+    Turn:
+      type: object
+      description: |
+        What `POST .../messages` and `POST .../approvals/{approval}` answer without `stream`.
+        Without `wait`, only `message` and `status: running`. With `wait`, the call returns when the
+        turn ends, stops on a card, or after `wait` seconds, whichever comes first.
+      required: [status]
+      properties: &turn
+        status:
+          type: string
+          enum: [running, waiting_approval, completed, failed, idle]
+          description: |
+            `running`: the turn goes on (no `wait`, or `wait` ran out): follow it on `/events`.
+            `waiting_approval`: it stopped on a card in `pending_approvals`.
+            `completed`: it ended with `reply`. `failed`: it ended on `error`.
+        conversation:
+          type: string
+          description: On `POST .../messages`, the conversation id.
+        message:
+          $ref: '#/components/schemas/SentMessage'
+        reply:
+          type: string
+          description: The agent's last answer in this turn.
+        replies:
+          type: array
+          description: Every answer the agent wrote in this turn, in order.
+          items:
+            $ref: '#/components/schemas/Message'
+        pending_approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Approval'
+        tool_calls:
+          type: array
+          description: The tools the agent called in this turn, as `tool` parts without `type`.
+          items:
+            $ref: '#/components/schemas/MessagePart'
+        files:
+          type: array
+          description: Files the agent gave the user in this turn.
+          items:
+            $ref: '#/components/schemas/Attachment'
+        error:
+          $ref: '#/components/schemas/TurnError'
+    ConversationCreated:
+      type: object
+      description: |
+        The new conversation. With `message` and `wait`, it also carries the turn's outcome
+        (`reply`, `replies`, `tool_calls`, `files`, `error`) like `POST .../messages`.
+      required: [id, agent, status, pending_approvals]
+      properties:
+        <<: [*conversation, *turn]
+        user:
+          $ref: '#/components/schemas/User'
+        message_error:
+          $ref: '#/components/schemas/Error/properties/error'
+    SentMessage:
+      type: object
+      description: The message you just sent.
+      required: [id, role, queued, client_message_id]
+      properties:
+        id:
+          type: string
+          description: Its id in the conversation. `"0"` while it is queued; use `queue_id` then.
+        role:
+          type: string
+          enum: [user]
+        queued:
+          type: boolean
+          description: A turn was running, so the message waits in the queue.
+        client_message_id:
+          type: string
+          description: Yours, or one the runtime made when you sent none.
+        queue_id:
+          type: string
+          description: When queued, the id to cancel it with `DELETE .../queue/{entry}`.
+        position:
+          type: integer
+          description: When queued, its place in the queue, from 1.
+    TurnError:
+      type: object
+      description: Why a turn failed.
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+          description: Stable code, from the [list of turn errors](/docs/api/api-your-interface#error-codes-on-the-error-event).
+        message:
+          type: string
+          description: Plain sentence safe to show to a person.
+        retryable:
+          type: boolean
+          description: Sending the message again can succeed.
+        at:
+          type: string
+          format: date-time
+    Retry:
+      type: object
+      description: While the runtime retries a model call that failed.
+      required: [attempt, max, message, retry_in_ms]
+      properties:
+        attempt:
+          type: integer
+          description: This retry's number, from 1.
+        max:
+          type: integer
+          description: How many retries the runtime makes before giving up.
+        message:
+          type: string
+          description: Plain sentence safe to show.
+        retry_in_ms:
+          type: integer
+          description: Milliseconds before this retry.
+        code:
+          type: string
+          description: Error code of the failed call, such as `network_error` or `rate_limited`.
+    ContextWindow:
+      type: object
+      description: How full the model's context is.
+      required: [used_tokens, compactions, window_known]
+      properties:
+        used_tokens:
+          type: integer
+          description: Tokens the next model call will carry.
+        max_tokens:
+          type: integer
+          description: Size of the window. Only when `window_known`.
+        limit:
+          type: integer
+          description: The share of the window the conversation may use. Only when `window_known`.
+        available:
+          type: integer
+          description: Tokens left before `limit`.
+        ratio:
+          type: number
+          description: '`used_tokens` over `limit` (or `max_tokens`), from 0 to 1.'
+        compact_at:
+          type: integer
+          description: Tokens at which the runtime compacts the conversation.
+        window_known:
+          type: boolean
+          description: The runtime knows the model's window. When `false`, only `used_tokens` and `compactions` mean something.
+        compactions:
+          type: integer
+          description: How many times the conversation was compacted.
+        compacting:
+          type: boolean
+          description: A compaction runs now.
+        breakdown:
+          type: object
+          description: What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it.
+    Usage:
+      type: object
+      description: Tokens spent.
+      required: [input_tokens, output_tokens]
+      properties:
+        input_tokens:
+          type: integer
+        output_tokens:
+          type: integer
+        reasoning_tokens:
+          type: integer
+        cache_read_tokens:
+          type: integer
+          description: Input tokens read from the model's cache, billed less.
+        llm_calls:
+          type: integer
+          description: Model calls made.
+    QueueEntry:
+      type: object
+      description: A message that waits for the running turn to end.
+      required: [id, message, position, status]
+      properties:
+        id:
+          type: string
+          description: Id to cancel it with `DELETE .../queue/{entry}`.
+        message:
+          type: string
+        position:
+          type: integer
+          description: Place in the queue, from 1.
+        status:
+          type: string
+          enum: [queued]
+        client_message_id:
+          type: string
+        inject:
+          type: boolean
+          description: 'Sent with `mid_turn_mode: inject`.'
+        attachment_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    Todo:
+      type: object
+      required: [id, title, status]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          description: One of `pending`, `in_progress`, `completed`, `done` or `blocked`.
+    Widget:
+      type: object
+      required: [id, kind]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          description: The widget's kind, as the agent's app declares it.
+        state:
+          type: object
+          description: Its current state, shaped by its kind.
+    Preview:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+        payload:
+          type: object
+    Run:
+      type: object
+      description: A sub-agent's run, when the conversation is one.
+      required: [id]
+      properties:
+        id:
+          type: string
+        agent:
+          type: string
+          description: The sub-agent's kind.
+        task:
+          type: string
+          description: What it was asked to do.
+        status:
+          type: string
+          description: '`running`, `completed`, `failed` or `cancelled`.'
+    GitInfo:
+      type: object
+      description: The git state of `workdir`.
+      required: [is_repo]
+      properties:
+        is_repo:
+          type: boolean
+        branch:
+          type: string
+        head:
+          type: string
+          description: Commit hash.
+        detached:
+          type: boolean
+        root:
+          type: string
+    User:
+      type: object
+      description: One of your users.
+      required: [id, disabled, created_at]
+      properties:
+        id:
+          type: string
+          description: Your own id for this user, the one you name in `Runtime-User` and in `/v1/users/{user}`.
+        email:
+          type: string
+        name:
+          type: string
+        disabled:
+          type: boolean
+          description: Disabled users are refused on every call.
+        created_at:
+          type: string
+          format: date-time
+        plan:
+          type: string
+          description: Key of their plan among `GET /v1/plans`.
+        plan_until:
+          type: string
+          format: date-time
+          description: When the plan ends.
+        last_seen_at:
+          type: string
+          format: date-time
+        claims:
+          type: object
+          description: The claims you set on the user, read by the agent's prompt.
+        created:
+          type: boolean
+          description: '`true` when this call created the user.'
+    Error:
+      type: object
+      description: Every error answer, whatever the route and the status.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable, trace_id]
+          properties:
+            code:
+              type: string
+              description: Stable machine code, such as `invalid_request` or `quota_reached`. Branch on it, never on `message`.
+            message:
+              type: string
+              description: Plain sentence safe to show to a person.
+            retryable:
+              type: boolean
+              description: The same request can succeed later. Always `true` on `429` and `503`.
+            retry_after_seconds:
+              type: integer
+              description: Seconds to wait before retrying, also sent as the `Retry-After` header.
+            trace_id:
+              type: string
+              description: Identifier of this request in the runtime's logs. Quote it when reporting a problem.
+            fields:
+              type: object
+              description: On `422`, each field at fault and why, keyed by its path in the body (`answer`, `answer.email`).
+              additionalProperties:
+                type: string
+            quota:
+              $ref: '#/components/schemas/QuotaBlock'
+            candidates:
+              type: array
+              description: On `409 agent_ambiguous`, the ids of the agents that share the name.
+              items:
+                type: string
+    QuotaBlock:
+      type: object
+      description: On `429 quota_reached`, the limit that refused the request.
+      required: [scope, counter, limit, used, period]
+      properties:
+        scope:
+          type: string
+          enum: [user, project]
+          description: '`user`: this user reached their plan''s limit. `project`: the whole project reached its own.'
+        counter:
+          type: string
+          description: What is counted, such as `messages`.
+        limit:
+          type: number
+          description: The most the plan allows in the period.
+        used:
+          type: number
+          description: What was used in the period.
+        period:
+          type: string
+          enum: [day, week, month, lifetime]
+        plan:
+          type: string
+          description: Key of the user's plan. Absent when `scope` is `project`.
+        resets_at:
+          type: string
+          format: date-time
+          description: When the period starts again. Absent for `lifetime`.
+    Message:
+      properties:
+        attachments:
+          items:
+            $ref: '#/components/schemas/Attachment'
+          type: array
+        client_message_id:
+          type: string
+        content:
+          type: string
+        created_at:
+          type: string
+        from:
+          properties:
+            agent:
+              type: string
+            conversation:
+              type: string
+            kind:
+              type: string
+          required:
+          - agent
+          type: object
+        id:
+          type: string
+        parts:
+          items:
+            $ref: '#/components/schemas/MessagePart'
+          type: array
+        role:
+          enum:
+          - user
+          - assistant
+          type: string
+        seq:
+          type: integer
+        usage:
+          type: object
+      required:
+      - id
+      - role
+      - content
+      type: object
+    MessagePart:
+      type: object
+      description: |
+        One piece of a message, ready to render. `type` says which; only the fields of that type are present.
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [text, thinking, tool, approval, subagent, attachment]
+          description: 'What the part is. `text` and `thinking` carry `text`; `attachment` a file the user sent; `tool` a tool call; `approval` a card; `subagent` a sub-agent''s run.'
+        accept_files:
+          type: boolean
+          description: '`approval`.'
+        action:
+          type: string
+          description: '`approval`.'
+        agent:
+          type: string
+          description: '`subagent`: the sub-agent''s kind.'
+        allow_custom:
+          type: boolean
+          description: '`approval`.'
+        allow_multiple:
+          type: boolean
+          description: '`approval`.'
+        approve_label:
+          type: string
+          description: '`approval`.'
+        call_id:
+          type: string
+          description: '`approval`.'
+        card:
+          type: string
+          description: '`approval`.'
+        choices:
+          type: array
+          items:
+            type: string
+          description: '`approval`.'
+        connector:
+          type: string
+          description: '`approval`.'
+        content:
+          type: string
+          description: '`approval`.'
+        conversation:
+          type: string
+          description: '`subagent`: the run''s own conversation, readable like any other.'
+        created_at:
+          type: string
+          format: date-time
+          description: '`approval`: when it was asked.'
+        current_tool:
+          type: string
+          description: '`subagent`: the tool it runs now.'
+        default:
+          type: string
+          description: '`approval`.'
+        deny_label:
+          type: string
+          description: '`approval`.'
+        diff:
+          type: string
+          description: '`tool`: a unified diff, when the tool changed a file.'
+        duration_ms:
+          type: integer
+          description: '`tool`, `subagent`.'
+        ended_at:
+          type: string
+          format: date-time
+          description: '`tool`, `subagent`.'
+        error:
+          type: string
+          description: '`tool`, `subagent`: why it failed.'
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+          description: '`tool`: the files the tool gave the user.'
+        form:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormField'
+          description: '`approval`.'
+        guard:
+          $ref: '#/components/schemas/Guard'
+        hash:
+          type: string
+          description: '`attachment`: download it with `GET /v1/files/{hash}?conversation={conversation}`.'
+        help_url:
+          type: string
+          description: '`approval`.'
+        id:
+          type: string
+          description: '`tool`: the call id, the same as on `tool.call` and `tool.result`. `approval`: the card''s id.'
+        input:
+          type: object
+          description: '`tool`: the arguments.'
+        intent:
+          type: string
+          description: '`tool`: a short sentence on what the call does, for the user.'
+        kind:
+          type: string
+          description: '`approval`: as on `Approval`.'
+        max_select:
+          type: integer
+          description: '`approval`.'
+        mime:
+          type: string
+          description: '`attachment`.'
+        min_select:
+          type: integer
+          description: '`approval`.'
+        multiline:
+          type: boolean
+          description: '`approval`.'
+        name:
+          type: string
+          description: '`attachment`: the file''s name. `tool`: the tool''s full name.'
+        output:
+          type: string
+          description: '`tool`: the result as text.'
+        params:
+          type: object
+          description: '`approval`.'
+        parent_run:
+          type: string
+          description: '`subagent`: the run that started this one, when a sub-agent started it.'
+        placeholder:
+          type: string
+          description: '`approval`.'
+        question:
+          type: string
+          description: '`approval`.'
+        reason:
+          type: string
+          description: '`approval`: why the runtime asked, or why the user decided as they did.'
+        recommended:
+          type: string
+          description: '`approval`.'
+        resolved_at:
+          type: string
+          format: date-time
+          description: '`approval`: when it was decided.'
+        response_type:
+          type: string
+          description: '`approval`.'
+        result:
+          description: '`tool`: the result parsed as JSON when it is JSON. `subagent`: what the run returned.'
+        run:
+          type: string
+          description: '`subagent`: the run''s id.'
+        secret_key:
+          type: string
+          description: '`approval`.'
+        server:
+          type: string
+          description: '`tool`, `approval`: the server or module of the tool.'
+        size:
+          type: integer
+          description: '`attachment`: bytes.'
+        started_at:
+          type: string
+          format: date-time
+          description: '`tool`, `subagent`.'
+        status:
+          type: string
+          description: '`tool`: `streaming` while the model writes the call, `pending` while it runs, then `completed`, `errored` or `cancelled`. `approval`: `pending`, `approved`, `denied` or `answered`. `subagent`: `running`, `completed`, `failed` or `cancelled`.'
+        steps:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+              detail:
+                type: string
+          description: '`approval`.'
+        task:
+          type: string
+          description: '`subagent`: what it was asked to do.'
+        text:
+          type: string
+          description: '`text`, `thinking`: the text. Markdown for `text`.'
+        tool:
+          type: string
+          description: '`tool`, `approval`: the tool''s name without its server.'
+        tool_calls:
+          type: integer
+          description: '`subagent`: how many tools it called.'
+        usage:
+          $ref: '#/components/schemas/Usage'
+    CreateConversationRequest:
+      type: object
+      required: [agent]
+      properties:
+        agent:
+          type: string
+          description: Id of an agent from `GET /v1/agents`.
+        message:
+          type: string
+          maxLength: 100000
+          description: The first message. Without `message` or `attachments`, the conversation opens and no turn runs.
+        attachments:
+          type: array
+          maxItems: 10
+          description: Files from `POST /v1/files`. Files alone, without `message`, open the turn too.
+          items:
+            $ref: '#/components/schemas/AttachmentRef'
+        client_message_id:
+          type: string
+          pattern: '^[\x21-\x7e]{1,128}$'
+          description: Your id for the first message (1 to 128 visible ASCII characters), echoed on its `message` event.
+        title:
+          type: string
+          maxLength: 200
+        model:
+          type: string
+          description: |
+            A model for this conversation. A client token (`eut_`) may only pick one the agent declares
+            (`403 model_not_allowed` otherwise); a secret key (`sk_`) may pick any model of the gateway.
+        mode:
+          type: string
+          maxLength: 64
+          description: A mode id from the agent's `interface.modes` (`422` otherwise).
+        skill:
+          type: string
+          maxLength: 128
+          description: A skill to use on the first turn.
+        workdir:
+          type: string
+          maxLength: 1024
+          description: An absolute folder for the agent to work in. Only for a local daemon, an admin key (`dk_`) or a token minted with `allow_workdir` (`403 workdir_forbidden` otherwise).
+        context:
+          type: object
+          description: What the user is looking at (up to 16 KB of JSON). The agent sees it on this turn.
+        client:
+          $ref: '#/components/schemas/ClientInfo'
+        focus:
+          $ref: '#/components/schemas/Focus'
+        wait:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Seconds to wait for the turn's outcome. Not with `stream`.
+        stream:
+          type: boolean
+          description: Answer as Server-Sent Events. Needs `message` or `attachments`.
+        agents:
+          type: string
+          enum: [all]
+          description: With `stream`, also send the events of the sub-agents.
+    SendMessageRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 100000
+          description: The text. Required unless `attachments` is given.
+        content:
+          type: string
+          deprecated: true
+          description: Former name of `message`, still read.
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/AttachmentRef'
+        client_message_id:
+          type: string
+          pattern: '^[\x21-\x7e]{1,128}$'
+          description: Your id for the message. The same id sent again is not a second message.
+        mid_turn_mode:
+          type: string
+          enum: [queue, inject, answer]
+          description: |
+            While a turn runs. `queue` (default): the message waits for the turn to end.
+            `inject`: the running turn reads it at its next step.
+            `answer`: it answers the card that waits, files included.
+        supersede_approvals:
+          type: boolean
+          description: Decline the cards that wait, then start the new turn.
+        keep_approvals:
+          type: boolean
+          description: The message answers no card and closes none (`409 answer_pending` while a turn waits on one). Not with `supersede_approvals`.
+        mode:
+          type: string
+          maxLength: 64
+          description: Switch to this mode from `interface.modes` for this turn.
+        skill:
+          type: string
+          maxLength: 128
+        context:
+          type: object
+        client:
+          $ref: '#/components/schemas/ClientInfo'
+        focus:
+          $ref: '#/components/schemas/Focus'
+        wait:
+          type: integer
+          minimum: 0
+          maximum: 100
+        stream:
+          type: boolean
+        agents:
+          type: string
+          enum: [all]
+    DecisionRequest:
+      type: object
+      description: Send `decision`, `answer`, `output` or `secret`, as the card asks.
+      properties:
+        decision:
+          type: string
+          enum: [approve, deny, approve_always]
+          description: Implied as `approve` by `answer`, `output` and `secret`.
+        answer:
+          description: |
+            A question's answer: a string, an array of strings when `allow_multiple` is `true`,
+            or an object keyed by field `name` for a `form`.
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+            - type: object
+        reason:
+          type: string
+          maxLength: 1000
+          description: Why, shown to the agent.
+        output:
+          description: A client tool's result, any JSON.
+        error:
+          type: string
+          description: A client tool's failure. Implies `deny`.
+        secret:
+          type: string
+          maxLength: 16384
+          description: On a `secret` card, the value to store. It is never written into the conversation.
+        mode:
+          type: string
+          description: On a plan card, the mode to switch to once approved.
+        wait:
+          type: integer
+          minimum: 0
+          maximum: 100
+        stream:
+          type: boolean
+        agents:
+          type: string
+          enum: [all]
+    AttachmentRef:
+      type: object
+      required: [hash]
+      properties:
+        hash:
+          type: string
+          description: The `hash` `POST /v1/files` returned.
+        name:
+          type: string
+        mime:
+          type: string
+          description: Read from the file's content when absent.
+        size:
+          type: integer
+    ClientInfo:
+      type: object
+      description: Which interface is connected.
+      properties:
+        surface:
+          type: string
+          enum: [web, desktop, terminal, mobile, api]
+        tools:
+          type: array
+          description: Names of the client tools this interface can run now.
+          items:
+            type: string
+    Focus:
+      type: object
+      description: Narrows the tools and skills of the turn.
+      properties:
+        required:
+          type: array
+          items:
+            type: string
+        preferred:
+          type: array
+          items:
+            type: string
+        skills:
+          type: array
+          items:
+            type: string
+    ConversationSummary:
+      type: object
+      required: [id, agent, title, status]
+      properties:
+        id:
+          type: string
+        agent:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [idle, running, waiting_approval]
+        updated_at:
+          type: string
+          format: date-time
+    NextCursor:
+      type: [string, 'null']
+      description: Pass it back to read the next page. `null` on the last page.
+    ConversationTurn:
+      type: object
+      description: The conversation, with the outcome of the turn when `wait` was set.
+      required: [id, agent, status, pending_approvals]
+      properties:
+        <<: [*conversation, *turn]
+  securitySchemes:
+    BearerAuth:
+      bearerFormat: token
+      description: Client user token (eut_...), project secret key (sk_... on servers only with Runtime-User),
+        account key (dk_...), or exchanged JWT.
+      scheme: bearer
+      type: http
+paths:
+  /v1/agents:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List accessible agents
+  /v1/agents/lookup:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Find an agent by name (case and accent insensitive)
+  /v1/agents/{agent}:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Get agent metadata and dynamic interface manifest (prompts, slash commands, client tools,
+        features)
+  /v1/agents/{agent}/connectors:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List per-user connectors and OAuth status for this agent
+  /v1/agents/{agent}/connectors/{connector}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Disconnect and revoke a user connector
+  /v1/agents/{agent}/connectors/{connector}/connect:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Start OAuth authorization or deposit an access token for a user connector
+  /v1/agents/{agent}/docs:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List bundled agent documentation pages
+  /v1/agents/{agent}/docs/{page}:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read one bundled agent documentation page
+  /v1/agents/{agent}/functions/{function}:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Call a deterministic screen function
+  /v1/agents/{agent}/icon:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Get agent icon
+  /v1/agents/{agent}/invoke:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Run a stateless one-shot invocation
+  /v1/agents/{agent}/llms.txt:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Dynamic integration guide compiled from this agent's manifest
+  /v1/agents/{agent}/skills:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List user-authored skills for this agent
+  /v1/agents/{agent}/skills/{skill}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Delete a user-authored skill
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read a user-authored skill
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create or replace a user-authored skill
+  /v1/agents/{agent}/snippets:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List user-saved prompt snippets
+  /v1/agents/{agent}/snippets/{snippet}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Delete a prompt snippet
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create or update a prompt snippet
+  /v1/audio/transcriptions:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Transcribe speech audio to text
+  /v1/channels/{channel}/link-codes:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create a code that links whoever sends it on the channel to a user (sk_ only)
+  /v1/channels/{channel}/links:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List which user each sender of a channel is (sk_ only)
+  /v1/channels/{channel}/links/{sender}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Unlink a sender (sk_ only)
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read the user of a sender (sk_ only)
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Say which user a sender of a channel is (sk_ only)
+  /v1/channels/{channel}/messages:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Send a message to a linked person who is not writing (sk_ only)
+  /v1/channels/{channel}/messages/{message}:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read whether a message was sent (sk_ only)
+  /v1/channels/{channel}/turns:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Have the agent work for a linked person who is not writing, and answer them (sk_ only)
+  /v1/conversations:
+    post:
+      operationId: createConversation
+      tags: [Conversations]
+      summary: Open a conversation
+      description: |
+        Opens a conversation with an agent. With `message` (or `attachments`), the agent answers it:
+        add `stream: true` to receive the answer as Server-Sent Events on this response, or `wait`
+        to get it in the JSON body. Without either, the call returns at once with `status: running`.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+            example:
+              agent: my-assistant
+              message: Move the doors to 21:00
+              wait: 30
+      responses:
+        '201':
+          description: The conversation, and the turn's outcome when `wait` was set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationCreated'
+            text/event-stream:
+              schema:
+                type: string
+                description: With `stream`, the events of [the stream](/docs/api/api-your-interface#4-render-each-sse-event), `conversation` first.
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listConversations
+      tags: [Conversations]
+      summary: List conversations
+      description: The user's conversations, most recently active first.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: agent
+          in: query
+          description: Only the conversations with this agent.
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Only the conversations whose title or messages contain this text, case ignored.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of conversations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConversationSummary'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/conversations/{conversation}:
+    parameters:
+      - $ref: '#/components/parameters/Conversation'
+    get:
+      operationId: getConversation
+      tags: [Conversations]
+      summary: Read a conversation
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateConversation
+      tags: [Conversations]
+      summary: Rename it, or change its model
+      description: Only while no turn runs (`409` otherwise). Send at least one field.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                model:
+                  type: string
+                  description: A model id the agent allows, as on creation.
+                reasoning_effort:
+                  type: string
+                  enum: [none, minimal, low, medium, high, xhigh]
+            example:
+              title: Friday night schedule
+      responses:
+        '200':
+          description: The conversation, changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteConversation
+      tags: [Conversations]
+      summary: Delete a conversation
+      description: Deletes the conversation and every sub-agent conversation it started. It cannot be undone.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/conversations/{conversation}/agents:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List sub-agent runs of this conversation
+  /v1/conversations/{conversation}/approvals/{approval}:
+    parameters:
+      - $ref: '#/components/parameters/Conversation'
+      - name: approval
+        in: path
+        required: true
+        description: The card's `id`, from `approval.requested` or `pending_approvals`.
+        schema:
+          type: string
+    post:
+      operationId: decide
+      tags: [Conversations]
+      summary: Answer a card
+      description: |
+        Approves or denies a card, answers a question, or returns a client tool's output.
+        The turn goes on: `stream` and `wait` follow it as on a message.
+        What to send for each card is in [Question](/docs/api/api-your-interface#question-kind-question).
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+            examples:
+              approve:
+                summary: Approve a tool call
+                value:
+                  decision: approve
+              choices:
+                summary: Pick several choices
+                value:
+                  answer: ['Paris, France', Lyon]
+              form:
+                summary: Fill a form
+                value:
+                  answer:
+                    shop_name: Awa Shop
+                    opening_year: 2019
+      responses:
+        '200':
+          description: The conversation, and the turn's outcome when `wait` was set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationTurn'
+            text/event-stream:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/conversations/{conversation}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Conversation'
+    post:
+      operationId: cancelTurn
+      tags: [Conversations]
+      summary: Stop the running turn
+      description: 'The turn ends with `turn.ended` `status: interrupted`. Nothing happens when none runs.'
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/conversations/{conversation}/compact:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Trigger context compaction on this conversation
+  /v1/conversations/{conversation}/context:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read exact context window size, model limit, pressure, compaction point and part-by-part
+        token breakdown
+  /v1/conversations/{conversation}/events:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Stream or replay conversation SSE events (since, until=now|settled, agents=all)
+  /v1/conversations/{conversation}/export:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Export conversation transcript as markdown or json, or its recording as session events
+        (JSON lines) for a replay
+  /v1/conversations/{conversation}/feedback:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Record up, down or none rating on a message
+  /v1/conversations/{conversation}/files:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List and search files in the conversation workspace
+  /v1/conversations/{conversation}/files/content:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read a text file in the conversation workspace
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create or update a file in the conversation workspace
+  /v1/conversations/{conversation}/files/diff:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Inspect pending shadow-workspace file changes or unified diff
+  /v1/conversations/{conversation}/files/history:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List the approved revisions of one workspace file, oldest first; revision is the number
+        revert takes
+  /v1/conversations/{conversation}/files/link:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Mint a short-lived signed download URL for a workspace file
+  /v1/conversations/{conversation}/files/ops:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Move or delete a file in the conversation workspace
+  /v1/conversations/{conversation}/files/review:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Approve, reject, commit or revert workspace changes
+  /v1/conversations/{conversation}/fork:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Fork a new conversation before a given sequence number
+  /v1/conversations/{conversation}/memory:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Inspect conversation memory, facts, goal and todos
+  /v1/conversations/{conversation}/messages:
+    parameters:
+      - $ref: '#/components/parameters/Conversation'
+    post:
+      operationId: sendMessage
+      tags: [Conversations]
+      summary: Send a message
+      description: |
+        The agent answers it. While a turn runs, the message waits in the queue (`message.queued`),
+        unless `mid_turn_mode` says otherwise. `stream` and `wait` work as on creation.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TraceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+            example:
+              message: And open the bar at 20:30
+              client_message_id: msg_01JFQ8
+              wait: 30
+      responses:
+        '200':
+          description: The message, and the turn's outcome when `wait` was set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Turn'
+            text/event-stream:
+              schema:
+                type: string
+                description: With `stream`, the events of the turn, `conversation` first.
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listMessages
+      tags: [Conversations]
+      summary: Read the history
+      description: |
+        The messages, oldest first. With `include=parts`, each message also carries its `parts`
+        (text, reasoning, tool calls, cards, files) ready to render, and the body carries the
+        conversation's fields: one call redraws a whole screen.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: include
+          in: query
+          schema:
+            type: string
+            enum: [parts]
+        - name: after
+          in: query
+          description: Only the messages after this message id. Pass `next_cursor` to read the next page.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of messages. With `include=parts`, also the conversation's fields.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  <<: *conversation
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Message'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/conversations/{conversation}/pins:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List pinned messages in this conversation
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Pin or unpin a message
+  /v1/conversations/{conversation}/queue:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List messages waiting in the turn queue
+  /v1/conversations/{conversation}/queue/{entry}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Cancel a queued message
+  /v1/conversations/{conversation}/replay:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: End deterministic replay
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read deterministic replay status
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Load deterministic replay
+  /v1/conversations/{conversation}/replay/history:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Give a new conversation a recorded conversation's history up to its before-th message
+  /v1/conversations/{conversation}/tasks:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List background tasks launched in this conversation
+  /v1/conversations/{conversation}/tasks/{task}/cancel:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Cancel a background task
+  /v1/conversations/{conversation}/voice:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Open a live voice room for this conversation
+  /v1/events:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Stream live SSE events across all conversations of the caller
+  /v1/files:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Upload an attachment (raw binary body or multipart/form-data)
+  /v1/files/{hash}:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Download an attachment belonging to a conversation
+  /v1/knowledge:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List accessible knowledge bases
+  /v1/knowledge/{kb}/documents:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List documents in a knowledge base
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Index an uploaded file_hash or website URL into a knowledge base
+  /v1/knowledge/{kb}/documents/{document}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Delete a document from a knowledge base
+  /v1/knowledge/{kb}/search:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Query a knowledge base
+  /v1/llms.txt:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Client integration guide for engineers and coding agents
+  /v1/me:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Current caller identity, preferences, plan and quota usage
+    patch:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Update caller time zone and locale
+  /v1/openapi.json:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: OpenAPI 3.1 specification
+  /v1/plans:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List project plans (sk_ only)
+  /v1/plans/{plan}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Delete a project plan (sk_ only)
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create or replace a project plan (sk_ only)
+  /v1/users:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List project end users (sk_ only)
+  /v1/users/{user}:
+    delete:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Delete project end user, conversations, skills and tokens (sk_ only)
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Get project end user (sk_ only)
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create or update project end user and verified claims (sk_ only)
+  /v1/users/{user}/launch:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Create a one-time sign-in launch URL for an allowed web origin (sk_ only)
+  /v1/users/{user}/plan:
+    put:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Assign a project plan to an end user (sk_ only)
+  /v1/users/{user}/sign-out:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Revoke all active tokens of a project end user at once (sk_ only)
+  /v1/users/{user}/token:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Mint a scoped client bearer token (eut_) for Web, Desktop or Terminal (sk_ only)
+  /v1/users/{user}/usage:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read plan counters and limits of an end user (sk_ only)
+  /v1/workspace:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Inspect a local working directory, child folders, and Git branch metadata (allow_workdir
+        only)
+  /v1/workspace/files:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: List and search files in a local working directory before opening a conversation (allow_workdir
+        only)
+  /v1/workspace/files/content:
+    get:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Read a text file in a local working directory before opening a conversation (allow_workdir
+        only)
+  /v1/workspace/git-init:
+    post:
+      responses:
+        '200':
+          description: Success
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: Error
+      summary: Initialize a Git repository in a local working directory (allow_workdir only)
