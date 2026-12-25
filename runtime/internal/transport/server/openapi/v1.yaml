@@ -2551,7 +2551,7 @@ components:
         <<: *event_fields
         child_conversation:
           type: string
-          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages, follow its events and answer its approvals.
         child_agent:
           type: string
           description: The sub-agent, the same on every stream.
@@ -2575,7 +2575,7 @@ components:
         <<: *event_fields
         child_conversation:
           type: string
-          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages, follow its events and answer its approvals.
         child_agent:
           type: string
           description: The sub-agent, the same on every stream.
@@ -2612,7 +2612,7 @@ components:
         <<: *event_fields
         child_conversation:
           type: string
-          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages, follow its events and answer its approvals.
         child_agent:
           type: string
           description: The sub-agent, the same on every stream.
