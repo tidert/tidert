@@ -39,7 +39,9 @@ type account struct {
 	appSecret   string
 	verifyToken string
 	listButton  string
-	api         string
+	// api is the address of the Graph API, its version included.
+	api     string
+	version string
 	// anyHost lets media come from any address: only when api_base is not Meta's.
 	anyHost bool
 	host    channel.Host
@@ -88,7 +90,11 @@ func (p *plugin) Open(ctx context.Context, in channel.Instance, host channel.Hos
 		return channel.Errorf(channel.CodeConfig, "api_base must be an http(s) address")
 	}
 	a.anyHost = base != defaultAPIBase
-	a.api = base + "/" + cmp.Or(setting("api_version"), defaultVersion)
+	a.version = cmp.Or(setting("api_version"), defaultVersion)
+	if !versionForm.MatchString(a.version) {
+		return channel.Errorf(channel.CodeConfig, "api_version must be a version of Meta's Graph API, such as %s", defaultVersion)
+	}
+	a.api = base + "/" + a.version
 	if in.New {
 		if err := a.owned(ctx); err != nil {
 			return err
