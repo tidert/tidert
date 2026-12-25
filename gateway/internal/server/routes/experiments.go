@@ -27,6 +27,8 @@ type variantStats struct {
 	PeakPromptToken int64    `json:"peak_prompt_tokens"`
 	LatencyP50MS    int64    `json:"latency_p50_ms"`
 	LatencyP95MS    int64    `json:"latency_p95_ms"`
+	LatencyP50NS    int64    `json:"latency_p50_ns"`
+	LatencyP95NS    int64    `json:"latency_p95_ns"`
 	latencies       []int64
 	messages        map[string]bool
 	sessions        map[string]bool
@@ -102,13 +104,13 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), `+rootSessionSQL+`, '', COALESCE(trace_id, ''),
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
-		       total_cost_usd, latency_ms, (error_class IS NOT NULL AND error_class <> '')
+		       total_cost_usd, COALESCE(latency_ns, latency_ms * 1000000), (error_class IS NOT NULL AND error_class <> '')
 		FROM gateway_usage_events
 		WHERE experiment = $1
 		UNION ALL
 		SELECT m.variant, COALESCE(u.client_version, ''), m.session_id, COALESCE(m.source_session_id, ''), COALESCE(u.trace_id, ''),
 		       u.prompt_tokens, u.completion_tokens, u.cache_read_tokens, u.cache_write_tokens,
-		       u.total_cost_usd, u.latency_ms, (u.error_class IS NOT NULL AND u.error_class <> '')
+		       u.total_cost_usd, COALESCE(u.latency_ns, u.latency_ms * 1000000), (u.error_class IS NOT NULL AND u.error_class <> '')
 		FROM gateway_experiment_sessions m
 		JOIN gateway_usage_events u ON u.external_sid = m.session_id
 		  OR (u.external_sid >= m.session_id || '::' AND u.external_sid < m.session_id || ':;')
@@ -187,8 +189,10 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 			v.CacheReadShare = float64(v.CacheRead) / float64(v.PromptTokens)
 		}
 		sort.Slice(v.latencies, func(i, j int) bool { return v.latencies[i] < v.latencies[j] })
-		v.LatencyP50MS = v.latencies[len(v.latencies)/2]
-		v.LatencyP95MS = v.latencies[(len(v.latencies)*95)/100]
+		v.LatencyP50NS = v.latencies[len(v.latencies)/2]
+		v.LatencyP95NS = v.latencies[(len(v.latencies)*95)/100]
+		v.LatencyP50MS = v.LatencyP50NS / int64(time.Millisecond)
+		v.LatencyP95MS = v.LatencyP95NS / int64(time.Millisecond)
 		for ver := range v.versions {
 			v.Versions = append(v.Versions, ver)
 		}

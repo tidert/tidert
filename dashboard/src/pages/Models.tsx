@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Group, Layers, List, Pencil, Plus, Search, Trash2, X, FileText } from "lucide-react";
@@ -525,7 +526,7 @@ function ModelForm({
                 <Badge variant="secondary" className="font-mono text-[9px]">
                   OK
                 </Badge>
-                <span className="text-muted-foreground">{previewResult.latency_ms}ms</span>
+                <span className="text-muted-foreground">{dur(exactMs(previewResult))}</span>
                 {previewResult.credential_label && (
                   <>
                     <span className="text-muted-foreground">·</span>
