@@ -25,6 +25,8 @@ func TestLoad_AValueItCannotReadStopsTheGatewayInsteadOfBeingIgnored(t *testing.
 		"TIDE_GATEWAY_PROVIDER_TIMEOUT_S":     "5min",
 		"TIDE_GATEWAY_ALLOW_LOOPBACK":         "maybe",
 		"TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S": "2s",
+		"TIDE_GATEWAY_GLOBAL_COST_PERIOD":     "weekly",
+		"TIDE_GATEWAY_LOG_LEVEL":              "verbose",
 	} {
 		t.Run(key, func(t *testing.T) {
 			t.Setenv(key, v)

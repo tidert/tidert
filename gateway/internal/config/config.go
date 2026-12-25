@@ -149,7 +149,7 @@ func Load() Config {
 		ListenAddr:          getString("TIDE_GATEWAY_ADDR", ":8002"),
 		Dashboard:           strings.ToLower(strings.TrimSpace(getString("TIDE_GATEWAY_DASHBOARD", "auto"))),
 		DashboardConfigFile: getString("TIDE_GATEWAY_DASHBOARD_CONFIG", ""),
-		LogLevel:            getString("TIDE_GATEWAY_LOG_LEVEL", "info"),
+		LogLevel:            env.OneOf("TIDE_GATEWAY_LOG_LEVEL", "info", "trace", "debug", "info", "warn", "error", "fatal", "panic", "disabled"),
 		ShutdownGracePeriod: env.Seconds("TIDE_GATEWAY_SHUTDOWN_GRACE_S", 15),
 		ReadHeaderTimeout:   env.Seconds("TIDE_GATEWAY_READ_HEADER_S", 10),
 		ReadTimeout:         env.Seconds("TIDE_GATEWAY_READ_S", 60),
@@ -210,7 +210,7 @@ func Load() Config {
 		TrustProxyHeaders: env.Strict("TIDE_GATEWAY_TRUST_PROXY_HEADERS"),
 
 		GlobalCostCapUSD: env.Float("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
-		GlobalCostPeriod: getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
+		GlobalCostPeriod: env.OneOf("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly", "daily", "monthly"),
 
 		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", ""),
 		PriceCheckInterval: env.Seconds("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),

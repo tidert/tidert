@@ -87,7 +87,7 @@ func Load() Config {
 	var env envvar.Reader
 	cfg := Config{
 		ListenAddr:           getString("TIDE_MODAL_ADDR", ":8003"),
-		LogLevel:             getString("TIDE_MODAL_LOG_LEVEL", "info"),
+		LogLevel:             env.OneOf("TIDE_MODAL_LOG_LEVEL", "info", "trace", "debug", "info", "warn", "error", "fatal", "panic", "disabled"),
 		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
 		DBMaxConns:           firstConns("TIDE_MODAL_DB_MAX_CONNS", "TIDE_GATEWAY_DB_MAX_CONNS"),
 		JWKSURL:              getString("TIDE_GATEWAY_AUTH_JWKS_URL", ""),
@@ -126,7 +126,7 @@ func Load() Config {
 		PreAuthIPBurst:         env.Int("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
 		TrustProxyHeaders:      env.Strict("TIDE_GATEWAY_TRUST_PROXY_HEADERS"),
 		GlobalCostCapUSD:       env.Float("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
-		GlobalCostPeriod:       getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
+		GlobalCostPeriod:       env.OneOf("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly", "daily", "monthly"),
 		UsageRecorderWorkers:   env.Int("TIDE_MODAL_USAGE_WORKERS", 4),
 		UsageRecorderQueueSize: env.Int("TIDE_MODAL_USAGE_QUEUE", 16384),
 	}
@@ -151,8 +151,6 @@ func firstConns(keys ...string) int32 {
 	}
 	return 0
 }
-
-
 
 // parseJSONStringList accepts both bare comma-separated values and
 // a JSON-encoded array (the form used by Pydantic on the Python

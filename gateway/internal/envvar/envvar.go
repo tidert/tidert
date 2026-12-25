@@ -88,3 +88,17 @@ func (r *Reader) Seconds(key string, fallbackSec int) time.Duration {
 	}
 	return time.Duration(n) * time.Second
 }
+
+func (r *Reader) OneOf(key, fallback string, allowed ...string) string {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if v == "" {
+		return fallback
+	}
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	r.errs = append(r.errs, fmt.Errorf("%s must be one of %s, not %q", key, strings.Join(allowed, ", "), os.Getenv(key)))
+	return fallback
+}
