@@ -49,19 +49,6 @@ type conn struct {
 	session *mcpsdk.ClientSession
 }
 
-func dial(ctx context.Context, spec connectSpec) (*conn, error) {
-	tr, err := buildTransport(spec)
-	if err != nil {
-		return nil, err
-	}
-	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: clientName, Version: clientVersion}, nil)
-	session, err := client.Connect(ctx, tr, nil)
-	if err != nil {
-		return nil, classify(err)
-	}
-	return &conn{session: session}, nil
-}
-
 func buildTransport(spec connectSpec) (mcpsdk.Transport, error) {
 	switch normTransport(spec.Transport) {
 	case "stdio":
@@ -173,10 +160,6 @@ func (c *conn) readResource(ctx context.Context, uri string) (*mcpsdk.ReadResour
 		return nil, classify(err)
 	}
 	return res, nil
-}
-
-func (c *conn) ping(ctx context.Context) error {
-	return classify(c.session.Ping(ctx, nil))
 }
 
 func (c *conn) close() error {

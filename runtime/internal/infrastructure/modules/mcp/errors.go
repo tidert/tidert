@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os/exec"
 	"regexp"
 	"strings"
 
@@ -30,6 +31,11 @@ func neverTaken(err error) bool {
 	}
 	var op *net.OpError
 	return errors.Is(err, mcpsdk.ErrSessionMissing) || (errors.As(err, &op) && op.Op == "dial")
+}
+
+func notStarted(err error) bool {
+	var exe *exec.Error
+	return errors.As(err, &exe) || errors.Is(err, exec.ErrNotFound)
 }
 
 var localCodes = map[int64]bool{-32003: true, -32004: true, -32005: true}
