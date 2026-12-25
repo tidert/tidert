@@ -1959,7 +1959,7 @@ know.
 | `context` | `tokens`, `window`, `limit`, `pressure`, `window_known`, `compact_at`, `breakdown` | Update the circular context window gauge and its [part-by-part breakdown](/docs/language/context-management#what-the-context-is-made-of) (`total`, `instructions`, `tools`, `summary`, `recalls`, `user`, `last_user`, `assistant`, `tool_calls`, `tool_results`, `media`, `framing`; `exact` is `false` while a part is still being counted). Sent each time the context changes, so several times in a turn. `window` and `compact_at` are left out while the model's window is unknown (`window_known: false`); `limit` and `pressure` are then `0`. |
 | `tool.call` | `id`, `name`, `tool`, `server`, `intent`, `arguments` | Finalize parsed tool arguments and mark execution active on step `id` (use `intent` when present, or `tool` and `server`). |
 | `tool.progress` | `id`, `name`, `tool`, `server`, `status`, `detail`, `live_tokens`, `progress`, `total` | `status: "running"`: the tool says how far it has gone, `progress` out of `total` when it knows it, with a short text in `detail`. `status: "streaming"`: the model is writing a call's arguments, before `tool.call`, with the same `id` and `name`; `detail` is a short preview (a path, a command) and `live_tokens` grows. Upsert the step by `id`. Inside `run_parallel`, each finished sub-call also sends one, `id` being `<call id>:<index>` and `status` `completed` or `errored`. A command's output is not streamed: it arrives in `tool.result`. |
-| `tool.result` | `id`, `name`, `tool`, `server`, `status` (`completed` or `errored`), `duration_ms`, `output`, `result`, `diff`, `files`, `error` | Mark the tool step done. `duration_ms` is the tool's own run time, without an approval wait. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. A call the user denied ends here with `status: "errored"` and an `error` that says so. |
+| `tool.result` | `id`, `name`, `tool`, `server`, `status` (`completed` or `errored`), `duration_ms`, `output`, `result`, `diff`, `files`, `screen`, `error` | Mark the tool step done. `duration_ms` is the tool's own run time, without an approval wait. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. A call the user denied ends here with `status: "errored"` and an `error` that says so. |
 | `turn.retry` | `attempt`, `max`, `message`, `retry_in_ms`, `code` | Update one transient retry banner in place and clear it as soon as the turn resumes or ends. `attempt` is the try about to start, after `retry_in_ms` (2 for the first retry), out of `max` tries in all; `code` and `message` are those of the [`error` event](#error-codes-on-the-error-event). |
 | `mode.changed` | `mode`, `label` | Update the active mode selector in the composer. |
 | `widget.updated` | `id`, `kind`, `state` | Reserved: no part of the runtime sends it today. |
@@ -2009,6 +2009,39 @@ code needs a change first.
 For an end user of a published agent, the `message` of a billing,
 configuration or authentication error is "This assistant is not available
 right now.", never its cause.
+
+### Show the screen of a tool
+
+When an MCP server has [`screens: true`](/docs/language/mcp#tools-that-show-a-screen),
+the `tool.result` of a tool that has a page carries
+`screen: {uri, result}`. To show it:
+
+1. Read the page. The answer holds its HTML in `result.contents[0].text`,
+   and the sites it may reach in `result.contents[0]._meta.ui.csp`:
+
+   ```bash
+   curl -X POST "$RUNTIME_URL/v1/conversations/$CONVERSATION/screens/$CALL_ID" \
+     -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
+     -d '{"method":"resources/read","params":{"uri":"ui://shop/board.html"}}'
+   ```
+
+2. Display it in a sandboxed frame, on another origin than your
+   application, with a content security policy made from that list. The
+   page is code you did not write: never insert it in your own page. The
+   `AppBridge` of the `@modelcontextprotocol/ext-apps` package speaks
+   with the page.
+3. Give the page the arguments of the `tool.call`, then `screen.result`.
+4. Send each `tools/call` and `resources/read` of the page to the same
+   route, and give the page the `result` of the answer.
+
+The page only reaches the MCP server of its own call. Its calls follow
+the agent's rules: one that needs an approval sends `approval.requested`,
+and the route answers after the user decides. A refused call answers `422`
+with `tool_failed`.
+
+What the page writes to the conversation (`ui/message`) is a message of
+the user: send it with `POST /v1/conversations/{conversation}/messages`,
+after asking them.
 
 ### Clean tool names and parsed results
 
@@ -3145,7 +3178,7 @@ Source: https://tidert.dev/docs/concepts/glossary
 | **Brain** | Model config under `agents[].brain` (provider, model, backend, credentials, context). |
 | **Bundle** | App directory with `app.yaml` and optional `prompts/`, `skills/`, `assets/`. |
 | **Capability** | Permission on tools: `grant`, `deny`, `approve` under `tools.capabilities`. |
-| **Channel** | Background I/O declared under `tools.modules.channels.config.providers` (webhook, cron, rss, telegram, discord, whatsapp, …). |
+| **Channel** | What brings messages or events to an app, declared under `tools.modules.channels.config.providers`. `channel: whatsapp@1` lets people talk with a conversation agent ([guide](/docs/howtos/connect-a-channel)); `adapter: cron` starts a background app on an event ([adapters](/docs/language/channels)). |
 | **Compaction** | Summarising or trimming old messages when context fills up (`brain.context` / `compact_context` hooks). |
 | **Context window** | Token budget for a model call. Often set via `agents[].brain.context`. |
 | **Coordinator** | Agent that delegates with the `agent` tool (`role: coordinator`). Can only spawn ids listed in its own `delegate_to` - see [Multi-agent](/docs/language/multi-agent). |
@@ -3218,8 +3251,10 @@ Details: [Built-in tools](/docs/language/builtin-tools),
 
 Under `tools.modules.channels.config.providers`, adapters such as
 **webhook**, **cron**, **rss**, **telegram**, **discord**,
-**whatsapp**, and **connector** are the supported shapes. See
-[Channels](/docs/language/channels).
+**whatsapp**, and **connector** start a background app. See
+[Channels](/docs/language/channels). To let people talk with an agent on
+WhatsApp, Telegram or another platform, declare a `channel:` there instead:
+[Connect a messaging channel](/docs/howtos/connect-a-channel).
 
 ## Next steps
 
@@ -3809,7 +3844,7 @@ folder of the user that runs the runtime.
 | `server.host` | `127.0.0.1` | Address the API listens on. With `auth.enabled` off, the runtime refuses any address but a loopback one. |
 | `server.port` | `8000` | Port the API listens on. |
 | `server.profile` | (from auth and cloud) | `local` or `server`: the sizing defaults. Unset, `local` when `server.cloud` and `auth.enabled` are both off. Any other value stops the start. |
-| `server.public_base_url` | | The address your product and the gateway reach, such as `https://agents.example.com`. Used in links the runtime writes, as the issuer of the tokens it signs for the gateway and for token exchange, and to publish their keys at `/.well-known/jwks.json`. Set it in production. |
+| `server.public_base_url` | | The address your product and the gateway reach, such as `https://agents.example.com`. Used in links the runtime writes, as the issuer of the tokens it signs for the gateway and for token exchange, and to publish their keys at `/.well-known/jwks.json`. Set it in production, with `auth.enabled` on: with authentication off, the runtime answers anyone who comes through this address. |
 | `server.web_base_url` | | The address of your web front end, when it differs from `public_base_url`. Used for links a person opens in a browser (connector sign-ins). |
 | `server.cloud` | `false` | Marks a host shared by many tenants: workspace rules are added to every agent, built-in apps are re-installed at each version, and commands get resource limits (cgroups). |
 | `server.sandbox_network_apps` | all apps | On a server with authentication, agents' commands run in a sandbox that keeps them off private addresses. Listing app ids here lets only those apps' commands reach the internet; `*` means all. |
@@ -4179,7 +4214,7 @@ descriptions to `url`.
 | `tool_search.decision.url` | | A decision endpoint: your gateway's `/v1/decisions`, or another compatible one. |
 | `tool_search.decision.model` | | Model at that endpoint. |
 | `tool_search.decision.api_key_env` | | Name of the environment variable holding its key. The key itself never goes in the file. |
-| `tool_search.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#gateway-tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
+| `tool_search.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#authgateway_tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
 | `tool_search.decision.candidates` | `20` | Best results it reorders. |
 | `tool_search.decision.timeout` | `2s` | Longest wait; past it the search keeps its own order. |
 
@@ -4192,7 +4227,7 @@ The decision model the [guard](/docs/language/guard) asks.
 | `guard.decision.url` | | A decision endpoint, as for tool search. |
 | `guard.decision.model` | | Model at that endpoint. |
 | `guard.decision.api_key_env` | | Name of the environment variable holding its key. |
-| `guard.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#gateway-tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
+| `guard.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#authgateway_tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
 | `guard.decision.timeout` | `2s` | Longest wait; past it the guard's `on_failure` applies. |
 
 ## `replay`
@@ -4251,7 +4286,7 @@ ignore `voice.livekit`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `features` | | Optional features, by name: `{name: true}`. No feature is optional in this version: any name stops the start. |
+| `features` | | Optional features, by name: `{name: true}`. The names are in [Feature gates](/docs/versioning#feature-gates); any other stops the start. |
 
 ## `logging`
 
@@ -4361,7 +4396,7 @@ Source: https://tidert.dev/docs/gateway/access
 ## API keys
 
 API keys are off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. Without it the
-API Keys page answers `404 page not found`.
+API Keys page says that keys are off.
 
 ![API keys: every key, its owner, prefix, scopes and status](/img/gateway/api-keys.webp)
 
@@ -4376,9 +4411,11 @@ code `forbidden_scope`:
 
 | Scope | Allows |
 | --- | --- |
-| `chat:write` | `POST /v1/chat/completions` |
+| `chat:write` | `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/messages` and `/v1/embeddings`; sending traces and feedback (`POST /v1/traces`, `POST /v1/feedback`) |
+| `embeddings:write` | `POST /v1/embeddings` only |
+| `count_tokens:write` | `POST /v1/count_tokens` and `POST /v1/messages/count_tokens` |
 | `models:read` | `GET /v1/models` |
-| `usage:read` | `GET /v1/usage/*`: the key owner's own usage |
+| `usage:read` | The key owner's own usage, quota, traces and feedback: `GET /v1/usage/me*`, `/v1/quota/me`, `/v1/generation`, `/v1/traces*`, `/v1/feedback*` |
 | `audio:write` | Transcription, speech and translation |
 | `images:write` | Image generation and edits |
 | `videos:write` | Video generation |
@@ -4869,14 +4906,16 @@ Source: https://tidert.dev/docs/gateway/gateway-index
 | --- | --- |
 | **One API for every provider** | Clients call an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) with a stable alias such as `default` or `fast`. The gateway turns the alias into a real model at a real provider. |
 | **Keys stay in one place** | Provider keys are encrypted at rest and never leave the gateway. The dashboard only ever shows masked values. |
-| **Failover** | An alias can have several routes, possibly at different providers. When the first one fails, the next one answers, and a route that keeps failing is set aside until it recovers. |
+| **Failover** | An alias can have several routes, possibly at different providers. When the first one fails, the next one answers, and a route that keeps failing is set aside for a while before it is tried again. |
 | **Cost per call** | Each call is priced from the tokens it used and the prices you set, then attributed to a user, an app, a session and an agent. |
 | **Plans and quotas** | Plans cap requests, tokens or dollars per minute, hour, day, week or month. A call past the cap is refused with `429` before it reaches a provider. |
 | **Traces** | Every call, and every step an agent reports, can be recorded and opened in the dashboard: the messages, the tool calls, the context size and what each part cost. |
 
 The gateway is a single Go binary (`tide-gateway`) with its own database
 (SQLite for one machine, PostgreSQL for several instances). The dashboard is a
-separate web app that talks to the gateway's admin API.
+web app that talks to the gateway's admin API. The quickstart runs it as its
+own service; from the release after v0.6.2 the gateway can also serve it itself
+(`TIDE_GATEWAY_DASHBOARD`).
 
 ## How the runtime uses it
 
@@ -4890,7 +4929,7 @@ Other clients, such as your own backend, a script or a coding tool, call the
 same API with a gateway API key.
 
 `/v1/messages` (the Anthropic Messages API), `/v1/responses` and
-`/v1/embeddings` are on `main` and ship in the release after v0.5.0.
+`/v1/embeddings` are served too, since v0.6.0.
 
 ## In this section
 
@@ -4936,7 +4975,7 @@ that the installer puts in `~/.local/bin` serves the dashboard itself, at
 them in a file only you can read, then start it on this machine alone:
 
 ```bash
-umask 077
+mkdir -p ~/.tide && umask 077
 printf 'TIDE_GATEWAY_ADMIN_KEY=%s\nTIDE_GATEWAY_MASTER_KEY=%s\n' \
   "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > ~/.tide/gateway.env
 set -a; . ~/.tide/gateway.env; set +a
@@ -4951,7 +4990,7 @@ this machine serves the dashboard only with `TIDE_GATEWAY_DASHBOARD=on`
 and colour, see [The dashboard](/docs/gateway/dashboard#put-your-brand-on-it).
 
 Two features are off by default. Turn them on before you go further, or
-the Traces page stays empty and the API Keys page answers `404 page not found`.
+the Traces page stays empty and the API Keys page says that keys are off.
 Create `deploy/quickstart/compose.override.yaml`:
 
 ```yaml
@@ -5031,7 +5070,9 @@ Go to **API Keys → New key**, give it a name and keep the default scopes
 
 ![The New API key dialog with its scopes](/img/gateway/dialog-apikey.webp)
 
-The token (`sk-tide-…`) is shown once. Keep it somewhere safe.
+The token (`sk-tide-…`) is shown once. Keep it somewhere safe, and put it in
+`TIDE_KEY` for the next step: `read -rs TIDE_KEY` then paste it, so it stays
+out of your shell history.
 
 ## 6. Make a call
 
@@ -5364,6 +5405,15 @@ request. Then timelines and top lists by user, provider and model, latency
 percentiles per provider, errors per provider and an hour-by-weekday heatmap.
 Every table can be exported.
 
+Each call's duration and the time to its first streamed token are kept to the
+nanosecond, and averages and percentiles are computed from those exact values.
+`GET /admin/usage/latency-stats` and `GET /v1/usage/me/latency-stats` return
+them as `p50_ns`, `p95_ns`, `p99_ns`, `max_ns` and `first_token_p50_ns`,
+`first_token_p95_ns`, `first_token_p99_ns`, next to `p50_ms`, `p95_ms`,
+`p99_ms` and `max_ms`, the same values rounded to whole milliseconds. Calls
+recorded before this version kept only whole milliseconds, cut rather than
+rounded, and are counted as such.
+
 ![Tokens by provider and by model, cost timeline and latency per provider](/img/gateway/usage-2.webp)
 
 ## Users
@@ -5580,9 +5630,29 @@ A plan can also set:
 
 | Field | Effect |
 | --- | --- |
-| `concurrent_sessions` | How many conversations a user may have open at once. |
+| `concurrent_sessions` | How many conversations a user may have open at once. See [Conversations open at once](#conversations-open-at-once). |
+| `session_idle_seconds` | How long a conversation stays open after its last call ends, from 1 to 604800. Default 300. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
 | `models` | Different limits per model alias, for example a tighter cap on an expensive model. |
+
+## Conversations open at once
+
+A conversation is the calls that carry the same `X-Runtime-Session-Id`
+header, or `X-Session-Id`, the same id the [Sessions](/docs/gateway/monitor) page
+groups. A conversation is open while one of its calls is running and for
+`session_idle_seconds` after its last call ends.
+
+With `"concurrent_sessions": 2`, a user's third conversation is refused
+while two are open, with `429`, the type `concurrent_sessions_exceeded` and a
+`Retry-After` that says the earliest a place can free up. A conversation that
+is already open is never refused by this limit, a call refused by another
+limit opens nothing, and calls without a session id are not counted.
+
+Several gateways on one database share their open conversations through it,
+every `TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S` seconds. In the moments between
+two exchanges, one more conversation than the limit can open on another
+gateway. A gateway that stops releases its conversations within three
+intervals.
 
 ## Which keys a plan may use
 
@@ -5666,7 +5736,10 @@ to the full module reference instead of repeating it.
 | Give an agent a knowledge base of your documents | [Give an agent a knowledge base](/docs/howtos/howtos-rag) |
 | Attach files to a chat session (paperclip menu)  | [Attach files to chat](/docs/howtos/attach-files-to-chat)     |
 | Replay a conversation on a new runtime or model | [Replay a conversation](/docs/howtos/replay-a-conversation) |
+| Give your product an agent: your users, your tools, your page | [Connect your SaaS, end to end](/docs/howtos/connect-your-saas) |
 | Install an MCP server (app or per user)          | [Install an MCP server](/docs/howtos/install-an-mcp-server)   |
+| Talk to an agent on Telegram, from the installation to the first answer | [Your agent on Telegram](/docs/howtos/telegram-agent) |
+| Put an agent on WhatsApp, from the Meta account to production | [Your agent on WhatsApp](/docs/howtos/whatsapp-agent) |
 | Let people write to your agent from a messaging platform | [Connect a messaging channel](/docs/howtos/connect-a-channel) |
 | Write a channel for a new platform, in any language | [Write a channel](/docs/howtos/write-a-channel) |
 | Sign your users in with Supabase, Auth0, Clerk…  | [Use your existing users](/docs/howtos/use-your-existing-users) |
@@ -6217,6 +6290,9 @@ the diff review and file panels.
 Source: https://tidert.dev/docs/howtos/connect-a-channel
 ========================================================================
 
+Starting from nothing? [Your agent on WhatsApp](/docs/howtos/whatsapp-agent) and [your agent on Telegram](/docs/howtos/telegram-agent) go from
+the installation to the first answer.
+
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
 ## How it works
@@ -6259,7 +6335,8 @@ directory. Copy it to `~/.tide/channels/<name>/<version>/`:
 
 ```bash
 mkdir -p ~/.tide/channels/chatbox
-cp -r runtime/pkg/channel/examples/chatbox ~/.tide/channels/chatbox/1.0.0
+git clone --depth 1 https://github.com/tidert/tidert.git
+cp -r tidert/runtime/pkg/channel/examples/chatbox ~/.tide/channels/chatbox/1.0.0
 ```
 
 `chatbox` is an example channel in Python, for a platform that posts JSON. An upgrade of the runtime never writes in
@@ -6283,11 +6360,12 @@ tools:
               users: { mode: linked }
 ```
 
-Then set the secrets, for an app named `support`:
+Then set the secrets, for an app named `support`. Each command asks for its value, so that it does not stay in the history of
+your terminal:
 
 ```bash
-tide secret set support CHATBOX_TOKEN <the platform's token>
-tide secret set support PROJECT_KEY sk_...
+tide secret set support CHATBOX_TOKEN
+tide secret set support PROJECT_KEY
 ```
 
 - `channel` is the name and the version: `chatbox@1` takes the highest installed `1.x.y`, read when `tide-background` starts.
@@ -6306,7 +6384,7 @@ https://agents.example.com/channels/support.chat
 A platform names a person by its own id, such as a phone number. Your server tells the runtime, once, which user that
 is. The runtime keeps it: no request goes to your server when the person writes.
 
-**You know the sender's id.** Link it:
+**You know the sender's id**, and your product has proof that it is theirs, such as a code sent to their number. Link it:
 
 ```bash
 curl -X PUT "https://agents.example.com/v1/channels/support.chat/links/33612345678" \
@@ -6326,8 +6404,10 @@ curl -X POST "https://agents.example.com/v1/channels/support.chat/link-codes" \
 
 The code works when it is the whole message, or after `/start`.
 
-Write the sender exactly as the channel receives it: `33612345678` and `+33612345678` are two senders. To see the
-right form, link one person with a code and read `GET /v1/channels/support.chat/links`.
+Write the sender as the channel receives it. A channel that knows people by phone number, such as WhatsApp, takes any
+writing of the number with its country code: `+33 6 12 34 56 78` and `33612345678` are the same sender. On the others,
+two texts that differ are two senders. To see the right form, link one person with a code and read
+`GET /v1/channels/support.chat/links`.
 
 Every endpoint is in [Channel links](/docs/api/api-users#channel-links).
 
@@ -6521,8 +6601,9 @@ worked) and `bad_code_text` (it did not).
 
 ### Decide on each message
 
-Links are enough for most products. Use `resolver` when your server must see each message first, for example to answer
-some of them without the agent. It adds the time of one request to each message.
+Links are enough when the agent has no tool that acts for the person. Use `resolver` when its tools read or change the data
+of the person who writes: your server then gives a token of that person with each message, and the tools run with their
+rights. It also lets your server answer some messages without the agent. It adds the time of one request to each message.
 
 ```yaml
 users:
@@ -6533,7 +6614,16 @@ users:
 ```
 
 The runtime posts the sender, the user it knows for them and the message, signed as the
-[Standard Webhooks](https://www.standardwebhooks.com) specification says. Your server answers one of these:
+[Standard Webhooks](https://www.standardwebhooks.com) specification says. **Check the signature** before you answer: the
+answer holds a token. [This example](/docs/howtos/whatsapp-agent#your-server-decides-tools-with-the-persons-rights) does it. The `type`
+says why the runtime asks:
+
+| `type` | Why |
+| --- | --- |
+| `message` | A person wrote. When your server [asked the agent to work](#have-the-agent-work-first), the `type` inside `message` is `turn`. |
+| `token` | The `token` of a person has expired while the agent works for them. Answer `run` with the same `user` and a new `token`. |
+
+Your server answers one of these:
 
 ```json
 { "action": "run", "user": "u_123", "context": { "city": "Lyon" } }
@@ -6619,7 +6709,8 @@ Source: https://tidert.dev/docs/howtos/connect-telegram
 
 The runtime ships with a Telegram channel for the Bot API. In this guide you connect a Telegram bot to an app. Read
 [How to connect a messaging channel](/docs/howtos/connect-a-channel) first: links, context, files and events work as described
-there.
+there. For a first agent, with every command from the installation to the first answer, follow
+[Your agent on Telegram, from zero](/docs/howtos/telegram-agent).
 
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
@@ -6741,18 +6832,22 @@ The runtime ships with a WhatsApp channel for the Meta Cloud API. In this guide 
 app. Read [How to connect a messaging channel](/docs/howtos/connect-a-channel) first: links, context, files and events work
 as described there.
 
+Never done this at Meta? [Your agent on WhatsApp, from zero](/docs/howtos/whatsapp-agent) gives every step, from the installation to
+production.
+
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
 ## 1. Get four values from Meta
 
-In your app on [developers.facebook.com](https://developers.facebook.com), with the WhatsApp product added:
+In your app on [developers.facebook.com](https://developers.facebook.com), made for the use case **Connect with customers
+through WhatsApp**:
 
 | Setting | Where |
 | --- | --- |
 | `phone_number_id` | WhatsApp, API setup. It is the id of the number, not the number. |
-| `access_token` | A system user of your business, with the `whatsapp_business_messaging` permission. The token shown in API setup is temporary. |
+| `access_token` | [A system user](/docs/howtos/whatsapp-agent#7-replace-the-temporary-token) of your business, with the permissions `whatsapp_business_messaging` and `whatsapp_business_management`. The token shown in API setup is temporary. |
 | `app_secret` | App settings, Basic. The channel refuses every message that is not signed with it. |
-| `verify_token` | You choose it: any long random text. |
+| `verify_token` | You make it: `openssl rand -hex 32`. |
 
 ## 2. Add the channel to the app
 
@@ -6776,7 +6871,8 @@ tools:
               users: { mode: linked }
 ```
 
-Set each secret with `tide secret set <app> <name> <value>`.
+Set each secret with `tide secret set <app> <name>`. The command asks for the value, so that it does not stay in the history
+of your terminal.
 
 | Optional setting | Default | |
 | --- | --- | --- |
@@ -6792,15 +6888,23 @@ For an app named `support` and the provider `phone`, the address is:
 https://agents.example.com/channels/support.phone
 ```
 
-In WhatsApp, Configuration, enter this address and your `verify_token`, then subscribe to the `messages` field. The
+In **Use cases**, **Customize**, **Configuration**, enter this address and your `verify_token`, then subscribe to the `messages` field. The
 runtime must be running: Meta calls the address at once to check it.
+
+Then subscribe your app to the Messaging account that holds the number. Until you do, Meta sends nothing:
+
+```bash
+curl -X POST "https://graph.facebook.com/v27.0/<MESSAGING_ACCOUNT_ID>/subscribed_apps" \
+  -H "Authorization: Bearer $WHATSAPP_TOKEN"
+```
 
 Meta sends the messages of all the numbers of one Meta app to one address. A channel serves one number, and leaves out
 the messages of the others with a line in the log. For several numbers, give each its own address in Meta's settings.
 
 ## 4. Link people
 
-Send a [link code](/docs/howtos/connect-a-channel#4-say-who-is-writing), or link a number that your product already checked:
+Send a [link code](/docs/howtos/connect-a-channel#4-say-who-is-writing), or link a number that your product already checked with a code
+sent to it. A number that someone only typed proves nothing: it may be another person's.
 
 ```bash
 curl -X PUT "https://agents.example.com/v1/channels/support.phone/links/%2B33%206%2012%2034%2056%2078" \
@@ -6855,7 +6959,247 @@ The person sees "typing…" and the read mark while the agent works.
 | Meta cannot validate the address | The runtime is not reachable, or `verify_token` is not the same on both sides |
 | `401` in Meta's webhook log | `app_secret` is wrong |
 | "a message for the number … was left out" in the log | `phone_number_id` is not the number that received the message |
-| "access_token is refused or has expired" | Create a permanent token. Messages wait and are tried again |
+| "access_token is refused or has expired" | [Create a system user's token](/docs/howtos/whatsapp-agent#7-replace-the-temporary-token). Messages wait and are tried again |
+| The address is validated, and nothing arrives | Your app is not subscribed to the Messaging account, or not to the `messages` field |
+| `WhatsApp error 131042` | [Billing at Meta](/docs/howtos/whatsapp-agent#3-what-meta-wants-before-it-delivers): the payment method, the currency or the time zone is missing |
+
+More in [If it does not answer](/docs/howtos/whatsapp-agent#if-it-does-not-answer).
+
+
+========================================================================
+# How to connect your SaaS, end to end
+Source: https://tidert.dev/docs/howtos/connect-your-saas
+========================================================================
+
+Everything here runs in one example, a small shop, that our CI starts and
+checks on every push:
+[Connect your product](https://github.com/tidert/tidert/tree/main/runtime/examples/connect-your-product).
+Run it first if you want to see the result before you build yours.
+
+## How it fits together
+
+```
+ your page ──────► your backend ──────► runtime ──────► model
+                        ▲                  │
+                        └──── /mcp ◄───────┘
+                     with your user's token
+```
+
+| Your product keeps | The runtime does |
+|---|---|
+| Its users and their sign-in | Trusts that sign-in, creates no account |
+| Its data and its rules | Calls your tools with the user's own token |
+| Its interface | Serves the conversation and its live events |
+| The words of an approval | Waits for the decision, then runs the action once |
+
+You write four things: an MCP endpoint, an `app.yaml`, a token exchange on
+your backend, and the chat in your page.
+
+## 1. Choose the tools
+
+A tool is something a user asks for, not a route of your API. Start with
+three to ten.
+
+- **Name it `verb_object`**: `list_orders`, `refund_order`.
+- **Say what it returns** in its description, and where each id comes from:
+  "the id of the order to refund, as `list_orders` gives it". Every id a
+  tool takes must come out of another tool.
+- **Never take the user's id as a parameter.** Read it from the token. The
+  model cannot then ask for someone else's data.
+- **Mark what each tool does** with MCP annotations. The runtime reads them:
+
+| Annotation | Effect |
+|---|---|
+| `readOnlyHint: true` | Low risk, unless the name says `delete_`, `remove_`… Repeated once if the connection drops. |
+| `idempotentHint: true` | Repeated once if the connection drops. |
+| `destructiveHint: true` | High risk: not offered to the agent unless a rule of your `app.yaml` covers it. |
+| none | The name decides: `get_`, `list_`, `search_`… is low, `delete_`, `remove_`… is high, the rest is medium. |
+
+- **Refuse in one plain sentence**, with `isError: true`. The agent reads it
+  and can correct itself: "Order 1043 is already refunded."
+- **Return what the answer needs.** Past 128 KB, the agent reads only the
+  first 6 KB and the last 2 KB, and is told so. Offer a filter or pages.
+
+## 2. Expose them over MCP
+
+Add one endpoint, such as `/mcp`, to the server you already have. There are
+official MCP SDKs for the common languages. Two settings matter:
+
+- **Streamable HTTP, stateless.** Each call stands on its own, so any of
+  your instances can answer it.
+- **Check the bearer token of every request**, as on any route of your API,
+  and answer `401` without a valid one.
+
+This is the whole endpoint of the example, in Go:
+
+```go
+func mcpHandler() http.Handler {
+	tools := mcpsdk.NewStreamableHTTPHandler(func(r *http.Request) *mcpsdk.Server {
+		user, _ := userOf(r)
+		return shopTools(user)
+	}, &mcpsdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := userOf(r); !ok {
+			http.Error(w, "sign in first", http.StatusUnauthorized)
+			return
+		}
+		tools.ServeHTTP(w, r)
+	})
+}
+```
+
+`userOf` verifies the token and returns its user. `shopTools` builds the
+tools for that user alone.
+
+## 3. Declare the agent
+
+```yaml title="app.yaml"
+tools:
+  modules:
+    mcp:
+      config:
+        servers:
+          shop:
+            transport: streamable_http
+            url: "https://shop.example.com/mcp"
+            timeout: 30
+            forward_context: true
+            approval_card: true
+            auth:
+              type: host_token
+  capabilities:
+    grant:
+      - module: mcp
+        tools: [list_orders]
+      - module: context_builder
+        tools: [ask_user]
+    approve:
+      - module: mcp
+        tools: [refund_order]
+```
+
+This is the part that concerns your product. The example has the
+[whole file](https://github.com/tidert/tidert/blob/main/runtime/examples/connect-your-product/shop-assistant/app.yaml),
+with the model and the instructions. The
+[MCP page](/docs/language/mcp#every-setting-of-a-server) explains every
+setting. Check the file with `tided lint app.yaml`.
+
+## 4. Bring your users
+
+1. The runtime trusts the provider that signs your users in: Supabase,
+   Auth0, Clerk, Keycloak, Okta or your own server.
+2. Your backend exchanges the user's token for a runtime token.
+3. Your backend lends the user's token to your MCP server:
+
+```bash
+curl -X POST https://agents.example.com/api/apps/shop-assistant/mcp/shop/oauth-token \
+  -H "Authorization: Bearer $RUNTIME_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"access_token":"'"$USER_TOKEN"'","expires_in":3600}'
+```
+
+[Use your existing users](/docs/howtos/use-your-existing-users) gives each step and
+the settings of each provider.
+
+The lent token is encrypted at rest and kept for that user, that app and that
+server only. Lend it again before it expires: until you do, the tools of
+that server are not available to that user.
+
+## 5. Ask before acting
+
+List the tools that change something under `approve`. The turn stops, your
+page receives `approval.requested`, and the tool runs only after a yes.
+
+With `approval_card: true`, **your server writes what the user approves**.
+Before it asks, the runtime calls your tool with the same arguments and
+`_meta.phase` set to `approval_card`. Do every check, change nothing, and
+return the text to show:
+
+```go
+if req.Params.Meta["phase"] == "approval_card" {
+	return text("Refund order 1043\nCanvas tote · €18.90 → back to your card", false), nil, nil
+}
+```
+
+If you answer with `isError: true`, or with no text, the user is asked
+nothing, the action does not run and the agent reads your sentence.
+
+A server that does not know `phase` would run the action during this first
+call. Turn `approval_card` on only when every tool you list under `approve`
+handles it.
+
+## 6. Tell your tools where the user is
+
+With `forward_context: true`, each call carries this in `_meta`:
+
+| Key | What it holds |
+|---|---|
+| `client_context` | The `context` your page sent with the message, such as `{"page": "/orders"}` |
+| `session_id` | The conversation |
+| `call_id` | This call: keep it to recognise a call you have already done |
+
+This is information, not proof. Decide what a user may do from the token.
+
+## 7. Put the conversation in your page
+
+A working chat handles
+[five events](/docs/api/api-your-interface#a-chat-in-five-events).
+[Plug in your interface](/docs/api/api-your-interface) has each of them,
+with a complete client. Your tools can also:
+
+- [ask a question or show their progress](/docs/language/mcp#tools-that-ask-report-and-change);
+- [show a page of their own](/docs/api/api-your-interface#show-the-screen-of-a-tool),
+  such as a map or a board;
+- [give the user a file](/docs/reference/modules/mcp#files-for-the-user).
+
+The same agent can answer on [WhatsApp](/docs/howtos/whatsapp-agent#part-2-the-users-of-your-product)
+or [Telegram](/docs/howtos/connect-telegram), with the rights of the person who writes.
+
+## 8. Check it before your users do
+
+- [ ] Two users ask the same question and each gets their own data.
+- [ ] A request to `/mcp` without a token gets `401`.
+- [ ] A user names another user's id and your tool refuses it.
+- [ ] A refused approval changes nothing in your product.
+- [ ] A refund approved once happens once.
+- [ ] With your MCP server stopped, the agent says so and invents nothing.
+
+The example's
+[`e2e.sh`](https://github.com/tidert/tidert/blob/main/runtime/examples/connect-your-product/e2e.sh)
+checks the first point without a paid model. Copy it for your product.
+
+## 9. Go to production
+
+- **Serve `/mcp` over https.**
+- **A server on a private network** is refused when sign-in is on, so that
+  nobody can point the runtime at your internal services. Name the hosts you
+  allow in the runtime's environment, separated by commas:
+  `TIDE_MCP_PRIVATE_HOSTS=shop.internal`. The runtime's own machine
+  (`127.0.0.1`) stays refused.
+- **Set `timeout`** to the time your slowest tool needs, from 1 to 300
+  seconds. A tool that may take longer should start the work and offer
+  another tool that reads its state.
+- **Change a tool safely.** The runtime reads your list again within about
+  three minutes. Add a parameter as optional first, and remove an old tool once
+  no conversation uses it.
+- **Watch it.** The [deployment page](/docs/deployment) shows the
+  failed calls and their causes.
+
+## When something does not work
+
+| What you see | Why | What to do |
+|---|---|---|
+| The agent has no tool of your server | No valid token was lent for this user, or the server did not answer | Lend the token again, then look for `mcp` in the runtime's log |
+| "no valid token of this user" | The lent token has expired | Lend a new one before `expires_in` ends |
+| `invalid_grant` at the exchange | `iss`, `aud` or the key does not match | Compare them with one of your real tokens, character for character |
+| One tool is missing | Its risk is above `max_risk_level` | Name it under `grant` or `approve` |
+| A rule has no effect, with `TRT-W0016` | It uses the full name | Write `refund_order`, not `mcp_shop__refund_order` |
+| The connection is refused on a private address | The host is not named | Add it to `TIDE_MCP_PRIVATE_HOSTS` |
+
+## Related
+
+- [MCP: every setting](/docs/language/mcp)
+- [Use your existing users](/docs/howtos/use-your-existing-users)
+- [Plug in your interface](/docs/api/api-your-interface)
 
 
 ========================================================================
@@ -7854,6 +8198,171 @@ The recording is held in memory, in the runtime that serves the conversation.
 
 
 ========================================================================
+# Your agent on Telegram, from zero
+Source: https://tidert.dev/docs/howtos/telegram-agent
+========================================================================
+
+You need:
+
+- TideRT 0.6.0 or later: [install it](/docs/install). `tided -version` gives yours.
+- A Telegram account.
+- A key for a model. The example uses OpenAI; [any OpenAI-compatible model](/docs/language/getting-started#using-different-providers) works.
+
+The commands are for Linux and macOS.
+
+## 1. Create the bot
+
+In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`. Choose a name, then a username that ends
+with `bot`. BotFather answers with a token such as `123456:ABC-DEF`. Keep it secret: whoever has it controls the bot.
+
+## 2. Turn channels on
+
+Add these lines at the end of `~/.tide/config.yaml`. If one of these sections is already there, add to it instead of
+writing it twice.
+
+```yaml title="~/.tide/config.yaml"
+public_api:
+  enabled: true
+features:
+  channel_plugins: true
+background:
+  manage: true
+```
+
+`background.manage` makes the runtime start `tide-background`, the program that talks to Telegram.
+
+Start the runtime in a terminal, and leave it open. If it already runs, stop it first.
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml run
+```
+
+## 3. Write the agent
+
+In another terminal, create a folder:
+
+```bash
+mkdir telegram-agent
+```
+
+Put this file in it:
+
+```yaml title="telegram-agent/app.yaml"
+schema_version: 1
+
+app:
+  app_id: telegram-agent
+  name: Telegram agent
+  version: "0.1.0"
+
+runtime:
+  mode: conversation
+
+agents:
+  - id: main
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: gpt-4.1-mini
+      config:
+        api_key: "{{secret.OPENAI_API_KEY}}"
+        base_url: https://api.openai.com/v1
+    system_prompt: |
+      You are a helpful assistant. People write to you on Telegram.
+      Answer in their language, in a few short sentences.
+
+tools:
+  modules:
+    channels:
+      config:
+        providers:
+          bot:
+            channel: telegram@1
+            config:
+              token: "{{secret.TELEGRAM_TOKEN}}"
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users: { mode: open }
+```
+
+`mode: open` answers anyone who finds the bot, and each answer is paid with your model key. It is there for your first
+message: step 6 closes it.
+
+## 4. Install it and give it its secrets
+
+```bash
+tide install ./telegram-agent
+```
+
+The channel acts with a project key. Create one, from the folder where the runtime keeps its database:
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml key create --agent telegram-agent
+```
+
+The key starts with `sk_` and is shown once. Now set the three secrets. Each command asks for its value, so that it does
+not stay in the history of your terminal:
+
+```bash
+tide secret set telegram-agent OPENAI_API_KEY
+tide secret set telegram-agent TELEGRAM_TOKEN
+tide secret set telegram-agent PROJECT_KEY
+```
+
+The bot connects within a minute. The log of the runtime then says `channel: instance open`, with
+`instance=telegram-agent.bot`.
+
+## 5. Talk to it
+
+Open your bot in Telegram, press **Start**, and write to it. It answers "Your account is linked. You can write to me
+here." to **Start**, then the agent answers your messages.
+
+It remembers the conversation, and reads the photos and documents you send if your model can. Voice notes need
+[a transcription service](/docs/deployment/runtime-config#voice).
+
+## 6. Choose who may write
+
+**Only you, or a few people.** Read the id of those who have already written, with the project key:
+
+```bash
+curl http://127.0.0.1:8000/v1/channels/telegram-agent.bot/links -H "Authorization: Bearer sk_..."
+```
+
+Give the `sender` you find to `app.yaml`, then run `tide install ./telegram-agent` again:
+
+```yaml
+              users: { mode: allowlist, allow: ["123456789"] }
+```
+
+Anyone else is told that the bot does not know them, and no model is called.
+
+**The users of your product.** Use `mode: linked`: each person links their Telegram account with a code that your
+product gives them, and the agent knows which of your users is writing. See
+[Say who is writing](/docs/howtos/connect-a-channel#4-say-who-is-writing). Those who wrote while the bot was open stay
+known as guests until you [remove their link](/docs/api/api-users#channel-links).
+
+## If it does not answer
+
+The log of the runtime says why.
+
+| What you see | What to do |
+| --- | --- |
+| No `channel: instance open` after a minute | Check the three secrets with `tide secret list telegram-agent`, and the lines of step 2 |
+| `conversation.key is not set` | Set `PROJECT_KEY` |
+| `token is refused` | Copy the token from @BotFather again |
+| `this bot already sends its messages to a webhook` | The bot is used by another server. Create another bot |
+| "I don't know this account yet" | You are not in `allow`, or not linked |
+
+## Next
+
+- [Give the agent tools](/docs/tutorial/tutorial-03-tool)
+- [Send a message first, run a routine, hear what happens](/docs/howtos/connect-a-channel#6-write-first)
+- [What Telegram can send and receive, and its limits](/docs/howtos/connect-telegram)
+- [Put it in production](/docs/howtos/deploy-to-production)
+
+
+========================================================================
 # How to use your existing users (Supabase, Auth0, Clerk…)
 Source: https://tidert.dev/docs/howtos/use-your-existing-users
 ========================================================================
@@ -8017,6 +8526,442 @@ included.
 - `user_id_claim` reads the user id from another claim than `sub`.
 - All the fields: [Authentication](/docs/language/auth) and the
   [API overview](/docs/api/api-index).
+
+
+========================================================================
+# Your agent on WhatsApp, from zero
+Source: https://tidert.dev/docs/howtos/whatsapp-agent
+========================================================================
+
+1. [Your first answer](#part-1-your-first-answer), on your computer, with a free test number from Meta.
+2. [The users of your product](#part-2-the-users-of-your-product): the agent knows who writes, and acts with their rights.
+3. [Production](#part-3-production): your server, your number, and what Meta asks for.
+
+You need:
+
+- TideRT 0.6.3 or later: [install it](/docs/install). `tided -version` gives yours. Do not follow this guide with an
+  older one: through the public address of step 5, it could let anyone call your runtime.
+- A Facebook account, and a phone with WhatsApp.
+- A key for a model. The example uses OpenAI; [any OpenAI-compatible model](/docs/language/getting-started#using-different-providers) works.
+- [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/), a
+  free program that gives your computer a public address. Unlike Telegram, WhatsApp only delivers messages to one.
+
+The commands are for Linux and macOS. The names of Meta's pages are those of December 2026.
+
+## Part 1. Your first answer
+
+### 1. Create the app at Meta
+
+1. On [developers.facebook.com](https://developers.facebook.com), register as a developer if you are not one yet.
+2. In [My Apps](https://developers.facebook.com/apps), choose **Create App**. Give a name and your email, then the use
+   case **Connect with customers through WhatsApp**.
+3. Choose a business portfolio, or create one, and finish.
+4. Choose **Start using the API**. On the **API Setup** page, choose a Messaging account or create one. Meta gives you a
+   test number with it.
+5. Add your own phone number as the recipient (**To**), and confirm it with the code that WhatsApp sends you.
+6. Choose **Generate access token**, then **Send message**. You receive a message from the test number. **Reply to it**:
+   for 24 hours, your agent may then write to you.
+
+Keep these five values:
+
+| Value | Where | Secret? |
+| --- | --- | --- |
+| Phone number ID | **API Setup**, under **From**. It is an id, not the phone number | No |
+| Messaging account ID | **API Setup** | No |
+| Access token | **API Setup**. This one is for today only: [step 7](#7-replace-the-temporary-token) replaces it | Yes |
+| App secret | **App settings**, **Basic** | Yes |
+| Verify token | You make it: `openssl rand -hex 32` | Yes |
+
+### 2. Turn channels on
+
+Add these lines at the end of `~/.tide/config.yaml`. If one of these sections is already there, add to it instead of
+writing it twice.
+
+```yaml title="~/.tide/config.yaml"
+public_api:
+  enabled: true
+features:
+  channel_plugins: true
+background:
+  manage: true
+```
+
+Start the runtime in a terminal, and leave it open. If it already runs, stop it first.
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml run
+```
+
+### 3. Write the agent
+
+In another terminal, create a folder:
+
+```bash
+mkdir whatsapp-agent
+```
+
+Put this file in it, with your phone number ID and your own number:
+
+```yaml title="whatsapp-agent/app.yaml"
+schema_version: 1
+
+app:
+  app_id: whatsapp-agent
+  name: WhatsApp agent
+  version: "0.1.0"
+
+runtime:
+  mode: conversation
+
+agents:
+  - id: main
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: gpt-4.1-mini
+      config:
+        api_key: "{{secret.OPENAI_API_KEY}}"
+        base_url: https://api.openai.com/v1
+    system_prompt: |
+      You are a helpful assistant. People write to you on WhatsApp.
+      Answer in their language, in a few short sentences.
+
+tools:
+  modules:
+    channels:
+      config:
+        providers:
+          phone:
+            channel: whatsapp@1
+            config:
+              phone_number_id: "106540352242922"
+              access_token: "{{secret.WHATSAPP_TOKEN}}"
+              app_secret: "{{secret.WHATSAPP_APP_SECRET}}"
+              verify_token: "{{secret.WHATSAPP_VERIFY_TOKEN}}"
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users: { mode: allowlist, allow: ["+33612345678"] }
+```
+
+`allow` holds the numbers that may use the agent, with their country code. Anyone else is told that they are not known,
+and no model is called.
+
+### 4. Install it and give it its secrets
+
+```bash
+tide install ./whatsapp-agent
+```
+
+The channel acts with a project key. Create one, from the folder where the runtime keeps its database:
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml key create --agent whatsapp-agent
+```
+
+The key starts with `sk_` and is shown once. Now set the five secrets. Each command asks for its value, so that it does
+not stay in the history of your terminal:
+
+```bash
+tide secret set whatsapp-agent OPENAI_API_KEY
+tide secret set whatsapp-agent WHATSAPP_TOKEN
+tide secret set whatsapp-agent WHATSAPP_APP_SECRET
+tide secret set whatsapp-agent WHATSAPP_VERIFY_TOKEN
+tide secret set whatsapp-agent PROJECT_KEY
+```
+
+Within a minute, the log of the runtime says `channel: instance open`, with `instance=whatsapp-agent.phone`. That is the
+id of your channel: the app, a dot, the provider's name.
+
+### 5. Give your computer a public address
+
+In a third terminal:
+
+```bash
+cloudflared tunnel --url http://localhost:8000
+```
+
+It prints an address such as `https://some-words.trycloudflare.com`. Before you give it to Meta, check what it opens:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://some-words.trycloudflare.com/api/apps
+# 403
+```
+
+**If you see anything but `403`, stop `cloudflared` and do not go on.** On your computer the runtime asks for no
+password, so it must refuse whatever comes from outside. It makes one exception, `/channels/`, where the channel only takes
+what Meta signed with your app secret.
+
+<Callout type="warn" title="Keep it closed">
+
+- Never make the tunnel rewrite the host name (`--http-host-header`, or `--host-header` with other tools). The runtime would
+  take visitors for you, and answer them.
+- Do not write the tunnel's address in `server.public_base_url`, for the same reason.
+- Stop `cloudflared` when you have finished. Its address changes each time it starts.
+
+</Callout>
+
+### 6. Connect Meta to your agent
+
+**Give the address.** In your app at Meta: **Use cases**, **Customize**, then **Configuration**. Enter:
+
+- **Callback URL**: `https://some-words.trycloudflare.com/channels/whatsapp-agent.phone`
+- **Verify token**: the one you made in step 1
+
+Meta calls the address at once to check it, so the runtime and the tunnel must be running. Then subscribe to the
+**messages** field, in the list that appears.
+
+**Subscribe your app to the account.** Without this, Meta accepts the address and sends nothing. `read` keeps the token out of your
+history:
+
+```bash
+read -rs WHATSAPP_TOKEN
+curl -X POST "https://graph.facebook.com/v27.0/<MESSAGING_ACCOUNT_ID>/subscribed_apps" \
+  -H "Authorization: Bearer $WHATSAPP_TOKEN"
+# {"success":true}
+```
+
+The same address with `GET` lists the apps that receive the account's messages. Yours must be there.
+
+**Write to the test number.** The agent answers. It keeps the conversation, and reads the photos and documents you send if
+your model can. Voice notes need [a transcription service](/docs/deployment/runtime-config#voice).
+
+### 7. Replace the temporary token
+
+The token of **API Setup** expires within hours. When it does, the messages wait and the log says
+`access_token is refused or has expired`. Create one for a *system user*, an account made for a program:
+
+1. In [Business settings](https://business.facebook.com/settings), **System users**, choose **Add**. Take the role
+   **Employee**: it only reaches what you give it, while an admin reaches every account of your business.
+2. **Assign assets**: your app with **Manage app**, your Messaging account, and the WhatsApp account linked to it.
+3. **Generate token**: choose your app, how long the token lasts, and two permissions, `whatsapp_business_messaging` and
+   `whatsapp_business_management`. The channel needs no other.
+
+Then give it to the agent. Nothing has to be restarted:
+
+```bash
+tide secret set whatsapp-agent WHATSAPP_TOKEN
+```
+
+If you chose a token that expires, write the date down: you must replace it before then.
+
+## Part 2. The users of your product
+
+So far, only the numbers in `allow` may write. Now your users do, and the agent must know which one is writing. There are two
+ways, and the choice depends on your agent's tools:
+
+| Your agent | Use |
+| --- | --- |
+| Answers from its instructions, or with tools that are the same for everyone | [Links](#links-the-runtime-knows-who-is-who) |
+| Reads or changes **the data of the person** in your product | [Your server decides](#your-server-decides-tools-with-the-persons-rights) |
+
+<Callout type="warn" title="The one rule that protects your users">
+
+Tie a number to a user only when you have **proof** that it is theirs: a code sent to that number, or a code that they send
+from it. If you trust a number typed in a form, anyone can type someone else's, or read another user's data by typing their own
+number in the wrong account.
+
+</Callout>
+
+### Links: the runtime knows who is who
+
+```yaml
+              users: { mode: linked }
+```
+
+Install the app again. When a signed-in user wants to connect WhatsApp, your server asks for a code:
+
+```bash
+curl -X POST "https://agents.example.com/v1/channels/whatsapp-agent.phone/link-codes" \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{ "user": "u_123", "ttl": 900 }'
+```
+
+Show them a button that opens WhatsApp with the code already written: `https://wa.me/<your number, digits only>?text=<code>`. They press
+send, once, and they are linked. The code works once and expires.
+
+When they change their number, disconnect WhatsApp or close their account, remove the link
+([`DELETE`](/docs/api/api-users#channel-links)). Phone companies give old numbers to other people.
+
+### Your server decides: tools with the person's rights
+
+Your tools must run **as the person who writes**. So the runtime asks your server about each message, and your server answers
+with that person's token. First make your product's tools available to the agent: steps 1 to 5 of
+[Connect your SaaS](/docs/howtos/connect-your-saas). Then:
+
+```yaml
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users:
+                mode: resolver
+                resolver:
+                  url: https://app.example.com/channel/resolve
+                  secret: "{{secret.CHANNEL_SECRET}}"
+```
+
+Make the secret with `echo "whsec_$(openssl rand -base64 32)"`, and give the same one to your server. For each message, your
+server:
+
+1. **Checks the signature.** Without it, anyone who finds the address can pretend to be the runtime.
+2. **Finds the user** of this number, among the numbers that were proven.
+3. **Gets a runtime token** for them, and lends your tools their token.
+4. **Answers** with both.
+
+```ts
+import express from "express";
+import { Webhook } from "standardwebhooks";
+
+const runtime = new Webhook(process.env.CHANNEL_SECRET!);
+const app = express();
+
+app.post("/channel/resolve", express.raw({ type: "application/json" }), async (req, res) => {
+  let ask: any;
+  try {
+    ask = runtime.verify(req.body.toString(), req.headers as Record<string, string>);
+  } catch {
+    return res.status(401).end();
+  }
+  const user = await userByProvenNumber(ask.sender.id);
+  if (!user) {
+    return res.json(
+      ask.type === "message"
+        ? { action: "reply", replies: ["I don't know this number. Connect WhatsApp in your account settings first."] }
+        : { action: "ignore" },
+    );
+  }
+  const token = await exchange(signFor(user)); // POST /oauth/token of the runtime
+  await lendTools(user, token); // POST /api/apps/whatsapp-agent/mcp/<server>/oauth-token
+  res.json({ action: "run", user: user.id, token });
+});
+```
+
+`userByProvenNumber`, `signFor`, `exchange` and `lendTools` are yours to write:
+
+- **`signFor`** signs a short token that names the user. The person is on WhatsApp, not signed in on your page, so there is no
+  session to use: your server vouches for them. Declare your server in
+  [`auth.issuers`](/docs/deployment/runtime-config#authissuers), with `allowed_for: [token_exchange]` and `apps` set to this
+  agent only.
+- **`exchange`** and **`lendTools`** are the two requests of
+  [Use your existing users](/docs/howtos/use-your-existing-users#2-exchange-a-users-token). Lend a token that is short and that only your tools
+  accept.
+
+The runtime asks two kinds of question, and your server answers both. With `type: message`, someone wrote, or your server
+[asked the agent to work](/docs/howtos/connect-a-channel#have-the-agent-work-first). With `type: token`, a long answer is still running and
+the token has expired: answer `run` again with the same `user` and a new token. Any other answer means that this person has
+no access any more.
+Every field is in [Decide on each message](/docs/howtos/connect-a-channel#decide-on-each-message).
+
+### Write first, and follow what happens
+
+- **Reminders, alerts, routines.** Your server can [send a message or make the agent work](/docs/howtos/connect-a-channel#6-write-first).
+  After 24 hours without a message from the person, WhatsApp takes only a *template* that Meta approved. Create it in
+  [WhatsApp Manager](https://business.facebook.com/wa/manage/), and name it in the request.
+- **Your support team.** The channel can [tell your server](/docs/howtos/connect-a-channel#7-hear-what-happens) about every message,
+  answer and failure.
+
+## Part 3. Production
+
+### 1. Your server
+
+Install the runtime with [Deploy to production](/docs/howtos/deploy-to-production), then turn channels on:
+
+```bash title="/etc/tide/tide.env"
+TIDE_FEATURES__CHANNEL_PLUGINS=true
+TIDE_BACKGROUND__MANAGE=true
+```
+
+The channel's address is now `https://agents.example.com/channels/whatsapp-agent.phone`. It uses the same public address as the
+rest: open no other port. The one of `tide-background` (8090) stays private.
+
+**One Meta app and one number for each environment.** A Meta app sends all its messages to one address: if your tests share the
+app of your production, one of the two receives nothing.
+
+### 2. Your number
+
+The test number only writes to the recipients you confirmed. To use yours:
+
+1. Take a number that receives calls or SMS and is **not used in WhatsApp**. If it is, delete its WhatsApp account first.
+2. Add it in WhatsApp Manager, choose the name people will see, and confirm the code.
+3. Register it. This also sets its two-step verification PIN, six digits that you choose. Keep the PIN with your
+   secrets: you need it to move or delete the number.
+
+```bash
+read -rs WHATSAPP_TOKEN; read -rs WHATSAPP_PIN
+curl -X POST "https://graph.facebook.com/v27.0/<PHONE_NUMBER_ID>/register" \
+  -H "Authorization: Bearer $WHATSAPP_TOKEN" -H "Content-Type: application/json" \
+  -d '{"messaging_product": "whatsapp", "pin": "'"$WHATSAPP_PIN"'"}'
+curl "https://graph.facebook.com/v27.0/<PHONE_NUMBER_ID>?fields=status" -H "Authorization: Bearer $WHATSAPP_TOKEN"
+# {"status":"CONNECTED","id":"..."}
+```
+
+4. Put the new phone number ID in `app.yaml` and install the app again.
+5. If the number is in another Messaging account, [subscribe your app](#6-connect-meta-to-your-agent) to that one too.
+
+Meta takes 10 registrations of a number in 72 hours at most: read the error before you try again.
+
+### 3. What Meta wants before it delivers
+
+| Do this | Where | If you do not |
+| --- | --- | --- |
+| Publish the app. It needs an icon, a privacy policy and a page on data deletion | **Publish**, in your app | Some messages are not sent to your server |
+| Set the country, the currency, the time zone **and** a payment method | [Billing Hub](https://business.facebook.com/billing_hub/), for this Messaging account | Error `131042`. Answers stop after the free ones of the month, and templates do not leave |
+| Have your templates approved | WhatsApp Manager | You cannot write first |
+| Verify your business | Business settings | You may write first to 250 people in 24 hours |
+
+Meta gives each number 1,000 free answers a month, then charges for each one
+([its prices](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
+
+Error `131042` is easy to miss: Meta takes the message, then says later that it did not deliver it. The log has
+`channel: the platform did not deliver a message`, or `did not deliver an invitation` for a template, and your server gets
+`message.failed`.
+
+### 4. Security
+
+- [ ] The runtime has [authentication on](/docs/language/auth), and answers over HTTPS only.
+- [ ] No one is in `mode: open`. Anyone could then use your model at your expense.
+- [ ] A number is tied to a user only with proof, and the link goes away with the number or the account.
+- [ ] Every tool checks the rights of the user in its token. What the agent knows about a person, in `context`, protects
+      nothing.
+- [ ] Tools that pay, send or delete [ask first](/docs/howtos/connect-your-saas#5-ask-before-acting). The person answers in the chat.
+- [ ] The app secret, the tokens, the PIN and the `sk_` key are in `tide secret` or your secret manager: never in
+      `app.yaml`, a repository or a page.
+- [ ] The system user is an **Employee** with two permissions, for this app and this account.
+- [ ] If a secret leaks, make a new one at Meta and set it again with `tide secret set`. Then revoke the old one.
+
+### 5. Check it before your users do
+
+1. Your number answers a message from a linked user, with their data.
+2. A number you do not know gets no data, and no answer from the agent.
+3. A linked user cannot obtain another user's data, even by asking for it.
+4. A photo, a document and a voice note are read.
+5. A tool that asks first shows its buttons, and **no** does nothing.
+6. Your server writes first to someone silent for 24 hours: the template arrives, then the message once they answer.
+7. The link is removed: the person is not known any more.
+
+## If it does not answer
+
+The log of the runtime says why. Follow the message, in this order:
+
+| What you see | What to do |
+| --- | --- |
+| No `channel: instance open` after a minute | `tide secret list whatsapp-agent` must show the five secrets. Else look for `channel: instance not opened`, which says why |
+| `phone_number_id must be the number's id` | You gave the phone number. Take the **Phone number ID** |
+| Meta cannot validate the address | Open the address in a browser. `403`: the channel is reached, so the verify token differs. `404`: check the id after `/channels/`, and `channel_plugins`. `503`: the channel is not open yet. Nothing: the tunnel or the runtime is stopped |
+| The address is validated, and nothing arrives | Subscribe to the **messages** field, **and** [your app to the account](#6-connect-meta-to-your-agent). Then publish the app |
+| `401` on what Meta sends | The app secret is not the one of this app |
+| `a message for the number … was left out` | `phone_number_id` is not the number that people write to |
+| "I don't know this account yet" | The number is not in `allow`, or not linked. A person [whose number is hidden](/docs/howtos/connect-whatsapp#4-link-people) needs a link code |
+| `access_token is refused or has expired` | [Replace the token](#7-replace-the-temporary-token). The waiting messages then go out |
+| `WhatsApp error 131030` | A test number only writes to the recipients of **API Setup** |
+| `WhatsApp error 131042` | Billing: see [what Meta wants](#3-what-meta-wants-before-it-delivers) |
+| `WhatsApp error 131047` | More than 24 hours without a message from the person: give a template |
+| `WhatsApp error 133010` | The number is not registered: [step 2](#2-your-number) |
+
+## Next
+
+- [What WhatsApp can send and receive, and its limits](/docs/howtos/connect-whatsapp#what-people-can-send-and-receive)
+- [Links, context, routines, events: everything a channel does](/docs/howtos/connect-a-channel)
+- [The same agent on Telegram](/docs/howtos/connect-telegram)
 
 
 ========================================================================
@@ -9065,7 +10010,9 @@ bound every app when its operator sets them; they are unset by default.
 `tide-background` arms one listener per entry under
 `tools.modules.channels.config.providers`. Seven adapters:
 `cron`, `webhook`, `rss`, `telegram`, `discord`, `whatsapp`,
-`connector`. See [Channels](/docs/language/channels).
+`connector`. See [Channels](/docs/language/channels). For people who talk with an agent on
+WhatsApp or Telegram, use a `conversation` app and a
+[messaging channel](/docs/howtos/connect-a-channel) instead.
 
 ### Durable project knowledge
 
@@ -10672,6 +11619,17 @@ of this page. To let people talk to one from a messaging platform, see
 > conversation), and it is not how an autonomous app runs on a schedule. Rule
 > of thumb: an app on a timer → `mode: background` + a `cron` channel.
 
+<Callout type="info" title="Two ways to reach Telegram and WhatsApp">
+
+- **`channel: telegram@1` or `channel: whatsapp@1`**, for people who talk with your agent. The app is a `conversation`:
+  the runtime knows who writes, keeps one conversation for each person, and handles files, voice notes, buttons and
+  approvals. This is the way to put an agent on a messaging platform. Start with
+  [Your agent on WhatsApp](/docs/howtos/whatsapp-agent) or [on Telegram](/docs/howtos/telegram-agent).
+- **`adapter: telegram` or `adapter: whatsapp`**, described on this page, for a `background` app in which a message is
+  an event that starts a run.
+
+</Callout>
+
 ## Built-in adapters
 
 | Adapter | Typical use |
@@ -10801,7 +11759,7 @@ the bot needs gateway events beyond plain messages.
 |---|---|---|
 | `inbound_path` | string | yes |
 | `verify_token` (secret) | string (webhook verification challenge) | |
-| `app_secret` (secret) | string (validates the `X-Hub-Signature-256` header) | |
+| `app_secret` (secret) | string (validates the `X-Hub-Signature-256` header). **Always set it**: without it, anyone who finds the address can write to your agent as if they were WhatsApp | |
 | `access_token` (secret) | string (used to send replies) | |
 | `phone_number_id` | string | |
 | `api_base` | string | |
@@ -10958,9 +11916,10 @@ activation:
 
 ## Examples
 
-**Multi-channel agent** - one agent, several providers, each
-labeled so the agent (and anyone reading the transcript) knows
-which channel a message came from:
+**One run for each message** - a background agent that sorts what
+arrives on two bots, each labeled so that it knows where a message
+came from. For a bot that people talk with, use a
+[messaging channel](/docs/howtos/connect-a-channel) instead:
 
 ```yaml
 providers:
@@ -11067,8 +12026,8 @@ nothing with `ui:`: each field is a setting your interface may read.
 | `client_tools` | Tools the agent calls and your interface runs. See [A tool your interface runs](/docs/api/api-your-interface#a-tool-your-interface-runs). |
 | `tool_calls.inject_intent` | Adds an `intent` parameter to every tool, in which the model says why it makes the call. The runtime removes it before the tool runs; your interface can show it. |
 | `features.show_work: false` | The conversation's events no longer carry the agent's text and reasoning as they stream: only the finished messages. |
-| `features.choices: false` | On WhatsApp and Telegram, the agent's answers never carry tap-to-answer options. On by default. |
-| `features.emoji: false` | On WhatsApp, Telegram and Messenger, the agent's answers are sent without emoji. On by default. |
+| `features.choices: false` | For a WhatsApp number or a Telegram bot connected from an account, not for a [channel](/docs/howtos/connect-a-channel): the agent's answers never carry tap-to-answer options. On by default. |
+| `features.emoji: false` | For the same numbers and bots, and Messenger pages: the agent's answers are sent without emoji. On by default. |
 | `activity` | Copied to the app's metadata, for an interface that shows the agent's activity. |
 
 ## `client_tools`
@@ -14423,6 +15382,62 @@ There is nothing to configure. These work when your server speaks MCP
   proxy cut the stream, the runtime still reads the list every two
   minutes.
 
+## Tools that show a screen
+
+A tool can show the user a page of its own, such as a board, a map or a
+form. This is the MCP Apps extension (`2026-01-26`). Turn it on for each
+server, when your interface can display the pages:
+
+```yaml
+          shop:
+            transport: streamable_http
+            url: "https://shop.example.com/mcp"
+            screens: true
+```
+
+It is off by default because a server may shorten its answer when it
+believes that a page is shown. Leave it off for an agent that answers on
+Telegram or WhatsApp.
+
+With it on, a call to a tool that names a page has a `screen` in its
+[`tool.result`](/docs/api/api-your-interface) event and in the
+conversation's messages: the page's `uri`, and the tool's `result` as
+the server wrote it. See
+[Show the screen of a tool](/docs/api/api-your-interface#show-the-screen-of-a-tool).
+
+A server can also say who may call a tool, with `_meta.ui.visibility`. A
+tool that is only for `app` is never offered to the agent, whether
+`screens` is on or not. A tool that is only for `model` cannot be called
+by a page.
+
+## What a tool may return
+
+| Content | What the agent gets |
+|---|---|
+| Text | The text. Two texts are kept apart. |
+| Image: PNG, JPEG, GIF, WebP | The image itself, up to 10 MB each, on a model that sees images |
+| `structuredContent` | The data, once: when the text holds the same data, it is not repeated |
+| A file of the server | The file is given to the user, and the agent is told |
+| A document embedded in the answer | Its text, once, with its address |
+| A failure (`isError`) | The text, marked as an error: the agent never takes it for a success |
+| Audio and other content | Its type and size. The content itself up to 8 KB. |
+
+Whole numbers keep all their digits in both directions, so an id of 19 digits
+is safe.
+
+## When a server does not answer
+
+Each server has its own connection for each user, so a slow server delays only
+the calls made to it. When one is down:
+
+- the agent goes on without its tools, and the runtime tries again in the
+  background, less and less often, up to every 30 seconds;
+- its tools are back in the conversation once it answers, with nothing to
+  restart;
+- a call whose answer is lost is told to the agent at once. It is sent again
+  only when the tool reads, is marked `idempotentHint`, or was never received
+  by the server.
+
 ## Configure servers
 
 ```yaml
@@ -14443,6 +15458,27 @@ tools:
 A user can also install a server once for themselves and apps then
 reference it by its id; see
 [Install an MCP server](/docs/howtos/install-an-mcp-server).
+
+To give your own product an agent, follow
+[Connect your SaaS, end to end](/docs/howtos/connect-your-saas).
+
+### Every setting of a server
+
+| Setting | Default | What it does |
+|---|---|---|
+| `transport` | `stdio` | `stdio`, `streamable_http` (or `http`), `sse` |
+| `command`, `args`, `env` | | The process to start, with `stdio` |
+| `url`, `headers` | | Where the server is, and what each request carries, with the other two |
+| `timeout` | `30` | Seconds a connection or a call may take, from 1 to 300 |
+| `rate_limit_rpm` | | Most calls a minute that agents make to this server, for all the users of the app together, on each instance of the runtime |
+| `auth` | | How the user is known to the server: `type: host_token` or `type: oauth2` |
+| `forward_context` | `false` | Sends the page's context, the conversation and the call's id in `_meta` |
+| `approval_card` | `false` | The server writes [what the user approves](/docs/howtos/connect-your-saas#5-ask-before-acting) |
+| `screens` | `false` | Tools may [show a page](#tools-that-show-a-screen) |
+
+A server's id is lower case letters, digits and `_`, and starts with a letter.
+`__` separates a server from its tool in a tool's name, so an id has no double
+underscore and does not end with one: `tide install` warns with `TRT-W0017`.
 
 ## Remote servers (SSE / streamable HTTP)
 
@@ -17113,8 +18149,13 @@ no-op. The real primitives bridge (daemon-internal events -
 whenever the daemon has its own URL configured, independent of any
 per-app provider declaration.
 
-Do not document `channels.send_message` / `reply` / `broadcast` /
-`list_providers` as Go agent tools for this build.
+The agent has no tool to send a message: it answers, and the channel delivers. Your server
+can [write first](/docs/howtos/connect-a-channel#6-write-first).
+
+To let people talk with an agent, declare a `channel:` rather than an `adapter:`. See
+[Your agent on WhatsApp](/docs/howtos/whatsapp-agent),
+[Your agent on Telegram](/docs/howtos/telegram-agent) and
+[Connect a messaging channel](/docs/howtos/connect-a-channel).
 
 Language reference: [Channels](/docs/language/channels).
 
@@ -18254,9 +19295,13 @@ follow-up, a confirmation, the answer it promised.
 
 ## Requirements
 
-A WhatsApp number is connected to the account through the WhatsApp channel
-(see [channels](/docs/reference/modules/channels)). WhatsApp only lets a business write to a
-contact who wrote to it in the last 24 hours.
+A WhatsApp number connected to the account of the person the agent works for.
+WhatsApp only lets a business write to a contact who wrote to it in the last 24
+hours.
+
+This module does not use the numbers of a `channel: whatsapp@1`. An agent on such
+a channel [just answers](/docs/howtos/whatsapp-agent), and your server
+[writes first](/docs/howtos/connect-a-channel#6-write-first).
 
 ## Enable
 
@@ -25449,6 +26494,10 @@ tools:
 V1 arms seven adapters: `cron`, `webhook`, `rss`, `telegram`,
 `discord`, `whatsapp`, `connector`. Anything else is declared but
 never listened to.
+
+To let people talk with an agent on WhatsApp or Telegram, do not use a
+background app: see [Your agent on WhatsApp](/docs/howtos/whatsapp-agent) and
+[Your agent on Telegram](/docs/howtos/telegram-agent).
 
 See [Channels](/docs/language/channels) for payload fields and
 filtering options you can set in YAML.

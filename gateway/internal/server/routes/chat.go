@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -578,10 +580,7 @@ func chatAttribution(r *http.Request) chatAttr {
 	if appID == "" {
 		appID = strings.TrimSpace(r.Header.Get("X-Title"))
 	}
-	sessionID := wire.Header(r.Header, "Session-Id")
-	if sessionID == "" {
-		sessionID = strings.TrimSpace(r.Header.Get("X-Session-Id"))
-	}
+	sessionID := wire.SessionID(r.Header)
 	attr := chatAttr{
 		RunID:         wire.Header(r.Header, "Run-Id"),
 		AgentID:       wire.Header(r.Header, "Agent-Id"),
@@ -1147,9 +1146,26 @@ func errMessageBfChat(bfErr *schemas.BifrostError) string {
 		return ""
 	}
 	if bfErr.Error != nil && bfErr.Error.Message != "" {
+		if cause := networkCause(bfErr.Error.Error); cause != "" {
+			return bfErr.Error.Message + ": " + cause
+		}
 		return bfErr.Error.Message
 	}
 	return "upstream call failed"
+}
+
+// networkCause says why a provider could not be reached, such as "connect: connection refused". The address stays
+// out: users read this reason in their own usage, and a provider may be on a private network.
+func networkCause(err error) string {
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return "dns: " + dns.Err
+	}
+	var refused *os.SyscallError
+	if errors.As(err, &refused) {
+		return refused.Error()
+	}
+	return ""
 }
 
 func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.BifrostContext, req *schemas.BifrostChatRequest, resolved *models.Model) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError, string) {
@@ -1640,6 +1656,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	event.EffectiveTokensTotal = acc.prompt + acc.completion
 	if !acc.ended.IsZero() {
 		event.LatencyMS = acc.ended.Sub(started).Milliseconds()
+		event.LatencyNS = acc.ended.Sub(started).Nanoseconds()
 	}
 	reportedPrompt := acc.prompt
 	if acc.source != "" {
@@ -1650,6 +1667,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	event.FinishReason = acc.finish
 	if !acc.firstAt.IsZero() {
 		event.FirstTokenMS = acc.firstAt.Sub(started).Milliseconds()
+		event.FirstTokenNS = acc.firstAt.Sub(started).Nanoseconds()
 	}
 	if acc.servedBy != "" {
 		event.ServedBy = acc.servedBy
@@ -1992,6 +2010,7 @@ func buildEvent(userID string, req *schemas.BifrostChatRequest, started time.Tim
 		Model:     req.Model,
 		Kind:      "completion",
 		LatencyMS: time.Since(started).Milliseconds(),
+		LatencyNS: time.Since(started).Nanoseconds(),
 		ServedBy:  string(req.Provider),
 		Attempts:  1,
 	}
