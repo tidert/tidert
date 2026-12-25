@@ -485,7 +485,7 @@ export default function Providers() {
                     <div className="text-right">
                       {p.configured ? (
                         <Badge className="bg-success/15 text-success hover:bg-success/15">
-                          {p.credential_count > 0 ? `${p.credential_count} keys` : "env"}
+                          {p.credential_count > 0 ? `${p.credential_count} ${p.credential_count === 1 ? "key" : "keys"}` : "env"}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-muted-foreground">

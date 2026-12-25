@@ -97,14 +97,14 @@ export function DeltaLine({ change, period, before, inline = false, compact = fa
       body = <span className="text-muted-foreground">too few to compare</span>;
       break;
     case "same":
-      body = <span className="inline-flex items-center gap-1 text-muted-foreground"><Minus className="h-3 w-3" />no change</span>;
+      body = <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-muted-foreground"><Minus className="h-3 w-3" />no change</span>;
       break;
     case "new":
-      body = <span className={cn("inline-flex items-center gap-1 font-medium", TONE[change.tone])}><ArrowUpRight className="h-3 w-3" />new</span>;
+      body = <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium", TONE[change.tone])}><ArrowUpRight className="h-3 w-3" />new</span>;
       break;
     case "change": {
       const Arrow = change.up ? ArrowUpRight : ArrowDownRight;
-      body = <span className={cn("inline-flex items-center gap-0.5 whitespace-nowrap font-medium tabular-nums", TONE[change.tone])}><Arrow className="h-3 w-3" />{change.text}</span>;
+      body = <span className={cn("inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-medium tabular-nums", TONE[change.tone])}><Arrow className="h-3 w-3" />{change.text}</span>;
       break;
     }
   }

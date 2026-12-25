@@ -3,7 +3,7 @@ import { appConfig } from '@/lib/appConfig';
 import { cn } from '@/lib/utils';
 
 export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('w-full px-6 pb-10 pt-4', className)}>{children}</div>;
+  return <div className={cn('mx-auto w-full max-w-7xl px-8 pb-12 pt-6', className)}>{children}</div>;
 }
 
 export function SectionHeader({
@@ -35,9 +35,9 @@ export function SectionHeader({
     <div className="mb-6 flex items-start justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-xs font-medium text-muted-foreground">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold leading-8">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {(description || docsHref) && (
-          <p className="mt-1 text-[13px] text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             {description}
             {docsHref && (
               <>
