@@ -4665,6 +4665,7 @@ those that drifted.
 | `TIDE_GATEWAY_PROVIDER_BUFFER_SIZE` | 5000 | Calls waiting per provider. |
 | `TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST` | 10000 | Open connections per provider host. 10000 is also the maximum. |
 | `TIDE_GATEWAY_PROVIDER_TIMEOUT_S` | 300 | The longest one call to a provider may last, in seconds, and the highest `response_timeout_ms` a [category](/docs/gateway/models-and-routing#categories) may set. |
+| `TIDE_GATEWAY_PROVIDER_CONNECT_TIMEOUT_MS` | 5000 | The longest the gateway waits to reach a provider host, DNS lookup included. A host that does not accept by then counts as a failure and the call goes to the next route. |
 | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | Request objects prepared in advance, to avoid allocating under load. |
 | `TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S` | 60 | How long a decrypted provider key stays cached. A rotated key is used after at most this long. |
 | `TIDE_GATEWAY_APP_URL` | | Sent to OpenRouter as `HTTP-Referer`, so your app shows in its rankings. |
@@ -6778,8 +6779,19 @@ of your terminal.
 | Optional setting | Default | |
 | --- | --- | --- |
 | `list_button` | `Choose` | The label of the button that opens a list of choices |
-| `api_version` | `v27.0` | The version of Meta's Graph API |
+| `api_version` | `v27.0` | The version of Meta's Graph API: see [Versions of Meta's API](#versions-of-metas-api) |
 | `api_base` | `https://graph.facebook.com` | Another address, for tests |
+
+### Versions of Meta's API
+
+Each release of TideRT is written for one version of Meta's Graph API, and uses it unless you set `api_version`. Leave it out
+to move to a newer version with TideRT. Set it to keep a version while you test, or to try a newer one on one number first:
+each provider has its own.
+
+Meta keeps a version for about two years. A version that has expired still answers, with a newer one in its place, and the
+answers may change. The channel compares the version that Meta says it used with the one you asked for, and writes one line
+in the runtime's log when they differ. The dates are in
+[Meta's changelog](https://developers.facebook.com/docs/graph-api/changelog/).
 
 ## 3. Give Meta the address
 
