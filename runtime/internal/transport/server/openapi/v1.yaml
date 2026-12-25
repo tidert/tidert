@@ -1534,6 +1534,129 @@ components:
         status:
           type: string
           enum: [connected, disconnected]
+    RunView:
+      type: object
+      description: A sub-agent's run.
+      required: [run, agent, conversation, status, task, tool_calls, duration_ms, usage, started_at]
+      properties:
+        run:
+          type: string
+        agent:
+          type: string
+          description: The sub-agent's kind.
+        conversation:
+          type: string
+          description: The run's own conversation.
+        status:
+          type: string
+          description: '`running`, `completed`, `failed` or `cancelled`.'
+        task:
+          type: string
+        tool_calls:
+          type: integer
+        duration_ms:
+          type: integer
+        usage:
+          $ref: '#/components/schemas/Usage'
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        parent_run:
+          type: string
+        result:
+          type: string
+          description: What it returned, in short.
+        error:
+          type: string
+        current_tool:
+          type: string
+    ConversationExport:
+      type: object
+      required: [id, agent, format, turns, message_count]
+      properties:
+        id:
+          type: string
+        agent:
+          type: string
+        format:
+          type: string
+          enum: [markdown, json]
+        turns:
+          type: integer
+          description: Messages the user wrote.
+        message_count:
+          type: integer
+        content:
+          type: string
+          description: '`markdown`: the document.'
+        filename:
+          type: string
+          description: '`markdown`: a file name for it.'
+        title:
+          type: string
+          description: '`json`.'
+        first_seq:
+          type: integer
+          description: '`json`: the first message id.'
+        last_seq:
+          type: integer
+          description: '`json`: the last message id.'
+        messages:
+          type: array
+          description: '`json`: the transcript, oldest first.'
+          items:
+            $ref: '#/components/schemas/ExportMessage'
+    ExportMessage:
+      type: object
+      description: |
+        A message as the runtime stores it. Prefer `GET .../messages?include=parts`, made for
+        screens; this form carries the runtime's own fields and is kept for archives.
+      required: [seq, role, content, ts]
+      properties:
+        seq:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        ts:
+          type: integer
+          description: When it was written, in nanoseconds since 1970.
+        parts:
+          type: array
+          items:
+            type: object
+        reasoning:
+          type: string
+        reasoning_started_at:
+          type: integer
+        reasoning_ended_at:
+          type: integer
+        step_id:
+          type: string
+        tool_call_ids:
+          type: array
+          items:
+            type: string
+        attachments:
+          type: array
+          items:
+            type: object
+        trigger_event:
+          type: object
+        internal:
+          type: boolean
+        author:
+          type: object
+        written_by:
+          type: string
+        tokens:
+          type: integer
+        tokens_model:
+          type: string
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -2376,16 +2499,38 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/agents:
     get:
+      operationId: listRuns
+      tags: [Conversations]
+      summary: List sub-agent runs
+      description: The sub-agents the conversation started, in the order they started. Each run's own conversation reads like any other.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Success
-        default:
+          description: One page of runs.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List sub-agent runs of this conversation
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RunView'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/approvals/{approval}:
     parameters:
       - $ref: '#/components/parameters/Conversation'
@@ -2459,29 +2604,77 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/compact:
     post:
+      operationId: compactConversation
+      tags: [Conversations]
+      summary: Compact the conversation now
+      description: |
+        Summarizes the oldest part of the context so the next calls carry fewer tokens. The history
+        is kept whole: `GET .../messages` still returns every message. May take up to a few minutes.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The conversation, with `compacted`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Trigger context compaction on this conversation
+                type: object
+                required: [id, agent, status, pending_approvals]
+                properties:
+                  <<: *conversation
+                  compacted:
+                    type: boolean
+                    description: '`false` when there was nothing to compact.'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/context:
     get:
+      operationId: getContext
+      tags: [Conversations]
+      summary: How full the context is
+      description: The tokens the next model call will carry, the model's window, and what fills it.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The context.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read exact context window size, model limit, pressure, compaction point and part-by-part
-        token breakdown
+                type: object
+                required: [id, tokens, window, limit, available, pressure, compact_at, window_known, compactions, breakdown]
+                properties:
+                  id:
+                    type: string
+                  tokens:
+                    type: integer
+                    description: Tokens the next model call will carry.
+                  window:
+                    type: integer
+                    description: The model's window. `0` when unknown.
+                  limit:
+                    type: integer
+                    description: The share of the window the conversation may use.
+                  available:
+                    type: integer
+                    description: Tokens left before `limit`.
+                  pressure:
+                    type: number
+                    description: '`tokens` over `limit`, from 0 to 1.'
+                  compact_at:
+                    type: integer
+                    description: Tokens at which the runtime compacts the conversation.
+                  window_known:
+                    type: boolean
+                  compactions:
+                    type: integer
+                  breakdown:
+                    type: [object, 'null']
+                    description: What fills the context, by part. `null` until it was measured.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/events:
     get:
       responses:
@@ -2496,29 +2689,77 @@ paths:
       summary: Stream or replay conversation SSE events (since, until=now|settled, agents=all)
   /v1/conversations/{conversation}/export:
     get:
+      operationId: exportConversation
+      tags: [Conversations]
+      summary: Export a conversation
+      description: |
+        `markdown` (default): the transcript as a Markdown document. `json`: the transcript's messages.
+        `events`: every event of the conversation and its sub-agents, one JSON object per line
+        (`application/x-ndjson`).
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [markdown, json, events]
+            default: markdown
       responses:
         '200':
-          description: Success
-        default:
+          description: The export.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Export conversation transcript as markdown or json, or its recording as session events
-        (JSON lines) for a replay
+                $ref: '#/components/schemas/ConversationExport'
+            application/x-ndjson:
+              schema:
+                type: string
+                description: With `format=events`, one event per line.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/feedback:
     post:
+      operationId: rateMessage
+      tags: [Conversations]
+      summary: Rate an answer
+      description: Records the user's thumbs up or down on one of the agent's messages. `none` removes it.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, rating]
+              properties:
+                message_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                rating:
+                  type: string
+                  enum: [up, down, none]
+            example:
+              message_id: '42'
+              rating: up
       responses:
         '200':
-          description: Success
-        default:
+          description: Recorded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Record up, down or none rating on a message
+                type: object
+                required: [message_id, rating]
+                properties:
+                  message_id:
+                    type: string
+                  rating:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/files:
     get:
       responses:
@@ -2617,28 +2858,79 @@ paths:
       summary: Approve, reject, commit or revert workspace changes
   /v1/conversations/{conversation}/fork:
     post:
+      operationId: forkConversation
+      tags: [Conversations]
+      summary: Copy a conversation
+      description: A new conversation with the same history, up to `before_seq` when given. The original is untouched.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before_seq:
+                  type: integer
+                  description: Copy only what came before this message id.
+                title:
+                  type: string
+                  maxLength: 200
+            example:
+              before_seq: 42
+              title: Friday night, plan B
       responses:
-        '200':
-          description: Success
-        default:
+        '201':
+          description: The new conversation.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Fork a new conversation before a given sequence number
+                type: object
+                required: [id, agent, status, pending_approvals, forked_from]
+                properties:
+                  <<: *conversation
+                  forked_from:
+                    type: string
+                    description: The id of the conversation it was copied from.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/memory:
     get:
+      operationId: getMemory
+      tags: [Conversations]
+      summary: What the agent remembers
+      description: The notes the agent wrote itself in this conversation. Empty when the agent hides its work.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The memory.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Inspect conversation memory, facts, goal and todos
+                type: object
+                required: [entries, facts, goal, todos]
+                properties:
+                  entries:
+                    type: object
+                    description: Notes by key.
+                    additionalProperties:
+                      type: string
+                  facts:
+                    type: array
+                    items:
+                      type: string
+                  goal:
+                    type: string
+                  todos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Todo'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/messages:
     parameters:
       - $ref: '#/components/parameters/Conversation'
@@ -2717,51 +3009,148 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/pins:
     get:
+      operationId: listPins
+      tags: [Conversations]
+      summary: List pinned messages
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The pins.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List pinned messages in this conversation
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [message_id, text, author, message_ts, pinned_at]
+                      properties:
+                        message_id:
+                          type: string
+                        text:
+                          type: string
+                        author:
+                          type: string
+                        message_ts:
+                          type: string
+                        pinned_at:
+                          type: string
+                          format: date-time
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
     post:
+      operationId: pinMessage
+      tags: [Conversations]
+      summary: Pin or unpin a message
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id]
+              properties:
+                message_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                pinned:
+                  type: boolean
+                  description: '`false` unpins it.'
+                text:
+                  type: string
+                  description: Text to show for the pin, cut at 2000 characters.
+                author:
+                  type: string
+                message_ts:
+                  type: string
+                  description: When the message was written, as you show it.
+            example:
+              message_id: '42'
+              pinned: true
+              text: Doors open at 21:00.
       responses:
         '200':
-          description: Success
-        default:
+          description: Done.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Pin or unpin a message
+                type: object
+                required: [message_id, pinned]
+                properties:
+                  message_id:
+                    type: string
+                  pinned:
+                    type: boolean
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/queue:
     get:
+      operationId: listQueue
+      tags: [Conversations]
+      summary: List queued messages
+      description: Messages sent while a turn ran, in the order they will run.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The queue.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List messages waiting in the turn queue
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/QueueEntry'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/queue/{entry}:
     delete:
+      operationId: deleteQueueEntry
+      tags: [Conversations]
+      summary: Cancel a queued message
+      description: The message never runs.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: entry
+          in: path
+          required: true
+          description: The entry's `id`, or `queue_id` from the send answer.
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: Cancelled.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Cancel a queued message
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/replay:
     delete:
       responses:
@@ -2810,40 +3199,113 @@ paths:
       summary: Give a new conversation a recorded conversation's history up to its before-th message
   /v1/conversations/{conversation}/tasks:
     get:
+      operationId: listTasks
+      tags: [Conversations]
+      summary: List background tasks
+      description: Commands the agent started in the background. Empty when the agent hides its work.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The tasks.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List background tasks launched in this conversation
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, status]
+                      properties:
+                        id:
+                          type: string
+                        status:
+                          type: string
+                          description: '`running` while it runs; `interrupted` when the daemon restarted during it; otherwise the state the tool reported.'
+                        tool:
+                          type: string
+                        label:
+                          type: string
+                        error:
+                          type: string
+                        duration_ms:
+                          type: integer
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/tasks/{task}/cancel:
     post:
+      operationId: cancelTask
+      tags: [Conversations]
+      summary: Stop a background task
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: task
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: Stopped.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Cancel a background task
+                type: object
+                required: [id, cancelled]
+                properties:
+                  id:
+                    type: string
+                  cancelled:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/voice:
     post:
+      operationId: openVoice
+      tags: [Conversations]
+      summary: Talk to the agent
+      description: |
+        Opens a voice room for this conversation and gives what a LiveKit client needs to join it.
+        `503 voice_rooms_unavailable` when the server was built without voice rooms.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The room.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Open a live voice room for this conversation
+                type: object
+                required: [url, token, room, agent, topic, expires_in]
+                properties:
+                  url:
+                    type: string
+                    description: The LiveKit server to connect to.
+                  token:
+                    type: string
+                    description: The user's token for the room.
+                  room:
+                    type: string
+                  agent:
+                    type: string
+                    description: The agent's identity in the room.
+                  topic:
+                    type: string
+                    description: The data topic the agent's events travel on.
+                  expires_in:
+                    type: integer
+                    description: Seconds the token stays valid.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/events:
     get:
       responses:
