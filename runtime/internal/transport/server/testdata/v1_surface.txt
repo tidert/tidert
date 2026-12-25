@@ -6,6 +6,7 @@ field Approval.approve_label
 field Approval.call_id
 field Approval.card
 field Approval.choices
+field Approval.connector
 field Approval.content
 field Approval.created_at
 field Approval.default
@@ -14,6 +15,7 @@ field Approval.form
 field Approval.from
 field Approval.from_label
 field Approval.guard
+field Approval.help_url
 field Approval.id
 field Approval.kind
 field Approval.max_select
@@ -26,6 +28,7 @@ field Approval.reason
 field Approval.recommended
 field Approval.response_type
 field Approval.risk
+field Approval.secret_key
 field Approval.server
 field Approval.steps
 field Approval.timeout_ms
@@ -77,6 +80,7 @@ field MessagePart.approve_label
 field MessagePart.call_id
 field MessagePart.card
 field MessagePart.choices
+field MessagePart.connector
 field MessagePart.content
 field MessagePart.conversation
 field MessagePart.created_at
@@ -91,6 +95,7 @@ field MessagePart.files
 field MessagePart.form
 field MessagePart.guard
 field MessagePart.hash
+field MessagePart.help_url
 field MessagePart.id
 field MessagePart.input
 field MessagePart.intent
@@ -111,6 +116,7 @@ field MessagePart.resolved_at
 field MessagePart.response_type
 field MessagePart.result
 field MessagePart.run
+field MessagePart.secret_key
 field MessagePart.server
 field MessagePart.size
 field MessagePart.started_at

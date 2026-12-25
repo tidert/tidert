@@ -839,6 +839,7 @@ POST /v1/conversations/{id}/approvals/{approval}
 | `reason` | Optional text explanation passed back to the agent (for rejections or manual notes). |
 | `answer` | Convenience field for `kind: "question"` approvals (string answer chosen or typed by the user, or user-edited Markdown plan document when `response_type: "plan"`). |
 | `mode` | Optional target mode ID from `interface.modes` (accepted on `response_type: "plan"` approvals to switch mode — for example from `"plan"` to `"build"` — and resume execution atomically; `422` on non-plan approvals). |
+| `secret` | The value a question with `response_type: "secret"` asks for. It is stored for the conversation's user and never recorded in the conversation; required to approve that question and refused on any other. See [Give a secret](/docs/api/api-your-interface#give-a-secret-response_type-secret). |
 | `output` | Convenience field for `kind: "client_tool"` approvals (arbitrary JSON value or string returned to the agent as the tool result). |
 | `error` | Convenience field for `kind: "client_tool"` failures (implies `decision: "deny"` with `error` passed back as `reason`). |
 | `wait` | `0` to `100` seconds to wait for the resumed turn when `stream` is `false`. |
@@ -1704,7 +1705,7 @@ know.
 | `widget.updated` | `id`, `kind`, `state` | Render or update a declarative UI widget. |
 | `preview.updated` | `id`, `url`, `status`, `payload` | Open or refresh a live preview pane. |
 | `plan.updated` | `goal` or `todo` (`{id, status, title?}`, `status` being `pending`, `in_progress`, `completed`, `done` or `blocked`) | Update the task checklist or goal banner (preserve existing `title` when status-only updates omit `title`). |
-| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`), `action`, `tool`, `server`, `call_id`, `params`, `risk`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `recommended`, `allow_multiple`, `allow_custom`, `min_select`, `max_select`, `default`, `placeholder`, `multiline`, `accept_files`, `form`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. A question's fields and how to answer it are in [Question](#question-kind-question). Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
+| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`, `connect`, `secret`), `action`, `tool`, `server`, `call_id`, `params`, `risk`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `recommended`, `allow_multiple`, `allow_custom`, `min_select`, `max_select`, `default`, `placeholder`, `multiline`, `accept_files`, `connector`, `secret_key`, `help_url`, `form`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. A question's fields and how to answer it are in [Question](#question-kind-question). Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
 | `approval.resolved` | `id`, `decision` (`approved`, `denied`, `answered`), `scope`, `reason` | Collapse the interactive controls and show the recorded outcome (`scope: "session"` when resolved with `approve_always`). |
 | `queue.updated` | `action` (`queued`, `started`, `cancelled`, `cleared`), `id`, `client_message_id`, `message`, `position`, `inject`, `attachment_count` | Update the live queued-messages bar above the composer; cancel any queued item mid-turn via `DELETE /v1/conversations/{id}/queue/{id}`. |
 | `agent.started` | `run`, `agent`, `conversation`, `parent_run`, `task` | Show a sub-agent activity card. |
@@ -1953,7 +1954,7 @@ serve tool approvals.
 | --- | --- | --- |
 | `id` | string | The question's id: answer at `POST /v1/conversations/{id}/approvals/{question id}`. |
 | `question` | string | The text to show. |
-| `response_type` | string | `answer` (the user answers), `approval` (the user approves or rejects what `content` shows), or `plan` (the user reviews a plan, see [Plan review](#plan-review-and-multi-plan-revisions-kind-question-response_type-plan)). |
+| `response_type` | string | `answer` (the user answers), `approval` (the user approves or rejects what `content` shows), `plan` (the user reviews a plan, see [Plan review](#plan-review-and-multi-plan-revisions-kind-question-response_type-plan)), `connect` (the user connects a service, see [Connect a service](#connect-a-service-response_type-connect)) or `secret` (the user gives a key, see [Give a secret](#give-a-secret-response_type-secret)). |
 | `content` | string, Markdown | With `answer`: a text for the user to edit in place; their answer is the edited text. With `approval`: what they approve. With `plan`: the plan. |
 | `choices` | array of strings | Options to tap. |
 | `allow_multiple` | boolean | With `choices`: several may be picked. |
@@ -1965,6 +1966,9 @@ serve tool approvals.
 | `multiline` | boolean | The answer is long: offer a text area. |
 | `accept_files` | boolean | The user may answer with photos or files, see [Answer with files](#answer-with-files). |
 | `form` | array of fields | Several answers at once, see [Forms](#forms). |
+| `connector` | string | With `connect`: the id of the connector to connect. |
+| `secret_key` | string | With `secret`: the name the value is stored under, such as `STRIPE_API_KEY`. |
+| `help_url` | string | With `secret`: a page that tells the user where to find the value. |
 | `approve_label`, `deny_label` | string | Button texts for `approval` and `plan`, 40 characters at most. |
 | `steps` | array | With `plan`: `[{"title": "...", "detail": "..."}]`, `detail` optional. |
 | `created_at` | string | When it was asked. |
@@ -2031,6 +2035,66 @@ and send them as a message with `"mid_turn_mode": "answer"`:
 The text answers the question and the files reach the agent in the same turn.
 A message sent without `"mid_turn_mode": "answer"` answers no question: it
 waits in the queue until the question is answered.
+
+#### Connect a service (`response_type: "connect"`)
+
+The agent asks the user to connect one of the agent's connectors with its
+`request_connection` tool, which the app grants only by naming it:
+`- { module: context_builder, tools: [request_connection] }`. `connector` names a server declared under
+`tools.modules.mcp` with a per-user `auth` (`oauth2` or `host_token`), as
+listed by `GET /v1/agents/{agent}/connectors`, and `question` says why.
+
+```json
+{
+  "id": "c401dc66-...",
+  "kind": "question",
+  "response_type": "connect",
+  "question": "Connect your CRM so I can read your clients",
+  "connector": "crm"
+}
+```
+
+1. Connect it with `POST /v1/agents/{agent}/connectors/{connector}/connect`
+   (see [User connectors](/docs/api/api-agents-and-files#user-connectors)).
+2. Approve the card: `{"decision": "approve"}`. While the connector is not
+   connected for this user, the approval is refused with `409
+   connector_not_connected`, and the card stays open.
+3. If the user gives up, send `{"decision": "deny"}`, with an optional `reason`.
+
+The agent then reads that the connector is connected, or that the user did
+not connect it.
+
+#### Give a secret (`response_type: "secret"`)
+
+The agent asks the user for a key or a token with its `request_secret` tool, granted only by naming it
+(`tools: [request_secret]`). Show a masked field, with `placeholder` as its
+label and `help_url` as a link when there is one.
+
+```json
+{
+  "id": "60a0f7af-...",
+  "kind": "question",
+  "response_type": "secret",
+  "question": "I need your Stripe key to read payments",
+  "placeholder": "Stripe secret key",
+  "secret_key": "STRIPE_API_KEY",
+  "help_url": "https://dashboard.stripe.com/apikeys"
+}
+```
+
+Approve with the value in `secret`:
+
+```json
+{"secret": "sk_live_...", "stream": true}
+```
+
+The runtime stores it for the user who owns the conversation, under
+`secret_key`, where the agent's app reads it as `{{secret.STRIPE_API_KEY}}`.
+The value is never written to the conversation, its events or its history,
+and the agent only learns that it was saved. `secret` is required to approve
+(`422` without it), refused on any other question, and limited to 16384
+bytes; `answer` is refused on this card, since an answer is recorded. Send
+`{"decision": "deny"}` if the user does not give it.
 
 #### A question no one answers
 
@@ -16507,7 +16571,9 @@ Injection depends on tool_injection mode:
 
 | Tool | When |
 |------|------|
-| `ask_user` | Ask-user enabled for the app/agent |
+| `ask_user` | The app grants it: `- { module: context_builder, tools: [ask_user] }` under `tools.capabilities.grant` (or the whole module, with no `tools`). See [Question](/docs/api/api-your-interface#question-kind-question). |
+| `request_connection` | The app names it in the grant: `tools: [request_connection]` (granting the whole module does not give it). Asks the user to connect a connector declared in the app; see [Connect a service](/docs/api/api-your-interface#connect-a-service-response_type-connect). |
+| `request_secret` | The app names it in the grant: `tools: [request_secret]` (granting the whole module does not give it). Asks the user for a key, stored without passing through the conversation; see [Give a secret](/docs/api/api-your-interface#give-a-secret-response_type-secret). |
 | `use_skill` | Skills enabled |
 | Memory tools | Memory enabled |
 | `agent` + `kv` | Agent spawn enabled |

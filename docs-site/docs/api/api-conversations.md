@@ -310,6 +310,7 @@ POST /v1/conversations/{id}/approvals/{approval}
 | `reason` | Optional text explanation passed back to the agent (for rejections or manual notes). |
 | `answer` | Convenience field for `kind: "question"` approvals (string answer chosen or typed by the user, or user-edited Markdown plan document when `response_type: "plan"`). |
 | `mode` | Optional target mode ID from `interface.modes` (accepted on `response_type: "plan"` approvals to switch mode — for example from `"plan"` to `"build"` — and resume execution atomically; `422` on non-plan approvals). |
+| `secret` | The value a question with `response_type: "secret"` asks for. It is stored for the conversation's user and never recorded in the conversation; required to approve that question and refused on any other. See [Give a secret](./api-your-interface.md#give-a-secret-response_type-secret). |
 | `output` | Convenience field for `kind: "client_tool"` approvals (arbitrary JSON value or string returned to the agent as the tool result). |
 | `error` | Convenience field for `kind: "client_tool"` failures (implies `decision: "deny"` with `error` passed back as `reason`). |
 | `wait` | `0` to `100` seconds to wait for the resumed turn when `stream` is `false`. |

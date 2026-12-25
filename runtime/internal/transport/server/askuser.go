@@ -231,6 +231,8 @@ var _ harness.AskUserBridge = (*askUserBridge)(nil)
 func (b *askUserBridge) secretOutcome(req harness.AskUserRequest, target string, result approval.Result) string {
 	saved := b.hasSecret != nil && b.hasSecret(req.UserID, target, req.SecretKey)
 	switch {
+	case saved && target == req.AppID:
+		return "SAVED: " + req.SecretKey + " is stored for this user. What reads {{secret." + req.SecretKey + "}} gets it from now on; verify it with one real call before telling them it works."
 	case saved:
 		return "SAVED: " + req.SecretKey + " is stored for " + target + ". Reference it in app.yaml as {{secret." + req.SecretKey + "}}, reload_app, then verify with one real call."
 	case result == approval.ResultTimeout:

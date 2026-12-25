@@ -283,6 +283,10 @@ func v1BuildApprovalView(a *sessionstore.ApprovalState, folder string) v1Approva
 			ap.Placeholder, _ = a.Payload["placeholder"].(string)
 			ap.Multiline, _ = a.Payload["multiline"].(bool)
 			ap.AcceptFiles, _ = a.Payload["accept_files"].(bool)
+			ap.Connector, _ = a.Payload["connector"].(string)
+			ap.SecretKey, _ = a.Payload["secret_key"].(string)
+			ap.HelpURL, _ = a.Payload["help_url"].(string)
+			ap.targetApp, _ = a.Payload["app_id"].(string)
 		}
 		if a.Kind == "mode_switch" {
 			ap.From, _ = a.Payload["from"].(string)
@@ -787,6 +791,15 @@ func v1ApprovalPartOf(ap *sessionstore.ApprovalState, folder string) map[string]
 	}
 	if view.AcceptFiles {
 		part["accept_files"] = true
+	}
+	if view.Connector != "" {
+		part["connector"] = view.Connector
+	}
+	if view.SecretKey != "" {
+		part["secret_key"] = view.SecretKey
+	}
+	if view.HelpURL != "" {
+		part["help_url"] = view.HelpURL
 	}
 	return part
 }
