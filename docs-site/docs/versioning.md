@@ -97,7 +97,8 @@ released, and the release notes announce its end date.
 What sits behind an experimental [feature gate](#feature-gates) is outside
 this promise; its page in the API says so.
 
-The build holds the event reference to the code: a test fails when `/v1`
+The build holds this promise. A test fails when a route or a field
+published in `/v1/openapi.json` is removed or renamed, and another when `/v1`
 sends an event or an event field that the
 [event reference](api/api-your-interface.md#4-render-each-sse-event) does
 not name.

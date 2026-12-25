@@ -123,7 +123,7 @@ func TestV1EventContract_EveryEventAndFieldASenderCanSeeIsDocumented(t *testing.
 	}
 	for kind := range documented {
 		if kind != "conversation" && !seen[kind] {
-			t.Errorf("the reference documents %s, which this fixture never produces: add it here, or the event was removed and the doc lies", kind)
+			t.Errorf("the reference documents %s, which this fixture never produces: add it here; if /v1 no longer sends it, put it back, applications in production use it (CONTRIBUTING.md#never-break-v1)", kind)
 		}
 	}
 }
