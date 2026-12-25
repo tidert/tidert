@@ -3,7 +3,7 @@ import { appConfig } from '@/lib/appConfig';
 import { cn } from '@/lib/utils';
 
 export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('mx-auto w-full max-w-[1440px] px-8 pb-12 pt-6', className)}>{children}</div>;
+  return <div className={cn('mx-auto w-full max-w-[1490px] px-8 pb-12 pt-6', className)}>{children}</div>;
 }
 
 export function SectionHeader({
