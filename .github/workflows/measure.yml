@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [1, 3, 5, 9]
+        load: [0, 1, 2, 3]
         n: [a, b]
     services:
       postgres:
@@ -28,7 +28,9 @@ jobs:
           for i in $(seq 1 ${{ matrix.load }}); do (while :; do :; done) & done
           export GATEWAY_TEST_PG_ADMIN_DSN=postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
           [ $(( ${{ matrix.load }} % 2 )) = 1 ] && export GATEWAY_TEST_DIALECT=sqlite
-          timeout 200 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.count 60 -test.v > /tmp/out 2>&1 || true
+          sysctl net.core.somaxconn net.ipv4.tcp_max_syn_backlog net.ipv4.tcp_syncookies net.ipv4.ip_local_port_range; ulimit -n
+          end=$((SECONDS+100)); n=0
+          while [ $SECONDS -lt $end ]; do n=$((n+1)); timeout 60 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.v >> /tmp/out 2>&1 || true; done
+          nstat -az | grep -E "ListenOverflows|ListenDrops|TCPAbortOnOverflow|SyncookiesSent|TCPReqQFullDoCookies|TCPReqQFullDrop" || true
           echo "passed $(grep -c -- '--- PASS' /tmp/out) failed $(grep -c -- '--- FAIL' /tmp/out)"
-          grep -E "calls (failed|reached)" /tmp/out | sort | uniq -c | cut -c1-300 | sed -E "s,:[0-9]{4,5}-,:P-,g" | sort | uniq -c | sort -rn | head -5
-          grep -E '"level":"(WARN|ERROR)"|level=(WARN|ERROR)' /tmp/out | sed 's/"time":"[^"]*"//' | cut -c1-300 | sort | uniq -c | sort -rn | head -8
+          grep -E "calls (failed|reached)" /tmp/out | sed -E 's/[0-9]+ of 1500/N of 1500/; s/:[0-9]{4,5}/:P/g' | cut -c1-300 | sort | uniq -c | sort -rn > /tmp/why; head -6 /tmp/why
