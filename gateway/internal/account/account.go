@@ -18,15 +18,17 @@ func envPositiveInt(key string, fallback int) int {
 	return fallback
 }
 
+// maxCallsPerProvider is the most calls the provider library keeps open to one
+// provider host. It lowers any higher value to this one.
+const maxCallsPerProvider = 10000
+
 func newProviderConfig() *schemas.ProviderConfig {
 	cfg := &schemas.ProviderConfig{
 		NetworkConfig: schemas.NetworkConfig{
-			MaxConnsPerHost: envPositiveInt("TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST", 32768),
+			MaxConnsPerHost: envPositiveInt("TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST", maxCallsPerProvider),
 		},
 	}
-	if c := envPositiveInt("TIDE_GATEWAY_PROVIDER_CONCURRENCY", 0); c > 0 {
-		cfg.ConcurrencyAndBufferSize.Concurrency = c
-	}
+	cfg.ConcurrencyAndBufferSize.Concurrency = envPositiveInt("TIDE_GATEWAY_PROVIDER_CONCURRENCY", maxCallsPerProvider)
 	if b := envPositiveInt("TIDE_GATEWAY_PROVIDER_BUFFER_SIZE", 0); b > 0 {
 		cfg.ConcurrencyAndBufferSize.BufferSize = b
 	}

@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -68,6 +69,8 @@ type ProviderInfo struct {
 	// Anthropic-style cache_control markers and passes them on, as model
 	// aggregators do. Others reject the unknown field, so it is stripped.
 	KeepCacheControl bool
+	// HasCredential says that a credential is stored for the provider.
+	HasCredential bool
 }
 
 // TakesCacheMarkers reports whether a provider base URL is a known
@@ -183,36 +186,19 @@ func (a *DynamicAccount) AddFromEnv(provider schemas.ModelProvider, envVar strin
 	return a.fallback.AddFromEnv(provider, envVar, models)
 }
 
-// GetConfiguredProviders returns native Bifrost providers + every slug declared
-// via SetProviders. Bifrost pre-warms a worker pool per entry, so listing a
-// custom slug here is what causes a custom-provider instance to be initialised.
+// GetConfiguredProviders returns the providers to prepare at start: those with
+// a stored credential or a key in the environment. Each one costs a worker per
+// call it may keep open, so the others are prepared on their first call.
 func (a *DynamicAccount) GetConfiguredProviders() ([]schemas.ModelProvider, error) {
-	seen := make(map[schemas.ModelProvider]struct{}, 32)
-	out := make([]schemas.ModelProvider, 0, 32)
-	for _, p := range KnownProviders {
-		if _, dup := seen[p]; dup {
-			continue
-		}
-		seen[p] = struct{}{}
-		out = append(out, p)
-	}
 	a.mu.RLock()
-	for slug := range a.providers {
-		pk := schemas.ModelProvider(slug)
-		if _, dup := seen[pk]; dup {
-			continue
-		}
-		seen[pk] = struct{}{}
-		out = append(out, pk)
+	defer a.mu.RUnlock()
+	out, err := a.fallback.GetConfiguredProviders()
+	if err != nil {
+		return nil, err
 	}
-	a.mu.RUnlock()
-	if static, err := a.fallback.GetConfiguredProviders(); err == nil {
-		for _, p := range static {
-			if _, dup := seen[p]; dup {
-				continue
-			}
-			seen[p] = struct{}{}
-			out = append(out, p)
+	for slug, info := range a.providers {
+		if info.HasCredential && !slices.Contains(out, schemas.ModelProvider(slug)) {
+			out = append(out, schemas.ModelProvider(slug))
 		}
 	}
 	return out, nil
