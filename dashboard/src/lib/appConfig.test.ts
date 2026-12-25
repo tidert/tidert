@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexToHslVar, mergeConfig } from "./appConfig";
+import { applyBrand, hexToHslVar, mergeConfig } from "./appConfig";
 
 describe("runtime config", () => {
   it("fills what the file leaves out and ignores a half-set identity provider", () => {
@@ -33,6 +33,14 @@ describe("runtime config", () => {
     const own = mergeConfig({ brand: { name: "Acme AI", logo_url: "/brand/logo.svg" } }).brand;
     expect(own.logo_url).toBe("/brand/logo.svg");
     expect(own.favicon_url).toBeUndefined();
+  });
+  it("drops the TideRT tab icon of the page for an installation without its own", () => {
+    document.head.innerHTML = '<link rel="icon" href="/tidert-mark.svg">';
+    applyBrand(mergeConfig({ brand: { name: "Acme AI" } }));
+    expect(document.title).toBe("Acme AI");
+    expect(document.querySelector("link[rel='icon']")).toBeNull();
+    applyBrand(mergeConfig({ brand: { name: "Acme AI", favicon_url: "https://acme.example/f.svg" } }));
+    expect(document.querySelector<HTMLLinkElement>("link[rel='icon']")?.href).toBe("https://acme.example/f.svg");
   });
   it("turns a hex colour into the theme's HSL form", () => {
     expect(hexToHslVar("#22c55e")).toBe("142 71% 45%");

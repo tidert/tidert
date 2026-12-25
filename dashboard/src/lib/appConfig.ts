@@ -116,8 +116,10 @@ export function hexToHslVar(hex: string): string | null {
 /** Applies the brand: page title, favicon, main colour. */
 export function applyBrand(cfg: AppConfig): void {
   document.title = cfg.brand.name;
-  if (cfg.brand.favicon_url) {
-    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+  let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+  if (!cfg.brand.favicon_url) {
+    link?.remove();
+  } else {
     if (!link) {
       link = document.createElement("link");
       link.rel = "icon";
