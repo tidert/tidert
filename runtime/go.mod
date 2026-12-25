@@ -16,7 +16,7 @@ require (
 	github.com/glebarez/go-sqlite v1.21.2
 	github.com/glebarez/sqlite v1.11.0
 	// HTTP routing
-	github.com/go-chi/chi/v5 v5.3.0
+	github.com/go-chi/chi/v5 v5.4.0
 	github.com/go-chi/cors v1.2.1
 	github.com/go-git/go-billy/v5 v5.9.0
 	github.com/go-git/go-git/v5 v5.19.2
@@ -48,7 +48,7 @@ require (
 	github.com/lmittmann/tint v1.0.5
 	github.com/maximhq/bifrost/core v1.16.0
 	github.com/mbathe/anytok/sdks/go v0.11.1
-	github.com/modelcontextprotocol/go-sdk v1.6.1
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pion/webrtc/v4 v4.2.19
 	github.com/qdrant/go-client v1.18.2
 	github.com/redis/go-redis/v9 v9.22.0
