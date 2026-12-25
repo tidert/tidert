@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -47,19 +48,6 @@ func (s connectSpec) digest() string {
 
 type conn struct {
 	session *mcpsdk.ClientSession
-}
-
-func dial(ctx context.Context, spec connectSpec) (*conn, error) {
-	tr, err := buildTransport(spec)
-	if err != nil {
-		return nil, err
-	}
-	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: clientName, Version: clientVersion}, nil)
-	session, err := client.Connect(ctx, tr, nil)
-	if err != nil {
-		return nil, classify(err)
-	}
-	return &conn{session: session}, nil
 }
 
 func buildTransport(spec connectSpec) (mcpsdk.Transport, error) {
@@ -102,36 +90,63 @@ func normTransport(t string) string {
 	}
 }
 
-func (c *conn) listTools(ctx context.Context) ([]*mcpsdk.Tool, error) {
-	res, err := c.session.ListTools(ctx, nil)
-	if err != nil {
-		return nil, classify(err)
+// allPages reads a list to its last page. When a page fails, it returns what the pages before it held, with the error. A
+// server that hands out a cursor it already gave has nothing new to say.
+func allPages[T any](page func(cursor string) ([]T, string, error)) ([]T, error) {
+	var all []T
+	seen := map[string]bool{"": true}
+	for cursor := ""; ; {
+		items, next, err := page(cursor)
+		if err != nil {
+			return all, err
+		}
+		all = append(all, items...)
+		if seen[next] {
+			return all, nil
+		}
+		seen[next] = true
+		cursor = next
 	}
-	return res.Tools, nil
+}
+
+func (c *conn) listTools(ctx context.Context) ([]*mcpsdk.Tool, error) {
+	return allPages(func(cursor string) ([]*mcpsdk.Tool, string, error) {
+		res, err := c.session.ListTools(ctx, &mcpsdk.ListToolsParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", classify(err)
+		}
+		return res.Tools, res.NextCursor, nil
+	})
 }
 
 func (c *conn) callTool(ctx context.Context, name string, args any) (*mcpsdk.CallToolResult, error) {
-	res, err := c.session.CallTool(ctx, &mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args})
+	var status atomic.Int32
+	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status),
+		&mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args})
 	if err != nil {
-		return nil, classify(err)
+		return nil, classifyCall(err, int(status.Load()))
 	}
 	return res, nil
 }
 
 func (c *conn) listResources(ctx context.Context) ([]*mcpsdk.Resource, error) {
-	res, err := c.session.ListResources(ctx, nil)
-	if err != nil {
-		return nil, classify(err)
-	}
-	return res.Resources, nil
+	return allPages(func(cursor string) ([]*mcpsdk.Resource, string, error) {
+		res, err := c.session.ListResources(ctx, &mcpsdk.ListResourcesParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", classify(err)
+		}
+		return res.Resources, res.NextCursor, nil
+	})
 }
 
 func (c *conn) listPrompts(ctx context.Context) ([]*mcpsdk.Prompt, error) {
-	res, err := c.session.ListPrompts(ctx, nil)
-	if err != nil {
-		return nil, classify(err)
-	}
-	return res.Prompts, nil
+	return allPages(func(cursor string) ([]*mcpsdk.Prompt, string, error) {
+		res, err := c.session.ListPrompts(ctx, &mcpsdk.ListPromptsParams{Cursor: cursor})
+		if err != nil {
+			return nil, "", classify(err)
+		}
+		return res.Prompts, res.NextCursor, nil
+	})
 }
 
 func (c *conn) getPrompt(ctx context.Context, name string, args map[string]string) (*mcpsdk.GetPromptResult, error) {
@@ -148,10 +163,6 @@ func (c *conn) readResource(ctx context.Context, uri string) (*mcpsdk.ReadResour
 		return nil, classify(err)
 	}
 	return res, nil
-}
-
-func (c *conn) ping(ctx context.Context) error {
-	return classify(c.session.Ping(ctx, nil))
 }
 
 func (c *conn) close() error {
@@ -205,8 +216,15 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 		}
 		req.Header.Set("Authorization", scheme+" "+ac.Token)
 	}
-	return h.base.RoundTrip(req)
+	resp, err := h.base.RoundTrip(req)
+	if status, ok := req.Context().Value(httpStatusKey{}).(*atomic.Int32); ok && resp != nil {
+		status.Store(int32(resp.StatusCode))
+	}
+	return resp, err
 }
+
+// httpStatusKey carries where the HTTP status of a call's answer is written: the library reports a refusal as text.
+type httpStatusKey struct{}
 
 type callMetaKey struct{}
 
