@@ -365,6 +365,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 			log.Warn().Err(rerr).Msg("plans reload failed (quota will be permissive until next reload)")
 		}
 		quotaEngine = quota.NewEngine(pool, plansReg)
+		quotaEngine.SetConversationRetention(cfg.SessionLimitsRetention)
 		if berr := quotaEngine.Boot(ctx); berr != nil {
 			log.Warn().Err(berr).Msg("quota engine boot (in-memory seed from DB) failed")
 		}

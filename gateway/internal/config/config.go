@@ -26,6 +26,7 @@ type Config struct {
 	BifrostPoolSize        int
 	H2MaxConcurrentStreams int
 	UsageWorkers           int
+	SessionLimitsRetention time.Duration
 	UsageQueueSize         int
 	JWKSURL                string
 	JWTIssuer              string
@@ -164,6 +165,7 @@ func Load() Config {
 		BifrostPoolSize:        getInt("TIDE_GATEWAY_BIFROST_POOL_SIZE", 5000),
 		H2MaxConcurrentStreams: getInt("TIDE_GATEWAY_H2_MAX_CONCURRENT_STREAMS", 4096),
 		UsageWorkers:           getInt("TIDE_GATEWAY_USAGE_WORKERS", max(8, runtime.NumCPU())),
+		SessionLimitsRetention: time.Duration(getInt("TIDE_GATEWAY_SESSION_LIMITS_RETENTION_DAYS", 90)) * 24 * time.Hour,
 		UsageQueueSize:         getInt("TIDE_GATEWAY_USAGE_QUEUE_SIZE", 65536),
 		UserRPS:                getFloat("TIDE_GATEWAY_USER_RPS", 5000),
 		UserBurst:              getInt("TIDE_GATEWAY_USER_BURST", 10000),

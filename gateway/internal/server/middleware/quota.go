@@ -121,6 +121,12 @@ func RequireQuota(engine *quota.Engine, gate extension.AccessGate) func(http.Han
 			if block.Reason == "wallet_empty" {
 				message, errType = "Insufficient wallet balance. Top up your account to continue.", "insufficient_balance"
 			}
+			if block.Reason == "session_messages_exceeded" {
+				message, errType = "This conversation has reached its message limit for this plan. Start a new conversation.", "session_messages_exceeded"
+			}
+			if block.Reason == "session_duration_exceeded" {
+				message, errType = "This conversation has reached its time limit for this plan. Start a new conversation.", "session_duration_exceeded"
+			}
 			if block.Reason == "concurrent_sessions_exceeded" {
 				message, errType = "Too many conversations open at once for this plan. Finish one or retry later.", "concurrent_sessions_exceeded"
 			}

@@ -34,10 +34,14 @@ import (
 //     BlockInfo in-memory when a limit is exceeded (sticky-until-window-reset
 //     semantics).
 type Engine struct {
-	instanceID   string
-	sessionsUsed atomic.Bool
-	pool         *db.Pool
-	registry     *Registry
+	instanceID    string
+	sessionsUsed  atomic.Bool
+	convsUsed     atomic.Bool
+	convRetention time.Duration
+	lastConvSync  time.Time
+	lastConvPurge time.Time
+	pool          *db.Pool
+	registry      *Registry
 
 	// Hot-path state lives in shards, each guarded by its own lock, so
 	// requests of different users do not wait on each other.
@@ -74,6 +78,7 @@ type shard struct {
 	// debits is what the wallet has spent that the database may not count yet.
 	debits       map[string]*walletDebits
 	sessions     map[string]map[string]*openSession
+	convs        map[string]map[string]*conversation
 	peerSessions map[string]map[string]time.Time
 	// inflight counts each user's admitted requests that have not finished.
 	inflight map[string]int
@@ -98,6 +103,7 @@ func newShard() *shard {
 		overage:      make(map[string]float64),
 		debits:       make(map[string]*walletDebits),
 		sessions:     make(map[string]map[string]*openSession),
+		convs:        make(map[string]map[string]*conversation),
 		peerSessions: make(map[string]map[string]time.Time),
 		inflight:     make(map[string]int),
 		holds:        make(map[string]float64),
@@ -149,6 +155,7 @@ func NewEngine(pool *db.Pool, registry *Registry) *Engine {
 		supervisorBacklog: 100_000,
 		stop:              make(chan struct{}),
 		instanceID:        newInstanceID(),
+		convRetention:     DefaultConversationRetentionDays * 24 * time.Hour,
 	}
 	for i := range e.shards {
 		e.shards[i] = newShard()
@@ -633,6 +640,7 @@ func (e *Engine) gcLoop(ctx context.Context) {
 		case <-t.C:
 			e.gcOnce()
 			e.pruneSessions(time.Now().UTC())
+			e.pruneConversations(time.Now().UTC())
 			// Re-sync the USD wallet mirror from the DB (cheap, off the hot
 			// path): converges admin credits and, in a multi-instance fleet,
 			// peers' debits — the request path never pays for this.
@@ -962,28 +970,49 @@ func (e *Engine) evaluate(ctx context.Context, userID string, reserve bool) (*Bl
 
 	now := time.Now().UTC()
 
-	var finish func(served bool)
-	if reserve && def.ConcurrentSessions != nil && *def.ConcurrentSessions > 0 {
-		if sid := SessionIDFromContext(ctx); sid != "" {
-			f, block := e.openSession(userID, sid, *def.ConcurrentSessions, def.SessionIdle(), now)
-			if block != nil {
-				return block, false, noRelease
-			}
-			finish = f
+	sid := ""
+	if reserve {
+		sid = SessionIDFromContext(ctx)
+	}
+	var endTurn func()
+	if sid != "" && def.LimitsConversations() {
+		f, block := e.admitTurn(ctx, userID, sid, def, now)
+		if block != nil {
+			return block, false, noRelease
 		}
+		endTurn = f
+	}
+	var finish func(served bool)
+	if sid != "" && def.ConcurrentSessions != nil && *def.ConcurrentSessions > 0 {
+		f, block := e.openSession(userID, sid, *def.ConcurrentSessions, def.SessionIdle(), now)
+		if block != nil {
+			if endTurn != nil {
+				endTurn()
+			}
+			return block, false, noRelease
+		}
+		finish = f
 	}
 	block, overage, release := e.evaluateLimits(userID, def, reserve, now)
-	if finish == nil {
+	if finish == nil && endTurn == nil {
 		return block, overage, release
 	}
+	done := func(served bool) {
+		if finish != nil {
+			finish(served)
+		}
+		if endTurn != nil {
+			endTurn()
+		}
+	}
 	if block != nil {
-		finish(false)
+		done(false)
 		return block, overage, release
 	}
 	var once sync.Once
 	return nil, overage, func() {
 		release()
-		once.Do(func() { finish(true) })
+		once.Do(func() { done(true) })
 	}
 }
 

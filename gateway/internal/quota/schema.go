@@ -270,6 +270,12 @@ func ValidateDefinition(raw []byte) error {
 	if d.ConcurrentSessions != nil && *d.ConcurrentSessions < 0 {
 		return errors.New("concurrent_sessions must be 0 (no limit) or more")
 	}
+	if d.MessagesPerSession != nil && *d.MessagesPerSession < 0 {
+		return errors.New("messages_per_session must be 0 (no limit) or more")
+	}
+	if d.SessionDurationSecs != nil && *d.SessionDurationSecs < 0 {
+		return errors.New("session_duration_seconds must be 0 (no limit) or more")
+	}
 	if d.SessionIdleSecs != nil && (*d.SessionIdleSecs < 1 || *d.SessionIdleSecs > MaxSessionIdleSecs) {
 		return fmt.Errorf("session_idle_seconds must be between 1 and %d", MaxSessionIdleSecs)
 	}

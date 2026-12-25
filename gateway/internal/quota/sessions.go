@@ -148,11 +148,18 @@ func (e *Engine) sessionSyncLoop(ctx context.Context) {
 		case <-e.stop:
 			return
 		case <-t.C:
-			if !e.sessionsUsed.Load() || e.pool == nil {
+			if e.pool == nil {
 				continue
 			}
-			if err := e.syncSessions(ctx); err != nil {
-				log.Warn().Err(err).Msg("quota: sharing open conversations with the other instances failed")
+			if e.sessionsUsed.Load() {
+				if err := e.syncSessions(ctx); err != nil {
+					log.Warn().Err(err).Msg("quota: sharing open conversations with the other instances failed")
+				}
+			}
+			if e.convsUsed.Load() {
+				if err := e.syncConversations(ctx); err != nil {
+					log.Warn().Err(err).Msg("quota: saving the conversations' messages and durations failed")
+				}
 			}
 		}
 	}
