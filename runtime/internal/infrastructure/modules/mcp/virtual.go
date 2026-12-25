@@ -168,7 +168,7 @@ func schemaToParams(input any) []tool.ParamSpec {
 		schema := p
 		if hasReference(p) {
 			if root == nil {
-				_ = json.Unmarshal(b, &root)
+				root = document(b)
 			}
 			p, schema = withoutReferences(root, p)
 		}
@@ -193,6 +193,12 @@ func text(v any) string {
 func list(v any) []any {
 	l, _ := v.([]any)
 	return l
+}
+
+func document(raw []byte) map[string]any {
+	var doc map[string]any
+	_ = json.Unmarshal(raw, &doc)
+	return doc
 }
 
 // withoutReferences returns the description of a parameter that points to shared definitions, and its schema with those
