@@ -9,6 +9,7 @@ import (
 
 	"github.com/tidert/tidert/gateway/internal/account"
 	"github.com/tidert/tidert/gateway/internal/alerts"
+	"github.com/tidert/tidert/gateway/internal/dashboardui"
 	"github.com/tidert/tidert/gateway/internal/datasets"
 	"github.com/tidert/tidert/gateway/internal/extension"
 
@@ -41,6 +42,7 @@ import (
 type Deps struct {
 	Client        *account.Client
 	Verifier      *auth.Verifier
+	LocalSignIn   *auth.LocalSignIn
 	Limiter       *ratelimit.Limiter
 	IPLimiter     *ratelimit.Limiter
 	Recorder      *usage.Recorder
@@ -80,6 +82,13 @@ func New(cfg config.Config, deps Deps) *Server {
 	r.Use(mw.MaxBody(cfg.MaxRequestBytes))
 
 	r.Get("/healthz", routes.Healthz)
+	if cfg.ServesDashboard() {
+		ui := dashboardui.Handler(dashboardui.Options{ConfigFile: cfg.DashboardConfigFile})
+		for _, path := range []string{dashboardui.Prefix, dashboardui.Prefix + "/*"} {
+			r.Get(path, ui.ServeHTTP)
+			r.Head(path, ui.ServeHTTP)
+		}
+	}
 	if deps.DB != nil {
 		health := &routes.HealthHandler{DB: deps.DB}
 		r.Get("/readyz", health.Readyz)
@@ -264,6 +273,17 @@ func New(cfg config.Config, deps Deps) *Server {
 			r.Get("/v1/models", publicOrAuthedModels)
 			r.Get("/v1/models/*", publicOrAuthedModels)
 		}
+	}
+
+	if deps.LocalSignIn != nil && deps.Verifier != nil && !cfg.AuthDisabled {
+		local := &routes.LocalSignInHandler{Store: deps.LocalSignIn}
+		r.Group(func(pr chi.Router) {
+			if deps.IPLimiter != nil {
+				pr.Use(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret()))
+			}
+			pr.Post("/admin/local-sign-in", local.Exchange)
+			pr.With(mw.RequireAuth(deps.Verifier, cfg.ServiceSecret())).Post("/admin/local-sign-in/codes", local.CreateCode)
+		})
 	}
 
 	r.Group(func(pr chi.Router) {

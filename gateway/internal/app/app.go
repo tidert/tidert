@@ -24,6 +24,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/categories"
 	"github.com/tidert/tidert/gateway/internal/config"
 	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/dashboardui"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/directory"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
@@ -92,6 +93,20 @@ func tuneDefaultHTTPTransport() {
 
 // Build wires the gateway from its configuration.
 func Build(parent context.Context, cfg config.Config) (*App, error) {
+	switch cfg.Dashboard {
+	case "auto", "on", "off":
+	default:
+		return nil, fmt.Errorf("TIDE_GATEWAY_DASHBOARD must be auto, on or off, not %q", cfg.Dashboard)
+	}
+	if cfg.ServesDashboard() {
+		if dashboardui.Built() {
+			log.Info().Str("path", dashboardui.Prefix+"/").Msg("the dashboard is served by the gateway")
+		} else {
+			log.Info().Msg("this gateway was built without its dashboard; the release binaries include it")
+		}
+	} else if cfg.Dashboard == "auto" {
+		log.Info().Msg("the dashboard is not served because the gateway listens beyond this machine; set TIDE_GATEWAY_DASHBOARD=on to serve it")
+	}
 	tuneDefaultHTTPTransport()
 	staticAcc := account.New()
 	registerProviders(staticAcc)
@@ -180,6 +195,11 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		}
 	} else if !config.ListensLocally(cfg.ListenAddr) {
 		return nil, fmt.Errorf("authentication is off but the gateway listens on %q, reachable from the network: anyone could use the provider keys and the admin; listen on 127.0.0.1 or configure authentication", cfg.ListenAddr)
+	}
+	var localSignIn *auth.LocalSignIn
+	if verifier != nil && config.ListensLocally(cfg.ListenAddr) {
+		localSignIn = auth.NewLocalSignIn()
+		verifier.SetLocalSignIn(localSignIn)
 	}
 	if verifier != nil {
 		log.Info().
@@ -441,6 +461,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	a.Server = server.New(cfg, server.Deps{
 		Client:        account.NewClient(client, acc),
 		Verifier:      verifier,
+		LocalSignIn:   localSignIn,
 		Limiter:       limiter,
 		IPLimiter:     ipLimiter,
 		Recorder:      recorder,
