@@ -103,7 +103,7 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $2
 	`, win.From, win.Until()).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream, &estimated, &cacheable); err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	totals["requests"] = float64(requests)
@@ -175,7 +175,7 @@ func (h *AdminHandler) UsageTimelineV2(w http.ResponseWriter, r *http.Request) {
 		ORDER BY 1
 	`, start, win.Until())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -249,7 +249,7 @@ func (h *AdminHandler) UsageTopUsersV2(w http.ResponseWriter, r *http.Request) {
 		LIMIT $4
 	`, metric, start, metric+"|per_day|%", limit, end.Add(24*time.Hour))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -302,7 +302,7 @@ func (h *AdminHandler) UsageTopProviders(w http.ResponseWriter, r *http.Request)
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -377,7 +377,7 @@ func (h *AdminHandler) UsageTopModels(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -444,7 +444,7 @@ func (h *AdminHandler) UsageByMonth(w http.ResponseWriter, r *http.Request) {
 		ORDER BY m
 	`, start)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -488,45 +488,12 @@ func (h *AdminHandler) UsageLatencyStats(w http.ResponseWriter, r *http.Request)
 	}
 	days := win.Days()
 	start, end := win.From, win.Until()
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT
-			provider,
-			COUNT(*) AS samples,
-			COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms), 0)::int8 AS p50,
-			COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms), 0)::int8 AS p95,
-			COALESCE(percentile_cont(0.99) WITHIN GROUP (ORDER BY latency_ms), 0)::int8 AS p99,
-			COALESCE(MAX(latency_ms), 0) AS max_ms
-		FROM gateway_usage_events
-		WHERE created_at >= $1 AND created_at < $2 AND latency_ms IS NOT NULL
-		GROUP BY provider
-		ORDER BY samples DESC
-		LIMIT 50
-	`, start, end)
+	rows, err := h.DB.Query(r.Context(), latencyStatsSQL("provider", "created_at >= $1 AND created_at < $2"), start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
-	defer rows.Close()
-	type row map[string]any
-	out := []row{}
-	for rows.Next() {
-		var providerN *string
-		var samples, p50, p95, p99, max int64
-		if err := rows.Scan(&providerN, &samples, &p50, &p95, &p99, &max); err == nil {
-			name := "unknown"
-			if providerN != nil {
-				name = *providerN
-			}
-			out = append(out, row{
-				"provider": name,
-				"samples":  samples,
-				"p50_ms":   p50,
-				"p95_ms":   p95,
-				"p99_ms":   p99,
-				"max_ms":   max,
-			})
-		}
-	}
+	out := scanLatencyStats(rows, "provider")
 	writeJSON(w, http.StatusOK, map[string]any{"days": days, "providers": out})
 }
 
@@ -551,7 +518,7 @@ func (h *AdminHandler) UsageErrorBreakdown(w http.ResponseWriter, r *http.Reques
 		LIMIT 100
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -729,7 +696,7 @@ func (h *AdminHandler) UsageServedBy(w http.ResponseWriter, r *http.Request) {
 		SELECT served_by, COUNT(*) AS requests,
 		       COALESCE(SUM(prompt_tokens+completion_tokens), 0) AS tokens,
 		       COALESCE(SUM(total_cost_usd), 0)::float8 AS cost,
-		       AVG(latency_ms)::float8 AS avg_lat,
+		       AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8 AS avg_lat,
 		       COUNT(*) FILTER (WHERE attempts > 1) AS via_failover
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $3 AND served_by IS NOT NULL
@@ -738,7 +705,7 @@ func (h *AdminHandler) UsageServedBy(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -850,7 +817,7 @@ func (h *AdminHandler) UsageByApp(w http.ResponseWriter, r *http.Request) {
 			       COUNT(DISTINCT user_id) AS users,
 			       COUNT(DISTINCT agent_id) FILTER (WHERE agent_id IS NOT NULL) AS agents,
 			       COUNT(DISTINCT external_sid) FILTER (WHERE external_sid IS NOT NULL) AS sessions,
-			       AVG(latency_ms) AS avg_lat,
+			       AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)) AS avg_lat,
 			       MIN(created_at) AS first_seen,
 			       MAX(created_at) AS last_seen
 			FROM gateway_usage_events
@@ -867,7 +834,7 @@ func (h *AdminHandler) UsageByApp(w http.ResponseWriter, r *http.Request) {
 			       COUNT(DISTINCT user_id) AS users,
 			       COUNT(DISTINCT agent_id) FILTER (WHERE agent_id IS NOT NULL) AS agents,
 			       COUNT(DISTINCT external_sid) FILTER (WHERE external_sid IS NOT NULL) AS sessions,
-			       AVG(latency_ms) AS avg_lat,
+			       AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)) AS avg_lat,
 			       MIN(created_at) AS first_seen,
 			       MAX(created_at) AS last_seen
 			FROM gateway_usage_events
@@ -876,7 +843,7 @@ func (h *AdminHandler) UsageByApp(w http.ResponseWriter, r *http.Request) {
 		`, start, limit, end)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -956,7 +923,7 @@ func (h *AdminHandler) UsageByAppUsers(w http.ResponseWriter, r *http.Request) {
 		GROUP BY user_id ORDER BY requests DESC LIMIT $3
 	`, start, appID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -998,14 +965,14 @@ func (h *AdminHandler) UsageByAppAgents(w http.ResponseWriter, r *http.Request) 
 		       COALESCE(SUM(total_cost_usd), 0)::float8 AS cost,
 		       COUNT(DISTINCT user_id) AS users,
 		       COUNT(DISTINCT external_sid) FILTER (WHERE external_sid IS NOT NULL) AS sessions,
-		       COALESCE(AVG(latency_ms), 0)::float8 AS avg_latency_ms,
+		       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8 AS avg_latency_ms,
 		       MAX(created_at) AS last_seen_at
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $4 AND app_id = $2 AND agent_id IS NOT NULL
 		GROUP BY agent_id ORDER BY requests DESC LIMIT $3
 	`, start, appID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1062,7 +1029,7 @@ func (h *AdminHandler) UsageByUserApps(w http.ResponseWriter, r *http.Request) {
 		GROUP BY app_id ORDER BY requests DESC LIMIT $3
 	`, start, userID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1254,7 +1221,7 @@ func (h *AdminHandler) UsageSessionByID(w http.ResponseWriter, r *http.Request) 
 		LIMIT $2
 	`, sid, limit+1, subSessionPattern(sid))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1297,7 +1264,7 @@ func (h *AdminHandler) UsageRunByID(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, rid, limit)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1335,10 +1302,10 @@ func (h *AdminHandler) UsageLive(w http.ResponseWriter, r *http.Request) {
 			COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit'),
 			COUNT(*) FILTER (WHERE cache_hit),
 			COUNT(*) FILTER (WHERE attempts > 1),
-			AVG(latency_ms)::float8,
-			PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY latency_ms)::float8,
-			PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY latency_ms)::float8,
-			PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY latency_ms)::float8
+			AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8,
+			PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8,
+			PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8,
+			PERCENTILE_CONT(0.99) WITHIN GROUP (ORDER BY COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8
 		FROM gateway_usage_events
 		WHERE created_at >= $1
 	`, start).Scan(&requests, &tokens, &cost, &activeUsers, &activeSessions, &errors, &cacheHits, &failover, &avgLat, &p50, &p95, &p99)
@@ -1435,7 +1402,7 @@ func (h *AdminHandler) UsageForecast(w http.ResponseWriter, r *http.Request) {
 		GROUP BY day ORDER BY day
 	`, userID, start)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1688,7 +1655,7 @@ func (h *AdminHandler) UsageSessionsList(w http.ResponseWriter, r *http.Request)
 		LIMIT $` + strconv.Itoa(len(args)-1) + ` OFFSET $` + strconv.Itoa(len(args))
 	rows, err := h.DB.Query(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1898,7 +1865,7 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		"tokens_input":   "COALESCE(SUM(prompt_tokens), 0)",
 		"tokens_output":  "COALESCE(SUM(completion_tokens), 0)",
 		"cost_usd":       "COALESCE(SUM(total_cost_usd), 0)",
-		"avg_latency_ms": "COALESCE(AVG(latency_ms), 0)",
+		"avg_latency_ms": "COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)",
 		"errors":         "COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit')",
 		"cache_hits":     "COUNT(*) FILTER (WHERE cache_hit)",
 		"failovers":      "COUNT(*) FILTER (WHERE attempts > 1)",
@@ -1942,7 +1909,7 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		ORDER BY 1, 2
 	`, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2097,7 +2064,7 @@ func (h *AdminHandler) UsageCompareAliases(w http.ResponseWriter, r *http.Reques
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT model,
 		       COUNT(*) AS requests,
-		       COALESCE(AVG(latency_ms), 0)::float8 AS avg_lat,
+		       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8 AS avg_lat,
 		       COALESCE(AVG(total_cost_usd), 0)::float8 AS avg_cost,
 		       COALESCE(AVG(prompt_tokens), 0)::float8 AS avg_in,
 		       COALESCE(AVG(completion_tokens), 0)::float8 AS avg_out,
@@ -2107,7 +2074,7 @@ func (h *AdminHandler) UsageCompareAliases(w http.ResponseWriter, r *http.Reques
 		GROUP BY model ORDER BY requests DESC LIMIT 100
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2386,7 +2353,7 @@ func (h *AdminHandler) UsageLiveSessions(w http.ResponseWriter, r *http.Request)
 		GROUP BY external_sid
 	`, now.Add(-time.Duration(winS)*time.Second))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2504,7 +2471,7 @@ func (h *AdminHandler) UsageTopUsersMonth(w http.ResponseWriter, r *http.Request
 	}
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT user_id, count(*), sum(prompt_tokens + completion_tokens)::bigint, sum(total_cost_usd),
-		       avg(latency_ms)::bigint, max(created_at)
+		       avg(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::bigint, max(created_at)
 		FROM gateway_usage_events
 		WHERE created_at >= date_trunc('month', NOW())
 		GROUP BY user_id
@@ -2573,7 +2540,7 @@ func (h *AdminHandler) UsageHourlyHeatmap(w http.ResponseWriter, r *http.Request
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2631,7 +2598,7 @@ func (h *AdminHandler) UsageTimelineStacked(w http.ResponseWriter, r *http.Reque
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, start, win.Until())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2822,7 +2789,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			       COALESCE(SUM(prompt_tokens), 0), COALESCE(SUM(completion_tokens), 0),
 			       COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			       COALESCE(SUM(total_cost_usd), 0)::float8,
-			       COALESCE(AVG(latency_ms), 0)::float8,
+			       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8,
 			       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != ''),
 			       COUNT(DISTINCT user_id), COUNT(DISTINCT model)
 			FROM gateway_usage_events
