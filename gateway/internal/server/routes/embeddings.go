@@ -319,7 +319,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 ) (*schemas.BifrostEmbeddingResponse, *schemas.BifrostError, string, int, []string) {
 	primaryCredID := ""
 	primaryCategory := ""
-	if cred, ok := credentials.FromContext(r.Context()); ok {
+	if cred, ok := credentials.FromContext(ctx); ok {
 		primaryCredID = cred.CredentialID
 		primaryCategory = cred.Category
 	}
