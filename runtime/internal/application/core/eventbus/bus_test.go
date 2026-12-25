@@ -230,7 +230,7 @@ func TestDifferentTopics(t *testing.T) {
 
 func TestBusFullDropsEvent(t *testing.T) {
 	bus := &Bus{
-		subscribers: make(map[string][]ports.EventHandlerFunc),
+		subscribers: make(map[string][]*subscriber),
 		logger:      slog.Default(),
 		events:      make(chan ports.Event, 1),
 		workers:     1,

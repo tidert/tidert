@@ -18,7 +18,7 @@ jobs:
         with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
       - run: |
           cd runtime/internal
-          if [ "${{ matrix.base }}" = old ]; then git checkout origin/main -- infrastructure/csearch/index/write.go application/core/eventbus/bus.go; fi
+          if [ "${{ matrix.base }}" = old ]; then git checkout origin/main -- infrastructure/csearch/index/write.go application/core/eventbus/bus.go; sed -i "s/\[\]\*subscriber)/[]ports.EventHandlerFunc)/" application/core/eventbus/bus_test.go; fi
           rc=0
           go test ${{ matrix.race }} -count=3 -timeout 5m ./infrastructure/csearch/... || rc=1
           for t in TestUnsubscribe TestPublish_While TestIntegration "Test[^UI]"; do go test ${{ matrix.race }} -count=2 -timeout 2m -run "$t" ./application/core/eventbus || rc=1; done
