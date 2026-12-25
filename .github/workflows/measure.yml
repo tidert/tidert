@@ -1,0 +1,35 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-questions"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: cd runtime && go vet ./internal/infrastructure/modules/mcp && go test -race -timeout 4m ./internal/infrastructure/modules/mcp
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          set -eo pipefail
+          P=internal/infrastructure/modules/mcp
+          cd runtime
+          go test -c -o /tmp/new ./$P
+          cp $P/call_measure_test.go /tmp/keep.go
+          git checkout -q --force 2c35bcc935ad35ed2b106ce3d2785f2d3e700844
+          cp /tmp/keep.go $P/call_measure_test.go
+          go test -c -o /tmp/old ./$P
+          for i in 1 2 3 4 5; do
+            for v in old new; do /tmp/$v -test.run '^$' -test.bench 'Call|Connect' -test.benchmem -test.benchtime 2s | grep Benchmark | sed "s/^/$v /"; done
+          done
