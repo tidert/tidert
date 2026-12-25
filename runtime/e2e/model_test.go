@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -129,6 +130,15 @@ func (m *model) saw(text string) bool {
 	return false
 }
 
+// sawTogether reports whether one request held every text.
+func (m *model) sawTogether(texts ...string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.ContainsFunc(m.inputs, func(in string) bool {
+		return !slices.ContainsFunc(texts, func(t string) bool { return !strings.Contains(in, t) })
+	})
+}
+
 // inputWith returns the last request whose messages hold text.
 func (m *model) inputWith(text string) string {
 	m.mu.Lock()
@@ -191,6 +201,20 @@ func textOf(c any) string {
 	return ""
 }
 
+// imagesOf is the addresses of the pictures of a message.
+func imagesOf(c any) string {
+	parts, _ := c.([]any)
+	var b strings.Builder
+	for _, p := range parts {
+		if part, ok := p.(map[string]any); ok {
+			if image, ok := part["image_url"].(map[string]any); ok {
+				_, _ = fmt.Fprintf(&b, " <%v>", image["url"])
+			}
+		}
+	}
+	return b.String()
+}
+
 func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		writeJSONBody(w, map[string]any{"object": "list", "data": []map[string]any{{"id": "mock", "object": "model"}}})
@@ -218,6 +242,7 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 			size += len(text)
 		}
 		input.WriteString(text)
+		input.WriteString(imagesOf(msg.Content))
 		input.WriteString("\n")
 	}
 	for _, t := range req.Tools {
@@ -266,6 +291,9 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		last = req.Messages[n-1]
 	}
 	text := textOf(last.Content)
+	if _, words, ok := strings.Cut(text, "</turn_context>"); ok {
+		text = strings.TrimLeft(words, "\n") // a model answers what the user wrote, not the context in front of it
+	}
 	reply, tool, args := "Echo: "+text, "", map[string]any{}
 	if last.Role == "tool" {
 		reply = "Done: " + text

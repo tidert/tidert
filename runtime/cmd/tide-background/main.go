@@ -29,6 +29,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/background/service"
 	"github.com/tidert/tidert/runtime/internal/application/background/store"
 	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/platform/servicelog"
 	"github.com/tidert/tidert/runtime/internal/platform/singleton"
 )
 
@@ -168,7 +169,7 @@ func rearmFunc(client *daemonclient.Client, st *store.Store, mgr *processor.Mana
 		// restarted for a trigger that must stay paused.
 		wasPaused := false
 		if prev, perr := st.GetTrigger(ctx, processor.TriggerIDForUser(req.AppID, req.Provider, req.BoundUserID)); perr == nil {
-			wasPaused = !prev.Enabled
+			wasPaused = !prev.Enabled || prev.AppPaused
 		}
 
 		switch req.Adapter {
@@ -720,15 +721,16 @@ func runBackground(ctx context.Context) error {
 			}
 			stopTrigger(ctx, t)
 			log.Warn("background: trigger paused after repeated failures", "trigger", t.ID, "app", t.AppID, "failures", failures)
-			_ = client.NotifyRun(ctx, daemonclient.RunNotice{
-				UserID: t.BoundUserID, AppID: t.AppID, TriggerID: t.ID, Provider: t.Provider,
-				Adapter: t.Adapter, Outcome: "paused", Error: reason, Attempt: failures,
-			})
 		})
 		if cfg.TestTriggerTTL > 0 {
 			go expireTestTriggers(ctx, st, cfg.TestTriggerTTL, stopTrigger, log)
 		}
+		plugins, perr := channelPlugins(cfg, st.DB(), client, log)
+		if perr != nil {
+			return service.Setup{}, perr
+		}
 		return service.Setup{
+			Channels:  plugins,
 			Processor: proc,
 			Inbound:   &inbound{mgr: mgr},
 			Rearm:     rearmFunc(client, st, mgr, ca, cona, wa, ra, ta, wsa, da, umgr),
@@ -803,11 +805,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "service init: %v\n", err)
 		os.Exit(1)
 	}
-	prg.logger, err = s.Logger(nil)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "service logger: %v\n", err)
-		os.Exit(1)
-	}
+	prg.logger = servicelog.For(s)
 
 	switch action {
 	case "", "run":

@@ -1,9 +1,11 @@
 package quota
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"hash/maphash"
+	"slices"
 	"sync"
 	"time"
 
@@ -66,6 +68,8 @@ type shard struct {
 	// zero = no wallet (the common case). Loaded at Boot, decremented by the
 	// async recorder, refreshed on credit and by a periodic background reload.
 	overage map[string]float64
+	// debits is what the wallet has spent that the database may not count yet.
+	debits map[string]*walletDebits
 	// sessions tracks recently-active session ids per user for RAM-only
 	// concurrency enforcement: user_id -> session_id -> last-seen.
 	sessions map[string]map[string]time.Time
@@ -78,12 +82,19 @@ type shard struct {
 	usual map[string]map[string]float64
 }
 
+type walletDebits struct {
+	pending float64
+	writing int
+	written uint64
+}
+
 func newShard() *shard {
 	return &shard{
 		counters: make(map[string]map[string]*Bucket),
 		blocks:   make(map[string]*BlockInfo),
 		dirty:    make(map[string]struct{}),
 		overage:  make(map[string]float64),
+		debits:   make(map[string]*walletDebits),
 		sessions: make(map[string]map[string]time.Time),
 		inflight: make(map[string]int),
 		holds:    make(map[string]float64),
@@ -104,7 +115,10 @@ type Bucket struct {
 	BucketStart time.Time
 	BucketEnd   time.Time
 	Value       float64
-	Dirty       bool
+	// Saved is the part of Value that the database already counts, from this
+	// instance and the others.
+	Saved float64
+	Dirty bool
 }
 
 // BlockInfo is a sticky block decision the supervisor wrote when a user
@@ -360,6 +374,24 @@ func (e *Engine) OverageBalance(userID string) float64 {
 // LoadOverage seeds the RAM wallet mirror at Boot (and on the periodic reload)
 // from the DB. Off the hot path.
 func (e *Engine) LoadOverage(balances map[string]float64) {
+	e.loadOverage(balances, e.debitsWritten())
+}
+
+// debitsWritten is taken before the database is read, to know which balances a
+// debit may have changed since.
+func (e *Engine) debitsWritten() map[string]uint64 {
+	seen := map[string]uint64{}
+	for _, sh := range e.shards {
+		sh.mu.RLock()
+		for uid, d := range sh.debits {
+			seen[uid] = d.written
+		}
+		sh.mu.RUnlock()
+	}
+	return seen
+}
+
+func (e *Engine) loadOverage(balances map[string]float64, seen map[string]uint64) {
 	fresh := make([]map[string]float64, len(e.shards))
 	for i := range fresh {
 		fresh[i] = make(map[string]float64)
@@ -371,9 +403,31 @@ func (e *Engine) LoadOverage(balances map[string]float64) {
 	}
 	for i, sh := range e.shards {
 		sh.mu.Lock()
+		for uid := range sh.debits {
+			if left := sh.afterDebitsLocked(uid, fresh[i][uid], seen[uid]); left > 0 {
+				fresh[i][uid] = left
+			} else {
+				delete(fresh[i], uid)
+			}
+		}
 		sh.overage = fresh[i]
 		sh.mu.Unlock()
 	}
+}
+
+// afterDebitsLocked is what a balance read from the database leaves once the
+// debits on their way there are counted. When one was written since the read
+// began, the balance may miss it: the lower of the two is kept.
+func (sh *shard) afterDebitsLocked(userID string, balance float64, seen uint64) float64 {
+	d := sh.debits[userID]
+	if d == nil {
+		return balance
+	}
+	left := balance - d.pending
+	if d.written != seen {
+		left = min(left, sh.overage[userID])
+	}
+	return left
 }
 
 // SetOverageBalance updates one user's RAM wallet (after an admin credit or a
@@ -385,12 +439,19 @@ func (e *Engine) SetOverageBalance(userID string, balance float64) {
 	}
 	sh := e.shard(userID)
 	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	if d := sh.debits[userID]; d != nil {
+		balance -= d.pending
+	}
+	sh.setOverageLocked(userID, balance)
+}
+
+func (sh *shard) setOverageLocked(userID string, balance float64) {
 	if balance > 0 {
 		sh.overage[userID] = balance
 	} else {
 		delete(sh.overage, userID)
 	}
-	sh.mu.Unlock()
 }
 
 // lowerOverageTo takes the balance the database holds after a debit, unless RAM
@@ -440,17 +501,46 @@ func (e *Engine) ChargeOverage(userID string, costUSD float64) {
 	if userID == "" || costUSD <= 0 {
 		return
 	}
+	if e.pool != nil {
+		e.beginDebit(userID, costUSD) // first: a reload in between must count it
+	}
 	e.DebitOverageRAM(userID, costUSD) // immediate local effect (always)
 	if e.pool == nil {
 		return // no DB to persist to (unit context); RAM decrement already applied
 	}
 	safego.Go("quota.ChargeOverage", func() {
+		defer e.endDebit(userID, costUSD)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if bal, err := e.pool.DebitOverage(ctx, userID, costUSD); err == nil {
 			e.lowerOverageTo(userID, bal)
 		}
 	})
+}
+
+func (e *Engine) beginDebit(userID string, costUSD float64) {
+	sh := e.shard(userID)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	d := sh.debits[userID]
+	if d == nil {
+		d = &walletDebits{}
+		sh.debits[userID] = d
+	}
+	d.pending += costUSD
+	d.writing++
+}
+
+func (e *Engine) endDebit(userID string, costUSD float64) {
+	sh := e.shard(userID)
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	d := sh.debits[userID]
+	d.pending -= costUSD
+	d.written++
+	if d.writing--; d.writing == 0 {
+		d.pending = 0 // no rounding left behind
+	}
 }
 
 // concurrencyEnforced is the hard master switch for the concurrent_sessions
@@ -721,8 +811,8 @@ func (e *Engine) flushLoop(ctx context.Context) {
 	}
 }
 
-// flushOnce snapshots every dirty bucket and persists with a single batched
-// UPSERT. Buckets are kept in-memory after persistence (for the next read).
+// flushOnce adds what each dirty bucket gained since its last flush to the
+// database, in batches, and reads back the total of all the instances.
 func (e *Engine) flushOnce(ctx context.Context) (err error) {
 	type pending struct {
 		userID    string
@@ -730,13 +820,11 @@ func (e *Engine) flushOnce(ctx context.Context) (err error) {
 		windowKey string
 		value     float64
 		resetAt   time.Time
+		sh        *shard
+		b         *Bucket
+		done      bool
 	}
 	var batch []pending
-	type taken struct {
-		sh *shard
-		b  *Bucket
-	}
-	var flushed []taken
 	for _, sh := range e.shards {
 		sh.mu.Lock()
 		for userID, user := range sh.counters {
@@ -748,11 +836,12 @@ func (e *Engine) flushOnce(ctx context.Context) (err error) {
 					userID:    userID,
 					metric:    b.Metric,
 					windowKey: b.WindowKey,
-					value:     b.Value,
+					value:     b.Value - b.Saved,
 					resetAt:   b.BucketEnd,
+					sh:        sh,
+					b:         b,
 				})
 				b.Dirty = false
-				flushed = append(flushed, taken{sh, b})
 			}
 		}
 		sh.mu.Unlock()
@@ -761,16 +850,23 @@ func (e *Engine) flushOnce(ctx context.Context) (err error) {
 	// goes quiet does not lose their last counts.
 	defer func() {
 		if err != nil {
-			for _, t := range flushed {
-				t.sh.mu.Lock()
-				t.b.Dirty = true
-				t.sh.mu.Unlock()
+			for _, p := range batch {
+				if !p.done {
+					p.sh.mu.Lock()
+					p.b.Dirty = true
+					p.sh.mu.Unlock()
+				}
 			}
 		}
 	}()
 	if len(batch) == 0 || e.pool == nil {
 		return nil
 	}
+	// Every instance locks the rows in the same order, so two flushes at the
+	// same time cannot deadlock.
+	slices.SortFunc(batch, func(a, b pending) int {
+		return cmp.Or(cmp.Compare(a.userID, b.userID), cmp.Compare(a.metric, b.metric), cmp.Compare(a.windowKey, b.windowKey))
+	})
 	const flushChunkSize = 8192
 	for start := 0; start < len(batch); start += flushChunkSize {
 		chunk := batch[start:min(start+flushChunkSize, len(batch))]
@@ -787,7 +883,8 @@ func (e *Engine) flushOnce(ctx context.Context) (err error) {
 			resets[i] = p.resetAt
 		}
 		bg, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err = e.pool.Exec(bg, `
+		var totals map[counterID]float64
+		totals, err = e.addCounters(bg, `
 			INSERT INTO gateway_quota_counters
 				(user_id, metric, window_key, value, reset_at, updated_at)
 			SELECT u, m, w, v, r, NOW()
@@ -799,15 +896,52 @@ func (e *Engine) flushOnce(ctx context.Context) (err error) {
 				$5::timestamptz[]
 			) AS x(u, m, w, v, r)
 			ON CONFLICT (user_id, metric, window_key) DO UPDATE
-			SET value = EXCLUDED.value,
+			SET value = gateway_quota_counters.value + EXCLUDED.value,
 			    updated_at = NOW()
+			RETURNING user_id, metric, window_key, value
 		`, users, metrics, keys, values, resets)
 		cancel()
 		if err != nil {
 			return err
 		}
+		for i := range chunk {
+			p := &chunk[i]
+			p.done = true
+			total, ok := totals[counterID{p.userID, p.metric, p.windowKey}]
+			if !ok {
+				continue
+			}
+			p.sh.mu.Lock()
+			others := total - p.b.Saved - p.value
+			p.b.Value += others
+			p.b.Saved = total
+			if others > 0 {
+				p.sh.dirty[p.userID] = struct{}{}
+			}
+			p.sh.mu.Unlock()
+		}
 	}
 	return nil
+}
+
+type counterID struct{ userID, metric, windowKey string }
+
+func (e *Engine) addCounters(ctx context.Context, sql string, args ...any) (map[counterID]float64, error) {
+	rows, err := e.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	totals := map[counterID]float64{}
+	for rows.Next() {
+		var id counterID
+		var total float64
+		if err := rows.Scan(&id.userID, &id.metric, &id.windowKey, &total); err != nil {
+			return nil, err
+		}
+		totals[id] = total
+	}
+	return totals, rows.Err()
 }
 
 // supervisorLoop walks dirty users and sets sticky blocks when a quota rule
@@ -1089,6 +1223,7 @@ func (e *Engine) Boot(ctx context.Context) error {
 			BucketStart: start,
 			BucketEnd:   resetAt,
 			Value:       value,
+			Saved:       value,
 			Dirty:       false,
 		}
 		sh.mu.Unlock()
@@ -1111,8 +1246,9 @@ func (e *Engine) RefreshOverage(ctx context.Context) {
 	if e.pool == nil {
 		return
 	}
+	seen := e.debitsWritten()
 	if balances, err := e.pool.LoadOverageBalances(ctx); err == nil {
-		e.LoadOverage(balances)
+		e.loadOverage(balances, seen)
 	}
 	e.refreshProjects(ctx)
 }
@@ -1121,14 +1257,32 @@ func (e *Engine) RefreshUserOverage(ctx context.Context, userID string) {
 	if e.pool == nil || userID == "" {
 		return
 	}
-	bal, _, err := e.pool.GetOverage(ctx, userID)
-	if err != nil {
-		if errors.Is(err, pgxNoRows()) {
-			e.SetOverageBalance(userID, 0)
+	sh := e.shard(userID)
+	written := func() uint64 {
+		if d := sh.debits[userID]; d != nil {
+			return d.written
 		}
-		return
+		return 0
 	}
-	e.SetOverageBalance(userID, bal)
+	// A read during which no debit was written is exact, and one of the first is, unless the user is very busy.
+	for last := 2; last >= 0; last-- {
+		sh.mu.RLock()
+		seen := written()
+		sh.mu.RUnlock()
+		bal, _, err := e.pool.GetOverage(ctx, userID)
+		if err != nil && !errors.Is(err, pgxNoRows()) {
+			return
+		}
+		sh.mu.Lock()
+		exact := written() == seen
+		if exact || last == 0 {
+			sh.setOverageLocked(userID, sh.afterDebitsLocked(userID, bal, seen))
+		}
+		sh.mu.Unlock()
+		if exact {
+			return
+		}
+	}
 }
 
 func windowFromKey(windowKey string) string {

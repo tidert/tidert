@@ -151,6 +151,11 @@ func applyLocked(s *SessionState, ev *Event) {
 		}
 		tc.Status = orDefault(ev.Tool.Status, "completed")
 		tc.Output = ev.Tool.Output
+		if tc.Output == nil {
+			if text := partsText(ev.Tool.Parts); text != "" {
+				tc.Output = text
+			}
+		}
 		tc.Error = ev.Tool.Error
 		tc.CompletedAt = ev.TsUnixNano
 		tc.CompletedSeq = ev.Seq
@@ -158,6 +163,7 @@ func applyLocked(s *SessionState, ev *Event) {
 		tc.UnifiedDiff = ev.Tool.UnifiedDiff
 		tc.PreviousContent = ev.Tool.PreviousContent
 		tc.NewContent = ev.Tool.NewContent
+		tc.Files = ev.Tool.Files
 		if tc.DurationMs == 0 && tc.StartedAt > 0 && tc.CompletedAt > tc.StartedAt {
 			elapsedNano := tc.CompletedAt - tc.StartedAt
 			for _, ap := range s.Approvals {
@@ -189,6 +195,7 @@ func applyLocked(s *SessionState, ev *Event) {
 			Reason:        ev.Approval.Reason,
 			RequestReason: ev.Approval.Reason,
 			CreatedAt:     ev.TsUnixNano,
+			RequestSeq:    ev.Seq,
 			AgentID:       ev.Approval.AgentID,
 			ToolName:      ev.Approval.ToolName,
 			ToolParams:    ev.Approval.ToolParams,
@@ -215,6 +222,7 @@ func applyLocked(s *SessionState, ev *Event) {
 		ap.DecisionReason = ev.Approval.Reason
 		ap.Reason = ev.Approval.Reason
 		ap.ResolvedAt = ev.TsUnixNano
+		ap.ResolvedSeq = ev.Seq
 
 	case EventMemoryRemember:
 		if ev.Memory == nil || ev.Memory.Key == "" {
@@ -768,6 +776,9 @@ func applyLocked(s *SessionState, ev *Event) {
 		s.ContextProviderTokens = 0
 		s.ContextProviderSeq = 0
 		if s.ContextCompaction == nil || ev.CtxCompact.CutoffSeq >= s.ContextCompaction.CutoffSeq {
+			if s.ContextCompaction == nil || s.ContextCompaction.AtSeq != ev.Seq {
+				s.ContextCompactions++
+			}
 			pins := ev.CtxCompact.PinnedSeqs
 			if !ev.CtxCompact.PinnedSet && s.ContextCompaction != nil {
 				pins = s.ContextCompaction.PinnedSeqs
@@ -885,6 +896,16 @@ func formatOutput(v any) string {
 		return s
 	}
 	return fmt.Sprintf("%v", v)
+}
+
+func partsText(parts []MessagePart) string {
+	var texts []string
+	for _, p := range parts {
+		if p.Type == PartTypeText && p.Text != "" {
+			texts = append(texts, p.Text)
+		}
+	}
+	return strings.Join(texts, "\n")
 }
 
 func reindexQueue(s *SessionState) {

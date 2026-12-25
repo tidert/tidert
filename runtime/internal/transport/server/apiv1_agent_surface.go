@@ -450,9 +450,9 @@ func (d *Daemon) v1InvokeAgent(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, harness.ErrOneShotNotOneShotMode):
 			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "not_one_shot", Message: "this agent uses conversations; open one with POST /v1/conversations"})
 		case errors.Is(err, context.DeadlineExceeded):
-			v1Fail(w, r, v1Problem{Status: http.StatusGatewayTimeout, Code: "timeout", Message: "the invocation timed out", Retryable: true})
+			v1Fail(w, r, v1Problem{Status: http.StatusGatewayTimeout, Code: "timeout", Message: "The agent did not finish within the timeout.", Retryable: true})
 		default:
-			v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "invoke_failed", Message: "the invocation could not finish", Retryable: true})
+			v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "invoke_failed", Message: "The agent could not finish. Retry later.", Retryable: true})
 		}
 		return
 	}
@@ -495,7 +495,7 @@ func (d *Daemon) v1CallAgentFunction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var args map[string]any
-	if r.ContentLength > 0 && !v1Decode(w, r, &args) {
+	if requestHasBody(r) && !v1Decode(w, r, &args) {
 		return
 	}
 	caller := v1Caller(v1PrincipalOf(r.Context()))
@@ -565,19 +565,31 @@ func (d *Daemon) v1PutSnippet(w http.ResponseWriter, r *http.Request) {
 	caller := v1Caller(v1PrincipalOf(r.Context()))
 	sn, err := d.userSnippets.Update(r.Context(), caller, appID, snippetID, &req.Title, &req.Body, &req.Emoji, &req.Tags)
 	if errors.Is(err, usersnippets.ErrNotFound) {
-		created, cerr := d.userSnippets.Create(r.Context(), caller, appID, req.Title, req.Body, req.Emoji, req.Tags)
-		if cerr != nil {
-			v1Invalid(w, r, "snippet", cerr.Error())
+		named := usersnippets.NamedID(caller, appID, snippetID)
+		sn, err = d.userSnippets.Update(r.Context(), caller, appID, named, &req.Title, &req.Body, &req.Emoji, &req.Tags)
+		if errors.Is(err, usersnippets.ErrNotFound) {
+			created, cerr := d.userSnippets.CreateWithID(r.Context(), named, caller, appID, req.Title, req.Body, req.Emoji, req.Tags)
+			if cerr != nil {
+				v1SnippetFail(w, r, cerr)
+				return
+			}
+			v1OK(w, http.StatusCreated, created)
 			return
 		}
-		v1OK(w, http.StatusCreated, created)
-		return
 	}
 	if err != nil {
-		v1Invalid(w, r, "snippet", err.Error())
+		v1SnippetFail(w, r, err)
 		return
 	}
 	v1OK(w, http.StatusOK, sn)
+}
+
+func v1SnippetFail(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, usersnippets.ErrInvalidInput) {
+		v1Invalid(w, r, "snippet", strings.TrimPrefix(err.Error(), "usersnippets: invalid input: "))
+		return
+	}
+	v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 }
 
 func (d *Daemon) v1DeleteSnippet(w http.ResponseWriter, r *http.Request) {
@@ -594,7 +606,11 @@ func (d *Daemon) v1DeleteSnippet(w http.ResponseWriter, r *http.Request) {
 	}
 	snippetID := chi.URLParam(r, "snippet")
 	caller := v1Caller(v1PrincipalOf(r.Context()))
-	if err := d.userSnippets.Delete(r.Context(), caller, appID, snippetID); err != nil {
+	err := d.userSnippets.Delete(r.Context(), caller, appID, snippetID)
+	if errors.Is(err, usersnippets.ErrNotFound) {
+		err = d.userSnippets.Delete(r.Context(), caller, appID, usersnippets.NamedID(caller, appID, snippetID))
+	}
+	if err != nil {
 		if errors.Is(err, usersnippets.ErrNotFound) {
 			v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "snippet_not_found", Message: "no snippet with this id"})
 			return
@@ -669,11 +685,17 @@ func (d *Daemon) v1ConnectConnector(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt    int64  `json:"expires_at"`
 		ExpiresIn    int64  `json:"expires_in"`
 		Scope        string `json:"scope"`
+		ReturnURL    string `json:"return_url"`
 	}
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
-	caller := v1Caller(v1PrincipalOf(r.Context()))
+	principal := v1PrincipalOf(r.Context())
+	caller := v1Caller(principal)
+	if req.ReturnURL != "" && !d.v1ReturnURLAllowed(principal, req.ReturnURL) {
+		v1Invalid(w, r, "return_url", "an absolute http or https URL on this machine (localhost, 127.0.0.1, [::1]) or on one of the project's origins")
+		return
+	}
 	if strings.TrimSpace(req.AccessToken) != "" {
 		tok := &mcpoauth.Token{
 			AccessToken:  req.AccessToken,
@@ -700,9 +722,9 @@ func (d *Daemon) v1ConnectConnector(w http.ResponseWriter, r *http.Request) {
 		v1Invalid(w, r, "access_token", "this connector requires an access_token deposited by your server")
 		return
 	}
-	authURL, state, err := d.mcpOAuth.Authorize(r.Context(), cfg, caller, appID, connectorID)
+	authURL, state, err := d.mcpOAuth.AuthorizeReturning(r.Context(), cfg, caller, appID, connectorID, req.ReturnURL)
 	if err != nil {
-		v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "authorize_failed", Message: "could not start OAuth authorization"})
+		v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "authorize_failed", Message: "The sign-in could not be started with the service. Retry later."})
 		return
 	}
 	d.setMCPOAuthCookie(w, r, state)

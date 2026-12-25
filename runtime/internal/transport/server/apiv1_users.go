@@ -166,8 +166,8 @@ func (d *Daemon) v1PutUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fresh, err := st.EndUserByID(r.Context(), p.Project.ID, u.ID)
-	if err != nil {
+	fresh, err := st.FindEndUser(r.Context(), p.Project.ID, u.ExternalID)
+	if err != nil && !(errors.Is(err, publicapi.ErrDisabled) && fresh != nil) {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return
 	}
@@ -220,6 +220,11 @@ func (d *Daemon) v1DeleteUser(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "delete_incomplete", Message: "the user is disabled but some of their conversations are not erased yet; send the same delete again"})
 		return
 	}
+	if err := d.forgetChannelUser(r.Context(), p.Project.ID, u.ExternalID); err != nil {
+		d.logger.Warn("users: channel links not erased yet; the delete can be sent again", slog.String("user", u.ExternalID), slog.String("err", err.Error()))
+		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "delete_incomplete", Message: "the user is disabled but their channel links are not erased yet; send the same delete again"})
+		return
+	}
 	if d.userSkills != nil {
 		if err := d.userSkills.DeleteUser(r.Context(), publicapi.EndUserPrincipal(u)); err != nil {
 			d.logger.Warn("users: skills not erased yet; the delete can be sent again", slog.String("user", u.ExternalID), slog.String("err", err.Error()))
@@ -253,7 +258,7 @@ type v1LaunchReq struct {
 // connected accounts follow them from one device to another.
 func (d *Daemon) v1LaunchUser(w http.ResponseWriter, r *http.Request) {
 	var req v1LaunchReq
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
 	p, u, ok := d.v1PathUser(w, r, true)

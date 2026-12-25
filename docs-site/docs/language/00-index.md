@@ -58,7 +58,7 @@ agents:
     role: assistant
     brain:
       provider: ollama
-      model: qwen2.5:7b
+      model: qwen2.5:7b-16k
       backend: openai_compat
       config:
         base_url: http://localhost:11434/v1
@@ -78,6 +78,10 @@ tools:
 ui:
   greeting: "Hello! How can I help?"
 ```
+
+`qwen2.5:7b-16k` is `qwen2.5:7b` with a 16384-token window;
+[Getting started](01-getting-started.md) shows how to make it. Ollama's
+default 4096-token window is too small for the runtime's instructions.
 
 Deploy and chat with it:
 
@@ -209,9 +213,7 @@ Three backends are supported via `agents[].brain.backend`:
 - `openai_compat` - any OpenAI-compatible `/v1` endpoint
   (OpenAI, DeepSeek, Groq, Mistral, Together, Ollama, vLLM, LM Studio,
   OpenRouter, Cerebras, Perplexity, Fireworks, xAI, Gemini, ...).
-- `anthropic` - Anthropic SDK (also accepts the `claude-code` API-key
-  alias for Claude Code OAuth tokens, see
-  [llm_provider module](../reference/modules/llm_provider.md)).
+- `anthropic` - Anthropic SDK.
 - `github_copilot` - uses your GitHub Copilot subscription.
 
 Tool schemas always go out through the API's native `tools=`
@@ -247,6 +249,7 @@ tide secret delete <app-id> <key>
 # Chat
 tide chat <app-id>
 tide chat <app-id> -s <sid>
+echo "Summarise README.md" | tide chat <app-id>   # no terminal: one turn per line, answers on stdout
 tide sessions <app-id>
 
 # Daemon reachability (CLI client)
@@ -254,6 +257,12 @@ tide status
 tide doctor
 tide daemon-stats
 ```
+
+Without a terminal (a pipe, a file, a CI job), `tide chat` sends each line of
+its input as a message, waits for the turn to end and writes the agent's
+answers to stdout; the session id goes to stderr. It exits with an error when
+a turn fails, or when the agent waits for an approval, which needs the
+interactive chat (`tide chat <app-id> -s <sid>`).
 
 Full flag lists: `tide --help`. For installing `tided` as a
 system service (`install` / `start` / `stop` / ...), see

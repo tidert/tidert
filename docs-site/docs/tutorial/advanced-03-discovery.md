@@ -22,7 +22,6 @@ Catalog meta-tools in this build:
 - `run_parallel`
 - `background_run`
 - `use_skill`
-- `call_app`
 - `ask_user`
 
 Force the mode with:
@@ -45,6 +44,7 @@ app:
   version: "0.1.0"
 
 runtime:
+  mode: conversation
   tool_injection: discovery
 
 agents:
@@ -52,7 +52,7 @@ agents:
     role: worker
     brain:
       provider: ollama
-      model: qwen2.5:7b
+      model: qwen2.5:7b-16k
       backend: openai_compat
       config:
         base_url: http://localhost:11434/v1
@@ -67,6 +67,11 @@ tools:
     bash: {}
     web: {}
 ```
+
+`qwen2.5:7b-16k` is `qwen2.5:7b` with a 16384-token window, made as
+shown in [Getting started](../language/01-getting-started.md). With
+Ollama's default 4096-token window, this app's first request is already
+cut: the model sees part of its instructions and answers nothing.
 
 ## Related
 

@@ -49,6 +49,9 @@ func anyOf(s string, kws ...string) bool {
 
 func stripInternalFraming(s string) string {
 	cur := strings.TrimSpace(s)
+	if idx := strings.Index(strings.ToLower(cur), "stream: provider error:"); idx > 0 {
+		cur = cur[idx:]
+	}
 	for {
 		prev := cur
 		if strings.HasPrefix(strings.ToLower(cur), "stream: provider error:") {
@@ -85,6 +88,8 @@ func Classify(err error) Info {
 	// First, because such a refusal states token counts, and 140200 reads as a 402 to the cases below.
 	case contextcompact.IsContextOverflow(err):
 		return Info{Error: "Message too long for the model's context window.", Code: "context_overflow", Category: "provider", Retry: false, Detail: detail}
+	case strings.Contains(low, "is not set for this app; set it with") || strings.Contains(low, "uses your own keys but you have no"):
+		return Info{Error: cleaned, Code: "model_key_missing", Category: "configuration", Retry: false, Detail: detail}
 	case strings.Contains(low, "model_not_provided_by_tide") || strings.Contains(low, "is not provided by tide"):
 		return Info{
 			Error: "This model is not provided by the gateway. Configure your own credentials for this provider, or use a supported model.",
@@ -160,7 +165,8 @@ func Classify(err error) Info {
 		return Info{Error: "The agent got stuck calling the same broken tool. The turn was stopped to prevent runaway. Rephrase or start a fresh session.", Code: "agent_loop_killed", Category: "internal", Retry: true, Detail: detail}
 	case strings.Contains(low, "no progress") || strings.Contains(low, "safety window") || strings.Contains(low, "safety cutoff"):
 		return Info{Error: "The turn stalled — a tool or model call made no progress within the safety window.", Code: "turn_stalled", Category: "internal", Retry: true, Detail: detail}
-	case anyOf(low, "connection", "timeout", "timed out", "unreachable", "dns", "ssl", "eof", "reset by peer", "connection refused"):
+	case anyOf(low, "connection", "timeout", "timed out", "unreachable", "dns", "ssl", "eof", "reset by peer", "connection refused",
+		"failed to execute http request", "code = unavailable", "circuit breaker open"):
 		return Info{Error: "Network error connecting to the AI provider.", Code: "network_error", Category: "network", Retry: true, Detail: detail}
 	case anyOf(low, "500", "502", "503", "504", "server error", "internal server"):
 		return Info{Error: "The AI provider returned a server error. Try again.", Code: "provider_error", Category: "provider", Retry: true, Detail: detail}

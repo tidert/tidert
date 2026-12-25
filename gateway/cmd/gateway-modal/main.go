@@ -79,7 +79,7 @@ func main() {
 	if cfg.DatabaseURL == "" {
 		log.Fatal().Msg("TIDE_GATEWAY_DATABASE_URL is required")
 	}
-	pool, err := db.New(ctx, cfg.DatabaseURL)
+	pool, err := db.NewSized(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
 	if err != nil {
 		log.Fatal().Err(err).Msg("db init failed")
 	}
@@ -216,6 +216,14 @@ func main() {
 	if hErr := globalCost.Hydrate(ctx); hErr != nil {
 		log.Warn().Err(hErr).Msg("global cost hydrate failed; starting from 0")
 	}
+	globalCost.Start(ctx)
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stopCancel()
+		if err := globalCost.Sync(stopCtx); err != nil {
+			log.Warn().Err(err).Msg("global cost not shared before stopping")
+		}
+	}()
 	if globalCost.Cap() > 0 {
 		log.Info().
 			Float64("cap_usd", globalCost.Cap()).

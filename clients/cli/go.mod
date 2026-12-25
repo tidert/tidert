@@ -13,7 +13,9 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/zishang520/socket.io/clients/socket/v3 v3.0.3
 	golang.org/x/mod v0.43.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (
@@ -84,9 +86,7 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.34.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.14.0 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 	resty.dev/v3 v3.0.0-beta.6 // indirect
 )
