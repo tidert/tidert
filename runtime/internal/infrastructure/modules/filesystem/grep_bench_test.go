@@ -78,7 +78,7 @@ type benchCase struct {
 func TestGrepBench_EveryQueryFindsWhatANaiveScanFinds(t *testing.T) {
 	src := os.Getenv("TIDE_GREP_CORPUS")
 	if src == "" {
-		src = filepath.Join("..", "..", "..", "..", "docs-site", "docs")
+		src = filepath.Join("..", "..", "..", "..", "docs")
 	}
 	if _, err := os.Stat(src); err != nil {
 		t.Skip("no corpus")
@@ -183,7 +183,7 @@ func firstMissing(want, got []string) string {
 }
 
 func TestGrepBench_AMountedCorpusIsSearchedLikeTheWorkdir(t *testing.T) {
-	src := filepath.Join("..", "..", "..", "..", "docs-site", "docs")
+	src := filepath.Join("..", "..", "..", "..", "docs")
 	if _, err := os.Stat(src); err != nil {
 		t.Skip("no corpus")
 	}
@@ -230,7 +230,7 @@ func TestGrepBench_DumpForComparison(t *testing.T) {
 	if out == "" {
 		t.Skip("set TIDE_GREP_DUMP")
 	}
-	src := filepath.Join("..", "..", "..", "..", "docs-site", "docs")
+	src := filepath.Join("..", "..", "..", "..", "docs")
 	team := t.TempDir()
 	docs := copyCorpus(t, src)
 	m := New()
@@ -294,7 +294,7 @@ func TestGrep_SmartCaseAndAHintWhenNothingMatches(t *testing.T) {
 }
 
 func TestGrep_EveryPathFoundInAMountOpensWithRead(t *testing.T) {
-	src := filepath.Join("..", "..", "..", "..", "docs-site", "docs")
+	src := filepath.Join("..", "..", "..", "..", "docs")
 	if _, err := os.Stat(src); err != nil {
 		t.Skip("no corpus")
 	}
@@ -329,7 +329,7 @@ func TestGrep_EveryPathFoundInAMountOpensWithRead(t *testing.T) {
 }
 
 func TestGlob_AMountIsListedWithReadablePaths(t *testing.T) {
-	src := filepath.Join("..", "..", "..", "..", "docs-site", "docs")
+	src := filepath.Join("..", "..", "..", "..", "docs")
 	if _, err := os.Stat(src); err != nil {
 		t.Skip("no corpus")
 	}
