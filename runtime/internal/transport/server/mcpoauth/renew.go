@@ -98,7 +98,7 @@ func (s *Service) renewed(ctx context.Context, userID, provider string, refresh 
 // renew works from the database, never from memory: another instance may be renewing the token, and then its answer is
 // waited for.
 func (s *Service) renew(ctx context.Context, userID, provider string, refresh Refresher) (*Token, error) {
-	for {
+	for giveUp := time.Now().Add(renewLease + 5*time.Second); ; time.Sleep(renewPoll) {
 		tok, sealed, err := s.tokens.read(ctx, userID, provider)
 		if err != nil || tok == nil || !tokenExpiringSoon(tok) {
 			return tok, err
@@ -113,7 +113,9 @@ func (s *Service) renew(ctx context.Context, userID, provider string, refresh Re
 		if mine {
 			return s.spend(ctx, userID, provider, tok, sealed, refresh)
 		}
-		time.Sleep(renewPoll)
+		if time.Now().After(giveUp) {
+			return nil, fmt.Errorf("mcpoauth: another instance did not finish renewing the %s token", provider)
+		}
 	}
 }
 
