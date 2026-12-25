@@ -1,0 +1,18 @@
+name: measure
+on:
+  push:
+    branches: [test/whatsapp-guide-red]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: "runtime/go.sum\nharness/go.sum"}
+      - run: make build
+      - run: |
+          go test -count=1 -run TestLocalHostGuard ./internal/transport/server/ || a=1
+          TIDE_E2E_BIN=$PWD/bin go test -tags e2e -count=1 -run 'TestWhatsAppGuide|TestTelegramGuide' -v ./e2e/ || a=1
+          exit ${a:-0}

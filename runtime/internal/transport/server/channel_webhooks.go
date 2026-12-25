@@ -46,16 +46,12 @@ func (d *Daemon) channelWebhooks() http.HandlerFunc {
 		},
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !d.channelPluginsOn() || !underChannels(r.URL.Path) {
+		// "/channels/../ops" would leave the channels.
+		clean := path.Clean(r.URL.Path)
+		if !d.channelPluginsOn() || !strings.HasPrefix(clean, "/channels/") || clean != strings.TrimSuffix(r.URL.Path, "/") {
 			http.NotFound(w, r)
 			return
 		}
 		proxy.ServeHTTP(w, r)
 	}
-}
-
-// underChannels refuses "/channels/../ops", which would leave the channels.
-func underChannels(p string) bool {
-	clean := path.Clean(p)
-	return strings.HasPrefix(clean, "/channels/") && clean == strings.TrimSuffix(p, "/")
 }
