@@ -42,15 +42,15 @@ three to ten.
 
 | Annotation | Effect |
 |---|---|
-| `readOnlyHint: true` | Low risk. Repeated once if the connection drops. |
+| `readOnlyHint: true` | Low risk, unless the name says `delete_`, `remove_`… Repeated once if the connection drops. |
 | `idempotentHint: true` | Repeated once if the connection drops. |
 | `destructiveHint: true` | High risk: not offered to the agent unless a rule of your `app.yaml` covers it. |
 | none | The name decides: `get_`, `list_`, `search_`… is low, `delete_`, `remove_`… is high, the rest is medium. |
 
 - **Refuse in one plain sentence**, with `isError: true`. The agent reads it
   and can correct itself: "Order 1043 is already refunded."
-- **Return what the answer needs.** Past 512,000 bytes a result is cut, and
-  the agent is told so. Offer a filter or pages.
+- **Return what the answer needs.** Past 128 KB, the agent reads only the
+  first 6 KB and the last 2 KB, and is told so. Offer a filter or pages.
 
 ## 2. Expose them over MCP
 
@@ -173,7 +173,8 @@ This is information, not proof. Decide what a user may do from the token.
 
 ## 7. Put the conversation in your page
 
-Your page needs five events to show a conversation.
+A working chat handles
+[five events](/docs/api/api-your-interface#a-chat-in-five-events).
 [Plug in your interface](/docs/api/api-your-interface) has each of them,
 with a complete client. Your tools can also:
 
@@ -209,8 +210,8 @@ checks the first point without a paid model. Copy it for your product.
 - **Set `timeout`** to the time your slowest tool needs, from 1 to 300
   seconds. A tool that may take longer should start the work and offer
   another tool that reads its state.
-- **Change a tool safely.** The runtime reads your list again every two
-  minutes. Add a parameter as optional first, and remove an old tool once
+- **Change a tool safely.** The runtime reads your list again within about
+  three minutes. Add a parameter as optional first, and remove an old tool once
   no conversation uses it.
 - **Watch it.** The [deployment page](/docs/deployment) shows the
   failed calls and their causes.
