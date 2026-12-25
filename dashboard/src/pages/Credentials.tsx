@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, ChevronDown, ChevronRight, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -801,7 +800,8 @@ export default function Credentials() {
     <PageContainer>
       <SectionHeader
         title="Credentials"
-        description="Provider keys and tokens."
+        description="Provider keys and tokens, encrypted at rest."
+        docs="models-and-routing#credentials"
         action={
           <Dialog
             open={openNew}
@@ -840,16 +840,6 @@ export default function Credentials() {
           </Dialog>
         }
       />
-
-      <Alert>
-        <ShieldCheck className="h-4 w-4" />
-        <AlertTitle>Encrypted at rest, decrypted only in cache memory</AlertTitle>
-        <AlertDescription>
-          Each credential is wrapped per row with a unique data key, then
-          re-wrapped with the gateway master key (envelope encryption). The
-          dashboard receives masked previews only - never the plaintext.
-        </AlertDescription>
-      </Alert>
 
       {error ? (
         <div className="surface rounded-lg p-6 text-sm text-destructive">

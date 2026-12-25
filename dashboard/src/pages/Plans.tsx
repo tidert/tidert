@@ -45,6 +45,7 @@ export default function Plans() {
       <SectionHeader
         title="Plans"
         description="Tiers, and the default plan."
+        docs="plans-and-quotas"
         action={
           <Button onClick={() => setOpen({ kind: "create" })}>
             <Plus className="mr-1 h-4 w-4" /> New plan

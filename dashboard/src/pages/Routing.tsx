@@ -166,7 +166,6 @@ function RouteTestStat({
   );
 }
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -658,19 +657,9 @@ export default function Routing() {
     <PageContainer>
       <SectionHeader
         title="Routing"
-        description="Routes per model, in priority order."
+        description="Routes per model, in priority order. A failing route is skipped on its own."
+        docs="models-and-routing#routing"
       />
-
-      <Alert>
-        <RouteIcon className="h-4 w-4" />
-        <AlertTitle>Failover happens automatically</AlertTitle>
-        <AlertDescription>
-          A route marked <Badge variant="outline" className="text-[10px] mx-1">blocked</Badge>
-          has 3+ consecutive failures and is on cooldown. The background prober
-          probes it every 30 seconds with a 1-token call and clears the block
-          when it recovers. No manual intervention needed.
-        </AlertDescription>
-      </Alert>
 
       {error ? (
         <div className="surface rounded-lg p-6 text-sm text-destructive">

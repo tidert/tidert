@@ -34,6 +34,12 @@ describe("runtime config", () => {
     expect(own.logo_url).toBe("/brand/logo.svg");
     expect(own.favicon_url).toBeUndefined();
   });
+  it("links each page to the TideRT docs, never for another installation unless it gives its own", () => {
+    expect(mergeConfig({}).brand.docs_url).toBe("https://tidert.dev/docs/gateway");
+    expect(mergeConfig({ brand: { name: "Acme AI" } }).brand.docs_url).toBeUndefined();
+    expect(mergeConfig({ brand: { name: "Acme AI", docs_url: "https://docs.acme.test" } }).brand.docs_url).toBe("https://docs.acme.test");
+    expect(mergeConfig({ brand: { name: "Acme AI", docs_url: "javascript:alert(1)" } }).brand.docs_url).toBeUndefined();
+  });
   it("drops the TideRT tab icon of the page for an installation without its own", () => {
     document.head.innerHTML = '<link rel="icon" href="/tidert-mark.svg">';
     applyBrand(mergeConfig({ brand: { name: "Acme AI" } }));

@@ -103,7 +103,8 @@ export default function ApiKeys() {
     <PageContainer>
       <SectionHeader
         title="API Keys"
-        description="The keys that call the gateway. A key you create belongs to you."
+        description="The keys that call the gateway."
+        docs="access#api-keys"
         action={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1 h-4 w-4" /> New key

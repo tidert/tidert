@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Group, Layers, List, Pencil, Plus, Search, Trash2, X, FileText } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { ExportButton } from "@/components/admin/ExportButton";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -728,7 +727,8 @@ export default function Models() {
     <PageContainer>
       <SectionHeader
         title="Models"
-        description="Aliases and their prices."
+        description="Aliases and their prices. Changes apply live."
+        docs="models-and-routing#models"
         action={
           <div className="flex items-center gap-2">
             <PriceCheckButton />
@@ -772,15 +772,6 @@ export default function Models() {
       />
 
       <PriceAlertsBanner />
-
-      <Alert>
-        <FileText className="h-4 w-4" />
-        <AlertTitle>Live catalogue</AlertTitle>
-        <AlertDescription>
-          Edits take effect immediately on the gateway's in-memory cache - no
-          restart, no YAML editing. The DB is the source of truth.
-        </AlertDescription>
-      </Alert>
 
       {models.error ? (
         <div className="surface rounded-lg p-6 text-sm text-destructive">

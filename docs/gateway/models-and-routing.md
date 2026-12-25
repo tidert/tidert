@@ -135,9 +135,15 @@ The `X-Runtime-Attempts` response header says how many routes it tried and
 
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
-[category](#categories): 3 for `pro` keys, 1 for `free` keys. In the background
-the gateway probes blocked routes with a one-token call and unblocks them when
-they answer again. You can also act by hand:
+[category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
+`enterprise` keys. The route stays out for its category's cooldown (30 seconds
+for `pro` and `free`, 60 for `enterprise`) and comes back on its own when the
+cooldown ends; the gateway looks at blocked routes every 5 seconds.
+
+Every minute the gateway also asks each provider for its model list with each
+active key. A key the provider refuses (401 or 403) or reports out of credit
+(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+act by hand:
 
 | Action | Effect |
 | --- | --- |

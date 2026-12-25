@@ -75,7 +75,8 @@ under it, and its tab icon. To show your own, give the dashboard a
 | `brand.tagline` | The line under the name. | `Gateway` |
 | `brand.logo_url` | The square mark beside the name, shown at 32 px in the sidebar and 40 px on the sign-in. | The TideRT mark while the name is TideRT; otherwise the first letter of your name. |
 | `brand.favicon_url` | The browser tab icon. | The TideRT mark while the name is TideRT; otherwise the browser's default. |
-| `brand.accent` | The main colour (buttons, active items), as `#rrggbb`. | The dashboard's green. |
+| `brand.accent` | The main colour (buttons, active items), as `#rrggbb`. | The TideRT blue. |
+| `brand.docs_url` | Where the "Docs" link beside each page's description points, an `https:` address; each page adds its own path, such as `/models-and-routing#routing`. | The TideRT docs while the name is TideRT; otherwise no link. |
 | `gateway_url` | The gateway to call. Empty means the page's own origin. | Empty |
 | `auth.admin_key` | Offer sign-in with the admin key. | `true` |
 | `auth.oidc` | Offer sign-in with your identity provider: `issuer`, `client_id`, and optionally `scopes`, `audience`, `label`. Left incomplete, it is not shown. | Not shown |
@@ -112,6 +113,7 @@ Set the brand with environment variables, no rebuild:
 | `BRAND_LOGO_URL` | `brand.logo_url` |
 | `BRAND_FAVICON_URL` | `brand.favicon_url` |
 | `BRAND_ACCENT` | `brand.accent` |
+| `BRAND_DOCS_URL` | `brand.docs_url` |
 | `GATEWAY_URL` | `gateway_url` |
 | `AUTH_ADMIN_KEY` | `auth.admin_key` (`false` hides it) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_SCOPES`, `OIDC_AUDIENCE`, `OIDC_LABEL` | `auth.oidc` |

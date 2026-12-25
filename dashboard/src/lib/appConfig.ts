@@ -30,6 +30,8 @@ export interface AppConfig {
     favicon_url?: string;
     /** Main colour, as #rrggbb. */
     accent?: string;
+    /** Base of the "Docs" links on each page, an https: address; none hides them. */
+    docs_url?: string;
   };
   auth: {
     /** Sign in by pasting the gateway's admin key. */
@@ -43,7 +45,13 @@ const DEFAULT_NAME = "TideRT";
 
 export const defaultConfig: AppConfig = {
   gateway_url: "",
-  brand: { name: DEFAULT_NAME, tagline: "Gateway", logo_url: tidertMark, favicon_url: tidertMark },
+  brand: {
+    name: DEFAULT_NAME,
+    tagline: "Gateway",
+    logo_url: tidertMark,
+    favicon_url: tidertMark,
+    docs_url: "https://tidert.dev/docs/gateway",
+  },
   auth: { admin_key: true },
 };
 
@@ -54,10 +62,12 @@ function brandOf(raw: unknown): AppConfig["brand"] {
       if (typeof v === "string" && v.trim()) given[k] = v;
     }
   }
+  if (given.docs_url && !/^https:\/\//.test(given.docs_url)) delete given.docs_url;
   const brand = { ...defaultConfig.brand, ...given };
   if (brand.name !== DEFAULT_NAME) {
     if (!given.logo_url) delete brand.logo_url;
     if (!given.favicon_url) delete brand.favicon_url;
+    if (!given.docs_url) delete brand.docs_url;
   }
   return brand;
 }

@@ -4805,7 +4805,8 @@ under it, and its tab icon. To show your own, give the dashboard a
 | `brand.tagline` | The line under the name. | `Gateway` |
 | `brand.logo_url` | The square mark beside the name, shown at 32 px in the sidebar and 40 px on the sign-in. | The TideRT mark while the name is TideRT; otherwise the first letter of your name. |
 | `brand.favicon_url` | The browser tab icon. | The TideRT mark while the name is TideRT; otherwise the browser's default. |
-| `brand.accent` | The main colour (buttons, active items), as `#rrggbb`. | The dashboard's green. |
+| `brand.accent` | The main colour (buttons, active items), as `#rrggbb`. | The TideRT blue. |
+| `brand.docs_url` | Where the "Docs" link beside each page's description points, an `https:` address; each page adds its own path, such as `/models-and-routing#routing`. | The TideRT docs while the name is TideRT; otherwise no link. |
 | `gateway_url` | The gateway to call. Empty means the page's own origin. | Empty |
 | `auth.admin_key` | Offer sign-in with the admin key. | `true` |
 | `auth.oidc` | Offer sign-in with your identity provider: `issuer`, `client_id`, and optionally `scopes`, `audience`, `label`. Left incomplete, it is not shown. | Not shown |
@@ -4842,6 +4843,7 @@ Set the brand with environment variables, no rebuild:
 | `BRAND_LOGO_URL` | `brand.logo_url` |
 | `BRAND_FAVICON_URL` | `brand.favicon_url` |
 | `BRAND_ACCENT` | `brand.accent` |
+| `BRAND_DOCS_URL` | `brand.docs_url` |
 | `GATEWAY_URL` | `gateway_url` |
 | `AUTH_ADMIN_KEY` | `auth.admin_key` (`false` hides it) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_SCOPES`, `OIDC_AUDIENCE`, `OIDC_LABEL` | `auth.oidc` |
@@ -5194,9 +5196,15 @@ The `X-Runtime-Attempts` response header says how many routes it tried and
 
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
-[category](#categories): 3 for `pro` keys, 1 for `free` keys. In the background
-the gateway probes blocked routes with a one-token call and unblocks them when
-they answer again. You can also act by hand:
+[category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
+`enterprise` keys. The route stays out for its category's cooldown (30 seconds
+for `pro` and `free`, 60 for `enterprise`) and comes back on its own when the
+cooldown ends; the gateway looks at blocked routes every 5 seconds.
+
+Every minute the gateway also asks each provider for its model list with each
+active key. A key the provider refuses (401 or 403) or reports out of credit
+(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+act by hand:
 
 | Action | Effect |
 | --- | --- |

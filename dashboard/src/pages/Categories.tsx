@@ -47,6 +47,7 @@ export default function CategoriesPage() {
       <SectionHeader
         title="Credential Categories"
         description="Credential tiers and how each handles failures."
+        docs="models-and-routing#categories"
         action={<CreateCategoryButton />}
       />
 

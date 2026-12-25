@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { appConfig } from '@/lib/appConfig';
 import { cn } from '@/lib/utils';
 
 export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
@@ -10,14 +11,18 @@ export function SectionHeader({
   title,
   label,
   description,
+  docs,
   action,
 }: {
   eyebrow?: string;
   title?: string;
   label?: string;
   description?: string;
+  docs?: string;
   action?: ReactNode;
 }) {
+  const base = appConfig().brand.docs_url;
+  const docsHref = docs && base ? `${base.replace(/\/+$/, '')}/${docs}` : undefined;
   if (!title) {
     return (
       <>
@@ -31,7 +36,19 @@ export function SectionHeader({
       <div className="min-w-0">
         {eyebrow && <div className="mb-1 text-xs font-medium text-muted-foreground">{eyebrow}</div>}
         <h1 className="text-2xl font-semibold leading-8">{title}</h1>
-        {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
+        {(description || docsHref) && (
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {description}
+            {docsHref && (
+              <>
+                {description && " "}
+                <a href={docsHref} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
+                  Docs
+                </a>
+              </>
+            )}
+          </p>
+        )}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </div>

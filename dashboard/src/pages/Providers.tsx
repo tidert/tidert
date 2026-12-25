@@ -5,7 +5,6 @@ import {
   ChevronRight, Copy, KeyRound, Loader2, Pencil, Plus, Search, Trash2, X,
 } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -360,7 +359,8 @@ export default function Providers() {
     <PageContainer>
       <SectionHeader
         title="Providers"
-        description="Where calls can go. Changes apply live."
+        description="Where calls can go. Add the key on Credentials."
+        docs="models-and-routing#providers"
         action={
           <Dialog open={openNew} onOpenChange={setOpenNew}>
             <DialogTrigger asChild>
@@ -422,18 +422,6 @@ export default function Providers() {
         </div>
       ) : (
         <>
-        <Alert>
-          <KeyRound className="h-4 w-4" />
-          <AlertTitle>Two-step setup</AlertTitle>
-          <AlertDescription>
-            (1) Define a provider here (auth_type, compat, base URL). (2) Add the
-            actual key/token on the{" "}
-            <Link to="/credentials" className="underline">Credentials</Link>{" "}
-            page. The credential form there adapts its fields to the provider's
-            auth_type (Claude Code → 3 OAuth fields, basic_auth → user+password,
-            etc.).
-          </AlertDescription>
-        </Alert>
         {/* Search bar */}
         <div className="mt-4 flex items-center gap-2">
           <div className="surface flex flex-1 items-center gap-2 rounded-lg px-3 py-2">
