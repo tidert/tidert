@@ -157,7 +157,8 @@ var defaultDynamic = &DynamicAccount{
 type DynamicAccount struct {
 	fallback  *StaticAccount
 	mu        sync.RWMutex
-	providers map[string]ProviderInfo // slug -> info (for custom + native overrides)
+	providers map[string]ProviderInfo       // slug -> info (for custom + native overrides)
+	calls     map[schemas.ModelProvider]int // room of the providers that have grown
 }
 
 func NewDynamic(fallback *StaticAccount) *DynamicAccount {
@@ -221,12 +222,40 @@ func (a *DynamicAccount) GetKeysForProvider(ctx context.Context, providerKey sch
 	return []schemas.Key{}, nil
 }
 
-// GetConfigForProvider returns the static config if registered. Otherwise, if
+// GetConfigForProvider returns the provider's configuration, with room for the
+// calls it takes at once now.
+func (a *DynamicAccount) GetConfigForProvider(providerKey schemas.ModelProvider) (*schemas.ProviderConfig, error) {
+	cfg, err := a.providerConfig(providerKey)
+	if err != nil {
+		return nil, err
+	}
+	return withRoom(cfg, a.callsAtOnce(providerKey)), nil
+}
+
+func (a *DynamicAccount) callsAtOnce(p schemas.ModelProvider) int {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if n, ok := a.calls[p]; ok {
+		return n
+	}
+	return min(startCalls, maxCalls())
+}
+
+func (a *DynamicAccount) setCallsAtOnce(p schemas.ModelProvider, n int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.calls == nil {
+		a.calls = map[schemas.ModelProvider]int{}
+	}
+	a.calls[p] = n
+}
+
+// providerConfig returns the static config if registered. Otherwise, if
 // the slug is in the dynamic provider table, returns a NetworkConfig with the
 // DB base_url; for non-native slugs (e.g. "featherless"), additionally wraps
 // with a CustomProviderConfig pointing at the right base provider type.
 // Defaults to an empty config so Bifrost's pool warmup never fails.
-func (a *DynamicAccount) GetConfigForProvider(providerKey schemas.ModelProvider) (*schemas.ProviderConfig, error) {
+func (a *DynamicAccount) providerConfig(providerKey schemas.ModelProvider) (*schemas.ProviderConfig, error) {
 	slug := string(providerKey)
 	if cfg, err := a.fallback.GetConfigForProvider(providerKey); err == nil {
 		return cfg, nil

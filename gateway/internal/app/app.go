@@ -437,7 +437,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	}
 
 	a.Server = server.New(cfg, server.Deps{
-		Client:        client,
+		Client:        account.NewClient(client, acc),
 		Verifier:      verifier,
 		Limiter:       limiter,
 		IPLimiter:     ipLimiter,

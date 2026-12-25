@@ -28,11 +28,21 @@ func newProviderConfig() *schemas.ProviderConfig {
 			MaxConnsPerHost: envPositiveInt("TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST", maxCallsPerProvider),
 		},
 	}
-	cfg.ConcurrencyAndBufferSize.Concurrency = envPositiveInt("TIDE_GATEWAY_PROVIDER_CONCURRENCY", maxCallsPerProvider)
-	if b := envPositiveInt("TIDE_GATEWAY_PROVIDER_BUFFER_SIZE", 0); b > 0 {
-		cfg.ConcurrencyAndBufferSize.BufferSize = b
-	}
 	return cfg
+}
+
+// maxCalls is the most calls one provider can be given room for.
+func maxCalls() int {
+	return envPositiveInt("TIDE_GATEWAY_PROVIDER_CONCURRENCY", maxCallsPerProvider)
+}
+
+// withRoom returns the configuration with workers for the given calls at once.
+// The queue also holds the calls that waited in a smaller one.
+func withRoom(cfg *schemas.ProviderConfig, calls int) *schemas.ProviderConfig {
+	sized := *cfg
+	sized.ConcurrencyAndBufferSize.Concurrency = calls
+	sized.ConcurrencyAndBufferSize.BufferSize = envPositiveInt("TIDE_GATEWAY_PROVIDER_BUFFER_SIZE", 5000) + calls
+	return &sized
 }
 
 type StaticAccount struct {
