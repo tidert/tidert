@@ -129,6 +129,7 @@ those that drifted.
 | `TIDE_GATEWAY_PROVIDER_CONCURRENCY` | 10000 | The most calls in flight per provider, on one instance. The calls above it wait. A provider starts with room for 500 and grows on its own, so memory is used only under load. |
 | `TIDE_GATEWAY_PROVIDER_BUFFER_SIZE` | 5000 | Calls waiting per provider. |
 | `TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST` | 10000 | Open connections per provider host. 10000 is also the maximum. |
+| `TIDE_GATEWAY_PROVIDER_TIMEOUT_S` | 300 | The longest one call to a provider may last, in seconds, and the highest `response_timeout_ms` a [category](./models-and-routing.md#categories) may set. |
 | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | Request objects prepared in advance, to avoid allocating under load. |
 | `TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S` | 60 | How long a decrypted provider key stays cached. A rotated key is used after at most this long. |
 | `TIDE_GATEWAY_APP_URL` | | Sent to OpenRouter as `HTTP-Referer`, so your app shows in its rankings. |
