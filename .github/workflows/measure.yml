@@ -1,0 +1,21 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-forms"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          cd runtime
+          P=./internal/infrastructure/modules/mcp
+          echo "== fix"; go vet $P && go test $P -run 'ServerSchemas|AllPages|EveryPage'
+          echo "== before this commit"
+          git checkout HEAD~2 -- $P/virtual.go
+          go test $P -run 'ServerSchemas' || true
