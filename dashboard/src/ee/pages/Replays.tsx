@@ -29,7 +29,7 @@ const field = "h-9 w-full rounded-md border border-input bg-background px-2.5 te
 
 const STATUS: Record<RunStatus, { label: string; className: string }> = {
   queued: { label: "Waiting for a runner", className: "bg-muted text-muted-foreground" },
-  running: { label: "Running", className: "bg-primary/15 text-primary" },
+  running: { label: "Running", className: "bg-accent text-foreground" },
   done: { label: "Done", className: "bg-success/15 text-success" },
   stopped: { label: "Stopped", className: "bg-warning/15 text-warning" },
   failed: { label: "Failed", className: "bg-destructive/15 text-destructive" },
@@ -443,7 +443,7 @@ export function ReplayDetail() {
                   role="tab"
                   aria-selected={current?.case_id === r.case_id}
                   onClick={() => setPicked(r.case_id)}
-                  className={cn("rounded-md border px-2.5 py-1 text-xs", current?.case_id === r.case_id ? "border-primary bg-primary/10" : "border-border hover:bg-muted/40")}
+                  className={cn("rounded-md border px-2.5 py-1 text-xs", current?.case_id === r.case_id ? "border-foreground bg-accent" : "border-border hover:bg-muted/40")}
                 >
                   {r.title || r.source_session_id} · {r.status}
                 </button>

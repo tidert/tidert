@@ -33,7 +33,7 @@ export function PeriodControl({
             type="button"
             aria-pressed={period.id === p.id}
             onClick={() => setPreset(p.id)}
-            className={cn("h-full rounded-md px-2.5 text-[13px] font-medium", period.id === p.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+            className={cn("h-full rounded-md px-2.5 text-[13px] font-medium", period.id === p.id ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
           >
             {p.label}
           </button>
@@ -43,7 +43,7 @@ export function PeriodControl({
             <button
               type="button"
               aria-pressed={period.id === "custom"}
-              className={cn("inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium", period.id === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium", period.id === "custom" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               <CalendarRange className="h-3.5 w-3.5" />
               {period.id === "custom" ? period.label : "Custom"}
@@ -63,7 +63,7 @@ export function PeriodControl({
                   setRange(range.from, range.to ?? range.from);
                   setOpen(false);
                 }}
-                className="rounded-md bg-primary px-3 py-1 font-medium text-primary-foreground disabled:opacity-40"
+                className="rounded-md bg-foreground px-3 py-1 font-medium text-background disabled:opacity-40"
               >
                 Apply
               </button>
@@ -73,7 +73,7 @@ export function PeriodControl({
       </div>
       {period.id !== "all" && (
         <label className={cn("inline-flex cursor-pointer select-none items-center gap-2 rounded-md border border-border px-2.5 text-xs", h, period.compare ? "text-foreground" : "text-muted-foreground")}>
-          <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={period.compare} onChange={(e) => setCompare(e.target.checked)} />
+          <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--foreground))]" checked={period.compare} onChange={(e) => setCompare(e.target.checked)} />
           vs previous
         </label>
       )}

@@ -406,7 +406,7 @@ function PlanDialog({
                       key={c.slug}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs cursor-pointer transition ${
                         checked
-                          ? "border-primary bg-primary/15 text-primary"
+                          ? "border-foreground bg-accent text-foreground"
                           : "border-border bg-background hover:bg-secondary"
                       }`}
                       title={c.description}

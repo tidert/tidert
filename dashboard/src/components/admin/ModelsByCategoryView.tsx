@@ -502,7 +502,7 @@ function WizardStepper({ step }: { step: "form" | "preview" | "done" }) {
           <div
             className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
               step === s.id
-                ? "bg-primary text-primary-foreground"
+                ? "bg-foreground text-background"
                 : steps.findIndex((x) => x.id === step) > i
                   ? "bg-success/30 text-success"
                   : "bg-muted text-muted-foreground"

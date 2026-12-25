@@ -96,7 +96,7 @@ export default function Audit() {
                 aria-pressed={on}
                 className={`flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition ${
                   on
-                    ? "border-primary bg-primary/10 text-primary"
+                    ? "border-foreground bg-accent text-foreground"
                     : "border-border text-muted-foreground hover:bg-secondary/40"
                 }`}
                 title={`Filter: ${label}`}

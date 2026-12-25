@@ -70,7 +70,7 @@ export function ExperimentDetail() {
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted-foreground">Baseline</span>
             {variants.map((v) => (
-              <button key={v.variant} type="button" aria-pressed={v.variant === base?.variant} onClick={() => setBase(v.variant)} className={cn("rounded-md border px-2.5 py-1 font-mono text-xs", v.variant === base?.variant ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
+              <button key={v.variant} type="button" aria-pressed={v.variant === base?.variant} onClick={() => setBase(v.variant)} className={cn("rounded-md border px-2.5 py-1 font-mono text-xs", v.variant === base?.variant ? "border-foreground bg-accent text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
                 {v.variant || "(no variant)"}
               </button>
             ))}

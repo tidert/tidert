@@ -133,7 +133,7 @@ export default function Pivot() {
             onClick={() => { setRow(p.row); setCol(p.col); setValue(p.value); }}
             className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${
               row === p.row && col === p.col && value === p.value
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-foreground bg-accent text-foreground"
                 : "border-border/40 hover:border-border-strong hover:bg-muted/40"
             }`}
           >

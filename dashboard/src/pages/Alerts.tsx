@@ -156,7 +156,7 @@ function ChannelDialog({ open, onOpenChange, forRule = false, onAdded }: { open:
           <div role="radiogroup" aria-label="Kind" className="flex gap-2">
             {CHANNELS.map((x) => (
               <button key={x.value} type="button" role="radio" aria-checked={kind === x.value} onClick={() => setKind(x.value)}
-                className={cn("rounded-md border px-3 py-1.5 text-sm", kind === x.value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
+                className={cn("rounded-md border px-3 py-1.5 text-sm", kind === x.value ? "border-foreground bg-accent text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
                 {x.label}
               </button>
             ))}
