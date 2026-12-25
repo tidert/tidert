@@ -4396,7 +4396,7 @@ Source: https://tidert.dev/docs/gateway/access
 ## API keys
 
 API keys are off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. Without it the
-API Keys page answers `404 page not found`.
+API Keys page says that keys are off.
 
 ![API keys: every key, its owner, prefix, scopes and status](/img/gateway/api-keys.webp)
 
@@ -4411,9 +4411,11 @@ code `forbidden_scope`:
 
 | Scope | Allows |
 | --- | --- |
-| `chat:write` | `POST /v1/chat/completions` |
+| `chat:write` | `POST /v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/v1/messages` and `/v1/embeddings`; sending traces and feedback (`POST /v1/traces`, `POST /v1/feedback`) |
+| `embeddings:write` | `POST /v1/embeddings` only |
+| `count_tokens:write` | `POST /v1/count_tokens` and `POST /v1/messages/count_tokens` |
 | `models:read` | `GET /v1/models` |
-| `usage:read` | `GET /v1/usage/*`: the key owner's own usage |
+| `usage:read` | The key owner's own usage, quota, traces and feedback: `GET /v1/usage/me*`, `/v1/quota/me`, `/v1/generation`, `/v1/traces*`, `/v1/feedback*` |
 | `audio:write` | Transcription, speech and translation |
 | `images:write` | Image generation and edits |
 | `videos:write` | Video generation |
@@ -4661,6 +4663,7 @@ those that drifted.
 | `TIDE_GATEWAY_PROVIDER_CONCURRENCY` | 10000 | The most calls in flight per provider, on one instance. The calls above it wait. A provider starts with room for 500 and grows on its own, so memory is used only under load. |
 | `TIDE_GATEWAY_PROVIDER_BUFFER_SIZE` | 5000 | Calls waiting per provider. |
 | `TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST` | 10000 | Open connections per provider host. 10000 is also the maximum. |
+| `TIDE_GATEWAY_PROVIDER_CONNECT_TIMEOUT_MS` | 5000 | The longest the gateway waits to reach a provider host, DNS lookup included. A host that does not accept by then counts as a failure and the call goes to the next route. |
 | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | Request objects prepared in advance, to avoid allocating under load. |
 | `TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S` | 60 | How long a decrypted provider key stays cached. A rotated key is used after at most this long. |
 | `TIDE_GATEWAY_APP_URL` | | Sent to OpenRouter as `HTTP-Referer`, so your app shows in its rankings. |
@@ -4779,14 +4782,16 @@ Source: https://tidert.dev/docs/gateway/gateway-index
 | --- | --- |
 | **One API for every provider** | Clients call an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) with a stable alias such as `default` or `fast`. The gateway turns the alias into a real model at a real provider. |
 | **Keys stay in one place** | Provider keys are encrypted at rest and never leave the gateway. The dashboard only ever shows masked values. |
-| **Failover** | An alias can have several routes, possibly at different providers. When the first one fails, the next one answers, and a route that keeps failing is set aside until it recovers. |
+| **Failover** | An alias can have several routes, possibly at different providers. When the first one fails, the next one answers, and a route that keeps failing is set aside for a while before it is tried again. |
 | **Cost per call** | Each call is priced from the tokens it used and the prices you set, then attributed to a user, an app, a session and an agent. |
 | **Plans and quotas** | Plans cap requests, tokens or dollars per minute, hour, day, week or month. A call past the cap is refused with `429` before it reaches a provider. |
 | **Traces** | Every call, and every step an agent reports, can be recorded and opened in the dashboard: the messages, the tool calls, the context size and what each part cost. |
 
 The gateway is a single Go binary (`tide-gateway`) with its own database
 (SQLite for one machine, PostgreSQL for several instances). The dashboard is a
-separate web app that talks to the gateway's admin API.
+web app that talks to the gateway's admin API. The quickstart runs it as its
+own service; from the release after v0.6.2 the gateway can also serve it itself
+(`TIDE_GATEWAY_DASHBOARD`).
 
 ## How the runtime uses it
 
@@ -4800,7 +4805,7 @@ Other clients, such as your own backend, a script or a coding tool, call the
 same API with a gateway API key.
 
 `/v1/messages` (the Anthropic Messages API), `/v1/responses` and
-`/v1/embeddings` are on `main` and ship in the release after v0.5.0.
+`/v1/embeddings` are served too, since v0.6.0.
 
 ## In this section
 
@@ -4846,7 +4851,7 @@ that the installer puts in `~/.local/bin` serves the dashboard itself, at
 them in a file only you can read, then start it on this machine alone:
 
 ```bash
-umask 077
+mkdir -p ~/.tide && umask 077
 printf 'TIDE_GATEWAY_ADMIN_KEY=%s\nTIDE_GATEWAY_MASTER_KEY=%s\n' \
   "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > ~/.tide/gateway.env
 set -a; . ~/.tide/gateway.env; set +a
@@ -4860,7 +4865,7 @@ this machine serves the dashboard only with `TIDE_GATEWAY_DASHBOARD=on`
 ([configuration](/docs/gateway/configuration#server)).
 
 Two features are off by default. Turn them on before you go further, or
-the Traces page stays empty and the API Keys page answers `404 page not found`.
+the Traces page stays empty and the API Keys page says that keys are off.
 Create `deploy/quickstart/compose.override.yaml`:
 
 ```yaml
@@ -4940,7 +4945,9 @@ Go to **API Keys → New key**, give it a name and keep the default scopes
 
 ![The New API key dialog with its scopes](/img/gateway/dialog-apikey.webp)
 
-The token (`sk-tide-…`) is shown once. Keep it somewhere safe.
+The token (`sk-tide-…`) is shown once. Keep it somewhere safe, and put it in
+`TIDE_KEY` for the next step: `read -rs TIDE_KEY` then paste it, so it stays
+out of your shell history.
 
 ## 6. Make a call
 
@@ -5486,9 +5493,29 @@ A plan can also set:
 
 | Field | Effect |
 | --- | --- |
-| `concurrent_sessions` | How many conversations a user may have open at once. |
+| `concurrent_sessions` | How many conversations a user may have open at once. See [Conversations open at once](#conversations-open-at-once). |
+| `session_idle_seconds` | How long a conversation stays open after its last call ends, from 1 to 604800. Default 300. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
 | `models` | Different limits per model alias, for example a tighter cap on an expensive model. |
+
+## Conversations open at once
+
+A conversation is the calls that carry the same `X-Runtime-Session-Id`
+header, or `X-Session-Id`, the same id the [Sessions](/docs/gateway/monitor) page
+groups. A conversation is open while one of its calls is running and for
+`session_idle_seconds` after its last call ends.
+
+With `"concurrent_sessions": 2`, a user's third conversation is refused
+while two are open, with `429`, the type `concurrent_sessions_exceeded` and a
+`Retry-After` that says the earliest a place can free up. A conversation that
+is already open is never refused by this limit, a call refused by another
+limit opens nothing, and calls without a session id are not counted.
+
+Several gateways on one database share their open conversations through it,
+every `TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S` seconds. In the moments between
+two exchanges, one more conversation than the limit can open on another
+gateway. A gateway that stops releases its conversations within three
+intervals.
 
 ## Which keys a plan may use
 
@@ -6713,8 +6740,19 @@ of your terminal.
 | Optional setting | Default | |
 | --- | --- | --- |
 | `list_button` | `Choose` | The label of the button that opens a list of choices |
-| `api_version` | `v27.0` | The version of Meta's Graph API |
+| `api_version` | `v27.0` | The version of Meta's Graph API: see [Versions of Meta's API](#versions-of-metas-api) |
 | `api_base` | `https://graph.facebook.com` | Another address, for tests |
+
+### Versions of Meta's API
+
+Each release of TideRT is written for one version of Meta's Graph API, and uses it unless you set `api_version`. Leave it out
+to move to a newer version with TideRT. Set it to keep a version while you test, or to try a newer one on one number first:
+each provider has its own.
+
+Meta keeps a version for about two years. A version that has expired still answers, with a newer one in its place, and the
+answers may change. The channel compares the version that Meta says it used with the one you asked for, and writes one line
+in the runtime's log when they differ. The dates are in
+[Meta's changelog](https://developers.facebook.com/docs/graph-api/changelog/).
 
 ## 3. Give Meta the address
 
