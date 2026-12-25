@@ -19,7 +19,7 @@ func BenchmarkClaimAmongManyAccounts(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		ctx := context.Background()
+		ctx, sent := context.Background(), 0
 		open := make([]string, n)
 		for i := range open {
 			open[i] = fmt.Sprintf("support.inbox/account-%06d", i)
@@ -27,7 +27,8 @@ func BenchmarkClaimAmongManyAccounts(b *testing.B) {
 		b.Run(fmt.Sprint("message/", n), func(b *testing.B) {
 			for i := range b.N {
 				at := open[i%n]
-				if _, err := store.Add(ctx, cq.NewItem{Direction: cq.Inbound, Instance: at, Chat: "c", Key: fmt.Sprint(b.N, "-", i), Payload: []byte("{}")}); err != nil {
+				sent++
+				if _, err := store.Add(ctx, cq.NewItem{Direction: cq.Inbound, Instance: at, Chat: "c", Key: fmt.Sprint(sent), Payload: []byte("{}")}); err != nil {
 					b.Fatal(err)
 				}
 				got, err := store.Claim(ctx, cq.Inbound, open, 1, time.Minute)
