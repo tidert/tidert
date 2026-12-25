@@ -10,6 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: before, cmd: "git checkout origin/feat/mcp-apps -- internal pkg && cp ../.github/red/connections_test.go internal/infrastructure/modules/mcp/ && go test -timeout 120s -run 'TestPool_A|TestPool_C|TestHealth_|TestEnsureConnected_A|TestCall_AnUnknown|TestCall_ACall|TestClassify_The|TestLiveTools_AServers' ./internal/infrastructure/modules/mcp"}
+          - {name: speed, cmd: "bash ../.github/speed.sh"}
           - {name: mcp, cmd: "go vet ./internal/... && go test -race ./internal/infrastructure/modules/mcp"}
           - {name: repeat, cmd: "go test -race -short -count=8 ./internal/infrastructure/modules/mcp"}
           - {name: around, cmd: "go test -race ./internal/infrastructure/module/... ./internal/application/compiler/..."}
