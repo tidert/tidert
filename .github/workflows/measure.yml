@@ -1,0 +1,31 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-complete-tools"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [main, fix]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.code == 'main'
+        run: |
+          cd runtime/internal/infrastructure/modules/mcp
+          git checkout origin/main -- client.go pool.go virtual.go
+          rm schema_refs.go
+          python3 - <<'P'
+          s = open('list_pages_test.go').read()
+          s = s[:s.index('func TestAllPages')].replace('\t"errors"\n', '')
+          open('list_pages_test.go', 'w').write(s)
+          P
+      - run: cd runtime && go vet ./internal/infrastructure/modules/mcp/ && go test ./internal/infrastructure/modules/mcp/ -run 'ServerSchemas|EveryPage|AllPages' -v
+      - if: always()
+        run: cd runtime && go test ./internal/infrastructure/modules/mcp/ -run '^$' -bench PlainSchema -benchmem -count 5
