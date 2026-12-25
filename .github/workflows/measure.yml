@@ -4,7 +4,7 @@ jobs:
   m:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy: {fail-fast: false, matrix: {db: [postgres, sqlite]}}
+    strategy: {fail-fast: false, matrix: {db: [sqlite]}}
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,4 +28,4 @@ jobs:
           find $D -maxdepth 1 -name "*_test.go" ! -name accounts_test.go -delete; sed -i 's|"support.inbox/account|"support.inbox|; s|{1, 1000, 10000}|{1}|' $D/accounts_test.go
           sed -i 's|fmt.Sprintf("support.inbox-%06d", i)|"support.inbox"; _ = i|' $D/accounts_test.go
           go test -c -o /tmp/before $P
-          for i in 1 2 3 4; do for v in before after; do echo "== $v"; /tmp/$v -test.run '^$' -test.bench 'ManyAccounts/(message|nothing)/1$' -test.benchtime 500x; done; done | grep -E "==|Benchmark"
+          for i in $(seq 1 25); do for v in before after; do echo "== $v"; /tmp/$v -test.run '^$' -test.bench 'ManyAccounts/(message|nothing)/1$' -test.benchtime 500x; done; done | grep -E "==|Benchmark"
