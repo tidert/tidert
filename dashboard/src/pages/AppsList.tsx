@@ -54,7 +54,7 @@ export default function AppsList() {
         description="Apps by tokens."
         action={
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-            <SelectTrigger className="h-8 w-32 font-mono text-xs">
+            <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -81,7 +81,7 @@ export default function AppsList() {
               variant="ghost"
               size="sm"
               onClick={() => setFilter("")}
-              className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 p-0"
+              className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
             >
               <X className="h-3 w-3" />
             </Button>
@@ -97,18 +97,18 @@ export default function AppsList() {
       {q.isLoading ? (
         <div className="mt-4 space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-10 animate-pulse rounded bg-muted/40" />
+            <div key={i} className="h-10 animate-pulse rounded-md bg-muted/40" />
           ))}
         </div>
       ) : apps.length === 0 ? (
-        <div className="mt-4 rounded-md border border-border/30 bg-card/20 p-6 text-center font-mono text-sm text-muted-foreground">
+        <div className="surface mt-4 rounded-xl p-8 text-center text-sm text-muted-foreground">
           {filter ? `No apps match "${filter}"` : `No apps recorded in the last ${days} day${days !== 1 ? "s" : ""}.`}
         </div>
       ) : (
         <TableScroll
           maxHeight="70vh"
           surface={false}
-          className="mt-4 rounded-lg border border-border/40 bg-card/30"
+          className="mt-4 rounded-xl border border-border/40 bg-card/30"
         >
           <Paged rows={apps}>{(pageRows) => (
           <table className="w-full text-base">
@@ -188,7 +188,7 @@ function SortHead({
       onClick={() => onClick(k)}
     >
       {label}
-      <span className="ml-1 text-[10px] opacity-60">
+      <span className="ml-1 text-xs opacity-60">
         {active ? (dir === "desc" ? "▼" : "▲") : "↕"}
       </span>
     </th>

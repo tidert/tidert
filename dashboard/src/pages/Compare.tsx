@@ -66,7 +66,7 @@ export default function Compare() {
     <PageContainer>
       <SectionHeader
         docs="operate#compare"
-        title="Compare providers"
+        title="Compare"
         description="Re-price past traffic on other models."
         action={
           q.data && (
@@ -95,7 +95,7 @@ export default function Compare() {
           </label>
           <Select value={source} onValueChange={setSource}>
             <SelectTrigger className="mt-1 font-mono text-xs">
-              <SelectValue placeholder="pick the alias to re-cost…" />
+              <SelectValue placeholder="Pick the alias to re-cost…" />
             </SelectTrigger>
             <SelectContent>
               {allAliases.map((a) => (
@@ -136,7 +136,7 @@ export default function Compare() {
           </Button>
 
           {candidates.length === 0 && (
-            <p className="mt-2 text-[10px] text-muted-foreground">
+            <p className="mt-2 text-xs text-muted-foreground">
               Pick at least one candidate on the right ({MAX_CANDIDATES} max).
             </p>
           )}
@@ -146,13 +146,13 @@ export default function Compare() {
           <label className="text-xs font-medium text-muted-foreground">
             Candidates ({candidates.length}/{MAX_CANDIDATES})
           </label>
-          <div className="mt-1 grid max-h-72 grid-cols-2 gap-1 overflow-y-auto rounded border border-border p-2">
+          <div className="mt-1 grid max-h-72 grid-cols-2 gap-1 overflow-y-auto rounded-md border border-border p-2">
             {allAliases
               .filter((a) => a !== source)
               .map((a) => (
                 <label
                   key={a}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 font-mono text-xs hover:bg-secondary/40"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 font-mono text-xs hover:bg-secondary/40"
                 >
                   <Checkbox
                     checked={candidates.includes(a)}
@@ -244,7 +244,7 @@ function CompareResults({
                     <div className="flex items-center gap-2">
                       <span className="truncate">{c.alias}</span>
                       {isCheapest && (
-                        <Badge variant="default" className="font-mono text-[9px]">
+                        <Badge variant="default" className="font-mono text-xs">
                           best
                         </Badge>
                       )}

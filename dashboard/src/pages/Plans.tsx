@@ -79,7 +79,7 @@ export default function Plans() {
                     <div className="flex items-center gap-2">
                       <span>{p.id}</span>
                       {p.is_default && (
-                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 font-mono text-[9px]">
+                        <Badge variant="secondary" className="gap-1 px-1.5 py-0 font-mono text-xs">
                           <Star className="h-2.5 w-2.5" /> default
                         </Badge>
                       )}
@@ -94,7 +94,7 @@ export default function Plans() {
                       {p.allowed_categories == null ? (
                         <Badge
                           variant="outline"
-                          className="border-warning/40 bg-warning/10 text-warning dark:text-warning font-mono text-[9px]"
+                          className="border-warning/40 bg-warning/10 text-warning dark:text-warning font-mono text-xs"
                           title="No allowlist: this plan accepts ANY active credential. The router will pick whatever has the best health score, NOT the keys you wanted. Edit and tick 'Restrict to specific credential tiers'."
                         >
                           ⚠ accepts any key
@@ -108,7 +108,7 @@ export default function Plans() {
                           <Badge
                             key={c}
                             variant="outline"
-                            className="border-primary/30 bg-primary/10 text-primary font-mono text-[9px]"
+                            className="border-primary/30 bg-primary/10 text-primary font-mono text-xs"
                           >
                             {c}
                           </Badge>
@@ -116,10 +116,10 @@ export default function Plans() {
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                     {summarizeQuota(p.quota_def)}
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                     {p.updated_at ? new Date(p.updated_at).toLocaleString() : "—"}
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -364,7 +364,7 @@ function PlanDialog({
               type="checkbox"
               checked={isDefault}
               onChange={(e) => setIsDefault(e.target.checked)}
-              className="h-4 w-4 rounded border-border"
+              className="h-4 w-4 rounded-md border-border"
             />
             Default plan (assigned to new users automatically)
           </label>
@@ -379,19 +379,19 @@ function PlanDialog({
                 type="checkbox"
                 checked={allowedCategoriesRestricted}
                 onChange={(e) => setAllowedCategoriesRestricted(e.target.checked)}
-                className="h-4 w-4 rounded border-border"
+                className="h-4 w-4 rounded-md border-border"
               />
               <span className="font-medium">Restrict to specific credential tiers</span>
             </label>
             {!allowedCategoriesRestricted && (
-              <p className="text-[11px] text-warning dark:text-warning font-medium">
+              <p className="text-xs text-warning dark:text-warning font-medium">
                 ⚠ This plan currently accepts ANY active credential. If you created
                 a dedicated key for this plan, the router will NOT necessarily pick
                 it — it scores all keys by health and picks the "best" one. Tick
                 the box above and select the tier(s) of keys this plan should use.
               </p>
             )}
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               When OFF, every active credential is reachable (catch-all).
               When ON, only credentials tagged with the categories below are
               dispatchable by users on this plan. Same model alias visible
@@ -433,7 +433,7 @@ function PlanDialog({
                   </span>
                 )}
                 {allowedCategoriesRestricted && allowedCategories.length === 0 && (
-                  <div className="text-[11px] text-warning">
+                  <div className="text-xs text-warning">
                     ⚠ Empty selection = no credential reachable. Users on this plan will get a 403.
                   </div>
                 )}

@@ -64,7 +64,7 @@ export function TabCount({ value, tone }: { value: ReactNode; tone?: "muted" | "
   return (
     <span
       className={cn(
-        "rounded-full px-1.5 text-[10px] tabular-nums",
+        "rounded-full px-1.5 text-xs tabular-nums",
         tone === "destructive" ? "bg-destructive/15 text-destructive"
           : tone === "warning" ? "bg-warning/15 text-warning"
             : tone === "success" ? "bg-success/15 text-success"

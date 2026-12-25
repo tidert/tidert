@@ -100,7 +100,7 @@ export default function TracesList() {
 
   return (
     <PageContainer>
-      <SectionHeader label="Traces" />
+      <SectionHeader title="Traces" description="Every turn, with the model and tool calls it caused." docs="monitor#traces" />
       <div className="mb-4 flex flex-wrap items-center gap-x-5 border-b border-border">
       <div role="tablist" aria-label="Traces views" className="flex gap-5">
         {VIEWS.map((v) => (
@@ -115,8 +115,8 @@ export default function TracesList() {
             {v.label}
             {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-warning/15 px-1.5 text-xs text-warning">{failingTools} failing</span>}
             {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-warning/15 px-1.5 text-xs text-warning">{toReview} to review</span>}
-            {v.value === "failures" && failedSteps > 0 && <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-[10px] text-destructive">{failedSteps.toLocaleString()}</span>}
-            {v.value === "failures" && reportedProblems > 0 && <span title="Problems reported by agents" className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{reportedProblems.toLocaleString()}</span>}
+            {v.value === "failures" && failedSteps > 0 && <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-xs text-destructive">{failedSteps.toLocaleString()}</span>}
+            {v.value === "failures" && reportedProblems > 0 && <span title="Problems reported by agents" className="rounded-full bg-warning/15 px-1.5 font-mono text-xs text-warning">{reportedProblems.toLocaleString()}</span>}
           </button>
         ))}
       </div>
@@ -177,7 +177,7 @@ export default function TracesList() {
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{new Date(t.start_ns / 1e6).toLocaleString()}</td>
                     <td className="px-3 py-2">
                       <Link to={`/traces/${t.trace_id}`} className="text-primary hover:underline">{t.name}</Link>
-                      <span className="ml-2 font-mono text-[11px] text-muted-foreground">{t.trace_id.slice(0, 8)}</span>
+                      <span className="ml-2 font-mono text-xs text-muted-foreground">{t.trace_id.slice(0, 8)}</span>
                     </td>
                     <td className="px-3 py-2">{t.user_id ? <button type="button" onClick={() => pick("user_id", t.user_id!, ["session_id"])} className="max-w-[220px] truncate text-left hover:underline" title="Show only this user's traces">{users.data?.get(t.user_id)?.email || users.data?.get(t.user_id)?.display_name || t.user_id}</button> : "—"}</td>
                     <td className="px-3 py-2">{t.app_id ? <Link to={`/apps/${encodeURIComponent(t.app_id)}`} className="hover:underline">{t.app_id}</Link> : "—"}</td>

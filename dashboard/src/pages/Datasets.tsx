@@ -139,8 +139,8 @@ function StepCard({ s }: { s: CaseStep }) {
         {s.error && <span className="text-destructive">failed</span>}
         {s.missed && <span className="text-warning">result not kept</span>}
       </div>
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-muted-foreground">{pretty(s.args)}</pre>
-      {s.result && <pre className={cn("mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all border-t border-border/60 pt-1.5 font-mono text-[11px]", s.error && "text-destructive")}>{pretty(s.result)}</pre>}
+      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground">{pretty(s.args)}</pre>
+      {s.result && <pre className={cn("mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all border-t border-border/60 pt-1.5 font-mono text-xs", s.error && "text-destructive")}>{pretty(s.result)}</pre>}
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function SessionAnalysis({ analysis: a, events }: { analysis: Analysis; e
               ))}
             </div>
             {unused && (
-              <div className="mt-1 rounded-lg border border-success/30 bg-success/10 p-3">
+              <div className="mt-1 rounded-xl border border-success/30 bg-success/10 p-3">
                 <div className="text-xs text-muted-foreground">If summaries were prepared only when needed</div>
                 <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
                   {usd(a.cost_usd - n(unused.values.cost_usd))}
@@ -119,7 +119,7 @@ export function SessionAnalysis({ analysis: a, events }: { analysis: Analysis; e
                       />
                     )}
                   </span>
-                  <span className="flex h-3 overflow-hidden rounded bg-muted/60" aria-hidden>
+                  <span className="flex h-3 overflow-hidden rounded-md bg-muted/60" aria-hidden>
                     <i style={{ width: `${(t.cost_usd / maxTurn) * 100}%`, background: roleColor("worker") }} />
                     <i style={{ width: `${(t.background_cost_usd / maxTurn) * 100}%`, background: roleColor("compaction") }} />
                   </span>
@@ -171,10 +171,10 @@ function ContextChart({ analysis: a, events }: { analysis: Analysis; events: Usa
       <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-3">
         <h3 className="text-sm font-semibold">Context sent on each call</h3>
         <div className="ml-auto flex flex-wrap gap-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5"><i className="h-[3px] w-3 rounded" style={{ background: roleColor("worker") }} />Answer call</span>
+          <span className="inline-flex items-center gap-1.5"><i className="h-[3px] w-3 rounded-md" style={{ background: roleColor("worker") }} />Answer call</span>
           <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rotate-45 rounded-[2px]" style={{ background: roleColor("compaction") }} />Background call</span>
-          {measured.length > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-[2px] w-3 rounded bg-foreground/70" />Counted by the runtime</span>}
-          {compactions.length > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] rounded bg-chart-3" />Compaction</span>}
+          {measured.length > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-[2px] w-3 rounded-md bg-foreground/70" />Counted by the runtime</span>}
+          {compactions.length > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-3 w-[2px] rounded-md bg-chart-3" />Compaction</span>}
           {a.window_tokens > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-0 w-3 border-t border-dashed border-destructive" />Model window</span>}
         </div>
       </header>
@@ -183,13 +183,13 @@ function ContextChart({ analysis: a, events }: { analysis: Analysis; events: Usa
           {ticks.map((v) => (
             <g key={v}>
               <line x1={m.l} x2={w - m.r} y1={Y(v)} y2={Y(v)} stroke="hsl(var(--border))" />
-              <text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">{tok(v)}</text>
+              <text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="fill-muted-foreground text-xs">{tok(v)}</text>
             </g>
           ))}
           {a.window_tokens > 0 && (
             <g>
               <line x1={m.l} x2={w - m.r} y1={Y(a.window_tokens)} y2={Y(a.window_tokens)} stroke="hsl(var(--destructive))" strokeDasharray="4 4" opacity={0.8} />
-              <text x={w - m.r} y={Y(a.window_tokens) - 6} textAnchor="end" className="fill-destructive text-[11px]">window {tok(a.window_tokens)}</text>
+              <text x={w - m.r} y={Y(a.window_tokens) - 6} textAnchor="end" className="fill-destructive text-xs">window {tok(a.window_tokens)}</text>
             </g>
           )}
           {compactions.map((c, i) => (
@@ -210,7 +210,7 @@ function ContextChart({ analysis: a, events }: { analysis: Analysis; events: Usa
           })}
         </svg>
         {tip && (
-          <div className="pointer-events-none absolute z-10 max-w-[240px] rounded-lg border border-border bg-card px-2.5 py-2 text-xs shadow-xl" style={{ left: Math.min(tip.x + 14, w - 250), top: Math.max(4, tip.y - 70) }}>
+          <div className="pointer-events-none absolute z-10 max-w-[240px] rounded-xl border border-border bg-card px-2.5 py-2 text-xs shadow-xl" style={{ left: Math.min(tip.x + 14, w - 250), top: Math.max(4, tip.y - 70) }}>
             <div className="font-semibold">{roleLabel(tip.e.agent_role || "worker")}</div>
             <div className="tabular-nums text-muted-foreground">In {tok(tip.e.prompt_tokens)} · cache {pct(tip.e.prompt_tokens ? (tip.e.cache_read_tokens ?? 0) / tip.e.prompt_tokens : 0)}</div>
             <div className="tabular-nums text-muted-foreground">Out {tok(tip.e.completion_tokens)} · {usd(tip.e.cost_usd)} · {dur(tip.e.latency_ms ?? 0)}</div>

@@ -206,7 +206,7 @@ function ProviderForm({
               <SelectItem key={t.value} value={t.value}>
                 <div className="flex flex-col">
                   <span>{t.label}</span>
-                  <span className="text-[10px] opacity-60">{t.help}</span>
+                  <span className="text-xs opacity-60">{t.help}</span>
                 </div>
               </SelectItem>
             ))}
@@ -224,9 +224,9 @@ function ProviderForm({
                 {meta.preview.map((f) => (
                   <li key={f.name} className="flex items-center gap-1.5">
                     {f.secret ? (
-                      <span className="font-mono text-[10px] opacity-60">[secret]</span>
+                      <span className="font-mono text-xs opacity-60">[secret]</span>
                     ) : (
-                      <span className="font-mono text-[10px] opacity-60">[text]</span>
+                      <span className="font-mono text-xs opacity-60">[text]</span>
                     )}
                     <span>{f.label}</span>
                     {!f.required && <span className="opacity-50">(optional)</span>}
@@ -298,7 +298,7 @@ function ProviderForm({
             </span>
           </label>
         ))}
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Both are on automatically for ai-gateway.vercel.sh; cache markers also for openrouter.ai.
         </p>
       </div>
@@ -444,7 +444,7 @@ export default function Providers() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {search
               ? `${filteredRows.length}/${allRows.length}`
               : `${allRows.length}`}
@@ -478,10 +478,10 @@ export default function Providers() {
                       <span className="truncate text-sm font-medium">{p.name}</span>
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.slug}</div>
-                    <div className="font-mono text-[11px] truncate">
+                    <div className="font-mono text-xs truncate">
                       {p.auth_type}
                     </div>
-                    <div className="font-mono text-[11px]">{p.compat}</div>
+                    <div className="font-mono text-xs">{p.compat}</div>
                     <div className="text-right">
                       {p.configured ? (
                         <Badge className="bg-success/15 text-success hover:bg-success/15">

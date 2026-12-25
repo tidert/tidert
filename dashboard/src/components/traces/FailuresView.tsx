@@ -171,14 +171,14 @@ export function FailuresView({ period }: { period: Period }) {
         <span className="ml-auto inline-flex gap-2">
         <span role="tablist" aria-label="Status" className="inline-flex rounded-md border border-border p-0.5">
           {STATE.map((o) => (
-            <button key={o.id} type="button" role="tab" aria-selected={state === o.id} onClick={() => setState(o.id)} className={cn("rounded px-2 py-0.5", state === o.id ? "bg-muted text-foreground" : "hover:text-foreground")}>
-              {o.label} <span className="font-mono text-[10px]">{inState[o.id]}</span>
+            <button key={o.id} type="button" role="tab" aria-selected={state === o.id} onClick={() => setState(o.id)} className={cn("rounded-md px-2 py-0.5", state === o.id ? "bg-muted text-foreground" : "hover:text-foreground")}>
+              {o.label} <span className="font-mono text-xs">{inState[o.id]}</span>
             </button>
           ))}
         </span>
         <span role="tablist" aria-label="Show" className="inline-flex rounded-md border border-border p-0.5">
           {SHOW.map((o) => (
-            <button key={o.id} type="button" role="tab" aria-selected={show === o.id} onClick={() => setShow(o.id)} className={cn("rounded px-2 py-0.5", show === o.id ? "bg-muted text-foreground" : "hover:text-foreground")}>{o.label}</button>
+            <button key={o.id} type="button" role="tab" aria-selected={show === o.id} onClick={() => setShow(o.id)} className={cn("rounded-md px-2 py-0.5", show === o.id ? "bg-muted text-foreground" : "hover:text-foreground")}>{o.label}</button>
           ))}
         </span>
         </span>
@@ -228,7 +228,7 @@ export function FailuresView({ period }: { period: Period }) {
                   </td>
                   <td className="max-w-[330px] px-3 py-1.5">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {c.kind === "reported" ? <span className="shrink-0"><SeverityBadge severity={c.code} /></span> : c.code && <span className="shrink-0 rounded border border-destructive/40 px-1.5 font-mono text-[11px] text-destructive">{c.code}</span>}
+                      {c.kind === "reported" ? <span className="shrink-0"><SeverityBadge severity={c.code} /></span> : c.code && <span className="shrink-0 rounded-md border border-destructive/40 px-1.5 font-mono text-xs text-destructive">{c.code}</span>}
                       <span title={c.message} className={cn("truncate", c.message === "no reason recorded" && "italic text-muted-foreground")}>{c.message}</span>
                     </span>
                   </td>

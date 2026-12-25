@@ -142,14 +142,14 @@ export function AllApiKeys() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {k.scopes.map((s) => (
-                          <Badge key={s} variant="secondary" className="font-mono text-[9px]">
+                          <Badge key={s} variant="secondary" className="font-mono text-xs">
                             {s}
                           </Badge>
                         ))}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={st.variant} className="font-mono text-[10px]">
+                      <Badge variant={st.variant} className="font-mono text-xs">
                         {st.label}
                       </Badge>
                     </td>

@@ -123,6 +123,10 @@
     @apply bg-background text-foreground antialiased;
   }
 
+  table {
+    font-size: 0.875rem;
+  }
+
   thead th {
     height: 2.5rem;
   }

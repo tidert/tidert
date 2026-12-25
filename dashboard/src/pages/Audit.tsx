@@ -59,7 +59,7 @@ export default function Audit() {
     <PageContainer>
       <SectionHeader
         docs="operate#audit"
-        title="Audit timeline"
+        title="Audit"
         description="Plan, model and provider changes."
         action={
           q.data && (
@@ -94,7 +94,7 @@ export default function Audit() {
                 type="button"
                 onClick={() => toggleKind(id)}
                 aria-pressed={on}
-                className={`flex items-center gap-1 rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition ${
+                className={`flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium transition ${
                   on
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-muted-foreground hover:bg-secondary/40"
@@ -239,14 +239,14 @@ function Row({
             {evt.subkind && (
               <Badge
                 variant={subColor as "secondary" | "default" | "destructive" | "outline"}
-                className="font-mono text-[9px]"
+                className="font-mono text-xs"
               >
                 {evt.subkind}
               </Badge>
             )}
             <span className="truncate text-sm">{evt.summary}</span>
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-[10px] text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
             <span>{ts ? ts.toLocaleString() : "—"}</span>
             {evt.user_id && (
               <span className="flex items-center gap-1">
@@ -360,7 +360,7 @@ function DetailsPanel({
     );
   }
   return (
-    <pre className="overflow-auto font-mono text-[10px] text-muted-foreground">
+    <pre className="overflow-auto font-mono text-xs text-muted-foreground">
       {JSON.stringify(details, null, 2)}
     </pre>
   );

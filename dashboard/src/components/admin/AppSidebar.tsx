@@ -117,7 +117,7 @@ export function AppSidebar() {
                         </span>
                         {!collapsed && <span className="text-[13px]">{item.title}</span>}
                         {!collapsed && item.url === '/alerts' && firing > 0 && (
-                          <span className="ml-auto rounded-full bg-destructive/15 px-1.5 text-[10px] font-medium text-destructive" title={`${firing} rule${firing === 1 ? '' : 's'} firing`}>
+                          <span className="ml-auto rounded-full bg-destructive/15 px-1.5 text-xs font-medium text-destructive" title={`${firing} rule${firing === 1 ? '' : 's'} firing`}>
                             {firing} firing
                           </span>
                         )}

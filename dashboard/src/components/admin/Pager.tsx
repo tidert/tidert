@@ -24,11 +24,11 @@ export function Pager({
         {label ? ` · ${label}` : ""}
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" className="font-mono text-xs" disabled={!hasPrevious} onClick={onPrevious}>
-          ← previous
+        <Button variant="outline" size="sm" className="text-xs" disabled={!hasPrevious} onClick={onPrevious}>
+          ← Previous
         </Button>
-        <Button variant="outline" size="sm" className="font-mono text-xs" disabled={!hasNext || loading} onClick={onNext}>
-          {loading ? "loading..." : "next →"}
+        <Button variant="outline" size="sm" className="text-xs" disabled={!hasNext || loading} onClick={onNext}>
+          {loading ? "Loading…" : "Next →"}
         </Button>
       </div>
     </div>

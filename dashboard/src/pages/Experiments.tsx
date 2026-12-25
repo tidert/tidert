@@ -163,8 +163,8 @@ function VersionTrend({ span }: { span: Span }) {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-          <XAxis dataKey="day" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-          <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+          <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+          <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
           <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 12 }} formatter={(v: number, name: string) => [usd(v), `cost per message · ${name}`]} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {versions.map((v) => <Line key={v} type="monotone" dataKey={v} stroke={agentColor(v)} strokeWidth={2} dot={{ r: 2 }} connectNulls />)}

@@ -38,7 +38,7 @@ export function TraceFeedback({ trace, selected, onFocus }: { trace: Trace; sele
         : q.error ? <p className="text-sm text-destructive">Could not load the feedback of this trace.</p>
         : !items.length ? <p className="text-sm text-muted-foreground">Nobody rated this trace yet. Your application sends its users' ratings with POST /v1/feedback; add a reviewer's note below.</p>
         : (
-          <ul className="divide-y divide-border/60 rounded-lg border border-border">
+          <ul className="divide-y divide-border/60 rounded-xl border border-border">
             {items.map((x) => (
               <li key={x.id} className="flex gap-3 px-3 py-2.5 text-sm">
                 <span className="pt-0.5"><Rating score={x.score} kind={x.kind} /></span>
@@ -61,11 +61,11 @@ export function TraceFeedback({ trace, selected, onFocus }: { trace: Trace; sele
           </ul>
         )}
 
-      <form className="space-y-2 rounded-lg border border-border p-3" onSubmit={(e) => { e.preventDefault(); submit(); }} aria-label="Add a note">
+      <form className="space-y-2 rounded-xl border border-border p-3" onSubmit={(e) => { e.preventDefault(); submit(); }} aria-label="Add a note">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">This answer is</span>
-          <button type="button" aria-pressed={score === 1} onClick={() => setScore(score === 1 ? undefined : 1)} className={cn("inline-flex items-center gap-1 rounded border px-2 py-1 text-xs", score === 1 ? "border-success/60 text-success" : "border-border text-muted-foreground")}><ThumbsUp className="h-3.5 w-3.5" />good</button>
-          <button type="button" aria-pressed={score === -1} onClick={() => setScore(score === -1 ? undefined : -1)} className={cn("inline-flex items-center gap-1 rounded border px-2 py-1 text-xs", score === -1 ? "border-destructive/60 text-destructive" : "border-border text-muted-foreground")}><ThumbsDown className="h-3.5 w-3.5" />bad</button>
+          <button type="button" aria-pressed={score === 1} onClick={() => setScore(score === 1 ? undefined : 1)} className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs", score === 1 ? "border-success/60 text-success" : "border-border text-muted-foreground")}><ThumbsUp className="h-3.5 w-3.5" />good</button>
+          <button type="button" aria-pressed={score === -1} onClick={() => setScore(score === -1 ? undefined : -1)} className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs", score === -1 ? "border-destructive/60 text-destructive" : "border-border text-muted-foreground")}><ThumbsDown className="h-3.5 w-3.5" />bad</button>
           <input aria-label="Label" list="feedback-labels" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={64} placeholder="label, e.g. wrong recipient" className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs" />
           <datalist id="feedback-labels">{labels.map((l) => <option key={l} value={l} />)}</datalist>
           {step && (

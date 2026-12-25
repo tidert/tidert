@@ -258,7 +258,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             aria-label="Search the trace"
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
           />
-          <kbd className="rounded border border-border px-1.5 font-mono text-[11px] text-muted-foreground">/</kbd>
+          <kbd className="rounded-md border border-border px-1.5 font-mono text-xs text-muted-foreground">/</kbd>
         </label>
         <button
           type="button"
@@ -278,10 +278,10 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
           <button type="button" aria-label="Restart" onClick={() => { setNow(0); setPlaying(true); setShowContext(true); }} className="grid h-9 w-9 place-items-center rounded-md border border-border bg-background/50 hover:bg-muted">
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
-          <button type="button" aria-pressed={showContext} onClick={() => setShowContext((v) => !v)} className={cn("h-9 rounded-md border border-border px-3 text-sm", showContext ? "bg-foreground text-background" : "bg-background/50 hover:bg-muted")}>
+          <button type="button" aria-pressed={showContext} onClick={() => setShowContext((v) => !v)} className={cn("h-[34px] rounded-md border border-border px-3 text-sm", showContext ? "bg-foreground text-background" : "bg-background/50 hover:bg-muted")}>
             Context
           </button>
-          <select aria-label="Replay speed" value={speed} onChange={(e) => setSpeed(+e.target.value)} className="h-9 rounded-md border border-border bg-background/50 px-2 text-sm">
+          <select aria-label="Replay speed" value={speed} onChange={(e) => setSpeed(+e.target.value)} className="h-[34px] rounded-md border border-border bg-background/50 px-2 text-sm">
             {[0.5, 1, 2, 4, 8].map((v) => <option key={v} value={v}>{v}×</option>)}
           </select>
         </div>
@@ -316,13 +316,13 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             const toolCtx = s.kind === "tool" || s.kind === "handoff" ? growth.byTool.get(s.id) : undefined;
             const label = running ? "" : s.kind === "model" ? `${dur(s.end - s.start)} · ${usd(s.cost)}` : s.kind === "agent" || s.kind === "handoff" ? `${dur(s.end - s.start)} · ${usd(s.total)}` : dur(s.end - s.start);
             const ctxNote = running ? null : point ? (
-              <span className={cn("ml-1.5", point.added < 0 ? "text-warning" : "text-info/90")}>
+              <span className={cn("ml-1.5", point.added < 0 ? "text-warning" : "text-info")}>
                 · ctx {tok(point.tokens)}{point.added !== 0 && ` (${point.added > 0 ? "+" : "−"}${tok(Math.abs(point.added))}${point.added < 0 ? " shrank" : ""})`}
               </span>
             ) : toolCtx && toolCtx.measured && toolCtx.added > 0 ? (
-              <span className="ml-1.5 text-info/90" title="How many more input tokens the next model call read, as the provider counted them">· +{tok(toolCtx.added)} ctx</span>
+              <span className="ml-1.5 text-info" title="How many more input tokens the next model call read, as the provider counted them">· +{tok(toolCtx.added)} ctx</span>
             ) : toolCtx && toolCtx.group > 1 && toolCtx.groupAdded > 0 && toolCtx.lastOfGroup ? (
-              <span className="ml-1.5 text-info/80" title="How many more input tokens the next model call read, as the provider counted them, for the tools that ran together">· these {toolCtx.group} tools +{tok(toolCtx.groupAdded)} ctx</span>
+              <span className="ml-1.5 text-info" title="How many more input tokens the next model call read, as the provider counted them, for the tools that ran together">· these {toolCtx.group} tools +{tok(toolCtx.groupAdded)} ctx</span>
             ) : null;
             return (
               <div
@@ -358,7 +358,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
               >
                 <div className="flex h-full items-center gap-1.5 overflow-hidden whitespace-nowrap border-r border-border pr-2 text-[13px]" style={{ paddingLeft: 8 + depth * 16 }}>
                   <span
-                    className="grid h-4 w-4 flex-none place-items-center rounded text-muted-foreground hover:bg-muted"
+                    className="grid h-4 w-4 flex-none place-items-center rounded-md text-muted-foreground hover:bg-muted"
                     onClick={(e) => { if (hasChildren) { e.stopPropagation(); toggle(s.id); } }}
                   >
                     {hasChildren && <ChevronDown className={cn("h-3 w-3 transition-transform", !isOpen && "-rotate-90")} />}
@@ -386,7 +386,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                         <span className="pointer-events-none absolute top-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground max-sm:hidden" style={right ? { right: `${100 - pct(s.start) + 0.8}%` } : { left: `calc(${pct(s.start) + w}% + 6px)` }}>
                           {label}
                           {ctxNote}
-                          {trace.slowestModel === s.id && <span className="ml-2 rounded-full border border-warning/40 bg-warning/15 px-2 text-[11px] font-medium text-warning">Slowest</span>}
+                          {trace.slowestModel === s.id && <span className="ml-2 rounded-full border border-warning/40 bg-warning/15 px-2 text-xs font-medium text-warning">Slowest</span>}
                         </span>
                       )}
                       {s.events.map((ev, n) => {
@@ -408,7 +408,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             );
           })}
           {links.map((l) => (
-            <div key={l.step.id} aria-hidden className="pointer-events-none absolute w-[1.5px] rounded opacity-60" style={{ background: colorOf(l.step, trace.steps), left: `calc(38% + (100% - 38%) * ${pct(l.step.start) / 100} + 2px)`, top: l.from * ROW + 25, height: (l.to - l.from) * ROW - 8 }} />
+            <div key={l.step.id} aria-hidden className="pointer-events-none absolute w-[1.5px] rounded-md opacity-60" style={{ background: colorOf(l.step, trace.steps), left: `calc(38% + (100% - 38%) * ${pct(l.step.start) / 100} + 2px)`, top: l.from * ROW + 25, height: (l.to - l.from) * ROW - 8 }} />
           ))}
           {now < trace.duration && (
             <div aria-hidden className="pointer-events-none absolute top-0 z-10 w-px bg-foreground/80" style={{ left: `calc(38% + (100% - 38%) * ${now / D})`, height: Math.max(rows.length * ROW, 40) }} />
@@ -425,10 +425,10 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-chart-3" />Compaction</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-chart-4" />Summary</span>
         <span className="ml-auto hidden items-center gap-3 md:inline-flex">
-          <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">/</kbd> search</span>
-          <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">↑</kbd><kbd className="ml-0.5 rounded border border-border px-1 font-mono text-[10px]">↓</kbd> move</span>
-          <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">n</kbd> next error</span>
-          <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">esc</kbd> close</span>
+          <span><kbd className="rounded-md border border-border px-1 font-mono text-xs">/</kbd> search</span>
+          <span><kbd className="rounded-md border border-border px-1 font-mono text-xs">↑</kbd><kbd className="ml-0.5 rounded-md border border-border px-1 font-mono text-xs">↓</kbd> move</span>
+          <span><kbd className="rounded-md border border-border px-1 font-mono text-xs">n</kbd> next error</span>
+          <span><kbd className="rounded-md border border-border px-1 font-mono text-xs">esc</kbd> close</span>
         </span>
       </div>
 
@@ -444,12 +444,12 @@ function Segments({ s, now, steps, hatched }: { s: Step; now: number; steps: Map
   const parts: JSX.Element[] = [];
   let cur = s.start;
   const wait = (from: number, to: number, key: string) =>
-    parts.push(<span key={key} className="absolute inset-y-0 rounded" style={{ left: `${((from - s.start) / span) * 100}%`, width: `${((to - from) / span) * 100}%`, background: "repeating-linear-gradient(135deg, transparent 0 4px, hsl(var(--muted-foreground) / .35) 4px 5px)", border: "1px solid hsl(var(--muted-foreground) / .3)" }} />);
+    parts.push(<span key={key} className="absolute inset-y-0 rounded-md" style={{ left: `${((from - s.start) / span) * 100}%`, width: `${((to - from) / span) * 100}%`, background: "repeating-linear-gradient(135deg, transparent 0 4px, hsl(var(--muted-foreground) / .35) 4px 5px)", border: "1px solid hsl(var(--muted-foreground) / .3)" }} />);
   for (const k of kids) {
     if (k.start > cur + 60) wait(cur, k.start, `w${k.id}`);
     const ke = Math.min(k.end, now);
     const c = k.error || k.endedOnError ? BAD : colorOf(k, steps);
-    parts.push(<span key={k.id} data-part={k.id} title={`${k.label}${k.error || k.endedOnError ? " · failed" : ""}`} className="absolute inset-y-0 cursor-pointer rounded hover:brightness-125" style={{ left: `${((k.start - s.start) / span) * 100}%`, width: `${Math.max(((ke - k.start) / span) * 100, 0.8)}%`, background: k.kind === "tool" ? `color-mix(in srgb, ${c} 50%, hsl(var(--muted)))` : c, opacity: hatched ? 0.9 : 1 }} />);
+    parts.push(<span key={k.id} data-part={k.id} title={`${k.label}${k.error || k.endedOnError ? " · failed" : ""}`} className="absolute inset-y-0 cursor-pointer rounded-md hover:brightness-125" style={{ left: `${((k.start - s.start) / span) * 100}%`, width: `${Math.max(((ke - k.start) / span) * 100, 0.8)}%`, background: k.kind === "tool" ? `color-mix(in srgb, ${c} 50%, hsl(var(--muted)))` : c, opacity: hatched ? 0.9 : 1 }} />);
     cur = Math.max(cur, ke);
   }
   if (end > cur + 60) wait(cur, end, "tail");

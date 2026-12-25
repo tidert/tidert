@@ -56,7 +56,7 @@ function Bars({ title, rows, total }: { title: string; rows: { key: string; labe
             <div className="mt-1 h-1.5 rounded-full bg-muted">
               <div className="h-1.5 rounded-full" style={{ width: `${total > 0 ? (r.value / total) * 100 : 0}%`, background: r.color ?? "hsl(var(--primary))" }} />
             </div>
-            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{r.note}</div>
+            <div className="mt-0.5 font-mono text-xs text-muted-foreground">{r.note}</div>
           </li>
         ))}
       </ul>
@@ -133,8 +133,8 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis type="number" dataKey="at" domain={[0, trace.duration]} tickFormatter={(v: number) => dur(v)} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-            <YAxis type="number" dataKey="tokens" domain={[0, w && w < peak * 4 ? w : "auto"]} tickFormatter={(v: number) => tok(v)} width={48} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+            <XAxis type="number" dataKey="at" domain={[0, trace.duration]} tickFormatter={(v: number) => dur(v)} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+            <YAxis type="number" dataKey="tokens" domain={[0, w && w < peak * 4 ? w : "auto"]} tickFormatter={(v: number) => tok(v)} width={48} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
             <ZAxis range={[46, 46]} />
             <Tooltip
               cursor={{ strokeDasharray: "3 3" }}
@@ -163,16 +163,16 @@ function ErrorsPanel({ trace, onFocus }: { trace: Trace; onFocus: (id: string) =
   return (
     <ul className="space-y-3">
       {groups.map((g) => (
-        <li key={g.key} className="rounded-lg border border-destructive/30 bg-destructive/[0.04] p-3">
+        <li key={g.key} className="rounded-xl border border-destructive/30 bg-destructive/[0.04] p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-destructive/15 px-2 font-mono text-xs text-destructive">{g.steps.length}×</span>
             <span className="font-medium">{g.tool}</span>
-            {g.code && <span className="rounded border border-border px-1.5 font-mono text-[11px] text-muted-foreground">{g.code}</span>}
+            {g.code && <span className="rounded-md border border-border px-1.5 font-mono text-xs text-muted-foreground">{g.code}</span>}
           </div>
           <p className="mt-1.5 whitespace-pre-wrap text-sm">{g.message}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {g.steps.map((s) => (
-              <button key={s.id} type="button" onClick={() => onFocus(s.id)} className="rounded-md border border-border bg-background/60 px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:text-foreground">
+              <button key={s.id} type="button" onClick={() => onFocus(s.id)} className="rounded-md border border-border bg-background/60 px-2 py-0.5 font-mono text-xs text-muted-foreground hover:text-foreground">
                 {agentOf(s, trace.steps)} · +{dur(s.start)}
               </button>
             ))}

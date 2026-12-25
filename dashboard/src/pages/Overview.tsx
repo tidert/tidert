@@ -142,7 +142,7 @@ function HealthCell({
         {probe.ok ? `OK · ${probe.latency_ms}ms` : `${probe.status || 'ERR'} · ${probe.latency_ms}ms`}
       </div>
       {!probe.ok && typeof probe.detail === 'string' && (
-        <div className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
+        <div className="mt-1 truncate font-mono text-xs text-muted-foreground">
           {probe.detail}
         </div>
       )}
@@ -341,7 +341,7 @@ function AnomaliesPanel() {
                   </td>
                   <td className="py-2">
                     <span
-                      className={`inline-flex rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                      className={`inline-flex rounded px-1.5 py-0.5 text-xs font-medium ${
                         row.kind === "spike"
                           ? "bg-warning/20 text-warning"
                           : row.kind === "idle"

@@ -131,24 +131,24 @@ function ToolTable({ tools, onTool }: { tools: ToolUsage[]; onTool: (name: strin
             {page.map((u) => (
               <tr key={u.name} onClick={() => onTool(u.name)} className="cursor-pointer border-b border-border/60 align-middle hover:bg-muted/40">
                 <td className="max-w-[340px] px-3 py-1.5">
-                  <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <span className="truncate font-mono text-xs text-foreground" title={u.name}>{u.name}</span>
-                    {u.kind === "discovery" && <span className="shrink-0 rounded bg-info/15 px-1 text-info">discovery</span>}
+                    {u.kind === "discovery" && <span className="shrink-0 rounded-md bg-info/15 px-1 text-info">discovery</span>}
                     {u.via_discovery > 0 && <span className="shrink-0" title="Reached through execute_tool after a search">{u.via_discovery} via search</span>}
                     {u.loop_turns > 0 && <span className="shrink-0 text-warning" title="Turns where it ran 5 or more times">loops ×{u.loop_turns}</span>}
                     {u.declined > 0 && <span className="shrink-0">{u.declined} declined</span>}
                     {u.interrupted > 0 && <span className="shrink-0" title="No result when the turn ended: a new message or a restart cut it">{u.interrupted} cut off</span>}
                   </div>
                 </td>
-                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{u.calls.toLocaleString()} <span className="text-[11px] text-muted-foreground">{pct(u.share)}</span></td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{u.calls.toLocaleString()} <span className="text-xs text-muted-foreground">{pct(u.share)}</span></td>
                 <td className="px-3 py-1.5"><MiniBars points={u.trend.slice(-24).map((p) => ({ total: p.calls, failed: p.errors }))} /></td>
-                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={`${u.per_turn_avg.toFixed(1)} calls a turn, at most ${u.per_turn_max}`}>{pct(u.turn_share)} <span className="text-[11px] text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn</span></td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={`${u.per_turn_avg.toFixed(1)} calls a turn, at most ${u.per_turn_max}`}>{pct(u.turn_share)} <span className="text-xs text-muted-foreground">{u.per_turn_avg.toFixed(1)}/turn</span></td>
                 <td className="px-3 py-1.5"><Rate errors={u.errors} calls={u.calls} /></td>
                 <td className={cn("px-3 py-1.5 text-right tabular-nums", u.retried_after_failure ? "text-warning" : "text-muted-foreground")}>
                   {u.errors ? `${u.retried_after_failure}/${u.errors}` : "—"}
                 </td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums" title={u.next_input.measured ? `Average of ${u.next_input.measured} calls that ran alone; p95 ${tok(Math.round(u.next_input.p95))}. Tokens the provider counted.` : u.next_input.grouped ? "Only called together with other tools: counted as a group, see the trace" : "Not measured"}>
-                  {u.next_input.measured ? <>{tok(Math.round(u.next_input.avg))} <span className="text-[11px] text-muted-foreground">p95 {tok(Math.round(u.next_input.p95))}</span></> : "—"}
+                  {u.next_input.measured ? <>{tok(Math.round(u.next_input.avg))} <span className="text-xs text-muted-foreground">p95 {tok(Math.round(u.next_input.p95))}</span></> : "—"}
                 </td>
                 <td className="px-3 py-1.5 text-right tabular-nums">{dur(u.latency.p95)}</td>
                 <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs text-muted-foreground" title={when(u.last_ns)}>{ago(u.last_ns)}</td>
@@ -212,7 +212,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
     <div>
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-[11px] text-muted-foreground">{sub}</div>}
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
@@ -257,12 +257,12 @@ function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" 
         {tool.error_groups.length ? (
           <ul className="space-y-1.5">
             {tool.error_groups.map((g) => (
-              <li key={g.message} className="rounded-lg border border-border bg-card px-3 py-2">
+              <li key={g.message} className="rounded-xl border border-border bg-card px-3 py-2">
                 <Link to={`/traces/${g.trace_id}`} className="group flex items-baseline gap-2">
-                  <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-[11px] text-destructive">{g.count}×</span>
+                  <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-xs text-destructive">{g.count}×</span>
                   <span className="text-[13px] group-hover:underline">{g.message}</span>
                 </Link>
-                {!!g.last_ns && <div className="mt-0.5 pl-9 text-[11px] text-muted-foreground">last {when(g.last_ns)} · {ago(g.last_ns)}</div>}
+                {!!g.last_ns && <div className="mt-0.5 pl-9 text-xs text-muted-foreground">last {when(g.last_ns)} · {ago(g.last_ns)}</div>}
               </li>
             ))}
           </ul>
@@ -294,13 +294,13 @@ function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" 
               <div className="flex h-20 items-end gap-3 border-b border-border">
                 {tool.next_input.sizes.map((n, i) => (
                   <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                    {n > 0 && <span className="text-[10px] tabular-nums text-muted-foreground">{n}</span>}
+                    {n > 0 && <span className="text-xs tabular-nums text-muted-foreground">{n}</span>}
                     {n > 0 && <div className={cn("w-full max-w-[56px] rounded-t-[3px]", i >= 3 ? "bg-warning/80" : "bg-primary/80")} style={{ height: `${Math.max((n / peak) * 78, 6)}%` }} />}
                   </div>
                 ))}
               </div>
               <div className="mt-1 flex gap-3">
-                {SIZE_LABELS.map((l) => <span key={l} className="flex-1 text-center font-mono text-[10px] text-muted-foreground">{l}</span>)}
+                {SIZE_LABELS.map((l) => <span key={l} className="flex-1 text-center font-mono text-xs text-muted-foreground">{l}</span>)}
               </div>
             </div>
             {tool.next_input.max_trace && <Link to={`/traces/${tool.next_input.max_trace}`} className="mt-2 inline-block text-xs text-primary hover:underline">Open the largest</Link>}

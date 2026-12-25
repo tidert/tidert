@@ -23,7 +23,7 @@ export function PeriodControl({
   const { period, setPreset, setRange, setCompare } = control;
   const [open, setOpen] = useState(false);
   const [range, setRangeDraft] = useState<DateRange | undefined>(period.id === "custom" ? { from: period.from, to: new Date(period.to.getTime() - 1) } : undefined);
-  const h = compact ? "h-7" : "h-8";
+  const h = compact ? "h-7" : "h-[34px]";
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label="Period" className={cn("inline-flex items-center rounded-md border border-border p-0.5", h)}>
@@ -33,7 +33,7 @@ export function PeriodControl({
             type="button"
             aria-pressed={period.id === p.id}
             onClick={() => setPreset(p.id)}
-            className={cn("h-full rounded px-2.5 text-[13px] font-medium", period.id === p.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+            className={cn("h-full rounded-md px-2.5 text-[13px] font-medium", period.id === p.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
           >
             {p.label}
           </button>
@@ -43,7 +43,7 @@ export function PeriodControl({
             <button
               type="button"
               aria-pressed={period.id === "custom"}
-              className={cn("inline-flex h-full items-center gap-1.5 rounded px-2.5 text-[13px] font-medium", period.id === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex h-full items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium", period.id === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
             >
               <CalendarRange className="h-3.5 w-3.5" />
               {period.id === "custom" ? period.label : "Custom"}

@@ -82,7 +82,7 @@ export function LiveNow() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm">{who(s.user_id)}</span>
-                      <span className="block truncate font-mono text-[11px] text-muted-foreground md:hidden">{s.app_id || "—"} · {ago(now, s.last_call_at)}</span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground md:hidden">{s.app_id || "—"} · {ago(now, s.last_call_at)}</span>
                     </span>
                     <span className="hidden min-w-0 truncate font-mono text-xs text-muted-foreground md:block">{s.app_id || "—"} · {s.model || "—"}</span>
                     <span className="hidden text-xs tabular-nums text-muted-foreground md:block">{s.agents > 1 ? `${s.agents} agents` : "1 agent"}</span>

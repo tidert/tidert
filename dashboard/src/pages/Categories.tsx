@@ -45,7 +45,7 @@ export default function CategoriesPage() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Credential Categories"
+        title="Categories"
         description="Credential tiers and how each handles failures."
         docs="models-and-routing#categories"
         action={<CreateCategoryButton />}
@@ -119,7 +119,7 @@ function CategoryRow({ cat }: { cat: CredentialCategory }) {
       <div className="text-right text-sm tabular-nums">
         {cat.fails_before_block}
         {cat.fails_before_block === 1 && (
-          <span className="ml-1 text-[10px] text-warning">fail-fast</span>
+          <span className="ml-1 text-xs text-warning">fail-fast</span>
         )}
       </div>
       <div className="text-right text-sm tabular-nums">{cat.default_cooldown_s}s</div>
@@ -242,7 +242,7 @@ function EditCategoryDialog({
             disabled={!isCreate}
             className="mt-1 font-mono text-sm"
           />
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             lowercase, digits, _, - (max 32). Immutable once created.
           </p>
         </div>
@@ -262,7 +262,7 @@ function EditCategoryDialog({
           <div>
             <Label className="text-xs">Fails before block</Label>
             <Input type="number" min={1} max={100} value={failsBeforeBlock} onChange={(e) => setFailsBeforeBlock(e.target.value)} className="mt-1 font-mono text-sm" />
-            <p className="mt-1 text-[10px] text-muted-foreground">1 = fail-fast (free tier)</p>
+            <p className="mt-1 text-xs text-muted-foreground">1 = fail-fast (free tier)</p>
           </div>
           <div>
             <Label className="text-xs">Default cooldown (s)</Label>
@@ -271,7 +271,7 @@ function EditCategoryDialog({
           <div>
             <Label className="text-xs">Max attempts</Label>
             <Input type="number" min={1} max={50} value={maxAttempts} onChange={(e) => setMaxAttempts(e.target.value)} className="mt-1 font-mono text-sm" />
-            <p className="mt-1 text-[10px] text-muted-foreground">How far to cascade in tier</p>
+            <p className="mt-1 text-xs text-muted-foreground">How far to cascade in tier</p>
           </div>
         </div>
       </div>

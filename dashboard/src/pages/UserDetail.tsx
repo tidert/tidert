@@ -68,7 +68,7 @@ export default function UserDetail() {
               : "Not seen by the gateway yet: a plan or a wallet can still be set in advance."
         }
         action={
-          <Badge variant="secondary" className="font-mono text-[10px]">
+          <Badge variant="secondary" className="font-mono text-xs">
             {userId}
           </Badge>
         }
@@ -178,7 +178,7 @@ function QuotaSection({
               <div className="mt-1 font-mono text-xs">
                 {quota.plan_id ?? <span className="italic text-muted-foreground">(default)</span>}
                 {quota.has_override && (
-                  <Badge variant="secondary" className="ml-2 font-mono text-[9px]">override</Badge>
+                  <Badge variant="secondary" className="ml-2 font-mono text-xs">override</Badge>
                 )}
               </div>
             </div>
@@ -203,7 +203,7 @@ function QuotaSection({
           {quota.usage.block_info && (
             <div className="rounded-md border border-warning/40 bg-warning/5 p-2.5">
               <div className="text-xs font-medium text-warning">sticky block</div>
-              <div className="mt-1 grid grid-cols-2 gap-1 text-[11px]">
+              <div className="mt-1 grid grid-cols-2 gap-1 text-xs">
                 <div>reason: {quota.usage.block_info.reason}</div>
                 <div>metric: {quota.usage.block_info.metric}</div>
                 <div>limit: {quota.usage.block_info.limit}</div>
@@ -221,7 +221,7 @@ function QuotaSection({
             ) : (
               <ul className="max-h-40 divide-y divide-border overflow-y-auto">
                 {quota.usage.counters.map((c, i) => (
-                  <li key={i} className="flex justify-between px-2.5 py-1 font-mono text-[11px]">
+                  <li key={i} className="flex justify-between px-2.5 py-1 font-mono text-xs">
                     <span>{c.metric} · {c.window}</span>
                     <span className="tabular-nums">{c.value}</span>
                   </li>
@@ -240,7 +240,7 @@ function QuotaSection({
             <RotateCcw className="mr-1 h-3 w-3" />
             {reset.isPending ? "resetting…" : "reset counters + block"}
           </Button>
-          <p className="text-[10px] leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             Zeroes this cycle's plan counters and lifts the sticky block. Gives the
             user their full plan allowance again immediately. Does NOT touch the
             overage wallet below.
@@ -307,7 +307,7 @@ function OverageSection({
   return (
     <Card title="Overage wallet" subtitle="USD cash on top of plan">
       <div className="space-y-3">
-        <p className="text-[11px] text-muted-foreground leading-snug">
+        <p className="text-xs text-muted-foreground leading-snug">
           Cash spent AFTER the plan limit (day / week / cycle). Drained by each
           request's real cost, persists across cycles until used up, then the
           cycle resumes cleanly. Hot path stays at zero SQL.
@@ -338,7 +338,7 @@ function OverageSection({
               placeholder="e.g. 10.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="h-8 px-2 font-mono text-xs"
+              className="h-[34px] px-2 font-mono text-xs"
             />
           </div>
           <Button onClick={() => submit("add")} disabled={credit.isPending} size="sm">
@@ -380,7 +380,7 @@ function Card({
             {title}
           </div>
           {subtitle && (
-            <div className="text-[10px] text-muted-foreground/70">{subtitle}</div>
+            <div className="text-xs text-muted-foreground/70">{subtitle}</div>
           )}
         </div>
         {action}
@@ -402,7 +402,7 @@ function ErrorPanel({ err, title }: { err: unknown; title?: string }) {
           {title}
         </div>
       )}
-      <pre className="whitespace-pre-wrap break-all font-mono text-[11px]">
+      <pre className="whitespace-pre-wrap break-all font-mono text-xs">
         {errMsg(err)}
       </pre>
     </div>
@@ -446,7 +446,7 @@ function QuotaStateV2Section({ userId }: { userId: string }) {
     : "border-border/40 bg-card/30";
 
   return (
-    <section className={`rounded-lg border p-5 ${accent}`}>
+    <section className={`rounded-xl border p-5 ${accent}`}>
       <header className="mb-3 flex items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-muted-foreground">
@@ -578,7 +578,7 @@ function BurnRateAlert({ userId }: { userId: string }) {
       : { label: "ON TRACK", color: "text-success" };
 
   return (
-    <section className={`rounded-lg border p-5 ${accent}`}>
+    <section className={`rounded-xl border p-5 ${accent}`}>
       <header className="mb-3 flex items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-muted-foreground">
@@ -719,7 +719,7 @@ function ForecastSection({ userId }: { userId: string }) {
   const f = useUsageForecast(userId, lookback);
 
   return (
-    <section className="rounded-lg border border-border/40 bg-card/30 p-5">
+    <section className="rounded-xl border border-border/40 bg-card/30 p-5">
       <header className="mb-4 flex items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-muted-foreground">
@@ -738,7 +738,7 @@ function ForecastSection({ userId }: { userId: string }) {
           value={String(lookback)}
           onValueChange={(v) => setLookback(Number(v))}
         >
-          <SelectTrigger className="h-8 w-32 font-mono text-xs">
+          <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -792,17 +792,17 @@ function ForecastSection({ userId }: { userId: string }) {
                   </defs>
                   <XAxis
                     dataKey="day"
-                    tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                    tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                     tickFormatter={(v: string) => v.slice(5)}
                   />
                   <YAxis
-                    tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                    tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                     tickFormatter={(v: number) => `$${v.toFixed(4)}`}
                   />
                   <RechartsTooltip
                     labelFormatter={(v) => `${v}`}
                     formatter={(v: number) => [`$${v.toFixed(6)}`, "cost"]}
-                    contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}
+                    contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" }}
                   />
                   <Area
                     type="monotone"
@@ -855,7 +855,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
   const apps = useUsageUserApps(userId, days, 50);
 
   return (
-    <section className="rounded-lg border border-border/40 bg-card/30 p-5">
+    <section className="rounded-xl border border-border/40 bg-card/30 p-5">
       <header className="mb-4 flex items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-muted-foreground">
@@ -867,7 +867,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
           </p>
         </div>
         <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-          <SelectTrigger className="h-8 w-32 font-mono text-xs">
+          <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -93,8 +93,8 @@ describe("Traces list", () => {
     expect(screen.getByRole("link", { name: "agent turn" })).toHaveAttribute("href", `/traces/${T}`);
     expect(screen.getByRole("link", { name: "s1" })).toHaveAttribute("href", "/sessions/s1");
     expect(screen.getByText("$0.13")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /next/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /previous/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
   });
 });
 

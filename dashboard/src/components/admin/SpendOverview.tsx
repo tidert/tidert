@@ -19,11 +19,11 @@ const REQUESTS_PER_PAGE = 8;
 const CONVERSATIONS_PER_PAGE = 8;
 const APPS_PER_PAGE = 6;
 
-const axisTick = { fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" };
+const axisTick = { fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" };
 const tooltipStyle = {
   background: "hsl(var(--popover))",
   border: "1px solid hsl(var(--border))",
-  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+  fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif",
   fontSize: 11,
 };
 

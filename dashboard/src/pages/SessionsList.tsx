@@ -160,10 +160,10 @@ export default function SessionsList() {
               placeholder="session, app or user…"
               value={textFilter}
               onChange={(e) => setTextFilter(e.target.value)}
-              className="h-8 pl-7 pr-8 font-mono text-xs"
+              className="h-[34px] pl-7 pr-8 font-mono text-xs"
             />
             {textFilter && (
-              <Button variant="ghost" size="sm" onClick={() => setTextFilter("")} className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 p-0" aria-label="Clear the search">
+              <Button variant="ghost" size="sm" onClick={() => setTextFilter("")} className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0" aria-label="Clear the search">
                 <X className="h-3 w-3" />
               </Button>
             )}
@@ -173,7 +173,7 @@ export default function SessionsList() {
         <SearchPicker label="app" placeholder="Any app" options={appOptions} value={appIdFilter} onSelect={setAppIdFilter} />
         <div className="flex flex-col gap-1">
           <span aria-hidden className="text-xs font-medium text-muted-foreground">status</span>
-          <Button variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => setErrorsOnly(!errorsOnly)} className="h-8 gap-1 px-3 font-mono text-xs font-normal">
+          <Button variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => setErrorsOnly(!errorsOnly)} className="h-[34px] gap-1 px-3 font-mono text-xs font-normal">
             <AlertTriangle className="h-3 w-3" />
             With errors
           </Button>
@@ -188,7 +188,7 @@ export default function SessionsList() {
       {q.isLoading ? (
         <div className="mt-4 space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-10 animate-pulse rounded bg-muted/40" />
+            <div key={i} className="h-10 animate-pulse rounded-md bg-muted/40" />
           ))}
         </div>
       ) : (groupBy === "user" ? byUserSorted.length : sessions.length) === 0 ? (

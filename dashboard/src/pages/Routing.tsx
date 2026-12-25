@@ -195,7 +195,7 @@ function HealthBadge({ row }: { row: RouteRow }) {
     return (
       <Badge
         variant="outline"
-        className="border-destructive/40 text-destructive text-[10px]"
+        className="border-destructive/40 text-destructive text-xs"
         title={row.last_error || "Marked unhealthy by recent failures"}
       >
         <AlertTriangle className="h-3 w-3 mr-1" />
@@ -207,7 +207,7 @@ function HealthBadge({ row }: { row: RouteRow }) {
     return (
       <Badge
         variant="outline"
-        className="border-warning/40 text-warning text-[10px]"
+        className="border-warning/40 text-warning text-xs"
         title={row.last_error || "Recent failure(s) - retrying"}
       >
         recovering ({row.consecutive_failures})
@@ -215,7 +215,7 @@ function HealthBadge({ row }: { row: RouteRow }) {
     );
   }
   return (
-    <Badge className="bg-success/15 text-success hover:bg-success/15 text-[10px]">
+    <Badge className="bg-success/15 text-success hover:bg-success/15 text-xs">
       healthy
     </Badge>
   );
@@ -298,7 +298,7 @@ function AddRouteDialog({
                 {providerOptions.map((p) => (
                   <SelectItem key={p.slug} value={p.slug}>
                     {p.name}{" "}
-                    <span className="opacity-60 font-mono text-[10px]">
+                    <span className="opacity-60 font-mono text-xs">
                       {p.slug}
                     </span>
                   </SelectItem>
@@ -306,7 +306,7 @@ function AddRouteDialog({
               </SelectContent>
             </Select>
             {isCrossProvider && (
-              <div className="text-[11px] text-warning mt-1">
+              <div className="text-xs text-warning mt-1">
                 Cross-provider route - the alias normally targets{" "}
                 <code className="font-mono">{modelProviderSlug}</code>.
               </div>
@@ -488,7 +488,7 @@ function EditRouteDialog({
                 {providerOptions.map((p) => (
                   <SelectItem key={p.slug} value={p.slug}>
                     {p.name}{" "}
-                    <span className="opacity-60 font-mono text-[10px]">
+                    <span className="opacity-60 font-mono text-xs">
                       {p.slug}
                     </span>
                   </SelectItem>
@@ -496,7 +496,7 @@ function EditRouteDialog({
               </SelectContent>
             </Select>
             {isCrossProvider && (
-              <div className="text-[11px] text-warning mt-1">
+              <div className="text-xs text-warning mt-1">
                 Cross-provider route - the alias normally targets{" "}
                 <code className="font-mono">{modelProviderSlug}</code>.
               </div>
@@ -690,7 +690,7 @@ export default function Routing() {
                 <X className="h-4 w-4" />
               </button>
             )}
-            <span className="absolute right-10 top-1/2 -translate-y-1/2 text-[10px] tabular-nums text-muted-foreground">
+            <span className="absolute right-10 top-1/2 -translate-y-1/2 text-xs tabular-nums text-muted-foreground">
               {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
             </span>
           </div>
@@ -750,7 +750,7 @@ export default function Routing() {
                         >
                           <Badge
                             variant={r.priority === 0 ? "default" : "outline"}
-                            className="font-mono text-[10px] w-20 justify-center"
+                            className="font-mono text-xs w-20 justify-center"
                           >
                             {r.priority === 0 ? "PRIMARY" : `P${r.priority}`}
                           </Badge>
@@ -760,14 +760,14 @@ export default function Routing() {
                               {isCross && (
                                 <Badge
                                   variant="outline"
-                                  className="text-[10px] border-warning/40 text-warning"
+                                  className="text-xs border-warning/40 text-warning"
                                   title={`Cross-provider: alias targets ${m.provider_slug} but this route hits ${r.provider_slug}`}
                                 >
                                   cross-provider
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-[11px] text-muted-foreground font-mono">
+                            <div className="text-xs text-muted-foreground font-mono">
                               {r.provider_slug} · {r.real_model_id}
                             </div>
                           </div>

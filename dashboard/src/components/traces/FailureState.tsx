@@ -54,7 +54,7 @@ export function FailureStatusBadge({ cause }: { cause: FailureCause }) {
             : undefined;
   const Icon = look.icon;
   return (
-    <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded border px-1.5 text-[11px]", look.className)}>
+    <span title={title} className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-xs", look.className)}>
       {Icon && <Icon className="h-3 w-3" />}
       {look.label}
       {cause.status === "regressed" && !!cause.since_status && <span className="font-mono">+{cause.since_status}</span>}
@@ -101,7 +101,7 @@ function Effect({ cause }: { cause: FailureCause }) {
         <div className={cn("text-sm font-medium", failedAgain ? "text-destructive" : cause.verified ? "text-success" : "text-info")}>
           {failedAgain ? "The fix did not hold" : cause.verified ? "The fix holds" : "Too early to tell"}
         </div>
-        {!failedAgain && !cause.verified && cause.status_ns && <div className="text-[11px] text-muted-foreground">fixed {ago(cause.status_ns)}</div>}
+        {!failedAgain && !cause.verified && cause.status_ns && <div className="text-xs text-muted-foreground">fixed {ago(cause.status_ns)}</div>}
       </div>
     </div>
   );

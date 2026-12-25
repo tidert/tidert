@@ -143,7 +143,7 @@ export function StartReplayDialog({ dataset, name, open, onClose }: { dataset: n
               <span className="mt-1 block text-xs text-muted-foreground">The run stops before a message once the gateway has measured this much.</span>
             </label>
           </div>
-          <div className="rounded-lg border border-border">
+          <div className="rounded-xl border border-border">
             <div className="flex items-baseline justify-between border-b border-border px-3 py-2 text-sm">
               <span className="font-medium">Cost forecast</span>
               <span className="text-lg tabular-nums">{est.isLoading ? "…" : `~${usd(total)}`}</span>
@@ -293,8 +293,8 @@ function CaseComparison({ run, r, live }: { run: number; r: EvalResult; live: bo
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chart}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="n" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
-            <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
+            <XAxis dataKey="n" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+            <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
             <Tooltip
               contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 12 }}
               labelFormatter={(n) => `Message ${n}`}

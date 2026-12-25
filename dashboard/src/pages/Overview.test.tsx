@@ -106,10 +106,10 @@ describe("overview", () => {
     );
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Requests/ }));
     expect(screen.getByText(/^page 1/)).toBeTruthy();
-    fireEvent.click(screen.getByText("next →"));
+    fireEvent.click(screen.getByText("Next →"));
     expect(requestPages.at(-1)).toBe("page-2");
     expect(screen.getByText(/^page 2/)).toBeTruthy();
-    fireEvent.click(screen.getByText("← previous"));
+    fireEvent.click(screen.getByText("← Previous"));
     expect(requestPages.at(-1)).toBeUndefined();
   });
 

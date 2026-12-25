@@ -47,7 +47,7 @@ export function SearchPicker({
             role="combobox"
             aria-label={label}
             aria-expanded={open}
-            className={`${compact ? "h-7" : "h-8"} ${width} justify-between text-xs font-normal`}
+            className={`${compact ? "h-7" : "h-[34px]"} ${width} justify-between text-xs font-normal`}
           >
             <span className="truncate">{selected ? selected.label : placeholder}</span>
             <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />

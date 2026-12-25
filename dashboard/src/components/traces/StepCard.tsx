@@ -156,28 +156,28 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
   return (
     <div ref={ref} role="dialog" aria-label={`Step ${s.label}`} className="fixed z-50 max-h-[min(560px,calc(100vh-24px))] w-[min(380px,calc(100vw-24px))] overflow-y-auto rounded-xl border border-border bg-card p-3 shadow-2xl" style={pos}>
       <div className="flex items-center gap-2">
-        <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-lg border border-border" style={{ background: `color-mix(in srgb, ${bad ? "hsl(var(--destructive))" : color} 18%, transparent)`, color: bad ? "hsl(var(--destructive))" : color }}>
+        <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-xl border border-border" style={{ background: `color-mix(in srgb, ${bad ? "hsl(var(--destructive))" : color} 18%, transparent)`, color: bad ? "hsl(var(--destructive))" : color }}>
           <C className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{s.label}</div>
           {s.detail && <div className="truncate text-xs text-muted-foreground">{s.detail}</div>}
         </div>
-        <span className="flex-none whitespace-nowrap rounded-full px-2 text-[11.5px] font-medium" style={{ color: pc, background: `color-mix(in srgb, ${pc} 16%, transparent)` }}>{label}</span>
-        <button type="button" onClick={onClose} aria-label="Close" className="ml-auto grid h-[26px] w-[26px] flex-none place-items-center rounded-full border border-border text-muted-foreground hover:bg-muted">
+        <span className="flex-none whitespace-nowrap rounded-full px-2 text-xs font-medium" style={{ color: pc, background: `color-mix(in srgb, ${pc} 16%, transparent)` }}>{label}</span>
+        <button type="button" onClick={onClose} aria-label="Close" className="ml-auto grid h-7 w-[26px] flex-none place-items-center rounded-full border border-border text-muted-foreground hover:bg-muted">
           <X className="h-3 w-3" />
         </button>
       </div>
-      <div className="my-2.5 grid grid-cols-3 gap-x-2 gap-y-2.5 rounded-lg bg-muted/60 px-3 py-2.5">
+      <div className="my-2.5 grid grid-cols-3 gap-x-2 gap-y-2.5 rounded-md bg-muted/60 px-3 py-2.5">
         {cells.map(([k, v]) => (
           <div key={k} className="min-w-0">
-            <div className="text-[11.5px] text-muted-foreground">{k}</div>
+            <div className="text-xs text-muted-foreground">{k}</div>
             <div className="truncate text-[13.5px] font-medium tabular-nums">{v}</div>
           </div>
         ))}
         {s.kind === "model" && (
           <div className="col-span-3">
-            <div className="text-[11.5px] text-muted-foreground">Input: {Math.round(cache * 100)}% read from cache, {tok(s.cacheWrite)} written to it, {tok(freshInput(s))} sent fresh</div>
+            <div className="text-xs text-muted-foreground">Input: {Math.round(cache * 100)}% read from cache, {tok(s.cacheWrite)} written to it, {tok(freshInput(s))} sent fresh</div>
             <div className="mt-1.5 flex h-[5px] overflow-hidden rounded-full bg-border">
               <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheRead / s.tokensIn) * 100 : 0}%`, background: "hsl(var(--chart-2))" }} />
               <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheWrite / s.tokensIn) * 100 : 0}%`, background: "hsl(var(--chart-3))" }} />
@@ -229,7 +229,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
             <ul className="mt-1.5 flex flex-wrap gap-1">
               {modelContext.tools.map((id) => {
                 const t = trace.steps.get(id);
-                return t ? <li key={id}><button type="button" onClick={() => onOpen?.(id)} className={cn("rounded border px-1.5 py-0.5 font-mono text-[11px] hover:bg-muted", t.error ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground")}>{t.label}</button></li> : null;
+                return t ? <li key={id}><button type="button" onClick={() => onOpen?.(id)} className={cn("rounded-md border px-1.5 py-0.5 font-mono text-xs hover:bg-muted", t.error ? "border-destructive/40 text-destructive" : "border-border text-muted-foreground")}>{t.label}</button></li> : null;
               })}
             </ul>
           )}
@@ -274,7 +274,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
               return (
                 <li key={n} className="flex items-baseline gap-2 text-[12.5px]">
                   <i className="inline-block h-2 w-2 flex-none translate-y-[-1px] rotate-45 rounded-[1px]" style={{ background: m?.color ?? "hsl(var(--muted-foreground))" }} />
-                  <span className="flex-none font-mono text-[11px] text-muted-foreground">+{dur(e.at)}</span>
+                  <span className="flex-none font-mono text-xs text-muted-foreground">+{dur(e.at)}</span>
                   <span className="min-w-0"><span className="font-medium">{m?.label ?? e.name.charAt(0).toUpperCase() + e.name.slice(1)}</span>{facts && <span className="text-muted-foreground"> · {facts}</span>}</span>
                 </li>
               );
@@ -286,9 +286,9 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
         <summary className="flex cursor-pointer list-none items-center gap-1.5 px-2.5 py-1.5 text-[12px] text-muted-foreground hover:text-foreground">
           <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
           All attributes
-          <span className="ml-auto font-mono text-[11px]">{Object.keys(s.attributes).length}</span>
+          <span className="ml-auto font-mono text-xs">{Object.keys(s.attributes).length}</span>
         </summary>
-        <dl className="max-h-56 overflow-y-auto border-t border-border px-2.5 py-1.5 font-mono text-[11.5px]">
+        <dl className="max-h-56 overflow-y-auto border-t border-border px-2.5 py-1.5 font-mono text-xs">
           {Object.entries(s.attributes)
             .sort(([a], [b]) => a.localeCompare(b))
             .map(([k, v]) => (
@@ -314,7 +314,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
 function ContextFlow({ before, after }: { before: number; after: number }) {
   const top = Math.max(before, after, 1);
   return (
-    <div className="space-y-1 font-mono text-[11px] text-muted-foreground">
+    <div className="space-y-1 font-mono text-xs text-muted-foreground">
       {[["before", before], ["after", after]].map(([label, v]) => (
         <div key={label as string} className="flex items-center gap-2">
           <span className="w-10">{label}</span>
@@ -329,7 +329,7 @@ function ContextFlow({ before, after }: { before: number; after: number }) {
 function Section({ title, children, mono, muted }: { title: string; children: React.ReactNode; mono?: boolean; muted?: boolean }) {
   return (
     <div className="mt-2">
-      <div className="mb-0.5 text-[11.5px] text-muted-foreground">{title}</div>
+      <div className="mb-0.5 text-xs text-muted-foreground">{title}</div>
       <div className={cn("break-words text-[13px]", mono && "font-mono text-[12.5px]", muted && "italic text-muted-foreground")}>{children}</div>
     </div>
   );

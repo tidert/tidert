@@ -119,7 +119,7 @@ export default function Users() {
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
           <span>{selected.size} selected</span>
           <Select value={planForSelected} onValueChange={setPlanForSelected}>
-            <SelectTrigger className="h-8 w-48"><SelectValue placeholder="Plan" /></SelectTrigger>
+            <SelectTrigger className="h-[34px] w-48"><SelectValue placeholder="Plan" /></SelectTrigger>
             <SelectContent>
               {(plans.data ?? []).map((p) => (
                 <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
@@ -164,7 +164,7 @@ export default function Users() {
                 </TableCell>
                 <TableCell>
                   <div className="font-medium">{u.display_name || u.email || u.id}</div>
-                  <div className="font-mono text-[11px] text-muted-foreground">{u.email && u.display_name ? `${u.email} · ${u.id}` : u.id}</div>
+                  <div className="font-mono text-xs text-muted-foreground">{u.email && u.display_name ? `${u.email} · ${u.id}` : u.id}</div>
                 </TableCell>
                 <TableCell>{u.plan_id ? <Badge variant="secondary">{u.plan_id}</Badge> : <span className="text-muted-foreground">default</span>}</TableCell>
                 <TableCell className="text-right tabular-nums">{u.wallet_usd > 0 ? `$${u.wallet_usd.toFixed(2)}` : "—"}</TableCell>

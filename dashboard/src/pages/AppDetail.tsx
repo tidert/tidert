@@ -69,7 +69,7 @@ export default function AppDetail() {
         }
         action={
           <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-            <SelectTrigger className="h-8 w-32 font-mono text-xs">
+            <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -124,7 +124,7 @@ export default function AppDetail() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Top users */}
-        <section className="rounded-lg border border-border/40 bg-card/30 p-5">
+        <section className="rounded-xl border border-border/40 bg-card/30 p-5">
           <header className="mb-4">
             <div className="text-xs font-medium text-muted-foreground">
               attribution
@@ -144,7 +144,7 @@ export default function AppDetail() {
         </section>
 
         {/* Top agents */}
-        <section className="rounded-lg border border-border/40 bg-card/30 p-5">
+        <section className="rounded-xl border border-border/40 bg-card/30 p-5">
           <header className="mb-4">
             <div className="text-xs font-medium text-muted-foreground">
               attribution
@@ -273,7 +273,7 @@ function SkeletonRows() {
   return (
     <div className="space-y-2">
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="h-6 animate-pulse rounded bg-muted/40" />
+        <div key={i} className="h-6 animate-pulse rounded-md bg-muted/40" />
       ))}
     </div>
   );
@@ -308,7 +308,7 @@ function ConversationDepthSection({
   const q = useUsageConversations(days, appId, userId);
 
   return (
-    <section className="mb-6 rounded-lg border border-border/40 bg-card/30 p-5">
+    <section className="mb-6 rounded-xl border border-border/40 bg-card/30 p-5">
       <header className="mb-4">
         <div className="text-xs font-medium text-muted-foreground">
           conversation depth

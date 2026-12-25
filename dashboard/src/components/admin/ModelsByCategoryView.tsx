@@ -128,7 +128,7 @@ function CategorySection({ section }: { section: CategoryModelsSection }) {
       {open && (
         <div>
           {section.description && (
-            <p className="border-b border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+            <p className="border-b border-border/50 px-4 py-2 text-xs text-muted-foreground">
               {section.description}
             </p>
           )}
@@ -173,7 +173,7 @@ function UncategorizedSection({ models }: { models: ModelInCategory[] }) {
       </header>
       {open && (
         <div>
-          <p className="border-b border-border/50 px-4 py-2 text-[11px] text-muted-foreground">
+          <p className="border-b border-border/50 px-4 py-2 text-xs text-muted-foreground">
             Models whose routes hit credentials with no category, or that have no routes at all.
             Tag those credentials with a category on the Credentials page to move them.
           </p>
@@ -193,7 +193,7 @@ function ModelRow({ m }: { m: ModelInCategory }) {
     <li className="grid grid-cols-[1.4fr_1fr_1.4fr_auto_auto] items-center gap-3 px-4 py-2.5 hover:bg-secondary/30">
       <div className="min-w-0">
         <div className="truncate font-mono text-sm">{m.alias}</div>
-        <div className="truncate font-mono text-[10px] text-muted-foreground">
+        <div className="truncate font-mono text-xs text-muted-foreground">
           → {m.real_model_id}
         </div>
       </div>
@@ -203,12 +203,12 @@ function ModelRow({ m }: { m: ModelInCategory }) {
       <div className="flex flex-wrap items-center gap-1">
         {m.also_in_categories.length > 0 ? (
           <>
-            <span className="font-mono text-[10px] text-muted-foreground">also in:</span>
+            <span className="font-mono text-xs text-muted-foreground">also in:</span>
             {m.also_in_categories.map((cat) => (
               <Badge
                 key={cat}
                 variant="outline"
-                className="border-primary/30 bg-primary/10 text-primary font-mono text-[10px]"
+                className="border-primary/30 bg-primary/10 text-primary font-mono text-xs"
               >
                 {cat}
               </Badge>
@@ -216,7 +216,7 @@ function ModelRow({ m }: { m: ModelInCategory }) {
           </>
         ) : null}
       </div>
-      <div className="text-right text-[11px] text-muted-foreground tabular-nums">
+      <div className="text-right text-xs text-muted-foreground tabular-nums">
         ${m.cost_per_1k_input_tokens.toFixed(4)} in
         <span className="opacity-50"> · </span>
         ${m.cost_per_1k_output_tokens.toFixed(4)} out
@@ -346,20 +346,20 @@ function AddModelToCategoryDialog({
               </SelectTrigger>
               <SelectContent>
                 {eligibleProviders.length === 0 ? (
-                  <div className="p-2 text-[11px] text-muted-foreground">
+                  <div className="p-2 text-xs text-muted-foreground">
                     No provider has an active credential in category "{categorySlug}". Create one on the Credentials page first.
                   </div>
                 ) : (
                   eligibleProviders.map((p) => (
                     <SelectItem key={p.slug} value={p.slug}>
-                      {p.name} <span className="opacity-60 font-mono text-[10px]">{p.slug}</span>
+                      {p.name} <span className="opacity-60 font-mono text-xs">{p.slug}</span>
                     </SelectItem>
                   ))
                 )}
               </SelectContent>
             </Select>
             {providerSlug && (
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {credCount} active credential{credCount === 1 ? "" : "s"} in this tier will be auto-wired as routes.
               </p>
             )}
@@ -406,12 +406,12 @@ function AddModelToCategoryDialog({
             <div>
               <Label className="text-xs">Max context tokens</Label>
               <Input type="number" value={maxContext} onChange={(e) => setMaxContext(e.target.value)} className="mt-1 font-mono text-sm" />
-              <p className="mt-1 text-[10px] text-muted-foreground">0 = unknown</p>
+              <p className="mt-1 text-xs text-muted-foreground">0 = unknown</p>
             </div>
             <div>
               <Label className="text-xs">Token multiplier</Label>
               <Input type="number" step="0.1" value={tokenMultiplier} onChange={(e) => setTokenMultiplier(e.target.value)} className="mt-1 font-mono text-sm" />
-              <p className="mt-1 text-[10px] text-muted-foreground">1× neutral, premium models &gt; 1</p>
+              <p className="mt-1 text-xs text-muted-foreground">1× neutral, premium models &gt; 1</p>
             </div>
           </div>
 
@@ -439,21 +439,21 @@ function AddModelToCategoryDialog({
                     p.will_create ? "bg-success/10" : "bg-muted/40 opacity-70"
                   }`}
                 >
-                  <div className="font-mono text-[11px]">
+                  <div className="font-mono text-xs">
                     {p.will_create ? (
-                      <Badge className="mr-2 bg-success/20 text-success font-mono text-[10px]">P{p.priority}</Badge>
+                      <Badge className="mr-2 bg-success/20 text-success font-mono text-xs">P{p.priority}</Badge>
                     ) : (
-                      <Badge variant="outline" className="mr-2 font-mono text-[10px]">already</Badge>
+                      <Badge variant="outline" className="mr-2 font-mono text-xs">already</Badge>
                     )}
                     {p.credential_label}
                   </div>
-                  <span className="font-mono text-[10px] text-muted-foreground truncate">
+                  <span className="font-mono text-xs text-muted-foreground truncate">
                     {p.credential_id.slice(0, 8)}…
                   </span>
                 </li>
               ))}
             </ul>
-            <div className="mt-2 font-mono text-[10px] text-muted-foreground">
+            <div className="mt-2 font-mono text-xs text-muted-foreground">
               {preview.plan.filter((p) => p.will_create).length} new route(s) ·{" "}
               {preview.plan.filter((p) => !p.will_create).length} already wired
             </div>
@@ -500,7 +500,7 @@ function WizardStepper({ step }: { step: "form" | "preview" | "done" }) {
       {steps.map((s, i) => (
         <div key={s.id} className="flex items-center gap-2">
           <div
-            className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-[10px] ${
+            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${
               step === s.id
                 ? "bg-primary text-primary-foreground"
                 : steps.findIndex((x) => x.id === step) > i

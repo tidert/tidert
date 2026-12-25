@@ -40,7 +40,7 @@ function LabelEditor({ f }: { f: Feedback }) {
       onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
       placeholder="add a label"
       maxLength={64}
-      className="h-7 w-full rounded border border-transparent bg-transparent px-1.5 text-xs hover:border-input focus:border-input focus:outline-none"
+      className="h-7 w-full rounded-md border border-transparent bg-transparent px-1.5 text-xs hover:border-input focus:border-input focus:outline-none"
     />
   );
 }
@@ -89,7 +89,7 @@ export function FeedbackView({ period }: { period: Period }) {
           <div role="radiogroup" aria-label="Show" className="flex gap-1">
             {FILTERS.map((x) => (
               <button key={x.value} type="button" role="radio" aria-checked={filter === x.value} onClick={() => { setFilter(x.value); setCursors([]); }}
-                className={cn("rounded px-2 py-1", filter === x.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                className={cn("rounded-md px-2 py-1", filter === x.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {x.label}
               </button>
             ))}

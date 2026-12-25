@@ -120,7 +120,7 @@ export default function Pivot() {
     <PageContainer>
       <SectionHeader
         docs="operate#pivot"
-        title="Pivot table"
+        title="Pivot"
         description="Cross any two dimensions."
         action={<PeriodControl control={control} presets={["24h", "7d", "30d", "90d", "1y", "all"]} />}
       />
@@ -187,7 +187,7 @@ export default function Pivot() {
       {q.isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-8 animate-pulse rounded bg-muted/40" />
+            <div key={i} className="h-8 animate-pulse rounded-md bg-muted/40" />
           ))}
         </div>
       ) : q.error ? (
@@ -201,7 +201,7 @@ export default function Pivot() {
       ) : (
         <TableScroll
           surface={false}
-          className="rounded-lg border border-border/40 bg-card/30"
+          className="rounded-xl border border-border/40 bg-card/30"
         >
           <Paged rows={q.data.row_keys}>{(pageRows) => (
           <table className="min-w-full text-sm">
@@ -287,7 +287,7 @@ function ControlSelect({
         {label}
       </div>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="h-9 font-mono text-sm">
+        <SelectTrigger className="h-[34px] font-mono text-sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

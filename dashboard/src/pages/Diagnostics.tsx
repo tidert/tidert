@@ -220,7 +220,7 @@ export default function Diagnostics() {
           subtitle="reload plans + config from DB without restart"
           icon={<Database className="h-3 w-3" />}
         >
-          <p className="text-[11px] text-muted-foreground leading-snug">
+          <p className="text-xs text-muted-foreground leading-snug">
             Use after a manual DB edit (provider price update, plan tweak, etc.) to apply
             without a service restart. Single-flight; sub-second. Hot path is not blocked.
           </p>
@@ -256,7 +256,7 @@ export default function Diagnostics() {
             <button
               type="button"
               onClick={() => setTab("chat")}
-              className={`flex items-center gap-1.5 border-b-2 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+              className={`flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ${
                 tab === "chat"
                   ? "border-foreground text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -268,7 +268,7 @@ export default function Diagnostics() {
             <button
               type="button"
               onClick={() => setTab("transcribe")}
-              className={`flex items-center gap-1.5 border-b-2 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+              className={`flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-sm font-medium transition-colors ${
                 tab === "transcribe"
                   ? "border-foreground text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -425,7 +425,7 @@ export default function Diagnostics() {
                       value={toolsJson}
                       onChange={(e) => setToolsJson(e.target.value)}
                       placeholder='[{"type":"function","function":{...}}]'
-                      className="mt-1 font-mono text-[11px]"
+                      className="mt-1 font-mono text-xs"
                       rows={3}
                     />
                   </div>
@@ -452,7 +452,7 @@ export default function Diagnostics() {
 
               {chatResult && (
                 <div
-                  className={`mt-3 rounded-md border p-3 font-mono text-[11px] ${
+                  className={`mt-3 rounded-md border p-3 font-mono text-xs ${
                     chatResult.ok
                       ? "border-border"
                       : "border-destructive/40 bg-destructive/5"
@@ -461,7 +461,7 @@ export default function Diagnostics() {
                   {chatResult.ok ? (
                     <>
                       <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary" className="font-mono text-[9px]">OK</Badge>
+                        <Badge variant="secondary" className="font-mono text-xs">OK</Badge>
                         <span className="text-muted-foreground">{chatResult.latency_ms}ms</span>
                         <span className="text-muted-foreground">·</span>
                         <span>{chatResult.provider} / {chatResult.real_model}</span>
@@ -473,22 +473,22 @@ export default function Diagnostics() {
                       {(chatResult.served_by || (chatResult.attempts && chatResult.attempts > 1) || chatResult.route_id) && (
                         <div className="mb-2 flex flex-wrap gap-1">
                           {chatResult.served_by && (
-                            <Badge variant="outline" className="font-mono text-[9px]">
+                            <Badge variant="outline" className="font-mono text-xs">
                               served_by={chatResult.served_by}
                             </Badge>
                           )}
                           {chatResult.attempts !== undefined && chatResult.attempts > 1 && (
-                            <Badge variant="outline" className="font-mono text-[9px]">
+                            <Badge variant="outline" className="font-mono text-xs">
                               attempts={chatResult.attempts}
                             </Badge>
                           )}
                           {chatResult.route_id && (
-                            <Badge variant="outline" className="font-mono text-[9px]">
+                            <Badge variant="outline" className="font-mono text-xs">
                               route={chatResult.route_id.slice(0, 8)}…
                             </Badge>
                           )}
                           {chatResult.failover_trail && chatResult.failover_trail.length > 1 && (
-                            <Badge variant="outline" className="font-mono text-[9px]">
+                            <Badge variant="outline" className="font-mono text-xs">
                               trail={chatResult.failover_trail.join("→")}
                             </Badge>
                           )}
@@ -503,13 +503,13 @@ export default function Diagnostics() {
                             type="button"
                             onClick={() => setShowRaw((v) => !v)}
                             aria-expanded={showRaw}
-                            className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground"
+                            className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                           >
                             {showRaw ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                             raw response
                           </button>
                           {showRaw && (
-                            <pre className="mt-2 max-h-64 overflow-auto rounded border border-border bg-muted/30 p-2 text-[10px]">
+                            <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-border bg-muted/30 p-2 text-xs">
                               {JSON.stringify(chatResult.raw_response, null, 2)}
                             </pre>
                           )}
@@ -519,14 +519,14 @@ export default function Diagnostics() {
                   ) : (
                     <>
                       <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <Badge variant="destructive" className="font-mono text-[9px]">FAIL</Badge>
+                        <Badge variant="destructive" className="font-mono text-xs">FAIL</Badge>
                         {chatResult.upstream_status !== undefined && chatResult.upstream_status > 0 && (
                           <Badge variant="outline" className="text-xs">
                             HTTP {chatResult.upstream_status}
                           </Badge>
                         )}
                         {chatResult.error_class && (
-                          <Badge variant="outline" className="font-mono text-[9px]">
+                          <Badge variant="outline" className="font-mono text-xs">
                             {chatResult.error_class}
                           </Badge>
                         )}
@@ -680,7 +680,7 @@ export default function Diagnostics() {
 
               {transcribeResult && (
                 <div
-                  className={`mt-3 rounded-md border p-3 font-mono text-[11px] ${
+                  className={`mt-3 rounded-md border p-3 font-mono text-xs ${
                     transcribeResult.ok
                       ? "border-border"
                       : "border-destructive/40 bg-destructive/5"
@@ -689,7 +689,7 @@ export default function Diagnostics() {
                   {transcribeResult.ok ? (
                     <>
                       <div className="mb-2 flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary" className="font-mono text-[9px]">OK</Badge>
+                        <Badge variant="secondary" className="font-mono text-xs">OK</Badge>
                         <span className="text-muted-foreground">{transcribeResult.latency_ms}ms</span>
                         {transcribeResult.duration_seconds !== undefined && (
                           <>
@@ -700,7 +700,7 @@ export default function Diagnostics() {
                         {transcribeResult.served_by && (
                           <>
                             <span className="text-muted-foreground">·</span>
-                            <Badge variant="outline" className="font-mono text-[9px]">
+                            <Badge variant="outline" className="font-mono text-xs">
                               served_by={transcribeResult.served_by}
                             </Badge>
                           </>
@@ -713,14 +713,14 @@ export default function Diagnostics() {
                   ) : (
                     <>
                       <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <Badge variant="destructive" className="font-mono text-[9px]">FAIL</Badge>
+                        <Badge variant="destructive" className="font-mono text-xs">FAIL</Badge>
                         {transcribeResult.upstream_status !== undefined && transcribeResult.upstream_status > 0 && (
                           <Badge variant="outline" className="text-xs">
                             HTTP {transcribeResult.upstream_status}
                           </Badge>
                         )}
                         {transcribeResult.error_class && (
-                          <Badge variant="outline" className="font-mono text-[9px]">
+                          <Badge variant="outline" className="font-mono text-xs">
                             {transcribeResult.error_class}
                           </Badge>
                         )}
@@ -762,7 +762,7 @@ function Card({
           <span>{title}</span>
         </div>
         {subtitle && (
-          <div className="mt-0.5 text-[10px] text-muted-foreground/70">{subtitle}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground/70">{subtitle}</div>
         )}
       </div>
       {children}
@@ -771,12 +771,12 @@ function Card({
 }
 
 function Loading() {
-  return <div className="py-2 text-center  text-[11px] text-muted-foreground">loading…</div>;
+  return <div className="py-2 text-center  text-xs text-muted-foreground">loading…</div>;
 }
 
 function ErrorPanel({ err }: { err: unknown }) {
   return (
-    <pre className="whitespace-pre-wrap break-all rounded-md border border-destructive/40 bg-destructive/5 p-2 font-mono text-[11px]">
+    <pre className="whitespace-pre-wrap break-all rounded-md border border-destructive/40 bg-destructive/5 p-2 font-mono text-xs">
       {errMsg(err)}
     </pre>
   );

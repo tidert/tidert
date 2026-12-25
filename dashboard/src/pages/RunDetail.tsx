@@ -78,7 +78,7 @@ function SummaryCards({ summary }: { summary: any }) {
 
 function Timeline({ events }: { events: UsageEvent[] }) {
   return (
-    <section className="rounded-lg border border-border/40 bg-card/30">
+    <section className="rounded-xl border border-border/40 bg-card/30">
       <header className="border-b border-border/30 px-5 py-3">
         <div className="text-xs font-medium text-muted-foreground">
           timeline
@@ -148,7 +148,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
                 <td className="px-3 py-1.5">{e.model || "-"}</td>
                 <td className="px-3 py-1.5">
                   {e.served_by === "cache" ? (
-                    <Badge variant="default" className="font-mono text-[10px]">
+                    <Badge variant="default" className="font-mono text-xs">
                       <Database className="mr-1 h-2.5 w-2.5" /> cache
                     </Badge>
                   ) : (
@@ -179,13 +179,13 @@ function FlagsCell({ e }: { e: UsageEvent }) {
   const items: React.ReactNode[] = [];
   if (e.cache_hit)
     items.push(
-      <Badge key="ch" variant="default" className="font-mono text-[10px]">
+      <Badge key="ch" variant="default" className="font-mono text-xs">
         <Database className="mr-1 h-2.5 w-2.5" /> hit
       </Badge>,
     );
   if (e.attempts > 1)
     items.push(
-      <Badge key="fo" variant="secondary" className="font-mono text-[10px]">
+      <Badge key="fo" variant="secondary" className="font-mono text-xs">
         <Network className="mr-1 h-2.5 w-2.5" /> {e.attempts}× failover
       </Badge>,
     );
@@ -193,7 +193,7 @@ function FlagsCell({ e }: { e: UsageEvent }) {
   if (e.usage_source === "counted") items.push(<CountedBadge key="counted" />);
   if (e.truncated_dropped > 0)
     items.push(
-      <Badge key="tr" variant="secondary" className="font-mono text-[10px]">
+      <Badge key="tr" variant="secondary" className="font-mono text-xs">
         <Scissors className="mr-1 h-2.5 w-2.5" /> trim {e.truncated_dropped}
       </Badge>,
     );
@@ -203,7 +203,7 @@ function FlagsCell({ e }: { e: UsageEvent }) {
       <Badge
         key="er"
         variant="destructive"
-        className="font-mono text-[10px]"
+        className="font-mono text-xs"
         title={err.detail || undefined}
       >
         <AlertTriangle className="mr-1 h-2.5 w-2.5" /> {err.label}
@@ -240,7 +240,7 @@ function Loading() {
   return (
     <div className="space-y-2">
       {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="h-8 animate-pulse rounded bg-muted/40" />
+        <div key={i} className="h-8 animate-pulse rounded-md bg-muted/40" />
       ))}
     </div>
   );
