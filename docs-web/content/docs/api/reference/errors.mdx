@@ -235,6 +235,7 @@ No conversation with this id is reachable with this key.
 - `404` [POST /v1/conversations/&#123;conversation&#125;/pins](/docs/api/reference/conversations#pinmessage)
 - `404` [POST /v1/conversations/&#123;conversation&#125;/replay](/docs/api/reference/replay#loadreplay)
 - `404` [POST /v1/conversations/&#123;conversation&#125;/replay/history](/docs/api/reference/replay#replayhistory)
+- `404` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
 - `404` [POST /v1/conversations/&#123;conversation&#125;/tasks/&#123;task&#125;/cancel](/docs/api/reference/conversations#canceltask)
 - `404` [POST /v1/conversations/&#123;conversation&#125;/voice](/docs/api/reference/conversations#openvoice)
 - `404` [PUT /v1/conversations/&#123;conversation&#125;/files/content](/docs/api/reference/conversation-files#writeconversationfile)
@@ -344,6 +345,8 @@ The multipart upload is invalid or larger than 25 MB.
 ### `invalid_request` [#invalid-request]
 
 The request is not valid. `fields` names each field at fault and why; `message` says it in a sentence.
+
+- `422` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
 
 ### `invoke_failed` [#invoke-failed]
 
@@ -642,6 +645,7 @@ Conversations belong to a user. Name them with the `Runtime-User` header.
 - `422` [POST /v1/conversations/&#123;conversation&#125;/pins](/docs/api/reference/conversations#pinmessage)
 - `422` [POST /v1/conversations/&#123;conversation&#125;/replay](/docs/api/reference/replay#loadreplay)
 - `422` [POST /v1/conversations/&#123;conversation&#125;/replay/history](/docs/api/reference/replay#replayhistory)
+- `422` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
 - `422` [POST /v1/conversations/&#123;conversation&#125;/tasks/&#123;task&#125;/cancel](/docs/api/reference/conversations#canceltask)
 - `422` [POST /v1/conversations/&#123;conversation&#125;/voice](/docs/api/reference/conversations#openvoice)
 - `422` [PUT /v1/agents/&#123;agent&#125;/snippets/&#123;snippet&#125;](/docs/api/reference/skills-and-snippets#putsnippet)
