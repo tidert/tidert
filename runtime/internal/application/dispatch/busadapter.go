@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -44,6 +45,9 @@ type BusAdapter struct {
 
 	Embedder pkgmodule.Embedder
 	Reranker pkgmodule.Reranker
+
+	// Progress shows how far a call has gone, for the modules of this process.
+	Progress func(sessionID, appID, userID, callID, tool string, p pkgmodule.Progress)
 
 	EventBus ports.EventBus
 
@@ -175,6 +179,12 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call harness.ToolInvocation) 
 		ctx = pkgmodule.WithReranker(ctx, a.Reranker)
 	}
 
+	if a.Progress != nil && call.SessionID != "" && call.CallID != "" {
+		ctx = pkgmodule.WithProgress(ctx, func(p pkgmodule.Progress) {
+			a.Progress(call.SessionID, call.AppID, call.UserID, call.CallID, call.Name, p)
+		})
+	}
+
 	if a.FileChangeNotifier != nil {
 		ctx = tool.WithFileChangeNotifier(ctx, a.FileChangeNotifier)
 	}
@@ -233,9 +243,11 @@ func (a *BusAdapter) Dispatch(ctx context.Context, call harness.ToolInvocation) 
 			parts = append(parts, sessionstore.MessagePart{Type: sessionstore.PartTypeText, Text: note})
 		}
 	}
+	files, lost := a.storeFiles(ctx, res.Files)
 	return harness.ToolOutcome{
 		Status:     "completed",
-		Parts:      parts,
+		Parts:      append(parts, lost...),
+		Files:      files,
 		DurationMs: end.Sub(start).Milliseconds(),
 		Diff:       res.Diff,
 		Metadata:   res.Metadata,
@@ -293,6 +305,23 @@ func (a *BusAdapter) partsFromResult(ctx context.Context, res tool.Result) []ses
 		out = append(out, textPart(renderData(res.Data)))
 	}
 	return out
+}
+
+// storeFiles keeps the files a tool gives to the user. The model is told of one that could not be kept.
+func (a *BusAdapter) storeFiles(ctx context.Context, files []tool.File) (kept []sessionstore.BlobRef, lost []sessionstore.MessagePart) {
+	for _, f := range files {
+		err := errors.New("this runtime stores no file")
+		if a.Blobs != nil {
+			var ref sessionstore.BlobRef
+			if ref, err = a.Blobs.Put(ctx, f.MIME, bytes.NewReader(f.Bytes)); err == nil {
+				ref.Name = f.Name
+				kept = append(kept, ref)
+				continue
+			}
+		}
+		lost = append(lost, sessionstore.MessagePart{Type: sessionstore.PartTypeText, Text: fmt.Sprintf("[%q was not given to the user: %v]", f.Name, err)})
+	}
+	return kept, lost
 }
 
 func blobPartType(kind string) string {

@@ -33,14 +33,35 @@ const (
 	// userKeySep for a local process, after userHTTPKeySep for a remote server.
 	userKeySep     = "\x00"
 	userHTTPKeySep = "\x01"
+	appKeySep      = "\x02"
 	// specKeySep separates the server's name from the digest of its settings.
 	specKeySep = "@"
-
-	// Connections kept per daemon: a local process is costly, a remote
-	// connection is not.
-	maxUserPools     = 20
-	maxUserHTTPConns = 1000
 )
+
+type Limits struct {
+	IdleTimeout          time.Duration
+	MaxLocalProcesses    int
+	MaxRemoteConnections int
+}
+
+var DefaultLimits = Limits{IdleTimeout: 30 * time.Minute}
+
+var (
+	limitsMu sync.Mutex
+	limits   = DefaultLimits
+)
+
+func SetLimits(l Limits) {
+	limitsMu.Lock()
+	defer limitsMu.Unlock()
+	limits = l
+}
+
+func currentLimits() Limits {
+	limitsMu.Lock()
+	defer limitsMu.Unlock()
+	return limits
+}
 
 var virtualRe = regexp.MustCompile(`^mcp_([^_]+(?:_[^_]+)*)__(.+)$`)
 
@@ -103,6 +124,13 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 		_, _ = m.pool.connect(ctx, id, spec)
 	}
 	return nil
+}
+
+// OnToolsChanged is told whose tools changed as soon as a server announces it.
+func (m *Module) OnToolsChanged(tell func(appID, userID string)) {
+	m.pool.mu.Lock()
+	defer m.pool.mu.Unlock()
+	m.pool.onChange = func(o owner) { tell(o.app, o.user) }
 }
 
 func (m *Module) Start(ctx context.Context) error {
@@ -192,7 +220,15 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 	if err != nil {
 		return failResult(err), nil
 	}
-	return wrapResult(server, action, res), nil
+	if res.NeedsInput() {
+		return questionsOf(res), nil
+	}
+	readCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	files, told := userFiles(readCtx, res, func(c context.Context, uri string) (*mcpsdk.ReadResourceResult, error) {
+		return m.pool.readResource(c, key, uri)
+	})
+	return wrapResult(server, action, res, files, told), nil
 }
 
 func (m *Module) serverConfig(ctx context.Context, server string) (schema.MCPServerConfig, bool) {
@@ -305,16 +341,15 @@ func isStdioOAuth(sc schema.MCPServerConfig) bool {
 	return normTransport(string(sc.Transport)) == "stdio" && sc.Auth != nil && sc.Auth.Type == "oauth2"
 }
 
-// connKey is the pool key of a server. Two apps that give the same name to
-// different servers never share a connection, and a server that takes a
-// user's token has one connection per user: a connection carries the token it
-// was opened with.
-func connKey(serverID string, sc schema.MCPServerConfig, spec connectSpec, userID string) string {
+func connKey(serverID string, sc schema.MCPServerConfig, spec connectSpec, appID, userID string) string {
 	key := serverID + specKeySep + spec.digest()
-	if userID == "" || !sc.Auth.PerUser() {
+	if appID != "" {
+		key += appKeySep + appID
+	}
+	if userID == "" {
 		return key
 	}
-	if isStdioOAuth(sc) {
+	if normTransport(string(sc.Transport)) == "stdio" {
 		return key + userKeySep + userID
 	}
 	return key + userHTTPKeySep + userID
@@ -323,6 +358,13 @@ func connKey(serverID string, sc schema.MCPServerConfig, spec connectSpec, userI
 func callerUserID(ctx context.Context) string {
 	if id, ok := tool.IdentityFromContext(ctx); ok {
 		return id.UserID
+	}
+	return ""
+}
+
+func callerAppID(ctx context.Context) string {
+	if id, ok := tool.IdentityFromContext(ctx); ok {
+		return id.AppID
 	}
 	return ""
 }
@@ -378,7 +420,7 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 	cfg := module.ModuleConfigFrom(ctx)
 	if len(cfg) == 0 {
 		for _, srv := range m.pool.live() {
-			if !strings.ContainsAny(srv.id, specKeySep+userKeySep+userHTTPKeySep) {
+			if !strings.ContainsAny(srv.id, specKeySep+userKeySep+userHTTPKeySep+appKeySep) {
 				keys[srv.id] = srv.id
 			}
 		}
@@ -386,6 +428,7 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 	}
 	servers, _ := schema.NormalizeServers(cfg["servers"])
 	userID := callerUserID(ctx)
+	appID := callerAppID(ctx)
 	authCtx, _ := module.AuthContextFrom(ctx)
 	listingAuth := module.ListingAuthFrom(ctx)
 	for id, sc := range servers {
@@ -396,7 +439,8 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 		if !ok {
 			continue
 		}
-		key := connKey(id, sc, spec, userID)
+		key := connKey(id, sc, spec, appID, userID)
+		spec.owner = owner{app: appID, user: userID}
 		keys[id] = key
 
 		perUser := sc.Auth.PerUser() && userID != ""
@@ -413,15 +457,19 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 		}
 
 		existing, known := m.pool.get(key)
+		if known {
+			m.pool.touch(key)
+		}
+		lim := currentLimits()
 		switch {
 		case known && !perUser:
 			continue
 		case known && existing.spec.AuthFP == spec.AuthFP && existing.status == statusConnected:
 			continue
-		case !known && perUser && isStdioOAuth(sc):
-			m.pool.evictOldestUserConn(userKeySep, maxUserPools)
-		case !known && perUser:
-			m.pool.evictOldestUserConn(userHTTPKeySep, maxUserHTTPConns)
+		case !known && strings.Contains(key, userKeySep):
+			m.pool.evictOldestUserConn(userKeySep, lim.MaxLocalProcesses)
+		case !known && strings.Contains(key, userHTTPKeySep):
+			m.pool.evictOldestUserConn(userHTTPKeySep, lim.MaxRemoteConnections)
 		}
 		if _, err := m.pool.connect(ctx, key, spec); err != nil {
 			slog.Warn("mcp: the agent cannot reach this server, its tools are left out", "server", id, "err", err)
@@ -468,6 +516,9 @@ func (m *Module) startHealth() {
 					pool.reconnect(hctx, id)
 				}
 				pool.refreshTools(hctx, toolsRefreshEvery)
+				if closed := pool.closeIdle(currentLimits().IdleTimeout); len(closed) > 0 {
+					slog.Info("mcp: idle connections closed", "count", len(closed))
+				}
 				cancel()
 			}
 		}

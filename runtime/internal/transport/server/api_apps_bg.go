@@ -92,10 +92,62 @@ func (d *Daemon) pushTriggersToBackground(ctx context.Context, app *appmgr.App, 
 	d.pushTriggersAs(ctx, app, owner, refresh, apiKey)
 }
 
+// refreshChannelPlugins has the background service open or close channel plugins now. It also looks by itself from time
+// to time, so a call that fails only delays it.
+func (d *Daemon) refreshChannelPlugins(ctx context.Context) {
+	if d.cfg.Background.OpsURL == "" || !bgchannels.Plugins.Enabled() {
+		return
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(d.cfg.Background.OpsURL, "/")+"/ops/channels/refresh", nil)
+	if err != nil {
+		return
+	}
+	if tok := d.backgroundOpsToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		d.logger.Warn("background: channel plugins not refreshed", slog.String("err", err.Error()))
+		return
+	}
+	resp.Body.Close()
+}
+
+func (d *Daemon) pauseTriggersInBackground(ctx context.Context, appID string, paused bool) {
+	if d.cfg.Background.OpsURL == "" || appID == "" {
+		return
+	}
+	action := "resume"
+	if paused {
+		action = "pause"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.cfg.Background.OpsURL+"/ops/triggers/"+action+"?app="+neturl.QueryEscape(appID), nil)
+	if err != nil {
+		return
+	}
+	opsTok := strings.TrimSpace(d.cfg.Background.OpsToken)
+	if opsTok == "" {
+		opsTok = strings.TrimSpace(os.Getenv("TIDE_BG_OPS_TOKEN"))
+	}
+	if opsTok != "" {
+		req.Header.Set("Authorization", "Bearer "+opsTok)
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		d.logger.Warn("background: "+action+" triggers failed", slog.String("app", appID), slog.String("err", err.Error()))
+		return
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		d.logger.Warn("background: "+action+" triggers refused", slog.String("app", appID), slog.Int("status", resp.StatusCode))
+	}
+}
+
 func (d *Daemon) purgeTriggersFromBackground(ctx context.Context, appID string) {
 	if d.cfg.Background.OpsURL == "" || appID == "" {
 		return
 	}
+	d.refreshChannelPlugins(ctx)
 	url := d.cfg.Background.OpsURL + "/ops/triggers?app=" + neturl.QueryEscape(appID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
 	if err != nil {
@@ -151,6 +203,7 @@ func (d *Daemon) pushTriggersAs(ctx context.Context, app *appmgr.App, owner, ref
 	if d.cfg.Background.OpsURL == "" {
 		return
 	}
+	d.refreshChannelPlugins(ctx)
 	def, err := d.appMgr.GetManifest(ctx, app.AppID)
 	if err != nil || def == nil || def.Tools == nil {
 		return
@@ -200,6 +253,13 @@ func (d *Daemon) pushTriggersAs(ctx context.Context, app *appmgr.App, owner, ref
 	}
 
 	for name, pc := range chanCfg.Providers {
+		if pc.Channel != "" {
+			// The background service opens channel plugins itself, from the installed app.
+			if !bgchannels.Plugins.Enabled() {
+				d.logger.Warn("background: provider not opened, features.channel_plugins is off", slog.String("app", app.AppID), slog.String("provider", name))
+			}
+			continue
+		}
 		if !pc.IsEnabled() {
 			continue
 		}

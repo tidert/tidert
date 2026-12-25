@@ -19,6 +19,7 @@
 /clients/                                       @tidert/cli-sdk
 /runtime/pkg/                                   @tidert/cli-sdk
 /docs-site/                                     @tidert/docs
+/docs-web/                                      @tidert/docs
 /*.md                                           @tidert/docs
 
 # Security: authentication, tokens, the command sandbox, secrets.
@@ -29,13 +30,18 @@
 /runtime/internal/infrastructure/modules/bash/sandbox*         @tidert/tools-integrations @tidert/security
 /runtime/internal/infrastructure/cgjail/                       @tidert/security
 /gateway/internal/auth/                         @tidert/models-gateway @tidert/security
-/SECURITY.md                                    @tidert/security
 
 # Releases and infrastructure.
 /.github/                                       @tidert/releases
 /deploy/                                        @tidert/releases
 /runtime/Makefile                               @tidert/releases
 /runtime/Dockerfile                             @tidert/releases
+
+# The /v1 promise: applications in production depend on it (CONTRIBUTING.md#never-break-v1). What guards it changes
+# only with the lead maintainer's approval.
+/runtime/internal/transport/server/testdata/v1_surface.txt        @tidert/runtime-core @mbathe
+/runtime/internal/transport/server/apiv1_surface_contract_test.go @tidert/runtime-core @mbathe
+/runtime/internal/transport/server/apiv1_event_contract_test.go   @tidert/runtime-core @mbathe
 
 # Governance and licences: the lead maintainer.
 /GOVERNANCE.md                                  @mbathe
@@ -46,6 +52,10 @@
 /LICENSE_EE.md                                  @mbathe
 /NOTICE                                         @mbathe
 /TRADEMARKS.md                                  @mbathe
+/CODE_OF_CONDUCT.md                              @mbathe
+/SECURITY.md                                    @mbathe
+/.github/CODEOWNERS                             @mbathe
+/.github/rulesets/                              @mbathe
 /**/LICENSE                                     @mbathe
 /**/ee/                                         @mbathe
 *.ee.*                                          @mbathe

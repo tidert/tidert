@@ -3,6 +3,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -225,7 +226,9 @@ func (m *MetaDispatcher) handleRunParallel(ctx context.Context, call runtime.Too
 	}
 
 	results := make([]map[string]any, n)
+	var files []sessionstore.BlobRef
 	for i := range outcomes {
+		files = append(files, outcomes[i].Files...)
 		results[i] = map[string]any{
 			"name":   names[i],
 			"status": outcomes[i].Status,
@@ -241,7 +244,9 @@ func (m *MetaDispatcher) handleRunParallel(ctx context.Context, call runtime.Too
 			results[i]["content"] = content
 		}
 	}
-	return jsonOutcome(map[string]any{"results": results})
+	out := jsonOutcome(map[string]any{"results": results})
+	out.Files = files
+	return out
 }
 
 // handleRequestConnection shows a "connect <service>" card and waits: the
@@ -369,6 +374,10 @@ func (m *MetaDispatcher) handleAskUser(ctx context.Context, call runtime.ToolInv
 		AcceptFiles:   boolArg(call.Args["accept_files"]),
 	}
 	reply, err := m.AskUser.Ask(ctx, req)
+	var settled AskUserOutcome
+	if errors.As(err, &settled) {
+		return jsonOutcome(map[string]any{"status": settled.Status, "question": question, "user_response": settled.Message})
+	}
 	if err != nil {
 		return errored("ask_user: " + err.Error())
 	}
@@ -417,6 +426,15 @@ func formatAskUserResponse(req AskUserRequest, raw string) string {
 				fmt.Fprintf(&b, "\n  - %s: %v", k, fields[k])
 			}
 			return b.String()
+		}
+	}
+	if len(req.Choices) > 0 && strings.HasPrefix(raw, "[") {
+		var picked []string
+		if err := json.Unmarshal([]byte(raw), &picked); err == nil {
+			if len(picked) == 1 {
+				return picked[0]
+			}
+			return "User selected: " + strings.Join(picked, ", ")
 		}
 	}
 	if len(req.Choices) > 0 && req.AllowMultiple {

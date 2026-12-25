@@ -8,6 +8,7 @@ import (
 	"os"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -306,7 +307,7 @@ func (s *secretStore) set(user, app, key, value string) {
 	}
 	sealed, err := s.sealer.Seal([]byte(value))
 	if err != nil {
-		slog.Error("secrets: a secret could not be sealed, it lives only until the daemon restarts", "user", user, "app", app, "key", key, "err", err.Error())
+		slog.Error("secrets: a secret could not be sealed, it lives only until the daemon restarts", "user", user, "app", app, "err", err.Error())
 		return
 	}
 	row := models.UserAppSecret{UserID: user, AppID: app, Key: key, Sealed: sealed, UpdatedAt: time.Now().UTC()}
@@ -314,7 +315,7 @@ func (s *secretStore) set(user, app, key, value string) {
 		Columns:   []clause.Column{{Name: "user_id"}, {Name: "app_id"}, {Name: "key"}},
 		DoUpdates: clause.AssignmentColumns([]string{"sealed", "updated_at"}),
 	}).Create(&row).Error; err != nil {
-		slog.Error("secrets: a secret could not be saved, it lives only until the daemon restarts", "user", user, "app", app, "key", key, "err", err.Error())
+		slog.Error("secrets: a secret could not be saved, it lives only until the daemon restarts", "user", user, "app", app, "err", err.Error())
 	}
 }
 
@@ -705,7 +706,9 @@ func (d *Daemon) appStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			if _, ok := secrets.GetForUser(uid, appID, key); !ok {
 				keysSet = false
-				missing = append(missing, key)
+				if !slices.Contains(missing, key) {
+					missing = append(missing, key)
+				}
 			}
 		}
 	}

@@ -58,8 +58,6 @@ app:
 runtime:
   mode: conversation
   workdir_mode: auto
-  max_turns: 4
-  timeout: 60
   middleware:
     - mask_secrets:
         patterns: [api_key, password, token, secret, bearer]
@@ -74,12 +72,8 @@ agents:
       provider: deepseek
       model: deepseek-chat
       backend: openai_compat
-      credential:
-        ref: deepseek_main
-        scope: per_user
-        provider: deepseek
       config:
-        api_key: "{{env.DEEPSEEK_API_KEY}}"
+        api_key: "{{secret.DEEPSEEK_API_KEY}}"
         base_url: https://api.deepseek.com/v1
       temperature: 0
       max_tokens: 200
@@ -112,8 +106,10 @@ pattern. `mask_secrets.before()` matched both against the
 configured patterns, replaced the **values** with `[MASKED]`, and
 the model received only the masked text. The model echoed what
 it saw - which is exactly the protection: the secret never
-reached the LLM provider's logs, never landed in the persistent
-event log, never showed up in the assistant message either.
+reached the model provider, and the assistant's reply does not
+contain it. The user's own message is kept as typed in the
+conversation's log: anyone who can read the conversation, and
+the log on the runtime's disk, still see it.
 
 The default pattern set covers `password`, `api_key`, `secret`,
 `token`, `bearer`, plus `sk-*`, `ghp_*`, `glpat-*` (OpenAI /
@@ -132,9 +128,9 @@ The user message matched `DROP TABLE` from the
 `block_patterns` list. `content_filter.before()` raised the
 short-circuit, the LLM call **never happened**, and the
 configured `rejection_message` became the reply - persisted as a
-normal assistant message (tagged `model: "middleware"` instead of
-the real model name), not as an error event. Zero tokens
-billed for that turn.
+normal assistant message, not as an error event. The turn is
+recorded with the model `middleware` and no token usage: zero
+tokens billed for that turn.
 
 `content_filter` runs after `mask_secrets`, so secrets are
 already scrubbed when the patterns are matched. Order matters
@@ -188,6 +184,10 @@ loading; every custom app middleware dispatches through a worker.
 The full middleware reference (every built-in's parameters, the
 app-level vs module-level layers, and this `custom:` dispatch) is
 in [Middleware](../language/17-middleware.md).
+
+A change to `runtime.middleware` takes effect at the app's next
+turn once the app is installed again or reloaded with
+`tide app-reload`.
 
 ## Where each layer fits
 

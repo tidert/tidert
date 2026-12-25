@@ -5,6 +5,9 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/application/background/channels"
+	"github.com/tidert/tidert/runtime/internal/platform/config"
+	"github.com/tidert/tidert/runtime/internal/platform/procattr"
 	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"io"
 	"log/slog"
@@ -87,11 +90,19 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 		return
 	}
 
+	opsURL := bg.OpsURL
+	if strings.TrimSpace(opsURL) == "" {
+		opsURL = config.DefaultBackgroundOpsURL
+	}
 	env := append(os.Environ(),
-		"TIDE_BG_HTTP_ADDR="+hostPort(bg.OpsURL, "127.0.0.1:8090"),
+		"TIDE_BG_HTTP_ADDR="+hostPort(opsURL, "127.0.0.1:8090"),
 		fmt.Sprintf("TIDE_BG_DAEMON_URL=http://127.0.0.1:%d", d.cfg.Server.Port),
 		"TIDE_BG_APPS_DIR="+d.cfg.Apps.Root,
 	)
+	env = append(env, fmt.Sprintf("%s=%t", channels.PluginsEnv, channels.Plugins.Enabled()))
+	if bg.PublicURL != "" {
+		env = append(env, "TIDE_BG_PUBLIC_URL="+bg.PublicURL)
+	}
 	if bg.PauseAfterFailures != 0 {
 		env = append(env, fmt.Sprintf("TIDE_BG_PAUSE_AFTER_FAILURES=%d", bg.PauseAfterFailures))
 	}
@@ -111,7 +122,7 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 	if bg.OpsToken != "" {
 		env = append(env, "TIDE_BG_OPS_TOKEN="+bg.OpsToken)
 	}
-	healthURL := strings.TrimRight(bg.OpsURL, "/") + "/healthz"
+	healthURL := strings.TrimRight(opsURL, "/") + "/healthz"
 
 	safego.Go("server.superviseBackground", func() { d.superviseBackground(ctx, binary, env, healthURL) })
 }
@@ -129,6 +140,7 @@ func (d *Daemon) superviseBackground(ctx context.Context, binary string, env []s
 		}
 		cmd.WaitDelay = backgroundStopGrace
 		cmd.Env = env
+		procattr.DieWithParent(cmd)
 		cmd.Stdout = os.Stderr
 		cmd.Stderr = os.Stderr
 
