@@ -40,6 +40,20 @@ func TestAnAccountIsOnePersonsAndLeavesNothingBehind(t *testing.T) {
 		t.Fatalf("the accounts of one user: %+v, %v", list, err)
 	}
 
+	for _, at := range []string{"app.wa/gone", "app.wax/kept"} {
+		if err := s.SaveLink(ctx, cq.Link{Instance: at, Sender: "337", UserID: "deleted"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.ForgetUser(ctx, []string{"app.wa"}, "deleted"); err != nil {
+		t.Fatal(err)
+	}
+	gone, _ := s.Link(ctx, "app.wa/gone", "337")
+	kept, _ := s.Link(ctx, "app.wax/kept", "337")
+	if gone != nil || kept == nil {
+		t.Fatalf("a deleted user: %+v on an account, %+v on another provider", gone, kept)
+	}
+
 	before := time.Now().Add(-time.Second)
 	if ok, err := s.RemoveAccount(ctx, ana.Instance); !ok || err != nil {
 		t.Fatal(ok, err)

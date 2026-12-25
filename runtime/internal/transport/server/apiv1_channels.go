@@ -78,6 +78,16 @@ func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Princi
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "link_not_found", Message: "this sender is not linked to a user"})
 	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "no such message"):
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "message_not_found", Message: "no message with this id was sent on this channel, or it is too old"})
+	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "no such account"):
+		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "account_not_found", Message: "no account with this id on this channel"})
+	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "has no accounts"):
+		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "this channel has no accounts: set accounts: true on its provider"})
+	case err == nil && status == http.StatusConflict && strings.Contains(string(body), "already connected"):
+		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "account_taken", Message: "this account is already connected under another id"})
+	case err == nil && status == http.StatusUnprocessableEntity && strings.Contains(string(body), "account's name"):
+		v1Invalid(w, r, "account", "1 to 64 letters, digits, _ or -")
+	case err == nil && status == http.StatusUnprocessableEntity && strings.HasPrefix(string(body), "the account was refused: "):
+		v1Invalid(w, r, "settings", strings.TrimSpace(strings.TrimPrefix(string(body), "the account was refused: ")))
 	case err == nil && status == http.StatusBadRequest && strings.Contains(string(body), "country code"):
 		v1Invalid(w, r, "sender", strings.TrimSpace(string(body)))
 	case err == nil && status == http.StatusUnprocessableEntity && strings.Contains(string(body), "16 KB"):
