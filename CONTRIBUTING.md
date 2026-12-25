@@ -109,7 +109,8 @@ The build holds this. In `runtime/internal/transport/server/`:
 When one of them fails, fix the code, never the test: put back what was
 removed, or document what was added and then add its line to
 `testdata/v1_surface.txt`. Deleting a line of that file is a breaking change,
-and a reviewer refuses it.
+and a reviewer refuses it. A change to that file or to the two tests needs the
+lead maintainer's approval ([.github/CODEOWNERS](.github/CODEOWNERS)).
 
 ## Adding a /v1 route
 
