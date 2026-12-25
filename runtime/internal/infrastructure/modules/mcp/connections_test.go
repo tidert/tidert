@@ -240,7 +240,7 @@ func TestClassify_ThePortOfAnAddressIsNotAStatus(t *testing.T) {
 		`Post "https://shop.example:443/mcp": EOF`:              -1,
 		"unexpected status 403 Forbidden":                       403,
 		"server answered: 503":                                  503,
-		`{"code":403}`:                                           403,
+		`{"code":403}`:                                          403,
 	} {
 		var te *MCPTransportError
 		if !errors.As(classify(errors.New(msg)), &te) || te.Code != code || te.Retryable != (code != 403) {
