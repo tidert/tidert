@@ -530,8 +530,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/temoto/robotstxt v1.1.2 h1:W2pOjSJ6SWvldyEuiFXNxz3xZ8aiWX5LbfDiOFd7Fxg=
 github.com/temoto/robotstxt v1.1.2/go.mod h1:+1AmkuG3IYkh1kv0d2qEB9Le88ehNO0zwOr3ujewlOo=
-github.com/tidert/bifrost/core v1.16.0-tidert.1 h1:8BhIJow0qPZp/aAp6fkBnGa9z+NtkWcdG9Z2jsmVt9Q=
-github.com/tidert/bifrost/core v1.16.0-tidert.1/go.mod h1:lRrG1c+DJooctHcEAtlyZxjjL8KP8J39DpOwhdlgl3U=
+github.com/tidert/bifrost/core v1.16.0-tidert.2 h1:HMpIFnGgQIm+QOiwj60OSGqsajHG00TIGP55kO6q2Fs=
+github.com/tidert/bifrost/core v1.16.0-tidert.2/go.mod h1:lRrG1c+DJooctHcEAtlyZxjjL8KP8J39DpOwhdlgl3U=
 github.com/tidwall/gjson v1.14.2/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
 github.com/tidwall/gjson v1.18.0 h1:FIDeeyB800efLX89e5a8Y0BNH+LOngJyGrIWxG2FKQY=
 github.com/tidwall/gjson v1.18.0/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
