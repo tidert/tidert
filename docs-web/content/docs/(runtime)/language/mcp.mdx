@@ -87,6 +87,8 @@ by a page.
 | Image: PNG, JPEG, GIF, WebP | The image itself, up to 10 MB each, on a model that sees images |
 | `structuredContent` | The data, once: when the text holds the same data, it is not repeated |
 | A file of the server | The file is given to the user, and the agent is told |
+| A document embedded in the answer | Its text, once, with its address |
+| A failure (`isError`) | The text, marked as an error: the agent never takes it for a success |
 | Audio and other content | Its type and size. The content itself up to 8 KB. |
 
 Whole numbers keep all their digits in both directions, so an id of 19 digits
