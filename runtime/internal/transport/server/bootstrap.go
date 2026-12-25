@@ -166,6 +166,7 @@ type Daemon struct {
 	harnessFactory   harness.Factory
 	engine           harness.Runner
 	grantOnce        func(sessionID, toolName string, params map[string]any)
+	toolBus          harness.ToolDispatcher
 	oneShot          harness.OneShotInvoker
 	hookSrc          *hookSource
 	recall           *recallService
@@ -353,6 +354,7 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		CORSOrigins:     cfg.Server.CORSOrigins,
 		ProjectOrigin:   projectOrigin,
 		Middlewares: []func(nethttp.Handler) nethttp.Handler{
+			localHostGuard(cfg),
 			httplimit.Middleware(ipLimiter, clientIP),
 		},
 	}, logger)
@@ -964,6 +966,7 @@ func (d *Daemon) buildEngine() {
 	host.Notifications = &bgNotifierAdapter{mgr: bgMgr}
 	busAdapter.Progress = d.showToolProgress
 	host.Tools = busAdapter
+	d.toolBus = busAdapter
 	host.Background = bgMgr
 
 	ownSkills := userSkillLayer{d: d}

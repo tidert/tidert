@@ -319,6 +319,12 @@ type ToolPayload struct {
 	Files []BlobRef `json:"files,omitempty"`
 }
 
+// Screen is what the tool shows to the user besides its result, for an interface that can display it.
+func (t *ToolPayload) Screen() map[string]any {
+	screen, _ := t.Metadata["screen"].(map[string]any)
+	return screen
+}
+
 // ApprovalAnswered is the status of an approval_denied event whose card a message of the user closed: the action was
 // not run, and was not refused.
 const ApprovalAnswered = "answered"
@@ -464,6 +470,11 @@ type ContextCompactPayload struct {
 	SummarizedSeq    uint64   `json:"summarized_seq,omitempty"`
 	PinnedSeqs       []uint64 `json:"pinned_seqs,omitempty"`
 	PinnedSet        bool     `json:"pinned_set,omitempty"`
+	// Method is how the older messages were replaced: tree (a cut of the summary tree, no model call), prepared (a
+	// summary written ahead), model (a summary written now), truncate or slide (no summary). SummaryBytes is the size
+	// of what replaced them.
+	Method       string `json:"method,omitempty"`
+	SummaryBytes int    `json:"summary_bytes,omitempty"`
 	// Estimated at publish time: the cut lands with this event, so the exact
 	// recount follows as its own context_tokens.
 	Source TokenSource `json:"source,omitempty"`
@@ -852,6 +863,12 @@ type RecallPayload struct {
 	Text      string   `json:"text"`
 	Seqs      []uint64 `json:"seqs,omitempty"`
 	Quoted    []string `json:"quoted,omitempty"`
+	// What the memory looked for and what became of it, kept also when nothing was given to the model: Outcome is
+	// injected, no_hits, not_ready, all_visible, no_room or no_query; Found is the number of passages the search
+	// returned.
+	Query   string `json:"query,omitempty"`
+	Found   int    `json:"found,omitempty"`
+	Outcome string `json:"outcome,omitempty"`
 }
 
 type TreeNodePayload struct {
