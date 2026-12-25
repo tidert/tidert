@@ -31,7 +31,7 @@ func TestGateway_EmbedRoundTrip(t *testing.T) {
 		return &embeddings.RerankResponse{Scores: scores, Model: req.Model}, nil
 	}
 
-	srv, err := gateway.Start(secret, embed, rerank, nil)
+	srv, err := gateway.Start(secret, embed, rerank, gateway.Calls{})
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestGateway_RejectsBadSecret(t *testing.T) {
 	embed := func(_ context.Context, req *embeddings.EmbedRequest) (*embeddings.EmbedResponse, error) {
 		return &embeddings.EmbedResponse{Dimension: 3}, nil
 	}
-	srv, err := gateway.Start("right-secret", embed, nil, nil)
+	srv, err := gateway.Start("right-secret", embed, nil, gateway.Calls{})
 	if err != nil {
 		t.Fatalf("start: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestGateway_RejectsBadSecret(t *testing.T) {
 
 func TestGateway_AWorkerReportsThatToolsChanged(t *testing.T) {
 	told := make(chan gateway.ToolsChanged, 1)
-	srv, err := gateway.Start("s", nil, nil, func(c gateway.ToolsChanged) { told <- c })
+	srv, err := gateway.Start("s", nil, nil, gateway.Calls{ToolsChanged: func(c gateway.ToolsChanged) { told <- c }})
 	if err != nil {
 		t.Fatal(err)
 	}

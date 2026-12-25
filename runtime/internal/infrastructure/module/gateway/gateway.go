@@ -33,7 +33,7 @@ type Server struct {
 }
 
 // Start serves what the modules in workers ask of the runtime. embed is nil when the runtime has no embeddings.
-func Start(secret string, embed EmbedFunc, rerank RerankFunc, changed func(ToolsChanged)) (*Server, error) {
+func Start(secret string, embed EmbedFunc, rerank RerankFunc, calls Calls) (*Server, error) {
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("gateway: listen: %w", err)
@@ -42,9 +42,7 @@ func Start(secret string, embed EmbedFunc, rerank RerankFunc, changed func(Tools
 	if embed != nil {
 		embeddings.RegisterService(s, embedForwarder{embed: embed, rerank: rerank})
 	}
-	if changed != nil {
-		s.RegisterService(&runtimeServiceDesc, toolsChangedFunc(changed))
-	}
+	registerCalls(s, calls)
 
 	srv := &Server{grpc: s, lis: lis}
 	go func() {

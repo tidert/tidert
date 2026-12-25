@@ -90,7 +90,9 @@ func open(ctx context.Context, spec connectSpec, protocol string) (*conn, error)
 	if err != nil {
 		return nil, err
 	}
+	followed := &followedCalls{}
 	opts := &mcpsdk.ClientOptions{
+		ProgressNotificationHandler: followed.announced,
 		Capabilities: &mcpsdk.ClientCapabilities{Elicitation: &mcpsdk.ElicitationCapabilities{
 			Form: &mcpsdk.FormElicitationCapabilities{}, URL: &mcpsdk.URLElicitationCapabilities{},
 		}},
@@ -105,7 +107,7 @@ func open(ctx context.Context, spec connectSpec, protocol string) (*conn, error)
 	if err != nil {
 		return nil, classify(err)
 	}
-	return &conn{session: session}, nil
+	return &conn{session: session, followed: followed}, nil
 }
 
 func (c *conn) stateless() bool {

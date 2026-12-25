@@ -50,7 +50,8 @@ func (s connectSpec) digest() string {
 }
 
 type conn struct {
-	session *mcpsdk.ClientSession
+	session  *mcpsdk.ClientSession
+	followed *followedCalls
 }
 
 func buildTransport(spec connectSpec) (mcpsdk.Transport, error) {
@@ -126,6 +127,7 @@ func (c *conn) callTool(ctx context.Context, name string, args any) (*mcpsdk.Cal
 	var status atomic.Int32
 	params := &mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args}
 	answersOf(ctx, params)
+	defer c.followed.follow(ctx, params)()
 	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status), params)
 	if err != nil {
 		return nil, classifyCall(err, int(status.Load()))

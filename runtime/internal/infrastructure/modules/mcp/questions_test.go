@@ -44,7 +44,7 @@ func refundModule(t *testing.T) (*Module, context.Context) {
 
 func TestQuestions_AToolAsksThenGoesOnWithTheAnswer(t *testing.T) {
 	m, ctx := refundModule(t)
-	res, err := m.Invoke(ctx, "mcp_shop.refund", nil)
+	res, err := m.Invoke(ctx, "mcp_shop__refund", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestQuestions_AToolAsksThenGoesOnWithTheAnswer(t *testing.T) {
 	}
 	res, err = m.Invoke(module.WithToolInput(ctx, &module.ToolInput{State: asked.State, Answers: map[string]module.ToolAnswer{
 		"reason": {Action: module.AnswerAccept, Content: map[string]any{"reason": "broken"}},
-	}}), "mcp_shop.refund", nil)
+	}}), "mcp_shop__refund", nil)
 	if err != nil || !res.Success {
 		t.Fatalf("%v %+v", err, res)
 	}

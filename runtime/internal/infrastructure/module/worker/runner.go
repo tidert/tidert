@@ -68,6 +68,13 @@ func Run(opts Options) error {
 	reportToolChanges(bus, runtime, log)
 	emb, rer := embeddingServices(runtime)
 	svc := newModuleService(bus, workerID, emb, rer)
+	if runtime != nil {
+		svc.progress = func(p gateway.ToolProgress) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			_ = gateway.TellToolProgress(ctx, runtime, p) // the next one replaces it
+		}
+	}
 
 	return workerfw.Run(workerfw.ServerConfig{
 		Handshake: hs,
