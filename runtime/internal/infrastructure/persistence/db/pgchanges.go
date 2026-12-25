@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -65,6 +66,9 @@ func (f *absenceFilter) watchedColumns() map[string][]string {
 		if _, ok := out[table]; !ok {
 			out[table] = nil
 		}
+		if k := keysOf(table); k != nil && !slices.Contains(out[table], k.column) {
+			out[table] = append(out[table], k.column)
+		}
 	}
 	return out
 }
@@ -101,12 +105,14 @@ DECLARE
 	vals jsonb := '{}'::jsonb;
 	i int;
 BEGIN
-	IF TG_OP <> 'DELETE' THEN
+	IF TG_OP = 'DELETE' THEN
+		r := to_jsonb(OLD);
+	ELSE
 		r := to_jsonb(NEW);
-		FOR i IN 0 .. TG_NARGS - 1 LOOP
-			vals := vals || jsonb_build_object(TG_ARGV[i], r -> TG_ARGV[i]);
-		END LOOP;
 	END IF;
+	FOR i IN 0 .. TG_NARGS - 1 LOOP
+		vals := vals || jsonb_build_object(TG_ARGV[i], r -> TG_ARGV[i]);
+	END LOOP;
 	PERFORM pg_notify('` + changesChannel + `', jsonb_build_object('t', TG_TABLE_NAME, 'o', TG_OP, 'v', vals)::text);
 	RETURN NULL;
 END
@@ -192,6 +198,14 @@ func (c *changeFeed) apply(payload string) {
 	}
 	// A notification from a trigger older than the operation field counts as an update.
 	bumpTableOp(ch.Table, ch.Op == "INSERT")
+	if k := keysOf(ch.Table); k != nil {
+		// A trigger installed by an older version does not name the key.
+		if key, ok := ch.Values[k.column].(string); ok {
+			keyChanged(ch.Table, key)
+		} else {
+			everyKeyChanged(ch.Table)
+		}
+	}
 	cols := c.filter.columns[ch.Table]
 	for name, value := range ch.Values {
 		if column := cols[name]; column != nil {
