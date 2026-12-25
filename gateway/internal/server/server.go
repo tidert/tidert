@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/http/pprof"
 	"strings"
@@ -632,7 +633,7 @@ func New(cfg config.Config, deps Deps) *Server {
 	// and forward h2c over loopback for max throughput.
 	h2MaxStreams := uint32(4096)
 	if cfg.H2MaxConcurrentStreams > 0 {
-		h2MaxStreams = uint32(cfg.H2MaxConcurrentStreams)
+		h2MaxStreams = uint32(min(int64(cfg.H2MaxConcurrentStreams), math.MaxUint32))
 	}
 	h2s := &http2.Server{
 		MaxConcurrentStreams: h2MaxStreams,

@@ -64,7 +64,8 @@ function urlPath(rel) {
 function firstSentence(text) {
   const clean = text
     .replace(/```[\s\S]*?```/g, "")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/^#.*$/gm, "")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
