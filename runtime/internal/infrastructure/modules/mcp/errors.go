@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -38,7 +39,8 @@ func notStarted(err error) bool {
 	return errors.As(err, &exe) || errors.Is(err, exec.ErrNotFound)
 }
 
-var localCodes = map[int64]bool{-32003: true, -32004: true, -32005: true}
+// localCodes are the codes the library gives to a call that got no answer.
+var localCodes = map[int64]bool{-32004: true, -32005: true}
 
 func answeredByServer(err error) bool {
 	var answer *jsonrpc.Error
@@ -63,6 +65,15 @@ var nonRetryableHints = []string{
 	"invalid_grant", "invalid request", "unprocessable",
 	"executable file not found", "no such file", "command not found",
 	"unsupported protocol version",
+}
+
+// classifyCall classifies the failure of a tool call. A server that answers 404 did not take it.
+func classifyCall(err error, httpStatus int) error {
+	err = classify(err)
+	if te, ok := err.(*MCPTransportError); ok && httpStatus == http.StatusNotFound {
+		te.unsent = true
+	}
+	return err
 }
 
 func classify(err error) error {
