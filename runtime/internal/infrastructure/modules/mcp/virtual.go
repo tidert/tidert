@@ -161,16 +161,24 @@ func schemaToParams(input any) []tool.ParamSpec {
 	for _, r := range s.Required {
 		required[r] = true
 	}
+	var root map[string]any
 	out := make([]tool.ParamSpec, 0, len(s.Properties))
 	for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
 		p := s.Properties[name]
+		schema := p
+		if hasReference(p) {
+			if root == nil {
+				_ = json.Unmarshal(b, &root)
+			}
+			p, schema = withoutReferences(root, p)
+		}
 		out = append(out, tool.ParamSpec{
 			Name:        name,
 			Type:        schemaType(p["type"]),
 			Description: text(p["description"]),
 			Required:    required[name],
 			Enum:        list(p["enum"]),
-			Schema:      selfContained(p),
+			Schema:      schema,
 			Path:        pathParamNames[strings.ToLower(name)],
 		})
 	}
@@ -187,23 +195,36 @@ func list(v any) []any {
 	return l
 }
 
-func selfContained(schema map[string]any) map[string]any {
-	if schema == nil || pointsOutside(schema) {
-		return nil
+// withoutReferences returns the description of a parameter that points to shared definitions, and its schema with those
+// definitions written in place. The schema is nil when it cannot stand alone: the parameter then keeps its simple form,
+// with the type of the definition it points to.
+func withoutReferences(root, p map[string]any) (map[string]any, map[string]any) {
+	in := &inliner{root: root, left: maxInlinedNodes}
+	if whole, ok := in.inline(p, nil); ok {
+		return whole, whole
 	}
-	return schema
+	simple := maps.Clone(p)
+	if ref, points := p["$ref"].(string); points && simple["type"] == nil {
+		if target, found := in.target(ref); found {
+			simple["type"] = target["type"]
+		}
+	}
+	return simple, nil
 }
 
-func pointsOutside(v any) bool {
+func hasReference(v any) bool {
 	switch val := v.(type) {
 	case map[string]any:
 		for k, item := range val {
-			if k == "$ref" || k == "$dynamicRef" || pointsOutside(item) {
+			if _, named := item.(string); named && (k == "$ref" || k == "$dynamicRef") {
+				return true
+			}
+			if hasReference(item) {
 				return true
 			}
 		}
 	case []any:
-		return slices.ContainsFunc(val, pointsOutside)
+		return slices.ContainsFunc(val, hasReference)
 	}
 	return false
 }
