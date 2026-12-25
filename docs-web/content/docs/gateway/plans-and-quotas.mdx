@@ -85,7 +85,7 @@ groups. A conversation is open while one of its calls is running and for
 
 With `"concurrent_sessions": 2`, a user's third conversation is refused
 while two are open, with `429`, the type `concurrent_sessions_exceeded` and a
-`Retry-After` that says when the first of the two closes. A conversation that
+`Retry-After` that says the earliest a place can free up. A conversation that
 is already open is never refused by this limit, a call refused by another
 limit opens nothing, and calls without a session id are not counted.
 
