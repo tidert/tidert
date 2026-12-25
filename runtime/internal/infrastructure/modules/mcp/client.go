@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"maps"
 	"net/http"
 	"os/exec"
@@ -227,6 +228,12 @@ func sessionless(c mcpConn) bool {
 	return ok && real.session.ID() == ""
 }
 
+// removed stands for the token of a connection whose user no longer has one. What the connection still sends by itself,
+// to follow the server's changes or to say goodbye, would carry that token: it is not sent.
+var removed = new(string)
+
+var errTokenRemoved = errors.New("mcp: the user's token was removed")
+
 type headerRoundTripper struct {
 	base    http.RoundTripper
 	headers map[string]string
@@ -237,12 +244,21 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 	for k, v := range h.headers {
 		req.Header.Set(k, v)
 	}
+	ac, own := module.AuthContextFrom(req.Context())
+	own = own && ac.Token != ""
 	if h.auth != nil {
-		if v := h.auth.Load(); v != nil && *v != "" {
+		v := h.auth.Load()
+		if v == removed && !own {
+			if req.Body != nil {
+				_ = req.Body.Close()
+			}
+			return nil, errTokenRemoved
+		}
+		if v != nil && *v != "" {
 			req.Header.Set("Authorization", *v)
 		}
 	}
-	if ac, ok := module.AuthContextFrom(req.Context()); ok && ac.Token != "" {
+	if own {
 		scheme := ac.TokenType
 		if scheme == "" || strings.EqualFold(scheme, "bearer") {
 			scheme = "Bearer"
