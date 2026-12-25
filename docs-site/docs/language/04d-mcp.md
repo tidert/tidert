@@ -16,6 +16,43 @@ and the event log name it `mcp_shop.refund_order`.
 | Fixed agent tools | none (dynamic) |
 | Transports | stdio / SSE / HTTP (Go client) |
 
+## Protocol versions
+
+The runtime speaks MCP `2026-07-28` and every revision before it. There is
+nothing to configure: each connection uses the newest revision both sides
+know.
+
+- **`2026-07-28`**: no session and no handshake. Each tool call is one
+  request that stands on its own, so your server can run as several
+  instances behind a load balancer.
+- **Older revisions**: the runtime asks a server once which revision it
+  speaks. For the next hour, new connections to a server that needs the
+  handshake open with it at once.
+
+## Tools that ask, report and change
+
+There is nothing to configure. These work when your server speaks MCP
+`2026-07-28`.
+
+- **A tool asks the user a question.** Your tool answers with an
+  elicitation request instead of a result. The user sees it in the
+  conversation as a form, or as a yes or a no. The runtime then calls the
+  tool again with the answer. The time the user takes does not count
+  against the tool's time limit. If they refuse, your tool receives
+  `decline`. If they do not answer, the tool is not called again and the
+  agent is told. With an older server, or when no user can be asked, the
+  runtime does not offer questions or the call ends with an error that
+  says so.
+- **A tool shows how far it has gone.** Send progress notifications with
+  the token of the call. The conversation receives them as
+  [`tool.progress`](../api/api-your-interface.md) events, two a second at
+  most for each call. Older servers can send them too.
+- **A server adds or removes a tool.** Declare `listChanged` for your
+  tools. The runtime reads the list again as soon as the server announces
+  a change. If the announcement cannot reach it, for example because a
+  proxy cut the stream, the runtime still reads the list every two
+  minutes.
+
 ## Configure servers
 
 ```yaml
@@ -130,6 +167,11 @@ any other is medium.
 Once connected, tools appear in the tool index like any other
 module action (subject to injection mode and grants). Use
 `search_tools` / `get_tool` / direct call / `execute_tool`.
+
+A server's list is read to its last page, and read again every two
+minutes. A parameter that points to a shared definition
+(`"$ref": "#/$defs/Address"`) reaches the model with that definition
+written in place.
 
 Resources and prompts may be exposed as additional virtual tools
 when the server advertises them.

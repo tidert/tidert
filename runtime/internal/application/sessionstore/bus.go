@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -487,16 +488,31 @@ func (b *Bus) AppendDurable(ctx context.Context, ev Event) (uint64, error) {
 	}
 	select {
 	case <-r.done:
-		return r.seq, r.err
 	case <-ctx.Done():
-		return 0, ctx.Err()
+		if q.withdraw(r) {
+			return 0, ctx.Err()
+		}
+		<-r.done
 	}
+	return r.seq, r.err
 }
 
 type commitQueue struct {
 	mu      sync.Mutex
 	pending []*durableReq
 	running bool
+}
+
+// withdraw takes back a request whose write has not begun.
+func (q *commitQueue) withdraw(r *durableReq) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	i := slices.Index(q.pending, r)
+	if i < 0 {
+		return false
+	}
+	q.pending = slices.Delete(q.pending, i, i+1)
+	return true
 }
 
 type durableReq struct {
@@ -1019,14 +1035,17 @@ func (b *Bus) evictLocked(sid string, persist bool) {
 	defer mu.Unlock()
 	if persist {
 		_ = b.SyncMetaToDisk(sid)
+	}
+	if b.cfg.Seqs != nil {
 		b.cfg.Seqs.Drop(sid)
 	}
-	b.sessionLocks.Delete(sid)
 	if _, ok := b.states.LoadAndDelete(sid); ok {
 		b.statesCount.Add(-1)
 		b.statesEvicted.Add(1)
 	}
 	b.lastTouch.Delete(sid)
+	// The lock goes last: from here on, an append takes a new one and no longer waits for this eviction.
+	b.sessionLocks.Delete(sid)
 	if b.cfg.OnEvict != nil {
 		safego.Run("sessionstore.onEvict", func() { b.cfg.OnEvict(sid) })
 	}
@@ -1125,9 +1144,6 @@ func (b *Bus) Drop(sid string) {
 	b.evictLocked(sid, false)
 	if b.cfg.Flusher != nil {
 		b.cfg.Flusher.DropFD(sid)
-	}
-	if b.cfg.Seqs != nil {
-		b.cfg.Seqs.Drop(sid)
 	}
 }
 

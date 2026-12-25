@@ -40,8 +40,10 @@ runtime, write a YAML, install it, and talk to it from the terminal.
    daemon is running at http://127.0.0.1:8000
    ```
 
-   `tide` talks to `http://127.0.0.1:8000`; set `TIDE_URL` to reach a
-   runtime elsewhere.
+   `tide` talks to the daemon at the `server.host` and `server.port` of
+   `~/.tide/config.yaml` (the same `${NAME}` values and `TIDE_SERVER__PORT`
+   override as `tided`), or to `http://127.0.0.1:8000` without that file;
+   set `TIDE_URL` to reach a runtime elsewhere.
 4. Pick a model. The example below runs one on your machine with
    [Ollama](https://ollama.com), so nothing leaves it:
 
@@ -50,10 +52,11 @@ runtime, write a YAML, install it, and talk to it from the terminal.
    ```
 
    Ollama serves a model with a 4096-token window unless you ask for more,
-   and when a conversation grows past it, Ollama drops its beginning
-   without an error: the agent forgets your first messages and, soon after,
-   its own instructions. Give the model a larger window once, under a name
-   of its own:
+   and cuts anything longer without an error. The runtime's instructions
+   and an app's tools alone often pass 4096 tokens, so with that window
+   even the first message reaches the model cut short, and it answers
+   nothing or forgets its instructions. Give the model a larger window
+   once, under a name of its own:
 
    ```bash
    printf 'FROM qwen2.5:7b\nPARAMETER num_ctx 16384\n' > Modelfile
@@ -221,7 +224,7 @@ providers documented in [Channels](40-channels.md). The
 
 A fourth value, `pipeline`, exists in the schema but the compiler
 rejects it outright (`mode: pipeline is not executed by the
-daemon`) - to chain apps together, use a `flow:` graph or `call_app`
+daemon`) - to chain steps together, use a `flow:` graph
 instead. See [Composition](22-composition.md).
 
 ## Using different providers
@@ -254,14 +257,6 @@ brain:
   backend: anthropic
   config:
     api_key: "{{secret.ANTHROPIC_API_KEY}}"
-
-# Anthropic via Claude Code OAuth
-brain:
-  provider: anthropic
-  model: claude-sonnet-4-5
-  backend: anthropic
-  config:
-    api_key: "claude-code"          # alias - reads ~/.claude/.credentials.json
 
 # Groq (fast inference)
 brain:

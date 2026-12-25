@@ -801,3 +801,38 @@ func TestCallApp_NoCaller(t *testing.T) {
 		t.Errorf("no caller should error")
 	}
 }
+
+func TestAskUser_ASkippedOrUnansweredQuestionIsNeverReadAsAPick(t *testing.T) {
+	for _, status := range []string{"skipped", "pending"} {
+		msg := "The user did not answer, they may later, so wait."
+		d := &meta.MetaDispatcher{AskUser: &fakeAskUser{err: meta.AskUserOutcome{Status: status, Message: msg}}}
+		out := d.Dispatch(context.Background(), runtime.ToolInvocation{
+			Name: "context_builder.ask_user",
+			Args: map[string]any{"question": "Pick two", "choices": []any{"a", "b", "c"}, "allow_multiple": true},
+		})
+		body := decodeJSONOutcome(t, out)
+		if body["status"] != status || body["user_response"] != msg || body["raw_response"] != nil {
+			t.Errorf("%s: the agent reads it as an answer: %+v", status, body)
+		}
+	}
+}
+
+func TestAskUser_PicksSentAsAListAreReadWhole(t *testing.T) {
+	d := &meta.MetaDispatcher{AskUser: &fakeAskUser{reply: `["Paris, France","Lyon"]`}}
+	out := d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.ask_user",
+		Args: map[string]any{"question": "Where?", "choices": []any{"Paris, France", "Lyon", "Nice"}, "allow_multiple": true},
+	})
+	body := decodeJSONOutcome(t, out)
+	if body["user_response"] != "User selected: Paris, France, Lyon" {
+		t.Errorf("a pick with a comma is cut, or the list is read as text: %+v", body)
+	}
+	d = &meta.MetaDispatcher{AskUser: &fakeAskUser{reply: `["Lyon"]`}}
+	out = d.Dispatch(context.Background(), runtime.ToolInvocation{
+		Name: "context_builder.ask_user",
+		Args: map[string]any{"question": "Where?", "choices": []any{"Paris", "Lyon"}, "allow_multiple": true},
+	})
+	if body := decodeJSONOutcome(t, out); body["user_response"] != "Lyon" {
+		t.Errorf("one pick sent as a list: %+v", body)
+	}
+}

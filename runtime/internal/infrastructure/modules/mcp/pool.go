@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -55,6 +56,7 @@ type serverEntry struct {
 	status    serverStatus
 	errMsg    string
 	createdAt time.Time
+	usedAt    atomic.Int64
 	lastPing  time.Time
 	toolsAt   time.Time
 	failures  int
@@ -87,11 +89,16 @@ type pool struct {
 	now        func() time.Time
 	rngMu      sync.Mutex
 	rng        *rand.Rand
+	// relisting holds the servers being listed again, and whether another change came meanwhile.
+	relistMu  sync.Mutex
+	relisting map[string]bool
+	onChange  func(owner)
 }
 
 func newPool(maxRetries int) *pool {
 	return &pool{
 		entries:    map[string]*serverEntry{},
+		relisting:  map[string]bool{},
 		maxRetries: maxRetries,
 		base:       time.Second,
 		maxWait:    30 * time.Second,
@@ -134,6 +141,7 @@ func (p *pool) connect(ctx context.Context, id string, spec connectSpec) (server
 		}
 	}
 
+	spec.changed = func() { p.toolsChanged(id) }
 	c, err := p.dialFn(ctx, spec)
 	c = share(c)
 	if err != nil {
@@ -152,14 +160,14 @@ func (p *pool) connect(ctx context.Context, id string, spec connectSpec) (server
 func (p *pool) refreshCaps(ctx context.Context, ent *serverEntry) {
 	tctx, cancel := context.WithTimeout(ctx, capTimeout)
 	defer cancel()
-	if tools, err := ent.conn.listTools(tctx); err == nil {
+	if tools, err := ent.conn.listTools(tctx); err == nil || len(tools) > 0 {
 		ent.tools = tools
 		ent.toolsAt = p.now()
 	}
-	if res, err := ent.conn.listResources(tctx); err == nil {
+	if res, err := ent.conn.listResources(tctx); err == nil || len(res) > 0 {
 		ent.resources = res
 	}
-	if pr, err := ent.conn.listPrompts(tctx); err == nil {
+	if pr, err := ent.conn.listPrompts(tctx); err == nil || len(pr) > 0 {
 		ent.prompts = pr
 	}
 }
@@ -240,7 +248,7 @@ func (p *pool) backoff(attempt int) time.Duration {
 // serverName is the name of a server as the app wrote it: a pool key also
 // holds a digest and a user id, which no message shows.
 func serverName(key string) string {
-	if i := strings.IndexAny(key, specKeySep+userKeySep+userHTTPKeySep); i >= 0 {
+	if i := strings.IndexAny(key, specKeySep+userKeySep+userHTTPKeySep+appKeySep); i >= 0 {
 		return key[:i]
 	}
 	return key
@@ -299,6 +307,7 @@ func (p *pool) acquire(id string) (mcpConn, func(), bool) {
 	if e == nil || e.status != statusConnected || e.conn == nil {
 		return nil, nil, false
 	}
+	e.usedAt.Store(p.now().UnixNano())
 	if s, ok := e.conn.(*sharedConn); ok {
 		s.hold()
 		return s.mcpConn, s.done, true
@@ -357,12 +366,66 @@ func (p *pool) live() []liveServer {
 	return out
 }
 
+func (e *serverEntry) lastUsed() time.Time {
+	last := e.createdAt
+	if u := e.usedAt.Load(); u > last.UnixNano() {
+		last = time.Unix(0, u)
+	}
+	return last
+}
+
+func (e *serverEntry) busy() bool {
+	s, ok := e.conn.(*sharedConn)
+	return ok && s.busy()
+}
+
+func openedOnDemand(id string) bool {
+	return strings.ContainsAny(id, appKeySep+userKeySep+userHTTPKeySep)
+}
+
+func (p *pool) touch(id string) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if e := p.entries[id]; e != nil {
+		e.usedAt.Store(p.now().UnixNano())
+	}
+}
+
+func (p *pool) closeIdle(idle time.Duration) []string {
+	if idle <= 0 {
+		return nil
+	}
+	cutoff := p.now().Add(-idle)
+	p.connMu.Lock()
+	defer p.connMu.Unlock()
+	p.mu.Lock()
+	var gone []*serverEntry
+	for id, e := range p.entries {
+		if openedOnDemand(id) && e.lastUsed().Before(cutoff) && !e.busy() {
+			gone = append(gone, e)
+			delete(p.entries, id)
+		}
+	}
+	p.mu.Unlock()
+	ids := make([]string, 0, len(gone))
+	for _, e := range gone {
+		if e.conn != nil {
+			_ = e.conn.close()
+		}
+		ids = append(ids, e.id)
+	}
+	return ids
+}
+
 func (p *pool) get(id string) (*serverEntry, bool) {
 	ent := p.getEntry(id)
 	return ent, ent != nil
 }
 
 func (p *pool) evictOldestUserConn(sep string, max int) {
+	if max <= 0 {
+		return
+	}
 	p.connMu.Lock()
 	defer p.connMu.Unlock()
 	p.mu.RLock()
@@ -374,8 +437,9 @@ func (p *pool) evictOldestUserConn(sep string, max int) {
 			continue
 		}
 		count++
-		if oldestID == "" || e.createdAt.Before(oldestAt) {
-			oldestID, oldestAt = id, e.createdAt
+		last := e.lastUsed()
+		if oldestID == "" || last.Before(oldestAt) {
+			oldestID, oldestAt = id, last
 		}
 	}
 	p.mu.RUnlock()
@@ -435,28 +499,19 @@ func (p *pool) healthCheck(ctx context.Context) []string {
 
 func (p *pool) refreshTools(ctx context.Context, every time.Duration) bool {
 	p.mu.RLock()
-	due := make([]*serverEntry, 0, len(p.entries))
-	for _, e := range p.entries {
+	due := make([]string, 0, len(p.entries))
+	for id, e := range p.entries {
 		if e.conn != nil && e.status == statusConnected && p.now().Sub(e.toolsAt) >= every {
-			due = append(due, e)
+			due = append(due, id)
 		}
 	}
 	p.mu.RUnlock()
 	changed := false
-	for _, ent := range due {
-		tctx, cancel := context.WithTimeout(ctx, capTimeout)
-		tools, err := ent.conn.listTools(tctx)
-		cancel()
-		if err != nil {
-			continue
+	for _, id := range due {
+		if ctx.Err() != nil {
+			break
 		}
-		p.mu.Lock()
-		if toolsFingerprint(tools) != toolsFingerprint(ent.tools) {
-			ent.tools = tools
-			changed = true
-		}
-		ent.toolsAt = p.now()
-		p.mu.Unlock()
+		changed = p.relist(id) || changed
 	}
 	return changed
 }

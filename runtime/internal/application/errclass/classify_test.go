@@ -84,3 +84,35 @@ func TestPermanent_MatchesTheClassifiersRetryVerdict(t *testing.T) {
 		}
 	}
 }
+
+func TestClassify_AMissingModelKeyIsAConfigurationErrorNotARetry(t *testing.T) {
+	for _, msg := range []string{
+		"runtime: the model key DEEPSEEK_API_KEY is not set for this app; set it with: tide secret set code-agent DEEPSEEK_API_KEY",
+		"runtime: this app uses your own keys but you have no deepseek credential — add one in Settings › Credentials, or turn BYOK off for this app",
+	} {
+		got := Classify(errors.New(msg))
+		if got.Code != "model_key_missing" || got.Retry || got.Category != "configuration" {
+			t.Fatalf("%q: %+v", msg, got)
+		}
+		if !strings.Contains(got.Error, "DEEPSEEK_API_KEY") && !strings.Contains(got.Error, "credential") {
+			t.Fatalf("the message keeps what to do: %q", got.Error)
+		}
+	}
+}
+
+func TestClassify_AProviderThatCannotBeReachedIsANetworkErrorSaidPlainly(t *testing.T) {
+	for _, raw := range []string{
+		"runtime: llm chat (iter 0): stream: provider error: rpc error: code = Unavailable desc = bifrost: failed to execute HTTP request to provider API",
+		"failed to execute HTTP request to provider API",
+		"circuit breaker open for provider vllm",
+	} {
+		info := Classify(errors.New(raw))
+		if info.Code != "network_error" || !info.Retry || info.Error != "Network error connecting to the AI provider." {
+			t.Errorf("%q: %+v", raw, info)
+		}
+	}
+	info := Classify(errors.New("runtime: llm chat (iter 3): stream: provider error: rpc error: code = Internal desc = bifrost: the upstream said no"))
+	if info.Error != "the upstream said no" {
+		t.Errorf("the runtime's own framing reaches the person: %q", info.Error)
+	}
+}

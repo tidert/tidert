@@ -139,7 +139,7 @@ Limits that apply to every app. An app sets its own under its
 | `runtime.max_concurrent_llm_calls` | `0` | Model calls in flight on the whole runtime. `0` = no cap. Set it to stay under a provider's rate limit. |
 | `runtime.max_agent_depth` | | Deepest chain of sub-agents. Tightens each app's `runtime.sub_agents`. |
 | `runtime.max_agents_per_session` | | Sub-agents one conversation may start in all. |
-| `runtime.max_call_app_depth` | `4` | Deepest chain of apps calling apps. |
+| `runtime.max_call_app_depth` | `4` | Read and shown by `GET /api/daemon/config`, but not applied in this version: an app does not call another app. |
 | `runtime.agent_message_max_hops` | `8` | Longest chain of `ask_agent` messages (A asks B, B asks C…), so two agents cannot keep asking each other. |
 | `runtime.agent_message_timeout` | `30m` | How long an `ask_agent` may stay unanswered before the asker is told it timed out. `0` = never. |
 | `runtime.streaming` | `true` | Stream model output as it is written. |
@@ -268,7 +268,7 @@ up end to end.
 | `auth.audience` | | Must be in the tokens' `aud`. |
 | `auth.user_id_claim` | `sub` | Claim holding the user id. |
 | `auth.jwks_refresh_interval` | `24h` | How often the keys are read again anyway. |
-| `auth.jwks_failure_backoff` | `30s` | Wait before trying again after the keys could not be read. |
+| `auth.jwks_failure_backoff` | `30s` | Wait before trying again after the keys could not be read. The runtime starts without the keys of a provider that is away, and refuses its tokens until they are read. |
 | `auth.jwt_leeway` | `1m` | Clock difference tolerated on a token's times. |
 | `auth.service_url` | | A TideRT auth service. Set, the runtime forwards `/auth/*` to it. |
 | `auth.dev_mode` | `false` | Lets requests with no token through, as an anonymous user. For tests on your machine only, never on a server. |
@@ -382,10 +382,22 @@ uses. Setting it also starts the embeddings worker.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `knowledge.vector.type` | | `qdrant`, `postgres` (pgvector) or `elasticsearch`. |
-| `knowledge.vector.dsn` | `database.dsn` | `postgres`: the database. Empty, with `database.driver: postgres`, the runtime's own. |
+| `knowledge.vector.dsn` | `database.dsn` | `postgres`: the database. Empty, with `database.driver: postgres`, the runtime's own; empty on any other driver, the daemon refuses to start. |
 | `knowledge.vector.url` | | `qdrant` or `elasticsearch`: the address (`http://127.0.0.1:6334`). |
 | `knowledge.vector.api_key` | | Their key. |
 | `knowledge.vector.index_name` | | Name of the collection or index. |
+
+## `mcp`
+
+Connections to the [MCP servers](../language/04d-mcp.md) the apps
+declare. Each user of each app gets their own connection, so what a
+server keeps between calls stays theirs.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `mcp.idle_timeout` | `30m` | Close a connection unused for this long. It reopens on the next call, and the server starts fresh. `0` keeps every connection open. A connection with a call in progress is never closed. |
+| `mcp.max_local_processes` | `0` | Most local server processes open at once, `0` = no cap. Past it, the least recently used is closed. |
+| `mcp.max_remote_connections` | `0` | Same, for remote servers. |
 
 ## `tool_search`
 
@@ -400,6 +412,7 @@ descriptions to `url`.
 | `tool_search.decision.url` | | A decision endpoint: your gateway's `/v1/decisions`, or another compatible one. |
 | `tool_search.decision.model` | | Model at that endpoint. |
 | `tool_search.decision.api_key_env` | | Name of the environment variable holding its key. The key itself never goes in the file. |
+| `tool_search.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#gateway-tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
 | `tool_search.decision.candidates` | `20` | Best results it reorders. |
 | `tool_search.decision.timeout` | `2s` | Longest wait; past it the search keeps its own order. |
 
@@ -412,6 +425,7 @@ The decision model the [guard](../language/43-guard.md) asks.
 | `guard.decision.url` | | A decision endpoint, as for tool search. |
 | `guard.decision.model` | | Model at that endpoint. |
 | `guard.decision.api_key_env` | | Name of the environment variable holding its key. |
+| `guard.decision.user_token` | `false` | Send the token the runtime signs for the user ([`auth.gateway_tokens`](#gateway-tokens)) instead of the key, so your gateway files the request under that user. Only for your own gateway. |
 | `guard.decision.timeout` | `2s` | Longest wait; past it the guard's `on_failure` applies. |
 
 ## `replay`
@@ -485,5 +499,9 @@ ignore `voice.livekit`.
 | --- | --- |
 | `TIDE_GATEWAY_SERVICE_SECRET` | Shared with the gateway; see `auth.gateway_tokens`. |
 | `TIDE_CONTEXT_<NAME>` | One [context setting](../language/06-context-management.md#daemon-settings-config-file-or-environment); wins over `runtime.context`. |
+| `TIDE_SANDBOX` | `bwrap` runs agent commands in a bubblewrap sandbox (Linux); unset runs them as is. See [Security 6](../tutorial/security-06-sandbox.md). |
+| `TIDE_SANDBOX_NETWORK_APPS` | With the sandbox: the only apps whose commands reach the network, comma-separated; unset lets all. |
+| `TIDE_SANDBOX_PROBE_ADDR` | With the sandbox: an internal address networked commands must not reach; commands are refused if they can. |
+| `TIDE_SANDBOX_LIMITS` | With the sandbox: `prlimit` options for each command, replacing `--fsize=2147483648 --nofile=4096 --core=0`. |
 | `GOMEMLIMIT`, `GOGC` | Go's memory settings; replace the `local` profile's. |
 | `HTTPS_PROXY`, `HF_ENDPOINT` | Used to download the embeddings model. |

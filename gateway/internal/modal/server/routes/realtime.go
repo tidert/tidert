@@ -150,11 +150,7 @@ func (h *RealtimeHandler) Open(w http.ResponseWriter, r *http.Request) {
 
 	resolved, err := h.Registry.ResolveRealtime(sessionCtx, model)
 	if err != nil {
-		if modal.IsUnsupported(err) {
-			writeJSON(w, http.StatusBadRequest, errPayload("model_unsupported", err.Error()))
-			return
-		}
-		writeJSON(w, http.StatusBadRequest, errPayload("model_resolve_failed", err.Error()))
+		writeResolveError(w, err)
 		return
 	}
 
@@ -457,6 +453,7 @@ func (h *RealtimeHandler) recordUsage(ctx context.Context, r *http.Request, mode
 		Attempts:             1,
 	}
 	c.bill(&e)
+	setCaller(&e, r)
 	h.Recorder.Record(e)
 	if h.GlobalCost != nil && c.charge.Upstream > 0 {
 		h.GlobalCost.Record(c.charge.Upstream)

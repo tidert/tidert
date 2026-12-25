@@ -24,6 +24,96 @@ Those two text files contain the complete request shapes, SSE events, and your
 agent's own client tools, slash commands, and features.
 :::
 
+## A chat in five events
+
+A working chat handles five events. Everything else on this page is for when
+you want more: tool cards, reasoning, sub-agents, workspaces. You can add it
+later, and you can ignore any event you do not handle.
+
+| Event | What it carries | What your interface does |
+| --- | --- | --- |
+| `conversation` | `id` | Keep the id: every later call names it. First frame of the stream. |
+| `text.delta` | `text` | Append the text to the agent's answer. |
+| `approval.requested` | `id`, `kind`, `question`, `choices`, `form`... | Show the card and wait for the user. The stream ends here; the answer starts the next one. |
+| `error` | `code`, `message`, `retryable` | Show `message`, safe to display as is. Offer Retry when `retryable` is `true`. |
+| `turn.ended` | `status`: `done`, `errored` or `interrupted` | The agent is done: let the user type again. |
+
+The whole client, with no SDK, in TypeScript that runs unchanged in
+browsers, Node 20+, Bun, Deno, Electron and Tauri:
+
+```ts
+const BASE = "https://agents.example.com";
+const TOKEN = "<client token from your backend>";
+
+type Event = { type: string; [field: string]: any };
+
+async function* send(path: string, body: object): AsyncGenerator<Event> {
+  const res = await fetch(BASE + path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, stream: true }),
+  });
+  if (!res.ok || !res.body) throw new Error((await res.json()).error.message);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value.replace(/\r\n/g, "\n");
+    let end: number;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const frame = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const type = /^event: ?(.*)$/m.exec(frame)?.[1];
+      const data = /^data: ?(.*)$/m.exec(frame)?.[1];
+      if (type && data) yield { type, ...JSON.parse(data) };
+    }
+  }
+}
+
+let conversation = "";
+
+async function turn(path: string, body: object, ui: Ui) {
+  for await (const event of send(path, body)) {
+    switch (event.type) {
+      case "conversation": conversation = event.id; break;
+      case "text.delta": ui.append(event.text); break;
+      case "approval.requested": ui.ask(event); break;
+      case "error": ui.fail(event.message, event.retryable); break;
+      case "turn.ended": ui.done(event.status); break;
+    }
+  }
+}
+
+interface Ui {
+  append(text: string): void;
+  ask(card: Event): void;
+  fail(message: string, retryable: boolean): void;
+  done(status: string): void;
+}
+
+export const chat = {
+  start: (agent: string, message: string, ui: Ui) =>
+    turn("/v1/conversations", { agent, message }, ui),
+  say: (message: string, ui: Ui) =>
+    turn(`/v1/conversations/${conversation}/messages`, { message, supersede_approvals: true }, ui),
+  answer: (card: Event, reply: object, ui: Ui) =>
+    turn(`/v1/conversations/${conversation}/approvals/${card.id}`, reply, ui),
+};
+```
+
+What `reply` holds depends on the card's `kind`:
+
+| `kind` | Show | Send as `reply` |
+| --- | --- | --- |
+| `question` | `question`, then `choices` as buttons, a `form`, or a text box | `{"answer": "..."}`, `{"answer": ["...", "..."]}` when `allow_multiple` is `true`, `{"answer": {...}}` for a `form`; `{"decision": "deny"}` to skip. See [Question](#question-kind-question). |
+| `tool_call` | `action` and `reason`: what the agent wants to do | `{"decision": "approve"}` or `{"decision": "deny"}` |
+| `mode_switch` | a bar: `from_label` to `to_label`, applied after `timeout_ms` | nothing to accept, and the stream goes on; `{"decision": "deny"}` cancels the switch |
+| `client_tool` | nothing: your code runs the tool | `{"output": ...}`. Only agents given [your own tools](#a-tool-your-interface-runs) send it. |
+
+`say` with `supersede_approvals: true` lets the user type instead of answering
+a card: the runtime declines what was waiting and starts the new turn.
+
 ## Architecture: direct client token or backend proxy
 
 Choose one of two transport topologies:
@@ -158,8 +248,13 @@ Key request fields:
 
 - **`stream: true`**: responds directly as `text/event-stream`. On
   `POST /v1/conversations` and `POST .../messages`, the first SSE frame is
-  `event: conversation` carrying the conversation `id` and `message` metadata,
-  followed by live turn events until `turn.ended` or `approval.requested`.
+  `event: conversation`: the conversation as `GET /v1/conversations/{id}`
+  returns it, with `status: "running"` and `message` (`id`, `client_message_id`,
+  `role`, `queued`) for the message just sent. When it opens the conversation,
+  it also carries `user`. Live turn events follow until `turn.ended` or
+  `approval.requested`. If the message cannot be sent, the frame keeps the
+  conversation's own `status`, has no `message`, and an `event: error` ends the
+  stream; the conversation exists all the same.
 - **`supersede_approvals: true`**: if the conversation was paused on pending
   approvals or questions and the user types a new instruction instead of
   clicking Approve, the runtime declines the stale approvals automatically
@@ -180,36 +275,73 @@ Every SSE frame has an `event:` line and a `data:` JSON line carrying `seq`
 (journal sequence number) and `at` (RFC 3339 UTC timestamp). Top-level
 conversation events also carry `id: <seq>` for `Last-Event-ID` resumption.
 
+This table is the full list of what `/v1` sends today. New events, fields and
+values may be added in any release, never removed or renamed (see
+[the `/v1` promise](../versioning.md#the-v1-api)): ignore what you do not
+know.
+
 | Event | Fields in `data` | UI action |
 | --- | --- | --- |
-| `conversation` | `id`, `agent`, `status`, `message` | Capture the conversation `id` (emitted first when `stream: true` opens or continues a conversation). |
+| `conversation` | `id`, `agent`, `status`, `title`, `created_at`, `last_seq`, `pending_approvals`, `context_window`, `usage`, `message`, `user` (on open only) | Capture the conversation `id` and reconcile the optimistic bubble with `message.client_message_id` (emitted first when `stream: true` opens or continues a conversation; never on `/events`). |
 | `turn.started` | `seq`, `at` | Show working indicator and enable the Stop button. |
 | `thinking.delta` | `text` | Append to a collapsible reasoning block (omitted when `show_work: false`). |
 | `text.delta` | `text` | Append streaming text to the active assistant message. |
-| `message` | `id`, `role`, `content`, `reasoning`, `client_message_id`, `attachments`, `from` | Finalize the user or assistant message (`content` holds the full text streamed by `text.delta`, and `reasoning` holds non-streamed thinking blocks when provided). |
+| `message` | `role` (`user` or `assistant`), `content`, `reasoning`, `client_message_id`, `attachments`, `from` | Finalize the user or assistant message (`content` holds the full text streamed by `text.delta`, and `reasoning` holds non-streamed thinking blocks when provided). A user message always has `client_message_id`: yours, or one the runtime makes when you sent none. `attachments` lists `{hash, mime, size, name}`. `from` (`{agent, conversation, kind}`, `kind` being `agent_message` or `agent_reply`) marks a message another agent wrote into this conversation: it has `role: "user"`, but no person wrote it. |
 | `conversation.updated` | `title` | Update the conversation title in the sidebar as soon as auto-titling completes. |
-| `usage.updated` | `input_tokens`, `output_tokens`, `reasoning_tokens`, `cache_read_tokens`, `cache_write_tokens`, `used_tokens` | Update live step token counters and execution trace metrics during the turn. |
-| `context` | `tokens`, `window`, `limit`, `pressure`, `window_known`, `compact_at`, `breakdown` | Update the circular context window gauge and its [part-by-part breakdown](../language/06-context-management.md#what-the-context-is-made-of) (`instructions`, `tools`, `summary`, `recalls`, `user`, `last_user`, `assistant`, `tool_calls`, `tool_results`, `media`, `framing`). Sent after each turn. |
+| `usage.updated` | `input_tokens`, `output_tokens`, `reasoning_tokens`, `cache_read_tokens`, `cache_write_tokens`, `used_tokens` | Sent once per turn, after its last model call. The first five are the turn's totals over all its model calls; `used_tokens` is the prompt plus the answer of the last call. A field that is zero is left out. |
+| `context` | `tokens`, `window`, `limit`, `pressure`, `window_known`, `compact_at`, `breakdown` | Update the circular context window gauge and its [part-by-part breakdown](../language/06-context-management.md#what-the-context-is-made-of) (`total`, `instructions`, `tools`, `summary`, `recalls`, `user`, `last_user`, `assistant`, `tool_calls`, `tool_results`, `media`, `framing`; `exact` is `false` while a part is still being counted). Sent each time the context changes, so several times in a turn. `window` and `compact_at` are left out while the model's window is unknown (`window_known: false`); `limit` and `pressure` are then `0`. |
 | `tool.call` | `id`, `name`, `tool`, `server`, `intent`, `arguments` | Finalize parsed tool arguments and mark execution active on step `id` (use `intent` when present, or `tool` and `server`). |
-| `tool.progress` | `id`, `name`, `tool`, `server`, `status`, `detail`, `output`, `live_tokens` | Upsert or update tool step `id` in real time: `status: "streaming"` arrives immediately as the model begins generating a tool call's JSON arguments (`detail`, `live_tokens`) before `tool.call`, and `status: "running"` streams live command `output` during execution. |
-| `tool.result` | `id`, `name`, `tool`, `server`, `status`, `duration_ms`, `output`, `result`, `diff`, `error` | Mark the tool step `completed` or `errored` using `duration_ms` for exact tool execution time. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. |
-| `turn.retry` | `attempt`, `max`, `message`, `retry_in_ms`, `code` | Update one transient retry banner in place and clear it as soon as the turn resumes or ends. |
+| `tool.progress` | `id`, `name`, `tool`, `server`, `status`, `detail`, `live_tokens`, `progress`, `total` | `status: "running"`: the tool says how far it has gone, `progress` out of `total` when it knows it, with a short text in `detail`. `status: "streaming"`: the model is writing a call's arguments, before `tool.call`, with the same `id` and `name`; `detail` is a short preview (a path, a command) and `live_tokens` grows. Upsert the step by `id`. Inside `run_parallel`, each finished sub-call also sends one, `id` being `<call id>:<index>` and `status` `completed` or `errored`. A command's output is not streamed: it arrives in `tool.result`. |
+| `tool.result` | `id`, `name`, `tool`, `server`, `status` (`completed` or `errored`), `duration_ms`, `output`, `result`, `diff`, `files`, `error` | Mark the tool step done. `duration_ms` is the tool's own run time, without an approval wait. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. A call the user denied ends here with `status: "errored"` and an `error` that says so. |
+| `turn.retry` | `attempt`, `max`, `message`, `retry_in_ms`, `code` | Update one transient retry banner in place and clear it as soon as the turn resumes or ends. `attempt` is the try about to start, after `retry_in_ms` (2 for the first retry), out of `max` tries in all; `code` and `message` are those of the [`error` event](#error-codes-on-the-error-event). |
 | `mode.changed` | `mode`, `label` | Update the active mode selector in the composer. |
-| `widget.updated` | `id`, `kind`, `state` | Render or update a declarative UI widget. |
-| `preview.updated` | `id`, `url`, `status`, `payload` | Open or refresh a live preview pane. |
-| `plan.updated` | `goal` or `todo` (`{id, status, title?}`) | Update the task checklist or goal banner (preserve existing `title` when status-only updates omit `title`). |
-| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`), `action`, `tool`, `server`, `call_id`, `params`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `allow_custom`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
+| `widget.updated` | `id`, `kind`, `state` | Reserved: no part of the runtime sends it today. |
+| `preview.updated` | `id`, `url`, `status`, `payload` | Reserved: no part of the runtime sends it today. |
+| `plan.updated` | `goal` or `todo` (`{id, status, title?}`, `status` being `pending`, `in_progress`, `completed`, `done` or `blocked`) | Update the task checklist or goal banner (preserve existing `title` when status-only updates omit `title`). |
+| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`, `connect`, `secret`), `action`, `tool`, `server`, `call_id`, `params`, `risk`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `recommended`, `allow_multiple`, `allow_custom`, `min_select`, `max_select`, `default`, `placeholder`, `multiline`, `accept_files`, `connector`, `secret_key`, `help_url`, `form`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. A question's fields and how to answer it are in [Question](#question-kind-question). Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
 | `approval.resolved` | `id`, `decision` (`approved`, `denied`, `answered`), `scope`, `reason` | Collapse the interactive controls and show the recorded outcome (`scope: "session"` when resolved with `approve_always`). |
-| `queue.updated` | `action` (`queued`, `started`, `cancelled`, `cleared`), `id`, `client_message_id`, `message`, `position`, `inject` | Update the live queued-messages bar above the composer; cancel any queued item mid-turn via `DELETE /v1/conversations/{id}/queue/{id}`. |
-| `agent.started` | `run`, `agent`, `conversation`, `task` | Show a sub-agent activity card. |
-| `agent.progress` | `run`, `status`, `current_tool`, `tool_calls`, `duration_ms`, `usage` | Update sub-agent tool count and elapsed duration. |
-| `agent.ended` | `run`, `status`, `result`, `error`, `duration_ms`, `usage` | Complete the sub-agent card. |
-| `task.updated` | `task_id`, `status`, `tool`, `label`, `elapsed_ms`, `error` | Update background job indicator. |
-| `file.changed` | `path`, `action` (`created`, `modified`, `deleted`), `size` | Refresh the workspace file tree or open preview pane. |
+| `queue.updated` | `action` (`queued`, `started`, `cancelled`, `cleared`), `id`, `client_message_id`, `message`, `position`, `inject`, `attachment_count` | Update the live queued-messages bar above the composer; cancel any queued item mid-turn via `DELETE /v1/conversations/{id}/queue/{id}`. |
+| `agent.started` | `run`, `child_conversation`, `child_agent`, `agent`, `conversation`, `parent_run`, `task` | Show a sub-agent activity card. `child_conversation` is the run's own conversation: open it to follow the run and answer its questions ([Sub-agents](./api-conversations.md#sub-agents)). |
+| `agent.progress` | `run`, `child_conversation`, `child_agent`, `agent`, `conversation`, `parent_run`, `status`, `current_tool`, `tool_calls`, `duration_ms`, `usage` | Update sub-agent tool count and elapsed duration. |
+| `agent.ended` | `run`, `child_conversation`, `child_agent`, `agent`, `conversation`, `parent_run`, `status`, `result`, `error`, `tool_calls`, `duration_ms`, `usage` | Complete the sub-agent card. |
+| `task.updated` | `task_id`, `status` (`running`, `completed`, `errored`, `cancelled`), `tool`, `label`, `error` | Every `bash.run` and `http.download` runs as a task, so each sends `running` then its end, next to its `tool.call` and `tool.result`. One still running after two minutes moves to the background: the turn goes on, and its later `task.updated` tells when it ends. |
+| `file.changed` | `path`, `action` (`created`, `modified`, `deleted`), `size` | A file of the conversation folder changed through the `/v1` file routes (an upload, a write, a move, a delete). A file the agent writes with its tools shows in that tool's `tool.result` (`diff`, `files`) instead. |
 | `context.compacting` | `cutoff_seq`, `reason`, `strategy`, `used_tokens` | Show an animated `Compacting context...` status step inside the active turn rollup header and composer status bar while compaction runs. |
 | `context.compacted` | `cutoff_seq`, `used_tokens`, `tokens_freed` | Clear the compacting spinner, record the completed compaction step, and update the context usage gauge. |
-| `error` | `code`, `message`, `retryable` | Show a user-safe failure notice (`message` is already sanitized for user display, e.g. `daemon_restarted`); offer a one-click Retry when `retryable` is `true`. |
+| `error` | `code`, `message`, `retryable` | Show a user-safe failure notice (`message` is already sanitized for user display, e.g. `daemon_restarted`); offer a one-click Retry when `retryable` is `true`. The codes are [listed below](#error-codes-on-the-error-event). |
 | `turn.ended` | `status` (`done`, `errored`, `interrupted`) | Hide the working indicator and re-enable input. |
+
+### Error codes on the `error` event
+
+`retryable` is `true` only for `rate_limited`, `service_unavailable`,
+`network_error`, `timeout`, `provider_error`, `session_busy`, `turn_stalled`
+and `daemon_restarted`: sending the same message again may work. Every other
+code needs a change first.
+
+| `code` | Meaning |
+| --- | --- |
+| `model_key_missing` | The agent's model key is not set: `tide secret set <agent> <NAME>`, or a BYOK credential is missing. |
+| `auth_error` | The provider refused the key or token. |
+| `insufficient_balance`, `subscription_required` | The account's balance or subscription stops the call. |
+| `model_not_found_at_provider`, `model_not_in_gateway_catalog`, `model_not_provided_by_tide`, `model_unavailable` | The model name is wrong, or the gateway or provider does not serve it. |
+| `context_overflow` | The conversation no longer fits the model's window. |
+| `invalid_argument` | The provider rejected the request's parameters. |
+| `permission_denied` | A permission check refused the step. |
+| `provider_refused`, `provider_error` | The provider refused the request or failed. |
+| `rate_limited` | The provider limits the rate; wait a moment. |
+| `network_error` | The provider could not be reached. |
+| `service_unavailable` | The service is unavailable for now. |
+| `session_busy` | Another turn holds the conversation. |
+| `turn_stalled` | A tool or model call made no progress within the safety window. |
+| `agent_loop_killed` | The agent kept calling the same failing tool; the turn was stopped. |
+| `daemon_restarted` | The runtime restarted before the turn finished. |
+| `join_refused`, `member_unavailable` | On a channel conversation, a member could not join or answer. |
+| `internal_error` | Anything else; `message` says what happened. |
+| `agent_error` | An error recorded without a code; `message` says what happened. |
+
+For an end user of a published agent, the `message` of a billing,
+configuration or authentication error is "This assistant is not available
+right now.", never its cause.
 
 ### Clean tool names and parsed results
 
@@ -239,7 +371,7 @@ Follow these eight rules in your client state reducer:
    a raw UUID). Each entry returned by `GET /v1/conversations` includes `status`
    (`"idle"`, `"running"`, or `"waiting_approval"`), and subscribing to
    `GET /v1/events` streams `turn.started`, `approval.requested`,
-   `approval.decided`, `conversation.updated`, and `turn.ended` tagged with
+   `approval.resolved`, `conversation.updated`, and `turn.ended` tagged with
    `"conversation": "<id>"` across all user sessions so your history sidebar
    keeps live running spinners and auto-generated titles updated even when the
    user switches to another conversation. Automatic session titling runs
@@ -260,9 +392,9 @@ Follow these eight rules in your client state reducer:
    full the *current* model prompt window is right now — drive your circular
    context gauge directly from `event: context` so it updates automatically
    after every step without requiring a click. By contrast, `usage.updated`
-   streams per-LLM-call billing deltas (`input_tokens`, `output_tokens`,
-   `reasoning_tokens`, `cache_read_tokens`, `cache_write_tokens`) during a live
-   turn, and `GET /v1/conversations/{id}/messages?include=parts` attaches
+   arrives once at the end of a turn with its token totals (`input_tokens`,
+   `output_tokens`, `reasoning_tokens`, `cache_read_tokens`,
+   `cache_write_tokens`), and `GET /v1/conversations/{id}/messages?include=parts` attaches
    aggregated per-turn `usage` (`input_tokens`, `output_tokens`, `llm_calls`,
    `reasoning_tokens`, `cache_read_tokens`) to each `role: "user"` message so
    historical reloads and per-turn trace summaries always display exact input
@@ -379,27 +511,227 @@ To reject with feedback the agent can act on:
 
 ### Question (`kind: "question"`)
 
-When the agent calls `ask_user`, `approval.requested` carries `question`,
-`choices`, and `allow_custom`:
+The agent asks the user something with its `ask_user` tool (the app grants it
+with `- { module: context_builder, tools: [ask_user] }` under
+`tools.capabilities.grant`). The turn waits, and the question arrives as
+`approval.requested` with `kind: "question"`. The same object is in the
+conversation's `pending_approvals` while it waits, and in the `approval` parts
+of `GET /v1/conversations/{id}/messages?include=parts` afterwards, so a page
+reloaded in the middle shows the same form.
 
 ```json
 {
-  "id": "0b1b...",
+  "id": "0bbbb298-...",
   "kind": "question",
-  "question": "Notify the artist?",
-  "choices": ["Yes, by email", "Yes, by SMS", "No"],
-  "allow_custom": true
+  "response_type": "answer",
+  "action": "",
+  "params": {},
+  "question": "Pick two colours",
+  "choices": ["red", "green", "blue"],
+  "allow_multiple": true,
+  "allow_custom": true,
+  "min_select": 2,
+  "max_select": 2,
+  "default": "red",
+  "placeholder": "or type one",
+  "multiline": true,
+  "accept_files": true,
+  "created_at": "2026-12-25T03:29:07Z"
 }
 ```
 
-Submit the user's answer directly with `answer` (which implies
-`decision: "approve"`):
+A field without a value is left out. Ignore `action` and `params`, which
+serve tool approvals.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The question's id: answer at `POST /v1/conversations/{id}/approvals/{question id}`. |
+| `question` | string | The text to show. |
+| `response_type` | string | `answer` (the user answers), `approval` (the user approves or rejects what `content` shows), `plan` (the user reviews a plan, see [Plan review](#plan-review-and-multi-plan-revisions-kind-question-response_type-plan)), `connect` (the user connects a service, see [Connect a service](#connect-a-service-response_type-connect)) or `secret` (the user gives a key, see [Give a secret](#give-a-secret-response_type-secret)). |
+| `content` | string, Markdown | With `answer`: a text for the user to edit in place; their answer is the edited text. With `approval`: what they approve. With `plan`: the plan. |
+| `choices` | array of strings | Options to tap. |
+| `allow_multiple` | boolean | With `choices`: several may be picked. |
+| `min_select`, `max_select` | integer | With `allow_multiple`: how many picks, at least and at most. |
+| `recommended` | string | With `choices`: the option the agent suggests. |
+| `allow_custom` | boolean | With `choices` or `form`: the user may also type an answer that is not offered. Present on every question that has `choices` or `form`. |
+| `default` | string | Prefill the answer with it. |
+| `placeholder` | string | Hint shown in the empty answer field. |
+| `multiline` | boolean | The answer is long: offer a text area. |
+| `accept_files` | boolean | The user may answer with photos or files, see [Answer with files](#answer-with-files). |
+| `form` | array of fields | Several answers at once, see [Forms](#forms). |
+| `connector` | string | With `connect`: the id of the connector to connect. |
+| `secret_key` | string | With `secret`: the name the value is stored under, such as `STRIPE_API_KEY`. |
+| `help_url` | string | With `secret`: a page that tells the user where to find the value. |
+| `approve_label`, `deny_label` | string | Button texts for `approval` and `plan`, 40 characters at most. |
+| `steps` | array | With `plan`: `[{"title": "...", "detail": "..."}]`, `detail` optional. |
+| `created_at` | string | When it was asked. |
+| `turn_ended` | boolean | In `pending_approvals` only: no turn waits for it any more (see below). |
+
+#### Answer
+
+`POST /v1/conversations/{id}/approvals/{question id}`. Send `answer` in the
+shape of the question: a string, an array of strings for several choices, or
+an object for a form. It implies `"decision": "approve"`. Add `"stream": true`
+or `"wait": <seconds>` to follow the turn that goes on.
+
+| Question | Body | What the agent reads |
+| --- | --- | --- |
+| Typed or one choice | `{"answer": "Yes, by email"}` | the text |
+| Several choices (`allow_multiple: true`) | `{"answer": ["Paris, France", "Lyon"]}` | `User selected: Paris, France, Lyon`; a single pick reads as that pick |
+| `content` to edit | `{"answer": "<the edited text>"}` | the text, and whether it differs from `content` |
+| `form` | `{"answer": {"shop_name": "Awa Shop", "opening_year": 2019}}`: one key per field `name` | each value, typed by its field (see [Forms](#forms)) |
+| `response_type: "approval"` | `{"decision": "approve"}` or `{"decision": "deny"}`, with an optional `reason` | approved or rejected, with the `reason` |
+| Skipped by the user | `{"decision": "deny"}`, with an optional `reason` | that the user skipped it, which tells it not to ask again |
+
+The runtime refuses an answer that does not fit its question, with `422` and
+the field at fault, before the agent sees it:
+
+| Sent | `fields` |
+| --- | --- |
+| An array to a question without `allow_multiple: true` choices, or an object to a question without `form` | `answer` |
+| Fewer picks than `min_select`, more than `max_select`, or a pick outside `choices` when `allow_custom` is `false` | `answer` |
+| An object without a `required` field of the form, or with it empty (`""`, `null`, `[]`) | `answer.<field name>` |
+| A form value that does not fit its field (see [Forms](#forms)) | `answer.<field name>` |
+| A number, a boolean, or an array holding something other than strings | `answer` |
+
+Clients written before arrays and objects were accepted keep working: the
+picks joined with commas in one string (`"red, green"`), and the form object
+encoded as a JSON string, are read as before and checked by nothing. A pick
+that itself contains a comma cannot be told apart from two picks in that
+older form: send an array.
+
+#### Forms
+
+Each field of `form` is an object. The runtime fills `name` and turns the type
+names an agent may write (`string`, `int`, `yesno`, `whatsapp`, `dropdown`...)
+into the ones below before the question reaches you.
+
+| Field key | Meaning |
+| --- | --- |
+| `name` | Key of this field in the answer object. Always present. |
+| `label` | Text to show; show `name` when absent. |
+| `type` | `text`, `textarea`, `number`, `integer`, `boolean`, `select`, `multiselect`, `email`, `url`, `date`, `time`, `phone`, `location`, `hours`, `password`, `range`, `rating` or `photo`. Absent: a text field, or a `select` when `options` is given. Another value is passed as the agent wrote it: show a text field. |
+| `options` | Strings to choose from for `select` and `multiselect`; for `photo`, image URLs to show as pictures. |
+| `required` | The user must fill it. |
+| `description` | Help text under the field. |
+| `placeholder`, `default` | As on the question, for this field. |
+| `allow_custom` | `select` and `multiselect`: a value not in `options` is accepted. |
+| `min`, `max`, `step` | `number`, `range`, `rating`. |
+| `min_length`, `max_length`, `pattern` | Text fields: length bounds and a regular expression. |
+| `country`, `countries` | `phone`: the default country (ISO code such as `CI`) and the only countries offered. |
+
+Sent as an object, the answer must hold every `required` field. A field left
+empty (`""`, `null` or `[]`) is not checked further. The runtime refuses a
+filled value that does not fit its field, with `422` and
+`fields["answer.<name>"]` saying what it expects:
+
+| Field | Value accepted |
+| --- | --- |
+| `number`, `range`, `rating` | A number, or a string that reads as one (`"4.5"`), within `min` and `max` |
+| `integer` | The same, with no fractional part |
+| `boolean` | `true`, `false`, or one of the strings `true`, `yes`, `1`, `on`, `y`, `false`, `no`, `0`, `off`, `n` |
+| `select` | A string; one of `options` when `allow_custom` is `false` |
+| `multiselect` | An array of strings; each one of `options` when `allow_custom` is `false` |
+| `email` | A bare address, such as `awa@example.com` (not `Awa <awa@example.com>`) |
+| `url` | An absolute URL, such as `https://example.com` or `mailto:awa@example.com` |
+| `date` | `YYYY-MM-DD` |
+| `time` | `HH:MM` or `HH:MM:SS` |
+| `text`, `textarea`, `password` | A string |
+
+Any text value is also held to `min_length` and `max_length`, counted in
+characters, and to `pattern`, which must match the whole value. A `pattern`
+the runtime cannot read as RE2 (Go) syntax, such as one with a lookahead, is
+not checked: check it in your form. `phone`, `location`, `hours` and `photo`
+values are checked only against those three keys. A key that is not a field of
+the form reaches the agent as sent.
+
+In the answer object, `number`, `range` and `rating` values are read as
+numbers, `integer` as whole numbers and `boolean` as true or false, so
+`"2019"` reaches the agent as `2019`. Every other value reaches it as you send
+it: a `photo` field's value is the chosen URL, or `"none"`.
+
+#### Answer with files
+
+On a question with `accept_files: true`, upload the files with `POST /v1/files`
+and send them as a message with `"mid_turn_mode": "answer"`:
 
 ```json
-{"answer": "Yes, by email", "stream": true}
+{
+  "message": "red and blue",
+  "mid_turn_mode": "answer",
+  "attachments": [{ "hash": "c414cd0e...", "name": "red.png" }]
+}
 ```
 
-Send `{"decision": "deny", "stream": true}` if the user dismisses the question.
+The text answers the question and the files reach the agent in the same turn.
+A message sent without `"mid_turn_mode": "answer"` answers no question: it
+waits in the queue until the question is answered.
+
+#### Connect a service (`response_type: "connect"`)
+
+The agent asks the user to connect one of the agent's connectors with its
+`request_connection` tool, which the app grants only by naming it:
+`- { module: context_builder, tools: [request_connection] }`. `connector` names a server declared under
+`tools.modules.mcp` with a per-user `auth` (`oauth2` or `host_token`), as
+listed by `GET /v1/agents/{agent}/connectors`, and `question` says why.
+
+```json
+{
+  "id": "c401dc66-...",
+  "kind": "question",
+  "response_type": "connect",
+  "question": "Connect your CRM so I can read your clients",
+  "connector": "crm"
+}
+```
+
+1. Connect it with `POST /v1/agents/{agent}/connectors/{connector}/connect`
+   (see [User connectors](./api-agents-and-files.md#user-connectors)).
+2. Approve the card: `{"decision": "approve"}`. While the connector is not
+   connected for this user, the approval is refused with `409
+   connector_not_connected`, and the card stays open.
+3. If the user gives up, send `{"decision": "deny"}`, with an optional `reason`.
+
+The agent then reads that the connector is connected, or that the user did
+not connect it.
+
+#### Give a secret (`response_type: "secret"`)
+
+The agent asks the user for a key or a token with its `request_secret` tool, granted only by naming it
+(`tools: [request_secret]`). Show a masked field, with `placeholder` as its
+label and `help_url` as a link when there is one.
+
+```json
+{
+  "id": "60a0f7af-...",
+  "kind": "question",
+  "response_type": "secret",
+  "question": "I need your Stripe key to read payments",
+  "placeholder": "Stripe secret key",
+  "secret_key": "STRIPE_API_KEY",
+  "help_url": "https://dashboard.stripe.com/apikeys"
+}
+```
+
+Approve with the value in `secret`:
+
+```json
+{"secret": "sk_live_...", "stream": true}
+```
+
+The runtime stores it for the user who owns the conversation, under
+`secret_key`, where the agent's app reads it as `{{secret.STRIPE_API_KEY}}`.
+The value is never written to the conversation, its events or its history,
+and the agent only learns that it was saved. `secret` is required to approve
+(`422` without it), refused on any other question, and limited to 16384
+bytes; `answer` is refused on this card, since an answer is recorded. Send
+`{"decision": "deny"}` if the user does not give it.
+
+#### A question no one answers
+
+The agent waits one hour (3600 seconds) unless its `ask_user` call sets another `timeout`.
+Then its turn ends, and the question stays in `pending_approvals` with
+`turn_ended: true`: an answer given later starts a new turn with it.
 
 ### Plan review and multi-plan revisions (`kind: "question"`, `response_type: "plan"`)
 
@@ -415,8 +747,8 @@ its own `id`, status, and edited content in history.
   pass `"decision": "approve"`, optional `"answer"` containing the user's edited
   Markdown document, and optional `"mode"` (such as `"build"`) so the runtime
   switches modes and resumes execution immediately. `mode` is accepted only on a
-  plan approval (`422` on any other action), and the previous mode is restored
-  when the approval itself fails:
+  plan approval or a `mode_switch` (`422` on any other action), and the previous
+  mode is restored when the approval itself fails:
 
 ```json
 {
@@ -457,9 +789,17 @@ Execute the handler locally and return structured JSON (or string) in `output`:
 {"output": {"opened": true, "item_count": 3}, "stream": true}
 ```
 
-If the local handler fails, return `{"decision": "deny", "reason": "Cart unavailable", "stream": true}`.
-Tools declared with `display: true` render purely for display and do not block
-the agent.
+If the local handler fails, return `{"error": "Cart unavailable", "stream": true}`
+(the same as `{"decision": "deny", "reason": "Cart unavailable"}`): the agent
+reads that the tool failed and why. The agent waits `timeout` seconds (60 when
+unset); past it, the request is closed as `expired` and the agent goes on
+without the tool. `output` reaches the agent as text (a JSON value as its JSON
+text): it takes up to 100 000 characters (`422` beyond) and the agent reads the
+first 64 KB. `error` and `reason` take at most 1 000 characters.
+
+A tool declared with `display: true` asks nothing of your interface: no
+`approval.requested` is sent and the agent goes on at once. Render it from its
+`tool.call` event (`name`, `arguments`).
 
 ## 6. Stop or manage queued messages
 
@@ -485,7 +825,8 @@ GET /v1/conversations/{id}/messages?include=parts
 
 The response includes the conversation metadata (`status`, `last_seq`,
 `pending_approvals`, `context_window` with `compacting: true` when compaction is
-in flight, `goal`, `todos`) and `data`, where every user message carries per-turn
+in flight, `goal`, `todos`) and `data`, where every user message carries its
+`client_message_id` when it was sent with one, per-turn
 `usage` (`input_tokens`, `output_tokens`, `llm_calls`, optional
 `reasoning_tokens` and `cache_read_tokens`) and every message carries an ordered
 `parts` array (`thinking`, `tool` with parsed `result`, `subagent`, `text`,
@@ -513,19 +854,30 @@ calls:
      per-conversation workspace automatically.
    - On a local single-user daemon (`auth.enabled: false`, `server.cloud: false`),
      mint the local token with `"allow_workdir": true` on
-     `POST /v1/users/{id}/token` (`GET /v1/me` reports `"allow_workdir": true`
-     so your UI knows local directory inspection is enabled).
+     `POST /v1/users/{id}/token`, with a key made by `tided key create` on that
+     machine (`GET /v1/me` reports `"allow_workdir": true` so your UI knows
+     local directory inspection is enabled). Any other daemon or key answers
+     `403 workdir_forbidden`.
    - **Pre-conversation folder picker, Git branch badge, one-click `git init`, and empty-chat `@file` autocomplete**:
      Before any conversation exists, call:
      - `GET /v1/workspace?workdir=/Users/ada/projects/checkout` to list child
-       `directories` (`name`, `path`, `is_git_repo`, `is_project`), `parent`,
-       `home`, and `git` (`is_repo`, `branch`, `head`, `detached`, `root`).
+       `directories` (`name`, `path`, `is_git_repo`, `is_project`), with
+       `workdir`, `name`, `is_project`, `parent`, `home`, and `git` (`is_repo`,
+       `branch`, `head`, `root`, and `detached: true` on a detached head). `git`
+       is absent when the folder is not in a Git repository.
      - `POST /v1/workspace/git-init` with `{"workdir": "/Users/ada/projects/new-app"}`
        when `git` is absent so the user can initialize a Git repository and its
        diff baseline in one click (`201 Created`, returning `initialized: true`
        and `git`).
      - `GET /v1/workspace/files?workdir=/Users/ada/projects/checkout&q=...` to
        populate `@file` mentions and the workspace file tree on an empty chat.
+       Each file has `path`, `size`, `modified_at` and `type`, a media type
+       read from the extension by a table that is the same on every machine:
+       code and text files have a `text/...` type (`text/typescript`,
+       `text/x-go`, `text/markdown`...) or `application/json`,
+       `application/yaml` or `application/toml`; an unknown extension is
+       `application/octet-stream`. Paths with a hidden segment (`.env`,
+       `.git/...`) are never listed or read.
      - `GET /v1/workspace/files/content?workdir=/Users/ada/projects/checkout&path=src/index.ts`
        to preview source files before opening a session.
    - Pass `"workdir": "/path/to/repo"` and the selected `"mode"` on
@@ -547,10 +899,11 @@ calls:
 2. **Switch mode, model, reasoning effort, or compact context**:
    - Pass `"mode": "<mode_id>"` on `POST /v1/conversations/{id}/messages` to
      switch into any mode listed in `interface.modes` on the next turn.
-   - Call `PATCH /v1/conversations/{id}` while idle with
+   - Call `PATCH /v1/conversations/{id}` with
      `{"model": "...", "reasoning_effort": "high", "title": "..."}` to change
      model, reasoning effort (`none`, `minimal`, `low`, `medium`, `high`,
-     `xhigh`), or title.
+     `xhigh`), or title. It is accepted at any time: a turn already running
+     keeps its model, and the next turn uses the new one.
    - Call `POST /v1/conversations/{id}/compact` when `context_window.ratio`
      grows high to compact older turns and refresh `used_tokens`.
    - Drive your context gauge directly from `event: context` frames during
@@ -607,6 +960,12 @@ calls:
      (or pass `"paths": ["src/token.mjs"]` for specific files).
    - Commit pending workspace edits in Git: `{"action": "commit", "message": "feat: enforce token generation"}`
      (with optional `"paths"`).
+   - Bring one file back to an approved revision: `{"action": "revert", "path": "src/token.mjs", "revision": 2}`.
+     The content of that revision is written as a new pending change, which
+     the user then approves or rejects; the history is kept. The revisions
+     come from `GET /v1/conversations/{id}/files/history?path=src/token.mjs`:
+     `data` lists them oldest first, each with `revision` (the number `revert`
+     takes), `message`, `approved_at`, `additions` and `deletions`.
    - Re-fetch `GET /v1/conversations/{id}/files/diff` and
      `GET /v1/conversations/{id}/files` after the `200 OK` response.
 
@@ -640,7 +999,7 @@ without private endpoints:
 | **Live turn rollup, compaction & retry banners** | `stream: true` on `POST /v1/conversations`, `POST .../messages`, and `POST .../approvals/{id}`; `thinking.delta`, `tool.progress` (`streaming` / `running`), `tool.call`, `tool.result`, `context.compacting` / `context.compacted`, `turn.retry`, `mode.changed`, and opt-out `approval.requested` (`kind: "mode_switch"`). |
 | **Plan & Markdown artifact viewer** | `approval.requested` (`kind: "question"`, `response_type: "plan"`, `content`, `steps`) + historical `approval` parts in `?include=parts`; approve with edited Markdown `answer` and atomic `mode: "build"`. Dock live `plan.updated` (`goal`, `todo`) checklist above the composer during execution. |
 | **Context gauge & per-turn trace waterfall** | Live context ring from `event: context` + `GET /v1/conversations/{id}/context` (`breakdown.tool_list`); per-turn trace grouped by user turn using `usage.updated` (live) and `message.usage` (`input_tokens`, `output_tokens`, `llm_calls`) + `parts[]` tool `duration_ms` on `?include=parts`. |
-| **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert`). |
+| **Workspace explorer & diff review** | `GET|PUT /v1/conversations/{id}/files/content`, `POST .../files/ops`, `GET .../files/diff` (`data`, `files`, `diff`), `GET .../files/history?path=...`, and `POST .../files/review` (`approve`, `reject` with `paths` on user Git repos or `all: true` on managed workspaces, `commit`, `revert` with a `revision` from `files/history`). |
 
 ### Packaging a Desktop sidecar (Tauri / Electron) or local Web broker
 
@@ -756,7 +1115,6 @@ runtime:
   mode: conversation
   entry_agent: main
   workdir_mode: auto
-  workbench: true
   mid_turn_messages: inject
   default_mode: build
   agent_can_switch_mode: true
@@ -867,10 +1225,13 @@ export async function* streamTurn(
   if (!res.ok || !res.body) {
     throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   }
+  const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
-  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
-    buf += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, "\n");
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
     let cut: number;
     while ((cut = buf.indexOf("\n\n")) >= 0) {
       const frame = buf.slice(0, cut);
@@ -911,4 +1272,4 @@ for await (const ev of streamTurn(`${BASE}/v1/conversations/${conversationId}/me
 | **Auth** | `eut_...` with project `origins` allowlist, or BFF proxy with `sk_...` | `eut_...` (no `Origin` header required) | `eut_...` or `sk_...` (internal tools) |
 | **`client.surface`** | `"web"` | `"desktop"` | `"terminal"` |
 | **File upload (`POST /v1/files`)** | `multipart/form-data` (`FormData`) or raw `Blob` | `multipart/form-data` or raw bytes | Raw file stream with `--data-binary @file` and `?name=` |
-| **OAuth connectors** | Popup or redirect to `authorize_url` | System browser + localhost or deep-link callback | Print `authorize_url` in terminal or deposit `access_token` via `POST .../connect` |
+| **OAuth connectors** | Popup or redirect to `authorize_url`, `connect` called with `credentials: "include"` | System browser, with a `return_url` on `http://localhost:<port>` and `POST .../complete` | Print `authorize_url` with a `return_url` on localhost, or deposit `access_token` via `POST .../connect` |

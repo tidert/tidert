@@ -35,6 +35,12 @@ Everything a team builds today around a framework like LangGraph, delivered as o
 
 Your product exposes its tools over MCP and its users through token exchange, straight from the sign-in it already has (Supabase, Auth0, Clerk, Keycloak or any provider that publishes its keys); its screens talk to the conversations API. Nothing to build around the engine.
 
+## Not a new project
+
+TideRT has been developed for more than a year and already runs a good number of agents in production, behind the commercial products of the team that writes it. We open-sourced it in December 2026, so this repository's history starts there: the earlier history stayed private. The versions are still 0.x because the public API is settling, not because the code is new.
+
+One runtime on a 4-core machine carries **2,000 simultaneous conversations with no error**, at 3 to 7 times the throughput of LangGraph on the same agent and the same model. The benchmark is public and you can run it yourself: [runtime/bench](runtime/bench), [results](runtime/bench/results/2026-12-23-github-runner.md).
+
 ## Quick start
 
 From nothing to a conversation with your own agent in five minutes. You need a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
@@ -154,10 +160,15 @@ app:
 
 runtime:
   mode: conversation
-  direct_modules:
-    - filesystem
-    - bash
-    - http
+
+tools:
+  modules:
+    filesystem: {}
+    bash: {}
+    http: {}
+  capabilities:
+    approve:
+      - module: bash
 
 agents:
   - id: main
@@ -174,7 +185,7 @@ agents:
       You are a helpful assistant with filesystem, shell, and HTTP tools.
 ```
 
-Install it with `tide install`, set its key with `tide secret set`, and talk to it. Extend with modules, skills, cron, RAG, channels, and more as you grow.
+Install it with `tide install`, set its key with `tide secret set`, and talk to it. It reads and searches files and calls web addresses on its own; writing, editing or deleting a file, a download and an upload wait for your approval, and so does each shell command, which without the `approve` line would be refused as a high-risk tool. Extend with modules, skills, cron, RAG, channels, and more as you grow.
 
 ## Configuration
 

@@ -15,6 +15,24 @@
 - [Developer API](https://tidert.dev/docs/api/api-index): Connect Web, Desktop, or Terminal interfaces and backend services to TideRT over HTTP, JSON, and Server-Sent Events without an SDK.
 - [Users and plans](https://tidert.dev/docs/api/api-users): Manage end users, mint scoped client tokens for Web, Desktop, and Terminal apps, attach verified claims, and enforce plans and quotas.
 - [Plug in your interface](https://tidert.dev/docs/api/api-your-interface): Wire a Web, Desktop, or Terminal interface to TideRT in under 5 minutes using standard fetch and Server-Sent Events with no SDK and no mirror database.
+- [API reference](https://tidert.dev/docs/api/reference): Every /v1 route, what it takes and what it answers.
+- [Agents](https://tidert.dev/docs/api/reference/agents): Find agents, read what their interface needs, and call them in one shot.
+- [Stream of every conversation](https://tidert.dev/docs/api/reference/all-conversations-stream): Follow all the conversations of a user, or of the project, on one stream.
+- [Audio](https://tidert.dev/docs/api/reference/audio): Turn speech into text.
+- [Channels](https://tidert.dev/docs/api/reference/channels): Link the people who write on a messaging platform to your users, and reach them there.
+- [Connectors](https://tidert.dev/docs/api/reference/connectors): The services each user connects with their own account.
+- [Conversation files](https://tidert.dev/docs/api/reference/conversation-files): Read, write and review the files of a conversation's workspace.
+- [Conversations](https://tidert.dev/docs/api/reference/conversations): Open a conversation, send messages, answer what the agent asks, and follow it.
+- [Errors](https://tidert.dev/docs/api/reference/errors): Every error code of /v1, what it means and which routes send it.
+- [Events](https://tidert.dev/docs/api/reference/events): Every event of the /v1 streams and its fields.
+- [Files](https://tidert.dev/docs/api/reference/files): Upload a file once and attach it to any message.
+- [Knowledge](https://tidert.dev/docs/api/reference/knowledge): Knowledge bases, their documents and search.
+- [Objects](https://tidert.dev/docs/api/reference/objects): Every object the API sends or takes, field by field.
+- [Machine-readable reference](https://tidert.dev/docs/api/reference/reference-files): This reference as OpenAPI, and short guides for coding assistants.
+- [Replay](https://tidert.dev/docs/api/reference/replay): Run a recorded conversation again, with its tools answering from the recording.
+- [Skills and saved prompts](https://tidert.dev/docs/api/reference/skills-and-snippets): What each user teaches an agent, and the prompts they keep.
+- [Users and plans](https://tidert.dev/docs/api/reference/users-and-plans): Your users, their client tokens, their plans and their usage.
+- [Workspace](https://tidert.dev/docs/api/reference/workspace): On a self-hosted runtime, the folders users choose.
 
 ## Model gateway
 
@@ -34,9 +52,8 @@
 - [Advanced 2 - Bundle namespaces and skills](https://tidert.dev/docs/tutorial/advanced-02-bundle): The previous tutorials kept the entire app in one YAML. That's fine until the system prompt grows past a few paragraphs, or you want reusable workflows triggered by slash commands.
 - [Advanced 3 - Discovery mode for large toolsets](https://tidert.dev/docs/tutorial/advanced-03-discovery): Earlier tutorials assume direct tool injection: every tool's full JSON schema is visible up front.
 - [Advanced 5 - Middleware pipeline](https://tidert.dev/docs/tutorial/advanced-05-middleware): The capabilities gate decides which actions the agent can call.
-- [Advanced 6 - Brain fallback for billing failover](https://tidert.dev/docs/tutorial/advanced-06-fallback): The most common reason a production agent app stops working mid-conversation isn't a bug - it's the LLM provider returning a billing error. The user's credit ran out, the team's monthly cap was reached, the API key was suspended. The turn fails and the session dies.
+- [Advanced 6 - Brain fallback for billing failover](https://tidert.dev/docs/tutorial/advanced-06-fallback): The most common reason a production agent app stops working mid-conversation isn't a bug - it's the LLM provider refusing the call. The user's credit ran out, the team's monthly cap was reached, or the provider is rate-limiting or down. The turn fails and the session dies.
 - [Advanced 7 - Hooks pipe (tool chaining)](https://tidert.dev/docs/tutorial/advanced-07-pipe): Capabilities decide which tools an agent may call; middleware wraps the LLM call.
-- [Advanced 8 - App composition with call_app](https://tidert.dev/docs/tutorial/advanced-08-composition): A multi-agent app fans work out across specialists inside one app.
 - [Advanced 9 - The background_run primitive](https://tidert.dev/docs/tutorial/advanced-09-bgrun): A normal tool call blocks the agent loop.
 - [Advanced 10 - Parallel tool execution with run_parallel](https://tidert.dev/docs/tutorial/advanced-10-parallel): Tutorial 4 showed how to spawn parallel sub-agents.
 - [Advanced 11 - Session forking](https://tidert.dev/docs/tutorial/advanced-11-fork): A TideRT session is a stateful conversation thread: turn history, memory, working facts, workspace contents.
@@ -62,7 +79,7 @@
 - [3. Add a tool](https://tidert.dev/docs/tutorial/tutorial-03-tool): In step 2 the agent had memory but no way to look at the world.
 - [4. Multi-agent team](https://tidert.dev/docs/tutorial/tutorial-04-multi-agent): In step 3 a single agent did everything: think, call tools, reply.
 - [5. Background mode](https://tidert.dev/docs/tutorial/tutorial-05-background): The first four tutorials all ran in runtime.mode: conversation - the agent only thinks when a user types something.
-- [7. Deploying](https://tidert.dev/docs/tutorial/tutorial-07-deploying): The first six tutorials all stayed in dev mode: defaultpolicy: auto, every action available, broad timeouts.
+- [7. Deploying](https://tidert.dev/docs/tutorial/tutorial-07-deploying): The first tutorials all stayed in dev mode: defaultpolicy: auto, every action available.
 
 ## Language
 
@@ -77,7 +94,7 @@
 - [Bundle namespaces - compile-time filesystem injection](https://tidert.dev/docs/language/bundle-namespaces): An app isn't just one YAML file - it's a bundle directory: the YAML plus a structured set of supporting files (prompts, skills, assets, and YAML fragments).
 - [Channels](https://tidert.dev/docs/language/channels): Channels connect a background app to inbound / outbound I/O - Telegram, Discord, WhatsApp, a webhook, an RSS feed, a cron schedule, or a connector event.
 - [Client Manifest (ui:)](https://tidert.dev/docs/language/client-manifest): TideRT does not draw your screens: your product does, through the API.
-- [App Composition](https://tidert.dev/docs/language/composition): Three ways to combine TideRT apps. Each serves a different shape of workflow.
+- [App Composition](https://tidert.dev/docs/language/composition): Two ways to combine agents and steps in TideRT. Each serves a different shape of workflow.
 - [Context management](https://tidert.dev/docs/language/context-management): Model context windows are finite.
 - [Examples](https://tidert.dev/docs/language/examples): Complete app YAML sketches.
 - [Expressions](https://tidert.dev/docs/language/expressions): TideRT's template syntax for dynamic values in YAML.
@@ -113,7 +130,7 @@
 
 - [How-tos](https://tidert.dev/docs/howtos): Task-oriented recipes.
 - [Let agents talk to each other](https://tidert.dev/docs/howtos/agents-talk-to-each-other): An agent can hand a task to the agent of another app, and get the answer back without waiting for it.
-- [Attach files to a chat session](https://tidert.dev/docs/howtos/attach-files-to-chat): The chat composer ships with a paperclip menu that lets the user drag-drop or pick files for the current message.
+- [Attach files to a chat session](https://tidert.dev/docs/howtos/attach-files-to-chat): A user sends files with a message: a photo, a PDF, a spreadsheet, a source file. TideRT stores each file once, passes its content to the agent's model in the form that model can read, and, when the conversation has a working directory, copies it there so the agent can open it again later.
 - [Build a coding assistant](https://tidert.dev/docs/howtos/build-a-coding-assistant): A coding agent that reads your repository, plans, edits files, runs commands and commits, from the terminal or from your own IDE.
 - [How to connect a messaging channel](https://tidert.dev/docs/howtos/connect-a-channel): People can write to your agent from a messaging platform. In this guide you connect a channel to an app, say who each person is, and give the agent what your product knows about them. It takes about 15 minutes.
 - [How to connect Telegram](https://tidert.dev/docs/howtos/connect-telegram): The runtime ships with a Telegram channel for the Bot API.

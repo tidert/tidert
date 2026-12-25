@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -100,8 +102,15 @@ type v1Problem struct {
 }
 
 func v1Fail(w http.ResponseWriter, r *http.Request, p v1Problem) {
+	upstream := (p.Status == http.StatusBadGateway || p.Status == http.StatusGatewayTimeout) && p.Code != ""
+	if p.Status >= 500 && p.Status != http.StatusServiceUnavailable && !upstream {
+		p.Code, p.Message = "internal_error", "Something went wrong on our side. Retry later."
+	}
 	if p.Status >= 500 && p.Status != http.StatusServiceUnavailable {
-		p.Code, p.Message, p.Retryable = "internal_error", "Something went wrong on our side. Retry later.", true
+		p.Retryable = true
+	}
+	if p.Status == http.StatusServiceUnavailable && p.Code == "" {
+		p.Code, p.Message = "unavailable", "This service is not available right now. Retry later."
 	}
 	if p.Status == http.StatusTooManyRequests || p.Status == http.StatusServiceUnavailable {
 		p.Retryable = true
@@ -126,6 +135,31 @@ func v1Invalid(w http.ResponseWriter, r *http.Request, field, why string) {
 
 // v1Decode reads a JSON body strictly: unknown fields and trailing data are
 // refused, so a typo never silently does nothing.
+func requestHasBody(r *http.Request) bool {
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
+		return false
+	}
+	if r.ContentLength > 0 {
+		return true
+	}
+	br := bufio.NewReader(r.Body)
+	for {
+		b, err := br.ReadByte()
+		if err != nil {
+			r.Body, r.ContentLength = http.NoBody, 0
+			return false
+		}
+		if b != ' ' && b != '\t' && b != '\n' && b != '\r' {
+			_ = br.UnreadByte()
+			r.Body = struct {
+				io.Reader
+				io.Closer
+			}{br, r.Body}
+			return true
+		}
+	}
+}
+
 func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	if r.Body == nil || r.ContentLength == 0 {
 		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "a JSON body is required"})
@@ -134,18 +168,27 @@ func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(out); err != nil {
+		if errors.Is(err, io.EOF) {
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "a JSON body is required"})
+			return false
+		}
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "body_too_large", Message: "the body is larger than 1 MB"})
 			return false
 		}
-		msg := "invalid JSON"
-		if strings.HasPrefix(err.Error(), "json: unknown field ") {
-			msg = "unknown field " + strings.TrimPrefix(err.Error(), "json: unknown field ")
-		} else if errors.As(err, new(*json.UnmarshalTypeError)) {
-			msg = "a field has the wrong type: " + err.Error()
+		if name, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+			name = strings.Trim(name, `"`)
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "unknown field " + strconv.Quote(name), Fields: map[string]string{name: "unknown field"}})
+			return false
 		}
-		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: msg})
+		var wrongType *json.UnmarshalTypeError
+		if errors.As(err, &wrongType) && wrongType.Field != "" {
+			why := "must be " + jsonKind(wrongType.Type)
+			v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: wrongType.Field + ": " + why, Fields: map[string]string{wrongType.Field: why}})
+			return false
+		}
+		v1Fail(w, r, v1Problem{Status: http.StatusUnprocessableEntity, Code: "invalid_request", Message: "invalid JSON: " + strings.TrimPrefix(err.Error(), "json: ")})
 		return false
 	}
 	if dec.More() {
@@ -153,6 +196,30 @@ func v1Decode(w http.ResponseWriter, r *http.Request, out any) bool {
 		return false
 	}
 	return true
+}
+
+func jsonKind(t reflect.Type) string {
+	if t == nil {
+		return "another type"
+	}
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.String:
+		return "a string"
+	case reflect.Bool:
+		return "true or false"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return "a whole number"
+	case reflect.Float32, reflect.Float64:
+		return "a number"
+	case reflect.Slice, reflect.Array:
+		return "a list"
+	case reflect.Map, reflect.Struct:
+		return "an object"
+	}
+	return "another type"
 }
 
 // ---------------------------------------------------------------- mount
@@ -182,6 +249,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Delete("/agents/{agent}/snippets/{snippet}", d.v1DeleteSnippet)
 		r.Get("/agents/{agent}/connectors", d.v1ListConnectors)
 		r.Post("/agents/{agent}/connectors/{connector}/connect", d.v1ConnectConnector)
+		r.Post("/agents/{agent}/connectors/{connector}/complete", d.v1CompleteConnector)
 		r.Delete("/agents/{agent}/connectors/{connector}", d.v1DisconnectConnector)
 		r.Post("/conversations", d.v1CreateConversation)
 		r.Get("/conversations", d.v1ListConversations)
@@ -245,6 +313,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Post("/conversations/{conversation}/files/ops", d.v1ConversationFileOp)
 		r.Post("/conversations/{conversation}/files/link", d.v1ConversationFileLink)
 		r.Get("/conversations/{conversation}/files/diff", d.v1ConversationFilesDiff)
+		r.Get("/conversations/{conversation}/files/history", d.v1ConversationFileHistory)
 		r.Post("/conversations/{conversation}/files/review", d.v1ConversationFilesReview)
 		r.Get("/workspace", d.v1WorkspaceInspect)
 		r.Post("/workspace/git-init", d.v1WorkspaceGitInit)

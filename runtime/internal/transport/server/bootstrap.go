@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/tidert/tidert/runtime/internal/application/idempotency"
+	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/models"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/telemetry/turntrace"
 	"io"
 	"log/slog"
@@ -115,6 +116,9 @@ type Daemon struct {
 	workspaceLive   *workspaceLive
 	blobStore       *blobstore.Store
 	v1Uploads       v1UploadGrants
+	v1GrantWrites   sync.WaitGroup
+	v1GrantOnce     sync.Once
+	v1GrantQueue    chan []models.PublicUploadGrant
 	// objects are the buckets every file lives in: R2 in production, so no file stays on any server.
 	objects         objstore.Buckets
 	officeConverter *officeConverter
@@ -458,6 +462,11 @@ func Build(cfg *config.Config, factory harness.Factory) (*Daemon, error) {
 		return nil, fmt.Errorf("bootstrap: appmgr: %w", err)
 	}
 	database.Setup(am)
+	mcp.SetLimits(mcp.Limits{
+		IdleTimeout:          cfg.MCP.IdleTimeout,
+		MaxLocalProcesses:    cfg.MCP.MaxLocalProcesses,
+		MaxRemoteConnections: cfg.MCP.MaxRemoteConnections,
+	})
 
 	var mcpOAuth *mcpoauth.Service
 	var mcpSrvStore *mcpservers.Store
@@ -952,6 +961,7 @@ func (d *Daemon) buildEngine() {
 			slog.Duration("turn_idle_timeout", idleWindow))
 	}
 	host.Notifications = &bgNotifierAdapter{mgr: bgMgr}
+	busAdapter.Progress = d.showToolProgress
 	host.Tools = busAdapter
 	host.Background = bgMgr
 
@@ -1090,6 +1100,9 @@ func (d *Daemon) buildEngine() {
 	bgMgr.AttachWaker(d.sessionRunner)
 	if h.Agents != nil {
 		d.agents = h.Agents
+		if inbox, ok := h.Agents.(v1RunInbox); ok {
+			inbox.AttachUnread(d.cancelUnreadRunMessages)
+		}
 	}
 
 	d.engine = h.Runner
