@@ -442,6 +442,15 @@ field QuotaBlock.plan
 field QuotaBlock.resets_at
 field QuotaBlock.scope
 field QuotaBlock.used
+field ReplayComparison.args
+field ReplayComparison.original
+field ReplayComparison.replay
+field ReplayComparison.same_args
+field ReplayComparison.tool
+field ReplayComparison.verdict
+field ReplayOutcome.error
+field ReplayOutcome.status
+field ReplayOutcome.text
 field Retry.attempt
 field Retry.code
 field Retry.max
@@ -605,6 +614,8 @@ object PlanLimit
 object Preview
 object QueueEntry
 object QuotaBlock
+object ReplayComparison
+object ReplayOutcome
 object Retry
 object Run
 object RunView

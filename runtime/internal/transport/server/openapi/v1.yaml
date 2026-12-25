@@ -2004,6 +2004,35 @@ components:
           description: The same as `additions`.
         deletions:
           type: integer
+    ReplayComparison:
+      type: object
+      required: [tool, args, same_args, verdict]
+      properties:
+        tool:
+          type: string
+        args:
+          type: string
+          description: The call's arguments, as JSON.
+        original:
+          $ref: '#/components/schemas/ReplayOutcome'
+        replay:
+          $ref: '#/components/schemas/ReplayOutcome'
+        same_args:
+          type: boolean
+        verdict:
+          type: string
+          enum: [both_completed, fixed, broke, still_failing, new_call, not_called]
+    ReplayOutcome:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: The tool's status, `errored` for a failure.
+        error:
+          type: string
+        text:
+          type: string
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -2367,16 +2396,21 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/agents/{agent}/llms.txt:
     get:
+      operationId: getAgentLLMSTxt
+      tags: [Agents]
+      summary: One agent's interface in short, for a model
+      description: A plain-text guide to talking to this agent, its options and its cards, for a coding assistant.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
       responses:
         '200':
-          description: Success
-        default:
+          description: The guide.
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Dynamic integration guide compiled from this agent's manifest
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/skills:
     get:
       operationId: listSkills
@@ -2591,16 +2625,67 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/audio/transcriptions:
     post:
+      operationId: transcribeAudio
+      tags: [Audio]
+      summary: Turn speech into text
+      description: |
+        Send the audio as the multipart field `file` (or `audio`), or as the raw bytes with an audio
+        `Content-Type` such as `audio/webm`. 25 MB at most. `503 transcription_unavailable` when the
+        server has no transcription.
+      parameters:
+        - name: name
+          in: query
+          description: With raw bytes, a file name.
+          schema:
+            type: string
+        - name: language
+          in: query
+          description: With raw bytes, the language spoken, such as `fr`.
+          schema:
+            type: string
+        - name: agent
+          in: query
+          description: With raw bytes, the agent the speech is for; its settings choose the model.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                audio:
+                  type: string
+                  format: binary
+                  description: The same as `file`.
+                language:
+                  type: string
+                agent:
+                  type: string
+          audio/*:
+            schema:
+              type: string
+              format: binary
       responses:
         '200':
-          description: Success
-        default:
+          description: The text.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Transcribe speech audio to text
+                type: object
+                required: [text]
+                properties:
+                  text:
+                    type: string
+                  language:
+                    type: string
+                    description: The language that was given.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/link-codes:
     post:
       operationId: createChannelLinkCode
@@ -3225,16 +3310,55 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/events:
     get:
+      operationId: conversationEvents
+      tags: [Events]
+      summary: Follow a conversation
+      description: |
+        Server-sent events: each frame's `id` is the event's `seq`, `event` its type and `data` its
+        JSON. Stored events after `since` come first, then live ones. The event types and what each
+        carries are in the guide, under "Events".
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: since
+          in: query
+          description: Send events whose `seq` is above this. `Last-Event-ID` when absent, else `0`.
+          schema:
+            type: integer
+            minimum: 0
+        - name: Last-Event-ID
+          in: header
+          description: What a browser's `EventSource` sends when it reconnects.
+          schema:
+            type: string
+        - name: until
+          in: query
+          description: |
+            `settled`: close on the first `turn.ended` or `approval.requested` after `since`.
+            `now`: send the stored events and close. Absent: stay open, with heartbeats.
+          schema:
+            type: string
+            enum: [settled, now]
+        - name: agents
+          in: query
+          description: '`all` adds the events of the sub-agents.'
+          schema:
+            type: string
+            enum: [all]
+        - name: internal
+          in: query
+          description: '`true` adds the runtime''s own calls, such as `context_builder.*`.'
+          schema:
+            type: boolean
       responses:
         '200':
-          description: Success
-        default:
+          description: The stream.
           content:
-            application/json:
+            text/event-stream:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Stream or replay conversation SSE events (since, until=now|settled, agents=all)
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/export:
     get:
       operationId: exportConversation
@@ -3955,51 +4079,150 @@ paths:
         default:
           $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/replay:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: End deterministic replay
-    get:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read deterministic replay status
     post:
+      operationId: loadReplay
+      tags: [Replay]
+      summary: Replay a recorded conversation
+      description: |
+        Makes this new conversation's tools answer from a recording, so you can run it again with
+        another prompt or model and compare. Send the original's events, one JSON object per line,
+        as `GET .../export?format=events` gives them. Project secret key only; `404 replay_off` when
+        replays are off on the runtime.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: mode
+          in: query
+          description: |
+            `recorded`: tools answer from the recording only. `live`: they run for real and are
+            compared with the original's; `403 live_replay_off` unless the runtime allows it.
+          schema:
+            type: string
+            enum: [recorded, live]
+            default: recorded
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The recording loaded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Load deterministic replay
+                type: object
+                required: [conversation, mode, tool_calls, tools, errored]
+                properties:
+                  conversation:
+                    type: string
+                  mode:
+                    type: string
+                    enum: [recorded, live]
+                  tool_calls:
+                    type: integer
+                  tools:
+                    type: object
+                    description: Calls by tool name.
+                    additionalProperties:
+                      type: integer
+                  errored:
+                    type: integer
+                    description: Recorded calls that failed.
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: replayStatus
+      tags: [Replay]
+      summary: How the replayed calls were answered
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: The counts and the calls.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mode, matches, verdicts, calls]
+                properties:
+                  mode:
+                    type: string
+                    enum: [recorded, live]
+                  matches:
+                    type: object
+                    description: 'Calls by how they were answered: `exact`, `repeat`, `diverged`, `not_recorded`, `live`.'
+                    additionalProperties:
+                      type: integer
+                  verdicts:
+                    type: object
+                    description: 'In `live` mode, calls by verdict: `both_completed`, `fixed`, `broke`, `still_failing`, `new_call`, `not_called`.'
+                    additionalProperties:
+                      type: integer
+                  calls:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReplayComparison'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: endReplay
+      tags: [Replay]
+      summary: Forget the recording
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '204':
+          description: Forgotten.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/replay/history:
     post:
+      operationId: replayHistory
+      tags: [Replay]
+      summary: Start a replay part way
+      description: |
+        Gives this new conversation the original's history up to its `before`-th message, so the
+        replay starts there. `409 conversation_started` when the conversation already has a message.
+      parameters:
+        - $ref: '#/components/parameters/Conversation'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: before
+          in: query
+          required: true
+          description: The original's message to start at, 2 or more.
+          schema:
+            type: integer
+            minimum: 2
+      requestBody:
+        required: true
+        content:
+          application/x-ndjson:
+            schema:
+              type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The history written.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Give a new conversation a recorded conversation's history up to its before-th message
+                type: object
+                required: [conversation, messages, events, from_message]
+                properties:
+                  conversation:
+                    type: string
+                  messages:
+                    type: integer
+                    description: Messages given, `before - 1`.
+                  events:
+                    type: integer
+                  from_message:
+                    type: integer
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations/{conversation}/tasks:
     get:
       operationId: listTasks
@@ -4111,16 +4334,34 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/events:
     get:
+      operationId: allEvents
+      tags: [Events]
+      summary: Follow every conversation of a user
+      description: |
+        Server-sent events of every conversation of the caller (an account key, `sk_` with
+        `Runtime-User`, or a client token), live only. Each frame's data adds `conversation`,
+        `agent` and, for a sub-agent, `parent`.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: agent
+          in: query
+          description: Only this agent's conversations.
+          schema:
+            type: string
+        - name: deltas
+          in: query
+          description: '`true` adds the `text.delta` frames.'
+          schema:
+            type: boolean
       responses:
         '200':
-          description: Success
-        default:
+          description: The stream.
           content:
-            application/json:
+            text/event-stream:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Stream live SSE events across all conversations of the caller
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/files:
     post:
       operationId: uploadFile
@@ -4368,16 +4609,20 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/llms.txt:
     get:
+      operationId: getLLMSTxt
+      tags: [Reference]
+      summary: The API in short, for a model
+      description: A plain-text guide to `/v1` for a coding assistant. No key needed.
+      security: []
       responses:
         '200':
-          description: Success
-        default:
+          description: The guide.
           content:
-            application/json:
+            text/plain:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Client integration guide for engineers and coding agents
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me:
     get:
       operationId: getMe
@@ -4430,16 +4675,42 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/openapi.json:
     get:
+      operationId: getOpenAPI
+      tags: [Reference]
+      summary: This description
+      description: The OpenAPI 3.1 description of `/v1`, with `servers` set to this runtime's address. No key needed.
+      security: []
       responses:
         '200':
-          description: Success
-        default:
+          description: The description.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: OpenAPI 3.1 specification
+                type: object
+                required: [openapi, info, paths, components]
+                properties:
+                  openapi:
+                    type: string
+                  info:
+                    type: object
+                  servers:
+                    type: array
+                    items:
+                      type: object
+                  security:
+                    type: array
+                    items:
+                      type: object
+                  paths:
+                    type: object
+                  components:
+                    type: object
+                  tags:
+                    type: array
+                    items:
+                      type: object
+        default:
+          $ref: '#/components/responses/Error'
   /v1/plans:
     get:
       operationId: listPlans
