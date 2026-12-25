@@ -21,6 +21,6 @@ if [ -n "${OIDC_ISSUER:-}" ] && [ -n "${OIDC_CLIENT_ID:-}" ]; then
     "$(j "$OIDC_ISSUER")" "$(j "$OIDC_CLIENT_ID")" "$(j "${OIDC_SCOPES:-openid profile email}")" "$(j "${OIDC_AUDIENCE:-}")" "$(j "${OIDC_LABEL:-}")")
 fi
 printf '{\n  "gateway_url": "%s",\n  "brand": {"name": "%s", "tagline": "%s", "logo_url": "%s", "favicon_url": "%s", "accent": "%s"},\n  "auth": {"admin_key": %s%s}\n}\n' \
-  "$(j "${GATEWAY_URL:-}")" "$(j "${BRAND_NAME:-Gateway}")" "$(j "${BRAND_TAGLINE:-Administration}")" \
+  "$(j "${GATEWAY_URL:-}")" "$(j "${BRAND_NAME:-TideRT}")" "$(j "${BRAND_TAGLINE:-Gateway}")" \
   "$(j "${BRAND_LOGO_URL:-}")" "$(j "${BRAND_FAVICON_URL:-}")" "$(j "${BRAND_ACCENT:-}")" "$admin_key" "$oidc" > "$out"
-echo "config-from-env: wrote $out for ${BRAND_NAME:-Gateway}" >&2
+echo "config-from-env: wrote $out for ${BRAND_NAME:-TideRT}" >&2

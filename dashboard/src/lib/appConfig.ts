@@ -3,6 +3,7 @@
  * one build serves any gateway and any brand: edit the file, reload.
  */
 import { withBase } from "@/lib/base";
+import tidertMark from "@/assets/tidert-mark.svg";
 
 export interface OidcConfig {
   /** The identity provider's issuer URL; its discovery document is read. */
@@ -38,11 +39,28 @@ export interface AppConfig {
   };
 }
 
+const DEFAULT_NAME = "TideRT";
+
 export const defaultConfig: AppConfig = {
   gateway_url: "",
-  brand: { name: "Gateway", tagline: "Administration" },
+  brand: { name: DEFAULT_NAME, tagline: "Gateway", logo_url: tidertMark, favicon_url: tidertMark },
   auth: { admin_key: true },
 };
+
+function brandOf(raw: unknown): AppConfig["brand"] {
+  const given: Record<string, string> = {};
+  if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v === "string" && v.trim()) given[k] = v;
+    }
+  }
+  const brand = { ...defaultConfig.brand, ...given };
+  if (brand.name !== DEFAULT_NAME) {
+    if (!given.logo_url) delete brand.logo_url;
+    if (!given.favicon_url) delete brand.favicon_url;
+  }
+  return brand;
+}
 
 let current: AppConfig = defaultConfig;
 
@@ -55,7 +73,7 @@ export function mergeConfig(raw: unknown): AppConfig {
   const oidc = r.auth?.oidc;
   return {
     gateway_url: typeof r.gateway_url === "string" ? r.gateway_url : defaultConfig.gateway_url,
-    brand: { ...defaultConfig.brand, ...(r.brand ?? {}) },
+    brand: brandOf(r.brand),
     auth: {
       admin_key: r.auth?.admin_key ?? defaultConfig.auth.admin_key,
       oidc: oidc && oidc.issuer && oidc.client_id ? oidc : undefined,
