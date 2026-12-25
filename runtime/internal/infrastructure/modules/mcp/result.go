@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -143,8 +144,35 @@ func splitContent(content []mcpsdk.Content) contentParts {
 			}
 		}
 	}
-	p.text = strings.Join(said, "\n")
+	p.text = joined(said)
 	return p
+}
+
+// joined puts a line between two texts that nothing separates: "12" and "34" are not 1234.
+func joined(texts []string) string {
+	var b strings.Builder
+	last := ""
+	for _, t := range texts {
+		if t == "" {
+			continue
+		}
+		if last != "" && !endsApart(last) && !startsApart(t) {
+			b.WriteByte('\n')
+		}
+		b.WriteString(t)
+		last = t
+	}
+	return b.String()
+}
+
+func endsApart(s string) bool {
+	r, _ := utf8.DecodeLastRuneInString(s)
+	return unicode.IsSpace(r)
+}
+
+func startsApart(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsSpace(r)
 }
 
 // picture is an image of a result, and what the result says of it.
