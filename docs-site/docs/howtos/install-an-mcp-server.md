@@ -26,6 +26,7 @@ tools:
             args: ["-y", "@modelcontextprotocol/server-github"]
             env:
               GITHUB_PERSONAL_ACCESS_TOKEN: "{{secret.GITHUB_TOKEN}}"
+            rate_limit_rpm: 30
           docs:
             transport: streamable_http
             url: https://mcp.example.com/mcp
