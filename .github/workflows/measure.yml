@@ -7,25 +7,19 @@ permissions:
 jobs:
   proof:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [main, fix]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - uses: actions/setup-go@v5
         with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
-      - if: matrix.code == 'main'
-        run: |
-          cd runtime/internal/infrastructure/modules/mcp
-          git checkout origin/main -- client.go pool.go virtual.go
-          rm schema_refs.go
-          python3 - <<'P'
-          s = open('list_pages_test.go').read()
-          s = s[:s.index('func TestAllPages')].replace('\t"errors"\n', '')
-          open('list_pages_test.go', 'w').write(s)
-          P
-      - run: cd runtime && go vet ./internal/infrastructure/modules/mcp/ && go test ./internal/infrastructure/modules/mcp/ -run 'ServerSchemas|EveryPage|AllPages' -v
-      - if: always()
-        run: cd runtime && go test ./internal/infrastructure/modules/mcp/ -run '^$' -bench PlainSchema -benchmem -count 5
+      - run: |
+          cd runtime
+          P=internal/infrastructure/modules/mcp
+          go test ./$P -run 'ServerSchemas|EveryPage|AllPages'
+          go test -c -o /tmp/fix ./$P
+          rm $P/schema_refs.go $P/list_pages_test.go
+          git checkout origin/main -- $P/client.go $P/pool.go $P/virtual.go $P/schema_fidelity_test.go
+          go test -c -o /tmp/main ./$P
+          for i in 1 2 3 4; do
+            for v in main fix; do echo "$v $(/tmp/$v -test.run '^$' -test.bench PlainSchema -test.benchmem | grep Benchmark)"; done
+          done
