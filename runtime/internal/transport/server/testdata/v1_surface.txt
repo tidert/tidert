@@ -76,6 +76,17 @@ field AttachmentRef.hash
 field AttachmentRef.mime
 field AttachmentRef.name
 field AttachmentRef.size
+field ChannelLink.context
+field ChannelLink.conversation
+field ChannelLink.sender
+field ChannelLink.user
+field ChannelMessage.error
+field ChannelMessage.id
+field ChannelMessage.sender
+field ChannelMessage.status
+field ChannelTemplate.language
+field ChannelTemplate.name
+field ChannelTemplate.params
 field ClientInfo.surface
 field ClientInfo.tools
 field Connector.id
@@ -509,6 +520,9 @@ object AgentInterface
 object Approval
 object Attachment
 object AttachmentRef
+object ChannelLink
+object ChannelMessage
+object ChannelTemplate
 object ClientInfo
 object Connector
 object ConnectorToken

@@ -8,6 +8,20 @@ security:
 - BearerAuth: []
 components:
   parameters:
+    Channel:
+      name: channel
+      in: path
+      required: true
+      description: '`<agent>.<provider>`, the provider being its name in the agent''s `app.yaml`.'
+      schema:
+        type: string
+    Sender:
+      name: sender
+      in: path
+      required: true
+      description: The id the platform gives the person. On a phone-number channel, any writing with the country code works.
+      schema:
+        type: string
     UserId:
       name: user
       in: path
@@ -1756,6 +1770,50 @@ components:
         period:
           type: string
           enum: [day, week, month, lifetime]
+    ChannelLink:
+      type: object
+      required: [sender, user]
+      properties:
+        sender:
+          type: string
+          description: The id the platform gives the person, as the channel receives it.
+        user:
+          type: string
+        conversation:
+          type: string
+          description: The sender's conversation, once they wrote.
+        context:
+          type: object
+    ChannelTemplate:
+      type: object
+      description: A message the platform accepts outside its window, approved on the platform beforehand.
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 512
+        language:
+          type: string
+        params:
+          type: array
+          items:
+            type: string
+    ChannelMessage:
+      type: object
+      required: [id, sender, status]
+      properties:
+        id:
+          type: string
+          description: The `client_message_id`, or `msg_<uuid>` when none was given.
+        sender:
+          type: string
+        status:
+          type: string
+          enum: [queued, waiting, sent, failed]
+          description: '`waiting`: the template went out, the message follows when the person writes.'
+        error:
+          type: string
+          description: Why it failed or still waits.
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -2355,98 +2413,299 @@ paths:
       summary: Transcribe speech audio to text
   /v1/channels/{channel}/link-codes:
     post:
+      operationId: createChannelLinkCode
+      tags: [Channels]
+      summary: Create a code that links whoever sends it
+      description: Use it when you do not know the sender's id. The first person to send the code on the channel is linked to `user`; it works once.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user:
+                  type: string
+                ttl:
+                  type: integer
+                  minimum: 0
+                  maximum: 86400
+                  description: Seconds the code lasts. 900 when absent or `0`.
+                context:
+                  type: object
+                  description: The link's context, up to 16 KB of JSON.
+            example:
+              user: u_123
+              ttl: 3600
       responses:
         '200':
-          description: Success
-        default:
+          description: The code.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create a code that links whoever sends it on the channel to a user (sk_ only)
+                type: object
+                required: [code, expires_in]
+                properties:
+                  code:
+                    type: string
+                  expires_in:
+                    type: integer
+                    description: Seconds.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/links:
     get:
+      operationId: listChannelLinks
+      tags: [Channels]
+      summary: List the senders linked to your users
+      description: In the order of the senders. Experimental, behind the `channel_plugins` feature gate.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - name: user
+          in: query
+          description: Only this user's senders.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Success
-        default:
+          description: One page of links.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List which user each sender of a channel is (sk_ only)
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChannelLink'
+                  next_cursor:
+                    type: string
+                    description: Send it as `cursor` for the next page. Empty on the last page.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/links/{sender}:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Unlink a sender (sk_ only)
-    get:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read the user of a sender (sk_ only)
     put:
+      operationId: putChannelLink
+      tags: [Channels]
+      summary: Link a sender to one of your users
+      description: |
+        Their messages then run as that user. For the same user the conversation goes on and `context`
+        replaces the previous one (`{}` clears it); for another user the sender starts a new conversation.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/Sender'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user]
+              properties:
+                user:
+                  type: string
+                  description: 'Your id for the user, 1 to 128 characters among letters, digits and `. _ : @ + -`.'
+                context:
+                  type: object
+                  description: Up to 16 KB of JSON the agent gets with each message of this sender. It informs, it grants nothing.
+            example:
+              user: u_123
+              context:
+                city: Lyon
+                language: fr
       responses:
         '200':
-          description: Success
-        default:
+          description: The link.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Say which user a sender of a channel is (sk_ only)
+                $ref: '#/components/schemas/ChannelLink'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getChannelLink
+      tags: [Channels]
+      summary: Read a sender's link
+      description: '`404 link_not_found` when the sender is not linked.'
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/Sender'
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelLink'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteChannelLink
+      tags: [Channels]
+      summary: Remove a sender's link
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/Sender'
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/messages:
     post:
+      operationId: sendChannelMessage
+      tags: [Channels]
+      summary: Send a message to someone who is not writing
+      description: |
+        A reminder, a result. Name a linked `user` or a `sender`, not both. When the platform takes no
+        free message (outside its window), give a `template`: it goes out first and the message is
+        `waiting` until the person writes. `409 several_senders` when the user has more than one sender
+        on the channel: name one with `sender`.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user:
+                  type: string
+                sender:
+                  type: string
+                  maxLength: 191
+                text:
+                  type: string
+                  maxLength: 100000
+                  description: A text, `attachments` or a `template` is needed.
+                attachments:
+                  type: array
+                  description: Files uploaded with `POST /v1/files`. Each needs a `name`, which the person sees.
+                  items:
+                    $ref: '#/components/schemas/AttachmentRef'
+                template:
+                  $ref: '#/components/schemas/ChannelTemplate'
+                client_message_id:
+                  type: string
+                  description: Your id for the message, 1 to 128 visible ASCII characters. A retry with the same id sends nothing more.
+            example:
+              user: u_123
+              text: Your order has shipped.
+              client_message_id: order-981-shipped
       responses:
         '200':
-          description: Success
-        default:
+          description: Where the message is.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Send a message to a linked person who is not writing (sk_ only)
+                $ref: '#/components/schemas/ChannelMessage'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/messages/{message}:
     get:
+      operationId: getChannelMessage
+      tags: [Channels]
+      summary: Where a message is
+      description: '`404 message_not_found` for an id never sent on this channel, or too old.'
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - name: message
+          in: path
+          required: true
+          description: The `id` the send answered.
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The message.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read whether a message was sent (sk_ only)
+                $ref: '#/components/schemas/ChannelMessage'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/turns:
     post:
+      operationId: askOnChannel
+      tags: [Channels]
+      summary: Have the agent work for someone and send them its answer
+      description: |
+        `text` says what the agent must do; the person sees only its answer. The turn runs in the
+        background: the call answers once it is accepted. The same `client_message_id` runs once.
+        `409 answer_pending` while the agent waits for this person's answer.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                user:
+                  type: string
+                sender:
+                  type: string
+                  maxLength: 191
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 100000
+                context:
+                  type: object
+                  description: Added to the link's context for this turn; together at most 16 KB of JSON.
+                conversation:
+                  type: string
+                  enum: [new]
+                  description: '`new` runs the turn in a conversation of its own. The sender''s conversation when absent.'
+                template:
+                  $ref: '#/components/schemas/ChannelTemplate'
+                client_message_id:
+                  type: string
+                  description: 1 to 128 visible ASCII characters. `turn_<uuid>` when absent.
+            example:
+              user: u_123
+              text: Tell them their appointment tomorrow at 10:00 is confirmed and ask if they need parking.
       responses:
         '200':
-          description: Success
-        default:
+          description: Accepted.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Have the agent work for a linked person who is not writing, and answer them (sk_ only)
+                type: object
+                required: [id, sender]
+                properties:
+                  id:
+                    type: string
+                    description: The `client_message_id`, or the one made for the turn.
+                  sender:
+                    type: string
+                    description: The sender the answer goes to.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/conversations:
     post:
       operationId: createConversation
@@ -3884,8 +4143,8 @@ paths:
               type: object
               properties:
                 plan:
-                  type: string
-                  description: A key among `GET /v1/plans`.
+                  type: [string, 'null']
+                  description: A key among `GET /v1/plans`. `null` or empty for the default plan.
                 until:
                   type: string
                   format: date-time
