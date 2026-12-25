@@ -381,6 +381,20 @@ func (s *Store) PolicyForCategorySlug(slug string) Policy {
 	return DefaultPolicy
 }
 
+func (p Policy) AuthBlockFor() time.Duration {
+	if p.AuthBlock > 0 {
+		return p.AuthBlock
+	}
+	return DefaultAuthBlockS * time.Second
+}
+
+func (p Policy) CreditBlockFor() time.Duration {
+	if p.CreditBlock > 0 {
+		return p.CreditBlock
+	}
+	return DefaultCreditBlockS * time.Second
+}
+
 // Policy is the runtime form of a category's failure-handling settings.
 type Policy struct {
 	FailsBeforeBlock int
