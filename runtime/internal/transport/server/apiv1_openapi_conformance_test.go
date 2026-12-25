@@ -37,6 +37,13 @@ func v1RecordSample(t *testing.T, method, path string, status int, contentType s
 	v1SamplesMu.Lock()
 	defer v1SamplesMu.Unlock()
 	v1Samples = append(v1Samples, v1Sample{method: method, path: path, test: t.Name(), status: status, request: request, response: response, contentType: contentType})
+	if out := os.Getenv("TIDERT_V1_SAMPLES"); out != "" {
+		line, _ := json.Marshal(map[string]any{"method": method, "path": path, "status": status, "content_type": contentType, "request": string(request), "response": string(response)})
+		if f, err := os.OpenFile(out, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			_, _ = f.Write(append(line, '\n'))
+			_ = f.Close()
+		}
+	}
 }
 
 func TestMain(m *testing.M) {

@@ -2704,6 +2704,12 @@ paths:
           description: The agents.
           content:
             application/json:
+              example:
+                data:
+                - id: shop
+                  name: shop
+                  kind: chat
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -2741,6 +2747,10 @@ paths:
           description: The agent.
           content:
             application/json:
+              example:
+                id: shop
+                name: shop
+                kind: chat
               schema:
                 $ref: '#/components/schemas/Agent'
         '404':
@@ -2780,6 +2790,32 @@ paths:
           description: The agent.
           content:
             application/json:
+              example:
+                id: shop
+                name: shop
+                kind: chat
+                interface:
+                  attachments:
+                    categories: []
+                    enabled: false
+                    max_file_bytes: 33554432
+                    max_files: 10
+                  client_tools: []
+                  features:
+                    agent_can_switch_mode: false
+                    connectors_required: []
+                    one_shot: false
+                    show_work: true
+                    subagents: false
+                    thinking: false
+                    user_skills: false
+                    voice: false
+                    workspace: true
+                  models: []
+                  modes: []
+                  quick_prompts: []
+                  slash_commands: []
+                  workdir_mode: auto
               schema:
                 $ref: '#/components/schemas/Agent'
         '404':
@@ -2811,6 +2847,15 @@ paths:
           description: The connectors, by id.
           content:
             application/json:
+              example:
+                data:
+                - id: crm
+                  kind: mcp
+                  mode: token_deposit
+                  provider: host:shop:crm
+                  required: true
+                  status: disconnected
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -2859,6 +2904,10 @@ paths:
           description: Disconnected.
           content:
             application/json:
+              example:
+                deleted: true
+                id: crm
+                status: disconnected
               schema:
                 type: object
                 required: [id, status, deleted]
@@ -2943,6 +2992,9 @@ paths:
           description: '`connected`, or `pending` with the page to open.'
           content:
             application/json:
+              example:
+                id: crm
+                status: connected
               schema:
                 type: object
                 required: [id, status]
@@ -3013,6 +3065,12 @@ paths:
           description: The pages, in the order the app lists them.
           content:
             application/json:
+              example:
+                data:
+                - id: start
+                  title: Getting started
+                default_page: start
+                next_cursor: null
               schema:
                 type: object
                 required: [data, default_page, next_cursor]
@@ -3067,6 +3125,13 @@ paths:
           description: The page.
           content:
             application/json:
+              example:
+                id: start
+                markdown: '# Start
+              
+              
+                  Ask for opening hours.'
+                title: Getting started
               schema:
                 type: object
                 required: [id, title, markdown]
@@ -3120,6 +3185,10 @@ paths:
           description: What the function returned.
           content:
             application/json:
+              example:
+                output:
+                  day: friday
+                  open: 09:00
               schema:
                 type: object
                 required: [output]
@@ -3218,6 +3287,10 @@ paths:
           description: The output.
           content:
             application/json:
+              example:
+                agent: shop
+                duration_ms: 0
+                output: 'echo: hello'
               schema:
                 type: object
                 required: [agent, output, duration_ms]
@@ -3320,6 +3393,12 @@ paths:
           description: The skills, without their instructions.
           content:
             application/json:
+              example:
+                data:
+                - name: titles
+                  description: When naming a loan
+                  updated_at: '2026-12-25T06:47:36Z'
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -3367,6 +3446,12 @@ paths:
           description: The skill, with its instructions.
           content:
             application/json:
+              example:
+                name: titles
+                description: When naming a loan
+                instructions: Write the title only.
+                created_at: '2026-12-25T06:47:36Z'
+                updated_at: '2026-12-25T06:47:36Z'
               schema:
                 $ref: '#/components/schemas/Skill'
         '403':
@@ -3435,12 +3520,24 @@ paths:
           description: Replaced.
           content:
             application/json:
+              example:
+                name: titles
+                description: When naming a loan
+                instructions: Write the title only.
+                created_at: '2026-12-25T06:47:36Z'
+                updated_at: '2026-12-25T06:47:36Z'
               schema:
                 $ref: '#/components/schemas/Skill'
         '201':
           description: Created.
           content:
             application/json:
+              example:
+                name: titles
+                description: When naming a loan
+                instructions: Never write the member's name.
+                created_at: '2026-12-25T06:47:36Z'
+                updated_at: '2026-12-25T06:47:36Z'
               schema:
                 $ref: '#/components/schemas/Skill'
         '403':
@@ -3488,6 +3585,9 @@ paths:
           description: Deleted.
           content:
             application/json:
+              example:
+                deleted: true
+                name: titles
               schema:
                 type: object
                 required: [name, deleted]
@@ -3745,6 +3845,9 @@ paths:
           description: The text.
           content:
             application/json:
+              example:
+                language: fr
+                text: bonjour
               schema:
                 type: object
                 required: [text]
@@ -3839,6 +3942,9 @@ paths:
           description: The code.
           content:
             application/json:
+              example:
+                code: LINK-4821
+                expires_in: 900
               schema:
                 type: object
                 required: [code, expires_in]
@@ -3895,6 +4001,14 @@ paths:
           description: One page of links.
           content:
             application/json:
+              example:
+                data:
+                - context:
+                    city: Lyon
+                  conversation: conv-chat-1
+                  sender: '33612345678'
+                  user: u_123
+                next_cursor: ''
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -3962,6 +4076,12 @@ paths:
           description: The link.
           content:
             application/json:
+              example:
+                context:
+                  city: Lyon
+                conversation: conv-chat-1
+                sender: '33612345678'
+                user: u_123
               schema:
                 $ref: '#/components/schemas/ChannelLink'
         '404':
@@ -3998,6 +4118,12 @@ paths:
           description: The link.
           content:
             application/json:
+              example:
+                context:
+                  city: Lyon
+                conversation: conv-chat-1
+                sender: '33612345678'
+                user: u_123
               schema:
                 $ref: '#/components/schemas/ChannelLink'
         '404':
@@ -4033,6 +4159,8 @@ paths:
           description: Removed.
           content:
             application/json:
+              example:
+                deleted: true
               schema:
                 type: object
                 required: [deleted]
@@ -4108,6 +4236,10 @@ paths:
           description: Where the message is.
           content:
             application/json:
+              example:
+                id: msg_34fda805-c188-454f-af99-9363f3ebdd69
+                sender: '33612345678'
+                status: sent
               schema:
                 $ref: '#/components/schemas/ChannelMessage'
         '404':
@@ -4158,6 +4290,10 @@ paths:
           description: The message.
           content:
             application/json:
+              example:
+                id: order-981
+                sender: '33612345678'
+                status: sent
               schema:
                 $ref: '#/components/schemas/ChannelMessage'
         '404':
@@ -4229,6 +4365,9 @@ paths:
           description: Accepted.
           content:
             application/json:
+              example:
+                id: turn_01fb4d79-446d-4e1c-a26b-448262359060
+                sender: '33612345678'
               schema:
                 type: object
                 required: [id, sender]
@@ -4288,6 +4427,16 @@ paths:
           description: The conversation, and the turn's outcome when `wait` was set.
           content:
             application/json:
+              example:
+                agent: coder
+                created_at: '2026-12-25T06:46:17Z'
+                id: conv-coder-local
+                last_seq: 2
+                mode: audit
+                pending_approvals: []
+                status: idle
+                title: Local coding
+                workdir: /srv/projects/shop
               schema:
                 $ref: '#/components/schemas/ConversationCreated'
             text/event-stream:
@@ -4359,6 +4508,14 @@ paths:
           description: One page of conversations.
           content:
             application/json:
+              example:
+                data:
+                - id: conv-list-old
+                  agent: shop
+                  title: Opening hours
+                  status: idle
+                  updated_at: '2026-12-01T10:00:00Z'
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -4406,6 +4563,42 @@ paths:
           description: The conversation.
           content:
             application/json:
+              example:
+                agent: shop
+                context_window:
+                  available: 28672
+                  compact_at: 25805
+                  compactions: 0
+                  limit: 28672
+                  max_tokens: 32768
+                  ratio: 0
+                  used_tokens: 0
+                  window_known: true
+                created_at: '2026-12-25T06:46:17Z'
+                goal: 'Process refund #42'
+                id: conv-parts-01
+                last_seq: 13
+                pending_approvals:
+                - id: ap-42
+                  kind: tool_call
+                  action: mcp_shop.refund_order
+                  tool: refund_order
+                  server: shop
+                  call_id: call-2
+                  params:
+                    order_id: '42'
+                  card: 'Refund order #42 (190.00 EUR)'
+                  reason: Refunds an order.
+                  guard:
+                    rule: refund_guard
+                  created_at: '2026-12-25T06:46:17Z'
+                  turn_ended: true
+                status: waiting_approval
+                title: Order review
+                todos:
+                - id: td-1
+                  status: done
+                  title: Verify order
               schema:
                 $ref: '#/components/schemas/Conversation'
         '404':
@@ -4458,6 +4651,17 @@ paths:
           description: The conversation, changed.
           content:
             application/json:
+              example:
+                agent: coder
+                created_at: '2026-12-25T06:46:17Z'
+                id: conv-coder-local
+                last_seq: 3
+                mode: audit
+                pending_approvals: []
+                reasoning_effort: high
+                status: idle
+                title: Local coding
+                workdir: /srv/projects/shop
               schema:
                 $ref: '#/components/schemas/Conversation'
         '403':
@@ -4511,6 +4715,9 @@ paths:
           description: Deleted.
           content:
             application/json:
+              example:
+                deleted: true
+                id: conv-list-old
               schema:
                 type: object
                 required: [id, deleted]
@@ -4646,6 +4853,55 @@ paths:
           description: The conversation, and the turn's outcome when `wait` was set.
           content:
             application/json:
+              example:
+                agent: shop
+                context_window:
+                  available: 28672
+                  compact_at: 25805
+                  compactions: 0
+                  limit: 28672
+                  max_tokens: 32768
+                  ratio: 0
+                  used_tokens: 0
+                  window_known: true
+                created_at: '2026-12-25T06:47:35Z'
+                id: conv-answer-shapes
+                last_seq: 4
+                pending_approvals:
+                - id: ap-form
+                  kind: question
+                  response_type: answer
+                  action: ''
+                  question: Book
+                  form:
+                  - name: email
+                    required: true
+                    type: email
+                  - name: seats
+                    type: number
+                  created_at: '2026-12-25T06:47:35Z'
+                  turn_ended: true
+                - id: ap-text
+                  kind: question
+                  action: ''
+                  question: Name?
+                  created_at: '2026-12-25T06:47:35Z'
+                  turn_ended: true
+                - id: ap-multi
+                  kind: question
+                  action: ''
+                  question: Where?
+                  choices:
+                  - Paris, France
+                  - Lyon
+                  - Nice
+                  allow_multiple: true
+                  allow_custom: false
+                  max_select: 2
+                  created_at: '2026-12-25T06:47:35Z'
+                  turn_ended: true
+                status: waiting_approval
+                title: ''
               schema:
                 $ref: '#/components/schemas/ConversationTurn'
             text/event-stream:
@@ -4748,6 +5004,30 @@ paths:
           description: The conversation, with `compacted`.
           content:
             application/json:
+              example:
+                agent: shop
+                compacted: false
+                context_window:
+                  available: 28672
+                  compact_at: 25805
+                  compactions: 0
+                  limit: 28672
+                  max_tokens: 32768
+                  ratio: 0
+                  used_tokens: 0
+                  window_known: true
+                created_at: '2026-12-25T06:46:17Z'
+                id: conv-ops
+                last_seq: 5
+                pending_approvals: []
+                queue:
+                - created_at: '2026-12-25T06:46:17Z'
+                  id: q-1
+                  message: and the return?
+                  position: 1
+                  status: queued
+                status: idle
+                title: ''
               schema:
                 type: object
                 required: [id, agent, status, pending_approvals]
@@ -4801,6 +5081,34 @@ paths:
           description: The context.
           content:
             application/json:
+              example:
+                available: 0
+                breakdown:
+                  total: 31200
+                  instructions: 6500
+                  tools: 8000
+                  summary: 0
+                  recalls: 0
+                  user: 1200
+                  last_user: 300
+                  assistant: 10500
+                  tool_calls: 2000
+                  tool_results: 3000
+                  media: 0
+                  framing: 0
+                  framing_measured: false
+                  exact: true
+                  tool_list:
+                  - name: filesystem.read
+                    tokens: 4200
+                compact_at: 25805
+                compactions: 0
+                id: conv-ctx-live
+                limit: 28672
+                pressure: 1.0881696428571428
+                tokens: 31200
+                window: 32768
+                window_known: true
               schema:
                 type: object
                 required: [id, tokens, window, limit, available, pressure, compact_at, window_known, compactions, breakdown]
@@ -4941,6 +5249,14 @@ paths:
           description: The export.
           content:
             application/json:
+              example:
+                agent: shop
+                content: '# Trip'
+                filename: shop_convops.md
+                format: markdown
+                id: conv-ops
+                message_count: 2
+                turns: 1
               schema:
                 $ref: '#/components/schemas/ConversationExport'
             application/x-ndjson:
@@ -5002,6 +5318,9 @@ paths:
           description: Recorded.
           content:
             application/json:
+              example:
+                message_id: '7'
+                rating: up
               schema:
                 type: object
                 required: [message_id, rating]
@@ -5047,6 +5366,20 @@ paths:
           description: The files.
           content:
             application/json:
+              example:
+                conversation: conv-parts-01
+                data:
+                - path: notes/summary.md
+                  size: 23
+                  type: text/markdown
+                  modified_at: '2026-12-25T06:46:17Z'
+                files:
+                - path: notes/summary.md
+                  size: 23
+                  type: text/markdown
+                  modified_at: '2026-12-25T06:46:17Z'
+                next_cursor: null
+                truncated: false
               schema:
                 type: object
                 required: [conversation, data, files, truncated, next_cursor]
@@ -5104,6 +5437,13 @@ paths:
           description: The file.
           content:
             application/json:
+              example:
+                content: '# Refund Summary
+              
+                  Ready.'
+                path: notes/final.md
+                size: 23
+                type: text/markdown
               schema:
                 type: object
                 required: [path, size, type, content]
@@ -5192,6 +5532,11 @@ paths:
           description: Created.
           content:
             application/json:
+              example:
+                modified_at: '2026-12-25T06:46:17Z'
+                path: notes/summary.md
+                size: 23
+                type: text/markdown
               schema:
                 $ref: '#/components/schemas/WorkspaceFile'
         '404':
@@ -5250,6 +5595,48 @@ paths:
           description: The changes.
           content:
             application/json:
+              example:
+                count: 1
+                data:
+                - additions: 1
+                  deletions: 1
+                  diff: 'diff --git a/src/token.mjs b/src/token.mjs
+              
+                    @@ -1 +1 @@
+              
+                    -export const active = 1
+              
+                    +export const active = 2
+              
+                    '
+                  path: src/token.mjs
+                  status: modified
+                  validation: pending
+                diff: 'diff --git a/src/token.mjs b/src/token.mjs
+              
+                  @@ -1 +1 @@
+              
+                  -export const active = 1
+              
+                  +export const active = 2'
+                files:
+                - additions: 1
+                  deletions: 1
+                  diff: 'diff --git a/src/token.mjs b/src/token.mjs
+              
+                    @@ -1 +1 @@
+              
+                    -export const active = 1
+              
+                    +export const active = 2
+              
+                    '
+                  path: src/token.mjs
+                  status: modified
+                  validation: pending
+                next_cursor: null
+                total_deletions_pending: 1
+                total_insertions_pending: 1
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/FileChanges'
@@ -5287,6 +5674,27 @@ paths:
           description: The revisions, oldest first.
           content:
             application/json:
+              example:
+                data:
+                - additions: 1
+                  approved_at: '2026-12-25T06:47:35Z'
+                  deletions: 0
+                  message: 'baseline: workspace start'
+                  revision: 1
+                  size: 10
+                - additions: 1
+                  approved_at: '2026-12-25T06:47:35Z'
+                  deletions: 1
+                  message: Approve all changes
+                  revision: 2
+                  size: 10
+                - additions: 1
+                  approved_at: '2026-12-25T06:47:35Z'
+                  deletions: 1
+                  message: Approve all changes
+                  revision: 3
+                  size: 10
+                path: src/app.ts
               schema:
                 type: object
                 required: [path, data]
@@ -5358,6 +5766,12 @@ paths:
           description: The link.
           content:
             application/json:
+              example:
+                expires_in: 300
+                path: report.pdf
+                size: 8
+                type: application/pdf
+                url: /api/apps/shop/sessions/conv-file-link/workspace/download/report.pdf?exp=1798181477&sig=409264368e91b131a196c7328c0baa2c37c54614fc9caff89b46f22389fcea63
               schema:
                 type: object
                 required: [path, size, type, url, expires_in]
@@ -5427,6 +5841,10 @@ paths:
           description: Done.
           content:
             application/json:
+              example:
+                op: move
+                path: notes/summary.md
+                to: notes/final.md
               schema:
                 type: object
                 required: [op, path]
@@ -5522,6 +5940,9 @@ paths:
           description: Done.
           content:
             application/json:
+              example:
+                approved: all
+                sha: 6e719a1f886595f457db4f59beeacf48524dc805
               schema:
                 type: object
                 properties:
@@ -5594,6 +6015,24 @@ paths:
           description: The new conversation.
           content:
             application/json:
+              example:
+                agent: shop
+                context_window:
+                  available: 28672
+                  compact_at: 25805
+                  compactions: 0
+                  limit: 28672
+                  max_tokens: 32768
+                  ratio: 0
+                  used_tokens: 0
+                  window_known: true
+                created_at: '2026-12-25T06:46:17Z'
+                forked_from: conv-ops
+                id: conv-ops-copy
+                last_seq: 1
+                pending_approvals: []
+                status: idle
+                title: ''
               schema:
                 type: object
                 required: [id, agent, status, pending_approvals, forked_from]
@@ -5647,6 +6086,13 @@ paths:
           description: The memory.
           content:
             application/json:
+              example:
+                entries:
+                  city: Lyon
+                facts:
+                - Prefers trains
+                goal: ''
+                todos: []
               schema:
                 type: object
                 required: [entries, facts, goal, todos]
@@ -5713,6 +6159,14 @@ paths:
           description: The message, and the turn's outcome when `wait` was set.
           content:
             application/json:
+              example:
+                conversation: conv-coder-local
+                message:
+                  client_message_id: f5d3954b-5959-441a-8557-931b9546bb2a
+                  id: '2'
+                  queued: false
+                  role: user
+                status: running
               schema:
                 $ref: '#/components/schemas/Turn'
             text/event-stream:
@@ -5787,6 +6241,113 @@ paths:
           description: One page of messages. With `include=parts`, also the conversation's fields.
           content:
             application/json:
+              example:
+                agent: shop
+                context_window:
+                  available: 28672
+                  compact_at: 25805
+                  compactions: 0
+                  limit: 28672
+                  max_tokens: 32768
+                  ratio: 0
+                  used_tokens: 0
+                  window_known: true
+                created_at: '2026-12-25T06:46:17Z'
+                data:
+                - attachments:
+                  - hash: 5b747149b6a8cdc245ce59e9eecf6d869ea8925b7e3abd5906b8abd00e7c5a55
+                    mime: application/octet-stream
+                    size: 21
+                    name: invoice.txt
+                  client_message_id: cmsg-1
+                  content: Please refund this invoice
+                  created_at: '2026-12-25T06:46:17Z'
+                  id: '4'
+                  parts:
+                  - text: Please refund this invoice
+                    type: text
+                  - hash: 5b747149b6a8cdc245ce59e9eecf6d869ea8925b7e3abd5906b8abd00e7c5a55
+                    mime: application/octet-stream
+                    name: invoice.txt
+                    size: 21
+                    type: attachment
+                  role: user
+                  seq: 4
+                - content: 'I found order #42 for 190 EUR. Confirm the refund?'
+                  created_at: '2026-12-25T06:46:17Z'
+                  id: '11'
+                  parts:
+                  - text: 'Invoice matches order #42.'
+                    type: thinking
+                  - ended_at: '2026-12-25T06:46:17Z'
+                    id: call-1
+                    input:
+                      intent: 'Looking up invoice #42'
+                      order_id: '42'
+                    intent: 'Looking up invoice #42'
+                    name: mcp_shop__lookup_order
+                    output: '{"output":"{\"id\":\"42\",\"cents\":19000}"}'
+                    result:
+                      cents: 19000
+                      id: '42'
+                    server: shop
+                    started_at: '2026-12-25T06:46:17Z'
+                    status: completed
+                    tool: lookup_order
+                    type: tool
+                  - text: 'I found order #42 for 190 EUR. Confirm the refund?'
+                    type: text
+                  - id: call-2
+                    input:
+                      order_id: '42'
+                    name: mcp_shop.refund_order
+                    server: shop
+                    started_at: '2026-12-25T06:46:17Z'
+                    status: cancelled
+                    tool: refund_order
+                    type: tool
+                  - action: mcp_shop.refund_order
+                    call_id: call-2
+                    card: 'Refund order #42 (190.00 EUR)'
+                    created_at: '2026-12-25T06:46:17Z'
+                    guard:
+                      rule: refund_guard
+                    id: ap-42
+                    kind: tool_call
+                    params:
+                      order_id: '42'
+                    reason: Refunds an order.
+                    server: shop
+                    status: pending
+                    tool: refund_order
+                    type: approval
+                  role: assistant
+                  seq: 11
+                goal: 'Process refund #42'
+                id: conv-parts-01
+                last_seq: 13
+                next_cursor: null
+                pending_approvals:
+                - id: ap-42
+                  kind: tool_call
+                  action: mcp_shop.refund_order
+                  tool: refund_order
+                  server: shop
+                  call_id: call-2
+                  params:
+                    order_id: '42'
+                  card: 'Refund order #42 (190.00 EUR)'
+                  reason: Refunds an order.
+                  guard:
+                    rule: refund_guard
+                  created_at: '2026-12-25T06:46:17Z'
+                  turn_ended: true
+                status: waiting_approval
+                title: Order review
+                todos:
+                - id: td-1
+                  status: done
+                  title: Verify order
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -5829,6 +6390,14 @@ paths:
           description: The pins.
           content:
             application/json:
+              example:
+                data:
+                - message_id: '7'
+                  text: 'Order #42'
+                  author: ''
+                  message_ts: ''
+                  pinned_at: '2026-12-25T06:46:17Z'
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -5909,6 +6478,9 @@ paths:
           description: Done.
           content:
             application/json:
+              example:
+                message_id: '7'
+                pinned: true
               schema:
                 type: object
                 required: [message_id, pinned]
@@ -5949,6 +6521,14 @@ paths:
           description: The queue.
           content:
             application/json:
+              example:
+                data:
+                - created_at: '2026-12-25T06:46:17Z'
+                  id: q-1
+                  message: and the return?
+                  position: 1
+                  status: queued
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -5997,6 +6577,9 @@ paths:
           description: Cancelled.
           content:
             application/json:
+              example:
+                deleted: true
+                id: q-1
               schema:
                 type: object
                 required: [id, deleted]
@@ -6062,6 +6645,14 @@ paths:
           description: The recording loaded.
           content:
             application/json:
+              example:
+                conversation: conv-root-0001
+                errored: 1
+                mode: recorded
+                tool_calls: 2
+                tools:
+                  gmail_create_draft: 1
+                  gmail_get_thread: 1
               schema:
                 type: object
                 required: [conversation, mode, tool_calls, tools, errored]
@@ -6121,6 +6712,12 @@ paths:
           description: The counts and the calls.
           content:
             application/json:
+              example:
+                calls: []
+                matches:
+                  exact: 1
+                mode: recorded
+                verdicts: {}
               schema:
                 type: object
                 required: [mode, matches, verdicts, calls]
@@ -6220,6 +6817,11 @@ paths:
           description: The history written.
           content:
             application/json:
+              example:
+                conversation: conv-replay-0002
+                events: 5
+                from_message: 3
+                messages: 2
               schema:
                 type: object
                 required: [conversation, messages, events, from_message]
@@ -6292,6 +6894,13 @@ paths:
           description: The tasks.
           content:
             application/json:
+              example:
+                data:
+                - id: task-1
+                  label: npm test
+                  status: running
+                  tool: bash
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -6353,6 +6962,9 @@ paths:
           description: Stopped.
           content:
             application/json:
+              example:
+                cancelled: true
+                id: task-1
               schema:
                 type: object
                 required: [id, cancelled]
@@ -6401,6 +7013,13 @@ paths:
           description: The room.
           content:
             application/json:
+              example:
+                agent: agent
+                expires_in: 600
+                room: conv-ops
+                token: room-token
+                topic: events
+                url: wss://voice.example.com
               schema:
                 type: object
                 required: [url, token, room, agent, topic, expires_in]
@@ -6613,6 +7232,16 @@ paths:
           description: The knowledge bases.
           content:
             application/json:
+              example:
+                data:
+                - created_at: '2026-12-01T10:00:00Z'
+                  id: kb1
+                  name: Support
+                knowledge:
+                - created_at: '2026-12-01T10:00:00Z'
+                  id: kb1
+                  name: Support
+                next_cursor: null
               schema:
                 type: object
                 required: [data, knowledge, next_cursor]
@@ -6667,6 +7296,17 @@ paths:
           description: The documents.
           content:
             application/json:
+              example:
+                data:
+                - bytes: 2048
+                  chunks: 4
+                  created_at: '2026-12-01T10:00:00Z'
+                  folder: ''
+                  id: doc1
+                  name: warranty.pdf
+                  source_type: file
+                  status: ready
+                next_cursor: null
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -6739,6 +7379,16 @@ paths:
           description: The document.
           content:
             application/json:
+              example:
+                bytes: 0
+                chunks: 0
+                created_at: '2026-12-02T10:00:00Z'
+                folder: ''
+                id: doc2
+                name: example.com
+                source_type: website
+                status: indexing
+                url: https://example.com
               schema:
                 $ref: '#/components/schemas/KnowledgeDocument'
         '403':
@@ -6782,6 +7432,9 @@ paths:
           description: Removed.
           content:
             application/json:
+              example:
+                deleted: true
+                id: doc1
               schema:
                 type: object
                 required: [id, deleted]
@@ -6842,6 +7495,17 @@ paths:
           description: The passages.
           content:
             application/json:
+              example:
+                data:
+                - chunk: 0
+                  score: 0.91
+                  source: warranty.pdf
+                  text: Two years.
+                hits:
+                - chunk: 0
+                  score: 0.91
+                  source: warranty.pdf
+                  text: Two years.
               schema:
                 type: object
                 required: [data, hits]
@@ -6907,6 +7571,40 @@ paths:
           description: The caller.
           content:
             application/json:
+              example:
+                agents:
+                - support
+                client_token: true
+                kind: project
+                plan:
+                  features: {}
+                  key: ''
+                  name: ''
+                  until: null
+                  usage:
+                  - counter: messages
+                    period: day
+                    used: 0
+                    limit: null
+                    resets_at: '2026-12-26T00:00:00Z'
+                  - counter: messages
+                    period: month
+                    used: 0
+                    limit: null
+                    resets_at: '2027-01-01T00:00:00Z'
+                project:
+                  id: 1f4f973c-4f25-4728-abed-476b69942db4
+                  name: P
+                user:
+                  claims:
+                    tier: pro
+                  created_at: '2026-12-25T06:46:17Z'
+                  disabled: false
+                  email: alice@example.com
+                  id: alice
+                  last_seen_at: '2026-12-25T06:46:17Z'
+                  name: Alice
+                  plan: ''
               schema:
                 $ref: '#/components/schemas/Me'
         default:
@@ -6940,6 +7638,42 @@ paths:
           description: The caller, changed.
           content:
             application/json:
+              example:
+                agents:
+                - support
+                client_token: true
+                kind: project
+                locale: fr-FR
+                plan:
+                  features: {}
+                  key: ''
+                  name: ''
+                  until: null
+                  usage:
+                  - counter: messages
+                    period: day
+                    used: 0
+                    limit: null
+                    resets_at: '2026-12-26T00:00:00Z'
+                  - counter: messages
+                    period: month
+                    used: 0
+                    limit: null
+                    resets_at: '2027-01-01T00:00:00Z'
+                project:
+                  id: 1f4f973c-4f25-4728-abed-476b69942db4
+                  name: P
+                timezone: Europe/Paris
+                user:
+                  claims:
+                    tier: pro
+                  created_at: '2026-12-25T06:46:17Z'
+                  disabled: false
+                  email: alice@example.com
+                  id: alice
+                  last_seen_at: '2026-12-25T06:46:17Z'
+                  name: Alice
+                  plan: ''
               schema:
                 $ref: '#/components/schemas/Me'
         '422':
@@ -7000,6 +7734,24 @@ paths:
           description: The plans.
           content:
             application/json:
+              example:
+                data:
+                - key: free
+                  name: Free
+                  is_default: true
+                  position: 0
+                  limits:
+                  - counter: messages
+                    amount: 5
+                    period: day
+                  features: {}
+                - key: pro
+                  name: Pro
+                  is_default: false
+                  position: 0
+                  limits: []
+                  features:
+                    voice: true
               schema:
                 type: object
                 required: [data]
@@ -7058,6 +7810,16 @@ paths:
           description: The plan saved.
           content:
             application/json:
+              example:
+                key: free
+                name: Free
+                is_default: true
+                position: 0
+                limits:
+                - counter: messages
+                  amount: 5
+                  period: day
+                features: {}
               schema:
                 $ref: '#/components/schemas/Plan'
         default:
@@ -7110,6 +7872,25 @@ paths:
           description: One page of users.
           content:
             application/json:
+              example:
+                data:
+                - claims: {}
+                  created_at: '2026-12-25T06:46:17Z'
+                  disabled: false
+                  email: ''
+                  id: u1
+                  last_seen_at: '2026-12-25T06:46:17Z'
+                  name: ''
+                  plan: ''
+                - claims: {}
+                  created_at: '2026-12-25T06:46:17Z'
+                  disabled: false
+                  email: ''
+                  id: u2
+                  last_seen_at: '2026-12-25T06:46:17Z'
+                  name: ''
+                  plan: ''
+                next_cursor: 915d872c74cb43cca17ca9fda2e523d2
               schema:
                 type: object
                 required: [data, next_cursor]
@@ -7154,6 +7935,16 @@ paths:
           description: Created.
           content:
             application/json:
+              example:
+                claims: {}
+                created: true
+                created_at: '2026-12-25T06:46:17Z'
+                disabled: false
+                email: ''
+                id: claire
+                last_seen_at: '2026-12-25T06:46:17Z'
+                name: ''
+                plan: ''
               schema:
                 $ref: '#/components/schemas/User'
         default:
@@ -7185,6 +7976,9 @@ paths:
           description: Deleted.
           content:
             application/json:
+              example:
+                deleted: true
+                id: ada
               schema:
                 type: object
                 required: [id, deleted]
@@ -7240,6 +8034,19 @@ paths:
           description: The sign-in.
           content:
             application/json:
+              example:
+                expires_at: '2026-12-25T06:49:36Z'
+                fragment: '#signin=dJqDUYF6CZZa70Hxoaa3hNyOyjn7W6kp'
+                url: https://app.example/chat?x=1#signin=dJqDUYF6CZZa70Hxoaa3hNyOyjn7W6kp
+                user:
+                  claims: {}
+                  created_at: '2026-12-25T06:47:36Z'
+                  disabled: false
+                  email: aicha@example.com
+                  id: cust-9
+                  last_seen_at: '2026-12-25T06:47:36Z'
+                  name: Aïcha Koné
+                  plan: ''
               schema:
                 type: object
                 required: [user, fragment, expires_at]
@@ -7295,6 +8102,24 @@ paths:
           description: The user's usage.
           content:
             application/json:
+              example:
+                features:
+                  pdf: true
+                plan: pro
+                plan_name: Pro
+                plan_until: '2027-01-24T06:46:17Z'
+                usage:
+                - counter: messages
+                  period: day
+                  used: 0
+                  limit: null
+                  resets_at: '2026-12-26T00:00:00Z'
+                - counter: messages
+                  period: month
+                  used: 0
+                  limit: null
+                  resets_at: '2027-01-01T00:00:00Z'
+                user: u1
               schema:
                 $ref: '#/components/schemas/UserUsage'
         '404':
@@ -7320,6 +8145,9 @@ paths:
           description: Signed out.
           content:
             application/json:
+              example:
+                id: alice
+                signed_out: true
               schema:
                 type: object
                 required: [id, signed_out]
@@ -7385,6 +8213,24 @@ paths:
           description: The token.
           content:
             application/json:
+              example:
+                agents:
+                - support
+                expires_at: '2026-12-25T07:46:17Z'
+                expires_in: 3600
+                token: eut_example_token
+                token_type: Bearer
+                user:
+                  claims:
+                    tier: pro
+                  created: true
+                  created_at: '2026-12-25T06:46:17Z'
+                  disabled: false
+                  email: alice@example.com
+                  id: alice
+                  last_seen_at: '2026-12-25T06:46:17Z'
+                  name: Alice
+                  plan: ''
               schema:
                 type: object
                 required: [token, token_type, expires_in, expires_at, user]
@@ -7423,6 +8269,23 @@ paths:
           description: The user's plan and counters.
           content:
             application/json:
+              example:
+                features: {}
+                plan: free
+                plan_name: Free
+                plan_until: null
+                usage:
+                - counter: messages
+                  period: day
+                  used: 0
+                  limit: 5
+                  resets_at: '2026-12-26T00:00:00Z'
+                - counter: messages
+                  period: month
+                  used: 0
+                  limit: null
+                  resets_at: '2027-01-01T00:00:00Z'
+                user: u1
               schema:
                 $ref: '#/components/schemas/UserUsage'
         default:
@@ -7443,6 +8306,22 @@ paths:
           description: The folder.
           content:
             application/json:
+              example:
+                directories:
+                - name: src
+                  path: /srv/projects/shop/demo-repo/src
+                  is_git_repo: false
+                  is_project: false
+                git:
+                  is_repo: true
+                  branch: feat/v1-studio
+                  head: a1b2c3d
+                  root: /srv/projects/shop/demo-repo
+                home: /home/paul
+                is_project: true
+                name: demo-repo
+                parent: /srv/projects/shop
+                workdir: /srv/projects/shop/demo-repo
               schema:
                 type: object
                 required: [workdir, name, parent, home, is_project, directories]
@@ -7506,6 +8385,33 @@ paths:
           description: The files.
           content:
             application/json:
+              example:
+                data:
+                - path: package.json
+                  size: 21
+                  type: application/json
+                  modified_at: '2026-12-25T06:47:36Z'
+                - path: src/index.ts
+                  size: 31
+                  type: text/typescript
+                  modified_at: '2026-12-25T06:47:36Z'
+                files:
+                - path: package.json
+                  size: 21
+                  type: application/json
+                  modified_at: '2026-12-25T06:47:36Z'
+                - path: src/index.ts
+                  size: 31
+                  type: text/typescript
+                  modified_at: '2026-12-25T06:47:36Z'
+                git:
+                  is_repo: true
+                  branch: feat/v1-studio
+                  head: a1b2c3d
+                  root: /srv/projects/shop/demo-repo
+                next_cursor: null
+                truncated: false
+                workdir: /srv/projects/shop/demo-repo
               schema:
                 type: object
                 required: [workdir, data, files, truncated, next_cursor]
@@ -7559,6 +8465,14 @@ paths:
           description: The file.
           content:
             application/json:
+              example:
+                content: 'export const version = ''1.0.0''
+              
+                  '
+                path: src/index.ts
+                size: 31
+                type: text/typescript
+                workdir: /srv/projects/shop/demo-repo
               schema:
                 type: object
                 required: [workdir, path, size, type, content]
