@@ -40,6 +40,9 @@ func invokeContext(ctx context.Context, req *service.InvokeRequest) context.Cont
 	if req.ApprovalCard {
 		ctx = pkgmodule.WithApprovalCard(ctx)
 	}
+	if req.Input != nil {
+		ctx = pkgmodule.WithToolInput(ctx, req.Input)
+	}
 	return ctx
 }
 

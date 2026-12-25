@@ -220,6 +220,9 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 	if err != nil {
 		return failResult(err), nil
 	}
+	if res.NeedsInput() {
+		return questionsOf(res), nil
+	}
 	readCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	files, told := userFiles(readCtx, res, func(c context.Context, uri string) (*mcpsdk.ReadResourceResult, error) {

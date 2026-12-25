@@ -124,8 +124,9 @@ func (c *conn) listTools(ctx context.Context) ([]*mcpsdk.Tool, error) {
 
 func (c *conn) callTool(ctx context.Context, name string, args any) (*mcpsdk.CallToolResult, error) {
 	var status atomic.Int32
-	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status),
-		&mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args})
+	params := &mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args}
+	answersOf(ctx, params)
+	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status), params)
 	if err != nil {
 		return nil, classifyCall(err, int(status.Load()))
 	}
@@ -157,6 +158,9 @@ func (c *conn) getPrompt(ctx context.Context, name string, args map[string]strin
 	if err != nil {
 		return nil, classify(err)
 	}
+	if res.NeedsInput() {
+		return nil, errAsksElsewhere
+	}
 	return res, nil
 }
 
@@ -164,6 +168,9 @@ func (c *conn) readResource(ctx context.Context, uri string) (*mcpsdk.ReadResour
 	res, err := c.session.ReadResource(ctx, &mcpsdk.ReadResourceParams{URI: uri})
 	if err != nil {
 		return nil, classify(err)
+	}
+	if res.NeedsInput() {
+		return nil, errAsksElsewhere
 	}
 	return res, nil
 }
