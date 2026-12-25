@@ -1,0 +1,17 @@
+name: measure
+on: {push: {branches: [test/channel-markdown-measure]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - working-directory: runtime
+        run: |
+          echo "== after"; go test ./channels/telegram ./channels/whatsapp
+          go test ./channels/telegram ./channels/whatsapp -run '^$' -bench Render -count 5
+          git checkout origin/main -- channels/telegram/render.go channels/whatsapp/render.go
+          echo "== before"; go test ./channels/telegram ./channels/whatsapp -run 'Render|MarkdownIs' || true
+          go test ./channels/telegram ./channels/whatsapp -run '^$' -bench Render -count 5
