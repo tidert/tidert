@@ -1,0 +1,24 @@
+name: measure
+on:
+  push:
+    branches: [test/mcp-connections]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: mcp, cmd: "go vet ./internal/... && go test -race ./internal/infrastructure/modules/mcp"}
+          - {name: repeat, cmd: "go test -race -short -count=8 ./internal/infrastructure/modules/mcp"}
+          - {name: around, cmd: "go test -race ./internal/infrastructure/module/... ./internal/application/compiler/..."}
+          - {name: server, cmd: "go test -short ./internal/transport/server"}
+    name: ${{ matrix.name }}
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: ${{ matrix.cmd }}
