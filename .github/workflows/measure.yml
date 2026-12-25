@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [0, 1, 2, 3, 4, 5]
+        load: [1, 3, 5, 9]
+        n: [a, b]
     services:
       postgres:
         image: postgres:16-alpine
@@ -29,5 +30,5 @@ jobs:
           [ $(( ${{ matrix.load }} % 2 )) = 1 ] && export GATEWAY_TEST_DIALECT=sqlite
           timeout 200 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.count 60 -test.v > /tmp/out 2>&1 || true
           echo "passed $(grep -c -- '--- PASS' /tmp/out) failed $(grep -c -- '--- FAIL' /tmp/out)"
-          grep -E "calls (failed|reached)" /tmp/out | sort | uniq -c | cut -c1-600
+          grep -E "calls (failed|reached)" /tmp/out | sort | uniq -c | cut -c1-300 | sed -E "s,:[0-9]{4,5}-,:P-,g" | sort | uniq -c | sort -rn | head -5
           grep -E '"level":"(WARN|ERROR)"|level=(WARN|ERROR)' /tmp/out | sed 's/"time":"[^"]*"//' | cut -c1-300 | sort | uniq -c | sort -rn | head -8

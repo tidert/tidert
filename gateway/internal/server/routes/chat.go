@@ -2705,6 +2705,9 @@ func writeBifrostError(w http.ResponseWriter, bfErr *schemas.BifrostError) {
 }
 
 func errMessage(bfErr *schemas.BifrostError) string {
+	if bfErr != nil && bfErr.Error != nil && bfErr.Error.Error != nil {
+		return "PROBE " + bfErr.Error.Error.Error()
+	}
 	if bfErr == nil {
 		return "unknown error"
 	}
