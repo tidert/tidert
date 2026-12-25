@@ -189,7 +189,7 @@ func (d *Daemon) metaCallback(w http.ResponseWriter, r *http.Request) {
 	rawState := q.Get("state")
 	sameBrowser := false
 	if c, cerr := r.Cookie("tide_meta_oauth"); cerr == nil {
-		http.SetCookie(w, &http.Cookie{Name: "tide_meta_oauth", Value: "", Path: "/api/public/meta/callback", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: "tide_meta_oauth", Value: "", Path: "/api/public/meta/callback", MaxAge: -1, HttpOnly: true, Secure: d.mcpOAuthCookieSecure(r), SameSite: http.SameSiteLaxMode})
 		if !hmac.Equal([]byte(c.Value), []byte(d.oauthStateTag(rawState))) {
 			http.Redirect(w, r, d.webBase(), http.StatusFound)
 			return

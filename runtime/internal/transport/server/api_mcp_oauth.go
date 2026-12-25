@@ -37,9 +37,13 @@ func (d *Daemon) setMCPOAuthCookie(w http.ResponseWriter, r *http.Request, state
 		Path:     "/",
 		MaxAge:   600,
 		HttpOnly: true,
-		Secure:   r.TLS != nil || strings.HasPrefix(d.publicAPIBase(), "https://"),
+		Secure:   d.mcpOAuthCookieSecure(r),
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+func (d *Daemon) mcpOAuthCookieSecure(r *http.Request) bool {
+	return r.TLS != nil || strings.HasPrefix(d.publicAPIBase(), "https://")
 }
 
 type oauthBrowser int
@@ -53,14 +57,14 @@ const (
 func (d *Daemon) mcpOAuthBrowser(w http.ResponseWriter, r *http.Request, state string) oauthBrowser {
 	want := []byte(d.oauthStateTag(state))
 	if c, err := r.Cookie(mcpOAuthCookieName(state)); err == nil {
-		http.SetCookie(w, &http.Cookie{Name: c.Name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: c.Name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: d.mcpOAuthCookieSecure(r), SameSite: http.SameSiteLaxMode})
 		if hmac.Equal([]byte(c.Value), want) {
 			return oauthBrowserSame
 		}
 		return oauthBrowserOther
 	}
 	if c, err := r.Cookie(mcpOAuthStateCookie); err == nil && hmac.Equal([]byte(c.Value), want) {
-		http.SetCookie(w, &http.Cookie{Name: c.Name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		http.SetCookie(w, &http.Cookie{Name: c.Name, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: d.mcpOAuthCookieSecure(r), SameSite: http.SameSiteLaxMode})
 		return oauthBrowserSame
 	}
 	return oauthBrowserMissing
