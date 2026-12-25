@@ -333,8 +333,7 @@ says why the runtime asks:
 
 | `type` | Why |
 | --- | --- |
-| `message` | A person wrote. |
-| `turn` | Your server [asked the agent to work](#have-the-agent-work-first). |
+| `message` | A person wrote. When your server [asked the agent to work](#have-the-agent-work-first), the `type` inside `message` is `turn`. |
 | `token` | The `token` of a person has expired while the agent works for them. Answer `run` with the same `user` and a new `token`. |
 
 Your server answers one of these:

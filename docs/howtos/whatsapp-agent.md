@@ -316,9 +316,10 @@ app.post("/channel/resolve", express.raw({ type: "application/json" }), async (r
   [Use your existing users](use-your-existing-users.md#2-exchange-a-users-token). Lend a token that is short and that only your tools
   accept.
 
-The runtime asks with three values of `type`, and your server answers all of them: `message`, someone wrote; `turn`, your server
-[asked the agent to work](connect-a-channel.md#have-the-agent-work-first); `token`, a long answer is still running and the token has
-expired, so answer `run` again with the same `user` and a new token. Any other answer to `token` ends that person's access.
+The runtime asks two kinds of question, and your server answers both. With `type: message`, someone wrote, or your server
+[asked the agent to work](connect-a-channel.md#have-the-agent-work-first). With `type: token`, a long answer is still running and
+the token has expired: answer `run` again with the same `user` and a new token. Any other answer means that this person has
+no access any more.
 Every field is in [Decide on each message](connect-a-channel.md#decide-on-each-message).
 
 ### Write first, and follow what happens
