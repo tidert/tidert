@@ -160,10 +160,12 @@ components:
         approval_not_found: 'No action waits with this id in this conversation.'
         approve_in_app: 'A connected application may deny an action but never approve it. The person approves it in the app.'
         audio_too_large: 'The audio is larger than 25 MB.'
+        authorize_failed: 'The sign-in could not be started with the service, or the service refused it. Retry later.'
         binary_file: 'The file is not UTF-8 text. Ask for a download link with `POST .../files/link`.'
         body_too_large: 'The request body is larger than this route accepts.'
         channel_not_found: 'No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.'
         connector_not_connected: 'The user has not connected this connector yet. Connect it with `POST /v1/agents/{agent}/connectors/{connector}/connect`.'
+        connect_not_found: 'No sign-in that this user started on this connector waits under this `state`: it expired after 10 minutes, was already finished, or another user started it. Start again with `connect`.'
         connector_not_found: 'This agent has no user connector with this id.'
         conversation_changed: 'The conversation changed while its history was written. Start again on a new conversation.'
         conversation_not_found: 'No conversation with this id is reachable with this key.'
@@ -185,6 +187,8 @@ components:
         internal_error: 'Something went wrong on the runtime''s side. Retry later, and quote `trace_id` if it lasts.'
         invalid_multipart: 'The multipart upload is invalid or larger than 25 MB.'
         invalid_request: 'The request is not valid. `fields` names each field at fault and why; `message` says it in a sentence.'
+        invoke_failed: 'The agent could not finish its answer. Retry later.'
+        knowledge_failed: 'The knowledge bases could not be read or searched. Retry later.'
         link_not_found: 'This sender is not linked to a user.'
         live_replay_off: 'This runtime does not run replayed tools for real. Set `replay.live` on a runtime whose tools reach test systems only.'
         message_not_found: 'No message with this id was sent on this channel, or it is too old.'
@@ -211,7 +215,9 @@ components:
         skill_not_found: 'The user has no skill with this name.'
         snippet_not_found: 'No saved prompt with this id.'
         subagent_conversation: 'This conversation is a sub-agent''s run. Write to its parent conversation instead.'
+        timeout: 'The agent did not finish within the time it was given.'
         too_few_messages: 'The recording holds fewer messages than `before` asks for.'
+        transcription_failed: 'The audio could not be transcribed. Retry later.'
         transcription_unavailable: 'Speech to text is not available on this runtime.'
         unauthorized: 'The key or token is missing, invalid, expired or revoked, or is a publishable or visitor key, which cannot call the API.'
         unavailable: 'This part of the runtime is not available right now, or not on this runtime. Retry later.'
@@ -3325,8 +3331,20 @@ paths:
       description: |
         With `access_token`, your server deposits the user's token: the connector is `connected` at once.
         Without it, on an `oauth2` connector, the answer gives `authorize_url`: open it for the user,
-        who signs in to the service; the connector reads `connected` once they are back.
-        A `token_deposit` connector needs `access_token` (`422` otherwise).
+        who signs in to the service. A `token_deposit` connector needs `access_token` (`422` otherwise).
+
+        The runtime only keeps the tokens when it knows that the user who comes back from the service
+        is the one who started the sign-in:
+        - When this call comes from the user's own browser, the answer sets a cookie, and the browser
+          that brings it back to the runtime finishes the sign-in: the connector reads `connected`.
+        - Otherwise (your server called this route, or a desktop app opens `authorize_url` in the
+          system browser), send `return_url`. The service sends the user back to it with
+          `connect_state` and `connect_code` in the query; finish with
+          `POST /v1/agents/{agent}/connectors/{connector}/complete`, as the same user.
+
+        A sign-in that comes back with neither the cookie nor a `return_url` is refused, and nothing
+        is stored: that is what keeps a link sent to someone else from connecting their account to
+        yours.
       parameters:
         - $ref: '#/components/parameters/Agent'
         - $ref: '#/components/parameters/ConnectorId'
@@ -3356,6 +3374,10 @@ paths:
                 scope:
                   description: The permissions the token grants, as the service names them.
                   type: string
+                return_url:
+                  description: 'Where the service sends the user back, for a sign-in finished by your server or app rather than by the browser that called this route. An absolute `http` or `https` URL on this machine (`localhost`, `127.0.0.1`, `[::1]`), on one of the project''s origins, or on one of the runtime''s `server.cors_origins`; `422` otherwise. Its query keeps its own parameters and gains `connect_state` and `connect_code`, or `connect_state` and `connect_status=connected` when the browser that called this route finished the sign-in itself.'
+                  type: string
+                  format: uri
       responses:
         '200':
           description: '`connected`, or `pending` with the page to open.'
@@ -3379,7 +3401,7 @@ paths:
                     type: string
                     description: With `pending`, the service's sign-in page to open for the user.
                   state:
-                    description: 'With `pending`: the sign-in''s state, also set in a cookie, that the service sends back.'
+                    description: 'With `pending`: the sign-in''s state, also set in a cookie, that the service sends back. It is the `connect_state` your `return_url` receives.'
                     type: string
                   expires_in:
                     type: integer
@@ -3403,12 +3425,103 @@ paths:
           x-error-codes: [user_required]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `authorize_failed`: The sign-in could not be started with the service. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [authorize_failed]
+        '503':
+          description: |-
+            `oauth_unavailable`: Connector sign-in is not configured on this runtime.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [oauth_unavailable]
+        default:
+          description: Any other error, in the same shape. This route also passes on the errors of the engine that runs the conversation, such as a quota that is reached (`429` with `quota`).
+          x-relays-errors: true
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/agents/{agent}/connectors/{connector}/complete:
+    post:
+      operationId: completeConnector
+      tags: [Connectors]
+      summary: Finish a sign-in at your return URL
+      description: |
+        Finishes a sign-in started with `connect` and a `return_url`. Send the `connect_state` and
+        `connect_code` your `return_url` received, as the user who started it: the runtime exchanges
+        the code with the service and the connector reads `connected`. A sign-in finishes once; another
+        user, another connector or a sign-in older than 10 minutes gets `404 connect_not_found`.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/ConnectorId'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, code]
+              properties:
+                state:
+                  description: The `connect_state` your `return_url` received.
+                  type: string
+                code:
+                  description: The `connect_code` your `return_url` received.
+                  type: string
+            example:
+              state: az31EJ55XLbNoG3Why0HOPKviyX9fJ8QGYf1deUtftA
+              code: 4/0AeaYSHB
+      responses:
+        '200':
+          description: The connector is connected for this user.
+          content:
+            application/json:
+              example:
+                id: crm
+                status: connected
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    description: The connector's id.
+                    type: string
+                  status:
+                    description: Always `connected`.
+                    type: string
+                    enum: [connected]
+        '404':
+          description: |-
+            `agent_not_found`: No agent with this id or name is reachable with this key.
+            `connect_not_found`: No sign-in that this user started on this connector waits under this `state`.
+            `connector_not_found`: This agent has no user connector with this id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [agent_not_found, connect_not_found, connector_not_found]
+        '422':
+          description: |-
+            `user_required`: Conversations belong to a user. Name them with the `Runtime-User` header.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [user_required]
+        '502':
+          description: |-
+            `authorize_failed`: The service refused the code. Start the sign-in again with `connect`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [authorize_failed]
         '503':
           description: |-
             `oauth_unavailable`: Connector sign-in is not configured on this runtime.
@@ -3704,12 +3817,12 @@ paths:
           x-error-codes: [not_one_shot, user_required]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `invoke_failed`: The agent could not finish. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [invoke_failed]
         '503':
           description: |-
             `restarting`: The runtime is restarting. Retry after `retry_after_seconds`.
@@ -3720,12 +3833,12 @@ paths:
           x-error-codes: [restarting]
         '504':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `timeout`: The agent did not finish within `timeout` seconds. Retry, or give it more time.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [timeout]
         default:
           description: Any other error, in the same shape. This route also passes on the errors of the engine that runs the conversation, such as a quota that is reached (`429` with `quota`).
           x-relays-errors: true
@@ -4289,12 +4402,12 @@ paths:
           x-error-codes: [user_required]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `transcription_failed`: The audio could not be transcribed. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [transcription_failed]
         '503':
           description: |-
             `transcription_unavailable`: Speech to text is not available on this runtime.
@@ -7767,12 +7880,12 @@ paths:
           x-error-codes: [account_only]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `knowledge_failed`: The knowledge bases could not be read. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [knowledge_failed]
         default:
           description: Any other error, in the same shape. This route also passes on the errors of the engine that runs the conversation, such as a quota that is reached (`429` with `quota`).
           x-relays-errors: true
@@ -7828,12 +7941,12 @@ paths:
           x-error-codes: [account_only]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `knowledge_failed`: The documents could not be read. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [knowledge_failed]
         default:
           description: Any other error, in the same shape. This route also passes on the errors of the engine that runs the conversation, such as a quota that is reached (`429` with `quota`).
           x-relays-errors: true
@@ -8035,12 +8148,12 @@ paths:
           x-error-codes: [account_only]
         '502':
           description: |-
-            `internal_error`: Something went wrong on the runtime's side. Retry later, and quote `trace_id` if it lasts.
+            `knowledge_failed`: The search could not finish. Retry later.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [internal_error]
+          x-error-codes: [knowledge_failed]
         default:
           description: Any other error, in the same shape. This route also passes on the errors of the engine that runs the conversation, such as a quota that is reached (`429` with `quota`).
           x-relays-errors: true

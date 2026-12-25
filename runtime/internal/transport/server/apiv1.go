@@ -102,8 +102,12 @@ type v1Problem struct {
 }
 
 func v1Fail(w http.ResponseWriter, r *http.Request, p v1Problem) {
+	upstream := (p.Status == http.StatusBadGateway || p.Status == http.StatusGatewayTimeout) && p.Code != ""
+	if p.Status >= 500 && p.Status != http.StatusServiceUnavailable && !upstream {
+		p.Code, p.Message = "internal_error", "Something went wrong on our side. Retry later."
+	}
 	if p.Status >= 500 && p.Status != http.StatusServiceUnavailable {
-		p.Code, p.Message, p.Retryable = "internal_error", "Something went wrong on our side. Retry later.", true
+		p.Retryable = true
 	}
 	if p.Status == http.StatusServiceUnavailable && p.Code == "" {
 		p.Code, p.Message = "unavailable", "This service is not available right now. Retry later."
@@ -245,6 +249,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Delete("/agents/{agent}/snippets/{snippet}", d.v1DeleteSnippet)
 		r.Get("/agents/{agent}/connectors", d.v1ListConnectors)
 		r.Post("/agents/{agent}/connectors/{connector}/connect", d.v1ConnectConnector)
+		r.Post("/agents/{agent}/connectors/{connector}/complete", d.v1CompleteConnector)
 		r.Delete("/agents/{agent}/connectors/{connector}", d.v1DisconnectConnector)
 		r.Post("/conversations", d.v1CreateConversation)
 		r.Get("/conversations", d.v1ListConversations)
