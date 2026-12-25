@@ -1,0 +1,59 @@
+name: Gateway capacity (measurement, never merge)
+on:
+  push:
+    branches: [test/gateway-capacity]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [latency, inflight]
+        code: [before, after]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: gateway/go.mod, cache-dependency-path: gateway/go.sum }
+      - if: matrix.code == 'before'
+        run: |
+          git fetch -q --depth 1 origin main
+          git checkout -q FETCH_HEAD -- internal
+          git checkout -q HEAD -- internal/app/calls_in_flight_test.go
+          rm -f internal/account/client.go internal/account/providers_test.go
+      - if: matrix.kind == 'latency'
+        name: Test
+        continue-on-error: true
+        env:
+          TIDE_TEST_PG_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test ./internal/app ./internal/account -run 'TestCallsToOneProvider|TestOnlyProviders' -count=1 -v 2>&1 | grep -E '^(=== RUN|---|ok|FAIL|#)|calls|\.go:' | cut -c1-300 | tail -n 30
+      - run: |
+          mkdir -p /tmp/b
+          go build -o /tmp/b/gateway ./cmd/gateway
+          go build -o /tmp/b/mock ./tools/loadtest/cmd/mockupstream
+          go build -o /tmp/b/harness ./tools/loadtest/cmd/harness
+      - name: Measure
+        env:
+          KIND: ${{ matrix.kind }}
+          TIDE_GATEWAY_ADDR: 127.0.0.1:8002
+          TIDE_GATEWAY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+          TIDE_GATEWAY_PREAUTH_IP_RPS: "0"
+          TIDE_GATEWAY_USER_RPS: "1000000"
+          TIDE_GATEWAY_USER_BURST: "1000000"
+          TIDE_GATEWAY_LOG_LEVEL: warn
+          TIDE_GATEWAY_PPROF: "1"
+          TIDE_GATEWAY_ALLOW_LOOPBACK: "1"
+          TIDE_GATEWAY_API_KEYS_ENABLED: "1"
+        run: ../.github/gateway-capacity.sh
