@@ -126,6 +126,13 @@ func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 	return nil
 }
 
+// OnToolsChanged is told whose tools changed as soon as a server announces it.
+func (m *Module) OnToolsChanged(tell func(appID, userID string)) {
+	m.pool.mu.Lock()
+	defer m.pool.mu.Unlock()
+	m.pool.onChange = func(o owner) { tell(o.app, o.user) }
+}
+
 func (m *Module) Start(ctx context.Context) error {
 	m.startHealth()
 	return m.Base.Start(ctx)
@@ -430,6 +437,7 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 			continue
 		}
 		key := connKey(id, sc, spec, appID, userID)
+		spec.owner = owner{app: appID, user: userID}
 		keys[id] = key
 
 		perUser := sc.Auth.PerUser() && userID != ""
