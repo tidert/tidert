@@ -76,7 +76,33 @@ A plan can also set:
 | --- | --- |
 | `concurrent_sessions` | Accepted and stored, but not enforced in this version: counting a conversation as open by its last 30 minutes blocked people with several tabs open. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
-| `models` | Different limits per model alias, for example a tighter cap on an expensive model. |
+| `models` | Limits for one model alias. See [Limits per model](#limits-per-model). |
+
+## Limits per model
+
+`models` gives a model alias its own limits, with the same metrics, windows
+and short form as the plan:
+
+```json
+{
+  "requests": {"per_day": 1000},
+  "models": {
+    "big": {"requests": {"per_day": 50}, "cost_usd": {"per_month": 20}}
+  }
+}
+```
+
+Here a user makes up to 1000 calls a day, of which at most 50 to `big`. A
+model's limits count only the calls served by that alias, through every
+route: `/v1/chat/completions`, `/v1/messages`, `/v1/responses` and
+`/v1/embeddings`. They hold even when the user's wallet pays past the plan.
+Calls still running count against them, so a burst of parallel calls cannot
+pass them.
+
+A call to a model over its limit tries the fallbacks the call lists in
+`models`, as a call to an unknown model does. With none left it gets `429`
+with `"reason": "model_quota_exceeded"` and the alias in `detail.model`.
+Answers served from the response cache cost nothing and are not counted.
 
 ## Which keys a plan may use
 

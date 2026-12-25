@@ -1029,6 +1029,25 @@ func normalizeQuotaDef(raw json.RawMessage) json.RawMessage {
 		"per_week":   "fixed_weekly",
 		"per_month":  "fixed_monthly",
 	}
+	scopes := []map[string]any{m}
+	if models, ok := m["models"].(map[string]any); ok {
+		for _, ov := range models {
+			if scope, ok := ov.(map[string]any); ok {
+				scopes = append(scopes, scope)
+			}
+		}
+	}
+	for _, scope := range scopes {
+		normalizeMetricRules(scope, windowResets)
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+func normalizeMetricRules(m map[string]any, windowResets map[string]string) {
 	for _, metric := range []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "messages", "audio_seconds", "transcriptions"} {
 		mv, ok := m[metric].(map[string]any)
 		if !ok {
@@ -1052,11 +1071,6 @@ func normalizeQuotaDef(raw json.RawMessage) json.RawMessage {
 			}
 		}
 	}
-	out, err := json.Marshal(m)
-	if err != nil {
-		return raw
-	}
-	return out
 }
 
 func (h *AdminWritesHandler) CreatePlan(w http.ResponseWriter, r *http.Request) {
