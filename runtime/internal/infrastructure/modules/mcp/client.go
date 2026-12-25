@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -119,9 +120,11 @@ func (c *conn) listTools(ctx context.Context) ([]*mcpsdk.Tool, error) {
 }
 
 func (c *conn) callTool(ctx context.Context, name string, args any) (*mcpsdk.CallToolResult, error) {
-	res, err := c.session.CallTool(ctx, &mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args})
+	var status atomic.Int32
+	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status),
+		&mcpsdk.CallToolParams{Meta: callMetaFrom(ctx), Name: name, Arguments: args})
 	if err != nil {
-		return nil, classify(err)
+		return nil, classifyCall(err, int(status.Load()))
 	}
 	return res, nil
 }
@@ -213,8 +216,15 @@ func (h *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 		}
 		req.Header.Set("Authorization", scheme+" "+ac.Token)
 	}
-	return h.base.RoundTrip(req)
+	resp, err := h.base.RoundTrip(req)
+	if status, ok := req.Context().Value(httpStatusKey{}).(*atomic.Int32); ok && resp != nil {
+		status.Store(int32(resp.StatusCode))
+	}
+	return resp, err
 }
+
+// httpStatusKey carries where the HTTP status of a call's answer is written: the library reports a refusal as text.
+type httpStatusKey struct{}
 
 type callMetaKey struct{}
 
