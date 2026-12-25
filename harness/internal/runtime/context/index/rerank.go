@@ -27,7 +27,8 @@ type Reranker interface {
 
 // SearchInfo says how a search was ranked, for the trace.
 type SearchInfo struct {
-	// Ranking is "semantic", "keyword" or "decision" (a decision model reordered the semantic or keyword ranking).
+	// Ranking is "semantic", "keyword" or "decision" (a decision model reordered the semantic or keyword ranking), or
+	// "stopped" when the search was not run (tool_focus.max_idle_searches).
 	Ranking string
 	// Decision is "", "ok", "timeout" or "error": what the decision model did, when one is configured.
 	Decision   string
@@ -42,7 +43,7 @@ const (
 
 // rerank lets the decision model reorder the first candidates of out. On any failure, or past the timeout, out keeps
 // the local order: a search never fails nor waits longer because the decision model is slow or down.
-func (i *ToolIndex) rerank(query string, out []SearchResult, info *SearchInfo) []SearchResult {
+func (i *ToolIndex) rerank(ctx context.Context, query string, out []SearchResult, info *SearchInfo) []SearchResult {
 	if i.Reranker == nil || len(out) < 2 {
 		return out
 	}
@@ -65,7 +66,7 @@ func (i *ToolIndex) rerank(query string, out []SearchResult, info *SearchInfo) [
 		byFQN[t.FQN] = out[k]
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	start := time.Now()
 	ranked, err := i.safeRerank(ctx, query, candidates)

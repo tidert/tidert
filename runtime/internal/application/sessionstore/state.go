@@ -44,7 +44,8 @@ type SessionState struct {
 
 	Tools []ToolSpec
 
-	ContextCompaction *ContextCompactionState
+	ContextCompaction  *ContextCompactionState
+	ContextCompactions int
 
 	CompactionInflight bool
 
@@ -186,6 +187,7 @@ type ToolCallState struct {
 	UnifiedDiff     string         `json:"unified_diff,omitempty"`
 	PreviousContent string         `json:"previous_content,omitempty"`
 	NewContent      string         `json:"new_content,omitempty"`
+	Files           []BlobRef      `json:"files,omitempty"`
 }
 
 type ApprovalState struct {
@@ -198,6 +200,8 @@ type ApprovalState struct {
 	DecisionReason string         `json:"decision_reason,omitempty"`
 	CreatedAt      int64          `json:"created_at"`
 	ResolvedAt     int64          `json:"resolved_at,omitempty"`
+	ResolvedSeq    uint64         `json:"resolved_seq,omitempty"`
+	RequestSeq     uint64         `json:"request_seq,omitempty"`
 
 	AgentID    string         `json:"agent_id,omitempty"`
 	ToolName   string         `json:"tool_name,omitempty"`
@@ -420,6 +424,16 @@ func (s *SessionState) SeenClientMessage(id string) (uint64, bool) {
 	return seq, ok
 }
 
+func (s *SessionState) ClientMessageIDs() map[uint64]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make(map[uint64]string, len(s.SeenClientMsgIDs))
+	for id, seq := range s.SeenClientMsgIDs {
+		out[seq] = id
+	}
+	return out
+}
+
 func (s *SessionState) CurrentRetrySnapshot() *RetryPayload {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -459,6 +473,7 @@ func (s *SessionState) Snapshot() SessionSnapshot {
 		Errors:                   append([]ErrorEntry(nil), s.Errors...),
 		Compactions:              append([]CompactionEntry(nil), s.Compactions...),
 		ContextCompaction:        cloneContextCompaction(s.ContextCompaction),
+		ContextCompactions:       s.ContextCompactions,
 		PreparedSummary:          clonePreparedSummary(s.PreparedSummary),
 		SummarySegments:          append([]SummarySegment(nil), s.SummarySegments...),
 		Recalls:                  cloneRecalls(s.Recalls),

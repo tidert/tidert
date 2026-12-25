@@ -12,11 +12,16 @@ to the full module reference instead of repeating it.
 
 | Recipe                                           | Page                                                |
 |--------------------------------------------------|-----------------------------------------------------|
+| Put the runtime and the gateway in production for thousands of users | [Deploy to production](deploy-to-production.md) |
+| Build a coding assistant that edits, runs and commits in your repository | [Build a coding assistant](build-a-coding-assistant.md) |
 | Let installers customize a module's own settings | [Let installers customize modules](let-installers-customize-modules.md) |
 | Give an agent a knowledge base of your documents | [Give an agent a knowledge base](build-a-rag-bot.md) |
 | Attach files to a chat session (paperclip menu)  | [Attach files to chat](attach-files-to-chat.md)     |
 | Replay a conversation on a new runtime or model | [Replay a conversation](replay-a-conversation.md) |
 | Install an MCP server (app or per user)          | [Install an MCP server](install-an-mcp-server.md)   |
+| Let people write to your agent from a messaging platform | [Connect a messaging channel](connect-a-channel.md) |
+| Write a channel for a new platform, in any language | [Write a channel](write-a-channel.md) |
+| Sign your users in with Supabase, Auth0, Clerk…  | [Use your existing users](use-your-existing-users.md) |
 
 ## Linked recipes
 

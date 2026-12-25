@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,7 @@ import (
 var (
 	ErrNoSessionID        = errors.New("bus: event has empty session_id")
 	ErrBusStopped         = errors.New("bus: stopped")
+	ErrSessionErased      = errors.New("bus: session erased")
 	ErrEmptySIDSubscribe  = errors.New("bus: Subscribe requires a non-empty session_id; use SubscribeAll for the bridge-only global subscription")
 	ErrEmptyUserSubscribe = errors.New("bus: SubscribeUser requires a non-empty user id")
 	ErrNilCallback        = errors.New("bus: nil callback")
@@ -56,6 +58,9 @@ type Bus struct {
 	statesCount atomic.Int64
 
 	sessionLocks sync.Map
+
+	erased      sync.Map
+	erasedCount atomic.Int64
 
 	subsMu      sync.RWMutex
 	subsPerSID  map[string][]*subscription
@@ -277,6 +282,9 @@ func (b *Bus) Append(ctx context.Context, ev Event) (uint64, error) {
 
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -328,6 +336,9 @@ func (b *Bus) AppendBlocking(ctx context.Context, ev Event) (uint64, error) {
 
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -388,6 +399,9 @@ func (b *Bus) AppendDurableBatch(ctx context.Context, evs []Event) ([]uint64, er
 
 	lock := b.lockSessionValidated(sid)
 	defer lock.Unlock()
+	if err := b.refuseErased(sid, evs...); err != nil {
+		return nil, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(sid)
 	if err != nil {
@@ -474,16 +488,31 @@ func (b *Bus) AppendDurable(ctx context.Context, ev Event) (uint64, error) {
 	}
 	select {
 	case <-r.done:
-		return r.seq, r.err
 	case <-ctx.Done():
-		return 0, ctx.Err()
+		if q.withdraw(r) {
+			return 0, ctx.Err()
+		}
+		<-r.done
 	}
+	return r.seq, r.err
 }
 
 type commitQueue struct {
 	mu      sync.Mutex
 	pending []*durableReq
 	running bool
+}
+
+// withdraw takes back a request whose write has not begun.
+func (q *commitQueue) withdraw(r *durableReq) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	i := slices.Index(q.pending, r)
+	if i < 0 {
+		return false
+	}
+	q.pending = slices.Delete(q.pending, i, i+1)
+	return true
 }
 
 type durableReq struct {
@@ -552,6 +581,9 @@ func (b *Bus) commitBatch(batch []*durableReq) {
 func (b *Bus) appendDurableOne(ctx context.Context, ev Event) (uint64, error) {
 	lock := b.lockSessionValidated(ev.SessionID)
 	defer lock.Unlock()
+	if err := b.refuseErased(ev.SessionID, ev); err != nil {
+		return 0, err
+	}
 
 	alloc, err := b.cfg.Seqs.For(ev.SessionID)
 	if err != nil {
@@ -654,6 +686,14 @@ func (b *Bus) State(sid string) (*SessionState, error) {
 	state := actual.(*SessionState)
 	if !loaded {
 		b.statesCount.Add(1)
+	}
+	// Read from disk while the session was being erased: kept in memory, it would answer after its files are gone.
+	// Looked at after the store, because Erase marks the session before Drop empties the memory.
+	if _, gone := b.erased.Load(sid); gone {
+		if b.states.CompareAndDelete(sid, state) {
+			b.statesCount.Add(-1)
+		}
+		return NewSessionState(sid), nil
 	}
 	b.touchSession(sid)
 
@@ -995,14 +1035,17 @@ func (b *Bus) evictLocked(sid string, persist bool) {
 	defer mu.Unlock()
 	if persist {
 		_ = b.SyncMetaToDisk(sid)
+	}
+	if b.cfg.Seqs != nil {
 		b.cfg.Seqs.Drop(sid)
 	}
-	b.sessionLocks.Delete(sid)
 	if _, ok := b.states.LoadAndDelete(sid); ok {
 		b.statesCount.Add(-1)
 		b.statesEvicted.Add(1)
 	}
 	b.lastTouch.Delete(sid)
+	// The lock goes last: from here on, an append takes a new one and no longer waits for this eviction.
+	b.sessionLocks.Delete(sid)
 	if b.cfg.OnEvict != nil {
 		safego.Run("sessionstore.onEvict", func() { b.cfg.OnEvict(sid) })
 	}
@@ -1039,13 +1082,68 @@ func (b *Bus) SyncMetaToDisk(sid string) error {
 	return WriteMetaAtomic(dir, meta, false)
 }
 
+// Erase marks a session as erased before its files are removed: from then on
+// every write to it is refused, so a background writer that read the session
+// before the erase cannot bring it back. Only a new session_started event, a
+// deliberate new conversation with the same id, lifts the mark.
+func (b *Bus) Erase(sid string) {
+	if sid == "" {
+		return
+	}
+	mu := b.lockSessionValidated(sid)
+	if _, loaded := b.erased.LoadOrStore(sid, b.cfg.Now()); !loaded {
+		if b.erasedCount.Add(1) > maxErasedMarks {
+			b.pruneErased()
+		}
+	}
+	mu.Unlock()
+}
+
+// Unerase lifts the mark of an erase that did not go through.
+func (b *Bus) Unerase(sid string) {
+	mu := b.lockSessionValidated(sid)
+	if _, ok := b.erased.LoadAndDelete(sid); ok {
+		b.erasedCount.Add(-1)
+	}
+	mu.Unlock()
+}
+
+const (
+	maxErasedMarks = 100_000
+	erasedMarkTTL  = time.Hour
+)
+
+func (b *Bus) refuseErased(sid string, evs ...Event) error {
+	if _, ok := b.erased.Load(sid); !ok {
+		return nil
+	}
+	for i := range evs {
+		if evs[i].Type == EventSessionStarted {
+			if _, ok := b.erased.LoadAndDelete(sid); ok {
+				b.erasedCount.Add(-1)
+			}
+			return nil
+		}
+	}
+	return ErrSessionErased
+}
+
+func (b *Bus) pruneErased() {
+	cutoff := b.cfg.Now().Add(-erasedMarkTTL)
+	b.erased.Range(func(k, v any) bool {
+		if v.(time.Time).Before(cutoff) {
+			if _, ok := b.erased.LoadAndDelete(k); ok {
+				b.erasedCount.Add(-1)
+			}
+		}
+		return true
+	})
+}
+
 func (b *Bus) Drop(sid string) {
 	b.evictLocked(sid, false)
 	if b.cfg.Flusher != nil {
 		b.cfg.Flusher.DropFD(sid)
-	}
-	if b.cfg.Seqs != nil {
-		b.cfg.Seqs.Drop(sid)
 	}
 }
 

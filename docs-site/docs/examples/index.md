@@ -6,8 +6,8 @@ title: Examples
 # Examples
 
 Working YAMLs, each written against the real compiler and module
-behavior. The full collection (with deeper context) lives in
-[language/15-examples.md](../language/15-examples.md); this
+behavior. The full collection, with deeper context, is in
+[Language examples](../language/15-examples.md); this
 section is the curated subset that backs the doc's recipes.
 
 ## Smallest possible app
@@ -24,7 +24,7 @@ agents:
     role: assistant
     brain:
       provider: ollama
-      model: qwen25-7b-gpu:latest
+      model: qwen2.5:7b-16k
       backend: openai_compat
       config:
         base_url: http://localhost:11434/v1
@@ -32,8 +32,14 @@ agents:
     system_prompt: "Reply with exactly one word: pong."
 ```
 
-Deploy + chat (against a daemon on the default
-`http://127.0.0.1:8000` - set `TIDE_URL` to point elsewhere):
+`qwen2.5:7b-16k` is `qwen2.5:7b` with a 16384-token window;
+[Getting started](../language/01-getting-started.md) shows how to make
+it. Ollama's default 4096-token window is too small for the runtime's
+instructions.
+
+Deploy + chat (`tide` reaches the daemon at the `server.host` and
+`server.port` of `~/.tide/config.yaml`, or `http://127.0.0.1:8000` without
+that file; set `TIDE_URL` to point elsewhere):
 
 ```bash
 tide install smallest.yaml
@@ -51,7 +57,7 @@ authoring a new YAML.
 
 For production-shape apps (multi-agent, knowledge bases, channels, sandboxed
 MCP, credentialed brains), see
-[language/15-examples.md](../language/15-examples.md). Each example
+[Language examples](../language/15-examples.md). Each example
 there names the modules it requires, the credentials it expects,
 and the deploy command.
 

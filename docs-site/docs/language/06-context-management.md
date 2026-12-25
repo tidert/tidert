@@ -90,7 +90,7 @@ fit, then merged.
 ```yaml title="app.yaml"
 runtime:
   context:
-    max_tokens: 200000          # 0 = auto from the provider when possible
+    max_tokens: 200000          # the size you allow; 0 = the gateway's catalog, or the provider's refusal
     output_reserved: 4096       # room left for the model reply
     strategy: summarize         # truncate | summarize
     keep_recent: 6              # default: recent messages kept verbatim
@@ -163,6 +163,20 @@ This block goes under `context:` at the app root, or under an agent's own
 sees. Both can be present at once - app-level sections apply everywhere,
 agent-level sections add to them, and a section with a matching `id` on
 the agent overrides the app-level one with the same `id`.
+
+Where a section goes depends on how often it changes:
+
+- A section that stays the same through the conversation is part of the system
+  prompt.
+- A section that changes with each message - `datetime`, `session`, the context
+  the host app sends, the attached files, a task's context, and a `template`
+  that uses `date`, `time`, `datetime`, `weekday`, `client.*` or `session.*`
+  (other than `session.workdir`) - goes at the head of the user's last message,
+  in a `<turn_context>` block.
+
+A model provider keeps the start of a request it has already read in a cache,
+up to the first difference. Something that changes in the system prompt would
+make it read the whole conversation again at every message.
 
 Each entry picks exactly one content source:
 
@@ -384,6 +398,7 @@ new tool result.
 | `obs_head_chars` / `obs_tail_chars` | 1200 / 600 | Characters kept at the start and end of a shortened result. |
 | `obs_old_results` | `excerpt` | What stays of an older result. `excerpt`: its start and end. `note`: one line that tells the agent to call the tool again. |
 | `obs_clear_batch` | `obs_keep_recent` | Results shortened together. Larger: fewer cache rewrites, more whole results in the view. `1`: one at a time, as before. |
+| `obs_idle_minutes` | 0 (off) | Shorten only behind a pause this long. It replaces `obs_clear_batch`. |
 
 ```yaml title="app.yaml"
 brain:
@@ -406,6 +421,24 @@ brain:
     obs_old_results: note
     obs_clear_batch: 16
 ```
+
+A long task calls many tools, and each batch still costs one full read of
+what follows it. With `obs_idle_minutes`, nothing is shortened while the
+conversation goes on. When the user comes back after a pause that long, the
+provider has dropped its cache and reads the whole prompt again anyway: the
+results from before the pause are shortened then, at no extra cost.
+
+```yaml title="app.yaml"
+brain:
+  context:
+    obs_keep_recent: 8
+    obs_min_chars: 12000
+    obs_idle_minutes: 240  # how long your provider keeps its cache
+```
+
+Set it to the time your provider keeps a prompt in its cache. The view is
+larger during a long task, so use it with a provider that charges little for
+cached tokens, and keep `auto_compact` on.
 
 When the context nears its limit, results are shortened one at a time
 again, since the context has to shrink now.

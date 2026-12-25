@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/application/background/channelhost"
+	cq "github.com/tidert/tidert/runtime/internal/application/background/channelqueue"
 	"log/slog"
 	"net/http"
 	"time"
@@ -29,6 +31,24 @@ type Setup struct {
 	Inbound   Inbound
 	Rearm     func(context.Context, CreateTriggerRequest) (store.Trigger, error)
 	Disarm    func(context.Context, store.Trigger) (bool, error)
+	Channels  Channels
+}
+
+// Channels serves the channel plugins; nil when they are off.
+type Channels interface {
+	Run(ctx context.Context)
+	ServeWebhook(w http.ResponseWriter, r *http.Request, instance, path string)
+	Refresh()
+	// The operations on links are for the project that owns the instance.
+	NewCode(ctx context.Context, project, instance, userID string, about []byte, lasts time.Duration) (string, error)
+	SetLink(ctx context.Context, project, instance, sender, userID string, about []byte) (*cq.Link, error)
+	Link(ctx context.Context, project, instance, sender string) (*cq.Link, error)
+	Links(ctx context.Context, project, instance, userID, after string, limit int) ([]cq.Link, error)
+	DeleteLink(ctx context.Context, project, instance, sender string) error
+	Tell(ctx context.Context, project, instance, sender, userID string, t channelhost.Tell) (*channelhost.Told, error)
+	Ask(ctx context.Context, project, instance, sender, userID string, t channelhost.AskedTurn) (string, error)
+	Told(ctx context.Context, project, instance, id string) (*channelhost.Told, error)
+	ForgetUser(ctx context.Context, project, userID string) error
 }
 
 type Service struct {
@@ -42,6 +62,7 @@ type Service struct {
 	inbound Inbound
 	rearm   func(context.Context, CreateTriggerRequest) (store.Trigger, error)
 	disarm  func(context.Context, store.Trigger) (bool, error)
+	plugins Channels
 }
 
 func New(cfg Config, build func(*store.Store) (Setup, error), log *slog.Logger) (*Service, error) {
@@ -81,6 +102,7 @@ func New(cfg Config, build func(*store.Store) (Setup, error), log *slog.Logger) 
 		inbound: setup.Inbound,
 		rearm:   setup.Rearm,
 		disarm:  setup.Disarm,
+		plugins: setup.Channels,
 	}
 	s.httpd = &http.Server{Addr: cfg.HTTPAddr, Handler: s.mux(), ReadHeaderTimeout: 5 * time.Second}
 	return s, nil
@@ -127,6 +149,9 @@ func (s *Service) mux() http.Handler {
 		})
 	})
 
+	if s.plugins != nil {
+		s.channelRoutes(m)
+	}
 	m.Handle("/ops/", http.StripPrefix("/ops", opsRoutes(s.store, OpsConfig{Token: s.cfg.OpsToken, Rearm: s.rearm, Disarm: s.disarm})))
 
 	if s.inbound != nil {
@@ -156,7 +181,16 @@ func (s *Service) Run(ctx context.Context) error {
 		}()
 	}
 
+	pluginsDone := make(chan struct{})
+	safego.Go("service.channels", func() {
+		defer close(pluginsDone)
+		if s.plugins != nil {
+			s.plugins.Run(ctx)
+		}
+	})
+
 	s.pool.Run(ctx)
+	<-pluginsDone
 
 	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

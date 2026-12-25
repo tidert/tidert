@@ -25,11 +25,21 @@
   <a href="https://tidert.com/discord">Discord</a>
 </p>
 
+<p align="center">
+  <img alt="Demo: an app.yaml is installed, the agent asks to write a file, a person approves, the file is written" src="docs/assets/demo.gif" width="800">
+</p>
+
 ---
 
 Everything a team builds today around a framework like LangGraph, delivered as one Go runtime on a plain Linux VM: agents, API and live event stream, durable sessions, end users, MCP tools, human approvals, knowledge base and channels. No Kubernetes, no KVM, no license key in production. Your models, your infra.
 
-Your product exposes its tools over MCP and its users through token exchange; its screens talk to the conversations API. Nothing to build around the engine.
+Your product exposes its tools over MCP and its users through token exchange, straight from the sign-in it already has (Supabase, Auth0, Clerk, Keycloak or any provider that publishes its keys); its screens talk to the conversations API. Nothing to build around the engine.
+
+## Not a new project
+
+TideRT has been developed for more than a year and already runs a good number of agents in production, behind the commercial products of the team that writes it. We open-sourced it in December 2026, so this repository's history starts there: the earlier history stayed private. The versions are still 0.x because the public API is settling, not because the code is new.
+
+One runtime on a 4-core machine carries **2,000 simultaneous conversations with no error**, at 3 to 7 times the throughput of LangGraph on the same agent and the same model. The benchmark is public and you can run it yourself: [runtime/bench](runtime/bench), [results](runtime/bench/results/2026-12-23-github-runner.md).
 
 ## Quick start
 
@@ -105,6 +115,8 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 
 **A finished backend, not a framework.** A framework gives you a loop. TideRT gives you the server, end-user auth, conversation storage, recovery after a crash, approvals, quotas, streaming and channels, together.
 
+**Your users, as they are.** Already signing people in with Supabase, Auth0, Clerk or Keycloak? Point the runtime at your provider in a few lines of config: each user talks to your agents under their own identity, sees only their own conversations, and your tools run with their token, so rules such as Supabase row-level security still apply. No account to create, no password stored. See [Use your existing users](docs-site/docs/howtos/use-your-existing-users.md).
+
 **Agents in a manifest.** Model, roles, sub-agents, tools and the actions that need a person's approval are declared in one file, kept in Git, reviewed and deployed like the rest of your code.
 
 **Runs anywhere.** A recent Linux with cgroups v2, SQLite or Postgres. One VM is enough; Kubernetes is possible, never required.
@@ -114,6 +126,10 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 **Costs per customer.** The LLM and MCP gateway tracks quotas, tokens and keys per customer, agent and session: what a SaaS vendor has to bill back.
 
 **See every step.** The gateway's dashboard shows each conversation as a trace: every model call and tool call, its duration and cost, and the tokens each tool's result added to the context. Failures are grouped by cause, and alerts reach Telegram, Slack or a webhook.
+
+<p align="center">
+  <a href="https://tidert.dev/video/tidert-gateway.mp4"><img alt="Watch the gateway dashboard in 30 seconds: spend, traces, every model and tool call, cost per user, model and provider" src="docs/assets/gateway-demo.gif" width="800"></a>
+</p>
 
 **Prove each change on your real conversations.** Freeze past conversations into a dataset, then replay them on a new runtime version, model or prompt. Tools answer from the recording, or run for real on a test environment, where each call is marked fixed, broken or still failing. Replaying one conversation is open source; replaying a whole dataset and comparing it in the dashboard, message by message, is an [enterprise feature](LICENSING.md#what-is-in-the-enterprise-features). See [Replay a conversation](docs-site/docs/howtos/replay-a-conversation.md).
 
@@ -125,7 +141,7 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 |---|---|---|
 | 1. Describe the agent | Model, instructions, skills, allowed tools, tools that need the user's approval | App manifest |
 | 2. Hand over its tools | Exposes its own tools over MCP; the runtime calls them with the user's token, under the user's rights | MCP module |
-| 3. Recognise its users | Exchanges the token from its identity provider for a runtime token scoped to its agents | OAuth token exchange |
+| 3. Recognise its users | Exchanges the token from its identity provider (Supabase, Auth0, Clerk…) for a runtime token scoped to its agents: [Use your existing users](docs-site/docs/howtos/use-your-existing-users.md) | OAuth token exchange |
 | 4. Talk to the agent | Opens a conversation, sends messages, follows the answer as it streams | `/v1/conversations`, `/v1/events` (SSE, resumable by event id) |
 | 5. Ask for approval | A sensitive action waits for the user's decision in the product's UI | `/v1/conversations/{id}/approvals` |
 | 6. Go further | WhatsApp, Telegram or voice, knowledge base | Channels, knowledge |
@@ -144,10 +160,15 @@ app:
 
 runtime:
   mode: conversation
-  direct_modules:
-    - filesystem
-    - bash
-    - http
+
+tools:
+  modules:
+    filesystem: {}
+    bash: {}
+    http: {}
+  capabilities:
+    approve:
+      - module: bash
 
 agents:
   - id: main
@@ -164,7 +185,7 @@ agents:
       You are a helpful assistant with filesystem, shell, and HTTP tools.
 ```
 
-Install it with `tide install`, set its key with `tide secret set`, and talk to it. Extend with modules, skills, cron, RAG, channels, and more as you grow.
+Install it with `tide install`, set its key with `tide secret set`, and talk to it. It reads and searches files and calls web addresses on its own; writing, editing or deleting a file, a download and an upload wait for your approval, and so does each shell command, which without the `approve` line would be refused as a high-risk tool. Extend with modules, skills, cron, RAG, channels, and more as you grow.
 
 ## Configuration
 
