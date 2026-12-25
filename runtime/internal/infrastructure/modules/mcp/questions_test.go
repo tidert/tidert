@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -17,6 +18,9 @@ func refundServer(seen chan *mcpsdk.ClientCapabilities) *mcpsdk.Server {
 		if answer, ok := req.Params.InputResponses["reason"].(*mcpsdk.ElicitResult); ok {
 			reason, _ := answer.Content["reason"].(string)
 			return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: answer.Action + " " + reason + " " + req.Params.RequestState}}}, nil, nil
+		}
+		if caps := req.ClientCapabilities(); caps == nil || caps.Elicitation == nil || caps.Elicitation.Form == nil || caps.Elicitation.URL == nil {
+			return nil, nil, fmt.Errorf("nobody can be asked: %+v", caps)
 		}
 		return &mcpsdk.CallToolResult{RequestState: "order-7", InputRequests: mcpsdk.InputRequestMap{"reason": &mcpsdk.ElicitParams{
 			Mode: "form", Message: "Why this refund?",

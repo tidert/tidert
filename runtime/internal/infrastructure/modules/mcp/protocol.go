@@ -93,10 +93,8 @@ func open(ctx context.Context, spec connectSpec, protocol string) (*conn, error)
 	followed := &followedCalls{}
 	opts := &mcpsdk.ClientOptions{
 		ProgressNotificationHandler: followed.announced,
-		Capabilities: &mcpsdk.ClientCapabilities{Elicitation: &mcpsdk.ElicitationCapabilities{
-			Form: &mcpsdk.FormElicitationCapabilities{}, URL: &mcpsdk.URLElicitationCapabilities{},
-		}},
-		MultiRoundTrip: &mcpsdk.MultiRoundTripOptions{Disabled: true},
+		Capabilities:                capabilities,
+		MultiRoundTrip:              &mcpsdk.MultiRoundTripOptions{Disabled: true},
 	}
 	if spec.changed != nil {
 		opts.ToolListChangedHandler = func(context.Context, *mcpsdk.ToolListChangedRequest) { spec.changed() }
