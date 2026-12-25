@@ -1,0 +1,33 @@
+name: measure
+on:
+  push:
+    branches: [test/gateway-one-call]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        load: [0, 1, 2, 3, 4, 5]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: gateway/go.mod, cache-dependency-path: gateway/go.sum}
+      - run: |
+          cd gateway; go test -c -tags integration -o /tmp/t ./internal/app; cd internal/app
+          for i in $(seq 1 ${{ matrix.load }}); do (while :; do :; done) & done
+          export GATEWAY_TEST_PG_ADMIN_DSN=postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+          [ $(( ${{ matrix.load }} % 2 )) = 1 ] && export GATEWAY_TEST_DIALECT=sqlite
+          timeout 200 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.count 60 -test.v > /tmp/out 2>&1 || true
+          echo "passed $(grep -c -- '--- PASS' /tmp/out) failed $(grep -c -- '--- FAIL' /tmp/out)"
+          grep -E "calls (failed|reached)" /tmp/out | sort | uniq -c | cut -c1-600
+          grep -E '"level":"(WARN|ERROR)"|level=(WARN|ERROR)' /tmp/out | sed 's/"time":"[^"]*"//' | cut -c1-300 | sort | uniq -c | sort -rn | head -8
