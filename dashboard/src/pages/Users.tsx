@@ -66,6 +66,7 @@ export default function Users() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="monitor#users"
         title="Users"
         description="Everyone the gateway served."
         action={

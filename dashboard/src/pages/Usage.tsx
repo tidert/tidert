@@ -174,6 +174,7 @@ export default function Usage() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
+        docs="monitor#usage"
         title="Usage"
         description="Consumption, refreshed every minute."
         action={

@@ -238,7 +238,7 @@ function ProviderForm({
         })()}
       </div>
       <div>
-        <Label className="text-xs">Base URL (optional, openai-compat only)</Label>
+        <Label className="text-xs">Base URL (required for openai_compat)</Label>
         <Input
           value={form.base_url ?? ""}
           onChange={(e) => set("base_url", e.target.value || null)}

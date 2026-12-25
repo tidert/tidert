@@ -119,6 +119,7 @@ export default function Pivot() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
+        docs="operate#pivot"
         title="Pivot table"
         description="Cross any two dimensions."
         action={<PeriodControl control={control} presets={["24h", "7d", "30d", "90d", "1y", "all"]} />}

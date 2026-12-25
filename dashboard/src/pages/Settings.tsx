@@ -81,6 +81,7 @@ export default function SettingsPage() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#settings"
         title="Settings"
         description={
           live

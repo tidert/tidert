@@ -63,7 +63,8 @@ export function ExperimentDetail() {
           <Link to="/experiments"><ArrowLeft className="mr-1 h-4 w-4" /> Experiments</Link>
         </Button>
       </div>
-      <SectionHeader title={name} description="Each variant against the baseline: the same conversations replayed on another runtime, model or setting." />
+      <SectionHeader docs="operate#experiments"
+        title={name} description="Each variant against the baseline: the same conversations replayed on another runtime, model or setting." />
       {q.isLoading ? <TableLoading rows={8} /> : q.error ? <TableError title="Could not load the experiment" onRetry={() => q.refetch()} /> : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">

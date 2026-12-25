@@ -78,6 +78,7 @@ export default function SessionsList() {
   return (
     <PageContainer className="max-w-[1600px]">
       <SectionHeader
+        docs="monitor#sessions"
         title="Sessions"
         description={
           userIdFilter

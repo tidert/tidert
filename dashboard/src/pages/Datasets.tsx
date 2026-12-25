@@ -76,6 +76,7 @@ export default function Datasets() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#datasets-and-replays"
         title="Datasets"
         description="Past conversations frozen as test cases, to replay on a new version of your agent and see whether it does better."
         action={<Button size="sm" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" /> New dataset</Button>}

@@ -5090,9 +5090,13 @@ A provider has a slug, an auth type and a compat dialect.
 | `custom` | Free-form fields. |
 
 The **compat dialect** is the API the provider speaks: `openai`, `anthropic`,
-`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`. A
-**Base URL** is only used with `openai_compat` and `soniox`; `openai_compat` is the dialect for any OpenAI-compatible
-endpoint, such as Mistral, Groq, OpenRouter, vLLM or Ollama.
+`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
+`openai_compat` is the dialect for any OpenAI-compatible endpoint, such as
+Mistral, Groq, OpenRouter, vLLM or Ollama.
+
+The **Base URL** is where calls go. An `openai_compat` provider needs one:
+without it, its calls fail. With another dialect it is optional and replaces
+the provider's usual address, for example to go through a proxy.
 
 Two billing options sit on the provider:
 
@@ -5248,8 +5252,10 @@ where did the money go, and what exactly did this agent do. The screenshots
 on this page come from a gateway in production; names, emails and messages
 were replaced before they were taken.
 
-Every page has the same period picker (24 h to all time, or a custom range)
-and a **vs previous** switch that compares each figure with the period before.
+The pages that sum a period have a period picker with a custom range, and
+most have a **vs previous** switch that compares each figure with the period
+before. The ranges fit the page: Usage goes from 24 hours to all time, Overview
+from 7 days, Traces from 1 hour to 7 days.
 
 ## Attribute every call
 
@@ -5496,7 +5502,7 @@ call to any alias or route.
 Settings apply on the next request, without a restart, except the ones marked
 **restart required**. Some are marked **not wired**: they are shown but have no
 effect yet. Today that is the response cache, the cross-provider failover
-tuning and the auto-truncation settings. Failover itself works; only its
+tuning, the auto-truncation settings and the quota flush interval. Failover itself works; only its
 tuning knobs are not wired. **Default margin** (enterprise) is the margin
 added to models that have none of their own.
 

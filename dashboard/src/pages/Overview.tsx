@@ -24,7 +24,8 @@ export default function Overview() {
   const control = usePeriod("30d");
   return (
     <PageContainer>
-      <SectionHeader title="Overview" description="Spend, users and trend." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
+      <SectionHeader docs="monitor#overview"
+        title="Overview" description="Spend, users and trend." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
       <SpendOverview period={control.period} afterStats={<OperationsCard />} />
     </PageContainer>
   );

@@ -65,6 +65,7 @@ export default function Compare() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#compare"
         title="Compare providers"
         description="Re-price past traffic on other models."
         action={

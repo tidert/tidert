@@ -195,6 +195,7 @@ export default function Replays() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#datasets-and-replays"
         title="Replays"
         description="Past conversations played again on a new version of your agent, each message beside what it cost and did then. Start one from a dataset."
       />

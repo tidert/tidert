@@ -49,6 +49,7 @@ export default function AppsList() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="monitor#apps"
         title="Apps"
         description="Apps by tokens."
         action={

@@ -178,6 +178,7 @@ export default function Diagnostics() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#diagnostics"
         title="Diagnostics"
         description="Probes that never touch live traffic."
       />

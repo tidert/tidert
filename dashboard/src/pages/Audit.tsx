@@ -58,6 +58,7 @@ export default function Audit() {
   return (
     <PageContainer>
       <SectionHeader
+        docs="operate#audit"
         title="Audit timeline"
         description="Plan, model and provider changes."
         action={
