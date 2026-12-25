@@ -83,8 +83,10 @@ func New(cfg config.Config, deps Deps) *Server {
 	r.Get("/healthz", routes.Healthz)
 	if cfg.ServesDashboard() {
 		ui := dashboardui.Handler(dashboardui.Options{ConfigFile: cfg.DashboardConfigFile})
-		r.Handle(dashboardui.Prefix, ui)
-		r.Handle(dashboardui.Prefix+"/*", ui)
+		for _, path := range []string{dashboardui.Prefix, dashboardui.Prefix + "/*"} {
+			r.Get(path, ui.ServeHTTP)
+			r.Head(path, ui.ServeHTTP)
+		}
 	}
 	if deps.DB != nil {
 		health := &routes.HealthHandler{DB: deps.DB}
