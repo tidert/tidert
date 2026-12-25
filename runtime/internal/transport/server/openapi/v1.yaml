@@ -2815,7 +2815,7 @@ components:
           description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
-          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
+          description: The sub-agent's own conversation. On the family stream (`agents=all`) and on `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           description: The run that started this one, when a sub-agent started it. Absent when the conversation's own agent started it.
           type: string
@@ -2842,7 +2842,7 @@ components:
           description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
-          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
+          description: The sub-agent's own conversation. On the family stream (`agents=all`) and on `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           description: The run that started this one, when a sub-agent started it.
           type: string
@@ -2888,7 +2888,7 @@ components:
           description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
-          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
+          description: The sub-agent's own conversation. On the family stream (`agents=all`) and on `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           description: The run that started this one, when a sub-agent started it.
           type: string
