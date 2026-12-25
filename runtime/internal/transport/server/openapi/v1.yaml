@@ -8,6 +8,27 @@ security:
 - BearerAuth: []
 components:
   parameters:
+    Skill:
+      name: skill
+      in: path
+      required: true
+      description: The skill's name, 1 to 64 characters among `a-z`, `0-9` and `-`.
+      schema:
+        type: string
+    Snippet:
+      name: snippet
+      in: path
+      required: true
+      description: Your id for the snippet.
+      schema:
+        type: string
+    ConnectorId:
+      name: connector
+      in: path
+      required: true
+      description: The connector's id, from `GET /v1/agents/{agent}/connectors`.
+      schema:
+        type: string
     Agent:
       name: agent
       in: path
@@ -1448,6 +1469,71 @@ components:
               description: Connectors each user connects with their own account, from `GET /v1/agents/{agent}/connectors`.
               items:
                 type: string
+    Skill:
+      type: object
+      required: [name, description, updated_at]
+      properties:
+        name:
+          type: string
+          description: 1 to 64 characters among `a-z`, `0-9` and `-`.
+        description:
+          type: string
+        instructions:
+          type: string
+          description: Absent in lists.
+        created_at:
+          type: string
+          format: date-time
+          description: Absent in lists.
+        updated_at:
+          type: string
+          format: date-time
+    Snippet:
+      type: object
+      required: [id, app_id, title, body, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        app_id:
+          type: string
+          description: The agent's id.
+        title:
+          type: string
+        body:
+          type: string
+        emoji:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Connector:
+      type: object
+      required: [id, kind, provider, mode, required, status]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [mcp]
+        provider:
+          type: string
+          description: The service, such as `google`.
+        mode:
+          type: string
+          enum: [oauth2, token_deposit]
+          description: '`oauth2`: the user signs in. `token_deposit`: your server deposits their token.'
+        required:
+          type: boolean
+        status:
+          type: string
+          enum: [connected, disconnected]
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -1531,40 +1617,118 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/agents/{agent}/connectors:
     get:
+      operationId: listConnectors
+      tags: [Connectors]
+      summary: List the services the user connects
+      description: The agent's connectors that each user connects with their own account, and whether this user did.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The connectors, by id.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List per-user connectors and OAuth status for this agent
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Connector'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/connectors/{connector}:
     delete:
+      operationId: disconnectConnector
+      tags: [Connectors]
+      summary: Disconnect a service
+      description: Forgets the user's token for this connector.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/ConnectorId'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: Disconnected.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Disconnect and revoke a user connector
+                type: object
+                required: [id, status, deleted]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [disconnected]
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/connectors/{connector}/connect:
     post:
+      operationId: connectConnector
+      tags: [Connectors]
+      summary: Connect a service
+      description: |
+        With `access_token`, your server deposits the user's token: the connector is `connected` at once.
+        Without it, on an `oauth2` connector, the answer gives `authorize_url`: open it for the user,
+        who signs in to the service; the connector reads `connected` once they are back.
+        A `token_deposit` connector needs `access_token` (`422` otherwise).
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/ConnectorId'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                access_token:
+                  type: string
+                refresh_token:
+                  type: string
+                token_type:
+                  type: string
+                expires_at:
+                  type: integer
+                  description: Unix time in seconds.
+                expires_in:
+                  type: integer
+                  description: Seconds from now, when `expires_at` is absent.
+                scope:
+                  type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: '`connected`, or `pending` with the page to open.'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Start OAuth authorization or deposit an access token for a user connector
+                type: object
+                required: [id, status]
+                properties:
+                  id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [connected, pending]
+                  authorize_url:
+                    type: string
+                    description: With `pending`, the service's sign-in page to open for the user.
+                  state:
+                    type: string
+                  expires_in:
+                    type: integer
+                    description: Seconds `authorize_url` stays valid.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/docs:
     get:
       operationId: listAgentDocs
@@ -1745,85 +1909,216 @@ paths:
       summary: Dynamic integration guide compiled from this agent's manifest
   /v1/agents/{agent}/skills:
     get:
+      operationId: listSkills
+      tags: [Skills]
+      summary: List the user's skills
+      description: Skills the user wrote for this agent. Only on agents whose `features.user_skills` is `true`.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The skills, without their instructions.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List user-authored skills for this agent
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Skill'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/skills/{skill}:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Delete a user-authored skill
     get:
+      operationId: getSkill
+      tags: [Skills]
+      summary: Read a skill
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/Skill'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The skill, with its instructions.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read a user-authored skill
+                $ref: '#/components/schemas/Skill'
+        default:
+          $ref: '#/components/responses/Error'
     put:
+      operationId: putSkill
+      tags: [Skills]
+      summary: Write a skill
+      description: Creates the skill (`201`) or replaces it (`200`). The agent loads it when `description` matches the task.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/Skill'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description, instructions]
+              properties:
+                description:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: When the agent must use the skill. It reads this to choose.
+                instructions:
+                  type: string
+                  minLength: 1
+                  description: What the agent does then, in Markdown.
+            example:
+              description: Use when the user asks for a press release.
+              instructions: Write a title, a one-line summary, then three short paragraphs.
       responses:
         '200':
-          description: Success
-        default:
+          description: Replaced.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create or replace a user-authored skill
+                $ref: '#/components/schemas/Skill'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteSkill
+      tags: [Skills]
+      summary: Delete a skill
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/Skill'
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, deleted]
+                properties:
+                  name:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/snippets:
     get:
+      operationId: listSnippets
+      tags: [Snippets]
+      summary: List the user's saved prompts
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The snippets.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List user-saved prompt snippets
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Snippet'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/snippets/{snippet}:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Delete a prompt snippet
     put:
+      operationId: putSnippet
+      tags: [Snippets]
+      summary: Save a prompt
+      description: Creates the snippet under this id (`201`) or replaces it (`200`).
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/Snippet'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                body:
+                  type: string
+                  minLength: 1
+                  description: The text the snippet sends.
+                emoji:
+                  type: string
+                  maxLength: 16
+                tags:
+                  type: array
+                  items:
+                    type: string
+            example:
+              title: Weekly report
+              body: Write this week's report from the shared notes.
       responses:
         '200':
-          description: Success
-        default:
+          description: Replaced.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create or update a prompt snippet
+                $ref: '#/components/schemas/Snippet'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Snippet'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteSnippet
+      tags: [Snippets]
+      summary: Delete a saved prompt
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/Snippet'
+        - $ref: '#/components/parameters/RuntimeUser'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/audio/transcriptions:
     post:
       responses:
