@@ -187,34 +187,34 @@ func (b *askUserBridge) Ask(ctx context.Context, req harness.AskUserRequest) (st
 			if req.Content != "" {
 				return req.Content, nil
 			}
-			return "The user APPROVED the plan.", nil
+			return "", harness.AskUserOutcome{Status: "approved", Message: "The user APPROVED the plan."}
 		}
 		if req.ResponseType == "approval" {
 			if res.Reason == "" {
-				return "The user APPROVED.", nil
+				return "", harness.AskUserOutcome{Status: "approved", Message: "The user APPROVED."}
 			}
-			return "The user APPROVED. Feedback: " + res.Reason, nil
+			return "", harness.AskUserOutcome{Status: "approved", Message: "The user APPROVED. Feedback: " + res.Reason}
 		}
 		return res.Reason, nil
 	case approval.ResultDenied, approval.ResultAnswered:
 		if req.ResponseType == "plan" {
 			if res.Reason == "" {
-				return "The user requested changes to the plan. Do not implement yet; ask what to adjust and submit an updated plan.", nil
+				return "", harness.AskUserOutcome{Status: "changes_requested", Message: "The user requested changes to the plan. Do not implement yet; ask what to adjust and submit an updated plan."}
 			}
-			return "The user requested changes to the plan: " + res.Reason + "\nRevise and submit an updated plan before implementing.", nil
+			return "", harness.AskUserOutcome{Status: "changes_requested", Message: "The user requested changes to the plan: " + res.Reason + "\nRevise and submit an updated plan before implementing."}
 		}
 		if req.ResponseType == "approval" {
 			if res.Reason == "" {
-				return "The user REJECTED. Do not proceed - ask what to change.", nil
+				return "", harness.AskUserOutcome{Status: "rejected", Message: "The user REJECTED. Do not proceed - ask what to change."}
 			}
-			return "The user REJECTED. Reason: " + res.Reason, nil
+			return "", harness.AskUserOutcome{Status: "rejected", Message: "The user REJECTED. Reason: " + res.Reason}
 		}
 		if res.Reason == "" {
-			return skippedAnswer, nil
+			return "", harness.AskUserOutcome{Status: "skipped", Message: skippedAnswer}
 		}
-		return skippedAnswer + " Note: " + res.Reason, nil
+		return "", harness.AskUserOutcome{Status: "skipped", Message: skippedAnswer + " Note: " + res.Reason}
 	case approval.ResultTimeout:
-		return pendingAnswer, nil
+		return "", harness.AskUserOutcome{Status: "pending", Message: pendingAnswer}
 	default:
 		reason := res.Reason
 		if reason == "" {
