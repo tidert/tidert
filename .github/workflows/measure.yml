@@ -1,0 +1,22 @@
+name: measure
+on: {push: {branches: [test/channel-many-accounts]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy: {fail-fast: false, matrix: {db: [postgres, sqlite]}}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - working-directory: runtime
+        run: |
+          [ ${{ matrix.db }} = postgres ] && export TIDE_TEST_PG_DSN="postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable"
+          go test ./internal/infrastructure/persistence/channelstore -run '^$' -bench ManyAccounts -benchtime 200x -count 3
