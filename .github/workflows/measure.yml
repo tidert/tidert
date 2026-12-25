@@ -1,0 +1,28 @@
+name: measure
+on: {push: {branches: [test/tool-ends-turn]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {part: [red, harness, runtime, server]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.part == 'red'
+        run: |
+          base=$(git merge-base HEAD origin/main)
+          git checkout $base -- harness/internal/runtime/engine.go runtime/internal/application/background/channelhost/runtimeapi.go runtime/internal/transport/server/apiv1_conversations.go
+          rm harness/internal/runtime/tool_ends_turn.go
+          (cd harness && go test ./internal/runtime -run 'TestAdvanced_AToolCanEndTheTurn' 2>&1 | tail -20); 
+          cd runtime && go test ./internal/application/background/channelhost ./internal/transport/server -run 'TestATurnThatAToolEndedHasNoLastText|TestV1Conversations_ATurnEndedByAToolSaysSo' 2>&1 | tail -40
+      - if: matrix.part == 'harness'
+        working-directory: harness
+        run: go vet ./internal/runtime && go test ./...
+      - if: matrix.part == 'runtime'
+        working-directory: runtime
+        run: go vet ./pkg/module ./internal/infrastructure/modules/mcp && go test ./pkg/... ./internal/infrastructure/modules/mcp/... ./internal/application/background/... ./internal/application/sessionstore/... ./internal/application/compiler/...
+      - if: matrix.part == 'server'
+        working-directory: runtime
+        run: go test ./internal/transport/server
