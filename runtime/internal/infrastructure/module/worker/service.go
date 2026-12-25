@@ -43,6 +43,9 @@ func invokeContext(ctx context.Context, req *service.InvokeRequest) context.Cont
 	if req.ApprovalCard {
 		ctx = pkgmodule.WithApprovalCard(ctx)
 	}
+	if req.ScreenCall {
+		ctx = pkgmodule.WithScreenCall(ctx)
+	}
 	if req.Input != nil {
 		ctx = pkgmodule.WithToolInput(ctx, req.Input)
 	}
@@ -89,11 +92,9 @@ func (s *moduleService) Invoke(ctx context.Context, req *service.InvokeRequest) 
 		}
 	}
 
-	resp := &service.InvokeResponse{
-		Result:     res,
-		RequestID:  req.RequestID,
-		DurationMs: time.Since(start).Milliseconds(),
-	}
+	resp := service.NewInvokeResponse(res)
+	resp.RequestID = req.RequestID
+	resp.DurationMs = time.Since(start).Milliseconds()
 	return resp, nil
 }
 
