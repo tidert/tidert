@@ -78,6 +78,23 @@ func TestAnAccountIsOnePersonsAndLeavesNothingBehind(t *testing.T) {
 	if err != nil || len(changed) != 2 || !changed[0].Removed || changed[0].Sealed != "" || changed[1].Removed {
 		t.Fatalf("what other workers see: %+v, %v", changed, err)
 	}
+	left := func(keep time.Duration) int {
+		t.Helper()
+		if _, err := s.Purge(ctx, time.Now().Add(-keep), 10); err != nil {
+			t.Fatal(err)
+		}
+		all, err := s.AccountsAfter(ctx, "app.wa", before, "", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(all)
+	}
+	if n := left(time.Hour); n != 2 {
+		t.Fatalf("a removal is forgotten before the other workers saw it: %d left", n)
+	}
+	if n := left(-time.Minute); n != 1 {
+		t.Fatalf("%d accounts left, want the connected one only", n)
+	}
 	ana.Key = "3"
 	if err := s.SaveAccount(ctx, ana); err != nil {
 		t.Fatal(err)

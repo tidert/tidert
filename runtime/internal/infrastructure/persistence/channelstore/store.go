@@ -211,7 +211,12 @@ func (s *Store) Outcomes(ctx context.Context, instance string, keys []string) ([
 func (s *Store) Purge(ctx context.Context, before time.Time, limit int) (int, error) {
 	old := s.db.Model(&row{}).Select("id").Where("ended_at < ? OR (state = 'held' AND created_at < ?)", before.UTC(), before.UTC()).Limit(limit)
 	res := s.db.WithContext(ctx).Where("id IN (?)", old).Delete(&row{})
-	return int(res.RowsAffected), res.Error
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	// Every worker has long seen that these accounts were removed.
+	err := s.db.WithContext(ctx).Where("removed_at < ?", before.UTC()).Delete(&accountRow{}).Error
+	return int(res.RowsAffected), err
 }
 
 func (s *Store) Following(ctx context.Context, it cq.Item) ([]cq.Item, error) {
