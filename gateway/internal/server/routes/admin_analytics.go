@@ -103,7 +103,7 @@ func (h *AdminHandler) UsageSummaryV2(w http.ResponseWriter, r *http.Request) {
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $2
 	`, win.From, win.Until()).Scan(&requests, &tokens, &activeUsers, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &upstream, &estimated, &cacheable); err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	totals["requests"] = float64(requests)
@@ -175,7 +175,7 @@ func (h *AdminHandler) UsageTimelineV2(w http.ResponseWriter, r *http.Request) {
 		ORDER BY 1
 	`, start, win.Until())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -249,7 +249,7 @@ func (h *AdminHandler) UsageTopUsersV2(w http.ResponseWriter, r *http.Request) {
 		LIMIT $4
 	`, metric, start, metric+"|per_day|%", limit, end.Add(24*time.Hour))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -302,7 +302,7 @@ func (h *AdminHandler) UsageTopProviders(w http.ResponseWriter, r *http.Request)
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -377,7 +377,7 @@ func (h *AdminHandler) UsageTopModels(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -444,7 +444,7 @@ func (h *AdminHandler) UsageByMonth(w http.ResponseWriter, r *http.Request) {
 		ORDER BY m
 	`, start)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -503,7 +503,7 @@ func (h *AdminHandler) UsageLatencyStats(w http.ResponseWriter, r *http.Request)
 		LIMIT 50
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -551,7 +551,7 @@ func (h *AdminHandler) UsageErrorBreakdown(w http.ResponseWriter, r *http.Reques
 		LIMIT 100
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -738,7 +738,7 @@ func (h *AdminHandler) UsageServedBy(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, start, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -876,7 +876,7 @@ func (h *AdminHandler) UsageByApp(w http.ResponseWriter, r *http.Request) {
 		`, start, limit, end)
 	}
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -956,7 +956,7 @@ func (h *AdminHandler) UsageByAppUsers(w http.ResponseWriter, r *http.Request) {
 		GROUP BY user_id ORDER BY requests DESC LIMIT $3
 	`, start, appID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1005,7 +1005,7 @@ func (h *AdminHandler) UsageByAppAgents(w http.ResponseWriter, r *http.Request) 
 		GROUP BY agent_id ORDER BY requests DESC LIMIT $3
 	`, start, appID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1062,7 +1062,7 @@ func (h *AdminHandler) UsageByUserApps(w http.ResponseWriter, r *http.Request) {
 		GROUP BY app_id ORDER BY requests DESC LIMIT $3
 	`, start, userID, limit, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1254,7 +1254,7 @@ func (h *AdminHandler) UsageSessionByID(w http.ResponseWriter, r *http.Request) 
 		LIMIT $2
 	`, sid, limit+1, subSessionPattern(sid))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1297,7 +1297,7 @@ func (h *AdminHandler) UsageRunByID(w http.ResponseWriter, r *http.Request) {
 		LIMIT $2
 	`, rid, limit)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1435,7 +1435,7 @@ func (h *AdminHandler) UsageForecast(w http.ResponseWriter, r *http.Request) {
 		GROUP BY day ORDER BY day
 	`, userID, start)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1688,7 +1688,7 @@ func (h *AdminHandler) UsageSessionsList(w http.ResponseWriter, r *http.Request)
 		LIMIT $` + strconv.Itoa(len(args)-1) + ` OFFSET $` + strconv.Itoa(len(args))
 	rows, err := h.DB.Query(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -1942,7 +1942,7 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		ORDER BY 1, 2
 	`, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2107,7 +2107,7 @@ func (h *AdminHandler) UsageCompareAliases(w http.ResponseWriter, r *http.Reques
 		GROUP BY model ORDER BY requests DESC LIMIT 100
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2386,7 +2386,7 @@ func (h *AdminHandler) UsageLiveSessions(w http.ResponseWriter, r *http.Request)
 		GROUP BY external_sid
 	`, now.Add(-time.Duration(winS)*time.Second))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2573,7 +2573,7 @@ func (h *AdminHandler) UsageHourlyHeatmap(w http.ResponseWriter, r *http.Request
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, start, end)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -2631,7 +2631,7 @@ func (h *AdminHandler) UsageTimelineStacked(w http.ResponseWriter, r *http.Reque
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, start, win.Until())
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
