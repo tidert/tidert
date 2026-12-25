@@ -1,0 +1,12 @@
+name: Race proof
+on: { push: { branches: ["test/evict-*"] } }
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: runtime/go.mod }
+      - working-directory: runtime
+        run: go test ./internal/application/sessionstore -run TestBus_EvictDuringAppend_NoSeqCorruption -count=300 2>&1 | tail -40; exit ${PIPESTATUS[0]}
