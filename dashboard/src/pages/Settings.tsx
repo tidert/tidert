@@ -27,15 +27,12 @@ import {
  * ``live_override_enabled=true``, the toggles persist via PUT and
  * take effect on the next request - no restart.
  *
- * Sensitive values (database URLs, JWKS, Redis URLs) are surfaced
+ * Sensitive values (database URL, JWKS URL) are surfaced
  * with a redacted preview only - never the secret itself.
  */
 const GROUP_LABELS: Record<string, string> = {
   pricing: "Pricing",
   cache: "Response cache",
-  failover: "Cross-provider failover",
-  truncate: "Auto-truncation",
-  quota: "Quota enforcement",
   core: "Core",
 };
 
@@ -43,13 +40,7 @@ const GROUP_BLURBS: Record<string, string> = {
   pricing:
     "What your users pay on top of what the providers charge. Each model can override it on the Models page.",
   cache:
-    "Per-request opt-in via the X-Runtime-Cache: enabled header. Hard 5ms timeout on lookup; broken Redis = silent miss.",
-  failover:
-    "Walks priority-ordered routes for the same alias on retriable upstream errors. Saturation cap spills load to next route.",
-  truncate:
-    "Mode 1 rejects oversized requests with a clean 413 instead of forwarding to the provider. Mode 2 head-drops oldest messages on a fallback whose context is smaller than the request.",
-  quota:
-    "Per-user quota enforcement. Off = no pre-call check, no post-call record, no event row.",
+    "Kept in memory on each instance. A hit answers with X-Runtime-Cache: hit and costs nothing upstream.",
   core:
     "Core wiring. Surfaced for visibility only - changing these requires a gateway restart.",
 };

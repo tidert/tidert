@@ -372,7 +372,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// call, the cache hit costs us nothing upstream. We bump only the
 	// "requests" + "messages" metrics, which rate-limit the request
 	// itself, not the spend.
-	if h.ResponseCache != nil && !req.Stream {
+	if h.ResponseCache.On() && !req.Stream {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := json.Unmarshal(body, &bodyMap); jerr == nil {
@@ -830,7 +830,7 @@ func (h *ChatHandler) handleUnary(w http.ResponseWriter, r *http.Request, ctx *s
 	// the cache holds the map by reference, so releasing would corrupt
 	// the next cache hit. When caching, the GC reclaims via TTL eviction.
 	cached := false
-	if h.ResponseCache != nil {
+	if h.ResponseCache.On() {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := json.Unmarshal(rawBody, &bodyMap); jerr == nil {
