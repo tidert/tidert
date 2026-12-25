@@ -223,6 +223,69 @@ func TestRenewal_AnotherInstanceDidItFirst(t *testing.T) {
 	}
 }
 
+func TestRenewal_TwoInstancesSpendTheRefreshTokenOnce(t *testing.T) {
+	a, _ := trackedService(t)
+	b := NewService(a.tokens.db, a.tokens.sealer)
+	var asked atomic.Int64
+	server := signInServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		time.Sleep(300 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"access_token":"new","refresh_token":"r2","expires_in":3600}`))
+	})
+	a.SetServerAuthLookup(server)
+	b.SetServerAuthLookup(server)
+	if err := a.tokens.Set(t.Context(), "u", "custom", &Token{AccessToken: "old", RefreshToken: "r1", ExpiresAt: 1}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for _, s := range []*Service{a, b, a, b} {
+		wg.Go(func() {
+			if ac, _, err := s.ResolveAuth(t.Context(), "u", "app", "mcp", "mcp_srv__do"); err != nil || ac == nil || ac.Token != "new" {
+				t.Errorf("called with %+v, %v", ac, err)
+			}
+		})
+	}
+	wg.Wait()
+	if n := asked.Load(); n != 1 {
+		t.Fatalf("the refresh token was spent %d times", n)
+	}
+}
+
+func TestRenewal_AFailureOrAStoppedInstanceDoesNotBlockTheNextOne(t *testing.T) {
+	s, _ := trackedService(t)
+	var failing atomic.Bool
+	failing.Store(true)
+	s.SetServerAuthLookup(signInServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		if failing.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(`{"access_token":"new","refresh_token":"r2","expires_in":3600}`))
+	}))
+	expired := &Token{AccessToken: "old", RefreshToken: "r1", ExpiresAt: 1}
+	if err := s.tokens.Set(t.Context(), "u", "custom", expired); err != nil {
+		t.Fatal(err)
+	}
+	if got := sent(t, s, "u"); got != "" {
+		t.Fatalf("called with %q", got)
+	}
+	failing.Store(false)
+	if got := sent(t, s, "u"); got != "new" {
+		t.Fatalf("after a failure: %q", got)
+	}
+
+	if err := s.tokens.Set(t.Context(), "u", "custom", expired); err != nil {
+		t.Fatal(err)
+	}
+	_, sealed, _ := s.tokens.read(t.Context(), "u", "custom")
+	if mine, err := s.tokens.claim(t.Context(), "u", "custom", sealed, -time.Second); err != nil || !mine {
+		t.Fatal(mine, err)
+	}
+	if got := sent(t, s, "u"); got != "new" {
+		t.Fatalf("after an instance stopped: %q", got)
+	}
+}
+
 func TestDiscovery_WhatIsKnownIsServedWhileItIsAskedAgain(t *testing.T) {
 	var down atomic.Bool
 	var asked atomic.Int64
