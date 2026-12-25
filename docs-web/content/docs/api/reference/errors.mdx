@@ -346,8 +346,6 @@ The multipart upload is invalid or larger than 25 MB.
 
 The request is not valid. `fields` names each field at fault and why; `message` says it in a sentence.
 
-- `422` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
-
 ### `invoke_failed` [#invoke-failed]
 
 The agent could not finish its answer. Retry later.
@@ -493,6 +491,12 @@ This sub-agent's run has not started yet or has ended, so it reads no more messa
 
 - `409` [POST /v1/conversations/&#123;conversation&#125;/messages](/docs/api/reference/conversations#sendmessage)
 
+### `screen_not_found` [#screen-not-found]
+
+No tool call with this id shows a screen in this conversation.
+
+- `404` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
+
 ### `server_only` [#server-only]
 
 A secret key was sent from a browser. Secret keys stay on your server.
@@ -557,6 +561,12 @@ The agent did not finish within the time it was given.
 The recording holds fewer messages than `before` asks for.
 
 - `422` [POST /v1/conversations/&#123;conversation&#125;/replay/history](/docs/api/reference/replay#replayhistory)
+
+### `tool_failed` [#tool-failed]
+
+The agent's rules or the user refused the call, or the MCP server could not be reached. `message` says which.
+
+- `422` [POST /v1/conversations/&#123;conversation&#125;/screens/&#123;call&#125;](/docs/api/reference/conversations#callfromscreen)
 
 ### `transcription_failed` [#transcription-failed]
 
