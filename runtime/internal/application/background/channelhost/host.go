@@ -223,7 +223,9 @@ func (s Settings) withDefaults() Settings {
 // Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
 type Host struct {
 	// wanted says that an instance that is not open should be: it is opening, or cannot open for now.
-	wanted  func(instance string) bool
+	wanted func(instance string) bool
+	// removed says that an account which is not open here no longer exists.
+	removed func(ctx context.Context, instance string) bool
 	queue   cq.Store
 	catalog channel.Catalog
 	people  People
@@ -262,8 +264,15 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 	}
 	spec.Channel = installed.Name + "@" + installed.Version
 	spec.Instance.ID = spec.ID
-	if spec.Instance.Config, spec.Instance.Secrets, err = installed.SplitConfig(values); err != nil {
+	split := installed.SplitConfig
+	if spec.Instance.Shared {
+		split = installed.SplitShared
+	}
+	if spec.Instance.Config, spec.Instance.Secrets, err = split(values); err != nil {
 		return err
+	}
+	if spec.Instance.Shared && !installed.Accounts.SharedWebhook {
+		return nil
 	}
 	h.mu.Lock()
 	plugin := h.plugins[spec.Channel]
@@ -614,6 +623,12 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if _, _, ok := h.instance(it.Instance); !ok {
+		if h.removed != nil && h.removed(ctx, it.Instance) {
+			if err := h.queue.Fail(ctx, it, "the account was removed"); err != nil {
+				h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
+			}
+			return
+		}
 		if err := h.queue.Release(ctx, it, notOpenDelay); err != nil {
 			h.set.Plugin.Log.Warn("channel: message not given back", "item", it.ID, "err", err.Error())
 		}
