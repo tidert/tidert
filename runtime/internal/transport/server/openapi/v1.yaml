@@ -3050,6 +3050,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The agents this key may use.
                     type: array
                     items:
                       $ref: '#/components/schemas/Agent'
@@ -3071,6 +3072,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RuntimeUser'
         - name: name
+          description: The agent's name, 1 to 200 characters. Case, accents and repeated spaces do not count.
           in: query
           required: true
           schema:
@@ -3196,6 +3198,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The connectors each user must connect, sorted by `id`.
                     type: array
                     items:
                       $ref: '#/components/schemas/Connector'
@@ -3248,11 +3251,14 @@ paths:
                 required: [id, status, deleted]
                 properties:
                   id:
+                    description: The connector's id.
                     type: string
                   status:
+                    description: Always `disconnected`.
                     type: string
                     enum: [disconnected]
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -3309,10 +3315,13 @@ paths:
               type: object
               properties:
                 access_token:
+                  description: The user's token for the service. Required for a `token_deposit` connector. Without it, an `oauth2` connector starts a sign-in.
                   type: string
                 refresh_token:
+                  description: The token that gets a new `access_token` once it expires.
                   type: string
                 token_type:
+                  description: The token's type, such as `Bearer`.
                   type: string
                 expires_at:
                   type: integer
@@ -3321,6 +3330,7 @@ paths:
                   type: integer
                   description: Seconds from now, when `expires_at` is absent.
                 scope:
+                  description: The permissions the token grants, as the service names them.
                   type: string
       responses:
         '200':
@@ -3335,14 +3345,17 @@ paths:
                 required: [id, status]
                 properties:
                   id:
+                    description: The connector's id.
                     type: string
                   status:
+                    description: '`connected`: the token was deposited. `pending`: open `authorize_url` so the user signs in.'
                     type: string
                     enum: [connected, pending]
                   authorize_url:
                     type: string
                     description: With `pending`, the service's sign-in page to open for the user.
                   state:
+                    description: 'With `pending`: the sign-in''s state, also set in a cookie, that the service sends back.'
                     type: string
                   expires_in:
                     type: integer
@@ -3411,16 +3424,20 @@ paths:
                 required: [data, default_page, next_cursor]
                 properties:
                   data:
+                    description: The agent's pages, in the order its author gave.
                     type: array
                     items:
                       type: object
                       required: [id, title]
                       properties:
                         id:
+                          description: The page's id, used in `GET /v1/agents/{agent}/docs/{page}`.
                           type: string
                         title:
+                          description: The page's title, or its id when it has none.
                           type: string
                         section:
+                          description: The section the page belongs to. Absent when none.
                           type: string
                   default_page:
                     type: string
@@ -3451,6 +3468,7 @@ paths:
         - $ref: '#/components/parameters/Agent'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: page
+          description: A page's `id` from `GET /v1/agents/{agent}/docs`.
           in: path
           required: true
           schema:
@@ -3472,10 +3490,13 @@ paths:
                 required: [id, title, markdown]
                 properties:
                   id:
+                    description: The page's id.
                     type: string
                   title:
+                    description: The page's title, or its id when it has none.
                     type: string
                   markdown:
+                    description: The page, in Markdown.
                     type: string
         '404':
           description: |-
@@ -3503,6 +3524,7 @@ paths:
         - $ref: '#/components/parameters/Agent'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: function
+          description: The function's name, as the agent declares it.
           in: path
           required: true
           schema:
@@ -3607,6 +3629,7 @@ paths:
               required: [input]
               properties:
                 input:
+                  description: What the agent works on, 1 to 100000 characters.
                   type: string
                   minLength: 1
                   maxLength: 100000
@@ -3631,10 +3654,12 @@ paths:
                 required: [agent, output, duration_ms]
                 properties:
                   agent:
+                    description: The agent's id.
                     type: string
                   output:
                     description: The agent's answer. Parsed JSON when the agent answers JSON, its text otherwise.
                   duration_ms:
+                    description: How long the call took, in milliseconds.
                     type: integer
         '404':
           description: |-
@@ -3739,6 +3764,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The user's skills for this agent.
                     type: array
                     items:
                       $ref: '#/components/schemas/Skill'
@@ -3928,8 +3954,10 @@ paths:
                 required: [name, deleted]
                 properties:
                   name:
+                    description: The skill's name.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '403':
@@ -3982,6 +4010,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The user's snippets for this agent.
                     type: array
                     items:
                       $ref: '#/components/schemas/Snippet'
@@ -4029,6 +4058,7 @@ paths:
               required: [title, body]
               properties:
                 title:
+                  description: The snippet's title. Required.
                   type: string
                   minLength: 1
                   maxLength: 200
@@ -4037,9 +4067,11 @@ paths:
                   minLength: 1
                   description: The text the snippet sends.
                 emoji:
+                  description: An emoji to show next to it. Empty or absent for none.
                   type: string
                   maxLength: 16
                 tags:
+                  description: Words to sort or find it by. Replaces the previous ones.
                   type: array
                   items:
                     type: string
@@ -4100,8 +4132,10 @@ paths:
                 required: [id, deleted]
                 properties:
                   id:
+                    description: The id given in the path.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -4150,7 +4184,7 @@ paths:
             type: string
         - name: agent
           in: query
-          description: With raw bytes, the agent the speech is for; its settings choose the model.
+          description: With raw bytes, the agent the speech is for. Its usage is counted to it. The model is the server's, set in `voice.stt_model`.
           schema:
             type: string
       requestBody:
@@ -4161,6 +4195,7 @@ paths:
               type: object
               properties:
                 file:
+                  description: The audio file.
                   type: string
                   format: binary
                 audio:
@@ -4168,8 +4203,10 @@ paths:
                   format: binary
                   description: The same as `file`.
                 language:
+                  description: The language spoken, such as `fr`.
                   type: string
                 agent:
+                  description: The agent the speech is for. Its usage is counted to it. The model is the server's, set in `voice.stt_model`.
                   type: string
           audio/*:
             schema:
@@ -4188,6 +4225,7 @@ paths:
                 required: [text]
                 properties:
                   text:
+                    description: What was said, as text.
                     type: string
                   language:
                     type: string
@@ -4260,6 +4298,7 @@ paths:
               required: [user]
               properties:
                 user:
+                  description: Your id for the user the code links to.
                   type: string
                 ttl:
                   type: integer
@@ -4285,6 +4324,7 @@ paths:
                 required: [code, expires_in]
                 properties:
                   code:
+                    description: The code the person sends on the channel.
                     type: string
                   expires_in:
                     type: integer
@@ -4324,6 +4364,7 @@ paths:
           schema:
             type: string
         - name: limit
+          description: How many links per page, 1 to 100.
           in: query
           schema:
             type: integer
@@ -4349,6 +4390,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The links, in the order of their senders.
                     type: array
                     items:
                       $ref: '#/components/schemas/ChannelLink'
@@ -4501,6 +4543,7 @@ paths:
                 required: [deleted]
                 properties:
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -4544,8 +4587,10 @@ paths:
               type: object
               properties:
                 user:
+                  description: Your id for a user linked on this channel. Give `user` or `sender`, not both.
                   type: string
                 sender:
+                  description: The platform's id of the person. Give `user` or `sender`, not both.
                   type: string
                   maxLength: 191
                 text:
@@ -4672,11 +4717,14 @@ paths:
               required: [text]
               properties:
                 user:
+                  description: Your id for a user linked on this channel. Give `user` or `sender`, not both.
                   type: string
                 sender:
+                  description: The platform's id of the person. Give `user` or `sender`, not both.
                   type: string
                   maxLength: 191
                 text:
+                  description: What the agent must do, up to 100000 characters.
                   type: string
                   minLength: 1
                   maxLength: 100000
@@ -4856,6 +4904,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The conversations.
                     type: array
                     items:
                       $ref: '#/components/schemas/ConversationSummary'
@@ -4970,6 +5019,7 @@ paths:
               minProperties: 1
               properties:
                 title:
+                  description: The new title, 1 to 200 characters.
                   type: string
                   minLength: 1
                   maxLength: 200
@@ -4977,6 +5027,7 @@ paths:
                   type: string
                   description: A model id the agent allows, as on creation.
                 reasoning_effort:
+                  description: How much the model thinks before it answers, from the next turn on.
                   type: string
                   enum: [none, minimal, low, medium, high, xhigh]
             example:
@@ -5058,8 +5109,10 @@ paths:
                 required: [id, deleted]
                 properties:
                   id:
+                    description: The conversation's id.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -5103,6 +5156,7 @@ paths:
         - $ref: '#/components/parameters/Conversation'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: limit
+          description: How many runs per page, 1 to 100.
           in: query
           schema:
             type: integer
@@ -5120,6 +5174,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The sub-agent runs, as `RunView`.
                     type: array
                     items:
                       $ref: '#/components/schemas/RunView'
@@ -5449,6 +5504,7 @@ paths:
                 required: [id, tokens, window, limit, available, pressure, compact_at, window_known, compactions, breakdown]
                 properties:
                   id:
+                    description: The conversation's id.
                     type: string
                   tokens:
                     type: integer
@@ -5469,8 +5525,10 @@ paths:
                     type: integer
                     description: Tokens at which the runtime compacts the conversation.
                   window_known:
+                    description: Whether the runtime knows the size of the model's window.
                     type: boolean
                   compactions:
+                    description: How many times the history was compacted.
                     type: integer
                   breakdown:
                     type: [object, 'null']
@@ -5574,6 +5632,7 @@ paths:
         - $ref: '#/components/parameters/Conversation'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: format
+          description: '`markdown` (default), `json` or `events`.'
           in: query
           schema:
             type: string
@@ -5639,10 +5698,12 @@ paths:
               required: [message_id, rating]
               properties:
                 message_id:
+                  description: The id of the agent's message, 1 to 64 characters.
                   type: string
                   minLength: 1
                   maxLength: 64
                 rating:
+                  description: '`up`, `down`, or `none` to remove the rating.'
                   type: string
                   enum: [up, down, none]
             example:
@@ -5661,8 +5722,10 @@ paths:
                 required: [message_id, rating]
                 properties:
                   message_id:
+                    description: The message rated.
                     type: string
                   rating:
+                    description: The rating now.
                     type: string
         '404':
           description: |-
@@ -5692,6 +5755,7 @@ paths:
         - $ref: '#/components/parameters/Conversation'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: q
+          description: Keeps the files whose path holds this text, case ignored, up to 200 characters.
           in: query
           schema:
             type: string
@@ -5720,8 +5784,10 @@ paths:
                 required: [conversation, data, files, truncated, next_cursor]
                 properties:
                   conversation:
+                    description: The conversation's id.
                     type: string
                   data:
+                    description: The files in the conversation folder.
                     type: array
                     items:
                       $ref: '#/components/schemas/WorkspaceFile'
@@ -5784,12 +5850,16 @@ paths:
                 required: [path, size, type, content]
                 properties:
                   path:
+                    description: The file's path, relative to the conversation folder.
                     type: string
                   size:
+                    description: The file's size in bytes.
                     type: integer
                   type:
+                    description: The file's media type, guessed from its name.
                     type: string
                   content:
+                    description: The file's text.
                     type: string
         '404':
           description: |-
@@ -5848,6 +5918,7 @@ paths:
               required: [content]
               properties:
                 content:
+                  description: The file's whole new text.
                   type: string
                   maxLength: 204800
             example:
@@ -6035,8 +6106,10 @@ paths:
                 required: [path, data]
                 properties:
                   path:
+                    description: The file's path.
                     type: string
                   data:
+                    description: The revisions, oldest first.
                     type: array
                     items:
                       type: object
@@ -6046,15 +6119,20 @@ paths:
                           type: integer
                           description: Counted from 1.
                         message:
+                          description: The revision's commit message.
                           type: string
                         additions:
+                          description: Lines added since the revision before.
                           type: integer
                         deletions:
+                          description: Lines removed since the revision before.
                           type: integer
                         approved_at:
+                          description: When the revision was made.
                           type: string
                           format: date-time
                         size:
+                          description: The file's size in bytes at that revision. Absent when the file was empty or gone.
                           type: integer
         '404':
           description: |-
@@ -6093,6 +6171,7 @@ paths:
               required: [path]
               properties:
                 path:
+                  description: The file's path, relative to the conversation folder.
                   type: string
             example:
               path: report.pdf
@@ -6112,10 +6191,13 @@ paths:
                 required: [path, size, type, url, expires_in]
                 properties:
                   path:
+                    description: The file's path.
                     type: string
                   size:
+                    description: The file's size in bytes.
                     type: integer
                   type:
+                    description: The file's media type, guessed from its name.
                     type: string
                   url:
                     type: string
@@ -6159,6 +6241,7 @@ paths:
               required: [op, path]
               properties:
                 op:
+                  description: '`delete` removes `path`. `move` moves it to `to`.'
                   type: string
                   enum: [delete, move]
                 path:
@@ -6185,9 +6268,11 @@ paths:
                 required: [op, path]
                 properties:
                   op:
+                    description: The operation done.
                     type: string
                     enum: [delete, move]
                   path:
+                    description: The file's path.
                     type: string
                   to:
                     type: string
@@ -6248,12 +6333,14 @@ paths:
               required: [action]
               properties:
                 action:
+                  description: '`approve` (or `accept`) keeps the pending changes and records a revision. `reject` undoes them. `commit` records the staged changes. `revert` brings one file back to a `revision`.'
                   type: string
                   enum: [approve, accept, reject, commit, revert]
                 path:
                   type: string
                   description: One file; added to `paths`. The one file of `revert`.
                 paths:
+                  description: The files to act on, relative to the conversation folder. With `approve`, none means every pending change.
                   type: array
                   items:
                     type: string
@@ -6282,15 +6369,19 @@ paths:
                 type: object
                 properties:
                   approved:
+                    description: 'With `approve`: how many files were approved, `all` when no `paths` were given, `0` when there was nothing to approve.'
                     oneOf:
                       - type: integer
                       - type: string
                         enum: [all]
                   rejected:
+                    description: 'With `reject`: how many files were undone.'
                     type: integer
                   reverted:
+                    description: 'With `revert`: the revision the file was brought back to.'
                     type: integer
                   sha:
+                    description: 'With `approve` and `commit`: the id of the revision recorded.'
                     type: string
         '404':
           description: |-
@@ -6340,6 +6431,7 @@ paths:
                   type: integer
                   description: Copy only what came before this message id.
                 title:
+                  description: The new conversation's title, up to 200 characters.
                   type: string
                   maxLength: 200
             example:
@@ -6438,12 +6530,15 @@ paths:
                     additionalProperties:
                       type: string
                   facts:
+                    description: Facts the agent chose to keep, without repeats.
                     type: array
                     items:
                       type: string
                   goal:
+                    description: The goal the agent set. Empty when none, or once all its todos are done.
                     type: string
                   todos:
+                    description: The agent's todo list.
                     type: array
                     items:
                       $ref: '#/components/schemas/Todo'
@@ -6561,6 +6656,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RuntimeUser'
         - name: include
+          description: '`parts` adds each message''s `parts`.'
           in: query
           schema:
             type: string
@@ -6689,6 +6785,7 @@ paths:
                 properties:
                   <<: *conversation
                   data:
+                    description: The messages.
                     type: array
                     items:
                       $ref: '#/components/schemas/Message'
@@ -6738,20 +6835,26 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The user's pins, most recent first.
                     type: array
                     items:
                       type: object
                       required: [message_id, text, author, message_ts, pinned_at]
                       properties:
                         message_id:
+                          description: The pinned message's id.
                           type: string
                         text:
+                          description: The message's text, as sent when pinning.
                           type: string
                         author:
+                          description: Who wrote the message, as sent when pinning.
                           type: string
                         message_ts:
+                          description: The message's time, as sent when pinning.
                           type: string
                         pinned_at:
+                          description: When it was pinned.
                           type: string
                           format: date-time
                   next_cursor:
@@ -6790,6 +6893,7 @@ paths:
               required: [message_id]
               properties:
                 message_id:
+                  description: The message's id, 1 to 64 characters.
                   type: string
                   minLength: 1
                   maxLength: 64
@@ -6800,6 +6904,7 @@ paths:
                   type: string
                   description: Text to show for the pin, cut at 2000 characters.
                 author:
+                  description: Who wrote the message, to show with the pin. 128 characters kept.
                   type: string
                 message_ts:
                   type: string
@@ -6821,8 +6926,10 @@ paths:
                 required: [message_id, pinned]
                 properties:
                   message_id:
+                    description: The message's id.
                     type: string
                   pinned:
+                    description: Whether it is pinned now.
                     type: boolean
         '404':
           description: |-
@@ -6869,6 +6976,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The messages waiting, in the order they will run.
                     type: array
                     items:
                       $ref: '#/components/schemas/QueueEntry'
@@ -6920,8 +7028,10 @@ paths:
                 required: [id, deleted]
                 properties:
                   id:
+                    description: The entry's id.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -6993,11 +7103,14 @@ paths:
                 required: [conversation, mode, tool_calls, tools, errored]
                 properties:
                   conversation:
+                    description: The conversation's id.
                     type: string
                   mode:
+                    description: '`recorded`: tools answer from the recording. `live`: they run for real.'
                     type: string
                     enum: [recorded, live]
                   tool_calls:
+                    description: How many finished tool calls the recording holds.
                     type: integer
                   tools:
                     type: object
@@ -7058,6 +7171,7 @@ paths:
                 required: [mode, matches, verdicts, calls]
                 properties:
                   mode:
+                    description: '`recorded`: tools answer from the recording. `live`: they run for real.'
                     type: string
                     enum: [recorded, live]
                   matches:
@@ -7071,6 +7185,7 @@ paths:
                     additionalProperties:
                       type: integer
                   calls:
+                    description: Each tool call of the replay so far, beside the original one.
                     type: array
                     items:
                       $ref: '#/components/schemas/ReplayComparison'
@@ -7162,13 +7277,16 @@ paths:
                 required: [conversation, messages, events, from_message]
                 properties:
                   conversation:
+                    description: The conversation's id.
                     type: string
                   messages:
                     type: integer
                     description: Messages given, `before - 1`.
                   events:
+                    description: How many events of the original were kept.
                     type: integer
                   from_message:
+                    description: The original's message the replay takes up at, the `before` sent.
                     type: integer
         '404':
           description: |-
@@ -7241,23 +7359,29 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The background tasks.
                     type: array
                     items:
                       type: object
                       required: [id, status]
                       properties:
                         id:
+                          description: The task's id, used in `POST .../tasks/{task}/cancel`.
                           type: string
                         status:
                           type: string
                           description: '`running` while it runs; `interrupted` when the daemon restarted during it; otherwise the state the tool reported.'
                         tool:
+                          description: The tool running it. Absent when none.
                           type: string
                         label:
+                          description: What the task does, in words. Absent when none.
                           type: string
                         error:
+                          description: Why it failed. Absent otherwise.
                           type: string
                         duration_ms:
+                          description: How long the task has run, in milliseconds. Absent at first.
                           type: integer
                   next_cursor:
                     $ref: '#/components/schemas/NextCursor'
@@ -7288,6 +7412,7 @@ paths:
         - $ref: '#/components/parameters/Conversation'
         - $ref: '#/components/parameters/RuntimeUser'
         - name: task
+          description: A task's `id` from `GET /v1/conversations/{conversation}/tasks`.
           in: path
           required: true
           schema:
@@ -7305,8 +7430,10 @@ paths:
                 required: [id, cancelled]
                 properties:
                   id:
+                    description: The task's id.
                     type: string
                   cancelled:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '404':
@@ -7366,6 +7493,7 @@ paths:
                     type: string
                     description: The user's token for the room.
                   room:
+                    description: The room's name.
                     type: string
                   agent:
                     type: string
@@ -7471,6 +7599,7 @@ paths:
               required: [file]
               properties:
                 file:
+                  description: The file's bytes.
                   type: string
                   format: binary
           application/octet-stream:
@@ -7513,6 +7642,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/RuntimeUser'
         - name: hash
+          description: The `hash` that `POST /v1/files` returned.
           in: path
           required: true
           schema:
@@ -7582,6 +7712,7 @@ paths:
                 required: [data, knowledge, next_cursor]
                 properties:
                   data:
+                    description: The knowledge bases.
                     type: array
                     items:
                       $ref: '#/components/schemas/KnowledgeBase'
@@ -7647,6 +7778,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The documents.
                     type: array
                     items:
                       $ref: '#/components/schemas/KnowledgeDocument'
@@ -7758,6 +7890,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/KnowledgeBase'
         - name: document
+          description: A document's `id` from `GET /v1/knowledge/{kb}/documents`.
           in: path
           required: true
           schema:
@@ -7775,8 +7908,10 @@ paths:
                 required: [id, deleted]
                 properties:
                   id:
+                    description: The document's id.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '403':
@@ -7814,6 +7949,7 @@ paths:
               required: [query]
               properties:
                 query:
+                  description: What to look for, 1 to 2000 characters.
                   type: string
                   minLength: 1
                   maxLength: 2000
@@ -7846,6 +7982,7 @@ paths:
                 required: [data, hits]
                 properties:
                   data:
+                    description: The passages found.
                     type: array
                     items:
                       $ref: '#/components/schemas/KnowledgeHit'
@@ -8038,22 +8175,29 @@ paths:
                 required: [openapi, info, paths, components]
                 properties:
                   openapi:
+                    description: The OpenAPI version, `3.1.0`.
                     type: string
                   info:
+                    description: The API's title, version and description.
                     type: object
                   servers:
+                    description: Where the API is served.
                     type: array
                     items:
                       type: object
                   security:
+                    description: The authentication every route needs unless it says otherwise.
                     type: array
                     items:
                       type: object
                   paths:
+                    description: Every route, with what it takes and returns.
                     type: object
                   components:
+                    description: The schemas, parameters and responses the paths refer to.
                     type: object
                   tags:
+                    description: The groups the routes belong to.
                     type: array
                     items:
                       type: object
@@ -8092,6 +8236,7 @@ paths:
                 required: [data]
                 properties:
                   data:
+                    description: The project's plans, by `position`.
                     type: array
                     items:
                       $ref: '#/components/schemas/Plan'
@@ -8114,6 +8259,7 @@ paths:
               required: [name]
               properties:
                 name:
+                  description: The plan's name, 1 to 80 characters.
                   type: string
                   minLength: 1
                   maxLength: 80
@@ -8124,6 +8270,7 @@ paths:
                   type: integer
                   description: Order in lists.
                 limits:
+                  description: What a user on this plan may use per period, up to 30. Replaces the previous ones.
                   type: array
                   maxItems: 30
                   items:
@@ -8195,6 +8342,7 @@ paths:
       description: Oldest first. Project secret key (`sk_`) only.
       parameters:
         - name: limit
+          description: How many users per page, 1 to 100.
           in: query
           schema:
             type: integer
@@ -8231,6 +8379,7 @@ paths:
                 required: [data, next_cursor]
                 properties:
                   data:
+                    description: The project's users.
                     type: array
                     items:
                       $ref: '#/components/schemas/User'
@@ -8319,8 +8468,10 @@ paths:
                 required: [id, deleted]
                 properties:
                   id:
+                    description: Your id for the user.
                     type: string
                   deleted:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         '503':
@@ -8351,9 +8502,11 @@ paths:
               type: object
               properties:
                 email:
+                  description: The user's email, saved on the user.
                   type: string
                   format: email
                 name:
+                  description: The user's name, saved on the user, up to 200 characters.
                   type: string
                   maxLength: 200
                 claims:
@@ -8395,6 +8548,7 @@ paths:
                     type: string
                     description: The address to open, when `app_url` was given or the project has one.
                   expires_at:
+                    description: When the link stops working, 2 minutes after it was made. It works once.
                     type: string
                     format: date-time
         '422':
@@ -8488,8 +8642,10 @@ paths:
                 required: [id, signed_out]
                 properties:
                   id:
+                    description: Your id for the user.
                     type: string
                   signed_out:
+                    description: Always `true`.
                     type: boolean
                     enum: [true]
         default:
@@ -8512,9 +8668,11 @@ paths:
               type: object
               properties:
                 email:
+                  description: The user's email, saved on the user.
                   type: string
                   format: email
                 name:
+                  description: The user's name, saved on the user, up to 200 characters.
                   type: string
                   maxLength: 200
                 claims:
@@ -8574,11 +8732,14 @@ paths:
                     type: string
                     description: Starts with `eut_`.
                   token_type:
+                    description: Always `Bearer`.
                     type: string
                     enum: [Bearer]
                   expires_in:
+                    description: Seconds until it stops working.
                     type: integer
                   expires_at:
+                    description: When the token stops working.
                     type: string
                     format: date-time
                   user:
@@ -8589,6 +8750,7 @@ paths:
                     items:
                       type: string
                   allow_workdir:
+                    description: Present and `true` when the token may set `workdir`.
                     type: boolean
         default:
           $ref: '#/components/responses/Error'
@@ -8665,6 +8827,7 @@ paths:
                     type: string
                     description: The folder's absolute path.
                   name:
+                    description: The folder's name.
                     type: string
                   parent:
                     type: string
@@ -8683,12 +8846,16 @@ paths:
                       required: [name, path, is_git_repo, is_project]
                       properties:
                         name:
+                          description: The folder's name.
                           type: string
                         path:
+                          description: The folder's absolute path.
                           type: string
                         is_git_repo:
+                          description: The folder holds a `.git`.
                           type: boolean
                         is_project:
+                          description: The folder holds a code project.
                           type: boolean
                   git:
                     $ref: '#/components/schemas/WorkspaceGit'
@@ -8711,6 +8878,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Workdir'
         - name: q
+          description: Keeps the files whose path holds this text, case ignored, up to 200 characters.
           in: query
           schema:
             type: string
@@ -8752,8 +8920,10 @@ paths:
                 required: [workdir, data, files, truncated, next_cursor]
                 properties:
                   workdir:
+                    description: The folder, as an absolute path.
                     type: string
                   data:
+                    description: The files in the folder.
                     type: array
                     items:
                       $ref: '#/components/schemas/WorkspaceFile'
@@ -8813,15 +8983,19 @@ paths:
                 required: [workdir, path, size, type, content]
                 properties:
                   workdir:
+                    description: The folder, as an absolute path.
                     type: string
                   path:
+                    description: The file's path, relative to `workdir`.
                     type: string
                   size:
+                    description: The file's size in bytes.
                     type: integer
                   type:
                     type: string
                     description: Its media type, such as `text/typescript`.
                   content:
+                    description: The file's text.
                     type: string
         '404':
           description: |-
