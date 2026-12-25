@@ -137,3 +137,44 @@ func TestServerSchemas_AValueThatLooksLikeAReferenceIsKept(t *testing.T) {
 		t.Fatalf("a parameter named $ref was changed: %v", link)
 	}
 }
+
+func TestServerSchemas_AToolWithOneFormPerActionShowsItsParameters(t *testing.T) {
+	var in map[string]any
+	if err := json.Unmarshal([]byte(`{"type":"object","oneOf":[
+		{"type":"object","required":["action"],"properties":{"action":{"type":"string","const":"search"},"words":{"type":"string","description":"What to find."},"limit":{"type":"integer","maximum":50}}},
+		{"type":"object","required":["action","id"],"properties":{"action":{"type":"string","const":"read"},"id":{"type":"string"}}},
+		{"type":"object","required":["action","words"],"properties":{"action":{"type":"string","enum":["count","sum"],"description":"sum adds the amounts."},"words":{"type":"string","description":"What to find."}}}]}`), &in); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(tool.Spec{Params: schemaToParams(in)}.ToJSONSchema()["parameters"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want map[string]any
+	_ = json.Unmarshal(b, &got)
+	if err := json.Unmarshal([]byte(`{"type":"object","required":["action"],"properties":{
+		"action":{"type":"string","enum":["search","read","count","sum"],"description":"sum adds the amounts."},
+		"id":{"type":"string","description":"Required with action \"read\", not used otherwise."},
+		"limit":{"type":"integer","maximum":50,"description":"Only with action \"search\"."},
+		"words":{"type":"string","description":"What to find. Only with action \"search\", \"count\", \"sum\"; required with \"count\", \"sum\"."}}}`), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the model reads\n%s\nwant\n%v", b, want)
+	}
+}
+
+func TestServerSchemas_PartsThatAddUpAndFormsWithoutAChooser(t *testing.T) {
+	got := sentToTheModel(t, `{"type":"object","$defs":{"Page":{"type":"object","properties":{"page":{"type":"integer"}}}},
+		"properties":{"team":{"type":"string"}},
+		"allOf":[{"$ref":"#/$defs/Page"}],
+		"anyOf":[{"properties":{"who":{"type":"string"}}},{"properties":{"who":{"type":"integer"}}}]}`)
+	want := map[string]any{
+		"team": map[string]any{"type": "string"},
+		"page": map[string]any{"type": "integer"},
+		"who":  map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "integer"}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
