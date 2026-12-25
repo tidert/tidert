@@ -63,7 +63,8 @@ func New(ctx context.Context, opts Options) (*ProxyModule, error) {
 		logger = slog.Default()
 	}
 	timeout := opts.InvokeTimeout
-	if timeout == 0 {
+	// The MCP module gives each call the time its server is set to have, up to five minutes.
+	if timeout == 0 && opts.ModuleID != "mcp" {
 		timeout = 60 * time.Second
 	}
 
@@ -145,6 +146,7 @@ func (p *ProxyModule) Invoke(ctx context.Context, toolName string, params []byte
 	req.CallID = pkgmodule.CallID(ctx)
 	req.ClientContext = pkgmodule.ClientContext(ctx)
 	req.ApprovalCard = pkgmodule.ApprovalCardAsked(ctx)
+	req.ScreenCall = pkgmodule.IsScreenCall(ctx)
 	req.Input = pkgmodule.ToolInputFrom(ctx)
 	if cfg := pkgmodule.ModuleConfigFrom(ctx); len(cfg) > 0 {
 		if b, err := json.Marshal(cfg); err == nil {
@@ -180,7 +182,7 @@ func (p *ProxyModule) Invoke(ctx context.Context, toolName string, params []byte
 		}, fmt.Errorf("proxy: invoke %s.%s: %w", p.manifest.ID, toolName, err)
 	}
 
-	return out.Result, nil
+	return out.ToolResult(), nil
 }
 
 func (p *ProxyModule) Tools(ctx context.Context) []tool.Spec {
