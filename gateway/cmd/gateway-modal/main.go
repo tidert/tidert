@@ -65,6 +65,9 @@ import (
 
 func main() {
 	cfg := modalcfg.Load()
+	if cfg.InvalidEnv != nil {
+		log.Fatal().Err(cfg.InvalidEnv).Msg("invalid configuration")
+	}
 	telemetry.InitLogger(cfg.LogLevel)
 
 	log.Info().

@@ -12,7 +12,12 @@ settings) lives in its database and is changed from the dashboard or the
 admin API, without a restart.
 
 This page lists every variable. Durations ending in `_S` are in seconds.
-A flag is on with `1` (or `true` where the table says so).
+A switch is on with `1`, `true`, `on` or `yes`, and off with `0`, `false`,
+`off`, `no` or nothing. The four that open the gateway,
+`TIDE_GATEWAY_AUTH_DISABLED`, `TIDE_GATEWAY_METRICS_PUBLIC`,
+`TIDE_GATEWAY_PPROF` and `TIDE_GATEWAY_TRUST_PROXY_HEADERS`, take only `1` or
+`0`. A value the gateway cannot read, such as `10m` for a number of seconds,
+stops it at start with the name of the variable, rather than being ignored.
 
 ## Required
 
@@ -66,11 +71,11 @@ The quickstart's `up.sh` generates the two keys at random;
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_TRACES` | off | `true` records every call as a trace. |
-| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. |
+| `TIDE_GATEWAY_TRACES` | off | Records every call as a trace. |
+| `TIDE_GATEWAY_TRACES_CONTENT` | off | Also records the messages and tool inputs and outputs. |
 | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | 7 | How long traces are kept. |
-| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | `1` turns on gateway API keys (`sk-tide-…`). |
-| `TIDE_GATEWAY_MODELS_PUBLIC` | off | `1` or `true` serves `GET /v1/models` without a key. |
+| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | Turns on gateway API keys (`sk-tide-…`). |
+| `TIDE_GATEWAY_MODELS_PUBLIC` | off | Serves `GET /v1/models` without a key. |
 | `TIDE_GATEWAY_DASHBOARD_URL` | | The dashboard's address, for links in alerts. |
 | `TIDE_GATEWAY_ALERTS_INTERVAL_S` | 60 | How often alert rules are checked. |
 | `TIDE_GATEWAY_ALERTS_TELEGRAM_API` | `https://api.telegram.org` | Telegram's API address, for Telegram alert channels. |

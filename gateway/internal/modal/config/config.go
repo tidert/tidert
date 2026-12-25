@@ -20,11 +20,13 @@ package config
 
 import (
 	"encoding/json"
+	"github.com/tidert/tidert/gateway/internal/envvar"
 	"os"
 	"strconv"
 )
 
 type Config struct {
+	InvalidEnv           error
 	ListenAddr           string
 	LogLevel             string
 	DatabaseURL          string
@@ -82,7 +84,8 @@ type Config struct {
 }
 
 func Load() Config {
-	return Config{
+	var env envvar.Reader
+	cfg := Config{
 		ListenAddr:           getString("TIDE_MODAL_ADDR", ":8003"),
 		LogLevel:             getString("TIDE_MODAL_LOG_LEVEL", "info"),
 		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
@@ -91,42 +94,44 @@ func Load() Config {
 		JWTIssuer:            getString("TIDE_GATEWAY_AUTH_ISSUER", "tide"),
 		JWTAcceptIssuers:     parseJSONStringList(getString("TIDE_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
 		AuthIssuers:          getString("TIDE_GATEWAY_AUTH_ISSUERS", ""),
-		AuthDisabled:         getString("TIDE_GATEWAY_AUTH_DISABLED", "") == "1",
+		AuthDisabled:         env.Strict("TIDE_GATEWAY_AUTH_DISABLED"),
 		MasterKey:            getString("TIDE_GATEWAY_MASTER_KEY", ""),
-		CredentialTTLSeconds: getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
-		AudioMaxInflight:     int64(getInt("TIDE_MODAL_AUDIO_MAX_INFLIGHT", 5000)),
-		ImageMaxInflight:     int64(getInt("TIDE_MODAL_IMAGE_MAX_INFLIGHT", 1000)),
-		DecisionMaxInflight:  int64(getInt("TIDE_MODAL_DECISION_MAX_INFLIGHT", 2000)),
-		VideoMaxInflight:     int64(getInt("TIDE_MODAL_VIDEO_MAX_INFLIGHT", 200)),
-		AudioUploadMaxBytes:  int64(getInt("TIDE_MODAL_AUDIO_UPLOAD_MAX_MB", 100)) * 1024 * 1024,
-		ImageUploadMaxBytes:  int64(getInt("TIDE_MODAL_IMAGE_UPLOAD_MAX_MB", 25)) * 1024 * 1024,
-		AudioRequestTimeoutS: getInt("TIDE_MODAL_AUDIO_TIMEOUT_S", 60),
-		ImageRequestTimeoutS: getInt("TIDE_MODAL_IMAGE_TIMEOUT_S", 120),
-		VideoRequestTimeoutS: getInt("TIDE_MODAL_VIDEO_TIMEOUT_S", 600),
+		CredentialTTLSeconds: env.Int("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
+		AudioMaxInflight:     int64(env.Int("TIDE_MODAL_AUDIO_MAX_INFLIGHT", 5000)),
+		ImageMaxInflight:     int64(env.Int("TIDE_MODAL_IMAGE_MAX_INFLIGHT", 1000)),
+		DecisionMaxInflight:  int64(env.Int("TIDE_MODAL_DECISION_MAX_INFLIGHT", 2000)),
+		VideoMaxInflight:     int64(env.Int("TIDE_MODAL_VIDEO_MAX_INFLIGHT", 200)),
+		AudioUploadMaxBytes:  int64(env.Int("TIDE_MODAL_AUDIO_UPLOAD_MAX_MB", 100)) * 1024 * 1024,
+		ImageUploadMaxBytes:  int64(env.Int("TIDE_MODAL_IMAGE_UPLOAD_MAX_MB", 25)) * 1024 * 1024,
+		AudioRequestTimeoutS: env.Int("TIDE_MODAL_AUDIO_TIMEOUT_S", 60),
+		ImageRequestTimeoutS: env.Int("TIDE_MODAL_IMAGE_TIMEOUT_S", 120),
+		VideoRequestTimeoutS: env.Int("TIDE_MODAL_VIDEO_TIMEOUT_S", 600),
 
 		// Realtime defaults: 500 concurrent sessions is comfortable for
 		// a single host (each session ~5-10 MB RAM for audio buffers).
 		// Idle timeout 60s avoids holding sockets for clients that
 		// disconnected silently. Hard cap 30 min stops accidentally
 		// long sessions from racking up cost.
-		RealtimeMaxInflight:    int64(getInt("TIDE_MODAL_REALTIME_MAX_INFLIGHT", 500)),
-		RealtimeIdleTimeoutS:   getInt("TIDE_MODAL_REALTIME_IDLE_TIMEOUT_S", 60),
-		RealtimeMaxSessionS:    getInt("TIDE_MODAL_REALTIME_MAX_SESSION_S", 1800),
-		RealtimeCloseGraceS:    getInt("TIDE_MODAL_REALTIME_CLOSE_GRACE_S", 10),
+		RealtimeMaxInflight:    int64(env.Int("TIDE_MODAL_REALTIME_MAX_INFLIGHT", 500)),
+		RealtimeIdleTimeoutS:   env.Int("TIDE_MODAL_REALTIME_IDLE_TIMEOUT_S", 60),
+		RealtimeMaxSessionS:    env.Int("TIDE_MODAL_REALTIME_MAX_SESSION_S", 1800),
+		RealtimeCloseGraceS:    env.Int("TIDE_MODAL_REALTIME_CLOSE_GRACE_S", 10),
 		RealtimeUpstreamBaseWS: getString("TIDE_MODAL_REALTIME_BASE_WS", ""),
 
 		// Mirror gateway-go's defaults verbatim so a knob set for chat
 		// (TIDE_GATEWAY_USER_RPS=…) automatically applies here.
-		UserRPS:                getFloat("TIDE_GATEWAY_USER_RPS", 5000),
-		UserBurst:              getInt("TIDE_GATEWAY_USER_BURST", 10000),
-		PreAuthIPRPS:           getFloat("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
-		PreAuthIPBurst:         getInt("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
-		TrustProxyHeaders:      getString("TIDE_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
-		GlobalCostCapUSD:       getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
+		UserRPS:                env.Float("TIDE_GATEWAY_USER_RPS", 5000),
+		UserBurst:              env.Int("TIDE_GATEWAY_USER_BURST", 10000),
+		PreAuthIPRPS:           env.Float("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
+		PreAuthIPBurst:         env.Int("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
+		TrustProxyHeaders:      env.Strict("TIDE_GATEWAY_TRUST_PROXY_HEADERS"),
+		GlobalCostCapUSD:       env.Float("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
 		GlobalCostPeriod:       getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
-		UsageRecorderWorkers:   getInt("TIDE_MODAL_USAGE_WORKERS", 4),
-		UsageRecorderQueueSize: getInt("TIDE_MODAL_USAGE_QUEUE", 16384),
+		UsageRecorderWorkers:   env.Int("TIDE_MODAL_USAGE_WORKERS", 4),
+		UsageRecorderQueueSize: env.Int("TIDE_MODAL_USAGE_QUEUE", 16384),
 	}
+	cfg.InvalidEnv = env.Err()
+	return cfg
 }
 
 func getString(key, def string) string {
@@ -147,23 +152,7 @@ func firstConns(keys ...string) int32 {
 	return 0
 }
 
-func getInt(key string, def int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
-		}
-	}
-	return def
-}
 
-func getFloat(key string, def float64) float64 {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.ParseFloat(v, 64); err == nil {
-			return n
-		}
-	}
-	return def
-}
 
 // parseJSONStringList accepts both bare comma-separated values and
 // a JSON-encoded array (the form used by Pydantic on the Python
