@@ -171,6 +171,7 @@ func v1CheckSamples() []string {
 		}
 		return s.Validate(v)
 	}
+	declared, common, relays := v1SpecErrorCodes(), v1SpecCommonErrors(), v1SpecRelays()
 	seen := map[string]bool{}
 	var problems []string
 	report := func(key, msg string) {
@@ -200,6 +201,17 @@ func v1CheckSamples() []string {
 		}
 		if err := validate(v1Pointer("paths", op.template, op.method, "responses", status, "content", "application/json", "schema"), s.response); err != nil {
 			report(name+" "+status, fmt.Sprintf("%s answered %d in %s, and the body does not fit its schema: %s\n    body: %s", name, s.status, s.test, oneLine(err), clip(s.response)))
+		}
+		if s.status >= 400 {
+			var e struct {
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
+			}
+			key := v1RouteKey(name)
+			if json.Unmarshal(s.response, &e) == nil && e.Error.Code != "" && !relays[key] && !declared[key][strconv.Itoa(s.status)][e.Error.Code] && !common[strconv.Itoa(s.status)][e.Error.Code] {
+				report(name+" "+strconv.Itoa(s.status)+" "+e.Error.Code, fmt.Sprintf("%s answered %d %s in %s, a code its description does not name for this status", name, s.status, e.Error.Code, s.test))
+			}
 		}
 		if s.status >= 300 || len(bytes.TrimSpace(s.request)) == 0 {
 			continue
