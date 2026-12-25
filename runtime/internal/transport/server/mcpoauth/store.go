@@ -64,35 +64,36 @@ func (s *Store) Get(ctx context.Context, userID, provider string) (*Token, error
 	return tok, err
 }
 
-// read also returns the token as the database holds it, for replace.
-func (s *Store) read(ctx context.Context, userID, provider string) (*Token, string, error) {
+// read also returns the token as the database holds it, bytes that SQLite tells from the same text, for replace.
+func (s *Store) read(ctx context.Context, userID, provider string) (*Token, []byte, error) {
 	var row models.Credential
 	err := s.db.WithContext(ctx).
 		Where("user_id = ? AND provider = ?", userID, provider).
 		First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
 	plain, err := s.sealer.Open(string(row.Fields))
 	if err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
 	var tok Token
 	if err := json.Unmarshal(plain, &tok); err != nil {
-		return nil, "", err
+		return nil, nil, err
 	}
-	return &tok, string(row.Fields), nil
+	return &tok, row.Fields, nil
 }
 
-func (s *Store) seal(tok *Token) (string, error) {
+func (s *Store) seal(tok *Token) ([]byte, error) {
 	plain, err := json.Marshal(tok)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return s.sealer.Seal(plain)
+	sealed, err := s.sealer.Seal(plain)
+	return []byte(sealed), err
 }
 
 func (s *Store) Set(ctx context.Context, userID, provider string, tok *Token) error {
@@ -105,20 +106,20 @@ func (s *Store) Set(ctx context.Context, userID, provider string, tok *Token) er
 		ID:        uuid.New(),
 		UserID:    userID,
 		Provider:  provider,
-		Fields:    []byte(sealed),
+		Fields:    sealed,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
 	return s.write(ctx, userID, func(tx *gorm.DB) error {
 		return tx.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "user_id"}, {Name: "provider"}},
-			DoUpdates: clause.AssignmentColumns([]string{"fields", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"fields", "updated_at", "renewing_until"}),
 		}).Create(&row).Error
 	})
 }
 
 // replace writes tok only over the token that was read, and says whether it did.
-func (s *Store) replace(ctx context.Context, userID, provider, sealed string, tok *Token) (bool, error) {
+func (s *Store) replace(ctx context.Context, userID, provider string, sealed []byte, tok *Token) (bool, error) {
 	next, err := s.seal(tok)
 	if err != nil {
 		return false, err
@@ -127,7 +128,31 @@ func (s *Store) replace(ctx context.Context, userID, provider, sealed string, to
 	err = s.write(ctx, userID, func(tx *gorm.DB) error {
 		res := tx.Model(&models.Credential{}).
 			Where("user_id = ? AND provider = ? AND fields = ?", userID, provider, sealed).
-			Updates(map[string]any{"fields": next, "updated_at": time.Now().UTC()})
+			Updates(map[string]any{"fields": next, "updated_at": time.Now().UTC(), "renewing_until": 0})
+		rows = res.RowsAffected
+		return res.Error
+	})
+	return rows > 0, err
+}
+
+// claim makes this instance the only one to renew the token that was read, for as long as lease.
+func (s *Store) claim(ctx context.Context, userID, provider string, sealed []byte, lease time.Duration) (bool, error) {
+	now := time.Now()
+	return s.setRenewing(ctx, userID, provider, now.Add(lease).Unix(), "fields = ? AND renewing_until <= ?", sealed, now.Unix())
+}
+
+// release lets another call renew the token at once after a renewal that failed.
+func (s *Store) release(ctx context.Context, userID, provider string, sealed []byte) error {
+	_, err := s.setRenewing(ctx, userID, provider, 0, "fields = ?", sealed)
+	return err
+}
+
+func (s *Store) setRenewing(ctx context.Context, userID, provider string, until int64, cond string, args ...any) (bool, error) {
+	var rows int64
+	err := s.write(ctx, userID, func(tx *gorm.DB) error {
+		res := tx.Model(&models.Credential{}).
+			Where("user_id = ? AND provider = ?", userID, provider).Where(cond, args...).
+			UpdateColumn("renewing_until", until)
 		rows = res.RowsAffected
 		return res.Error
 	})

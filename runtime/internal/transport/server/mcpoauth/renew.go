@@ -1,6 +1,7 @@
 package mcpoauth
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,13 @@ import (
 
 // renewWait is how close to its end, in seconds, a token is no longer sent while its replacement is on the way.
 const renewWait = 60
+
+// renewLease outlasts any answer of a sign-in server (the client gives up after 30 s): past it, the instance that was
+// renewing has stopped.
+const (
+	renewLease = 45 * time.Second
+	renewPoll  = 100 * time.Millisecond
+)
 
 var keepRetries = []time.Duration{100 * time.Millisecond, 500 * time.Millisecond, 2 * time.Second}
 
@@ -87,22 +95,40 @@ func (s *Service) renewed(ctx context.Context, userID, provider string, refresh 
 	}
 }
 
-// renew works from the database, never from memory: another instance may have renewed the token already.
+// renew works from the database, never from memory: another instance may be renewing the token, and then its answer is
+// waited for.
 func (s *Service) renew(ctx context.Context, userID, provider string, refresh Refresher) (*Token, error) {
-	tok, sealed, err := s.tokens.read(ctx, userID, provider)
-	if err != nil || tok == nil || !tokenExpiringSoon(tok) {
-		return tok, err
+	for {
+		tok, sealed, err := s.tokens.read(ctx, userID, provider)
+		if err != nil || tok == nil || !tokenExpiringSoon(tok) {
+			return tok, err
+		}
+		if tok.RefreshToken == "" {
+			return nil, fmt.Errorf("mcpoauth: %s token expired and has no refresh_token — reconnect required", provider)
+		}
+		mine, err := s.tokens.claim(ctx, userID, provider, sealed, renewLease)
+		if err != nil {
+			return nil, err
+		}
+		if mine {
+			return s.spend(ctx, userID, provider, tok, sealed, refresh)
+		}
+		time.Sleep(renewPoll)
 	}
-	if tok.RefreshToken == "" {
-		return nil, fmt.Errorf("mcpoauth: %s token expired and has no refresh_token — reconnect required", provider)
-	}
+}
+
+// spend exchanges the refresh token of tok, which this instance alone may do.
+func (s *Service) spend(ctx context.Context, userID, provider string, tok *Token, sealed []byte, refresh Refresher) (*Token, error) {
 	fresh, err := refresh(ctx, tok.RefreshToken)
 	if err == nil && (fresh == nil || fresh.AccessToken == "") {
 		err = fmt.Errorf("the answer has no access token")
 	}
 	if err != nil {
-		if now, sealedNow, rerr := s.tokens.read(ctx, userID, provider); rerr == nil && sealedNow != sealed {
+		if now, sealedNow, rerr := s.tokens.read(ctx, userID, provider); rerr == nil && !bytes.Equal(sealedNow, sealed) {
 			return now, nil
+		}
+		if rerr := s.tokens.release(ctx, userID, provider, sealed); rerr != nil {
+			slog.Warn("mcpoauth: a renewal is still reserved", "provider", provider, "err", rerr.Error())
 		}
 		slog.Warn("mcpoauth: a token was not renewed", "provider", provider, "err", err.Error())
 		return nil, fmt.Errorf("mcpoauth: refresh %s token: %w", provider, err)
