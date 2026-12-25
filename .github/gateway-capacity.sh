@@ -31,11 +31,11 @@ g=http://127.0.0.1:8002/v1/chat/completions
 start new; load $g 1500 5
 curl -sS -o /tmp/cpu.pb -H "Authorization: Bearer $TIDE_GATEWAY_ADMIN_KEY" 'http://127.0.0.1:8002/debug/pprof/profile?seconds=15' & c=$!
 load $g 1500 18; wait $c; stop
-go tool pprof -top -cum -nodecount=400 /tmp/b/new /tmp/cpu.pb 2>/dev/null | grep -E "tidert|bifrost|gcBgMark|mallocgc|json" | head -60 | sed 's/^/PROF /'
+go tool pprof -top -cum -nodecount=400 /tmp/b/new /tmp/cpu.pb 2>/dev/null | grep -E "tidert|bifrost|gcBgMark|mallocgc|json"  | sed -n "1,60p" | sed 's/^/PROF /'
 go build -pgo=/tmp/cpu.pb -o /tmp/b/pgo ./cmd/gateway
 for round in 1 2; do
-  for v in main new gc pgo; do
-    case $v in gc) start new GOGC=400 GOMEMLIMIT=1GiB;; *) start $v GOGC=100;; esac
+  for v in main new pgo; do
+    start $v GOGC=100
     load $g 500 3
     [ $v = main ] && run direct "$up/chat/completions" 3000
     for r in 1000 2000 3000; do run $v $g $r; done
