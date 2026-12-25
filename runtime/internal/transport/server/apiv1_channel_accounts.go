@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -47,12 +48,12 @@ func (d *Daemon) v1PutChannelAccount(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPut, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, map[string]any{"user": in.User, "settings": in.Settings})
+	d.v1AccountOp(w, r, p, http.MethodPut, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, map[string]any{"user": in.User, "settings": in.Settings})
 }
 
 func (d *Daemon) v1ChannelAccount(w http.ResponseWriter, r *http.Request) {
 	if p := v1ProjectOnly(w, r); p != nil {
-		d.v1ChannelOp(w, r, p, r.Method, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, nil)
+		d.v1AccountOp(w, r, p, r.Method, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, nil)
 	}
 }
 
@@ -71,5 +72,38 @@ func (d *Daemon) v1ChannelAccounts(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	d.v1ChannelOp(w, r, p, http.MethodGet, "accounts", url.Values{"user": {in.Get("user")}, "cursor": {in.Get("cursor")}, "limit": {strconv.Itoa(limit)}}, nil)
+	d.v1AccountOp(w, r, p, http.MethodGet, "accounts", url.Values{"user": {in.Get("user")}, "cursor": {in.Get("cursor")}, "limit": {strconv.Itoa(limit)}}, nil)
+}
+
+func (d *Daemon) v1AccountOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, sent any) {
+	status, refusal, done := d.v1ChannelCall(w, r, p, method, path, q, sent)
+	if done {
+		return
+	}
+	switch {
+	case method == http.MethodPut && d.v1AccountRefused(w, r, status, refusal):
+	case status == http.StatusNotFound && strings.Contains(refusal, "no such account"):
+		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "account_not_found", Message: "no account with this id on this channel"})
+	case status == http.StatusNotFound && strings.Contains(refusal, "has no accounts"):
+		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "this channel has no accounts: set accounts: true on its provider"})
+	case status == http.StatusNotFound:
+		v1NoChannel(w, r)
+	default:
+		v1ChannelsDown(w, r)
+	}
+}
+
+// v1AccountRefused says why an account could not be connected.
+func (d *Daemon) v1AccountRefused(w http.ResponseWriter, r *http.Request, status int, refusal string) bool {
+	switch {
+	case status == http.StatusConflict && strings.Contains(refusal, "already connected"):
+		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "account_taken", Message: "this account is already connected under another id"})
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "account's name"):
+		v1Invalid(w, r, "account", "1 to 64 letters, digits, _ or -")
+	case status == http.StatusUnprocessableEntity && strings.HasPrefix(refusal, "the account was refused: "):
+		v1Invalid(w, r, "settings", strings.TrimPrefix(refusal, "the account was refused: "))
+	default:
+		return false
+	}
+	return true
 }
