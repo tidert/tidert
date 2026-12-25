@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 const v1SurfaceFile = "testdata/v1_surface.txt"
@@ -65,5 +67,39 @@ func TestV1SurfaceContract_NothingPublishedIsRemovedOrRenamed(t *testing.T) {
 	}
 	if len(added) > 0 {
 		t.Errorf("new /v1 surface, which stays for the life of /v1 once released:\n  %s\nDocument it, then add these lines to %s.", strings.Join(added, "\n  "), v1SurfaceFile)
+	}
+}
+
+func TestV1SurfaceContract_EveryFieldOfAPartIsInTheSpec(t *testing.T) {
+	schema, _ := v1OpenAPISchemas()["MessagePart"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	kinds := map[string]bool{}
+	if typ, ok := props["type"].(map[string]any); ok {
+		for _, k := range typ["enum"].([]string) {
+			kinds[k] = true
+		}
+	}
+	question := map[string]any{"response_type": "answer", "content": "c", "steps": []any{"s"}, "approve_label": "ok", "deny_label": "no", "choices": []any{"a"},
+		"recommended": "a", "allow_multiple": true, "allow_custom": true, "form": map[string]any{}, "card": "Refund?", "guard": map[string]any{"rule": "r"}}
+	parts := []map[string]any{
+		{"type": "text", "text": "t"},
+		{"type": "thinking", "text": "t"},
+		{"type": "attachment", "hash": "h", "name": "n", "mime": "m", "size": 1},
+		v1ToolPartOf(&sessionstore.ToolCallState{CallID: "c1", Name: "mcp_shop.refund", Arguments: map[string]any{"intent": "i"}, Status: "completed", Output: `{"ok":true}`,
+			Error: "e", StartedAt: 1, CompletedAt: 2, DurationMs: 1, UnifiedDiff: "d", Files: []sessionstore.BlobRef{{Hash: "h"}}}, "", true),
+		v1ApprovalPartOf(&sessionstore.ApprovalState{ID: "a1", Kind: "question", Payload: question, Status: "answered", Reason: "r", RequestReason: "q", CreatedAt: 1, ResolvedAt: 2,
+			ToolName: "mcp_shop.refund", ToolParams: map[string]any{"o": 1}}, ""),
+		v1SubagentPartOf(sessionstore.ChildAgent{RunID: "r1", ParentRunID: "r0", Kind: "k", ChildSessionID: "c", Status: "completed", ResultSummary: "s", Task: "t", Error: "e",
+			SpawnedAt: 1, CompletedAt: 2, ToolCalls: 1, TokensIn: 1, TokensOut: 1, DurationMs: 1, CurrentTool: "x"}),
+	}
+	for _, part := range parts {
+		if !kinds[part["type"].(string)] {
+			t.Errorf("part type %v is not in the spec's enum", part["type"])
+		}
+		for k := range part {
+			if _, ok := props[k]; !ok {
+				t.Errorf("a %v part carries %q, which /v1/openapi.json's MessagePart does not declare", part["type"], k)
+			}
+		}
 	}
 }

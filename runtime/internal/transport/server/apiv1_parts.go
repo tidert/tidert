@@ -687,6 +687,9 @@ func v1ToolPartOf(tc *sessionstore.ToolCallState, folder string, sessionRunning 
 	if tc.UnifiedDiff != "" {
 		part["diff"] = tc.UnifiedDiff
 	}
+	if len(tc.Files) > 0 {
+		part["files"] = tc.Files
+	}
 	if tc.Error != "" {
 		part["error"] = tc.Error
 	}
