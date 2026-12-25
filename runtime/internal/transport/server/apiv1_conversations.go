@@ -94,6 +94,12 @@ type v1Approval struct {
 	Recommended   string         `json:"recommended,omitempty"`
 	AllowMultiple *bool          `json:"allow_multiple,omitempty"`
 	AllowCustom   *bool          `json:"allow_custom,omitempty"`
+	MinSelect     int            `json:"min_select,omitempty"`
+	MaxSelect     int            `json:"max_select,omitempty"`
+	Default       string         `json:"default,omitempty"`
+	Placeholder   string         `json:"placeholder,omitempty"`
+	Multiline     bool           `json:"multiline,omitempty"`
+	AcceptFiles   bool           `json:"accept_files,omitempty"`
 	Form          any            `json:"form,omitempty"`
 	From          string         `json:"from,omitempty"`
 	To            string         `json:"to,omitempty"`

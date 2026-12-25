@@ -19,7 +19,12 @@ func v1DocumentedEventFields(t *testing.T) map[string]map[string]bool {
 	row := regexp.MustCompile("^\\| `([a-z]+(?:\\.[a-z_]+)?)` \\| (.*?) \\| ")
 	tick := regexp.MustCompile("`([a-z_]+)`")
 	out := map[string]map[string]bool{}
-	for _, line := range strings.Split(string(raw), "\n") {
+	_, section, found := strings.Cut(string(raw), "\n## 4. Render each SSE event\n")
+	if !found {
+		t.Fatal("the event reference lives under \"## 4. Render each SSE event\"")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	for _, line := range strings.Split(section, "\n") {
 		m := row.FindStringSubmatch(line)
 		if m == nil {
 			continue

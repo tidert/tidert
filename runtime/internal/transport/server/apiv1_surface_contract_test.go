@@ -2,6 +2,7 @@ package server
 
 import (
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -80,7 +81,8 @@ func TestV1SurfaceContract_EveryFieldOfAPartIsInTheSpec(t *testing.T) {
 		}
 	}
 	question := map[string]any{"response_type": "answer", "content": "c", "steps": []any{"s"}, "approve_label": "ok", "deny_label": "no", "choices": []any{"a"},
-		"recommended": "a", "allow_multiple": true, "allow_custom": true, "form": map[string]any{}, "card": "Refund?", "guard": map[string]any{"rule": "r"}}
+		"recommended": "a", "allow_multiple": true, "allow_custom": true, "form": map[string]any{}, "card": "Refund?", "guard": map[string]any{"rule": "r"},
+		"min_select": 1.0, "max_select": 2.0, "default": "a", "placeholder": "p", "multiline": true, "accept_files": true}
 	parts := []map[string]any{
 		{"type": "text", "text": "t"},
 		{"type": "thinking", "text": "t"},
@@ -100,6 +102,38 @@ func TestV1SurfaceContract_EveryFieldOfAPartIsInTheSpec(t *testing.T) {
 			if _, ok := props[k]; !ok {
 				t.Errorf("a %v part carries %q, which /v1/openapi.json's MessagePart does not declare", part["type"], k)
 			}
+		}
+	}
+}
+
+func TestV1SurfaceContract_EveryApprovalFieldIsInTheSpec(t *testing.T) {
+	schema, _ := v1OpenAPISchemas()["Approval"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	typ := reflect.TypeOf(v1Approval{})
+	for i := range typ.NumField() {
+		tag := strings.Split(typ.Field(i).Tag.Get("json"), ",")[0]
+		if tag == "" || tag == "-" {
+			continue
+		}
+		if _, ok := props[tag]; !ok {
+			t.Errorf("an approval carries %q, which /v1/openapi.json's Approval does not declare", tag)
+		}
+	}
+}
+
+func TestV1_AReloadedQuestionKeepsItsWholeForm(t *testing.T) {
+	ap := &sessionstore.ApprovalState{ID: "a1", Kind: "question", Status: "pending", Reason: "Pick two", Payload: map[string]any{
+		"choices": []any{"a", "b", "c"}, "allow_multiple": true, "min_select": 2.0, "max_select": 3.0,
+		"default": "a", "placeholder": "Type here", "multiline": true, "accept_files": true,
+	}}
+	view := v1BuildApprovalView(ap, "")
+	if view.MinSelect != 2 || view.MaxSelect != 3 || view.Default != "a" || view.Placeholder != "Type here" || !view.Multiline || !view.AcceptFiles {
+		t.Fatalf("GET /approvals loses what approval.requested said: %+v", view)
+	}
+	part := v1ApprovalPartOf(ap, "")
+	for _, k := range []string{"min_select", "max_select", "default", "placeholder", "multiline", "accept_files"} {
+		if _, ok := part[k]; !ok {
+			t.Errorf("a reloaded question part loses %q", k)
 		}
 	}
 }

@@ -208,7 +208,7 @@ know.
 | `widget.updated` | `id`, `kind`, `state` | Render or update a declarative UI widget. |
 | `preview.updated` | `id`, `url`, `status`, `payload` | Open or refresh a live preview pane. |
 | `plan.updated` | `goal` or `todo` (`{id, status, title?}`, `status` being `pending`, `in_progress`, `completed`, `done` or `blocked`) | Update the task checklist or goal banner (preserve existing `title` when status-only updates omit `title`). |
-| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`), `action`, `tool`, `server`, `call_id`, `params`, `risk`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `recommended`, `allow_multiple`, `allow_custom`, `default`, `placeholder`, `multiline`, `form`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
+| `approval.requested` | `id`, `kind` (`tool_call`, `question`, `client_tool`, `mode_switch`), `response_type` (`answer`, `approval`, `plan`), `action`, `tool`, `server`, `call_id`, `params`, `risk`, `reason`, `card`, `guard`, `question`, `content`, `steps`, `approve_label`, `deny_label`, `choices`, `recommended`, `allow_multiple`, `allow_custom`, `min_select`, `max_select`, `default`, `placeholder`, `multiline`, `accept_files`, `form`, `from`, `to`, `from_label`, `to_label`, `timeout_ms` | Render an approval card, plan review document (`response_type: "plan"`), multiple-choice question, opt-out mode-switch bar, or run a client tool. A question's fields and how to answer it are in [Question](#question-kind-question). Stream closes on blocking approvals (`tool_call`, `question`, `client_tool`) when `until=settled` or `stream: true`, and stays open across opt-out `mode_switch` windows. |
 | `approval.resolved` | `id`, `decision` (`approved`, `denied`, `answered`), `scope`, `reason` | Collapse the interactive controls and show the recorded outcome (`scope: "session"` when resolved with `approve_always`). |
 | `queue.updated` | `action` (`queued`, `started`, `cancelled`, `cleared`), `id`, `client_message_id`, `message`, `position`, `inject`, `attachment_count` | Update the live queued-messages bar above the composer; cancel any queued item mid-turn via `DELETE /v1/conversations/{id}/queue/{id}`. |
 | `agent.started` | `run`, `agent`, `conversation`, `parent_run`, `task` | Show a sub-agent activity card. |
@@ -421,27 +421,126 @@ To reject with feedback the agent can act on:
 
 ### Question (`kind: "question"`)
 
-When the agent calls `ask_user`, `approval.requested` carries `question`,
-`choices`, and `allow_custom`:
+The agent asks the user something with its `ask_user` tool (the app grants it
+with `- { module: context_builder, tools: [ask_user] }` under
+`tools.capabilities.grant`). The turn waits, and the question arrives as
+`approval.requested` with `kind: "question"`. The same object is in the
+conversation's `pending_approvals` while it waits, and in the `approval` parts
+of `GET /v1/conversations/{id}/messages?include=parts` afterwards, so a page
+reloaded in the middle shows the same form.
 
 ```json
 {
-  "id": "0b1b...",
+  "id": "0bbbb298-...",
   "kind": "question",
-  "question": "Notify the artist?",
-  "choices": ["Yes, by email", "Yes, by SMS", "No"],
-  "allow_custom": true
+  "response_type": "answer",
+  "action": "",
+  "params": {},
+  "question": "Pick two colours",
+  "choices": ["red", "green", "blue"],
+  "allow_multiple": true,
+  "allow_custom": true,
+  "min_select": 2,
+  "max_select": 2,
+  "default": "red",
+  "placeholder": "or type one",
+  "multiline": true,
+  "accept_files": true,
+  "created_at": "2026-12-25T03:29:07Z"
 }
 ```
 
-Submit the user's answer directly with `answer` (which implies
-`decision: "approve"`):
+A field without a value is left out. Ignore `action` and `params`, which
+serve tool approvals.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The question's id: answer at `POST /v1/conversations/{id}/approvals/{question id}`. |
+| `question` | string | The text to show. |
+| `response_type` | string | `answer` (the user answers), `approval` (the user approves or rejects what `content` shows), or `plan` (the user reviews a plan, see [Plan review](#plan-review-and-multi-plan-revisions-kind-question-response_type-plan)). |
+| `content` | string, Markdown | With `answer`: a text for the user to edit in place; their answer is the edited text. With `approval`: what they approve. With `plan`: the plan. |
+| `choices` | array of strings | Options to tap. |
+| `allow_multiple` | boolean | With `choices`: several may be picked. |
+| `min_select`, `max_select` | integer | With `allow_multiple`: how many picks, at least and at most. |
+| `recommended` | string | With `choices`: the option the agent suggests. |
+| `allow_custom` | boolean | With `choices` or `form`: the user may also type an answer that is not offered. Present on every question that has `choices` or `form`. |
+| `default` | string | Prefill the answer with it. |
+| `placeholder` | string | Hint shown in the empty answer field. |
+| `multiline` | boolean | The answer is long: offer a text area. |
+| `accept_files` | boolean | The user may answer with photos or files, see [Answer with files](#answer-with-files). |
+| `form` | array of fields | Several answers at once, see [Forms](#forms). |
+| `approve_label`, `deny_label` | string | Button texts for `approval` and `plan`, 40 characters at most. |
+| `steps` | array | With `plan`: `[{"title": "...", "detail": "..."}]`, `detail` optional. |
+| `created_at` | string | When it was asked. |
+| `turn_ended` | boolean | In `pending_approvals` only: no turn waits for it any more (see below). |
+
+#### Answer
+
+`POST /v1/conversations/{id}/approvals/{question id}`. `answer` must be a
+string (`422` with `fields.answer` otherwise) and implies `"decision": "approve"`.
+Add `"stream": true` or `"wait": <seconds>` to follow the turn that goes on.
+
+| Question | Body | What the agent reads |
+| --- | --- | --- |
+| Typed or one choice | `{"answer": "Yes, by email"}` | the text |
+| Several choices | `{"answer": "red, green"}`: the picks joined with commas | `User selected: red, green` |
+| `content` to edit | `{"answer": "<the edited text>"}` | the text, and whether it differs from `content` |
+| `form` | `{"answer": "{\"shop_name\":\"Awa Shop\",\"opening_year\":\"2019\"}"}`: a JSON object keyed by each field's `name`, sent as a string | each value, typed by its field (see [Forms](#forms)) |
+| `response_type: "approval"` | `{"decision": "approve"}` or `{"decision": "deny"}`, with an optional `reason` | approved or rejected, with the `reason` |
+| Skipped by the user | `{"decision": "deny"}`, with an optional `reason` | that the user skipped it, which tells it not to ask again |
+
+A pick that itself contains a comma cannot be told apart from two picks:
+send such options through a `form` `select` field instead.
+
+#### Forms
+
+Each field of `form` is an object. The runtime fills `name` and turns the type
+names an agent may write (`string`, `int`, `yesno`, `whatsapp`, `dropdown`...)
+into the ones below before the question reaches you.
+
+| Field key | Meaning |
+| --- | --- |
+| `name` | Key of this field in the answer object. Always present. |
+| `label` | Text to show; show `name` when absent. |
+| `type` | `text`, `textarea`, `number`, `integer`, `boolean`, `select`, `multiselect`, `email`, `url`, `date`, `time`, `phone`, `location`, `hours`, `password`, `range`, `rating` or `photo`. Absent: a text field, or a `select` when `options` is given. Another value is passed as the agent wrote it: show a text field. |
+| `options` | Strings to choose from for `select` and `multiselect`; for `photo`, image URLs to show as pictures. |
+| `required` | The user must fill it. |
+| `description` | Help text under the field. |
+| `placeholder`, `default` | As on the question, for this field. |
+| `allow_custom` | `select` and `multiselect`: a value not in `options` is accepted. |
+| `min`, `max`, `step` | `number`, `range`, `rating`. |
+| `min_length`, `max_length`, `pattern` | Text fields: length bounds and a regular expression. |
+| `country`, `countries` | `phone`: the default country (ISO code such as `CI`) and the only countries offered. |
+
+The runtime checks none of these rules: your form enforces them. In the
+answer object, `number`, `range` and `rating` values are read as numbers,
+`integer` as whole numbers and `boolean` as true or false (`true`, `yes`, `1`,
+`on` and `y` are true), so `"2019"` reaches the agent as `2019`. Every other
+value reaches it as you send it: a `photo` field's value is the chosen URL, or
+`"none"`.
+
+#### Answer with files
+
+On a question with `accept_files: true`, upload the files with `POST /v1/files`
+and send them as a message with `"mid_turn_mode": "answer"`:
 
 ```json
-{"answer": "Yes, by email", "stream": true}
+{
+  "message": "red and blue",
+  "mid_turn_mode": "answer",
+  "attachments": [{ "hash": "c414cd0e...", "name": "red.png" }]
+}
 ```
 
-Send `{"decision": "deny", "stream": true}` if the user dismisses the question.
+The text answers the question and the files reach the agent in the same turn.
+A message sent without `"mid_turn_mode": "answer"` answers no question: it
+waits in the queue until the question is answered.
+
+#### A question no one answers
+
+The agent waits one hour (3600 seconds) unless its `ask_user` call sets another `timeout`.
+Then its turn ends, and the question stays in `pending_approvals` with
+`turn_ended: true`: an answer given later starts a new turn with it.
 
 ### Plan review and multi-plan revisions (`kind: "question"`, `response_type: "plan"`)
 
