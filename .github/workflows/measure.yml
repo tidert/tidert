@@ -13,3 +13,21 @@ jobs:
       - uses: actions/setup-go@v5
         with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
       - run: cd runtime && go vet ./internal/infrastructure/modules/mcp/ && go test ./internal/infrastructure/modules/mcp/ && cd cmd/tided && go build ./...
+  speed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          cd runtime
+          P=internal/infrastructure/modules/mcp
+          go test -c -o /tmp/new ./$P
+          rm $P/protocol.go $P/protocol_test.go
+          git checkout origin/main -- go.mod go.sum $P/client.go $P/errors.go
+          rm $P/list_pages_test.go
+          go test -c -o /tmp/old ./$P
+          for i in 1 2 3; do
+            for v in old new; do /tmp/$v -test.run '^$' -test.bench 'Call|Connect' -test.benchmem -test.benchtime 2s | grep Benchmark | sed "s/^/$v /"; done
+          done
