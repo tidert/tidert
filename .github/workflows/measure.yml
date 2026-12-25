@@ -5,14 +5,14 @@ on:
 permissions:
   contents: read
 jobs:
-  real:
+  server:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
-      - run: cd runtime && go test -v -run 'ScreensRealServers' ./internal/infrastructure/modules/mcp
+      - run: cd runtime && go test -short -run 'V1|MCP|Surface|OpenAPI' ./internal/transport/server ./internal/infrastructure/modules/mcp
   speed:
     runs-on: ubuntu-latest
     timeout-minutes: 15
