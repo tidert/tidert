@@ -21,7 +21,7 @@ var (
 	underline = regexp.MustCompile(`(^|[^\w_])_([^\s_](?:[^_\n]*[^\s_])?)_($|[^\w_])`)
 	struck    = regexp.MustCompile(`~~([^\s~](?:[^\n]*?[^\s~])?)~~`)
 	unescaped = regexp.MustCompile("\\\\([\\\\*_~`#\\[\\](){}.!|+-])")
-	rule      = regexp.MustCompile(`(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n?`)
+	rule      = regexp.MustCompile(`(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*(?:\n|\z)`)
 	folded    = regexp.MustCompile(`(?is)&lt;blockquote( expandable)?&gt;\s*(.*?)\s*&lt;/blockquote&gt;`)
 	note      = regexp.MustCompile(`(?i)&lt;footer&gt;[ \t]*([^\s][^\n]*?)[ \t]*&lt;/footer&gt;`)
 	loose     = regexp.MustCompile(`(?i)&lt;/?(?:blockquote(?: expandable)?|footer)&gt;[ \t]*\n?`)
