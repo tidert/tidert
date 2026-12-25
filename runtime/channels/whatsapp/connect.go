@@ -39,6 +39,9 @@ func (p *plugin) Connect(ctx context.Context, in channel.ConnectParams) (channel
 		return channel.ConnectResult{}, channel.Errorf(channel.CodeConfig, "app_id and signup_config_id are required to connect a number with Meta's window")
 	}
 	version := cmp.Or(setting("api_version"), defaultVersion)
+	if !versionForm.MatchString(version) {
+		return channel.ConnectResult{}, channel.Errorf(channel.CodeConfig, "api_version must be a version of Meta's Graph API, such as %s", defaultVersion)
+	}
 	if in.Answer == nil {
 		settings, err := json.Marshal(map[string]string{"app": app, "config": config, "version": version})
 		if err != nil {
@@ -53,7 +56,7 @@ func (p *plugin) Connect(ctx context.Context, in channel.ConnectParams) (channel
 	if err := json.Unmarshal(in.Answer, &got); err != nil || got.Code == "" || !isPhone(got.WABA) || got.PhoneID != "" && !isPhone(got.PhoneID) {
 		return channel.ConnectResult{}, channel.Errorf(channel.CodeConfig, "Meta's window did not give an account: start again")
 	}
-	a := &account{phoneID: got.PhoneID, api: strings.TrimRight(cmp.Or(setting("api_base"), defaultAPIBase), "/") + "/" + version}
+	a := &account{id: "connect", phoneID: got.PhoneID, version: version, api: strings.TrimRight(cmp.Or(setting("api_base"), defaultAPIBase), "/") + "/" + version}
 	settings, err := a.connect(ctx, got, app, in.Secrets["app_secret"])
 	return channel.ConnectResult{Settings: settings}, err
 }
