@@ -48,6 +48,7 @@ var (
 	flagPProfEvery  = flag.Duration("pprof-every", 0, "scrape interval (e.g. 5m); 0 = off")
 	flagOutDir      = flag.String("out", "./loadtest-results", "output directory for pprof + report")
 	flagPrompt      = flag.String("prompt", "Say hello in one short sentence.", "user prompt to send")
+	flagStream      = flag.Bool("stream", false, "ask for a streamed answer and measure its first byte")
 	flagUniqueBody  = flag.Bool("unique-body", true, "append a unique nonce per request to bust the response cache (set false to bench cache hits)")
 )
 
@@ -206,8 +207,12 @@ func main() {
 					reqBody = buildRequestBody(model, *flagPrompt, nonce.Add(1))
 				}
 				start := time.Now()
-				status, errCls := issue(ctx, client, reqBody)
-				elapsed := float64(time.Since(start).Microseconds()) / 1000.0
+				var first time.Time
+				status, errCls := issue(ctx, client, reqBody, &first)
+				if first.IsZero() {
+					first = time.Now()
+				}
+				elapsed := float64(first.Sub(start).Microseconds()) / 1000.0
 				hist.record(elapsed)
 				totalSent.Add(1)
 				if errCls == "" && status >= 200 && status < 300 {
@@ -340,12 +345,13 @@ func buildRequestBody(model, prompt string, nonce int64) []byte {
 			{"role": "user", "content": content},
 		},
 		"max_tokens": 64,
+		"stream":     *flagStream,
 	}
 	b, _ := json.Marshal(payload)
 	return b
 }
 
-func issue(ctx context.Context, c *http.Client, body []byte) (int, string) {
+func issue(ctx context.Context, c *http.Client, body []byte, first *time.Time) (int, string) {
 	req, err := http.NewRequestWithContext(ctx, "POST", *flagTarget, bytes.NewReader(body))
 	if err != nil {
 		return 0, "build_error"
@@ -365,6 +371,9 @@ func issue(ctx context.Context, c *http.Client, body []byte) (int, string) {
 		return 0, "transport_error"
 	}
 	defer resp.Body.Close()
+	var one [1]byte
+	_, _ = io.ReadFull(resp.Body, one[:])
+	*first = time.Now()
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return resp.StatusCode, ""
 }
