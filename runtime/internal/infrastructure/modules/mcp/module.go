@@ -172,6 +172,7 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 		args = map[string]any{}
 	}
 
+	screenCall := module.IsScreenCall(ctx)
 	switch action {
 	case "list_prompts":
 		return wrapJSON(server, map[string]any{"server_id": server, "prompts": m.pool.promptsOf(key)}), nil
@@ -194,9 +195,15 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 		if err != nil {
 			return failResult(err), nil
 		}
+		if screenCall {
+			return asWritten(res), nil
+		}
 		return wrapJSON(server, res), nil
 	}
 
+	if refused := m.pool.refusedCaller(key, action, screenCall); refused != "" {
+		return tool.Result{Error: refused}, nil
+	}
 	ctx = withCallMeta(ctx, m.callMeta(ctx, server))
 	if module.ApprovalCardAsked(ctx) {
 		return m.approvalCard(ctx, server, key, action, args, timeout), nil
@@ -223,12 +230,19 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 	if res.NeedsInput() {
 		return questionsOf(res), nil
 	}
+	if screenCall {
+		return asWritten(res), nil
+	}
 	readCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	files, told := userFiles(readCtx, res, func(c context.Context, uri string) (*mcpsdk.ReadResourceResult, error) {
 		return m.pool.readResource(c, key, uri)
 	})
-	return wrapResult(server, action, res, files, told), nil
+	out := wrapResult(server, action, res, files, told)
+	if sc, ok := m.serverConfig(ctx, server); ok && sc.Screens {
+		out = withScreen(out, m.pool.screenOf(key, action, res))
+	}
+	return out, nil
 }
 
 func (m *Module) serverConfig(ctx context.Context, server string) (schema.MCPServerConfig, bool) {
@@ -409,6 +423,7 @@ func toConnectSpec(sc schema.MCPServerConfig) (connectSpec, bool) {
 		URL:       sc.URL,
 		Headers:   sc.Headers,
 		Timeout:   timeout,
+		screens:   sc.Screens,
 	}, true
 }
 
