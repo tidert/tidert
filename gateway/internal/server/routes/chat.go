@@ -1606,6 +1606,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	event.EffectiveTokensTotal = acc.prompt + acc.completion
 	if !acc.ended.IsZero() {
 		event.LatencyMS = acc.ended.Sub(started).Milliseconds()
+		event.LatencyNS = acc.ended.Sub(started).Nanoseconds()
 	}
 	reportedPrompt := acc.prompt
 	if acc.source != "" {
@@ -1616,6 +1617,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	event.FinishReason = acc.finish
 	if !acc.firstAt.IsZero() {
 		event.FirstTokenMS = acc.firstAt.Sub(started).Milliseconds()
+		event.FirstTokenNS = acc.firstAt.Sub(started).Nanoseconds()
 	}
 	if acc.servedBy != "" {
 		event.ServedBy = acc.servedBy
@@ -1958,6 +1960,7 @@ func buildEvent(userID string, req *schemas.BifrostChatRequest, started time.Tim
 		Model:     req.Model,
 		Kind:      "completion",
 		LatencyMS: time.Since(started).Milliseconds(),
+		LatencyNS: time.Since(started).Nanoseconds(),
 		ServedBy:  string(req.Provider),
 		Attempts:  1,
 	}
