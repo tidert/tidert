@@ -33,6 +33,9 @@ type connectSpec struct {
 	Headers   map[string]string
 	Timeout   time.Duration
 	AuthFP    string
+	owner     owner
+	// changed is told each time the server says that its tools changed.
+	changed func()
 }
 
 // digest identifies the settings a connection was opened with.
@@ -182,14 +185,14 @@ func mcpHTTPTransport() *http.Transport {
 	return mcpTransport
 }
 
+// newMCPTransport puts no ceiling on the connections to one server: a call beyond it would wait for another to end.
+// The connections of a busy moment are kept for the next one, which then pays no new TLS handshake.
 func newMCPTransport() *http.Transport {
 	return &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           safehttp.DialContext(),
 		ForceAttemptHTTP2:     true,
-		MaxIdleConns:          100,
-		MaxIdleConnsPerHost:   16,
-		MaxConnsPerHost:       64,
+		MaxIdleConnsPerHost:   1024,
 		IdleConnTimeout:       90 * time.Second,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: time.Second,

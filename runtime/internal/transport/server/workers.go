@@ -96,15 +96,17 @@ func (d *Daemon) startOCR() {
 }
 
 func (d *Daemon) startServiceGateway() {
-	if d.embeddingsClient == nil {
-		return
-	}
 	secret, err := randomSecret()
 	if err != nil {
 		d.logger.Error("daemon: service gateway secret gen failed", slog.String("err", err.Error()))
 		return
 	}
-	srv, err := gateway.Start(secret, d.embeddingsClient.EmbedRaw, d.embeddingsClient.RerankRaw)
+	var embed gateway.EmbedFunc
+	var rerank gateway.RerankFunc
+	if d.embeddingsClient != nil {
+		embed, rerank = d.embeddingsClient.EmbedRaw, d.embeddingsClient.RerankRaw
+	}
+	srv, err := gateway.Start(secret, embed, rerank, func(c gateway.ToolsChanged) { d.mcpCatalog.toolsChanged(c.AppID, c.UserID) })
 	if err != nil {
 		d.logger.Error("daemon: service gateway start failed; worker-hosted modules lose embeddings",
 			slog.String("err", err.Error()))
@@ -1050,6 +1052,9 @@ func (d *Daemon) startOneWorkerPool(ctx context.Context, p config.WorkerPool) er
 	if d.gatewayAddr != "" {
 		env[gateway.EnvGatewayAddr] = d.gatewayAddr
 		env[gateway.EnvGatewaySecret] = d.gatewaySecret
+		if d.embeddingsClient != nil {
+			env[gateway.EnvGatewayEmbeds] = "1"
+		}
 	}
 
 	count := p.Count

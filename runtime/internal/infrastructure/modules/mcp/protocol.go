@@ -90,10 +90,11 @@ func open(ctx context.Context, spec connectSpec, protocol string) (*conn, error)
 	if err != nil {
 		return nil, err
 	}
-	client := mcpsdk.NewClient(
-		&mcpsdk.Implementation{Name: clientName, Version: clientVersion},
-		&mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}},
-	)
+	opts := &mcpsdk.ClientOptions{Capabilities: &mcpsdk.ClientCapabilities{}}
+	if spec.changed != nil {
+		opts.ToolListChangedHandler = func(context.Context, *mcpsdk.ToolListChangedRequest) { spec.changed() }
+	}
+	client := mcpsdk.NewClient(&mcpsdk.Implementation{Name: clientName, Version: clientVersion}, opts)
 	session, err := client.Connect(ctx, tr, &mcpsdk.ClientSessionOptions{ProtocolVersion: protocol})
 	if err != nil {
 		return nil, classify(err)
