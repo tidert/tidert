@@ -682,7 +682,9 @@ func TestChannelPlugin_ATurnInItsOwnConversation(t *testing.T) {
 	waitFor(t, "the approved write", func() bool { body, _ := written(g.home, "note.txt"); return body == "paris" })
 	waitFor(t, "the end of the turn", func() bool { return g.platform.count("Done:") == 1 })
 	g.say(`{"id":"3","from":"33612","text":"what did you do?"}`)
-	waitFor(t, "an answer that knows of both", func() bool { return g.llm.sawTogether("Sent to the person by the app since their last message", "Echo: check the mail", "Done:", "what did you do?") })
+	waitFor(t, "an answer that knows of both", func() bool {
+		return g.llm.sawTogether("Sent to the person by the app since their last message", "Echo: check the mail", "Done:", "what did you do?")
+	})
 	if g.platform.count("Sorry") != 0 {
 		t.Errorf("the person received %q", g.platform.all())
 	}
