@@ -1959,7 +1959,7 @@ know.
 | `context` | `tokens`, `window`, `limit`, `pressure`, `window_known`, `compact_at`, `breakdown` | Update the circular context window gauge and its [part-by-part breakdown](/docs/language/context-management#what-the-context-is-made-of) (`total`, `instructions`, `tools`, `summary`, `recalls`, `user`, `last_user`, `assistant`, `tool_calls`, `tool_results`, `media`, `framing`; `exact` is `false` while a part is still being counted). Sent each time the context changes, so several times in a turn. `window` and `compact_at` are left out while the model's window is unknown (`window_known: false`); `limit` and `pressure` are then `0`. |
 | `tool.call` | `id`, `name`, `tool`, `server`, `intent`, `arguments` | Finalize parsed tool arguments and mark execution active on step `id` (use `intent` when present, or `tool` and `server`). |
 | `tool.progress` | `id`, `name`, `tool`, `server`, `status`, `detail`, `live_tokens`, `progress`, `total` | `status: "running"`: the tool says how far it has gone, `progress` out of `total` when it knows it, with a short text in `detail`. `status: "streaming"`: the model is writing a call's arguments, before `tool.call`, with the same `id` and `name`; `detail` is a short preview (a path, a command) and `live_tokens` grows. Upsert the step by `id`. Inside `run_parallel`, each finished sub-call also sends one, `id` being `<call id>:<index>` and `status` `completed` or `errored`. A command's output is not streamed: it arrives in `tool.result`. |
-| `tool.result` | `id`, `name`, `tool`, `server`, `status` (`completed` or `errored`), `duration_ms`, `output`, `result`, `diff`, `files`, `error` | Mark the tool step done. `duration_ms` is the tool's own run time, without an approval wait. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. A call the user denied ends here with `status: "errored"` and an `error` that says so. |
+| `tool.result` | `id`, `name`, `tool`, `server`, `status` (`completed` or `errored`), `duration_ms`, `output`, `result`, `diff`, `files`, `screen`, `error` | Mark the tool step done. `duration_ms` is the tool's own run time, without an approval wait. `result` is already parsed when `output` is JSON, and `diff` holds the unified diff on file edits. A call the user denied ends here with `status: "errored"` and an `error` that says so. |
 | `turn.retry` | `attempt`, `max`, `message`, `retry_in_ms`, `code` | Update one transient retry banner in place and clear it as soon as the turn resumes or ends. `attempt` is the try about to start, after `retry_in_ms` (2 for the first retry), out of `max` tries in all; `code` and `message` are those of the [`error` event](#error-codes-on-the-error-event). |
 | `mode.changed` | `mode`, `label` | Update the active mode selector in the composer. |
 | `widget.updated` | `id`, `kind`, `state` | Reserved: no part of the runtime sends it today. |
@@ -2009,6 +2009,39 @@ code needs a change first.
 For an end user of a published agent, the `message` of a billing,
 configuration or authentication error is "This assistant is not available
 right now.", never its cause.
+
+### Show the screen of a tool
+
+When an MCP server has [`screens: true`](/docs/language/mcp#tools-that-show-a-screen),
+the `tool.result` of a tool that has a page carries
+`screen: {uri, result}`. To show it:
+
+1. Read the page. The answer holds its HTML in `result.contents[0].text`,
+   and the sites it may reach in `result.contents[0]._meta.ui.csp`:
+
+   ```bash
+   curl -X POST "$RUNTIME_URL/v1/conversations/$CONVERSATION/screens/$CALL_ID" \
+     -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
+     -d '{"method":"resources/read","params":{"uri":"ui://shop/board.html"}}'
+   ```
+
+2. Display it in a sandboxed frame, on another origin than your
+   application, with a content security policy made from that list. The
+   page is code you did not write: never insert it in your own page. The
+   `AppBridge` of the `@modelcontextprotocol/ext-apps` package speaks
+   with the page.
+3. Give the page the arguments of the `tool.call`, then `screen.result`.
+4. Send each `tools/call` and `resources/read` of the page to the same
+   route, and give the page the `result` of the answer.
+
+The page only reaches the MCP server of its own call. Its calls follow
+the agent's rules: one that needs an approval sends `approval.requested`,
+and the route answers after the user decides. A refused call answers `422`
+with `tool_failed`.
+
+What the page writes to the conversation (`ui/message`) is a message of
+the user: send it with `POST /v1/conversations/{conversation}/messages`,
+after asking them.
 
 ### Clean tool names and parsed results
 
@@ -4251,7 +4284,7 @@ ignore `voice.livekit`.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `features` | | Optional features, by name: `{name: true}`. No feature is optional in this version: any name stops the start. |
+| `features` | | Optional features, by name: `{name: true}`. The names are in [Feature gates](/docs/versioning#feature-gates); any other stops the start. |
 
 ## `logging`
 
@@ -5476,6 +5509,7 @@ to the full module reference instead of repeating it.
 | Attach files to a chat session (paperclip menu)  | [Attach files to chat](/docs/howtos/attach-files-to-chat)     |
 | Replay a conversation on a new runtime or model | [Replay a conversation](/docs/howtos/replay-a-conversation) |
 | Install an MCP server (app or per user)          | [Install an MCP server](/docs/howtos/install-an-mcp-server)   |
+| Talk to an agent on Telegram, from the installation to the first answer | [Your agent on Telegram](/docs/howtos/telegram-agent) |
 | Let people write to your agent from a messaging platform | [Connect a messaging channel](/docs/howtos/connect-a-channel) |
 | Write a channel for a new platform, in any language | [Write a channel](/docs/howtos/write-a-channel) |
 | Sign your users in with Supabase, Auth0, Clerk…  | [Use your existing users](/docs/howtos/use-your-existing-users) |
@@ -6026,6 +6060,9 @@ the diff review and file panels.
 Source: https://tidert.dev/docs/howtos/connect-a-channel
 ========================================================================
 
+Starting from nothing? [Your agent on Telegram, from zero](/docs/howtos/telegram-agent) goes from the installation to the first
+answer.
+
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
 ## How it works
@@ -6135,8 +6172,10 @@ curl -X POST "https://agents.example.com/v1/channels/support.chat/link-codes" \
 
 The code works when it is the whole message, or after `/start`.
 
-Write the sender exactly as the channel receives it: `33612345678` and `+33612345678` are two senders. To see the
-right form, link one person with a code and read `GET /v1/channels/support.chat/links`.
+Write the sender as the channel receives it. A channel that knows people by phone number, such as WhatsApp, takes any
+writing of the number with its country code: `+33 6 12 34 56 78` and `33612345678` are the same sender. On the others,
+two texts that differ are two senders. To see the right form, link one person with a code and read
+`GET /v1/channels/support.chat/links`.
 
 Every endpoint is in [Channel links](/docs/api/api-users#channel-links).
 
@@ -6428,7 +6467,8 @@ Source: https://tidert.dev/docs/howtos/connect-telegram
 
 The runtime ships with a Telegram channel for the Bot API. In this guide you connect a Telegram bot to an app. Read
 [How to connect a messaging channel](/docs/howtos/connect-a-channel) first: links, context, files and events work as described
-there.
+there. For a first agent, with every command from the installation to the first answer, follow
+[Your agent on Telegram, from zero](/docs/howtos/telegram-agent).
 
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
@@ -7660,6 +7700,171 @@ and errors of the two.
 
 The recording is held in memory, in the runtime that serves the conversation.
 `replay.max_bytes` caps its size (0 = no cap).
+
+
+========================================================================
+# Your agent on Telegram, from zero
+Source: https://tidert.dev/docs/howtos/telegram-agent
+========================================================================
+
+You need:
+
+- TideRT 0.6.0 or later: [install it](/docs/install). `tided -version` gives yours.
+- A Telegram account.
+- A key for a model. The example uses OpenAI; [any OpenAI-compatible model](/docs/language/getting-started#using-different-providers) works.
+
+The commands are for Linux and macOS.
+
+## 1. Create the bot
+
+In Telegram, open [@BotFather](https://t.me/BotFather) and send `/newbot`. Choose a name, then a username that ends
+with `bot`. BotFather answers with a token such as `123456:ABC-DEF`. Keep it secret: whoever has it controls the bot.
+
+## 2. Turn channels on
+
+Add these lines at the end of `~/.tide/config.yaml`. If one of these sections is already there, add to it instead of
+writing it twice.
+
+```yaml title="~/.tide/config.yaml"
+public_api:
+  enabled: true
+features:
+  channel_plugins: true
+background:
+  manage: true
+```
+
+`background.manage` makes the runtime start `tide-background`, the program that talks to Telegram.
+
+Start the runtime in a terminal, and leave it open. If it already runs, stop it first.
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml run
+```
+
+## 3. Write the agent
+
+In another terminal, create a folder:
+
+```bash
+mkdir telegram-agent
+```
+
+Put this file in it:
+
+```yaml title="telegram-agent/app.yaml"
+schema_version: 1
+
+app:
+  app_id: telegram-agent
+  name: Telegram agent
+  version: "0.1.0"
+
+runtime:
+  mode: conversation
+
+agents:
+  - id: main
+    role: worker
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: gpt-4.1-mini
+      config:
+        api_key: "{{secret.OPENAI_API_KEY}}"
+        base_url: https://api.openai.com/v1
+    system_prompt: |
+      You are a helpful assistant. People write to you on Telegram.
+      Answer in their language, in a few short sentences.
+
+tools:
+  modules:
+    channels:
+      config:
+        providers:
+          bot:
+            channel: telegram@1
+            config:
+              token: "{{secret.TELEGRAM_TOKEN}}"
+            conversation:
+              key: "{{secret.PROJECT_KEY}}"
+              users: { mode: open }
+```
+
+`mode: open` answers anyone who finds the bot, and each answer is paid with your model key. It is there for your first
+message: step 6 closes it.
+
+## 4. Install it and give it its secrets
+
+```bash
+tide install ./telegram-agent
+```
+
+The channel acts with a project key. Create one, from the folder where the runtime keeps its database:
+
+```bash
+cd ~/.tide && tided -config ~/.tide/config.yaml key create --agent telegram-agent
+```
+
+The key starts with `sk_` and is shown once. Now set the three secrets. Each command asks for its value, so that it does
+not stay in the history of your terminal:
+
+```bash
+tide secret set telegram-agent OPENAI_API_KEY
+tide secret set telegram-agent TELEGRAM_TOKEN
+tide secret set telegram-agent PROJECT_KEY
+```
+
+The bot connects within a minute. The log of the runtime then says `channel: instance open`, with
+`instance=telegram-agent.bot`.
+
+## 5. Talk to it
+
+Open your bot in Telegram, press **Start**, and write to it. It answers "Your account is linked. You can write to me
+here." to **Start**, then the agent answers your messages.
+
+It remembers the conversation, and reads the photos and documents you send if your model can. Voice notes need
+[a transcription service](/docs/deployment/runtime-config#voice).
+
+## 6. Choose who may write
+
+**Only you, or a few people.** Read the id of those who have already written, with the project key:
+
+```bash
+curl http://127.0.0.1:8000/v1/channels/telegram-agent.bot/links -H "Authorization: Bearer sk_..."
+```
+
+Give the `sender` you find to `app.yaml`, then run `tide install ./telegram-agent` again:
+
+```yaml
+              users: { mode: allowlist, allow: ["123456789"] }
+```
+
+Anyone else is told that the bot does not know them, and no model is called.
+
+**The users of your product.** Use `mode: linked`: each person links their Telegram account with a code that your
+product gives them, and the agent knows which of your users is writing. See
+[Say who is writing](/docs/howtos/connect-a-channel#4-say-who-is-writing). Those who wrote while the bot was open stay
+known as guests until you [remove their link](/docs/api/api-users#channel-links).
+
+## If it does not answer
+
+The log of the runtime says why.
+
+| What you see | What to do |
+| --- | --- |
+| No `channel: instance open` after a minute | Check the three secrets with `tide secret list telegram-agent`, and the lines of step 2 |
+| `conversation.key is not set` | Set `PROJECT_KEY` |
+| `token is refused` | Copy the token from @BotFather again |
+| `this bot already sends its messages to a webhook` | The bot is used by another server. Create another bot |
+| "I don't know this account yet" | You are not in `allow`, or not linked |
+
+## Next
+
+- [Give the agent tools](/docs/tutorial/tutorial-03-tool)
+- [Send a message first, run a routine, hear what happens](/docs/howtos/connect-a-channel#6-write-first)
+- [What Telegram can send and receive, and its limits](/docs/howtos/connect-telegram)
+- [Put it in production](/docs/howtos/deploy-to-production)
 
 
 ========================================================================
@@ -10480,6 +10685,16 @@ of this page. To let people talk to one from a messaging platform, see
 > of an existing **chat session** (a "remind me every morning" inside a
 > conversation), and it is not how an autonomous app runs on a schedule. Rule
 > of thumb: an app on a timer → `mode: background` + a `cron` channel.
+
+<Callout type="info" title="Two ways to reach Telegram and WhatsApp">
+
+- **`channel: telegram@1` or `channel: whatsapp@1`**, for people who talk with your agent. The app is a `conversation`:
+  the runtime knows who writes, keeps one conversation for each person, and handles files, voice notes, buttons and
+  approvals. Start with [Your agent on Telegram, from zero](/docs/howtos/telegram-agent).
+- **`adapter: telegram` or `adapter: whatsapp`**, described on this page, for a `background` app in which a message is
+  an event that starts a run.
+
+</Callout>
 
 ## Built-in adapters
 
@@ -14231,6 +14446,34 @@ There is nothing to configure. These work when your server speaks MCP
   a change. If the announcement cannot reach it, for example because a
   proxy cut the stream, the runtime still reads the list every two
   minutes.
+
+## Tools that show a screen
+
+A tool can show the user a page of its own, such as a board, a map or a
+form. This is the MCP Apps extension (`2026-01-26`). Turn it on for each
+server, when your interface can display the pages:
+
+```yaml
+          shop:
+            transport: streamable_http
+            url: "https://shop.example.com/mcp"
+            screens: true
+```
+
+It is off by default because a server may shorten its answer when it
+believes that a page is shown. Leave it off for an agent that answers on
+Telegram or WhatsApp.
+
+With it on, a call to a tool that names a page has a `screen` in its
+[`tool.result`](/docs/api/api-your-interface) event and in the
+conversation's messages: the page's `uri`, and the tool's `result` as
+the server wrote it. See
+[Show the screen of a tool](/docs/api/api-your-interface#show-the-screen-of-a-tool).
+
+A server can also say who may call a tool, with `_meta.ui.visibility`. A
+tool that is only for `app` is never offered to the agent, whether
+`screens` is on or not. A tool that is only for `model` cannot be called
+by a page.
 
 ## Configure servers
 

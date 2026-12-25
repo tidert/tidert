@@ -272,6 +272,7 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Get("/conversations/{conversation}/export", d.v1ExportConversation)
 		r.Get("/conversations/{conversation}/tasks", d.v1ListTasks)
 		r.Post("/conversations/{conversation}/tasks/{task}/cancel", d.v1CancelTask)
+		r.Post("/conversations/{conversation}/screens/{call}", d.v1CallFromScreen)
 		r.Get("/conversations/{conversation}/memory", d.v1ConversationMemory)
 		r.Post("/conversations/{conversation}/feedback", d.v1PostFeedback)
 		r.Get("/conversations/{conversation}/pins", d.v1GetPins)
@@ -689,6 +690,7 @@ func (d *Daemon) v1Call(r *http.Request, method, path string, query url.Values, 
 		return v1Reply{Status: http.StatusInternalServerError}
 	}
 	req.RemoteAddr = r.RemoteAddr
+	req.Host = r.Host
 	req.Header.Set("Authorization", "Bearer "+v1PrincipalOf(r.Context()).bearer)
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
