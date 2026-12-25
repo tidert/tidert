@@ -549,8 +549,8 @@ func together(jobs []func()) {
 	for _, job := range jobs {
 		wg.Add(1)
 		go func() {
-			defer wg.Done()
 			defer safego.Recover("mcp.open")
+			defer wg.Done()
 			job()
 		}()
 	}

@@ -307,8 +307,8 @@ func (p *pool) refreshCaps(ctx context.Context, ent *serverEntry) {
 	list := func(read func()) {
 		wg.Add(1)
 		go func() {
-			defer wg.Done()
 			defer safego.Recover("mcp.refreshCaps")
+			defer wg.Done()
 			read()
 		}()
 	}
@@ -790,8 +790,8 @@ func inParallel(ids []string, check func(id string)) {
 		slots <- struct{}{}
 		wg.Add(1)
 		go func() {
-			defer func() { <-slots; wg.Done() }()
 			defer safego.Recover("mcp.check")
+			defer func() { <-slots; wg.Done() }()
 			check(id)
 		}()
 	}
