@@ -34,10 +34,10 @@ func replaceOnce(t *testing.T, s, old, with string) string {
 	return strings.Replace(s, old, with, 1)
 }
 
-// TestTelegramGuide follows docs-site/docs/howtos/telegram-agent.md with the files written in it. Only the addresses of
+// TestTelegramGuide follows docs/howtos/telegram-agent.md with the files written in it. Only the addresses of
 // Telegram and of the model change.
 func TestTelegramGuide(t *testing.T) {
-	page, err := os.ReadFile("../../docs-site/docs/howtos/telegram-agent.md")
+	page, err := os.ReadFile("../../docs/howtos/telegram-agent.md")
 	if err != nil {
 		t.Fatal(err)
 	}

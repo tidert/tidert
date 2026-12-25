@@ -94,6 +94,15 @@ type v1Approval struct {
 	Recommended   string         `json:"recommended,omitempty"`
 	AllowMultiple *bool          `json:"allow_multiple,omitempty"`
 	AllowCustom   *bool          `json:"allow_custom,omitempty"`
+	MinSelect     int            `json:"min_select,omitempty"`
+	MaxSelect     int            `json:"max_select,omitempty"`
+	Default       string         `json:"default,omitempty"`
+	Placeholder   string         `json:"placeholder,omitempty"`
+	Multiline     bool           `json:"multiline,omitempty"`
+	AcceptFiles   bool           `json:"accept_files,omitempty"`
+	Connector     string         `json:"connector,omitempty"`
+	SecretKey     string         `json:"secret_key,omitempty"`
+	HelpURL       string         `json:"help_url,omitempty"`
 	Form          any            `json:"form,omitempty"`
 	From          string         `json:"from,omitempty"`
 	To            string         `json:"to,omitempty"`
@@ -105,6 +114,7 @@ type v1Approval struct {
 	TurnEnded bool `json:"turn_ended,omitempty"`
 
 	requestSeq uint64
+	targetApp  string
 }
 
 // v1WaitedFor leaves out the approvals that an earlier turn asked for and stopped waiting on: what came after seq does
@@ -213,7 +223,6 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 	if err != nil || st == nil {
 		return running, nil, nil
 	}
-	var rawPending []*sessionstore.ApprovalState
 	st.RLock()
 	for i := range st.Messages {
 		m := st.Messages[i]
@@ -224,6 +233,13 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 			replies = append(replies, v1MessageOf(m))
 		}
 	}
+	st.RUnlock()
+	return running, replies, d.v1PendingApprovals(sid, st)
+}
+
+func (d *Daemon) v1PendingApprovals(sid string, st *sessionstore.SessionState) (pending []v1Approval) {
+	var rawPending []*sessionstore.ApprovalState
+	st.RLock()
 	for _, a := range st.Approvals {
 		if a.Status == "pending" || a.Status == "" {
 			cp := *a
@@ -249,7 +265,7 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 		}
 		sort.Slice(pending, func(i, j int) bool { return pending[i].CreatedAt < pending[j].CreatedAt })
 	}
-	return running, replies, pending
+	return pending
 }
 
 var v1RetryableErrors = map[string]bool{
@@ -347,6 +363,8 @@ func (d *Daemon) v1ConversationViewWithSnap(r *http.Request, sid, agent string, 
 		if s, _ := run["status"].(string); s != "" && len(pending) == 0 {
 			out["status"] = s
 		}
+	} else {
+		out["child_approvals"] = d.v1ChildApprovals(sid)
 	}
 	if !running && len(pending) == 0 {
 		if failure := d.v1LastError(sid, 0, replies); failure != nil {
@@ -589,6 +607,21 @@ func (d *Daemon) v1TakenUp(sid, clientID string) uint64 {
 	}
 	seq, _ := st.SeenClientMessage(clientID)
 	return seq
+}
+
+func (d *Daemon) v1QueueEntryOf(sid, clientID string) (sessionstore.QueueEntry, bool) {
+	st, err := d.sessionStore.State(sid)
+	if err != nil {
+		return sessionstore.QueueEntry{}, false
+	}
+	st.RLock()
+	defer st.RUnlock()
+	for _, e := range st.Queue {
+		if e.Status == "queued" && e.CorrelationID == clientID {
+			return e, true
+		}
+	}
+	return sessionstore.QueueEntry{}, false
 }
 
 func (d *Daemon) v1Queued(sid, clientID string) bool {
@@ -1070,7 +1103,7 @@ func (d *Daemon) v1DeleteConversation(w http.ResponseWriter, r *http.Request) {
 	if !ok || v1RefuseRun(w, r, sid, "delete") {
 		return
 	}
-	x := d.v1Call(r, http.MethodDelete, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid, nil, nil)
+	x := d.v1Call(r, http.MethodDelete, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid), nil, nil)
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -1138,7 +1171,7 @@ func (d *Daemon) v1PostWithOpts(r *http.Request, sid, agent, content string, opt
 	if focus != nil {
 		body["focus"] = focus
 	}
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/messages", nil, body)
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/messages", nil, body)
 	if x.Status != http.StatusCreated && x.Status != http.StatusAccepted && x.Status != http.StatusOK {
 		rec := &v1Recorder{h: http.Header{}}
 		v1Relay(rec, r, x)
@@ -1159,9 +1192,12 @@ func (d *Daemon) v1PostWithOpts(r *http.Request, sid, agent, content string, opt
 	if sent.Idempotent {
 		d.v1CloseCutTurn(r.Context(), agent, sid, userIDOf(r.Context()), sent.Seq)
 	}
-	msgView := map[string]any{"id": strconv.FormatUint(sent.Seq, 10), "role": "user", "queued": sent.Status == "queued"}
-	if opts.ClientMessageID != "" {
-		msgView["client_message_id"] = opts.ClientMessageID
+	msgView := map[string]any{"id": strconv.FormatUint(sent.Seq, 10), "role": "user", "queued": sent.Status == "queued", "client_message_id": cid}
+	if sent.Status == "queued" {
+		if entry, ok := d.v1QueueEntryOf(sid, cid); ok {
+			msgView["queue_id"] = entry.ID
+			msgView["position"] = entry.Position
+		}
 	}
 	out := map[string]any{"message": msgView}
 	queuedID := ""
@@ -1276,7 +1312,14 @@ func v1WritePostFail(w http.ResponseWriter, fail map[string]any) {
 
 func (d *Daemon) v1SendMessage(w http.ResponseWriter, r *http.Request) {
 	sid, agent, ok := d.v1Conversation(w, r)
-	if !ok || v1RefuseRun(w, r, sid, "write to") || d.v1RefuseRestarting(w, r) {
+	if !ok {
+		return
+	}
+	if v1IsRun(sid) {
+		d.v1SendToRun(w, r, sid, agent)
+		return
+	}
+	if d.v1RefuseRestarting(w, r) {
 		return
 	}
 	var req v1SendReq
@@ -1465,7 +1508,7 @@ func (d *Daemon) v1Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.v1SupersedePendingApprovals(r, sid, agent)
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/abort", nil, map[string]any{})
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/abort", nil, map[string]any{})
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -1474,15 +1517,16 @@ func (d *Daemon) v1Cancel(w http.ResponseWriter, r *http.Request) {
 }
 
 type v1DecisionReq struct {
-	Decision string  `json:"decision"`
-	Reason   string  `json:"reason"`
-	Answer   *string `json:"answer"`
-	Output   any     `json:"output"`
-	Error    string  `json:"error"`
-	Mode     string  `json:"mode"`
-	Wait     int     `json:"wait"`
-	Stream   bool    `json:"stream"`
-	Agents   string  `json:"agents"`
+	Decision string          `json:"decision"`
+	Reason   string          `json:"reason"`
+	Answer   json.RawMessage `json:"answer"`
+	Output   any             `json:"output"`
+	Error    string          `json:"error"`
+	Secret   *string         `json:"secret"`
+	Mode     string          `json:"mode"`
+	Wait     int             `json:"wait"`
+	Stream   bool            `json:"stream"`
+	Agents   string          `json:"agents"`
 }
 
 func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
@@ -1491,21 +1535,31 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 	if !v1Decode(w, r, &req) {
 		return
 	}
+	answer, ok := v1ParseAnswer(req.Answer)
+	if !ok {
+		v1Invalid(w, r, "answer", "a string, an array of strings (several choices) or an object (a form)")
+		return
+	}
+	if answer == nil {
+		req.Answer = nil
+	}
 	decision := req.Decision
 	reason := req.Reason
 	if decision == "" {
 		if req.Answer != nil {
 			decision = "approve"
-			reason = *req.Answer
+			reason = answer.text
 		} else if req.Output != nil {
 			decision = "approve"
 		} else if req.Error != "" {
 			decision = "deny"
 			reason = req.Error
+		} else if req.Secret != nil {
+			decision = "approve"
 		}
 	}
 	if reason == "" && req.Answer != nil {
-		reason = *req.Answer
+		reason = answer.text
 	}
 	if req.Output != nil && reason == "" {
 		switch v := req.Output.(type) {
@@ -1604,6 +1658,53 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		v1Invalid(w, r, "mode", "only a plan approval switches modes")
 		return
 	}
+	if req.Secret != nil && target.ResponseType != "secret" {
+		v1Invalid(w, r, "secret", "only on a question with response_type secret")
+		return
+	}
+	if answer != nil {
+		if field, why := answer.fits(target); field != "" {
+			v1Invalid(w, r, field, why)
+			return
+		}
+	}
+	if target.ResponseType == "secret" && decision != "deny" {
+		if req.Answer != nil {
+			v1Invalid(w, r, "answer", "send the value in secret: an answer is recorded in the conversation")
+			return
+		}
+		if req.Secret == nil || strings.TrimSpace(*req.Secret) == "" {
+			v1Invalid(w, r, "secret", "the value to store, required to approve a question with response_type secret")
+			return
+		}
+		if len(*req.Secret) > v1MaxSecret {
+			v1Invalid(w, r, "secret", "at most "+strconv.Itoa(v1MaxSecret)+" bytes")
+			return
+		}
+		app := target.targetApp
+		if app == "" {
+			app = agent
+		}
+		uid, _, err := d.sessionOwnerApp(sid)
+		if err != nil || uid == "" {
+			v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "conversation_not_found", Message: "no conversation with this id for this key"})
+			return
+		}
+		d.ensureSecretStore().set(uid, app, target.SecretKey, *req.Secret)
+		d.repushChannelTriggers(app, uid, bearerToken(r))
+		reason = ""
+	}
+	if target.ResponseType == "connect" && decision != "deny" {
+		app := target.targetApp
+		if app == "" {
+			app = agent
+		}
+		if declared, connected := d.v1ConnectorConnected(r, app, target.Connector); declared && !connected {
+			v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "connector_not_connected",
+				Message: "connect " + target.Connector + " first with POST /v1/agents/" + app + "/connectors/" + target.Connector + "/connect, then approve"})
+			return
+		}
+	}
 	internalAction := decision
 	if decision == "approve_always" {
 		internalAction = "approved_always"
@@ -1687,4 +1788,118 @@ func (d *Daemon) v1Approve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	v1OK(w, http.StatusOK, out)
+}
+
+const v1MaxSecret = 16384
+
+func (d *Daemon) v1ConnectorConnected(r *http.Request, appID, connector string) (declared, connected bool) {
+	sc, ok := d.mcpServers(appID)[connector]
+	if !ok || !sc.Auth.PerUser() {
+		return false, false
+	}
+	if d.mcpOAuth == nil {
+		return true, false
+	}
+	provider := d.mcpOAuth.ProviderKeyResolved(r.Context(), sc.Auth, appID, connector)
+	return true, d.mcpOAuth.HasValidToken(r.Context(), v1Caller(v1PrincipalOf(r.Context())), provider)
+}
+
+type v1Answer struct {
+	text  string
+	picks []string
+	form  map[string]any
+}
+
+func v1ParseAnswer(raw json.RawMessage) (*v1Answer, bool) {
+	t := bytes.TrimSpace(raw)
+	if len(t) == 0 || string(t) == "null" {
+		return nil, true
+	}
+	switch t[0] {
+	case '"':
+		var text string
+		if json.Unmarshal(t, &text) != nil {
+			return nil, false
+		}
+		return &v1Answer{text: text}, true
+	case '[':
+		var picks []string
+		if json.Unmarshal(t, &picks) != nil {
+			return nil, false
+		}
+		out, _ := json.Marshal(picks)
+		return &v1Answer{text: string(out), picks: nonNil(picks)}, true
+	case '{':
+		var form map[string]any
+		if json.Unmarshal(t, &form) != nil {
+			return nil, false
+		}
+		out, _ := json.Marshal(form)
+		return &v1Answer{text: string(out), form: form}, true
+	}
+	return nil, false
+}
+
+func (a *v1Answer) fits(q *v1Approval) (field, why string) {
+	switch {
+	case a.picks != nil:
+		choices := v1Strings(q.Choices)
+		if q.Kind != "question" || len(choices) == 0 || q.AllowMultiple == nil || !*q.AllowMultiple {
+			return "answer", "an array answers a question with allow_multiple choices; send a string otherwise"
+		}
+		if q.MinSelect > 0 && len(a.picks) < q.MinSelect {
+			return "answer", "at least " + strconv.Itoa(q.MinSelect) + " choices"
+		}
+		if q.MaxSelect > 0 && len(a.picks) > q.MaxSelect {
+			return "answer", "at most " + strconv.Itoa(q.MaxSelect) + " choices"
+		}
+		if q.AllowCustom != nil && !*q.AllowCustom {
+			for _, p := range a.picks {
+				if !slices.Contains(choices, p) {
+					return "answer", strconv.Quote(p) + " is not one of the choices"
+				}
+			}
+		}
+	case a.form != nil:
+		var fields []map[string]any
+		if raw, err := json.Marshal(q.Form); err == nil {
+			_ = json.Unmarshal(raw, &fields)
+		}
+		if q.Kind != "question" || len(fields) == 0 {
+			return "answer", "an object answers a question with a form; send a string otherwise"
+		}
+		for _, m := range fields {
+			name, _ := m["name"].(string)
+			if name == "" {
+				continue
+			}
+			v := a.form[name]
+			if v1FormValueEmpty(v) {
+				if required, _ := m["required"].(bool); required {
+					return "answer." + name, "required"
+				}
+				continue
+			}
+			if why := v1FormFieldFits(m, v); why != "" {
+				return "answer." + name, why
+			}
+		}
+	}
+	return "", ""
+}
+
+func v1Strings(v any) []string {
+	switch x := v.(type) {
+	case []string:
+		return x
+	case []any:
+		out := make([]string, 0, len(x))
+		for _, it := range x {
+			if s, ok := it.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }

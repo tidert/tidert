@@ -961,6 +961,7 @@ func (d *Daemon) buildEngine() {
 			slog.Duration("turn_idle_timeout", idleWindow))
 	}
 	host.Notifications = &bgNotifierAdapter{mgr: bgMgr}
+	busAdapter.Progress = d.showToolProgress
 	host.Tools = busAdapter
 	host.Background = bgMgr
 
@@ -1099,6 +1100,9 @@ func (d *Daemon) buildEngine() {
 	bgMgr.AttachWaker(d.sessionRunner)
 	if h.Agents != nil {
 		d.agents = h.Agents
+		if inbox, ok := h.Agents.(v1RunInbox); ok {
+			inbox.AttachUnread(d.cancelUnreadRunMessages)
+		}
 	}
 
 	d.engine = h.Runner

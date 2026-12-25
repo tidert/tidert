@@ -5,7 +5,7 @@
 //   - its tools: list_orders and refund_order, over MCP, called by the runtime
 //     with the customer's own token, so the agent only does what they may do;
 //   - its screen: a chat page that talks to the shop's server, which talks to
-//     the runtime's public API (docs-site/docs/api/api-your-interface.md).
+//     the runtime's public API (docs/api/api-your-interface.md).
 //
 // Run it with `go run ./examples/connect-your-product/shop` (see README.md).
 package main
@@ -403,7 +403,7 @@ func main() {
 			http.Error(w, "unknown customer", http.StatusBadRequest)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "customer", Value: user, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: "customer", Value: user, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 	mux.HandleFunc("GET /api/orders", func(w http.ResponseWriter, r *http.Request) {
