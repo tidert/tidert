@@ -1,0 +1,24 @@
+name: measure
+on:
+  push:
+    branches: [test/mcp-results]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: before, cmd: "git checkout origin/feat/mcp-apps -- internal pkg && rm -rf pkg/exactjson && cp ../.github/red/result_test.go internal/infrastructure/modules/mcp/ && go test -run 'TestResult_|TestCall_AnId' ./internal/infrastructure/modules/mcp"}
+          - {name: mcp, cmd: "go vet ./... && go test -race ./pkg/exactjson ./internal/infrastructure/modules/mcp ./internal/infrastructure/module/... ./internal/infrastructure/llm/... ./internal/application/dispatch/..."}
+          - {name: harness, cmd: "go -C ../harness vet ./... && go test -C ../harness ./internal/..."}
+          - {name: server, cmd: "go test -short ./internal/transport/server"}
+    name: ${{ matrix.name }}
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: ${{ matrix.cmd }}
