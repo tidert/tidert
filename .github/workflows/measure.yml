@@ -16,8 +16,8 @@ jobs:
           pip install -q uv
           (PORT=3001 npx -y @modelcontextprotocol/server-everything streamableHttp >/tmp/http.log 2>&1 &)
           (PORT=3002 npx -y @modelcontextprotocol/server-everything sse >/tmp/sse.log 2>&1 &)
-          sleep 15; tail -3 /tmp/http.log /tmp/sse.log
-          cd runtime && go test -race -v -timeout 600s -run 'TestProbeRealServers|TestScreensRealServers' ./internal/infrastructure/modules/mcp
+          sleep 20; cat /tmp/http.log /tmp/sse.log
+          cd runtime && go test -race -v -timeout 600s -run 'RealServers' ./internal/infrastructure/modules/mcp
   all:
     runs-on: ubuntu-latest
     timeout-minutes: 25
