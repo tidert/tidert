@@ -88,6 +88,7 @@ func TestResult_TheSameDataIsNotGivenTwice(t *testing.T) {
 	}{
 		"the text writes it":            {texts(`{ "orders": [ {"total": 12.50, "id": 1} ] }`), orders, true},
 		"a word wrapped by the library": {texts("shipped"), map[string]any{"result": "shipped"}, true},
+		"a text wrapped by the server":  {texts("[FILE] note.txt"), map[string]any{"content": "[FILE] note.txt"}, true},
 		"a list wrapped, item by item":  {texts(`{"id":1}`, `{"id":2}`), map[string]any{"result": []any{map[string]any{"id": 1}, map[string]any{"id": 2}}}, true},
 		"the text only sums it up":      {texts("1 order"), orders, false},
 		"the text says something else":  {texts(`{"orders":[]}`), orders, false},
@@ -97,6 +98,23 @@ func TestResult_TheSameDataIsNotGivenTwice(t *testing.T) {
 		if _, given := res.Data.(map[string]any)["structured"]; given == c.twice {
 			t.Errorf("%s: structured data given: %v", name, given)
 		}
+	}
+}
+
+func TestResult_ADocumentIsGivenOnceWithItsAddress(t *testing.T) {
+	res := wrapResult("shop", "terms", &mcpsdk.CallToolResult{Content: []mcpsdk.Content{
+		&mcpsdk.EmbeddedResource{Resource: &mcpsdk.ResourceContents{URI: "shop://terms", Text: "Returns within 14 days"}},
+	}}, nil, nil)
+	said, _ := json.Marshal(res.Data)
+	if strings.Count(string(said), "Returns within 14 days") != 1 || !strings.Contains(string(said), "shop://terms") {
+		t.Fatalf("%s", said)
+	}
+}
+
+func TestResult_AFailureIsNotCalledOK(t *testing.T) {
+	res := wrapResult("shop", "refund", &mcpsdk.CallToolResult{IsError: true, Content: texts("Order 7 is already refunded.")}, nil, nil)
+	if res.Success || res.Data.(map[string]any)["status"] != "error" || res.Error != "Order 7 is already refunded." {
+		t.Fatalf("%+v", res)
 	}
 }
 
