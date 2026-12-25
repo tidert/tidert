@@ -1,0 +1,25 @@
+name: measure
+on:
+  push:
+    branches: [test/mcp-revoked]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [new, old]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          cd runtime; P=internal/infrastructure/modules/mcp
+          if [ "${{ matrix.base }}" = old ]; then
+            cp $P/isolation_test.go /tmp/i.go; git checkout -q --force origin/main; cp /tmp/i.go $P/isolation_test.go; rm -f $P/connections_test.go; fi
+          go test -race -c -o /tmp/t ./$P
+          for i in 1 2 3 4 5 6 7 8; do (cd $P; /tmp/t -test.run TestIsolation_ARevoked -test.count 400 2>/dev/null > /tmp/out$i) & done; wait
+          cat /tmp/out* | grep -c -- "--- FAIL" || true
+          cat /tmp/out* | grep "sent again" | sort | uniq -c

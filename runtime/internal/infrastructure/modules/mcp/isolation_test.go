@@ -31,7 +31,7 @@ func tokenServer(t *testing.T, toolName string) (url string, seen func() []strin
 		// Closing a connection ends its session with the token it was opened with.
 		if r.Method == http.MethodPost {
 			mu.Lock()
-			tokens = append(tokens, auth)
+			tokens = append(tokens, auth+" "+r.Header.Get("Mcp-Method"))
 			mu.Unlock()
 		}
 		if auth == "" {
@@ -114,7 +114,7 @@ func TestIsolation_ARevokedTokenIsNotUsedAgain(t *testing.T) {
 	}
 	for _, tok := range seen()[before:] {
 		if strings.Contains(tok, "anna") {
-			t.Fatal("the removed token was sent again")
+			t.Fatalf("the removed token was sent again: %q", seen()[before:])
 		}
 	}
 }
