@@ -136,7 +136,8 @@ By default, `GET /v1/conversations/{id}/messages` returns flat `{ id, seq, role,
 entries, oldest first (`after=<message_id>`, `limit=1..100`, 50 by default).
 `attachments` (`hash`, `mime`, `size`, `name`) appears on a message that
 carries files, and a message of files alone is listed with `content: ""`.
-`client_message_id` appears on a user message sent with one, so an interface
+`client_message_id` appears on every user message, yours or one the runtime
+made when you sent none, so an interface
 that reloads after a lost connection knows which of its pending bubbles were
 recorded; it is the same with `include=parts`.
 
