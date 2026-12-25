@@ -9,8 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        load: [0, 1, 2, 3]
-        n: [a, b]
+        load: [1, 3]
+        n: [a, b, c, d]
     services:
       postgres:
         image: postgres:16-alpine
@@ -28,9 +28,10 @@ jobs:
           for i in $(seq 1 ${{ matrix.load }}); do (while :; do :; done) & done
           export GATEWAY_TEST_PG_ADMIN_DSN=postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
           [ $(( ${{ matrix.load }} % 2 )) = 1 ] && export GATEWAY_TEST_DIALECT=sqlite
-          sysctl net.core.somaxconn net.ipv4.tcp_max_syn_backlog net.ipv4.tcp_syncookies net.ipv4.ip_local_port_range; ulimit -n
-          end=$((SECONDS+100)); n=0
-          while [ $SECONDS -lt $end ]; do n=$((n+1)); timeout 60 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.v >> /tmp/out 2>&1 || true; done
+          (for k in $(seq 1 30); do echo "$k $(ss -tan | awk '{print $1}' | sort | uniq -c | tr '\n' ' ')"; sleep 3; done > /tmp/ss) &
+          timeout 100 /tmp/t -test.run TestCallsToOneProviderDoNotWait -test.count 60 -test.v > /tmp/out 2>&1 || true
+          grep -nE -- '--- (PASS|FAIL)' /tmp/out | grep -n FAIL || true
+          sort -t' ' -k1 -n /tmp/ss | awk 'NR%6==0' | cut -c1-200
           nstat -az | grep -E "ListenOverflows|ListenDrops|TCPAbortOnOverflow|SyncookiesSent|TCPReqQFullDoCookies|TCPReqQFullDrop" || true
           echo "passed $(grep -c -- '--- PASS' /tmp/out) failed $(grep -c -- '--- FAIL' /tmp/out)"
           grep -E "calls (failed|reached)" /tmp/out | sed -E 's/[0-9]+ of 1500/N of 1500/; s/:[0-9]{4,5}/:P/g' | cut -c1-300 | sort | uniq -c | sort -rn > /tmp/why; head -6 /tmp/why
