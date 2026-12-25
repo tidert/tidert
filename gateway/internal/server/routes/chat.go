@@ -1048,9 +1048,9 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 		// The request was refused, not the provider: a conversation too long
 		// for the model says nothing about the route.
 	case status == 401 || status == 403:
-		h.Health.MarkBlocked(credID, time.Now().Add(policy.AuthBlock), "auth_invalid_"+errClass)
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.AuthBlockFor()), "auth_invalid_"+errClass)
 	case status == 402:
-		h.Health.MarkBlocked(credID, time.Now().Add(policy.CreditBlock), "out_of_credit")
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.CreditBlockFor()), "out_of_credit")
 	case status == 429:
 		if hasFailover {
 			h.Health.MarkBlocked(credID, time.Now().Add(time.Duration(cooldownS)*time.Second), "rate_limit_429")

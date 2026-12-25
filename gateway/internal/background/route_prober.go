@@ -206,13 +206,13 @@ func probeOne(
 
 	plaintext, derr := cipher.Decrypt(t.encrypted)
 	if derr != nil {
-		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlock), "credential_unreadable")
+		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlockFor()), "credential_unreadable")
 		return
 	}
 	secret := parseSecretJSON(plaintext)
 	apiKey := pickAPIKey(secret)
 	if apiKey == "" {
-		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlock), "credential_empty")
+		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlockFor()), "credential_empty")
 		return
 	}
 
@@ -265,9 +265,9 @@ func probeOne(
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
 		health.MarkSuccess(t.credID)
 	case resp.StatusCode == 401 || resp.StatusCode == 403:
-		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlock), "auth")
+		health.MarkBlocked(t.credID, time.Now().Add(t.policy.AuthBlockFor()), "auth")
 	case resp.StatusCode == 402:
-		health.MarkBlocked(t.credID, time.Now().Add(t.policy.CreditBlock), "billing")
+		health.MarkBlocked(t.credID, time.Now().Add(t.policy.CreditBlockFor()), "billing")
 	case resp.StatusCode == 429:
 		health.MarkBlocked(t.credID, time.Now().Add(time.Duration(max(t.policy.DefaultCooldownS, 1))*time.Second), "rate_limit")
 	default:
