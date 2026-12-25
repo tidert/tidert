@@ -268,6 +268,9 @@ func (p *pool) connectUnless(ctx context.Context, id string, spec connectSpec, e
 			return snap, nil
 		}
 	}
+	if old != nil && spec.AuthFP == "" && old.spec.auth != nil {
+		old.spec.auth.Store(removed)
+	}
 	retireOld := func() {
 		if old != nil && old.conn != nil {
 			_ = old.conn.close()
