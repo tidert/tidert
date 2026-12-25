@@ -45,7 +45,6 @@ func (p *plugin) Connect(ctx context.Context, in channel.ConnectParams) (channel
 			return channel.ConnectResult{}, err
 		}
 		return channel.ConnectResult{Page: &channel.ConnectPage{
-			Button: "Connect WhatsApp",
 			Script: "const meta = " + string(settings) + ";\n" + connectScript,
 			Hosts:  []string{"https://connect.facebook.net", "https://*.facebook.com", "https://*.facebook.net"},
 		}}, nil

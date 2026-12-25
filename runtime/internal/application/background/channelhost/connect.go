@@ -1,6 +1,7 @@
 package channelhost
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	_ "embed"
@@ -110,8 +111,8 @@ func (m *Manager) serveConnect(w http.ResponseWriter, r *http.Request, base Want
 }
 
 type connectField struct {
-	Name   string
-	Secret bool
+	Name, Label, Help string
+	Secret            bool
 }
 
 func (m *Manager) connectPage(ctx context.Context, w http.ResponseWriter, base Wanted) {
@@ -134,12 +135,16 @@ func (m *Manager) connectPage(ctx context.Context, w http.ResponseWriter, base W
 		}
 		page = *got.Page
 	} else {
+		properties, _ := installed.Config["properties"].(map[string]any)
 		for _, name := range installed.Accounts.Settings {
-			fields = append(fields, connectField{Name: name, Secret: installed.Secret(name)})
+			property, _ := properties[name].(map[string]any)
+			label, _ := property["title"].(string)
+			help, _ := property["description"].(string)
+			fields = append(fields, connectField{Name: name, Label: cmp.Or(label, name), Help: help, Secret: installed.Secret(name)})
 		}
 	}
 	if page.Button == "" {
-		page.Button = "Connect"
+		page.Button = "Connect " + cmp.Or(installed.Title, installed.Name)
 	}
 	nonce := rand.Text()
 	hosts := strings.Join(page.Hosts, " ")

@@ -16,7 +16,9 @@ const ManifestFile = "channel.yaml"
 
 // Manifest is channel.yaml: what a plugin is and how to start it.
 type Manifest struct {
-	Name        string         `yaml:"name"`
+	Name string `yaml:"name"`
+	// Title is the name people know the platform by.
+	Title       string         `yaml:"title"`
 	Version     string         `yaml:"version"`
 	Protocol    string         `yaml:"protocol"`
 	Description string         `yaml:"description"`

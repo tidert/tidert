@@ -14,6 +14,7 @@ main { width: 100%; max-width: 400px; padding: 32px; border-radius: 16px; backgr
 h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
 p { margin: 0 0 24px; color: var(--soft); }
 label { display: block; margin-bottom: 16px; font-size: 14px; }
+small { display: block; color: var(--soft); font-size: 14px; }
 input { width: 100%; margin-top: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
 button { width: 100%; min-height: 48px; border: 0; border-radius: 8px; background: var(--text); color: var(--card); font: inherit; font-weight: 600; cursor: pointer; }
 button:disabled { opacity: .55; cursor: default; }
@@ -27,7 +28,7 @@ button:disabled { opacity: .55; cursor: default; }
 <h1 id="title">{{.Button}}</h1>
 <p id="about">Messages sent to this account will be answered by an AI agent.</p>
 <form id="form">
-{{range .Fields}}<label>{{.Name}}<input name="{{.Name}}" type="{{if .Secret}}password{{else}}text{{end}}" autocomplete="off" required></label>
+{{range .Fields}}<label>{{.Label}}{{if .Help}}<small>{{.Help}}</small>{{end}}<input name="{{.Name}}" type="{{if .Secret}}password{{else}}text{{end}}" autocomplete="off" required></label>
 {{end}}<button id="go">{{.Button}}</button>
 </form>
 <p id="said" role="status" aria-live="polite"></p>
