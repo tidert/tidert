@@ -407,25 +407,34 @@ components:
           type: boolean
           description: The answer must hold it (`422` with `fields["answer.<name>"]` otherwise).
         description:
+          description: Help text to show under the field.
           type: string
         placeholder:
+          description: A hint to show in the empty field.
           type: string
-        default: {}
+        default:
+          description: The value to fill the field with before the user answers.
         allow_custom:
+          description: 'For `select` and `multiselect`: whether the user may type a value that is not in `options`. The runtime does not check it.'
           type: boolean
         min:
+          description: 'For `number`, `range` and `rating`: the lowest value. The runtime does not check it; your interface should.'
           type: number
         max:
+          description: 'For `number`, `range` and `rating`: the highest value. The runtime does not check it; your interface should.'
           type: number
         step:
+          description: 'For `range`: the step between two values.'
           type: number
         min_length:
+          description: The shortest text to accept. The runtime does not check it; your interface should.
           type: integer
         max_length:
+          description: The longest text to accept. The runtime does not check it; your interface should.
           type: integer
         pattern:
           type: string
-          description: A regular expression the value must match.
+          description: A regular expression the value must match. The runtime does not check it; your interface should.
         country:
           type: string
           description: For `phone`, the default country (ISO code such as `CI`).
@@ -835,13 +844,16 @@ components:
           type: string
           description: Your own id for this user, the one you name in `Runtime-User` and in `/v1/users/{user}`.
         email:
+          description: The user's email, as you set it.
           type: string
         name:
+          description: The user's name, as you set it.
           type: string
         disabled:
           type: boolean
           description: Disabled users are refused on every call.
         created_at:
+          description: When the user was created.
           type: string
           format: date-time
         plan:
@@ -852,6 +864,7 @@ components:
           format: date-time
           description: When the plan ends.
         last_seen_at:
+          description: The last call made as this user.
           type: string
           format: date-time
         claims:
@@ -866,6 +879,7 @@ components:
       required: [error]
       properties:
         error:
+          description: What went wrong.
           type: object
           required: [code, message, retryable, trace_id]
           properties:
@@ -915,6 +929,7 @@ components:
           type: number
           description: What was used in the period.
         period:
+          description: The period of the limit. `lifetime` never starts again.
           type: string
           enum: [day, week, month, lifetime]
         plan:
@@ -1441,18 +1456,23 @@ components:
           items:
             type: string
         project:
+          description: The project the key belongs to. Absent for an account key.
           type: object
           required: [id, name]
           properties:
             id:
+              description: The project's id.
               type: string
             name:
+              description: The project's name.
               type: string
         account:
+          description: The account of an account key. Absent for a project key.
           type: object
           required: [id]
           properties:
             id:
+              description: The account's id.
               type: string
         user:
           $ref: '#/components/schemas/User'
@@ -1470,8 +1490,10 @@ components:
       required: [key, name, features, usage]
       properties:
         key:
+          description: The plan's key.
           type: string
         name:
+          description: The plan's name.
           type: string
         until:
           type: [string, 'null']
@@ -1481,6 +1503,7 @@ components:
           type: object
           description: The plan's features, as you declared them on `PUT /v1/plans/{plan}`.
         usage:
+          description: Each limit of the plan, with what was used.
           type: array
           items:
             $ref: '#/components/schemas/UsageLine'
@@ -1493,9 +1516,11 @@ components:
           type: string
           description: What is counted, such as `messages`.
         period:
+          description: The period counted. `lifetime` never starts again.
           type: string
           enum: [day, week, month, lifetime]
         used:
+          description: What was used in the current period.
           type: number
         limit:
           type: [number, 'null']
@@ -1706,6 +1731,7 @@ components:
           type: string
           description: 1 to 64 characters among `a-z`, `0-9` and `-`.
         description:
+          description: When the agent should use the skill, 300 characters at most. The agent picks a skill by this sentence.
           type: string
         instructions:
           type: string
@@ -1715,6 +1741,7 @@ components:
           format: date-time
           description: Absent in lists.
         updated_at:
+          description: When the skill last changed.
           type: string
           format: date-time
     Snippet:
@@ -1722,24 +1749,31 @@ components:
       required: [id, app_id, title, body, created_at, updated_at]
       properties:
         id:
+          description: The snippet's id. A snippet made with `PUT .../snippets/{snippet}` gets an id computed from yours; `PUT` and `DELETE` accept either.
           type: string
         app_id:
           type: string
           description: The agent's id.
         title:
+          description: The snippet's title.
           type: string
         body:
+          description: The text the snippet inserts.
           type: string
         emoji:
+          description: An emoji to show next to it. Absent when none.
           type: string
         tags:
+          description: Words to sort or find it by. Absent when none.
           type: array
           items:
             type: string
         created_at:
+          description: When it was created.
           type: string
           format: date-time
         updated_at:
+          description: When it last changed.
           type: string
           format: date-time
     Connector:
@@ -1747,8 +1781,10 @@ components:
       required: [id, kind, provider, mode, required, status]
       properties:
         id:
+          description: The connector's id, used in `/v1/agents/{agent}/connectors/{connector}`.
           type: string
         kind:
+          description: 'Always `mcp`: a tool server the agent calls.'
           type: string
           enum: [mcp]
         provider:
@@ -1759,8 +1795,10 @@ components:
           enum: [oauth2, token_deposit]
           description: '`oauth2`: the user signs in. `token_deposit`: your server deposits their token.'
         required:
+          description: 'Always `true`: only connectors each user must connect are listed.'
           type: boolean
         status:
+          description: '`connected` when the user has a valid token for it.'
           type: string
           enum: [connected, disconnected]
     RunView:
@@ -1769,6 +1807,7 @@ components:
       required: [run, agent, conversation, status, task, tool_calls, duration_ms, usage, started_at]
       properties:
         run:
+          description: 'The run''s id, such as `writer#3fa9c1d2e4`.'
           type: string
         agent:
           type: string
@@ -1780,27 +1819,35 @@ components:
           type: string
           description: '`running`, `completed`, `failed` or `cancelled`.'
         task:
+          description: The task the sub-agent was given.
           type: string
         tool_calls:
+          description: The tool calls the run has made.
           type: integer
         duration_ms:
+          description: How long the run has lasted, in milliseconds.
           type: integer
         usage:
           $ref: '#/components/schemas/Usage'
         started_at:
+          description: When the run started.
           type: string
           format: date-time
         ended_at:
+          description: When the run ended. Absent while it runs.
           type: string
           format: date-time
         parent_run:
+          description: The run that started this one, when a sub-agent started it.
           type: string
         result:
           type: string
           description: What it returned, in short.
         error:
+          description: Why the run did not complete. Absent when it completed or still runs.
           type: string
         current_tool:
+          description: The tool the run is calling now. Absent between two tool calls and once it ended.
           type: string
     ConversationExport:
       type: object
@@ -1910,9 +1957,11 @@ components:
       type: object
       properties:
         email:
+          description: The user's email.
           type: string
           format: email
         name:
+          description: The user's name, 200 characters at most.
           type: string
           maxLength: 200
         disabled:
@@ -1926,10 +1975,13 @@ components:
       required: [access_token]
       properties:
         access_token:
+          description: The token the agent sends to the service.
           type: string
         refresh_token:
+          description: The token that gets a new `access_token` once it expires.
           type: string
         token_type:
+          description: The token's type, such as `Bearer`.
           type: string
         expires_at:
           type: integer
@@ -1938,23 +1990,30 @@ components:
           type: integer
           description: Seconds from now, when `expires_at` is absent.
         scope:
+          description: The permissions the token grants, as the service names them.
           type: string
     UserUsage:
       type: object
       required: [user, plan, plan_name, plan_until, features, usage]
       properties:
         user:
+          description: Your id for the user.
           type: string
         plan:
+          description: 'The key of the plan the user is on now: theirs while it lasts, otherwise the default plan.'
           type: string
         plan_name:
+          description: That plan's name.
           type: string
         plan_until:
+          description: When the user's plan ends. `null` when it does not.
           type: [string, 'null']
           format: date-time
         features:
+          description: That plan's features, as you declared them.
           type: object
         usage:
+          description: Each limit of that plan, with what the user used.
           type: array
           items:
             $ref: '#/components/schemas/UsageLine'
@@ -1966,28 +2025,35 @@ components:
           type: string
           description: A lowercase letter, then up to 39 of `a-z`, `0-9`, `_` and `-`.
         name:
+          description: The plan's name to show.
           type: string
         is_default:
+          description: Whether users without a plan, or whose plan ended, are on this one. The first plan of a project is the default; marking another plan as default unmarks it.
           type: boolean
         position:
+          description: Where the plan comes in `GET /v1/plans`, smallest first.
           type: integer
         limits:
+          description: What a user on this plan may use per period.
           type: array
           items:
             $ref: '#/components/schemas/PlanLimit'
         features:
+          description: 'Your own flags for the plan, such as `{"voice": true}`. Returned as they are; the runtime does not read them.'
           type: object
     PlanLimit:
       type: object
       required: [counter, amount, period]
       properties:
         counter:
+          description: 'What is counted. `messages`: the messages a user sends.'
           type: string
           enum: [messages]
         amount:
           type: number
           description: A whole number.
         period:
+          description: The period the amount applies to. `lifetime` never starts again.
           type: string
           enum: [day, week, month, lifetime]
     ChannelLink:
@@ -1998,11 +2064,13 @@ components:
           type: string
           description: The id the platform gives the person, as the channel receives it.
         user:
+          description: Your id for the user the sender is linked to.
           type: string
         conversation:
           type: string
           description: The sender's conversation, once they wrote.
         context:
+          description: The context set with the link. Absent when none.
           type: object
     ChannelTemplate:
       type: object
@@ -2010,11 +2078,14 @@ components:
       required: [name]
       properties:
         name:
+          description: The template's name, as approved on the platform.
           type: string
           maxLength: 512
         language:
+          description: The template's language code, as approved on the platform, such as `en_US`.
           type: string
         params:
+          description: The values for the template's placeholders, in order.
           type: array
           items:
             type: string
@@ -2026,6 +2097,7 @@ components:
           type: string
           description: The `client_message_id`, or `msg_<uuid>` when none was given.
         sender:
+          description: The platform's id of the person the message goes to.
           type: string
         status:
           type: string
@@ -2039,10 +2111,13 @@ components:
       required: [id, name, created_at]
       properties:
         id:
+          description: The knowledge base's id, used in `/v1/knowledge/{kb}`.
           type: string
         name:
+          description: The knowledge base's name.
           type: string
         created_at:
+          description: When it was created.
           type: string
           format: date-time
     KnowledgeHit:
@@ -2066,12 +2141,16 @@ components:
       required: [id, name, folder, source_type, status, chunks, bytes, created_at]
       properties:
         id:
+          description: The document's id, used in `DELETE /v1/knowledge/{kb}/documents/{document}`.
           type: string
         name:
+          description: The document's name.
           type: string
         folder:
+          description: The folder it was added to.
           type: string
         source_type:
+          description: 'Where it came from: an uploaded `file`, a `website`, or a `connector`.'
           type: string
           enum: [file, website, connector]
         url:
@@ -2085,6 +2164,7 @@ components:
           enum: [daily, weekly, monthly]
           description: For a website read again on a schedule, how often. Absent otherwise.
         status:
+          description: '`indexing` while it is being read, `ready` once searchable, `failed` otherwise (see `error`).'
           type: string
           enum: [indexing, ready, failed]
         error:
@@ -2094,8 +2174,10 @@ components:
           type: integer
           description: Passages it was cut into.
         bytes:
+          description: The size of what was read, in bytes.
           type: integer
         created_at:
+          description: When it was added.
           type: string
           format: date-time
     WorkspaceGit:
@@ -2123,6 +2205,7 @@ components:
       required: [workdir, initialized, git]
       properties:
         workdir:
+          description: The folder, as an absolute path.
           type: string
         initialized:
           type: boolean
@@ -2137,10 +2220,13 @@ components:
           type: string
           description: Relative to `workdir`.
         size:
+          description: The file's size in bytes.
           type: integer
         type:
+          description: The file's media type, guessed from its name, such as `text/markdown`. `application/octet-stream` when unknown.
           type: string
         modified_at:
+          description: When the file last changed.
           type: string
           format: date-time
     FileChanges:
@@ -2149,6 +2235,7 @@ components:
       required: [data, files, diff, count, next_cursor]
       properties:
         data:
+          description: The changed files.
           type: array
           items:
             $ref: '#/components/schemas/FileChange'
@@ -2161,10 +2248,13 @@ components:
           type: string
           description: The pending changes of every file, as one unified diff.
         count:
+          description: How many files changed.
           type: integer
         total_insertions_pending:
+          description: Lines added in the files still waiting for review.
           type: integer
         total_deletions_pending:
+          description: Lines removed in the files still waiting for review.
           type: integer
         next_cursor:
           $ref: '#/components/schemas/NextCursor'
@@ -2173,19 +2263,24 @@ components:
       required: [path, status, validation, diff, additions, deletions]
       properties:
         path:
+          description: The file's path, relative to the conversation folder.
           type: string
         status:
+          description: 'How the file changed since the folder''s starting point: `added`, `modified`, `deleted`, `renamed` or `copied`.'
           type: string
           enum: [added, modified, deleted, renamed, copied]
         validation:
+          description: '`pending` while the change waits for review, `approved` once accepted with `POST /v1/conversations/{conversation}/files/review`.'
           type: string
           enum: [pending, approved]
         diff:
           type: string
           description: The change waiting for review, as a unified diff. Empty once approved.
         additions:
+          description: Lines added, while the change is `pending`. `0` once approved.
           type: integer
         deletions:
+          description: Lines removed, while the change is `pending`. `0` once approved.
           type: integer
     FileDiff:
       type: object
@@ -2193,6 +2288,7 @@ components:
       required: [path, diff, unified, additions, deletions]
       properties:
         path:
+          description: The file's path, relative to the conversation folder.
           type: string
         diff:
           type: string
@@ -2201,28 +2297,35 @@ components:
           type: string
           description: The same as `diff`.
         additions:
+          description: Lines added.
           type: integer
         insertions:
           type: integer
           description: The same as `additions`.
         deletions:
+          description: Lines removed.
           type: integer
     ReplayComparison:
       type: object
       required: [tool, args, same_args, verdict]
       properties:
         tool:
+          description: The tool that was called.
           type: string
         args:
           type: string
           description: The call's arguments, as JSON.
         original:
+          description: What the call returned in the recorded conversation. Absent for a `new_call`.
           $ref: '#/components/schemas/ReplayOutcome'
         replay:
+          description: What the call returned during the replay. Absent for `not_called`.
           $ref: '#/components/schemas/ReplayOutcome'
         same_args:
+          description: Whether the replay called the tool with the same arguments as the original.
           type: boolean
         verdict:
+          description: '`both_completed`: it worked both times. `fixed`: it failed in the original and works now. `broke`: it worked and fails now. `still_failing`: it fails both times. `new_call`: the replay made a call the original did not. `not_called`: the original made a call the replay did not.'
           type: string
           enum: [both_completed, fixed, broke, still_failing, new_call, not_called]
     ReplayOutcome:
@@ -2233,8 +2336,10 @@ components:
           type: string
           description: The tool's status, `errored` for a failure.
         error:
+          description: Why the call failed. Absent when it worked.
           type: string
         text:
+          description: The text the tool returned.
           type: string
     EventFields:
       type: object
