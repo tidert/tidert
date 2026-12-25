@@ -133,6 +133,29 @@ If a turn is already running on the conversation, a non-streaming send queues
 the message (`queued: true`); with `stream: true`, the stream stays attached
 until that queued turn executes and settles.
 
+The answer names the message it recorded:
+
+```json
+{
+  "conversation": "8c99531c-...",
+  "status": "running",
+  "message": {
+    "id": "0",
+    "role": "user",
+    "queued": true,
+    "client_message_id": "3dd366d5-...",
+    "queue_id": "9e270476-...",
+    "position": 1
+  }
+}
+```
+
+`client_message_id` is yours, or the one the runtime made when you sent none.
+A queued message has `id: "0"`: it has no place in the conversation until its
+turn starts. `queue_id` is the entry to cancel it with
+(`DELETE /v1/conversations/{id}/queue/{queue_id}`), and `position` its place
+in the queue, 1 being next.
+
 ## Read messages and assembled UI parts (`GET /v1/conversations/{id}/messages`)
 
 By default, `GET /v1/conversations/{id}/messages` returns flat `{ id, seq, role, content, attachments, from, created_at }`

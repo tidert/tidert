@@ -591,6 +591,21 @@ func (d *Daemon) v1TakenUp(sid, clientID string) uint64 {
 	return seq
 }
 
+func (d *Daemon) v1QueueEntryOf(sid, clientID string) (sessionstore.QueueEntry, bool) {
+	st, err := d.sessionStore.State(sid)
+	if err != nil {
+		return sessionstore.QueueEntry{}, false
+	}
+	st.RLock()
+	defer st.RUnlock()
+	for _, e := range st.Queue {
+		if e.Status == "queued" && e.CorrelationID == clientID {
+			return e, true
+		}
+	}
+	return sessionstore.QueueEntry{}, false
+}
+
 func (d *Daemon) v1Queued(sid, clientID string) bool {
 	st, err := d.sessionStore.State(sid)
 	if err != nil {
@@ -1159,9 +1174,12 @@ func (d *Daemon) v1PostWithOpts(r *http.Request, sid, agent, content string, opt
 	if sent.Idempotent {
 		d.v1CloseCutTurn(r.Context(), agent, sid, userIDOf(r.Context()), sent.Seq)
 	}
-	msgView := map[string]any{"id": strconv.FormatUint(sent.Seq, 10), "role": "user", "queued": sent.Status == "queued"}
-	if opts.ClientMessageID != "" {
-		msgView["client_message_id"] = opts.ClientMessageID
+	msgView := map[string]any{"id": strconv.FormatUint(sent.Seq, 10), "role": "user", "queued": sent.Status == "queued", "client_message_id": cid}
+	if sent.Status == "queued" {
+		if entry, ok := d.v1QueueEntryOf(sid, cid); ok {
+			msgView["queue_id"] = entry.ID
+			msgView["position"] = entry.Position
+		}
 	}
 	out := map[string]any{"message": msgView}
 	queuedID := ""
