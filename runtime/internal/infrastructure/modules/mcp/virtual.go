@@ -150,11 +150,14 @@ func schemaToParams(input any) []tool.ParamSpec {
 	if err != nil {
 		return nil
 	}
-	var s struct {
-		Properties map[string]map[string]any `json:"properties"`
-		Required   []string                  `json:"required"`
+	var s inputSchema
+	if json.Unmarshal(b, &s) != nil {
+		return nil
 	}
-	if json.Unmarshal(b, &s) != nil || len(s.Properties) == 0 {
+	if s.composed() {
+		s.flatten(document(b))
+	}
+	if len(s.Properties) == 0 {
 		return nil
 	}
 	required := make(map[string]bool, len(s.Required))
