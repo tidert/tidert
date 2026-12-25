@@ -36,10 +36,11 @@ features:
   channel_plugins: true
 background:
   manage: true
-  public_url: https://hooks.example.com
+  public_url: https://agents.example.com
 ```
 
-`public_url` is the address the platform can reach. It must lead to `tide-background`.
+`public_url` is the address the platform can reach: the runtime's own public address. The runtime passes `/channels/` on to
+`tide-background`, whose own port stays private. The platform's posts and the files your server fetches go through it.
 
 ## 2. Install a channel
 
@@ -88,7 +89,7 @@ tide secret set support PROJECT_KEY sk_...
 The id of this channel is `support.chat`: the app, a dot, the provider's name. Give the platform this webhook address:
 
 ```text
-https://hooks.example.com/channels/support.chat
+https://agents.example.com/channels/support.chat
 ```
 
 ## 4. Say who is writing
@@ -187,6 +188,8 @@ take only a template, a message that the platform approved before. Give one with
 - If the person wrote recently, your message goes out and the template is not used.
 - If not, the template goes out, and your message is `waiting`. It is sent as soon as they write, before the answer to
   what they wrote. A message that waits for more than 7 days is deleted.
+- The template goes out once per window: the messages that follow wait behind the same one.
+- If the platform cannot deliver the template, your message keeps waiting, and its `error` says why.
 - Without a template, the message is `failed`.
 - With a template and no text or file, the template is always sent.
 
@@ -209,12 +212,35 @@ The agent works in the person's conversation, with their rights, and its answer 
 ends with no text and no file, nothing is sent.
 
 - The turn waits behind the messages of the person, so it never cuts an answer.
-- `context` is added to what the agent knows of the person, for this turn only.
-- While the agent waits for an approval or an answer, the request is refused with `409 answer_pending`: the turn must not
-  answer in the person's place. Ask again later with the same `client_message_id`.
+- `context` is added to what the agent knows of the person, for this turn only. With the link's context it may hold
+  16 KB of JSON at most; more is refused with `422` on `context`.
+- While the agent waits for an approval or an answer, the request is refused with `409 answer_pending`. Ask again later
+  with the same `client_message_id`. The agent waits for `approval_timeout` at most, one hour by default.
+- After that, the question stays open and your turns run. They never answer in the person's place: the person can still
+  decide later, and the agent then goes on with what it had asked for.
 - Give a `template` where the platform refuses free messages, as above. The answer then waits for the person to write.
 - If the turn fails, the person is not told. Your server is, with the event `turn.failed`.
 - With a [resolver](#decide-on-each-message), your server is asked about this turn too. The `type` of its message is `turn`.
+
+#### Keep a routine out of the person's conversation
+
+By default, the agent reads the whole conversation of the person before it works, and the routine is added to it. For a
+routine that runs often, this costs more each time, and the conversation fills with work the person did not ask for in
+that moment. Add `"conversation": "new"` to run the turn in a conversation of its own:
+
+```json
+{ "user": "u_123", "text": "Hourly routine: tell me about new mail that needs an answer.",
+  "client_message_id": "routine-7-2026-12-24T09", "conversation": "new" }
+```
+
+- The agent starts with its instructions, the context and your `text`. It does not know what was said before: put what it
+  needs in `text` or `context`, for example what the last run said.
+- The answer is sent to the person in the same chat. When they write next, the agent reads it with their message, so "do
+  the second one" makes sense to it.
+- If the agent asks for an approval or an answer there, the person answers in the chat as usual, and their answer goes to
+  that conversation. Once nothing waits there, their messages go to their own conversation again.
+- Each turn has its own conversation. It is one of the user's, in `GET /v1/conversations`. The event `turn.completed`
+  names it, and gives your `client_message_id`. Delete it when you no longer need it.
 
 ## 7. Hear what happens
 
@@ -267,7 +293,7 @@ the answer, the files and the tools that the agent called, without their results
     "duration_ms": 2140 } }
 ```
 
-`duration_ms` of the turn runs from the arrival of the message. `waiting_approval` is `true` if the agent stopped to ask
+`client_message_id` is there for a turn that your server asked for. `duration_ms` of the turn runs from the arrival of the message. `waiting_approval` is `true` if the agent stopped to ask
 for an approval. `tool_calls` is absent if the app hides its work.
 
 ## Who may write

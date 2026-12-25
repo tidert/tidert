@@ -45,7 +45,7 @@ func (d *Daemon) v1PatchConversation(w http.ResponseWriter, r *http.Request) {
 			v1Invalid(w, r, "title", "1 to 200 characters")
 			return
 		}
-		x := d.v1Call(r, http.MethodPatch, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid, nil, map[string]any{"title": t})
+		x := d.v1Call(r, http.MethodPatch, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid), nil, map[string]any{"title": t})
 		if x.Status >= 300 {
 			v1Relay(w, r, x)
 			return
@@ -89,7 +89,7 @@ func (d *Daemon) v1PatchConversation(w http.ResponseWriter, r *http.Request) {
 		rctx.URLParams.Add("app_id", agent)
 		rctx.URLParams.Add("session_id", sid)
 		mctx := context.WithValue(withUserID(r.Context(), v1Caller(p)), chi.RouteCtxKey, rctx)
-		mreq := httptest.NewRequest(http.MethodPut, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/model", bytes.NewReader(rawBody)).WithContext(mctx)
+		mreq := httptest.NewRequest(http.MethodPut, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/model", bytes.NewReader(rawBody)).WithContext(mctx)
 		mrec := httptest.NewRecorder()
 		d.putSessionModel(mrec, mreq)
 		if mrec.Code >= 300 {
@@ -145,7 +145,7 @@ func (d *Daemon) v1DeleteQueueEntry(w http.ResponseWriter, r *http.Request) {
 		v1Invalid(w, r, "entry", "a queue entry id")
 		return
 	}
-	x := d.v1Call(r, http.MethodDelete, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/queue/"+url.PathEscape(entry), nil, nil)
+	x := d.v1Call(r, http.MethodDelete, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/queue/"+url.PathEscape(entry), nil, nil)
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -158,14 +158,14 @@ func (d *Daemon) v1CompactConversation(w http.ResponseWriter, r *http.Request) {
 	if !ok || v1RefuseRun(w, r, sid, "compact") {
 		return
 	}
-	if r.ContentLength > 0 {
+	if requestHasBody(r) {
 		var empty struct{}
 		if !v1Decode(w, r, &empty) {
 			return
 		}
 	}
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Minute))
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/compact", nil, map[string]any{})
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/compact", nil, map[string]any{})
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -188,7 +188,7 @@ func (d *Daemon) v1ForkConversation(w http.ResponseWriter, r *http.Request) {
 		BeforeSeq uint64 `json:"before_seq"`
 		Title     string `json:"title"`
 	}
-	if r.ContentLength > 0 && !v1Decode(w, r, &req) {
+	if requestHasBody(r) && !v1Decode(w, r, &req) {
 		return
 	}
 	if len(req.Title) > v1MaxTitle {
@@ -199,7 +199,7 @@ func (d *Daemon) v1ForkConversation(w http.ResponseWriter, r *http.Request) {
 	if req.BeforeSeq > 0 {
 		q.Set("before_seq", strconv.FormatUint(req.BeforeSeq, 10))
 	}
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/fork", q, map[string]any{})
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/fork", q, map[string]any{})
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -237,11 +237,15 @@ func (d *Daemon) v1ExportConversation(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = "markdown"
 	}
-	if format != "markdown" && format != "json" {
-		v1Invalid(w, r, "format", "markdown or json")
+	if format == "events" {
+		d.v1ExportEvents(w, r, sid)
 		return
 	}
-	x := d.v1Call(r, http.MethodGet, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/export", url.Values{"format": {format}}, nil)
+	if format != "markdown" && format != "json" {
+		v1Invalid(w, r, "format", "markdown, json or events")
+		return
+	}
+	x := d.v1Call(r, http.MethodGet, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/export", url.Values{"format": {format}}, nil)
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -308,7 +312,7 @@ func (d *Daemon) v1CancelTask(w http.ResponseWriter, r *http.Request) {
 		v1Invalid(w, r, "task", "a task id")
 		return
 	}
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/tasks/"+url.PathEscape(taskID)+"/cancel", nil, map[string]any{})
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/tasks/"+url.PathEscape(taskID)+"/cancel", nil, map[string]any{})
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -481,13 +485,13 @@ func (d *Daemon) v1OpenVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body map[string]any
-	if r.ContentLength > 0 && !v1Decode(w, r, &body) {
+	if requestHasBody(r) && !v1Decode(w, r, &body) {
 		return
 	}
 	if body == nil {
 		body = map[string]any{}
 	}
-	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+sid+"/voice/room", nil, body)
+	x := d.v1Call(r, http.MethodPost, "/api/apps/"+url.PathEscape(agent)+"/sessions/"+url.PathEscape(sid)+"/voice/room", nil, body)
 	if x.Status >= 300 {
 		v1Relay(w, r, x)
 		return
@@ -639,6 +643,10 @@ func (d *Daemon) v1TranscribeAudio(w http.ResponseWriter, r *http.Request) {
 		lang = strings.TrimSpace(r.FormValue("language"))
 		agentID = strings.TrimSpace(r.FormValue("agent"))
 	} else {
+		if !v1RawAudioType(ct) {
+			v1Fail(w, r, v1Problem{Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type", Message: "send the audio as the multipart field file, or as raw bytes with an audio Content-Type such as audio/webm", Fields: map[string]string{"Content-Type": "multipart/form-data, audio/*, video/* or application/octet-stream"}})
+			return
+		}
 		data, err := io.ReadAll(r.Body)
 		if err != nil {
 			v1Fail(w, r, v1Problem{Status: http.StatusRequestEntityTooLarge, Code: "audio_too_large", Message: "audio exceeds 25 MB"})
@@ -680,7 +688,7 @@ func (d *Daemon) v1TranscribeAudio(w http.ResponseWriter, r *http.Request) {
 		Timeout:  60 * time.Second,
 	})
 	if err != nil {
-		v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "transcription_failed", Message: "audio transcription could not finish", Retryable: true})
+		v1Fail(w, r, v1Problem{Status: http.StatusBadGateway, Code: "transcription_failed", Message: "The audio could not be transcribed. Retry later.", Retryable: true})
 		return
 	}
 	out := map[string]any{"text": strings.TrimSpace(text)}
@@ -688,6 +696,18 @@ func (d *Daemon) v1TranscribeAudio(w http.ResponseWriter, r *http.Request) {
 		out["language"] = lang
 	}
 	v1OK(w, http.StatusOK, out)
+}
+
+func v1RawAudioType(ct string) bool {
+	base, _, _ := strings.Cut(ct, ";")
+	base = strings.TrimSpace(base)
+	switch {
+	case base == "", base == "application/octet-stream", base == "application/ogg":
+		return true
+	case strings.HasPrefix(base, "audio/"), strings.HasPrefix(base, "video/"):
+		return true
+	}
+	return false
 }
 
 var _ = json.Marshal

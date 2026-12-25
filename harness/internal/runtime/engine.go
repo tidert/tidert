@@ -22,6 +22,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/tidert/tidert/harness/internal/runtime/context/prompt"
+	"github.com/tidert/tidert/harness/internal/runtime/decision"
 	"github.com/tidert/tidert/harness/internal/runtime/flow"
 	"github.com/tidert/tidert/harness/internal/runtime/guard"
 	"github.com/tidert/tidert/harness/internal/runtime/projectsettings"
@@ -166,7 +167,7 @@ type Engine struct {
 	MiddlewareCustomFactory func(name string, cfg map[string]any) (ports.AppMiddleware, error)
 
 	middlewareMu    sync.Mutex
-	middlewarePipes map[string]*coremw.Pipeline
+	middlewarePipes map[string]appMiddleware
 
 	MaxCallAppDepth int
 }
@@ -183,10 +184,10 @@ func (e *Engine) middlewareFor(app *appmgr.RuntimeApp) *coremw.Pipeline {
 	e.middlewareMu.Lock()
 	defer e.middlewareMu.Unlock()
 	if e.middlewarePipes == nil {
-		e.middlewarePipes = map[string]*coremw.Pipeline{}
+		e.middlewarePipes = map[string]appMiddleware{}
 	}
-	if p, ok := e.middlewarePipes[appID]; ok {
-		return p
+	if m, ok := e.middlewarePipes[appID]; ok && m.def == app.Definition {
+		return m.pipe
 	}
 	p := coremw.Build(app.Definition.Runtime.Middleware, coremw.Deps{
 		CustomFactory: e.MiddlewareCustomFactory,
@@ -194,8 +195,13 @@ func (e *Engine) middlewareFor(app *appmgr.RuntimeApp) *coremw.Pipeline {
 	if e.Sessions != nil {
 		p = p.WithSink(e.Sessions, appID)
 	}
-	e.middlewarePipes[appID] = p
+	e.middlewarePipes[appID] = appMiddleware{def: app.Definition, pipe: p}
 	return p
+}
+
+type appMiddleware struct {
+	def  *schema.AppDefinition
+	pipe *coremw.Pipeline
 }
 
 // Generous by design: a real build/agent turn can legitimately run hundreds of
@@ -919,6 +925,7 @@ func (e *Engine) runPhases(
 	in TurnInput,
 ) (*TurnResult, hooks.Payload, error) {
 	ctx = llm.WithUserJWT(ctx, in.UserJWT)
+	ctx = decision.WithCaller(ctx, decision.Caller{AppID: in.AppID, SessionID: in.SessionID, AgentID: agentRunID(in.AgentRunID, agent.ID)})
 	if e.ModelWindowWarm != nil && in.UserJWT != "" {
 		e.ModelWindowWarm(in.UserJWT, agent.Brain.Model)
 	}
@@ -1051,9 +1058,8 @@ func (e *Engine) runPhases(
 		blocks.add(contextExtra)
 	}
 
-	if cs := e.contextSectionsText(in, agent, app, snap); cs != "" {
-		blocks.add(cs)
-	}
+	stableContext, turnContext := e.contextSections(in, agent, app, snap)
+	blocks.add(stableContext)
 
 	if in.Template != "" && app.Definition != nil {
 		for i := range app.Definition.Templates {
@@ -1112,6 +1118,10 @@ func (e *Engine) runPhases(
 	e.injectTemplateDirective(ctx, in, tr.ID, app, &snap)
 	systemPrompt = blocks.text()
 	systemPrompt = e.expandBusinessVars(in.SessionID, agent, systemPrompt)
+	turnContext = turnContextBlock(e.expandBusinessVars(in.SessionID, agent, turnContext))
+	if agent.Brain.Kind == "image" || agent.Brain.Kind == "video" {
+		turnContext = "" // the user's message is the whole prompt of the picture
+	}
 	if e.LanguageNote != nil && in.SessionID != "" {
 		if note := e.LanguageNote(in.SessionID); note != "" {
 			systemPrompt = strings.TrimRight(systemPrompt, "\n") + "\n\n" + note
@@ -1130,11 +1140,16 @@ func (e *Engine) runPhases(
 		emptyNudged   bool
 	)
 
-	conv := adapter.NewConverter(adapter.Options{
+	convOpts := adapter.Options{
 		LoadBlob:   e.loadBlob,
 		Report:     &slogReporter{log: e.Logger},
 		ExtractDoc: docextract.ExtractNow,
-	})
+	}
+	if v := agent.Brain.Vision; v != nil && !*v {
+		convOpts.ImageToText = docextract.OCRNow
+	}
+	convOpts.NoWorkdir = strings.TrimSpace(snap.Workdir) == ""
+	conv := adapter.NewConverter(convOpts)
 	var mainCompactCtx *schema.ContextConfig
 	if ma := resolveAgent(app.Definition, ""); ma != nil {
 		mainCompactCtx = ma.Brain.Context
@@ -1145,6 +1160,8 @@ func (e *Engine) runPhases(
 	var toolsMemo toolsPiece
 	injCount := 0
 	promoted := 0 // tools found by search this turn and now offered directly (promoteFound)
+	var idle idleSearches
+	maxIdle := schema.MaxIdleSearchesOf(appRuntime(app), agent)
 	for iter := 0; iter < maxIter; iter++ {
 		if err := ctx.Err(); err != nil {
 			return nil, hooks.Payload{}, fmt.Errorf("runtime: turn cancelled at iter %d: %w", iter, err)
@@ -1164,7 +1181,7 @@ func (e *Engine) runPhases(
 			tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
 		}
 
-		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, tools: tools,
+		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: tools,
 			toolsMemo: &toolsMemo, guard: true, pol: compactPol, keep: &guardKeep, pressure: &pressure})
 		if perr != nil {
 			return nil, hooks.Payload{}, perr
@@ -1192,7 +1209,7 @@ func (e *Engine) runPhases(
 			CorrelationID: tr.StepID,
 			TraceParent:   traceid.TraceParent(in.SessionID, tr.ID, in.TraceParent),
 		}
-		e.recordContextParts(in.SessionID, systemPrompt, tools)
+		e.recordContextParts(in.SessionID, tools, systemPrompt, turnContext)
 		if agent.Brain.Temperature != nil {
 			req.Temperature = agent.Brain.Temperature
 		}
@@ -1241,6 +1258,8 @@ func (e *Engine) runPhases(
 			}
 		}
 
+		req.Messages = withTurnContext(req.Messages, turnContext)
+
 		if !shortCircuited {
 			var r *llm.ChatResponse
 			var err error
@@ -1260,7 +1279,7 @@ func (e *Engine) runPhases(
 					if pressure < maxContextPressure {
 						pressure++
 					}
-					npp, nerr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, tools: req.Tools,
+					npp, nerr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: req.Tools,
 						toolsMemo: &toolsMemo, keep: &guardKeep, pressure: &pressure})
 					if nerr != nil {
 						return nil, hooks.Payload{}, nerr
@@ -1280,6 +1299,7 @@ func (e *Engine) runPhases(
 							break
 						}
 					}
+					req.Messages = withTurnContext(req.Messages, turnContext)
 					tr.StepID = fmt.Sprintf("%s:c%d", baseStepID, refusals)
 					continue
 				}
@@ -1412,7 +1432,14 @@ func (e *Engine) runPhases(
 
 		readable := canReadSpilledFiles(tools, reachable)
 		batch := e.newToolBatch(tr, in, resp.ToolCalls, readable)
-		outcomes := e.dispatchToolsParallel(WithOfferedTools(withToolBatch(ctx, batch), tools), tr, in, app, agent, resp.ToolCalls, metrics, modeGate)
+		dispatchCtx := WithOfferedTools(withToolBatch(ctx, batch), tools)
+		if maxIdle > 0 && idle.count >= maxIdle {
+			dispatchCtx = WithSearchesStopped(dispatchCtx, idle.count)
+		}
+		outcomes := e.dispatchToolsParallel(dispatchCtx, tr, in, app, agent, resp.ToolCalls, metrics, modeGate)
+		if maxIdle > 0 {
+			idle.step(resp.ToolCalls, outcomes)
+		}
 		if !agentHasTools {
 			explainNoToolsDeclared(outcomes, resp.ToolCalls)
 		}
@@ -1550,7 +1577,7 @@ func (e *Engine) PreWarmSession(sessionID, appID string) {
 		}
 	}
 	e.rememberParts(sessionID, brain, res.SystemPrompt, res.Tools)
-	e.recordContextParts(sessionID, res.SystemPrompt, res.Tools)
+	e.recordContextParts(sessionID, res.Tools, res.SystemPrompt)
 }
 
 type promptBlocks []string
@@ -1565,13 +1592,15 @@ func (p promptBlocks) text() string {
 	return strings.Join(p, "\n\n")
 }
 
-func (e *Engine) recordContextParts(sessionID, systemPrompt string, tools []llm.ToolSpec) {
+func (e *Engine) recordContextParts(sessionID string, tools []llm.ToolSpec, system ...string) {
 	if e.ContextRecordParts == nil {
 		return
 	}
 	var sys []string
-	if systemPrompt != "" {
-		sys = []string{systemPrompt}
+	for _, text := range system {
+		if text != "" {
+			sys = append(sys, text)
+		}
 	}
 	e.ContextRecordParts(sessionID, sys, tools)
 }
@@ -1680,8 +1709,9 @@ func obsUnderPressure(p contextcompact.ObsParams, pressure int) contextcompact.O
 	p.MinChars = min(p.MinChars, 1000)
 	p.HeadChars = min(p.HeadChars, 800>>(pressure-1))
 	p.TailChars = min(p.TailChars, 300>>(pressure-1))
-	// Under pressure the context must shrink now: no batching.
+	// Under pressure the context must shrink now: no batching, no waiting for a pause.
 	p.ClearBatch = 1
+	p.IdleGap = 0
 	return p
 }
 
@@ -1698,7 +1728,10 @@ func (e *Engine) viewMessages(snap sessionstore.SessionSnapshot, brain schema.Br
 	if e.MicroCompactView {
 		viewMsgs = contextcompact.MicroCompact(viewMsgs, obsUnderPressure(contextcompact.ObsParamsOf(brain.Context), pressure))
 	}
-	return keepRecentImages(viewMsgs, brain.MaxImagesPerTurn, attachments.Names(snap))
+	if brain.Vision != nil && !*brain.Vision {
+		return viewMsgs
+	}
+	return keepRecentImages(viewMsgs, brain.MaxImagesPerTurn, attachments.Names(snap), strings.TrimSpace(snap.Workdir) != "")
 }
 
 func (e *Engine) convertView(ctx context.Context, conv *adapter.Converter, snap sessionstore.SessionSnapshot, systemPrompt, sessionID string, brain schema.Brain, viewMsgs []sessionstore.Message) []llm.ChatMessage {
@@ -2383,7 +2416,7 @@ func (e *Engine) dispatchToolsParallel(
 				stopTicker = make(chan struct{})
 				safego.Go("runtime.keepaliveTicker", func() { keepaliveTicker(ctx, stopTicker) })
 			} else if e.ToolTimeout > 0 {
-				dctx, toolCancel = context.WithTimeout(ctx, e.ToolTimeout)
+				dctx, toolCancel = WithToolTimeout(ctx, e.ToolTimeout)
 			}
 			args := dispatchArgs
 			if app.InjectIntent() {
@@ -2407,7 +2440,7 @@ func (e *Engine) dispatchToolsParallel(
 				close(stopTicker)
 			}
 			if toolCancel != nil {
-				timedOut := dctx.Err() == context.DeadlineExceeded && ctx.Err() == nil
+				timedOut := outOfTime(dctx)
 				toolCancel()
 				if timedOut && outcomes[i].Status != "errored" {
 					outcomes[i] = ToolOutcome{
@@ -2657,13 +2690,18 @@ func (e *Engine) awaitApproval(
 		// can never actually resolve the approval - it just sits until a
 		// human acts or the timeout denies it.
 		if arRes.Gate != nil {
-			result := approval.ResultDenied
+			result, ev, status := approval.ResultDenied, sessionstore.EventApprovalDenied, "denied"
 			if arRes.Gate.Allow {
-				result = approval.ResultApproved
+				result, ev, status = approval.ResultApproved, sessionstore.EventApprovalGranted, "granted"
 			}
-			e.ApprovalRegistry.Resolve(requestID, approval.Resolution{
+			if e.ApprovalRegistry.Resolve(requestID, approval.Resolution{
 				Result: result, Reason: arRes.Gate.Reason,
-			})
+			}) {
+				_, _ = e.Sessions.AppendDurable(ctx, sessionstore.Event{
+					Type: ev, SessionID: sessionID, AppID: appID, UserID: userID, CorrelationID: correlationID,
+					Approval: &sessionstore.ApprovalPayload{ID: requestID, Status: status, Reason: arRes.Gate.Reason},
+				})
+			}
 		}
 		_ = tr.TransitionTo(ctx, turn.PhaseWaitingApproval)
 	}

@@ -37,6 +37,8 @@ type Item struct {
 	Link *Link
 	// MessageID is the platform's id of what was sent for an outbound item, recorded when it ends.
 	MessageID string
+	// Held is set on what Undelivered returns: the item still waits for the person to write.
+	Held bool
 }
 
 // Outcome is where a send is.
@@ -74,8 +76,8 @@ type Store interface {
 	Following(ctx context.Context, it Item) ([]Item, error)
 	// Absorb gives an item a new payload and ends the followers it now holds, all together or not at all.
 	Absorb(ctx context.Context, it Item, followers []Item, payload []byte) error
-	// Drop ends the unfinished inbound items of a chat stored before an item. Their workers lose them.
-	Drop(ctx context.Context, chat string, before Item) error
+	// Drop ends the unfinished inbound items of a chat stored before an item, and returns them. Their workers lose them.
+	Drop(ctx context.Context, chat string, before Item) ([]Item, error)
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,
 	// and a message is never marked handled without its answer.
 	Finish(ctx context.Context, it Item, produced ...NewItem) error
@@ -88,8 +90,10 @@ type Store interface {
 	Hold(ctx context.Context, it Item, since time.Time) (bool, error)
 	// Heard records that a person wrote, and gives back the outbound items held for them.
 	Heard(ctx context.Context, instance, sender string, at time.Time) error
+	// Invited says whether the platform took an invitation to write for a person since a time, and something waits for them.
+	Invited(ctx context.Context, instance, sender string, since time.Time) (bool, error)
 	// Undelivered marks as failed the outbound item sent under a platform's message id, and returns it, or nil when there
-	// is none.
+	// is none. An item whose invitation was lost is not failed: it is returned as held, and still waits for its person.
 	Undelivered(ctx context.Context, instance, messageID, reason string) (*Item, error)
 	// Outcomes reads what became of outbound items, by key.
 	Outcomes(ctx context.Context, instance string, keys []string) ([]Outcome, error)

@@ -40,6 +40,13 @@ type Config struct {
 	Knowledge  Knowledge       `koanf:"knowledge"`
 	ToolSearch ToolSearch      `koanf:"tool_search"`
 	Guard      Guard           `koanf:"guard"`
+	MCP        MCP             `koanf:"mcp"`
+}
+
+type MCP struct {
+	IdleTimeout          time.Duration `koanf:"idle_timeout"`
+	MaxLocalProcesses    int           `koanf:"max_local_processes"`
+	MaxRemoteConnections int           `koanf:"max_remote_connections"`
 }
 
 // Replay lets a conversation be run again against recorded tool results, to
@@ -590,6 +597,7 @@ func defaultDSN() string          { return filepath.Join(defaultDataDir(), "tide
 func Defaults() Config {
 	return Config{
 		Replay: Replay{Enabled: true},
+		MCP:    MCP{IdleTimeout: 30 * time.Minute},
 		Server: Server{
 			Host:             "127.0.0.1",
 			Port:             8000,
@@ -823,6 +831,12 @@ func (c *Config) Validate() error {
 	if (!c.Auth.Enabled || c.Auth.DevMode) && !loopbackHost(c.Server.Host) {
 		return fmt.Errorf("config: server.host %q is reachable from the network while auth is off or in dev mode, so anyone could act as any user: enable auth (auth.enabled true, auth.dev_mode false) or listen on 127.0.0.1", c.Server.Host)
 	}
+	if err := c.Knowledge.Vector.validate(c.Database.Driver); err != nil {
+		return err
+	}
+	if c.MCP.IdleTimeout < 0 || c.MCP.MaxLocalProcesses < 0 || c.MCP.MaxRemoteConnections < 0 {
+		return fmt.Errorf("config: mcp.idle_timeout, mcp.max_local_processes and mcp.max_remote_connections cannot be negative (0 = no limit)")
+	}
 	if err := c.Auth.validateIssuers(); err != nil {
 		return err
 	}
@@ -911,6 +925,26 @@ type Knowledge struct {
 // VectorStore is a vector database the runtime connects to. Type is qdrant,
 // postgres (pgvector) or elasticsearch. A postgres store with no DSN uses the
 // runtime's own database.
+func (v VectorStore) validate(dbDriver string) error {
+	kind := strings.ToLower(strings.TrimSpace(v.Type))
+	switch kind {
+	case "":
+		return nil
+	case "postgres", "postgresql", "pg", "pgvector":
+		if strings.TrimSpace(v.DSN) == "" && strings.TrimSpace(v.URL) == "" {
+			switch strings.ToLower(strings.TrimSpace(dbDriver)) {
+			case "postgres", "postgresql", "pg", "pgvector":
+			default:
+				return fmt.Errorf("config: knowledge.vector.type is postgres with no dsn, so it would use the runtime's own database, which is %q, not Postgres: set knowledge.vector.dsn to a Postgres database with pgvector, or use qdrant or elasticsearch", dbDriver)
+			}
+		}
+	case "qdrant", "elasticsearch", "elastic", "es":
+	default:
+		return fmt.Errorf("config: knowledge.vector.type %q is not one of postgres, qdrant, elasticsearch", v.Type)
+	}
+	return nil
+}
+
 type VectorStore struct {
 	Type      string `koanf:"type"`
 	URL       string `koanf:"url"`
@@ -934,6 +968,9 @@ type GuardDecision struct {
 	Model string `koanf:"model"`
 	// APIKeyEnv names the environment variable holding the key; the key itself never goes in the config file.
 	APIKeyEnv string `koanf:"api_key_env"`
+	// UserToken sends the token the runtime signs for the user (auth.gateway_tokens) instead of the key, so the
+	// gateway files the request under that user. Only for your own gateway: never send users' tokens to another service.
+	UserToken bool `koanf:"user_token"`
 	// Timeout bounds the wait for the model; past it on_failure applies (default 2s).
 	Timeout time.Duration `koanf:"timeout"`
 }
@@ -954,6 +991,9 @@ type ToolSearchDecision struct {
 	Model string `koanf:"model"`
 	// APIKeyEnv names the environment variable holding the key; the key itself never goes in the config file.
 	APIKeyEnv string `koanf:"api_key_env"`
+	// UserToken sends the token the runtime signs for the user (auth.gateway_tokens) instead of the key, so the
+	// gateway files the request under that user. Only for your own gateway: never send users' tokens to another service.
+	UserToken bool `koanf:"user_token"`
 	// Candidates is how many of the best results the model reorders (default 20).
 	Candidates int `koanf:"candidates"`
 	// Timeout bounds the wait for the model; past it the search keeps its own order (default 2s).

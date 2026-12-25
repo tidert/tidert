@@ -2,16 +2,17 @@ package server
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/http/pprof"
 	"strings"
 
+	"github.com/tidert/tidert/gateway/internal/account"
 	"github.com/tidert/tidert/gateway/internal/alerts"
 	"github.com/tidert/tidert/gateway/internal/datasets"
 	"github.com/tidert/tidert/gateway/internal/extension"
 
 	"github.com/go-chi/chi/v5"
-	bifrost "github.com/maximhq/bifrost/core"
 	"github.com/rs/zerolog/log"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
@@ -38,7 +39,7 @@ import (
 )
 
 type Deps struct {
-	Client        *bifrost.Bifrost
+	Client        *account.Client
 	Verifier      *auth.Verifier
 	Limiter       *ratelimit.Limiter
 	IPLimiter     *ratelimit.Limiter
@@ -631,8 +632,10 @@ func New(cfg config.Config, deps Deps) *Server {
 	// clients can multiplex too — Caddy / nginx terminate TLS in front
 	// and forward h2c over loopback for max throughput.
 	h2MaxStreams := uint32(4096)
-	if cfg.H2MaxConcurrentStreams > 0 {
-		h2MaxStreams = uint32(cfg.H2MaxConcurrentStreams)
+	if n := int64(cfg.H2MaxConcurrentStreams); n > math.MaxUint32 {
+		h2MaxStreams = math.MaxUint32
+	} else if n > 0 {
+		h2MaxStreams = uint32(n)
 	}
 	h2s := &http2.Server{
 		MaxConcurrentStreams: h2MaxStreams,

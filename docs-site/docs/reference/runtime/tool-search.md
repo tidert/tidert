@@ -89,6 +89,32 @@ two runs each, alternated):
 No argument error on the tools called through `execute_tool`. These were short
 conversations: in long ones each break bills more history again.
 
+### Stop searches that lead nowhere: `max_idle_searches`
+
+Search always returns the closest tools, so an agent asked for something no
+tool does can keep searching in other words. Set how many searches in a row may
+lead to nothing:
+
+```yaml
+runtime:
+  tool_focus:
+    max_idle_searches: 4    # default: 0, no limit
+```
+
+After four searches with no call of a tool they found, `search_tools` no longer
+searches: it answers that no tool does the job, and asks the agent to use what
+it has or to tell the user. The count is kept per turn, in memory.
+
+- Running a tool a search found starts the count again. A tool the agent
+  already had does not: it needed no search.
+- Searches sent together in one step all run, so a turn can make a few more
+  than the limit.
+- A search with a tool's exact name always works.
+- In a trace, a search that was stopped has the ranking `stopped`.
+
+A low value can stop an agent that needs several tools for one request. Read
+your traces first: how many searches do the turns that succeed make?
+
 ## How tools are ranked
 
 ```mermaid
@@ -161,6 +187,7 @@ tool_search:
     url: https://gateway.example.com/v1/decisions
     model: jev-1.13.0
     api_key_env: TIDE_DECISION_KEY         # the variable holding the key
+    user_token: false                      # true: your own gateway, one token per user
     candidates: 20
     timeout: 2s
 ```
@@ -207,6 +234,13 @@ It speaks the System One protocol, so any compatible service works:
 |---|---|
 | `https://<your-gateway>/v1/decisions` | Your TideRT gateway: usage, quotas and keys stay in one place. The gateway forwards to Cloudflare Workers AI (Clef) or to any System One service declared as a provider with `compat: systemone`. |
 | `https://api.typesafe.ai/v1/systemone` | TypeSafe's Jev directly. |
+
+With your own gateway, set `user_token: true` and turn on
+`auth.gateway_tokens`: each request then carries the token the runtime signs for
+the user, as model calls do, and the gateway files its cost under that user, the
+app, the session and the agent, with the role `tool_search`. No shared key is
+needed. Leave it off for any other service: it would receive your
+users' tokens.
 
 Failures never reach the agent. An error, an answer that is not JSON or has no
 probabilities, a panic in the client, or no answer within `timeout`: the search
