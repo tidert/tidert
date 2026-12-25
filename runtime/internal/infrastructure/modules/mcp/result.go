@@ -67,6 +67,7 @@ func wrapResult(serverID, toolName string, res *mcpsdk.CallToolResult, files []t
 		data["message"] = fmt.Sprintf("Tool %q on server %q executed successfully but returned no data.", toolName, serverID)
 	}
 	if res.IsError {
+		data["status"] = "error"
 		errMsg := output
 		if errMsg == "" {
 			errMsg = fmt.Sprintf("tool %q reported an error (non-text result)", toolName)
@@ -145,6 +146,11 @@ func splitContent(content []mcpsdk.Content) contentParts {
 		}
 	}
 	p.text = joined(said)
+	// The text of a single document is in the output already. With several, each keeps its own beside its address, to
+	// tell them apart.
+	if len(p.resources) == 1 {
+		delete(p.resources[0], "text")
+	}
 	return p
 }
 
@@ -235,10 +241,18 @@ func (p *contentParts) says(structured any) bool {
 	if p.write(v) {
 		return true
 	}
-	// A tool that returns a list or a word has it wrapped by its library, as an object is asked for.
+	// A tool that returns a list or a word has it wrapped, as an object is asked for: under "result" by the Python
+	// library, under "content" by the reference servers.
 	whole, _ := v.(map[string]any)
-	inside, wrapped := whole["result"]
-	return wrapped && len(whole) == 1 && p.write(inside)
+	if len(whole) != 1 {
+		return false
+	}
+	for _, wrapper := range []string{"result", "content"} {
+		if inside, wrapped := whole[wrapper]; wrapped {
+			return p.write(inside)
+		}
+	}
+	return false
 }
 
 func (p *contentParts) write(v any) bool {
