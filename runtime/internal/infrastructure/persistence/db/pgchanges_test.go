@@ -85,8 +85,12 @@ func TestChangeFeed_ANodeSeesAnotherNodesWriteWithoutQuerying(t *testing.T) {
 		t.Fatal("other sessions stay known absent")
 	}
 
-	if err := a.Exec("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query LIKE 'LISTEN%' AND datname = current_database()").Error; err != nil {
+	var cut int64
+	if err := a.Raw("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE query LIKE 'UNLISTEN%' AND datname = current_database()").Scan(&cut).Error; err != nil {
 		t.Fatal(err)
+	}
+	if cut != 2 {
+		t.Fatalf("%d feeds were cut, want the two nodes'", cut)
 	}
 	eventually(t, "a lost feed stops trusting absence", func() bool { return !VersionsTrusted(b) })
 	if err := a.Exec("INSERT INTO session_identities (session_id) VALUES ('s-2')").Error; err != nil {
