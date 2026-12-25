@@ -185,6 +185,11 @@ Every SSE frame has an `event:` line and a `data:` JSON line carrying `seq`
 (journal sequence number) and `at` (RFC 3339 UTC timestamp). Top-level
 conversation events also carry `id: <seq>` for `Last-Event-ID` resumption.
 
+This table is the full list of what `/v1` sends today. New events, fields and
+values may be added in any release, never removed or renamed (see
+[the `/v1` promise](../versioning.md#the-v1-api)): ignore what you do not
+know.
+
 | Event | Fields in `data` | UI action |
 | --- | --- | --- |
 | `conversation` | `id`, `agent`, `status`, `title`, `created_at`, `last_seq`, `pending_approvals`, `context_window`, `usage`, `message`, `user` (on open only) | Capture the conversation `id` and reconcile the optimistic bubble with `message.client_message_id` (emitted first when `stream: true` opens or continues a conversation; never on `/events`). |
