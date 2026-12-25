@@ -269,6 +269,7 @@ the compiler knows.
 | `runtime.context.obs_head_chars` | int | Characters kept at the start of a shortened result. Default `1200`. |
 | `runtime.context.obs_tail_chars` | int | Characters kept at its end. Default `600`. |
 | `runtime.context.obs_clear_batch` | int | Results shortened together. Default: `obs_keep_recent`. |
+| `runtime.context.obs_idle_minutes` | int | Shorten only behind a pause this long, when the provider's cache has expired. Replaces `obs_clear_batch`. Default `0`, off. |
 | `runtime.context.obs_old_results` | `excerpt`, `note` | What stays of an older result: its start and end, or one line telling the agent to call the tool again. Default `excerpt`. |
 
 ### `runtime.tool_focus`
@@ -281,6 +282,7 @@ fields for one agent.
 | `runtime.tool_focus.core` | list of `module.tool` | Tools sent from the start of every turn. |
 | `runtime.tool_focus.budget` | int | Tokens the loaded tools may take. |
 | `runtime.tool_focus.add_used` | `immediately`, `at_compaction` | When a tool the agent found joins its list. Default `immediately`. |
+| `runtime.tool_focus.max_idle_searches` | int ≥ 0 | Searches in a row, in one turn, that may lead to no call of a tool they found. Past it, `search_tools` answers that no tool does the job. Default `0`: no limit. |
 
 ### `runtime.hooks`
 
@@ -370,7 +372,7 @@ same fields.
 | `agents[].brain.config` | map | Connection settings: `api_key`, `base_url`, and what the backend reads. |
 | `agents[].brain.credential` | string or map | A stored credential instead of a key in `config`. |
 | `agents[].brain.temperature` | 0–2 | Sent to the model. |
-| `agents[].brain.max_tokens` | int > 0 | Longest answer, sent to the model. |
+| `agents[].brain.max_tokens` | int > 0 | Longest answer, sent to the model. Unset: up to 64,000, lowered to the room left in the context window. |
 | `agents[].brain.top_p` | 0–1 | Sent to the model. |
 | `agents[].brain.reasoning_effort` | string | Sent to the provider as is (`minimal`…`high` on OpenAI reasoning models). A conversation can change it. |
 | `agents[].brain.timeout` | seconds > 0 | Longest model call. |

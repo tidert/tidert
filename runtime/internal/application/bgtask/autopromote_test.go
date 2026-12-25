@@ -2,6 +2,7 @@ package bgtask
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -65,6 +66,23 @@ func TestPromote_FastIsTransparent(t *testing.T) {
 	}
 	if n := len(mgr.DrainNotifications("s1")); n != 0 {
 		t.Fatalf("expected no notification (waiter suppresses), got %d", n)
+	}
+}
+
+// A command that ends before the caller starts to wait is answered once, never notified as well.
+func TestPromote_InstantIsNeverNotified(t *testing.T) {
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome { return okOutcome("DONE") }}
+	mgr := newTestManager(fd)
+	pd := NewPromotingDispatcher(fd, mgr, 10*time.Second)
+
+	for i := range 5000 {
+		session := fmt.Sprintf("instant-%d", i)
+		if txt := partsText(pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run", SessionID: session})); txt != "DONE" {
+			t.Fatalf("call %d: got %q", i, txt)
+		}
+		if n := len(mgr.DrainNotifications(session)); n != 0 {
+			t.Fatalf("call %d: the result was returned and also notified", i)
+		}
 	}
 }
 
@@ -194,5 +212,17 @@ func TestPromote_ForcedBackgroundBypassesAllowlist(t *testing.T) {
 	}
 	if !strings.Contains(partsText(out), "task_id") {
 		t.Fatalf("expected promotion handoff, got %q", partsText(out))
+	}
+}
+
+func TestPromote_DurationIsTheCommandsOwnTime(t *testing.T) {
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome {
+		time.Sleep(30 * time.Millisecond)
+		return okOutcome("ok")
+	}}
+	pd := NewPromotingDispatcher(fd, newTestManager(fd), 500*time.Millisecond)
+	out := pd.Dispatch(context.Background(), harness.ToolInvocation{Name: "bash.run", SessionID: "s1"})
+	if out.DurationMs < 30 || out.DurationMs > 400 {
+		t.Fatalf("a command that ran 30ms reports %dms; 0 lets the engine count the time before the call, an approval wait included", out.DurationMs)
 	}
 }

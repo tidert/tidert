@@ -43,35 +43,42 @@ func (p *PromotingDispatcher) Dispatch(ctx context.Context, call harness.ToolInv
 	if !p.eligible(ctx, name, forced) {
 		return p.inner.Dispatch(ctx, call)
 	}
-	taskID, err := p.mgr.Launch(ctx, harness.LaunchRequest{
+	began := time.Now()
+	timed := func(out harness.ToolOutcome) harness.ToolOutcome {
+		if out.DurationMs == 0 {
+			out.DurationMs = max(time.Since(began).Milliseconds(), 1)
+		}
+		return out
+	}
+	t, err := p.mgr.launch(ctx, harness.LaunchRequest{
 		SessionID: call.SessionID,
 		AppID:     call.AppID,
 		UserID:    call.UserID,
 		AgentID:   call.AgentID,
 		Tool:      name,
 		Args:      call.Args,
-	})
+	}, !forced)
 	if err != nil {
 		return p.inner.Dispatch(context.WithoutCancel(ctx), call)
 	}
 	// An explicit background=true detaches on the spot - there's nothing to
 	// wait out a threshold for, the caller already asked to not be blocked.
 	if forced {
-		return p.promotedOutcome(taskID, true, "")
+		return timed(p.promotedOutcome(t.id, true, ""))
 	}
-	st, serverURL, werr := p.waitOrPromoteDevServer(ctx, call.SessionID, taskID)
+	st, serverURL, werr := p.waitOrPromoteDevServer(ctx, t)
 	switch {
 	case serverURL != "" && st.State == stateRunning:
-		return p.promotedOutcome(taskID, false, serverURL)
+		return timed(p.promotedOutcome(t.id, false, serverURL))
 	case werr == nil:
-		return outcomeFromStatus(st)
+		return timed(outcomeFromStatus(st))
 	case errors.Is(werr, context.DeadlineExceeded) && st.State == stateRunning:
-		return p.promotedOutcome(taskID, false, "")
+		return timed(p.promotedOutcome(t.id, false, ""))
 	default:
 		if st.State == stateRunning {
-			return p.promotedOutcome(taskID, false, "")
+			return timed(p.promotedOutcome(t.id, false, ""))
 		}
-		return outcomeFromStatus(st)
+		return timed(outcomeFromStatus(st))
 	}
 }
 
@@ -80,44 +87,45 @@ const (
 	devServerSettleQuiet = 600 * time.Millisecond
 )
 
-// waitOrPromoteDevServer waits up to p.threshold for taskID to finish, but if
+// waitOrPromoteDevServer waits up to p.threshold for the task to finish, but if
 // a running bash.run task prints a local server URL (e.g. `Listening on
 // http://localhost:3000`) and then goes idle for devServerSettleQuiet without
 // exiting, it promotes the server immediately instead of freezing the turn for
 // the full 2-minute threshold.
-func (p *PromotingDispatcher) waitOrPromoteDevServer(ctx context.Context, sessionID, taskID string) (harness.BackgroundStatus, string, error) {
+func (p *PromotingDispatcher) waitOrPromoteDevServer(ctx context.Context, t *task) (harness.BackgroundStatus, string, error) {
 	if p.threshold <= devServerSettleQuiet+devServerPollSlice {
-		st, err := p.mgr.Wait(ctx, sessionID, taskID, p.threshold.Seconds())
+		st, err := p.mgr.await(ctx, t, p.threshold.Seconds())
 		return st, "", err
 	}
-	deadline := time.Now().Add(p.threshold)
+	wctx, cancel := context.WithTimeout(ctx, p.threshold)
+	defer cancel()
+	tick := time.NewTicker(devServerPollSlice)
+	defer tick.Stop()
 	var (
 		lastLogLen int
 		quietSince time.Time
 	)
 	for {
-		rem := time.Until(deadline)
-		if rem <= 0 {
-			st, _ := p.mgr.Status(ctx, sessionID, taskID)
-			return st, "", context.DeadlineExceeded
+		select {
+		case <-t.done:
+			t.waiters.Add(-1)
+			return t.snapshot(), "", nil
+		case <-wctx.Done():
+			t.waiters.Add(-1)
+			return t.snapshot(), "", wctx.Err()
+		case <-tick.C:
 		}
-		slice := devServerPollSlice
-		if rem < slice {
-			slice = rem
-		}
-		st, err := p.mgr.Wait(ctx, sessionID, taskID, slice.Seconds())
-		if err == nil || !errors.Is(err, context.DeadlineExceeded) || st.State != stateRunning {
-			return st, "", err
-		}
-		if url := detectLocalServerURL(st.Log); url != "" {
-			if len(st.Log) != lastLogLen || quietSince.IsZero() {
-				lastLogLen = len(st.Log)
+		log := t.snapshot().Log
+		if url := detectLocalServerURL(log); url != "" {
+			if len(log) != lastLogLen || quietSince.IsZero() {
+				lastLogLen = len(log)
 				quietSince = time.Now()
 			} else if time.Since(quietSince) >= devServerSettleQuiet {
-				return st, url, nil
+				t.waiters.Add(-1)
+				return t.snapshot(), url, nil
 			}
 		} else {
-			lastLogLen = len(st.Log)
+			lastLogLen = len(log)
 			quietSince = time.Time{}
 		}
 	}

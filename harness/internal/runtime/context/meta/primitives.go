@@ -3,6 +3,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -373,6 +374,10 @@ func (m *MetaDispatcher) handleAskUser(ctx context.Context, call runtime.ToolInv
 		AcceptFiles:   boolArg(call.Args["accept_files"]),
 	}
 	reply, err := m.AskUser.Ask(ctx, req)
+	var settled AskUserOutcome
+	if errors.As(err, &settled) {
+		return jsonOutcome(map[string]any{"status": settled.Status, "question": question, "user_response": settled.Message})
+	}
 	if err != nil {
 		return errored("ask_user: " + err.Error())
 	}
@@ -421,6 +426,15 @@ func formatAskUserResponse(req AskUserRequest, raw string) string {
 				fmt.Fprintf(&b, "\n  - %s: %v", k, fields[k])
 			}
 			return b.String()
+		}
+	}
+	if len(req.Choices) > 0 && strings.HasPrefix(raw, "[") {
+		var picked []string
+		if err := json.Unmarshal([]byte(raw), &picked); err == nil {
+			if len(picked) == 1 {
+				return picked[0]
+			}
+			return "User selected: " + strings.Join(picked, ", ")
 		}
 	}
 	if len(req.Choices) > 0 && req.AllowMultiple {

@@ -73,6 +73,8 @@ type Turn struct {
 	Texts Texts
 	// LastOnly leaves out what the agent says between its tool calls.
 	LastOnly bool
+	// Asked says that the app asks for the turn: its text answers nothing in the person's place.
+	Asked bool
 }
 
 // Runtime runs a turn to its end. An error is retried when channel.IsRetryable says so.
@@ -82,6 +84,8 @@ type Runtime interface {
 	Run(ctx context.Context, turn Turn) (Answer, error)
 	// Decide answers an ask and waits for the turn it frees. ErrAskClosed means that nothing waits for this decision.
 	Decide(ctx context.Context, turn Turn, ask string, d Decision) (Answer, error)
+	// Waits says whether a turn of the person's conversation is stopped until they answer an ask.
+	Waits(ctx context.Context, instance string, person Person) (bool, error)
 	// Cancel stops the turn of a conversation, if there is one.
 	Cancel(ctx context.Context, instance string, person Person) error
 	// Upload gives the runtime a file of this person, to send with a message.
@@ -101,7 +105,9 @@ type InstanceSpec struct {
 	Texts   Texts
 	// LastOnly sends the last text of a turn, and not what the agent says between its tool calls.
 	LastOnly bool
-	Instance channel.Instance
+	// StopWords are the messages that stop the agent, besides /stop.
+	StopWords []string
+	Instance  channel.Instance
 }
 
 // Answer is what a turn says to the person, and the files it gives them.
@@ -369,11 +375,14 @@ func (h *Host) store(ctx context.Context, instance string, events []channel.Even
 		if ev.ID == "" || ev.Chat.ID == "" || ev.Sender.ID == "" {
 			return channel.Errorf(channel.CodeInvalidParams, "an event needs id, sender.id and chat.id")
 		}
+		if ev.Type == eventAsked {
+			return channel.Errorf(channel.CodeInvalidParams, "a channel gives no event of the type %q", ev.Type)
+		}
 		payload, err := json.Marshal(ev)
 		if err != nil {
 			return err
 		}
-		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: laneOf(ev), Sender: ev.Sender.ID, Key: ev.ID, Payload: payload})
+		items = append(items, cq.NewItem{Direction: cq.Inbound, Instance: instance, Chat: spec.laneOf(ev), Sender: ev.Sender.ID, Key: ev.ID, Payload: payload})
 		items = append(items, h.received(spec, ev)...)
 	}
 	if _, err := h.queue.Add(ctx, items...); err != nil {
@@ -579,7 +588,8 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	if ctx.Err() != nil {
 		return
 	}
-	if it.Direction == cq.Inbound {
+	asked := askedOf(it)
+	if it.Direction == cq.Inbound && asked == nil {
 		h.heard(ctx, it)
 	}
 	switch {
@@ -594,7 +604,11 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 		var apology []cq.NewItem
 		if it.Direction == cq.Inbound {
 			spec, _, _ := h.instance(it.Instance)
-			apology = append(h.replies(it, 0, spec.Texts.withDefaults().Failed), h.turnFailed(spec, it, err)...)
+			// The person did not ask for an asked turn: only the app hears that it failed.
+			if asked == nil {
+				apology = h.replies(it, 0, spec.Texts.withDefaults().Failed)
+			}
+			apology = append(apology, h.turnFailed(spec, it, err)...)
 		}
 		if it.Direction == cq.Outbound {
 			apology = h.sent(it, err)
@@ -663,7 +677,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	resolver := spec.Users.Mode == UsersResolver
 	if resolver {
 		// The app's server decides on a whole batch, not on each of its messages.
-		if ev, err = h.gather(ctx, spec.Batch, it, ev); err != nil {
+		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
 			return nil, err
 		}
 	}
@@ -682,18 +696,21 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		return out, nil
 	}
 	person := *verdict.Person
+	asked := askedOf(it)
+	if asked != nil {
+		asked.joins(&person)
+	}
 	if person.App != "" {
 		spec.App = person.App
 	}
-	if isStop(ev) {
+	if spec.isStop(ev) {
 		// What the person sent before is given up too: the turn at work, and the messages that wait behind it.
-		if err := h.queue.Drop(ctx, ev.Chat.ID, it); err != nil {
+		dropped, err := h.queue.Drop(ctx, ev.Chat.ID, it)
+		if err != nil {
 			return nil, channel.Temporary(0, "the messages that wait could not be stopped")
 		}
-		if person.Conversation != "" {
-			if err := h.runtime.Cancel(ctx, spec.ID, person); err != nil && !errors.Is(err, ErrNoConversation) {
-				return nil, err
-			}
+		if err := h.cancel(ctx, spec.ID, person, openAskOf(it.Link), dropped); err != nil {
+			return nil, err
 		}
 		return h.replies(it, caps.Text.MaxLength, texts.Stopped), nil
 	}
@@ -702,7 +719,7 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		defer stop()
 	}
 	if !resolver {
-		if ev, err = h.gather(ctx, spec.Batch, it, ev); err != nil {
+		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
 			return nil, err
 		}
 	}
@@ -721,12 +738,34 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		return nil, nil
 	}
 	open := openAskOf(it.Link)
-	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files, Texts: texts, LastOnly: spec.LastOnly}
-	reply, err := h.decide(ctx, ev, open, turn)
+	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files, Texts: texts, LastOnly: spec.LastOnly, Asked: asked != nil}
+	reply, err := Answer{}, errNoDecision
+	apart, placed := "", placeOf(it)
+	if placed == "" && open != nil {
+		placed = open.Conversation
+	}
+	switch {
+	case asked != nil && asked.New:
+		reply, err = h.askApart(ctx, it, asked, turn)
+		apart = asked.Conversation
+	case asked != nil:
+	case placed != "":
+		turn.Person.Conversation = placed
+		if reply, err = h.answerApart(ctx, it, ev, open, turn); errors.Is(err, errNoDecision) {
+			turn.Person.Conversation = person.Conversation
+		} else {
+			apart = placed
+		}
+	default:
+		reply, err = h.decide(ctx, ev, open, turn)
+	}
 	if errors.Is(err, errNoDecision) {
 		var told []byte
 		if it.Link != nil {
 			told = it.Link.Told
+		}
+		if asked != nil {
+			told = nil // it is for the person's next message
 		}
 		turn.Text = withTold(told, turn.Text)
 		if reply, err = h.turn(ctx, spec, ev, turn); err == nil && len(told) > 0 {
@@ -738,16 +777,61 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if err != nil {
 		return nil, err
 	}
-	asks, err := h.showAsk(ctx, it, ev.Sender.ID, caps, open, reply.Asks, texts)
-	if err != nil {
-		return nil, err
+	if asked != nil {
+		reply.Asks = slices.DeleteFunc(reply.Asks, func(a Ask) bool { return a.Ended })
+	}
+	var asks []cq.NewItem
+	// The ask that the person already had stays theirs when the app's turn asks nothing.
+	if asked == nil || len(reply.Asks) > 0 {
+		if asks, err = h.showAsk(ctx, it, ev.Sender.ID, caps, open, apart, reply.Asks, texts); err != nil {
+			return nil, err
+		}
 	}
 	turned := h.turnEnded(spec, it, turn.Person.UserID, text, reply)
-	if reply.Text == "" && len(reply.Files) == 0 && len(reply.Asks) == 0 {
+	if asked == nil && reply.Text == "" && len(reply.Files) == 0 && len(reply.Asks) == 0 {
 		reply.Text = texts.NoAnswer
 	}
 	out := append(h.replies(it, caps.Text.MaxLength, reply.Text), h.fileReplies(it, reply)...)
-	return append(append(out, asks...), turned...), nil
+	out = append(out, asks...)
+	if asked != nil {
+		out = asked.marks(out)
+	}
+	if apart != "" {
+		wrote := text
+		if asked != nil {
+			wrote = ""
+		} else if ev.Type == channel.EventChoice {
+			wrote = open.labelOf(ev.Choice)
+		}
+		if err := h.tellApart(ctx, cq.Link{Instance: spec.ID, Sender: ev.Sender.ID, UserID: person.UserID}, wrote, reply, out); err != nil {
+			return nil, err
+		}
+	}
+	return append(out, turned...), nil
+}
+
+// cancel stops the turns of a person: in their conversation, in the one that waits for them, and in those that were
+// at work apart.
+func (h *Host) cancel(ctx context.Context, instance string, person Person, open *openAsk, dropped []cq.Item) error {
+	conversations := []string{person.Conversation}
+	if open != nil {
+		conversations = append(conversations, open.Conversation)
+	}
+	for _, it := range dropped {
+		conversations = append(conversations, placeOf(it))
+	}
+	slices.Sort(conversations)
+	var failed error
+	for _, id := range slices.Compact(conversations) {
+		if id == "" {
+			continue
+		}
+		person.Conversation = id
+		if err := h.runtime.Cancel(ctx, instance, person); err != nil && !errors.Is(err, ErrNoConversation) {
+			failed = err
+		}
+	}
+	return failed
 }
 
 // reads returns the event with the parts the agent is given.

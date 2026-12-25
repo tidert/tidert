@@ -46,7 +46,7 @@ POST /v1/conversations/{id}/messages            internal/transport/server/apiv1_
                  └─ events published            → GET /v1/events, /v1/conversations/{id}/events (SSE)
 ```
 
-1. **The API.** `/v1/*` is the public API (`internal/transport/server/apiv1_*.go`). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
+1. **The API.** `/v1/*` is the public API (`internal/transport/server/apiv1_*.go`). Applications in production depend on it: a change only adds, never removes or renames ([Never break /v1](../CONTRIBUTING.md#never-break-v1)). It checks the caller's token and scopes (`apiv1_scopes.go`), then hands the message to the session handlers that the dashboard and the CLI also use.
 2. **The turn.** The engine loads the compiled app, the session state and the agent, then loops: call the model, run the tools it asks for, feed the results back, until the agent answers or stops.
 3. **Tools.** Every tool call goes through one dispatcher: policy, approvals, constraints, middleware, then the module. A tool declared with an approval pauses the turn; the turn resumes when the user decides (`POST /v1/conversations/{id}/approvals/{id}`).
 4. **Events.** Everything the turn does is written to the session's event log and published. Clients follow it over SSE and resume after a reconnection from the last event id they saw.
@@ -57,7 +57,7 @@ A turn, a message or a tool call never queries the database. Everything a turn r
 
 ## Apps and manifests
 
-An app is a YAML manifest (`schema_version: 1`): agents, their model, the modules and tools they may use, approvals, context, channels. See `examples/` and `docs-site/docs/language/`.
+An app is a YAML manifest (`schema_version: 1`): agents, their model, the modules and tools they may use, approvals, context, channels. See `examples/` and `docs/language/`.
 
 - `internal/application/compiler`: parses, validates and compiles a manifest into the definition the engine runs. Diagnostics point at the line in the YAML.
 - `internal/application/appmgr`: installs, upgrades and lists apps. `internal/application/appmgr/builtins` holds the apps that ship with the runtime (chat, Studio builder…).
@@ -70,7 +70,7 @@ A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `m
 - The daemon includes a module through a blank import in `cmd/tided/main.go`; a module that may run in a worker is also imported in `cmd/tide-worker/main.go`.
 - An app enables it under `tools.modules` and grants its tools under `tools.capabilities.grant`.
 
-To write one, follow [Write a module](../docs-site/docs/howtos/write-a-module.md). For tools that live in your own product, you do not need a module: expose them over MCP and use the `mcp` module.
+To write one, follow [Write a module](../docs/howtos/write-a-module.md). For tools that live in your own product, you do not need a module: expose them over MCP and use the `mcp` module.
 
 ## Where things live
 
@@ -92,7 +92,7 @@ To write one, follow [Write a module](../docs-site/docs/howtos/write-a-module.md
 | Background jobs, channels | `internal/application/background`, `cmd/tide-background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
-| Docs | `docs-site/` |
+| Docs | `docs/` (the pages), `docs-web/` (the site) |
 
 ## Running the tests
 
