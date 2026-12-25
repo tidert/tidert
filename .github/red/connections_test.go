@@ -116,6 +116,8 @@ func TestEnsureConnected_AServerDownAtFirstGetsItsToolsBackByItself(t *testing.T
 	if got := m.LiveTools(ctx); len(got) != 0 {
 		t.Fatalf("%d tools of a server that is down", len(got))
 	}
+	// It stays down longer than one round of attempts, and nobody asks for anything meanwhile.
+	within(t, 3*time.Second, "the server is tried again and again", func() bool { return dials.Load() > 8 })
 	up.Store(true)
 	select {
 	case o := <-told:
@@ -123,11 +125,25 @@ func TestEnsureConnected_AServerDownAtFirstGetsItsToolsBackByItself(t *testing.T
 			t.Fatalf("told about %+v", o)
 		}
 	case <-time.After(3 * time.Second):
-		m.LiveTools(ctx)
-		within(t, 3*time.Second, "the server is asked again", func() bool { return len(m.LiveTools(ctx)) == 1 })
+		t.Fatal("nobody is told that the server is back")
 	}
 	if got := m.LiveTools(ctx); len(got) != 1 {
 		t.Fatalf("%d tools once the server is back", len(got))
+	}
+}
+
+func TestHeal_AServerThatRefusesTheUserIsNotAskedForever(t *testing.T) {
+	var dials atomic.Int32
+	m := New()
+	m.pool.base, m.pool.maxWait = time.Millisecond, time.Millisecond
+	m.pool.dialFn = func(context.Context, connectSpec) (mcpConn, error) {
+		dials.Add(1)
+		return nil, classify(errors.New("401 Unauthorized"))
+	}
+	m.LiveTools(callCtx("ada", "", "", map[string]any{"web": map[string]any{"transport": "streamable_http", "url": "https://x"}}))
+	time.Sleep(100 * time.Millisecond)
+	if n := dials.Load(); n > 2 {
+		t.Fatalf("asked %d times", n)
 	}
 }
 
@@ -240,7 +256,7 @@ func TestClassify_ThePortOfAnAddressIsNotAStatus(t *testing.T) {
 		`Post "https://shop.example:443/mcp": EOF`:              -1,
 		"unexpected status 403 Forbidden":                       403,
 		"server answered: 503":                                  503,
-		`{"code":403}`:                                           403,
+		`{"code":403}`:                                          403,
 	} {
 		var te *MCPTransportError
 		if !errors.As(classify(errors.New(msg)), &te) || te.Code != code || te.Retryable != (code != 403) {

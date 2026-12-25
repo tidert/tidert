@@ -47,6 +47,8 @@ const (
 	pingTimeout = 10 * time.Second
 	// startTimeout is the time of a local server, which may have to install itself first, and of a repair.
 	startTimeout = 2 * time.Minute
+	// healWhileUsed is how long after its last use a failed connection is still opened again. The next use starts anew.
+	healWhileUsed = 5 * time.Minute
 	// relistOnRenewal is how old a list may be when its user comes with another token, which may open other tools.
 	relistOnRenewal = 30 * time.Second
 	// checksAtOnce bounds the background checks: one server that hangs then delays no other.
@@ -432,22 +434,18 @@ func (p *pool) redial(ctx context.Context, id string, enough func(*serverEntry) 
 	return old.snapshot(), lastErr
 }
 
-// heal opens a failed connection again in the background. The turns meanwhile go on without its tools, and are told
-// when they are back.
+// heal opens a failed connection again in the background, less and less often, for as long as its user is there. The
+// turns meanwhile go on without its tools, and are told when they are back.
 func (p *pool) heal(id string) {
 	p.mu.Lock()
 	e := p.entries[id]
-	due := e != nil && e.status == statusError && !p.healing[id] && !p.stopped
-	var wait time.Duration
-	stop := p.stop
-	if due {
+	start := e != nil && e.status == statusError && !p.healing[id] && !p.stopped
+	if start {
 		p.healing[id] = true
-		if e.failures > 0 {
-			wait = e.triedAt.Add(p.backoff(min(e.failures, 10))).Sub(p.now())
-		}
 	}
+	stop := p.stop
 	p.mu.Unlock()
-	if !due {
+	if !start {
 		return
 	}
 	safego.Go("mcp.heal", func() {
@@ -456,15 +454,38 @@ func (p *pool) heal(id string) {
 			delete(p.healing, id)
 			p.mu.Unlock()
 		}()
-		select {
-		case <-time.After(wait):
-		case <-stop:
-			return
+		for {
+			wait, wanted := p.nextTry(id)
+			if !wanted {
+				return
+			}
+			select {
+			case <-time.After(wait):
+			case <-stop:
+				return
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
+			_, err := p.reconnectFrom(ctx, id, nil)
+			cancel()
+			if te, ok := err.(*MCPTransportError); err == nil || (ok && !te.Retryable) {
+				return
+			}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
-		defer cancel()
-		_, _ = p.reconnectFrom(ctx, id, nil)
 	})
+}
+
+// nextTry is how long to wait before a failed connection is opened again, and whether anyone still wants it.
+func (p *pool) nextTry(id string) (time.Duration, bool) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	e := p.entries[id]
+	if e == nil || e.status != statusError || (openedOnDemand(id) && p.now().Sub(e.lastUsed()) > healWhileUsed) {
+		return 0, false
+	}
+	if e.failures == 0 {
+		return 0, true
+	}
+	return e.triedAt.Add(p.backoff(min(e.failures, 10))).Sub(p.now()), true
 }
 
 // failed marks the connection a call was lost on, and opens it again in the background.
