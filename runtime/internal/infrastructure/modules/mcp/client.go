@@ -127,7 +127,6 @@ func (c *conn) listTools(ctx context.Context) ([]*mcpsdk.Tool, error) {
 func (c *conn) callTool(ctx context.Context, name string, args any) (*mcpsdk.CallToolResult, error) {
 	var status atomic.Int32
 	params := &mcpsdk.CallToolParams{Meta: maps.Clone(callMetaFrom(ctx)), Name: name, Arguments: args}
-	c.announceCapabilities(params)
 	answersOf(ctx, params)
 	defer c.followed.follow(ctx, params)()
 	res, err := c.session.CallTool(context.WithValue(ctx, httpStatusKey{}, &status), params)

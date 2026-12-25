@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -12,32 +11,6 @@ import (
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	"github.com/tidert/tidert/runtime/pkg/module"
 )
-
-var capabilities = &mcpsdk.ClientCapabilities{Elicitation: &mcpsdk.ElicitationCapabilities{
-	Form: &mcpsdk.FormElicitationCapabilities{}, URL: &mcpsdk.URLElicitationCapabilities{},
-}}
-
-// writtenCapabilities is what each call without a session repeats to the server. The library would build and encode
-// it again for every call.
-var writtenCapabilities = func() json.RawMessage {
-	raw, err := json.Marshal(struct {
-		Elicitation *mcpsdk.ElicitationCapabilities `json:"elicitation"`
-	}{capabilities.Elicitation})
-	if err != nil {
-		panic(err)
-	}
-	return raw
-}()
-
-func (c *conn) announceCapabilities(params *mcpsdk.CallToolParams) {
-	if !c.stateless() {
-		return
-	}
-	if params.Meta == nil {
-		params.Meta = make(mcpsdk.Meta, 4)
-	}
-	params.Meta[mcpsdk.MetaKeyClientCapabilities] = writtenCapabilities
-}
 
 var errAsksElsewhere = errors.New("the server asks the user a question here, which only its tools can do")
 
