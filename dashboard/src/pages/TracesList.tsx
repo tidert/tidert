@@ -113,10 +113,10 @@ export default function TracesList() {
             className={cn("-mb-px inline-flex items-center gap-2 border-b-2 px-0 py-2.5 text-sm font-medium", view === v.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
             {v.label}
-            {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] text-amber-400">{failingTools} failing</span>}
-            {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] text-amber-400">{toReview} to review</span>}
+            {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{failingTools} failing</span>}
+            {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{toReview} to review</span>}
             {v.value === "failures" && failedSteps > 0 && <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-[10px] text-destructive">{failedSteps.toLocaleString()}</span>}
-            {v.value === "failures" && reportedProblems > 0 && <span title="Problems reported by agents" className="rounded-full bg-amber-500/15 px-1.5 font-mono text-[10px] text-amber-400">{reportedProblems.toLocaleString()}</span>}
+            {v.value === "failures" && reportedProblems > 0 && <span title="Problems reported by agents" className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{reportedProblems.toLocaleString()}</span>}
           </button>
         ))}
       </div>

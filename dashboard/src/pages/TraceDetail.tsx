@@ -154,7 +154,7 @@ export default function TraceDetail() {
         <TableError title="Could not load the trace" onRetry={() => q.refetch()} />
       ) : trace ? (
         <>
-          {q.data?.truncated && <p className="mb-3 text-sm text-amber-400">This trace has more steps than the gateway returns at once; the latest ones are not shown.</p>}
+          {q.data?.truncated && <p className="mb-3 text-sm text-warning">This trace has more steps than the gateway returns at once; the latest ones are not shown.</p>}
           <InsightStrip items={said} onFocus={focusOn} onErrors={() => setTab("errors")} />
           <TraceTabs
             trace={trace}

@@ -79,7 +79,7 @@ export default function SessionDetail() {
           <SummaryStrip events={events} messages={q.data?.analysis?.turns.length ?? 0} />
           {q.data?.analysis && <SessionAnalysis analysis={q.data.analysis} events={events} />}
           {q.data?.truncated && (
-            <p className="mb-3 mt-4 text-sm text-amber-400">This session has more calls than the gateway returns at once; the latest ones are not shown.</p>
+            <p className="mb-3 mt-4 text-sm text-warning">This session has more calls than the gateway returns at once; the latest ones are not shown.</p>
           )}
           <SessionConversation traceIds={(q.data?.analysis?.turns ?? []).map((t) => t.trace_id).filter(Boolean)} />
           <Calls events={events} />

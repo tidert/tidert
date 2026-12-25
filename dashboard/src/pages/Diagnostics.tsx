@@ -282,7 +282,7 @@ export default function Diagnostics() {
             <>
               <div className="grid gap-3 lg:grid-cols-[280px_1fr_auto]">
                 <div>
-                  <Label className="font-mono text-[10px] uppercase tracking-wider">
+                  <Label className="text-xs font-medium">
                     model / route
                   </Label>
                   <Select
@@ -317,7 +317,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider">
+                            <SelectLabel className="text-xs font-medium">
                               explicit routes ({dropdownGroups.routes.length})
                             </SelectLabel>
                             {dropdownGroups.routes.map((r) => (
@@ -334,7 +334,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider">
+                            <SelectLabel className="text-xs font-medium">
                               models w/ synthetic route ({dropdownGroups.synthetic.length})
                             </SelectLabel>
                             {dropdownGroups.synthetic.map((m) => (
@@ -353,7 +353,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider text-destructive">
+                            <SelectLabel className="text-xs font-medium text-destructive">
                               orphan ({dropdownGroups.orphans.length}) · no cred for provider
                             </SelectLabel>
                             {dropdownGroups.orphans.map((m) => (
@@ -381,7 +381,7 @@ export default function Diagnostics() {
                   )}
                 </div>
                 <div>
-                  <Label className="font-mono text-[10px] uppercase tracking-wider">message</Label>
+                  <Label className="text-xs font-medium">message</Label>
                   <Input
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
@@ -401,7 +401,7 @@ export default function Diagnostics() {
                 type="button"
                 onClick={() => setShowAdvanced((v) => !v)}
                 aria-expanded={showAdvanced}
-                className="mt-3 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                className="mt-3 flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 {showAdvanced ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                 advanced
@@ -409,7 +409,7 @@ export default function Diagnostics() {
               {showAdvanced && (
                 <div className="mt-3 grid gap-3 rounded-md border border-border bg-muted/30 p-3 lg:grid-cols-2">
                   <div>
-                    <Label className="font-mono text-[10px] uppercase tracking-wider">system prompt</Label>
+                    <Label className="text-xs font-medium">system prompt</Label>
                     <Textarea
                       value={systemPrompt}
                       onChange={(e) => setSystemPrompt(e.target.value)}
@@ -419,7 +419,7 @@ export default function Diagnostics() {
                     />
                   </div>
                   <div>
-                    <Label className="font-mono text-[10px] uppercase tracking-wider">tools (JSON array)</Label>
+                    <Label className="text-xs font-medium">tools (JSON array)</Label>
                     <Textarea
                       value={toolsJson}
                       onChange={(e) => setToolsJson(e.target.value)}
@@ -429,7 +429,7 @@ export default function Diagnostics() {
                     />
                   </div>
                   <div>
-                    <Label className="font-mono text-[10px] uppercase tracking-wider">temperature</Label>
+                    <Label className="text-xs font-medium">temperature</Label>
                     <Input
                       value={temperature}
                       onChange={(e) => setTemperature(e.target.value)}
@@ -438,7 +438,7 @@ export default function Diagnostics() {
                     />
                   </div>
                   <div>
-                    <Label className="font-mono text-[10px] uppercase tracking-wider">max_tokens</Label>
+                    <Label className="text-xs font-medium">max_tokens</Label>
                     <Input
                       value={maxTokens}
                       onChange={(e) => setMaxTokens(e.target.value)}
@@ -545,7 +545,7 @@ export default function Diagnostics() {
             <>
               <div className="grid gap-3 lg:grid-cols-[1fr_280px_auto]">
                 <div>
-                  <Label className="font-mono text-[10px] uppercase tracking-wider">audio file</Label>
+                  <Label className="text-xs font-medium">audio file</Label>
                   <Input
                     type="file"
                     accept="audio/*"
@@ -554,7 +554,7 @@ export default function Diagnostics() {
                   />
                 </div>
                 <div>
-                  <Label className="font-mono text-[10px] uppercase tracking-wider">
+                  <Label className="text-xs font-medium">
                     model / route
                   </Label>
                   <Select
@@ -589,7 +589,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider">
+                            <SelectLabel className="text-xs font-medium">
                               explicit routes ({dropdownGroups.routes.length})
                             </SelectLabel>
                             {dropdownGroups.routes.map((r) => (
@@ -606,7 +606,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider">
+                            <SelectLabel className="text-xs font-medium">
                               models w/ synthetic route ({dropdownGroups.synthetic.length})
                             </SelectLabel>
                             {dropdownGroups.synthetic.map((m) => (
@@ -625,7 +625,7 @@ export default function Diagnostics() {
                         <>
                           <SelectSeparator />
                           <SelectGroup>
-                            <SelectLabel className="font-mono text-[9px] uppercase tracking-wider text-destructive">
+                            <SelectLabel className="text-xs font-medium text-destructive">
                               orphan ({dropdownGroups.orphans.length}) · no cred for provider
                             </SelectLabel>
                             {dropdownGroups.orphans.map((m) => (
@@ -665,7 +665,7 @@ export default function Diagnostics() {
               </div>
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
                 <div>
-                  <Label className="font-mono text-[10px] uppercase tracking-wider">
+                  <Label className="text-xs font-medium">
                     language hint (ISO-639-1, optional)
                   </Label>
                   <Input
@@ -756,7 +756,7 @@ function Card({
   return (
     <div className={`surface rounded-lg p-4 ${className}`}>
       <div className="mb-3">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           {icon}
           <span>{title}</span>
         </div>

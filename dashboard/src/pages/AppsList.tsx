@@ -112,7 +112,7 @@ export default function AppsList() {
           <Paged rows={apps}>{(pageRows) => (
           <table className="w-full text-base">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-              <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
                 <th className="px-4 py-3 font-normal min-w-[200px]">app</th>
                 <SortHead label="requests" k="requests" cur={sortKey} dir={sortDir} onClick={toggleSort} />
                 <SortHead label="tokens" k="tokens_total" cur={sortKey} dir={sortDir} onClick={toggleSort} />

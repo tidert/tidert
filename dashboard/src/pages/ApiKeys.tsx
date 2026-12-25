@@ -74,7 +74,7 @@ export default function ApiKeys() {
     <Paged rows={keys}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left text-xs font-medium text-foreground backdrop-blur">
               <tr>
                 <th className="px-4 py-3 min-w-[160px]">name</th>
                 <th className="px-4 py-3 min-w-[220px]">prefix</th>
@@ -306,7 +306,7 @@ function CreateKeyDialog({
               ))}
             </div>
             {scopes.length === 0 && (
-              <p className="text-xs text-amber-600">
+              <p className="text-xs text-warning">
                 Without scopes the key can still authenticate but will be refused on every gated endpoint.
               </p>
             )}
@@ -372,7 +372,7 @@ function RevealSecretDialog({
             </span>
           </DialogDescription>
         </DialogHeader>
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+        <div className="rounded-md border border-warning/30 bg-warning/5 p-3 text-xs text-warning dark:text-warning">
           <AlertTriangle className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom" />
           Treat this token like a password. Anyone with it can act as you on the gateway.
         </div>
@@ -443,7 +443,7 @@ function StatsDialog({ keyId, onClose }: { keyId: string; onClose: () => void })
             <Paged rows={data.by_provider}>{(pageRows) => (
             <div className="rounded-md border border-border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="bg-muted/40 text-left text-xs font-medium text-foreground">
                   <tr>
                     <th className="px-3 py-2">provider</th>
                     <th className="px-3 py-2 text-right">calls</th>
@@ -487,7 +487,7 @@ function StatsDialog({ keyId, onClose }: { keyId: string; onClose: () => void })
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-border bg-muted/30 p-3">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums">{value}</div>
     </div>
   );

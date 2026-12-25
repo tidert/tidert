@@ -275,7 +275,7 @@ export function DeviceFlowDialog({
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Polling every {phase.flow.interval}s...
               </span>
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 Expires in {Math.floor(secondsLeft / 60)}:
                 {String(secondsLeft % 60).padStart(2, "0")}
               </span>

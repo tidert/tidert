@@ -109,14 +109,14 @@ export default function Audit() {
             <button
               type="button"
               onClick={() => setActiveKinds([])}
-              className="ml-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+              className="ml-1 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               clear
             </button>
           )}
         </div>
 
-        <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <span className="ml-2 text-xs font-medium text-muted-foreground">
           window
         </span>
         <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
@@ -133,7 +133,7 @@ export default function Audit() {
           </SelectContent>
         </Select>
 
-        <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <span className="ml-2 text-xs font-medium text-muted-foreground">
           limit
         </span>
         <Select value={String(limit)} onValueChange={(v) => setLimit(Number(v))}>
@@ -231,7 +231,7 @@ function Row({
           <div className="flex items-center gap-2">
             <Badge
               variant="outline"
-              className="font-mono text-[9px] uppercase"
+              className="text-xs font-medium"
             >
               {evt.kind.replace("_", " ")}
             </Badge>

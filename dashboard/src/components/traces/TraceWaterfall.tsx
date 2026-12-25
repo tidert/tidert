@@ -316,13 +316,13 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             const toolCtx = s.kind === "tool" || s.kind === "handoff" ? growth.byTool.get(s.id) : undefined;
             const label = running ? "" : s.kind === "model" ? `${dur(s.end - s.start)} · ${usd(s.cost)}` : s.kind === "agent" || s.kind === "handoff" ? `${dur(s.end - s.start)} · ${usd(s.total)}` : dur(s.end - s.start);
             const ctxNote = running ? null : point ? (
-              <span className={cn("ml-1.5", point.added < 0 ? "text-amber-400" : "text-sky-400/90")}>
+              <span className={cn("ml-1.5", point.added < 0 ? "text-warning" : "text-info/90")}>
                 · ctx {tok(point.tokens)}{point.added !== 0 && ` (${point.added > 0 ? "+" : "−"}${tok(Math.abs(point.added))}${point.added < 0 ? " shrank" : ""})`}
               </span>
             ) : toolCtx && toolCtx.measured && toolCtx.added > 0 ? (
-              <span className="ml-1.5 text-sky-400/90" title="How many more input tokens the next model call read, as the provider counted them">· +{tok(toolCtx.added)} ctx</span>
+              <span className="ml-1.5 text-info/90" title="How many more input tokens the next model call read, as the provider counted them">· +{tok(toolCtx.added)} ctx</span>
             ) : toolCtx && toolCtx.group > 1 && toolCtx.groupAdded > 0 && toolCtx.lastOfGroup ? (
-              <span className="ml-1.5 text-sky-400/80" title="How many more input tokens the next model call read, as the provider counted them, for the tools that ran together">· these {toolCtx.group} tools +{tok(toolCtx.groupAdded)} ctx</span>
+              <span className="ml-1.5 text-info/80" title="How many more input tokens the next model call read, as the provider counted them, for the tools that ran together">· these {toolCtx.group} tools +{tok(toolCtx.groupAdded)} ctx</span>
             ) : null;
             return (
               <div
@@ -372,7 +372,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                     {s.detail && s.kind !== "tool" && <span className="ml-1.5 font-normal text-muted-foreground">{s.detail}</span>}
                   </span>
                   {s.endedOnError && !running && <span className="ml-auto flex-none text-xs text-destructive">ended on an error</span>}
-                  {reportOf(s) && <span className={cn("flex-none text-xs text-amber-400", !s.endedOnError && "ml-auto")} title={reportOf(s)!.summary}>reported a problem</span>}
+                  {reportOf(s) && <span className={cn("flex-none text-xs text-warning", !s.endedOnError && "ml-auto")} title={reportOf(s)!.summary}>reported a problem</span>}
                 </div>
                 <div className="relative h-full" style={{ backgroundImage: "linear-gradient(to right, hsl(var(--border) / .5) 1px, transparent 1px)", backgroundSize: "20% 100%" }}>
                   {s.start <= now && (
@@ -386,7 +386,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                         <span className="pointer-events-none absolute top-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground max-sm:hidden" style={right ? { right: `${100 - pct(s.start) + 0.8}%` } : { left: `calc(${pct(s.start) + w}% + 6px)` }}>
                           {label}
                           {ctxNote}
-                          {trace.slowestModel === s.id && <span className="ml-2 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 text-[11px] font-medium text-amber-400">Slowest</span>}
+                          {trace.slowestModel === s.id && <span className="ml-2 rounded-full border border-warning/40 bg-warning/15 px-2 text-[11px] font-medium text-warning">Slowest</span>}
                         </span>
                       )}
                       {s.events.map((ev, n) => {
@@ -422,8 +422,8 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         <Legend hatched label="Waiting" />
         <Legend color={BAD} label="Failed" />
         <span className="inline-flex items-center gap-1"><RotateCcw className="h-3 w-3" /> Succeeded after a failure</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-[#f5a524]" />Compaction</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-[#b07cff]" />Summary</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-chart-3" />Compaction</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-2 rotate-45 rounded-[1px] bg-chart-4" />Summary</span>
         <span className="ml-auto hidden items-center gap-3 md:inline-flex">
           <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">/</kbd> search</span>
           <span><kbd className="rounded border border-border px-1 font-mono text-[10px]">↑</kbd><kbd className="ml-0.5 rounded border border-border px-1 font-mono text-[10px]">↓</kbd> move</span>

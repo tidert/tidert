@@ -47,7 +47,7 @@ const current = (r: AlertRule) => (r.kind === "cost" ? `$${r.value.toFixed(2)}` 
 function StateBadge({ r }: { r: AlertRule }) {
   if (!r.enabled) return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">off</span>;
   if (r.state === "firing") return <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">firing</span>;
-  return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-400">ok</span>;
+  return <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success">ok</span>;
 }
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm";
@@ -199,7 +199,7 @@ function ChannelRow({ c, used }: { c: AlertChannel; used: number }) {
       <span className="text-xs text-muted-foreground">{used ? `${used} rule${used > 1 ? "s" : ""}` : "no rule yet"}</span>
       <span className="ml-auto flex items-center gap-3 text-xs">
         {result && (result.delivered
-          ? <span className="inline-flex items-center gap-1 text-emerald-400"><Check className="h-3.5 w-3.5" />Delivered</span>
+          ? <span className="inline-flex items-center gap-1 text-success"><Check className="h-3.5 w-3.5" />Delivered</span>
           : <span className="max-w-md truncate text-destructive" title={result.error}>Not delivered: {result.error}</span>)}
         {test.error && <span className="text-destructive">{errText(test.error)}</span>}
         <Button size="sm" variant="outline" className="h-7" disabled={test.isPending} onClick={() => test.mutate(c.id)}><Send className="mr-1 h-3.5 w-3.5" />Send a test</Button>
@@ -223,7 +223,7 @@ function RuleRow({ r, channel, onEdit }: { r: AlertRule; channel?: AlertChannel;
       <td className="px-3 py-2.5"><StateBadge r={r} /></td>
       <td className="px-3 py-2.5 font-medium">{r.name}<span className="block text-xs font-normal text-muted-foreground">{kindOf(r.kind).label}</span></td>
       <td className="px-3 py-2.5 text-sm">{condition(r)}</td>
-      <td className={cn("px-3 py-2.5 font-mono text-sm tabular-nums", r.state === "firing" && r.enabled && "text-destructive")}>
+      <td className={cn("px-3 py-2.5 text-sm tabular-nums", r.state === "firing" && r.enabled && "text-destructive")}>
         {r.checked_at ? current(r) : "—"}
         {r.checked_at && <span className="block font-sans text-[11px] text-muted-foreground">checked {new Date(r.checked_at).toLocaleTimeString()}</span>}
       </td>
@@ -277,7 +277,7 @@ function History({ rules }: { rules: AlertRule[] }) {
             <li key={e.id} className="px-4 py-2 text-sm">
               <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>
                 <span className="w-40 shrink-0 text-xs tabular-nums text-muted-foreground">{new Date(e.at).toLocaleString()}</span>
-                <span className={cn("w-24 shrink-0 text-xs", e.kind === "resolved" ? "text-emerald-400" : "text-destructive")}>{EVENT_LABEL[e.kind] ?? e.kind}</span>
+                <span className={cn("w-24 shrink-0 text-xs", e.kind === "resolved" ? "text-success" : "text-destructive")}>{EVENT_LABEL[e.kind] ?? e.kind}</span>
                 <span className="min-w-0 flex-1 truncate">{name(e.rule_id)}</span>
                 {e.delivered ? <span className="text-xs text-muted-foreground">delivered</span> : <span className="max-w-xs truncate text-xs text-destructive" title={e.error}>not delivered: {e.error}</span>}
               </button>
@@ -312,8 +312,8 @@ export default function Alerts() {
       <SectionHeader label="Alerts" description="Tell your team when tools fail, agents get blocked, users rate answers badly or spend climbs." />
       {q.isLoading ? <TableLoading rows={6} /> : q.error ? <TableError title="Could not load the alerts" description={errText(q.error)} onRetry={() => q.refetch()} /> : d && (
         <div className="space-y-4">
-          {d.interval_seconds === 0 && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">The gateway does not check rules on its own: TIDE_GATEWAY_ALERTS_INTERVAL_S is 0. Rules only run when you press Check now.</p>}
-          {!d.traces_enabled && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-300">Traces are off on this gateway (TIDE_GATEWAY_TRACES), so only spend rules have something to watch.</p>}
+          {d.interval_seconds === 0 && <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">The gateway does not check rules on its own: TIDE_GATEWAY_ALERTS_INTERVAL_S is 0. Rules only run when you press Check now.</p>}
+          {!d.traces_enabled && <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">Traces are off on this gateway (TIDE_GATEWAY_TRACES), so only spend rules have something to watch.</p>}
           {!d.dashboard_linked && <p className="text-xs text-muted-foreground">Set TIDE_GATEWAY_DASHBOARD_URL on the gateway so each alert links to the trace behind it.</p>}
 
           <section className="overflow-hidden rounded-xl border border-border bg-card">
@@ -346,7 +346,7 @@ export default function Alerts() {
               <h3 className="text-sm font-medium">Channels</h3>
               <Button size="sm" variant="outline" disabled={!d.can_add_channels} title={d.can_add_channels ? undefined : "Set TIDE_GATEWAY_MASTER_KEY on the gateway"} onClick={() => setAddingChannel("plain")}><BellRing className="mr-1 h-4 w-4" />Add channel</Button>
             </div>
-            {!d.can_add_channels && <p className="px-4 pt-3 text-sm text-amber-300">Channels keep their URL or token encrypted: set TIDE_GATEWAY_MASTER_KEY on the gateway to add one.</p>}
+            {!d.can_add_channels && <p className="px-4 pt-3 text-sm text-warning">Channels keep their URL or token encrypted: set TIDE_GATEWAY_MASTER_KEY on the gateway to add one.</p>}
             {!channels.length ? <TableEmpty title="No channel yet" description="Slack, Telegram or any URL that takes a JSON POST." /> : (
               <ul className="divide-y divide-border/60">{channels.map((c) => <ChannelRow key={c.id} c={c} used={rules.filter((r) => r.channel_id === c.id).length} />)}</ul>
             )}

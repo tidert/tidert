@@ -53,7 +53,7 @@ export function ToolExchange({ trace, step }: { trace: Trace; step: Step }) {
   return <ToolCallTabs def={def} issues={issues} args={ex.args} result={ex.result} hasNext={!!next} />;
 }
 
-const KIND = { added: "text-emerald-400", changed: "text-amber-400", removed: "text-destructive" } as const;
+const KIND = { added: "text-success", changed: "text-warning", removed: "text-destructive" } as const;
 
 /** What changed in the messages this agent's model received since its previous call: what was added, shortened, rewritten or dropped. */
 export function ContextDiff({ trace, step }: { trace: Trace; step: Step }) {
@@ -79,7 +79,7 @@ export function ContextDiff({ trace, step }: { trace: Trace; step: Step }) {
       <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
         {d.changes.map((c) => (
           <li key={`${c.kind}${c.index}`} className="rounded-md border border-border bg-background/50 px-2.5 py-2">
-            <div className="mb-1 flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider">
+            <div className="mb-1 flex items-center gap-2 text-xs font-medium">
               <span className={KIND[c.kind]}>{c.kind === "changed" && c.after < c.before ? "shortened" : c.kind}</span>
               <span className="text-muted-foreground">#{c.index + 1} {c.role}</span>
               <span className="ml-auto normal-case tracking-normal text-muted-foreground">
@@ -112,7 +112,7 @@ function ToolSchema({ def, issues }: { def: ToolDef | undefined; issues: Issue[]
                   {f.path.split(".").pop()}
                   {f.required && <span className="ml-1 text-destructive" title="required">*</span>}
                 </td>
-                <td className="whitespace-nowrap py-1 pr-2 font-mono text-sky-400/90">{f.enum ? f.enum.map((e) => JSON.stringify(e)).join(" | ") : f.type}</td>
+                <td className="whitespace-nowrap py-1 pr-2 font-mono text-info/90">{f.enum ? f.enum.map((e) => JSON.stringify(e)).join(" | ") : f.type}</td>
                 <td className="py-1 text-muted-foreground">{f.description}</td>
               </tr>
             ))}
@@ -140,8 +140,8 @@ function ResultShape({ text, open: always }: { text: string; open?: boolean }) {
         {page.map((f, n) => (
           <tr key={n} className="border-t border-border/60 align-top">
             <td className="py-1 pr-2 font-mono" style={{ paddingLeft: f.depth * 12 }}>{f.path.split(".").pop()}</td>
-            <td className="whitespace-nowrap py-1 pr-2 font-mono text-sky-400/90">{f.type}</td>
-            <td className={cn("break-all py-1 font-mono", f.sample === "null" || f.sample === '""' ? "text-amber-400" : "text-muted-foreground")}>{f.sample}</td>
+            <td className="whitespace-nowrap py-1 pr-2 font-mono text-info/90">{f.type}</td>
+            <td className={cn("break-all py-1 font-mono", f.sample === "null" || f.sample === '""' ? "text-warning" : "text-muted-foreground")}>{f.sample}</td>
           </tr>
         ))}
       </tbody>
@@ -204,7 +204,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
         {tabs.map(([t, text]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-0.5 pb-1", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {text}
-            {t === "input" && def && args != null && <span className={cn("ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle", bad ? "bg-destructive" : "bg-emerald-400")} />}
+            {t === "input" && def && args != null && <span className={cn("ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle", bad ? "bg-destructive" : "bg-success")} />}
           </button>
         ))}
       </div>
@@ -214,7 +214,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11.5px] text-muted-foreground">
               Arguments the model sent
-              {def && args != null && (bad ? <span className="ml-2 rounded border border-destructive/40 px-1.5 text-[10.5px] text-destructive">do not match the schema</span> : <span className="ml-2 rounded border border-emerald-500/40 px-1.5 text-[10.5px] text-emerald-400">match the schema</span>)}
+              {def && args != null && (bad ? <span className="ml-2 rounded border border-destructive/40 px-1.5 text-[10.5px] text-destructive">do not match the schema</span> : <span className="ml-2 rounded border border-success/40 px-1.5 text-[10.5px] text-success">match the schema</span>)}
             </span>
             {args != null && <Toggle<"json" | "table"> label="Input view" value={inView} onChange={setInView} options={[["json", "JSON"], ["table", "Table"]]} />}
           </div>
@@ -232,7 +232,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
                     return (
                       <tr key={f.path} className={cn("border-t border-border/60 align-top", flagged.has(f.path) && "bg-destructive/10")}>
                         <td className="py-1 pr-2 font-mono" style={{ paddingLeft: f.depth * 12 }}>{f.path.split(".").pop()}{f.required && <span className="ml-1 text-destructive" title="required">*</span>}</td>
-                        <td className="whitespace-nowrap py-1 pr-2 font-mono text-sky-400/90">{f.enum ? f.enum.map((e) => JSON.stringify(e)).join(" | ") : f.type}</td>
+                        <td className="whitespace-nowrap py-1 pr-2 font-mono text-info/90">{f.enum ? f.enum.map((e) => JSON.stringify(e)).join(" | ") : f.type}</td>
                         <td className={cn("break-all py-1 font-mono", v.found ? "" : "text-muted-foreground")}>{v.found ? short(v.value) : "—"}</td>
                       </tr>
                     );
@@ -245,7 +245,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
           )}
           {issues.length > 0 && (
             <ul className="space-y-0.5">
-              {issues.map((i, n) => <li key={n} className={cn("text-[12px]", i.kind === "unknown" ? "text-amber-400" : "text-destructive")}>• {i.message}</li>)}
+              {issues.map((i, n) => <li key={n} className={cn("text-[12px]", i.kind === "unknown" ? "text-warning" : "text-destructive")}>• {i.message}</li>)}
             </ul>
           )}
         </div>

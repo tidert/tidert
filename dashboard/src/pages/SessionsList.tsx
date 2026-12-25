@@ -151,7 +151,7 @@ export default function SessionsList() {
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <div className="flex min-w-[220px] max-w-md flex-1 flex-col gap-1">
-          <label htmlFor="sessions-text" className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">search</label>
+          <label htmlFor="sessions-text" className="text-xs font-medium text-muted-foreground">search</label>
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -171,7 +171,7 @@ export default function SessionsList() {
         <SearchPicker label="user" placeholder="Any user" options={userOptions} value={userIdFilter} onSelect={setUserIdFilter} />
         <SearchPicker label="app" placeholder="Any app" options={appOptions} value={appIdFilter} onSelect={setAppIdFilter} />
         <div className="flex flex-col gap-1">
-          <span aria-hidden className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">status</span>
+          <span aria-hidden className="text-xs font-medium text-muted-foreground">status</span>
           <Button variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => setErrorsOnly(!errorsOnly)} className="h-8 gap-1 px-3 font-mono text-xs font-normal">
             <AlertTriangle className="h-3 w-3" />
             With errors

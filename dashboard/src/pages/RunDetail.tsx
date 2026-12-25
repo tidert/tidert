@@ -80,7 +80,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
   return (
     <section className="rounded-lg border border-border/40 bg-card/30">
       <header className="border-b border-border/30 px-5 py-3">
-        <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="text-xs font-medium text-muted-foreground">
           timeline
         </div>
         <h3 className="text-base font-semibold tracking-tight">
@@ -91,7 +91,7 @@ function Timeline({ events }: { events: UsageEvent[] }) {
       <TableScroll maxHeight="70vh" surface={false}>
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-            <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
               <th className="px-3 py-2 font-normal min-w-[100px]" title="Event timestamp (local time)">ts</th>
               <th className="px-3 py-2 font-normal min-w-[120px]">app</th>
               <th className="px-3 py-2 font-normal min-w-[120px]">agent</th>
@@ -226,7 +226,7 @@ function Stat({
     <div className="rounded-md border border-border/30 bg-background/40 p-3">
       <div className="flex items-center gap-2">
         {Icon && <Icon className="h-3 w-3 text-muted-foreground" />}
-        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
       </div>

@@ -125,7 +125,7 @@ export function UpstreamModelsPanel({
           onChange={(e) => setFilter(e.target.value)}
           className="h-8 text-xs"
         />
-        <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+        <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
           {filter ? `${filtered.length}/${rows.length}` : `${rows.length}`}
         </span>
       </div>

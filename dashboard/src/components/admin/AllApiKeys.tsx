@@ -109,7 +109,7 @@ export function AllApiKeys() {
         <Paged rows={sorted}>{(pageRows) => (
         <TableScroll maxHeight="70vh" className="mt-4">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left text-xs font-medium text-foreground backdrop-blur">
               <tr>
                 <th className="px-4 py-3 min-w-[220px]">user</th>
                 <th className="px-4 py-3 min-w-[140px]">name</th>

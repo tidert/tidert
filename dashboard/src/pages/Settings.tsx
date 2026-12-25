@@ -112,7 +112,7 @@ export default function SettingsPage() {
           return (
             <section key={group} className="rounded-lg border border-border/40 bg-card/30 p-5">
               <header className="mb-4">
-                <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                <div className="text-xs font-medium text-muted-foreground">
                   group
                 </div>
                 <h3 className="text-lg font-semibold tracking-tight">
@@ -193,7 +193,7 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">{flag.description}</p>
           {flag.restart_required && flag.restart_reason && (
-            <p className="mt-0.5 font-mono text-[10px] text-amber-500/80">
+            <p className="mt-0.5 font-mono text-[10px] text-warning/80">
               {flag.restart_reason}
             </p>
           )}

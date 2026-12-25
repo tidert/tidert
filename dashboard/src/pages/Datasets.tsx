@@ -136,7 +136,7 @@ function StepCard({ s }: { s: CaseStep }) {
         <Wrench className="h-3 w-3 text-muted-foreground" />
         <span className="font-mono font-medium">{s.tool}</span>
         {s.error && <span className="text-destructive">failed</span>}
-        {s.missed && <span className="text-amber-400">result not kept</span>}
+        {s.missed && <span className="text-warning">result not kept</span>}
       </div>
       <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-muted-foreground">{pretty(s.args)}</pre>
       {s.result && <pre className={cn("mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all border-t border-border/60 pt-1.5 font-mono text-[11px]", s.error && "text-destructive")}>{pretty(s.result)}</pre>}
@@ -179,8 +179,8 @@ function CaseSheet({ dataset, c, onClose }: { dataset: number; c: DatasetCase | 
             <div className="mt-4 space-y-4">
               {c.note && <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm"><span className="text-muted-foreground">Note: </span>{c.note}</p>}
               {c.gaps.length > 0 && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
-                  <p className="mb-1 flex items-center gap-1.5 font-medium text-amber-400"><AlertTriangle className="h-3.5 w-3.5" /> Not everything was kept</p>
+                <div className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+                  <p className="mb-1 flex items-center gap-1.5 font-medium text-warning"><AlertTriangle className="h-3.5 w-3.5" /> Not everything was kept</p>
                   <ul className="list-disc pl-5 text-xs text-muted-foreground">{c.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
                 </div>
               )}
@@ -252,8 +252,8 @@ export function DatasetDetail() {
                   <td className="px-3 py-2 text-right tabular-nums">{usd(c.source_cost_usd)}</td>
                   <td className="px-3 py-2 text-xs">
                     {c.complete
-                      ? <span className="inline-flex items-center gap-1 text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /> complete</span>
-                      : <span className="inline-flex items-center gap-1 text-amber-400" title={c.gaps.join("\n")}><AlertTriangle className="h-3.5 w-3.5" /> partial</span>}
+                      ? <span className="inline-flex items-center gap-1 text-success"><CheckCircle2 className="h-3.5 w-3.5" /> complete</span>
+                      : <span className="inline-flex items-center gap-1 text-warning" title={c.gaps.join("\n")}><AlertTriangle className="h-3.5 w-3.5" /> partial</span>}
                     {c.events_bytes > 0 && <span className="ml-1 inline-flex items-center text-muted-foreground" title="The runtime's own recording is stored"><Database className="h-3 w-3" /></span>}
                   </td>
                   <td className="px-3 py-2 text-right">

@@ -37,7 +37,7 @@ export function TableEmpty({
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
       <Icon className="h-6 w-6 text-muted-foreground/70" />
-      <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+      <div className="text-xs font-medium text-muted-foreground">
         {title}
       </div>
       {description && (
@@ -61,7 +61,7 @@ export function TableError({
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
       <AlertCircle className="h-6 w-6 text-destructive" />
-      <div className="font-mono text-xs uppercase tracking-wider text-destructive">
+      <div className="text-xs font-medium text-destructive">
         {title}
       </div>
       {description && (
@@ -72,7 +72,7 @@ export function TableError({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-2 rounded border border-border px-3 py-1 font-mono text-[10px] uppercase tracking-wider hover:bg-secondary"
+          className="mt-2 rounded border border-border px-3 py-1 text-xs font-medium hover:bg-secondary"
         >
           Retry
         </button>

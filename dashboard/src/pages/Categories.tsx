@@ -60,7 +60,7 @@ export default function CategoriesPage() {
         </div>
       ) : (
         <div className="mt-4 surface rounded-lg">
-          <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 text-xs font-medium text-muted-foreground">
             <div>slug · name</div>
             <div>description</div>
             <div className="text-right">fails before block</div>
@@ -115,14 +115,14 @@ function CategoryRow({ cat }: { cat: CredentialCategory }) {
       <div className="text-xs text-muted-foreground truncate" title={cat.description}>
         {cat.description || <span className="italic">(no description)</span>}
       </div>
-      <div className="text-right font-mono text-sm tabular-nums">
+      <div className="text-right text-sm tabular-nums">
         {cat.fails_before_block}
         {cat.fails_before_block === 1 && (
           <span className="ml-1 text-[10px] text-warning">fail-fast</span>
         )}
       </div>
-      <div className="text-right font-mono text-sm tabular-nums">{cat.default_cooldown_s}s</div>
-      <div className="text-right font-mono text-sm tabular-nums">{cat.max_attempts}</div>
+      <div className="text-right text-sm tabular-nums">{cat.default_cooldown_s}s</div>
+      <div className="text-right text-sm tabular-nums">{cat.max_attempts}</div>
       <div className="flex items-center justify-end gap-1">
         <Dialog open={editing} onOpenChange={setEditing}>
           <DialogTrigger asChild>

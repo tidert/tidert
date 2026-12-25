@@ -79,7 +79,7 @@ function RouteTestButton({ routeId }: { routeId: string }) {
               {!result ? (
                 <Activity className="h-4 w-4 animate-pulse" />
               ) : result.ok ? (
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                <CheckCircle2 className="h-5 w-5 text-success" />
               ) : (
                 <XCircle className="h-5 w-5 text-destructive" />
               )}
@@ -111,7 +111,7 @@ function RouteTestButton({ routeId }: { routeId: string }) {
                   </div>
                   {result.response_preview && (
                     <div>
-                      <div className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">
+                      <div className="mb-1 text-xs font-medium text-muted-foreground">
                         response preview
                       </div>
                       <div className="rounded-md border border-border/40 bg-muted/30 p-3 text-sm">
@@ -127,7 +127,7 @@ function RouteTestButton({ routeId }: { routeId: string }) {
                     <RouteTestStat label="http_status" value={String(result.http_status)} accent="destructive" />
                   )}
                   <div>
-                    <div className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">
+                    <div className="mb-1 text-xs font-medium text-muted-foreground">
                       error
                     </div>
                     <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
@@ -156,7 +156,7 @@ function RouteTestStat({
 }: { label: string; value?: string; accent?: "destructive" }) {
   return (
     <div className="rounded-md border border-border/30 bg-background/40 p-2">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+      <div className="text-xs font-medium text-muted-foreground">
         {label}
       </div>
       <div className={`text-sm font-semibold ${accent === "destructive" ? "text-destructive" : ""}`}>
@@ -701,7 +701,7 @@ export default function Routing() {
                 <X className="h-4 w-4" />
               </button>
             )}
-            <span className="absolute right-10 top-1/2 -translate-y-1/2 font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span className="absolute right-10 top-1/2 -translate-y-1/2 text-[10px] tabular-nums text-muted-foreground">
               {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
             </span>
           </div>
@@ -726,7 +726,7 @@ export default function Routing() {
                     <code className="font-mono text-sm font-medium">
                       {m.alias}
                     </code>
-                    <span className="ml-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <span className="ml-2 text-xs font-medium text-muted-foreground">
                       → {m.provider_slug} · {m.real_model_id}
                     </span>
                   </div>

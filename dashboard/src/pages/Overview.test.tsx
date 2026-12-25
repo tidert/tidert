@@ -77,7 +77,7 @@ describe("overview", () => {
       </QueryClientProvider>,
     );
     expect(screen.getAllByText("$30.00").length).toBeGreaterThan(0);
-    const card = (label: string) => screen.getAllByText(label).find((e) => e.className.includes("uppercase"))!.parentElement!;
+    const card = (label: string) => screen.getByRole("group", { name: label });
     const spend = card("Spend");
     expect(spend).toHaveTextContent("$30.00");
     expect(spend).toHaveTextContent("+50%vs the 30 days before");

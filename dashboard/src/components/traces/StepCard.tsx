@@ -40,7 +40,7 @@ export function PromptParts({ parts }: { parts: PromptBreakdown }) {
       {rows.map(([label, n]) => (
         <div key={label} className="flex items-center gap-2 text-[12.5px]">
           <span className="w-40 flex-none truncate text-muted-foreground">{label}</span>
-          <span className="h-[5px] flex-1 overflow-hidden rounded-full bg-border"><i className="block h-full bg-[#7c8cff]" style={{ width: `${(n / total) * 100}%` }} /></span>
+          <span className="h-[5px] flex-1 overflow-hidden rounded-full bg-border"><i className="block h-full bg-chart-1" style={{ width: `${(n / total) * 100}%` }} /></span>
           <span className="w-16 flex-none text-right tabular-nums">{tok(n)}</span>
         </div>
       ))}
@@ -76,7 +76,7 @@ function status(s: Step, running: boolean): [string, string] {
   if (running) return ["Running", "hsl(var(--muted-foreground))"];
   if (s.endedOnError) return ["Ended on an error", "hsl(var(--destructive))"];
   if (s.error) return ["Failed", "hsl(var(--destructive))"];
-  if (s.retry) return ["Succeeded after a failure", "#b07cff"];
+  if (s.retry) return ["Succeeded after a failure", "hsl(var(--chart-4))"];
   return ["Done", "hsl(var(--primary))"];
 }
 
@@ -179,9 +179,9 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
           <div className="col-span-3">
             <div className="text-[11.5px] text-muted-foreground">Input: {Math.round(cache * 100)}% read from cache, {tok(s.cacheWrite)} written to it, {tok(freshInput(s))} sent fresh</div>
             <div className="mt-1.5 flex h-[5px] overflow-hidden rounded-full bg-border">
-              <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheRead / s.tokensIn) * 100 : 0}%`, background: "#3ecf8e" }} />
-              <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheWrite / s.tokensIn) * 100 : 0}%`, background: "#f5a524" }} />
-              <i className="block h-full" style={{ width: `${s.tokensIn ? (freshInput(s) / s.tokensIn) * 100 : 0}%`, background: "#7c8cff" }} />
+              <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheRead / s.tokensIn) * 100 : 0}%`, background: "hsl(var(--chart-2))" }} />
+              <i className="block h-full" style={{ width: `${s.tokensIn ? (s.cacheWrite / s.tokensIn) * 100 : 0}%`, background: "hsl(var(--chart-3))" }} />
+              <i className="block h-full" style={{ width: `${s.tokensIn ? (freshInput(s) / s.tokensIn) * 100 : 0}%`, background: "hsl(var(--chart-1))" }} />
             </div>
           </div>
         )}
@@ -209,7 +209,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
         <Section title="Context">
           <ContextFlow before={toolContext.before} after={toolContext.after} />
           <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-            {toolContext.groupAdded < 0 ? <>The next model call read <span className="font-medium text-sky-400">{tok(-toolContext.groupAdded)}</span> fewer input tokens than the one before: earlier messages were trimmed or compacted</> : <>The next model call read <span className="font-medium text-sky-400">+{tok(toolContext.groupAdded)}</span> more input tokens than the one before, as the provider counted them: the agent's message asking for {toolContext.group > 1 ? "these tools" : "this tool"} and {toolContext.group > 1 ? "their results" : "its result"}</>}
+            {toolContext.groupAdded < 0 ? <>The next model call read <span className="font-medium text-info">{tok(-toolContext.groupAdded)}</span> fewer input tokens than the one before: earlier messages were trimmed or compacted</> : <>The next model call read <span className="font-medium text-info">+{tok(toolContext.groupAdded)}</span> more input tokens than the one before, as the provider counted them: the agent's message asking for {toolContext.group > 1 ? "these tools" : "this tool"} and {toolContext.group > 1 ? "their results" : "its result"}</>}
             {toolContext.group > 1 && <>, for {toolContext.group} tools that ran between the same model calls (counted together, not per tool)</>}.
           </p>
         </Section>
@@ -223,7 +223,7 @@ export function StepCard({ step: s, trace, color, anchor, running, onClose, onOp
         <Section title="Context">
           <ContextFlow before={modelContext.tokens - modelContext.added} after={modelContext.tokens} />
           <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-            {modelContext.added === 0 && modelContext.tools.length === 0 ? "The agent's first call: everything it was given." : modelContext.added < 0 ? <>The context <span className="font-medium text-amber-400">shrank by {tok(-modelContext.added)}</span> since the previous call (compaction or a summary).</> : <><span className="font-medium text-sky-400">+{tok(modelContext.added)}</span> since the previous call{modelContext.tools.length > 0 && <>, from {modelContext.tools.length} {modelContext.tools.length === 1 ? "tool result" : "tool results"}</>}.</>}
+            {modelContext.added === 0 && modelContext.tools.length === 0 ? "The agent's first call: everything it was given." : modelContext.added < 0 ? <>The context <span className="font-medium text-warning">shrank by {tok(-modelContext.added)}</span> since the previous call (compaction or a summary).</> : <><span className="font-medium text-info">+{tok(modelContext.added)}</span> since the previous call{modelContext.tools.length > 0 && <>, from {modelContext.tools.length} {modelContext.tools.length === 1 ? "tool result" : "tool results"}</>}.</>}
           </p>
           {modelContext.tools.length > 0 && (
             <ul className="mt-1.5 flex flex-wrap gap-1">
@@ -318,7 +318,7 @@ function ContextFlow({ before, after }: { before: number; after: number }) {
       {[["before", before], ["after", after]].map(([label, v]) => (
         <div key={label as string} className="flex items-center gap-2">
           <span className="w-10">{label}</span>
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><i className="block h-full rounded-full bg-sky-400/80" style={{ width: `${((v as number) / top) * 100}%` }} /></span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><i className="block h-full rounded-full bg-info/80" style={{ width: `${((v as number) / top) * 100}%` }} /></span>
           <span className="w-12 text-right tabular-nums text-foreground">{tok(v as number)}</span>
         </div>
       ))}

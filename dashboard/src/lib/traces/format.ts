@@ -1,4 +1,4 @@
-const PALETTE = ["#7c8cff", "#b07cff", "#3fbfc6", "#f5a524", "#ff7ab6", "#3ecf8e", "#5aa9ff"];
+const PALETTE = [1, 2, 3, 4, 5, 6, 7].map((n) => `hsl(var(--agent-${n}))`);
 
 export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(4)}`);
 export const dur = (ms: number) => (ms >= 10000 ? `${(ms / 1000).toFixed(0)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`);
@@ -14,13 +14,13 @@ export function agentColor(label: string): string {
 export const firstColor = PALETTE[0];
 
 const MARKS: Record<string, { color: string; label: string }> = {
-  "context compacting": { color: "#f5a524", label: "Compaction started" },
-  "context compacted": { color: "#f5a524", label: "Context compacted" },
-  "summary prepared": { color: "#b07cff", label: "Summary prepared" },
-  "segment summarized": { color: "#b07cff", label: "Segment summarized" },
-  "model call retried": { color: "#ff8a4c", label: "Model call retried" },
-  "approval requested": { color: "#5aa9ff", label: "Waiting for approval" },
-  "approval granted": { color: "#3ecf8e", label: "Approved" },
+  "context compacting": { color: "hsl(var(--chart-3))", label: "Compaction started" },
+  "context compacted": { color: "hsl(var(--chart-3))", label: "Context compacted" },
+  "summary prepared": { color: "hsl(var(--chart-4))", label: "Summary prepared" },
+  "segment summarized": { color: "hsl(var(--chart-4))", label: "Segment summarized" },
+  "model call retried": { color: "hsl(var(--warning))", label: "Model call retried" },
+  "approval requested": { color: "hsl(var(--info))", label: "Waiting for approval" },
+  "approval granted": { color: "hsl(var(--chart-2))", label: "Approved" },
   "approval denied": { color: "hsl(var(--destructive))", label: "Approval denied" },
   exception: { color: "hsl(var(--destructive))", label: "Error" },
 };

@@ -17,9 +17,9 @@ function Rate({ errors, calls }: { errors: number; calls: number }) {
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-        <div className={cn("h-full rounded-full", r >= 0.2 ? "bg-destructive" : r > 0 ? "bg-amber-400" : "bg-emerald-500")} style={{ width: `${Math.max(r * 100, r > 0 ? 4 : 0)}%` }} />
+        <div className={cn("h-full rounded-full", r >= 0.2 ? "bg-destructive" : r > 0 ? "bg-warning" : "bg-success")} style={{ width: `${Math.max(r * 100, r > 0 ? 4 : 0)}%` }} />
       </div>
-      <span className={cn("w-12 text-right tabular-nums", r >= 0.2 ? "text-destructive" : r > 0 ? "text-amber-400" : "text-muted-foreground")}>{Math.round(r * 100)}%</span>
+      <span className={cn("w-12 text-right tabular-nums", r >= 0.2 ? "text-destructive" : r > 0 ? "text-warning" : "text-muted-foreground")}>{Math.round(r * 100)}%</span>
     </div>
   );
 }

@@ -216,7 +216,7 @@ function ModelRow({ m }: { m: ModelInCategory }) {
           </>
         ) : null}
       </div>
-      <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
+      <div className="text-right text-[11px] text-muted-foreground tabular-nums">
         ${m.cost_per_1k_input_tokens.toFixed(4)} in
         <span className="opacity-50"> · </span>
         ${m.cost_per_1k_output_tokens.toFixed(4)} out
@@ -510,7 +510,7 @@ function WizardStepper({ step }: { step: "form" | "preview" | "done" }) {
           >
             {i + 1}
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             {s.label}
           </span>
           {i < steps.length - 1 && (

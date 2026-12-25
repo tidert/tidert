@@ -192,7 +192,7 @@ function NewCredentialForm({
                     </span>
                     <span className="text-[10px] text-muted-foreground">
                       {allPlansThatReach.length === 0 ? (
-                        <span className="text-amber-600 dark:text-amber-400">
+                        <span className="text-warning dark:text-warning">
                           ⚠ no plan whitelists this tier yet — key will be unreachable
                         </span>
                       ) : (
@@ -206,14 +206,14 @@ function NewCredentialForm({
           </SelectContent>
         </Select>
         {category === "" && catchAllPlans.length === 0 && (
-          <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+          <p className="mt-1 text-[10px] text-warning dark:text-warning font-medium">
             ⚠ No plan currently accepts uncategorised keys. This credential will
             not be picked by the router until you tag it OR set a plan's
             allowed_categories to null.
           </p>
         )}
         {category !== "" && plansForCat(category).length === 0 && (
-          <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+          <p className="mt-1 text-[10px] text-warning dark:text-warning font-medium">
             ⚠ Tier "{category}" is not in any plan's allowed_categories. Edit
             the target plan on the Plans page and tick "{category}" so users
             on that plan can dispatch through this key.
@@ -359,7 +359,7 @@ function CategoryPicker({
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-1">
-        <div className="px-2 py-1.5 text-[10px] uppercase tracking-wider font-mono text-muted-foreground">
+        <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
           Change tier
         </div>
         <button
@@ -466,7 +466,7 @@ function CredentialRowItem({
             </span>
           ) : (
             <span
-              className="text-[10px] text-amber-700 dark:text-amber-300 font-medium"
+              className="text-[10px] text-warning dark:text-warning font-medium"
               title="No plan accepts this category. Add this category to a plan's allowed_categories on the Plans page."
             >
               · not reachable by any plan
@@ -564,7 +564,7 @@ function CredentialDrillPanel({
   return (
     <div className="border-t border-border bg-secondary/20 px-6 py-4 grid gap-4 md:grid-cols-[2fr_1fr]">
       <div>
-        <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+        <div className="text-xs font-medium text-muted-foreground mb-2">
           Routes bound to this credential ({routes.length})
         </div>
         {routes.length === 0 ? (
@@ -628,7 +628,7 @@ function CredentialDrillPanel({
 
       <div className="flex flex-col gap-3">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+          <div className="text-xs font-medium text-muted-foreground mb-1.5">
             Routing health
           </div>
           {health ? (
@@ -712,7 +712,7 @@ function RoutingCell({ health }: { health: CredentialHealth | undefined }) {
           idle
         </span>
       )}
-      <span className="font-mono text-[10px] text-muted-foreground tabular-nums truncate">
+      <span className="text-[10px] text-muted-foreground tabular-nums truncate">
         {dispatched} dispatched
         {health.consecutive_429s > 0 && !health.is_429_blocked
           ? ` · ${health.consecutive_429s} retry`
@@ -882,13 +882,13 @@ export default function Credentials() {
               </button>
             )}
           </div>
-          <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
             {search ? `${filteredCreds.length}/${allCreds.length}` : `${allCreds.length}`}
           </span>
         </div>
         <TableScroll maxHeight="70vh" className="mt-4">
           <div className="min-w-[1100px]">
-          <div className="sticky top-0 z-10 grid grid-cols-[1.1fr_1fr_2fr_0.7fr_1.3fr_auto] items-center gap-3 border-b border-border bg-secondary/95 px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+          <div className="sticky top-0 z-10 grid grid-cols-[1.1fr_1fr_2fr_0.7fr_1.3fr_auto] items-center gap-3 border-b border-border bg-secondary/95 px-4 py-2.5 text-xs font-medium text-foreground backdrop-blur">
             <div>Provider</div>
             <div>Label</div>
             <div>Masked fields</div>

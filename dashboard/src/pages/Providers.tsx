@@ -218,7 +218,7 @@ function ProviderForm({
           if (!meta || meta.preview.length === 0) return null;
           return (
             <div className="mt-2 rounded-md border border-border bg-secondary/30 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">
+              <div className="text-xs font-medium text-muted-foreground mb-1.5">
                 Credential fields you'll fill in next
               </div>
               <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
@@ -456,7 +456,7 @@ export default function Providers() {
               </button>
             )}
           </div>
-          <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
             {search
               ? `${filteredRows.length}/${allRows.length}`
               : `${allRows.length}`}
@@ -465,7 +465,7 @@ export default function Providers() {
 
         <TableScroll maxHeight="70vh" className="mt-4">
           <div className="min-w-[900px]">
-          <div className="sticky top-0 z-10 grid grid-cols-[1.5fr_1fr_1fr_1fr_0.8fr_auto] items-center gap-3 border-b border-border bg-secondary/95 px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+          <div className="sticky top-0 z-10 grid grid-cols-[1.5fr_1fr_1fr_1fr_0.8fr_auto] items-center gap-3 border-b border-border bg-secondary/95 px-4 py-2.5 text-xs font-medium text-foreground backdrop-blur">
             <div>Name</div>
             <div>Slug</div>
             <div>Auth type</div>

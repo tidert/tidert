@@ -10,9 +10,9 @@ import type { Trace } from "@/lib/traces/tree";
 
 const TONE = {
   bad: { icon: XCircle, cls: "border-destructive/40 bg-destructive/[0.06]", ic: "text-destructive" },
-  warn: { icon: AlertTriangle, cls: "border-amber-500/40 bg-amber-500/[0.06]", ic: "text-amber-400" },
+  warn: { icon: AlertTriangle, cls: "border-warning/40 bg-warning/[0.06]", ic: "text-warning" },
   info: { icon: Info, cls: "border-border bg-card", ic: "text-muted-foreground" },
-  good: { icon: CheckCircle2, cls: "border-emerald-500/30 bg-emerald-500/[0.05]", ic: "text-emerald-400" },
+  good: { icon: CheckCircle2, cls: "border-success/30 bg-success/[0.05]", ic: "text-success" },
 } as const;
 
 export function InsightStrip({ items, onFocus, onErrors }: { items: Insight[]; onFocus: (id: string) => void; onErrors: () => void }) {
@@ -51,7 +51,7 @@ function Bars({ title, rows, total }: { title: string; rows: { key: string; labe
                 {r.color && <i className="inline-block h-2 w-2 flex-none rounded-full" style={{ background: r.color }} />}
                 <span className="truncate">{r.label}</span>
               </span>
-              <span className="font-mono tabular-nums">{usd(r.value)}</span>
+              <span className="tabular-nums">{usd(r.value)}</span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-muted">
               <div className="h-1.5 rounded-full" style={{ width: `${total > 0 ? (r.value / total) * 100 : 0}%`, background: r.color ?? "hsl(var(--primary))" }} />
@@ -65,10 +65,10 @@ function Bars({ title, rows, total }: { title: string; rows: { key: string; labe
 }
 
 const MIX = [
-  { key: "fresh", label: "Input sent fresh", color: "#7c8cff" },
-  { key: "cacheRead", label: "Input read from cache", color: "#3ecf8e" },
-  { key: "cacheWrite", label: "Input written to cache", color: "#f5a524" },
-  { key: "output", label: "Output", color: "#ff7ab6" },
+  { key: "fresh", label: "Input sent fresh", color: "hsl(var(--chart-1))" },
+  { key: "cacheRead", label: "Input read from cache", color: "hsl(var(--chart-2))" },
+  { key: "cacheWrite", label: "Input written to cache", color: "hsl(var(--chart-3))" },
+  { key: "output", label: "Output", color: "hsl(var(--chart-4))" },
 ] as const;
 
 function CostPanel({ trace, prices }: { trace: Trace; prices: PriceBook }) {
@@ -96,7 +96,7 @@ function CostPanel({ trace, prices }: { trace: Trace; prices: PriceBook }) {
           {MIX.map((m) => (
             <li key={m.key} className="flex items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2"><i className="inline-block h-2 w-2 rounded-full" style={{ background: m.color }} />{m.label}</span>
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {tok(toks[m.key])}{useMoney && <span className="ml-2 text-foreground">{usd(money[m.key])}</span>}
               </span>
             </li>
@@ -125,7 +125,7 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
         <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
           {agents.map((a) => <span key={a} className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: agentColor(a) }} />{a}</span>)}
           {measured.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t-2 border-foreground/70" />counted by the runtime</span>}
-          {compactions.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block h-3 border-l-2 border-[#f5a524]" />compaction</span>}
+          {compactions.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block h-3 border-l-2 border-chart-3" />compaction</span>}
           {w && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t border-dashed border-destructive" />window {tok(w)}</span>}
         </div>
       </div>
@@ -143,7 +143,7 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
             />
             {w && <ReferenceLine y={w} stroke="hsl(var(--destructive))" strokeDasharray="4 4" />}
             {compactions.map((c, i) => (
-              <ReferenceLine key={`c${i}`} x={c.at} stroke={(eventValue(c.attributes, "compact.tokens_freed") ?? 1) === 0 ? "hsl(var(--destructive))" : "#f5a524"} strokeWidth={2} />
+              <ReferenceLine key={`c${i}`} x={c.at} stroke={(eventValue(c.attributes, "compact.tokens_freed") ?? 1) === 0 ? "hsl(var(--destructive))" : "hsl(var(--chart-3))"} strokeWidth={2} />
             ))}
             {measured.length > 0 && <Scatter name="runtime" data={measured} fill="hsl(var(--foreground))" line={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.7, strokeWidth: 1.5 }} shape={() => null} legendType="none" isAnimationActive={false} />}
             {agents.map((a) => (

@@ -29,7 +29,7 @@ function Node({ name, value, depth, openDepth, last }: { name?: string; value: u
   const parsed = parseLoose(value);
   const fromString = parsed !== value;
   const [open, setOpen] = useState(depth < openDepth);
-  const key = name !== undefined && <span className="text-sky-300/90">{JSON.stringify(name)}<span className="text-muted-foreground">: </span></span>;
+  const key = name !== undefined && <span className="text-info/90">{JSON.stringify(name)}<span className="text-muted-foreground">: </span></span>;
   const comma = last ? "" : ",";
   if (parsed !== null && typeof parsed === "object") {
     const entries = Array.isArray(parsed) ? parsed.map((v, i) => [String(i), v] as const) : Object.entries(parsed as Record<string, unknown>);
@@ -69,12 +69,12 @@ function Scalar({ value }: { value: unknown }) {
     const shown = long && !all ? `${value.slice(0, 280)}…` : value;
     return (
       <>
-        <span className="whitespace-pre-wrap text-emerald-300/90">{JSON.stringify(shown)}</span>
+        <span className="whitespace-pre-wrap text-success/90">{JSON.stringify(shown)}</span>
         {long && <button type="button" onClick={() => setAll((a) => !a)} className="ml-1 text-[10.5px] text-primary hover:underline">{all ? "less" : `+${(value.length - 280).toLocaleString()} chars`}</button>}
       </>
     );
   }
-  if (typeof value === "number") return <span className="text-amber-300/90">{String(value)}</span>;
-  if (typeof value === "boolean") return <span className="text-violet-300/90">{String(value)}</span>;
+  if (typeof value === "number") return <span className="text-warning/90">{String(value)}</span>;
+  if (typeof value === "boolean") return <span className="text-chart-4">{String(value)}</span>;
   return <span className="text-muted-foreground">null</span>;
 }

@@ -24,10 +24,10 @@ export function ContextLanes({ growth, now, windowOf }: { growth: ContextGrowth;
               <span className="relative h-2 overflow-hidden rounded-full bg-muted">
                 <i className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-300" style={{ width: `${p ? Math.min((p.tokens / scale) * 100, 100) : 0}%`, background: color }} />
               </span>
-              <span className="w-36 text-right font-mono tabular-nums">
+              <span className="w-36 text-right tabular-nums">
                 {p ? tok(p.tokens) : "—"}
                 {w ? <span className="text-muted-foreground"> / {tok(w)}</span> : null}
-                {p && p.added !== 0 && <span className={cn("ml-1.5", p.added < 0 ? "text-destructive" : "text-sky-400")}>{p.added > 0 ? "+" : "−"}{tok(Math.abs(p.added))}</span>}
+                {p && p.added !== 0 && <span className={cn("ml-1.5", p.added < 0 ? "text-destructive" : "text-info")}>{p.added > 0 ? "+" : "−"}{tok(Math.abs(p.added))}</span>}
               </span>
             </li>
           );

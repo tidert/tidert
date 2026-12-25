@@ -20,9 +20,9 @@ const FILTERS: { value: string; label: string; f: FeedbackFilter }[] = [
 ];
 
 export function Rating({ score, kind }: { score?: number; kind: Feedback["kind"] }) {
-  if (score != null && score > 0) return <ThumbsUp className="h-4 w-4 text-emerald-400" aria-label="Good" />;
+  if (score != null && score > 0) return <ThumbsUp className="h-4 w-4 text-success" aria-label="Good" />;
   if (score != null && score < 0) return <ThumbsDown className="h-4 w-4 text-destructive" aria-label="Bad" />;
-  return kind === "note" ? <MessageSquareText className="h-4 w-4 text-sky-400" aria-label="Note" /> : <span className="text-xs text-muted-foreground">—</span>;
+  return kind === "note" ? <MessageSquareText className="h-4 w-4 text-info" aria-label="Note" /> : <span className="text-xs text-muted-foreground">—</span>;
 }
 
 function LabelEditor({ f }: { f: Feedback }) {
@@ -59,10 +59,10 @@ export function FeedbackView({ period }: { period: Period }) {
   const s = sum.data?.summary;
   const b = period.compare && previousKept(period, sum.data?.kept_from_ns) ? sumBefore.data?.summary : undefined;
   const tiles: { label: string; value?: number; before?: number; better: Better; tone: string }[] = [
-    { label: "Good", value: s?.positive, before: b?.positive, better: "up", tone: "text-emerald-400" },
+    { label: "Good", value: s?.positive, before: b?.positive, better: "up", tone: "text-success" },
     { label: "Bad", value: s?.negative, before: b?.negative, better: "down", tone: "text-destructive" },
-    { label: "Bad, not reviewed", value: s?.to_review, before: b?.to_review, better: "down", tone: s?.to_review ? "text-amber-400" : "" },
-    { label: "Reviewers' notes", value: s?.notes, before: b?.notes, better: "neutral", tone: "text-sky-400" },
+    { label: "Bad, not reviewed", value: s?.to_review, before: b?.to_review, better: "down", tone: s?.to_review ? "text-warning" : "" },
+    { label: "Reviewers' notes", value: s?.notes, before: b?.notes, better: "neutral", tone: "text-info" },
   ];
   const labels = Object.entries(s?.labels ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const items = q.data?.items ?? [];

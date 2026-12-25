@@ -10,8 +10,8 @@ import { usd } from "@/lib/spend";
 function Tile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "live" | "bad" }) {
   return (
     <div className="rounded-md border border-border/40 bg-background/40 px-3 py-2.5">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 font-mono text-lg font-semibold tabular-nums", tone === "live" && "text-primary", tone === "bad" && "text-destructive")}>{value}</div>
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 text-lg font-semibold tabular-nums", tone === "live" && "text-primary", tone === "bad" && "text-destructive")}>{value}</div>
       {hint && <div className="font-mono text-[10px] text-muted-foreground">{hint}</div>}
     </div>
   );
@@ -85,9 +85,9 @@ export function LiveNow() {
                       <span className="block truncate font-mono text-[11px] text-muted-foreground md:hidden">{s.app_id || "—"} · {ago(now, s.last_call_at)}</span>
                     </span>
                     <span className="hidden min-w-0 truncate font-mono text-xs text-muted-foreground md:block">{s.app_id || "—"} · {s.model || "—"}</span>
-                    <span className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">{s.agents > 1 ? `${s.agents} agents` : "1 agent"}</span>
-                    <span className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">{s.calls} calls{s.errors > 0 && <span className="text-destructive"> · {s.errors} errors</span>}</span>
-                    <span className="font-mono text-sm tabular-nums">{usd(s.cost_usd)}</span>
+                    <span className="hidden text-xs tabular-nums text-muted-foreground md:block">{s.agents > 1 ? `${s.agents} agents` : "1 agent"}</span>
+                    <span className="hidden text-xs tabular-nums text-muted-foreground md:block">{s.calls} calls{s.errors > 0 && <span className="text-destructive"> · {s.errors} errors</span>}</span>
+                    <span className="text-sm tabular-nums">{usd(s.cost_usd)}</span>
                     <span className="hidden w-20 text-right font-mono text-[11px] text-muted-foreground md:block">{ago(now, s.last_call_at)}</span>
                   </Link>
                 </li>
@@ -120,9 +120,9 @@ export function ProviderKeys() {
           {rows.map((r) => (
             <li key={r.cred_id} className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-2.5 md:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
               <span className="truncate text-sm">{names.get(r.cred_id) ?? `${r.cred_id.slice(0, 8)}…`}</span>
-              <span className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">{r.inflight} in flight</span>
-              <span className="hidden font-mono text-xs tabular-nums text-muted-foreground md:block">{r.total_dispatched.toLocaleString()} sent</span>
-              <span className={cn("hidden font-mono text-xs tabular-nums md:block", r.consecutive_429s > 0 ? "text-warning" : "text-muted-foreground")}>{r.consecutive_429s} rate limits in a row</span>
+              <span className="hidden text-xs tabular-nums text-muted-foreground md:block">{r.inflight} in flight</span>
+              <span className="hidden text-xs tabular-nums text-muted-foreground md:block">{r.total_dispatched.toLocaleString()} sent</span>
+              <span className={cn("hidden text-xs tabular-nums md:block", r.consecutive_429s > 0 ? "text-warning" : "text-muted-foreground")}>{r.consecutive_429s} rate limits in a row</span>
               <span className={cn("rounded-full px-2 py-0.5 font-mono text-[10px]", r.blocked ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success")}>
                 {r.blocked ? `blocked ${r.blocked_for_s} s` : "ok"}
               </span>

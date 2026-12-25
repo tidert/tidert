@@ -48,7 +48,7 @@ export function TrendChart({ points, bucket, className }: { points: TrendPoint[]
  */
 export function MiniBars({ points, className, tone = "primary", label }: { points: { total: number; failed?: number; title?: string }[]; className?: string; tone?: "primary" | "destructive" | "amber"; label?: string }) {
   const peak = Math.max(1, ...points.map((p) => p.total));
-  const fill = tone === "destructive" ? "bg-destructive/80" : tone === "amber" ? "bg-amber-500/80" : "bg-primary/70";
+  const fill = tone === "destructive" ? "bg-destructive/80" : tone === "amber" ? "bg-warning/80" : "bg-primary/70";
   return (
     <span role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={cn("relative inline-flex h-4 w-20 items-end gap-[2px] border-b border-border", className)}>
       {points.map((p, i) => (

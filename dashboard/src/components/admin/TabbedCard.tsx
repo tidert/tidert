@@ -64,7 +64,7 @@ export function TabCount({ value, tone }: { value: ReactNode; tone?: "muted" | "
   return (
     <span
       className={cn(
-        "rounded-full px-1.5 font-mono text-[10px] tabular-nums",
+        "rounded-full px-1.5 text-[10px] tabular-nums",
         tone === "destructive" ? "bg-destructive/15 text-destructive"
           : tone === "warning" ? "bg-warning/15 text-warning"
             : tone === "success" ? "bg-success/15 text-success"
@@ -77,5 +77,5 @@ export function TabCount({ value, tone }: { value: ReactNode; tone?: "muted" | "
 }
 
 export function TabLink({ to, children }: { to: string; children: ReactNode }) {
-  return <Link to={to} className="font-mono text-[11px] text-muted-foreground hover:text-foreground">{children}</Link>;
+  return <Link to={to} className="text-xs font-medium text-muted-foreground hover:text-foreground">{children}</Link>;
 }

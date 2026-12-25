@@ -23,7 +23,7 @@ function change(base: number, v: number, lowerIsBetter = true): { text: string; 
 
 function Delta({ base, value, lowerIsBetter = true }: { base: number; value: number; lowerIsBetter?: boolean }) {
   const c = change(base, value, lowerIsBetter);
-  return <span className={cn("ml-1.5 text-xs", c.good === true && "text-emerald-400", c.good === false && "text-destructive", c.good === null && "text-muted-foreground")}>{c.text}</span>;
+  return <span className={cn("ml-1.5 text-xs", c.good === true && "text-success", c.good === false && "text-destructive", c.good === null && "text-muted-foreground")}>{c.text}</span>;
 }
 
 const ROWS: { label: string; value: (v: VariantStats) => number; show: (v: VariantStats) => string; lowerIsBetter?: boolean }[] = [

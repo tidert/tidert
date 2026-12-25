@@ -118,7 +118,7 @@ function HealthCell({
       <div className="rounded-md border border-border/30 bg-background/40 p-3">
         <div className="flex items-center gap-2">
           <Icon className="h-3 w-3 text-muted-foreground" />
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             {label}
           </span>
         </div>
@@ -133,7 +133,7 @@ function HealthCell({
     <div className="rounded-md border border-border/30 bg-background/40 p-3">
       <div className="flex items-center gap-2">
         <Icon className={`h-3 w-3 ${tone}`} />
-        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
       </div>
@@ -211,10 +211,10 @@ function CostCapPanel() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             cap
           </div>
-          <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             {s.enforcement_on ? `$${s.cap_usd.toFixed(2)}` : "—"}
           </div>
           <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
@@ -222,10 +222,10 @@ function CostCapPanel() {
           </div>
         </div>
         <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             spent
           </div>
-          <div className="mt-1 font-mono text-lg font-semibold tabular-nums">
+          <div className="mt-1 text-lg font-semibold tabular-nums">
             ${s.spent_usd.toFixed(4)}
           </div>
           {s.enforcement_on && (
@@ -235,15 +235,15 @@ function CostCapPanel() {
           )}
         </div>
         <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             period start
           </div>
-          <div className="mt-1 font-mono text-sm font-semibold tabular-nums">
+          <div className="mt-1 text-sm font-semibold tabular-nums">
             {new Date(s.period_start).toLocaleString()}
           </div>
         </div>
         <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             next request
           </div>
           <div className={`mt-1 font-mono text-sm font-semibold ${s.would_block_next ? "text-destructive" : "text-success"}`}>
@@ -323,7 +323,7 @@ function AnomaliesPanel() {
         <TableScroll surface={false}>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
                 <th className="pb-2 font-normal">user</th>
                 <th className="pb-2 font-normal">kind</th>
                 <th className="pb-2 text-right font-normal">z-score</th>
@@ -342,10 +342,10 @@ function AnomaliesPanel() {
                     <span
                       className={`inline-flex rounded px-1.5 py-0.5 font-mono text-[10px] ${
                         row.kind === "spike"
-                          ? "bg-amber-500/20 text-amber-500"
+                          ? "bg-warning/20 text-warning"
                           : row.kind === "idle"
                             ? "bg-muted text-muted-foreground"
-                            : "bg-blue-500/20 text-blue-500"
+                            : "bg-info/20 text-info"
                       }`}
                     >
                       {row.kind}

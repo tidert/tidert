@@ -165,7 +165,7 @@ export default function Pivot() {
       {/* Stats bar */}
       {q.data && (
         <div className="mb-4 flex flex-wrap items-center gap-4 rounded-md border border-border/30 bg-card/30 px-4 py-2 font-mono text-sm">
-          <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             <Grid3x3 className="mr-1 inline h-3 w-3" />
             {q.data.row_keys.length} × {q.data.col_keys.length}
           </span>
@@ -205,7 +205,7 @@ export default function Pivot() {
           <Paged rows={q.data.row_keys}>{(pageRows) => (
           <table className="min-w-full text-sm">
             <thead className="sticky top-0 z-10 bg-card">
-              <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
                 <th className="sticky left-0 z-20 bg-card px-3 py-3 font-semibold">
                   {dimLabel(q.data.row)} ↓ / {dimLabel(q.data.col)} →
                 </th>
@@ -282,7 +282,7 @@ function ControlSelect({
 }) {
   return (
     <div>
-      <div className="mb-1 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+      <div className="mb-1 text-xs font-medium text-muted-foreground">
         {label}
       </div>
       <Select value={value} onValueChange={onChange}>

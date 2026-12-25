@@ -166,7 +166,7 @@ export default function Users() {
                   <div className="font-mono text-[11px] text-muted-foreground">{u.email && u.display_name ? `${u.email} · ${u.id}` : u.id}</div>
                 </TableCell>
                 <TableCell>{u.plan_id ? <Badge variant="secondary">{u.plan_id}</Badge> : <span className="text-muted-foreground">default</span>}</TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{u.wallet_usd > 0 ? `$${u.wallet_usd.toFixed(2)}` : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{u.wallet_usd > 0 ? `$${u.wallet_usd.toFixed(2)}` : "—"}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{when(u.first_seen_at)}</TableCell>
                 <TableCell className="text-xs text-muted-foreground">{when(u.last_seen_at)}</TableCell>
               </TableRow>

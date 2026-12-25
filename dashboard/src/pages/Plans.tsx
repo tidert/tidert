@@ -62,7 +62,7 @@ export default function Plans() {
         <Paged rows={plans}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+            <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left text-xs font-medium text-foreground backdrop-blur">
               <tr>
                 <th className="px-4 py-3 min-w-[120px]">id</th>
                 <th className="px-4 py-3 min-w-[160px]">name</th>
@@ -93,7 +93,7 @@ export default function Plans() {
                       {p.allowed_categories == null ? (
                         <Badge
                           variant="outline"
-                          className="border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 font-mono text-[9px]"
+                          className="border-warning/40 bg-warning/10 text-warning dark:text-warning font-mono text-[9px]"
                           title="No allowlist: this plan accepts ANY active credential. The router will pick whatever has the best health score, NOT the keys you wanted. Edit and tick 'Restrict to specific credential tiers'."
                         >
                           ⚠ accepts any key
@@ -166,7 +166,7 @@ function Loading() {
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
     <div className="surface rounded-lg p-12 text-center">
-      <div className="mb-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+      <div className="mb-2 text-xs font-medium text-muted-foreground">
         no plans yet
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
@@ -191,7 +191,7 @@ function ErrorState({ err }: { err: unknown }) {
         : String(err);
   return (
     <div className="surface rounded-lg border border-destructive/40 bg-destructive/5 p-6">
-      <div className="font-mono text-xs uppercase tracking-wider text-destructive">
+      <div className="text-xs font-medium text-destructive">
         gateway error
       </div>
       <pre className="mt-2 whitespace-pre-wrap break-all font-mono text-xs text-foreground">
@@ -330,7 +330,7 @@ function PlanDialog({
         <div className="space-y-3">
           {mode === "create" && (
             <div>
-              <Label htmlFor="plan-id" className="font-mono text-[11px] uppercase">id</Label>
+              <Label htmlFor="plan-id" className="text-xs font-medium">id</Label>
               <Input
                 id="plan-id"
                 value={id}
@@ -341,7 +341,7 @@ function PlanDialog({
             </div>
           )}
           <div>
-            <Label htmlFor="plan-name" className="font-mono text-[11px] uppercase">name</Label>
+            <Label htmlFor="plan-name" className="text-xs font-medium">name</Label>
             <Input
               id="plan-name"
               value={name}
@@ -350,7 +350,7 @@ function PlanDialog({
             />
           </div>
           <div>
-            <Label htmlFor="plan-desc" className="font-mono text-[11px] uppercase">description</Label>
+            <Label htmlFor="plan-desc" className="text-xs font-medium">description</Label>
             <Input
               id="plan-desc"
               value={description ?? ""}
@@ -371,7 +371,7 @@ function PlanDialog({
           <div className={`rounded-md border p-3 space-y-2 ${
             allowedCategoriesRestricted
               ? "border-border"
-              : "border-amber-500/40 bg-amber-500/5"
+              : "border-warning/40 bg-warning/5"
           }`}>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -383,7 +383,7 @@ function PlanDialog({
               <span className="font-medium">Restrict to specific credential tiers</span>
             </label>
             {!allowedCategoriesRestricted && (
-              <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
+              <p className="text-[11px] text-warning dark:text-warning font-medium">
                 ⚠ This plan currently accepts ANY active credential. If you created
                 a dedicated key for this plan, the router will NOT necessarily pick
                 it — it scores all keys by health and picks the "best" one. Tick
@@ -440,7 +440,7 @@ function PlanDialog({
             )}
           </div>
           <div>
-            <Label htmlFor="plan-quota" className="font-mono text-[11px] uppercase">
+            <Label htmlFor="plan-quota" className="text-xs font-medium">
               quota_def (JSON)
             </Label>
             <Textarea

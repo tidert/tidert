@@ -93,11 +93,11 @@ function humanizeUpstreamReason(reason: string): string {
 /** Color hint per modality — used by the Badge in the list. Matches
  *  the Tailwind palette via inline class. */
 const KIND_BADGE_CLASS: Record<ModelKind, string> = {
-  chat: "bg-blue-500/15 text-blue-600 dark:text-blue-300 border-blue-500/30",
-  audio: "bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/30",
+  chat: "bg-info/15 text-info dark:text-info border-info/30",
+  audio: "bg-warning/15 text-warning dark:text-warning border-warning/30",
   image: "bg-pink-500/15 text-pink-600 dark:text-pink-300 border-pink-500/30",
   video: "bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/30",
-  realtime: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/30",
+  realtime: "bg-success/15 text-success dark:text-success border-success/30",
   embedding: "bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30",
 };
 
@@ -831,7 +831,7 @@ export default function Models() {
               </button>
             )}
           </div>
-          <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
             {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
           </span>
           <Button
@@ -876,7 +876,7 @@ export default function Models() {
         </div>
         <TableScroll className="mt-4">
           <div className="min-w-[1280px]">
-          <div className="grid grid-cols-[2.4fr_0.9fr_1.6fr_0.7fr_0.7fr_0.7fr_0.7fr_0.8fr_0.5fr_0.7fr_auto] items-center gap-3 border-b border-border bg-secondary/40 px-4 py-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="grid grid-cols-[2.4fr_0.9fr_1.6fr_0.7fr_0.7fr_0.7fr_0.7fr_0.8fr_0.5fr_0.7fr_auto] items-center gap-3 border-b border-border bg-secondary/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">
             <div>Alias</div>
             <div>Provider</div>
             <div>Real model id</div>
@@ -1147,7 +1147,7 @@ export default function Models() {
                         {ok === true && (
                           <Badge
                             variant="outline"
-                            className="text-[10px] text-emerald-500 border-emerald-500/40"
+                            className="text-[10px] text-success border-success/40"
                           >
                             configured
                           </Badge>

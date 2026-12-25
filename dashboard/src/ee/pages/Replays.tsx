@@ -30,8 +30,8 @@ const field = "h-9 w-full rounded-md border border-input bg-background px-2.5 te
 const STATUS: Record<RunStatus, { label: string; className: string }> = {
   queued: { label: "Waiting for a runner", className: "bg-muted text-muted-foreground" },
   running: { label: "Running", className: "bg-primary/15 text-primary" },
-  done: { label: "Done", className: "bg-emerald-500/15 text-emerald-400" },
-  stopped: { label: "Stopped", className: "bg-amber-500/15 text-amber-400" },
+  done: { label: "Done", className: "bg-success/15 text-success" },
+  stopped: { label: "Stopped", className: "bg-warning/15 text-warning" },
   failed: { label: "Failed", className: "bg-destructive/15 text-destructive" },
 };
 
@@ -45,7 +45,7 @@ function SpendBar({ spent, budget }: { spent: number; budget: number }) {
     <div className="min-w-32">
       <div className="flex justify-between text-xs tabular-nums"><span>{usd(spent)}</span><span className="text-muted-foreground">of {usd(budget)}</span></div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(pct)} aria-label="Budget spent">
-        <div className={cn("h-full rounded-full", pct >= 90 ? "bg-amber-400" : "bg-primary")} style={{ width: `${pct}%` }} />
+        <div className={cn("h-full rounded-full", pct >= 90 ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -146,7 +146,7 @@ export function StartReplayDialog({ dataset, name, open, onClose }: { dataset: n
           <div className="rounded-lg border border-border">
             <div className="flex items-baseline justify-between border-b border-border px-3 py-2 text-sm">
               <span className="font-medium">Cost forecast</span>
-              <span className="font-mono text-lg tabular-nums">{est.isLoading ? "…" : `~${usd(total)}`}</span>
+              <span className="text-lg tabular-nums">{est.isLoading ? "…" : `~${usd(total)}`}</span>
             </div>
             {est.error ? <p className="px-3 py-2 text-sm text-destructive">{(est.error as Error).message}</p> : (
               <ul className="max-h-40 divide-y divide-border/60 overflow-y-auto text-xs">
@@ -162,7 +162,7 @@ export function StartReplayDialog({ dataset, name, open, onClose }: { dataset: n
             )}
           </div>
           {budgetUSD > 0 && total > budgetUSD && (
-            <p className="flex items-center gap-1.5 text-sm text-amber-400"><AlertTriangle className="h-4 w-4" /> The forecast is over the budget: the run will stop when it reaches it.</p>
+            <p className="flex items-center gap-1.5 text-sm text-warning"><AlertTriangle className="h-4 w-4" /> The forecast is over the budget: the run will stop when it reaches it.</p>
           )}
           {start.isError && <p className="text-sm text-destructive">{(start.error as Error).message}</p>}
         </form>
@@ -394,7 +394,7 @@ function ToolList({ title, tools }: { title: string; tools?: ToolUse[] }) {
 
 function Delta({ before, after }: { before: number; after: number }) {
   const better = after <= before;
-  return <span className={cn(better ? "text-emerald-400" : "text-destructive")}>{usd(after)}</span>;
+  return <span className={cn(better ? "text-success" : "text-destructive")}>{usd(after)}</span>;
 }
 
 /** One replay: its progress, spend, and each case's messages beside their originals. */
@@ -430,7 +430,7 @@ export function ReplayDetail() {
             <span className="text-xs text-muted-foreground">forecast {usd(run.estimate_usd)}</span>
             {run.runner && <span className="text-xs text-muted-foreground">runner {run.runner}</span>}
             <Link to={`/experiments/${encodeURIComponent(run.experiment)}`} className="ml-auto text-xs text-primary hover:underline">Open as an experiment</Link>
-            {run.error && <span className={cn("w-full text-xs", run.status === "failed" ? "text-destructive" : "text-amber-400")}>{run.error}</span>}
+            {run.error && <span className={cn("w-full text-xs", run.status === "failed" ? "text-destructive" : "text-warning")}>{run.error}</span>}
             {run.status === "queued" && <span className="w-full text-xs text-muted-foreground">Waiting for a runner next to the runtime under test to take it.</span>}
           </div>
           {results.length > 1 && (
@@ -456,7 +456,7 @@ export function ReplayDetail() {
                 <Link to={`/sessions/${encodeURIComponent(current.source_session_id)}`} className="text-xs text-primary hover:underline">original</Link>
                 {current.replay_session_id && <Link to={`/sessions/${encodeURIComponent(current.replay_session_id)}`} className="text-xs text-primary hover:underline">replay</Link>}
                 <Verdicts r={current} />
-                {current.error && <span className="text-xs text-amber-400">{current.error}</span>}
+                {current.error && <span className="text-xs text-warning">{current.error}</span>}
               </div>
               <CaseComparison run={run.id} r={current} live={isActive(run.status)} />
             </section>

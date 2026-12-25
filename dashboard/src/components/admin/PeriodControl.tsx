@@ -33,7 +33,7 @@ export function PeriodControl({
             type="button"
             aria-pressed={period.id === p.id}
             onClick={() => setPreset(p.id)}
-            className={cn("h-full rounded px-2.5 font-mono text-xs", period.id === p.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+            className={cn("h-full rounded px-2.5 text-[13px] font-medium", period.id === p.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
           >
             {p.label}
           </button>
@@ -43,7 +43,7 @@ export function PeriodControl({
             <button
               type="button"
               aria-pressed={period.id === "custom"}
-              className={cn("inline-flex h-full items-center gap-1.5 rounded px-2.5 font-mono text-xs", period.id === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
+              className={cn("inline-flex h-full items-center gap-1.5 rounded px-2.5 text-[13px] font-medium", period.id === "custom" ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}
             >
               <CalendarRange className="h-3.5 w-3.5" />
               {period.id === "custom" ? period.label : "Custom"}
@@ -72,7 +72,7 @@ export function PeriodControl({
         </Popover>
       </div>
       {period.id !== "all" && (
-        <label className={cn("inline-flex cursor-pointer select-none items-center gap-2 rounded-md border border-border px-2.5 font-mono text-xs", h, period.compare ? "text-foreground" : "text-muted-foreground")}>
+        <label className={cn("inline-flex cursor-pointer select-none items-center gap-2 rounded-md border border-border px-2.5 text-xs", h, period.compare ? "text-foreground" : "text-muted-foreground")}>
           <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={period.compare} onChange={(e) => setCompare(e.target.checked)} />
           vs previous
         </label>
@@ -81,7 +81,7 @@ export function PeriodControl({
   );
 }
 
-const TONE = { good: "text-emerald-500", bad: "text-destructive", neutral: "text-muted-foreground" } as const;
+const TONE = { good: "text-success", bad: "text-destructive", neutral: "text-muted-foreground" } as const;
 
 /** One line under a card's number: how it moved since the previous period, its colour saying whether that is good. */
 export function DeltaLine({ change, period, before, inline = false, compact = false }: { change: Change; period: Period; before?: string; inline?: boolean; compact?: boolean }) {

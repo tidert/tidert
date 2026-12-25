@@ -125,7 +125,7 @@ export default function Usage() {
   }));
   const appDirectory = useUsageByApp(365, 200);
   const appOptions = (appDirectory.data?.apps ?? []).map((a) => ({ value: a.app_id, label: a.app_id }));
-  const modelDirectory = useUsageTopModels(365, 200);
+  const modelDirectory = useUsageTopModels(365, 100);
   const modelOptions = (modelDirectory.data?.models ?? []).map((m) => ({
     value: m.model,
     label: `${m.provider}/${m.model}`,
@@ -280,7 +280,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -289,7 +289,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(metric, v)}
@@ -348,13 +348,13 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickFormatter={(v) => formatTickShort(metric, v)}
                 />
                 <YAxis
                   dataKey="user"
                   type="category"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   width={90}
                 />
                 <Tooltip
@@ -455,7 +455,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -464,7 +464,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(stacked.data?.metric ?? "tokens_total", v)}
@@ -581,7 +581,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="month"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -592,7 +592,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="tokens"
                   orientation="left"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={formatBigInt}
@@ -600,7 +600,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="cost"
                   orientation="right"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => `$${formatCostMTD(v)}`}
@@ -625,7 +625,7 @@ export default function Usage() {
       <section className="mt-6 rounded-lg border border-border/40 bg-card/30 p-5">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="text-xs font-medium text-muted-foreground">
               requests
             </div>
             <h3 className="text-lg font-semibold tracking-tight">
@@ -783,8 +783,8 @@ function MiniStat({
     accent === "primary" ? "text-primary" : accent === "accent" ? "text-accent" : accent === "destructive" ? "text-destructive" : "text-foreground";
   return (
     <div className="rounded-md border border-border/30 bg-background/40 px-2.5 py-2">
-      <div className="truncate font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 truncate font-mono text-sm font-semibold tabular-nums", accentClass)}>{value}</div>
+      <div className="truncate text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={cn("mt-0.5 truncate text-sm font-semibold tabular-nums", accentClass)}>{value}</div>
     </div>
   );
 }
@@ -806,7 +806,7 @@ function FilterField({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+      <label className="text-xs font-medium text-muted-foreground">
         {label}
       </label>
       <Input
@@ -842,7 +842,7 @@ function ChartCard({
     <div className={`surface rounded-lg ${className ?? ""}`}>
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             {eyebrow}
           </div>
           {subtitle && <div className="mt-0.5 text-sm">{subtitle}</div>}
@@ -889,7 +889,7 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
                     </div>
                   )}
                 </div>
-                <div className="font-mono text-xs tabular-nums text-foreground">
+                <div className="text-xs tabular-nums text-foreground">
                   {formatBigInt(r.tokens_total)}
                 </div>
               </div>
@@ -899,7 +899,7 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="mt-1 flex justify-between text-[10px] text-muted-foreground tabular-nums">
                 <span>{r.requests.toLocaleString()} req</span>
                 <span>${r.cost_usd.toFixed(4)}</span>
                 <span title="distinct users who hit this provider/model in the window">
@@ -1016,7 +1016,7 @@ function ErrorsTable({ rows, total }: { rows: ErrorRow[]; total: number }) {
                     {r.provider}
                   </div>
                 </div>
-                <div className="font-mono text-xs tabular-nums text-foreground">
+                <div className="text-xs tabular-nums text-foreground">
                   {r.count.toLocaleString()}
                 </div>
               </div>
@@ -1026,7 +1026,7 @@ function ErrorsTable({ rows, total }: { rows: ErrorRow[]; total: number }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="mt-1 flex justify-between text-[10px] text-muted-foreground tabular-nums">
                 <span>{errRate.toFixed(2)}% of all requests</span>
               </div>
             </div>
@@ -1096,7 +1096,7 @@ function Heatmap({ cells }: { cells: HeatmapCell[] }) {
 const tooltipStyle = {
   background: "hsl(var(--popover))",
   border: "1px solid hsl(var(--border))",
-  fontFamily: "monospace",
+  fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif",
   fontSize: 11,
 };
 
@@ -1171,18 +1171,18 @@ function CacheStatsPanel({ data }: { data: UsageCacheStats }) {
             </defs>
             <XAxis
               dataKey="day"
-              tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: string) => v.slice(5)}
             />
             <YAxis
-              tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
               domain={[0, 1]}
             />
             <Tooltip
               labelFormatter={(v) => `${v}`}
               formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, "hit rate"]}
-              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "monospace" }}
+              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif" }}
             />
             <Area
               type="monotone"
@@ -1214,13 +1214,13 @@ function FailoverStatsPanel({ data }: { data: UsageFailoverStats }) {
       </div>
       <div className="grid grid-cols-2 gap-3 text-xs">
         <div>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 text-xs font-medium text-muted-foreground">
             failing primaries
           </div>
           <ProviderBars rows={data.failing_providers} colorVar="--destructive" />
         </div>
         <div>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 text-xs font-medium text-muted-foreground">
             saved by
           </div>
           <ProviderBars rows={data.saved_by} colorVar="--primary" />
@@ -1283,7 +1283,7 @@ function RequestsTable({
           instead of the container adapting to the widest cell. */}
       <table className="w-full min-w-[860px] table-fixed text-base">
         <thead className="sticky top-0 z-10 bg-card">
-          <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
             <th className="w-[11%] px-3 pb-2 font-normal">time</th>
             <th className="w-[13%] px-3 pb-2 font-normal">user</th>
             <th className="w-[13%] px-3 pb-2 font-normal">model</th>
@@ -1361,7 +1361,7 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
       <Paged rows={rows}>{(pageRows) => (
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
             <th className="pb-1 font-normal">provider</th>
             <th className="pb-1 text-right font-normal">requests</th>
             <th className="pb-1 text-right font-normal">tokens</th>
@@ -1408,12 +1408,12 @@ function TruncationStatsPanel({ data }: { data: UsageTruncationStats }) {
       </div>
       {data.by_served_by.length > 0 ? (
         <div>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 text-xs font-medium text-muted-foreground">
             most-truncated routes
           </div>
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
                 <th className="pb-1 font-normal">served by</th>
                 <th className="pb-1 text-right font-normal">trunc reqs</th>
                 <th className="pb-1 text-right font-normal">total blocks</th>
