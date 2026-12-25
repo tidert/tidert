@@ -2,6 +2,7 @@ package routes
 
 import (
 	"encoding/json"
+	"github.com/rs/zerolog/log"
 	"net/http"
 	"sort"
 	"strings"
@@ -84,7 +85,8 @@ func (h *AdminHandler) ListExperiments(w http.ResponseWriter, r *http.Request) {
 		var variants, calls, sessions int64
 		var cost float64
 		var first, last time.Time
-		if rows.Scan(&name, &variants, &calls, &sessions, &cost, &first, &last) != nil {
+		if err := rows.Scan(&name, &variants, &calls, &sessions, &cost, &first, &last); err != nil {
+			log.Error().Err(err).Msg("an experiment could not be read")
 			continue
 		}
 		out = append(out, map[string]any{"experiment": name, "variants": variants, "calls": calls, "sessions": sessions, "cost_usd": round6(cost), "first_at": first, "last_at": last})
@@ -102,7 +104,7 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), `+rootSessionSQL+`, '', COALESCE(trace_id, ''),
+		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), COALESCE(`+rootSessionSQL+`, ''), '', COALESCE(trace_id, ''),
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
 		       total_cost_usd, COALESCE(latency_ns, latency_ms * 1000000), (error_class IS NOT NULL AND error_class <> '')
 		FROM gateway_usage_events
@@ -128,7 +130,8 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		var in, out, cr, cw, latency int64
 		var cost float64
 		var failed bool
-		if rows.Scan(&variant, &version, &session, &source, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed) != nil {
+		if err := rows.Scan(&variant, &version, &session, &source, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed); err != nil {
+			log.Error().Err(err).Str("experiment", name).Msg("an experiment call could not be read")
 			continue
 		}
 		v := byVariant[variant]
@@ -152,10 +155,13 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		if trace != "" {
 			v.messages[trace] = true
 		}
-		v.sessions[session] = true
 		if version != "" {
 			v.versions[version] = true
 		}
+		if session == "" {
+			continue
+		}
+		v.sessions[session] = true
 		k := [2]string{session, variant}
 		sv := bySession[k]
 		if sv == nil {

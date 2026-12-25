@@ -38,16 +38,21 @@ func TestExperiments_LatencyPercentilesKeepTheNanoseconds(t *testing.T) {
 	_, out := g.do("GET", "/admin/experiments/exact", nil, g.adminAuth...)
 	var body struct {
 		Variants []struct {
-			Variant string
-			P50NS   int64 `json:"latency_p50_ns"`
-			P95NS   int64 `json:"latency_p95_ns"`
-			P50MS   int64 `json:"latency_p50_ms"`
+			Variant  string
+			Calls    int64 `json:"calls"`
+			Sessions int64 `json:"sessions"`
+			P50NS    int64 `json:"latency_p50_ns"`
+			P95NS    int64 `json:"latency_p95_ns"`
+			P50MS    int64 `json:"latency_p50_ms"`
 		} `json:"variants"`
 	}
 	if err := json.Unmarshal(out, &body); err != nil || len(body.Variants) != 1 {
 		t.Fatalf("%v %s", err, out)
 	}
 	v := body.Variants[0]
+	if v.Calls != 3 || v.Sessions != 0 {
+		t.Fatalf("%d calls in %d conversations, want 3 calls outside any conversation: %s", v.Calls, v.Sessions, out)
+	}
 	if v.P50NS != 2000456 || v.P95NS != 3000789 || v.P50MS != 2 {
 		t.Fatalf("p50 %d ns, p95 %d ns, p50 %d ms; want 2000456, 3000789, 2: %s", v.P50NS, v.P95NS, v.P50MS, out)
 	}
