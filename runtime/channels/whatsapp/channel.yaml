@@ -1,4 +1,5 @@
 name: whatsapp
+title: WhatsApp
 version: 1.0.0
 protocol: "1"
 description: WhatsApp through the Meta Cloud API

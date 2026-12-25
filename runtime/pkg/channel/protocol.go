@@ -113,7 +113,7 @@ type ConnectResult struct {
 
 // ConnectPage is what the channel adds to the runtime's page, which has one button.
 type ConnectPage struct {
-	// Button is the button's words. Empty: "Connect".
+	// Button is the button's words. Empty: "Connect" and the title of the channel.
 	Button string `json:"button,omitempty"`
 	// Script defines connect.start, called when the button is pressed. It ends with connect.finish(answer),
 	// connect.fail(words) or connect.cancel().
