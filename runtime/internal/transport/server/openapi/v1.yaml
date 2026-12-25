@@ -236,6 +236,7 @@ components:
           type: string
           description: Answer at `POST /v1/conversations/{conversation}/approvals/{id}`.
         kind:
+          description: 'What waits: `tool_call`, an action to approve; `question`, a question for the user; `client_tool`, a tool your interface runs; `mode_switch`, a change of mode applied after `timeout_ms` unless denied.'
           type: string
           enum: [tool_call, question, client_tool, mode_switch]
         action:
@@ -266,6 +267,7 @@ components:
         guard:
           $ref: '#/components/schemas/Guard'
         created_at:
+          description: When the card was made.
           type: string
           format: date-time
         turn_ended:
@@ -300,6 +302,7 @@ components:
           maxLength: 40
           description: Text of the approve button, for `approval` and `plan`.
         deny_label:
+          description: With `approve_label`, the button texts of an `approval` or a `plan`, 40 characters at most.
           type: string
           maxLength: 40
         choices:
@@ -355,8 +358,10 @@ components:
           type: string
           description: The mode entered.
         from_label:
+          description: On a `mode_switch`, the name of the mode it leaves.
           type: string
         to_label:
+          description: On a `mode_switch`, the name of the mode it enters.
           type: string
         timeout_ms:
           type: integer
@@ -469,6 +474,7 @@ components:
           type: string
           description: Title, set by you or written by the runtime after the first exchange. Empty until then.
         created_at:
+          description: When the conversation was opened.
           type: string
           format: date-time
         last_seq:
@@ -558,6 +564,7 @@ components:
           items:
             $ref: '#/components/schemas/Message'
         pending_approvals:
+          description: Cards that wait for the user, oldest first. Empty when none.
           type: array
           items:
             $ref: '#/components/schemas/Approval'
@@ -891,16 +898,21 @@ components:
     Message:
       properties:
         attachments:
+          description: Files sent with the message.
           items:
             $ref: '#/components/schemas/Attachment'
           type: array
         client_message_id:
+          description: On a user message, your id for it, or one the runtime made when you sent none.
           type: string
         content:
+          description: The whole text of the message.
           type: string
         created_at:
+          description: When the message was written.
           type: string
         from:
+          description: Another agent wrote this message into the conversation. It has `role` `user`, but no person wrote it. `kind` is `agent_message` or `agent_reply`.
           properties:
             agent:
               type: string
@@ -912,19 +924,24 @@ components:
           - agent
           type: object
         id:
+          description: The message's id in the conversation. Pass it as `after` to read the messages that follow.
           type: string
         parts:
+          description: 'With `include=parts`, the message in order: its text, its files, and for the agent the tools it called with their results.'
           items:
             $ref: '#/components/schemas/MessagePart'
           type: array
         role:
+          description: '`user` for what a person sent, or another agent wrote (see `from`); `assistant` for the agent.'
           enum:
           - user
           - assistant
           type: string
         seq:
+          description: With `include=parts`, the message's place in the conversation's journal.
           type: integer
         usage:
+          description: 'With `include=parts`, on a user message, the tokens of the turn it started: `input_tokens`, `output_tokens`, `llm_calls`, and `reasoning_tokens` and `cache_read_tokens` when not zero.'
           type: object
       required:
       - id
@@ -1196,6 +1213,7 @@ components:
           deprecated: true
           description: Former name of `message`, still read.
         attachments:
+          description: Files uploaded with `POST /v1/files`, at most 10.
           type: array
           maxItems: 10
           items:
@@ -1222,21 +1240,26 @@ components:
           maxLength: 64
           description: Switch to this mode from `interface.modes` for this turn.
         skill:
+          description: A skill of the agent to use on this turn, by its name.
           type: string
           maxLength: 128
         context:
+          description: A JSON object of at most 16 KB the agent sees on this turn, also passed to the MCP tools that set `forward_context`. It informs the agent and grants nothing.
           type: object
         client:
           $ref: '#/components/schemas/ClientInfo'
         focus:
           $ref: '#/components/schemas/Focus'
         wait:
+          description: 0 to 100 seconds to wait for the turn to end before answering. `0`, the default, answers at once with `status` `running`. Not with `stream`.
           type: integer
           minimum: 0
           maximum: 100
         stream:
+          description: Answer with the turn's events as `text/event-stream`, `conversation` first, until `turn.ended` or a card that waits for the user. Not with `wait`.
           type: boolean
         agents:
+          description: '`all`, with `stream`, also sends the events of the sub-agents the turn starts.'
           type: string
           enum: [all]
     DecisionRequest:
@@ -1313,14 +1336,17 @@ components:
       description: Narrows the tools and skills of the turn.
       properties:
         required:
+          description: On an agent that chooses its tools by focus, tools the model gets on this turn whatever its budget.
           type: array
           items:
             type: string
         preferred:
+          description: On such an agent, tools the model also gets on this turn, as long as they fit its budget.
           type: array
           items:
             type: string
         skills:
+          description: Skills of the agent whose instructions the turn loads. A name the agent does not have is left out.
           type: array
           items:
             type: string
@@ -1385,8 +1411,10 @@ components:
         user:
           $ref: '#/components/schemas/User'
         timezone:
+          description: The user's time zone, an IANA name such as `Europe/Paris`. Set it with `PATCH /v1/me`.
           type: string
         locale:
+          description: The user's locale, a BCP 47 tag such as `fr-FR`. Set it with `PATCH /v1/me`.
           type: string
         plan:
           $ref: '#/components/schemas/UserPlan'
@@ -1477,6 +1505,7 @@ components:
               icon:
                 type: string
         slash_commands:
+          description: 'Commands to offer in the composer: `command`, `description`, and the `template` to send.'
           type: array
           items:
             type: object
@@ -1511,6 +1540,7 @@ components:
                 type: object
                 description: JSON Schema of the tool's arguments.
         attachments:
+          description: 'Whether the user may attach files, and which: `enabled`, `categories`, `max_file_bytes`, `max_files`.'
           type: object
           required: [enabled, categories, max_file_bytes, max_files]
           properties:
@@ -1566,6 +1596,7 @@ components:
                 type: object
                 description: '`label` and `description` in other languages, keyed by language.'
         default_mode:
+          description: The mode a conversation starts in, among `modes`.
           type: string
         theme:
           type: object
