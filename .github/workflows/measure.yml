@@ -1,0 +1,22 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-live-tools"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          cd runtime
+          P="./internal/infrastructure/modules/mcp ./internal/infrastructure/module/... ./internal/transport/server"
+          go vet $P
+          go test -race ./internal/infrastructure/modules/mcp ./internal/infrastructure/module/... 
+          go test -race ./internal/transport/server -run MCPCatalog
+          echo "== with the old ceiling"
+          sed -i 's/MaxIdleConnsPerHost:   1024,/MaxIdleConnsPerHost: 16, MaxConnsPerHost: 64,/' internal/infrastructure/modules/mcp/client.go
+          go test ./internal/infrastructure/modules/mcp -run ManyCalls || true
