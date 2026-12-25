@@ -131,6 +131,15 @@ components:
         maxLength: 128
         minLength: 1
         type: string
+    RuntimeBilledUser:
+      description: Another user of the project whose usage this user's counts as, from now on. Only with a project secret key.
+      in: header
+      name: Runtime-Billed-User
+      required: false
+      schema:
+        maxLength: 128
+        minLength: 1
+        type: string
     TraceId:
       description: Caller trace identifier echoed on responses and errors.
       in: header
@@ -4585,12 +4594,11 @@ paths:
         '409':
           description: |-
             `account_taken`: This number or bot is already connected under another id.
-            `user_conflict`: This id belongs to a user who signs in by themselves, or to another kind of user. The API acts only for users it names.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [account_taken, user_conflict]
+          x-error-codes: [account_taken]
         default:
           $ref: '#/components/responses/Error'
     get:
@@ -5168,6 +5176,7 @@ paths:
         to get it in the JSON body. Without either, the call returns at once with `status: running`.
       parameters:
         - $ref: '#/components/parameters/RuntimeUser'
+        - $ref: '#/components/parameters/RuntimeBilledUser'
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/TraceId'
       requestBody:

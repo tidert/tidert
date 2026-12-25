@@ -20,7 +20,7 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 	ops := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path[strings.Index(r.URL.Path, "/channels/shop.chat/")+len("/channels/shop.chat/"):]
 		switch r.Method + " " + path {
-		case "PUT link", "GET link":
+		case "PUT link", "GET link", "GET ana/link":
 			writeJSON(w, http.StatusOK, link)
 		case "DELETE link":
 			writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
@@ -62,6 +62,7 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 	}
 	want("PUT", "/v1/channels/shop.chat/links/33612345678", `{"user":"u_123","context":{"city":"Lyon"}}`, func(o map[string]any) bool { return o["user"] == "u_123" })
 	want("GET", "/v1/channels/shop.chat/links/33612345678", "", func(o map[string]any) bool { return o["conversation"] == "conv-chat-1" })
+	want("GET", "/v1/channels/shop.chat%2Fana/links/33612345678", "", func(o map[string]any) bool { return o["user"] == "u_123" })
 	want("GET", "/v1/channels/shop.chat/links?user=u_123", "", func(o map[string]any) bool { return len(o["data"].([]any)) == 1 && o["next_cursor"] == "" })
 	want("POST", "/v1/channels/shop.chat/link-codes", `{"user":"u_123"}`, func(o map[string]any) bool { return o["code"] == "LINK-4821" })
 	want("POST", "/v1/channels/shop.chat/messages", `{"user":"u_123","text":"Your order has shipped."}`, func(o map[string]any) bool {

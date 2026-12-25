@@ -72,7 +72,7 @@ func (d *Daemon) v1ChannelCall(w http.ResponseWriter, r *http.Request, p *v1Prin
 	if sent != nil {
 		payload, _ = json.Marshal(sent)
 	}
-	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(chi.URLParam(r, "channel"))+"/"+path, q, payload)
+	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(v1PathValue(r, "channel"))+"/"+path, q, payload)
 	if err != nil {
 		d.logger.Warn("channels: the background service does not answer", slog.String("err", err.Error()))
 		v1ChannelsDown(w, r)

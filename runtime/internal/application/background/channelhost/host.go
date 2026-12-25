@@ -34,6 +34,8 @@ type Person struct {
 	Token string
 	// Sender is the id a new token is asked with.
 	Sender string
+	// BilledTo is the user of the app whose usage this person's messages count as. Empty: the person's own.
+	BilledTo string
 }
 
 // Verdict is what to do with a message: run a turn as Person, or only send Replies.
@@ -107,7 +109,9 @@ type InstanceSpec struct {
 	LastOnly bool
 	// StopWords are the messages that stop the agent, besides /stop.
 	StopWords []string
-	Instance  channel.Instance
+	// Owner is the user of the app whose account the instance is. Empty when the instance is the app's.
+	Owner    string
+	Instance channel.Instance
 }
 
 // Answer is what a turn says to the person, and the files it gives them.

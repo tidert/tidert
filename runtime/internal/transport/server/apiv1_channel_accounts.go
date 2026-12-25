@@ -48,7 +48,20 @@ func (d *Daemon) v1PutChannelAccount(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return
 	}
-	d.v1AccountOp(w, r, p, http.MethodPut, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, map[string]any{"user": in.User, "settings": in.Settings})
+	status, refusal, done := d.v1ChannelCall(w, r, p, http.MethodPut, "accounts/"+url.PathEscape(chi.URLParam(r, "account")), nil, map[string]any{"user": in.User, "settings": in.Settings})
+	if done {
+		return
+	}
+	switch {
+	case status == http.StatusConflict && strings.Contains(refusal, "already connected"):
+		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "account_taken", Message: "this account is already connected under another id"})
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "account's name"):
+		v1Invalid(w, r, "account", "1 to 64 letters, digits, _ or -")
+	case status == http.StatusUnprocessableEntity:
+		v1Invalid(w, r, "settings", strings.TrimPrefix(refusal, "the account was refused: "))
+	default:
+		v1NoAccount(w, r, status, refusal)
+	}
 }
 
 func (d *Daemon) v1ChannelAccount(w http.ResponseWriter, r *http.Request) {
@@ -76,12 +89,13 @@ func (d *Daemon) v1ChannelAccounts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *Daemon) v1AccountOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, sent any) {
-	status, refusal, done := d.v1ChannelCall(w, r, p, method, path, q, sent)
-	if done {
-		return
+	if status, refusal, done := d.v1ChannelCall(w, r, p, method, path, q, sent); !done {
+		v1NoAccount(w, r, status, refusal)
 	}
+}
+
+func v1NoAccount(w http.ResponseWriter, r *http.Request, status int, refusal string) {
 	switch {
-	case method == http.MethodPut && d.v1AccountRefused(w, r, status, refusal):
 	case status == http.StatusNotFound && strings.Contains(refusal, "no such account"):
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "account_not_found", Message: "no account with this id on this channel"})
 	case status == http.StatusNotFound && strings.Contains(refusal, "has no accounts"):
@@ -91,19 +105,4 @@ func (d *Daemon) v1AccountOp(w http.ResponseWriter, r *http.Request, p *v1Princi
 	default:
 		v1ChannelsDown(w, r)
 	}
-}
-
-// v1AccountRefused says why an account could not be connected.
-func (d *Daemon) v1AccountRefused(w http.ResponseWriter, r *http.Request, status int, refusal string) bool {
-	switch {
-	case status == http.StatusConflict && strings.Contains(refusal, "already connected"):
-		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "account_taken", Message: "this account is already connected under another id"})
-	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "account's name"):
-		v1Invalid(w, r, "account", "1 to 64 letters, digits, _ or -")
-	case status == http.StatusUnprocessableEntity && strings.HasPrefix(refusal, "the account was refused: "):
-		v1Invalid(w, r, "settings", strings.TrimPrefix(refusal, "the account was refused: "))
-	default:
-		return false
-	}
-	return true
 }
