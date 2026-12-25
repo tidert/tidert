@@ -193,7 +193,7 @@ function StatCard({
         </span>
       </div>
       <div className="mt-1 font-mono text-xl font-semibold">{value}</div>
-      {hint && <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
     </div>
   );
 }
@@ -324,7 +324,7 @@ function ConversationDepthSection({
       </header>
 
       {q.isLoading ? (
-        <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+        <div className="text-xs text-muted-foreground">Loading...</div>
       ) : q.error ? (
         <div className="font-mono text-xs text-destructive">Failed</div>
       ) : q.data && q.data.total_sessions > 0 ? (
@@ -344,7 +344,7 @@ function ConversationDepthSection({
           />
         </div>
       ) : (
-        <div className="font-mono text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           No conversation data in the last {days} day{days !== 1 ? "s" : ""}.
         </div>
       )}

@@ -280,7 +280,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -289,7 +289,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(metric, v)}
@@ -348,13 +348,13 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickFormatter={(v) => formatTickShort(metric, v)}
                 />
                 <YAxis
                   dataKey="user"
                   type="category"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   width={90}
                 />
                 <Tooltip
@@ -455,7 +455,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -464,7 +464,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(stacked.data?.metric ?? "tokens_total", v)}
@@ -508,7 +508,7 @@ export default function Usage() {
           {errors.isLoading ? <ChartSkeleton /> : errors.data?.errors?.length ? (
             <ErrorsTable rows={errors.data.errors} total={errors.data.total_requests} />
           ) : (
-            <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
+            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
               no errors in window
             </div>
           )}
@@ -581,7 +581,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="month"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -592,7 +592,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="tokens"
                   orientation="left"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={formatBigInt}
@@ -600,7 +600,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="cost"
                   orientation="right"
-                  tick={{ fontSize: 10, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 10, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => `$${formatCostMTD(v)}`}
@@ -719,7 +719,7 @@ export default function Usage() {
         )}
 
         {requests.isLoading && !requests.data ? (
-          <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+          <div className="text-xs text-muted-foreground">Loading...</div>
         ) : requests.data?.items?.length ? (
           <>
             {/* Bounded height: this is a live feed over a window that can
@@ -728,7 +728,7 @@ export default function Usage() {
                 with it. */}
             <RequestsTable rows={requests.data.items} userLabel={userLabel} maxHeight="520px" />
             <div className="mt-3 flex items-center justify-between">
-              <div className="font-mono text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 page {requestCursors.length} · {requests.data.items.length} rows
                 {requests.data.summary && ` of ~${requests.data.summary.requests.toLocaleString()} in window`}
               </div>
@@ -758,7 +758,7 @@ export default function Usage() {
             </div>
           </>
         ) : (
-          <div className="font-mono text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             No requests match these filters in the last {requestsDays} day{requestsDays !== 1 ? "s" : ""}.
           </div>
         )}
@@ -1096,13 +1096,13 @@ function Heatmap({ cells }: { cells: HeatmapCell[] }) {
 const tooltipStyle = {
   background: "hsl(var(--popover))",
   border: "1px solid hsl(var(--border))",
-  fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif",
+  fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
   fontSize: 11,
 };
 
 function ChartSkeleton() {
   return (
-    <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
+    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
       loading chart…
     </div>
   );
@@ -1110,7 +1110,7 @@ function ChartSkeleton() {
 
 function EmptyChart() {
   return (
-    <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
+    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
       no data in window
     </div>
   );
@@ -1171,18 +1171,18 @@ function CacheStatsPanel({ data }: { data: UsageCacheStats }) {
             </defs>
             <XAxis
               dataKey="day"
-              tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: string) => v.slice(5)}
             />
             <YAxis
-              tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
               domain={[0, 1]}
             />
             <Tooltip
               labelFormatter={(v) => `${v}`}
               formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, "hit rate"]}
-              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif" }}
+              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}
             />
             <Area
               type="monotone"

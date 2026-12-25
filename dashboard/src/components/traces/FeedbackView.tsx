@@ -120,7 +120,7 @@ export function FeedbackView({ period }: { period: Period }) {
                   <tr key={x.id} className="border-b border-border/60 align-top hover:bg-muted/30">
                     <td className="whitespace-nowrap px-3 py-2 text-xs tabular-nums">{new Date(x.created_at).toLocaleString()}</td>
                     <td className="px-3 py-2"><Rating score={x.score} kind={x.kind} /></td>
-                    <td className="px-3 py-2">{x.comment ? <span className="line-clamp-3 whitespace-pre-wrap">{x.comment}</span> : <span className="text-xs italic text-muted-foreground">no comment</span>}{x.span_id && <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">on step {x.span_id}</span>}</td>
+                    <td className="px-3 py-2">{x.comment ? <span className="line-clamp-3 whitespace-pre-wrap">{x.comment}</span> : <span className="text-xs italic text-muted-foreground">no comment</span>}{x.span_id && <span className="mt-0.5 block text-xs text-muted-foreground">on step {x.span_id}</span>}</td>
                     <td className="px-2 py-1.5"><LabelEditor key={`${x.id}:${x.label ?? ""}`} f={x} /></td>
                     <td className="px-3 py-2 text-xs">
                       <span className="block truncate">{x.kind === "note" ? `note by ${who(x.author)}` : "the application"}</span>

@@ -194,7 +194,7 @@ export default function Pivot() {
           {(q.error as Error).message || "Failed to load pivot"}
         </div>
       ) : !q.data || q.data.row_keys.length === 0 ? (
-        <div className="rounded-md border border-border/30 bg-card/20 p-6 text-center font-mono text-sm text-muted-foreground">
+        <div className="rounded-md border border-border/30 bg-card/20 p-6 text-center text-sm text-muted-foreground">
           No data for this dimension combination in {period.id === "custom" ? period.label : `the ${period.label}`}.
         </div>
       ) : (

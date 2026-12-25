@@ -82,7 +82,7 @@ export function ExperimentDetail() {
                   {variants.map((v) => (
                     <th key={v.variant} className="px-3 py-2.5 text-right font-normal">
                       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"><i className="h-2 w-2 rounded-full" style={{ background: agentColor(v.variant) }} />{v.variant || "(no variant)"}</span>
-                      <span className="block font-mono text-[11px]">{(v.versions ?? []).join(", ") || "—"} · {v.messages} messages</span>
+                      <span className="block text-xs">{(v.versions ?? []).join(", ") || "—"} · {v.messages} messages</span>
                     </th>
                   ))}
                 </tr>

@@ -16,7 +16,7 @@ export function FailureDetails({ step }: { step: Step }) {
       <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-destructive">
         <span className="font-medium">{SOURCE[f.source]}</span>
         {f.code && <span className="rounded border border-destructive/40 px-1.5 font-mono text-[11px]">{f.code}</span>}
-        {f.upstreamStatus && <span className="rounded border border-destructive/40 px-1.5 font-mono text-[11px]">HTTP {f.upstreamStatus}</span>}
+        {f.upstreamStatus && <span className="rounded border border-destructive/40 px-1.5 text-xs">HTTP {f.upstreamStatus}</span>}
       </div>
       <p className="whitespace-pre-wrap break-words text-[13px] text-destructive">{f.message}</p>
       {f.fix && (

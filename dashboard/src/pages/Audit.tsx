@@ -158,7 +158,7 @@ export default function Audit() {
       </div>
 
       {q.isLoading && !q.data ? (
-        <div className="surface mt-4 rounded-lg p-12 text-center font-mono text-xs text-muted-foreground">
+        <div className="surface mt-4 rounded-lg p-12 text-center text-xs text-muted-foreground">
           loading audit feed…
         </div>
       ) : q.error ? (
@@ -166,7 +166,7 @@ export default function Audit() {
           {(q.error as Error).message}
         </div>
       ) : !q.data || q.data.events.length === 0 ? (
-        <div className="surface mt-4 rounded-lg p-12 text-center font-mono text-xs text-muted-foreground">
+        <div className="surface mt-4 rounded-lg p-12 text-center text-xs text-muted-foreground">
           No audit events in the last {days} day{days === 1 ? "" : "s"}
           {userFilter ? ` for user ${userFilter.slice(0, 12)}…` : ""}.
         </div>
@@ -195,7 +195,7 @@ export default function Audit() {
       )}
 
       {q.data && (
-        <div className="mt-4 text-center font-mono text-[10px] text-muted-foreground">
+        <div className="mt-4 text-center text-xs text-muted-foreground">
           {q.data.events.length} event{q.data.events.length === 1 ? "" : "s"} ·
           sources: {Object.keys(q.data.sources).join(" + ")}
         </div>

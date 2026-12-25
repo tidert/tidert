@@ -184,7 +184,7 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
             {!wired && (
               <Badge
                 variant="outline"
-                className="gap-1 border-warning/40 text-warning font-mono text-[9px]"
+                className="gap-1 border-warning/40 text-warning text-xs"
                 title="The gateway-go runtime does not read this flag yet. Toggling persists to DB but has no effect at request time."
               >
                 not wired

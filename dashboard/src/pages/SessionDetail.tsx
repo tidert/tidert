@@ -231,7 +231,7 @@ function ErrorBox({ msg }: { msg: string }) {
 
 function EmptyState() {
   return (
-    <div className="rounded-md border border-border/30 bg-card/20 p-6 text-center font-mono text-xs text-muted-foreground">
+    <div className="rounded-md border border-border/30 bg-card/20 p-6 text-center text-xs text-muted-foreground">
       No events recorded for this session.
     </div>
   );

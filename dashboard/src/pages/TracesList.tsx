@@ -113,8 +113,8 @@ export default function TracesList() {
             className={cn("-mb-px inline-flex items-center gap-2 border-b-2 px-0 py-2.5 text-sm font-medium", view === v.value ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
             {v.label}
-            {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{failingTools} failing</span>}
-            {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{toReview} to review</span>}
+            {v.value === "tools" && failingTools > 0 && <span className="rounded-full bg-warning/15 px-1.5 text-xs text-warning">{failingTools} failing</span>}
+            {v.value === "feedback" && toReview > 0 && <span className="rounded-full bg-warning/15 px-1.5 text-xs text-warning">{toReview} to review</span>}
             {v.value === "failures" && failedSteps > 0 && <span className="rounded-full bg-destructive/15 px-1.5 font-mono text-[10px] text-destructive">{failedSteps.toLocaleString()}</span>}
             {v.value === "failures" && reportedProblems > 0 && <span title="Problems reported by agents" className="rounded-full bg-warning/15 px-1.5 font-mono text-[10px] text-warning">{reportedProblems.toLocaleString()}</span>}
           </button>
@@ -135,7 +135,7 @@ export default function TracesList() {
         <SearchPicker compact width="w-44" label="user" placeholder="Any user" options={userOptions} value={userId} onSelect={(v) => pick("user_id", v, ["session_id"])} />
         <SearchPicker compact width="w-44" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["session_id"])} />
         <SearchPicker compact width="w-44" label="session" placeholder="Any session" options={sessionOptions} value={sessionId} onSelect={(v) => set("session_id", v)} />
-        <Button type="button" variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")} className="h-7 px-3 font-mono text-xs font-normal">
+        <Button type="button" variant={errorsOnly ? "default" : "outline"} aria-pressed={errorsOnly} onClick={() => set("errors", errorsOnly ? "" : "true")} className="h-7 px-3 text-xs font-normal">
           With errors
         </Button>
         <TraceSearchButton params={params} open={searchOpen} onToggle={() => setSearchOpen((o) => !o)} onClear={() => { const next = new URLSearchParams(params); for (const k of ["tool", "tool_failed", "model", "error", "min_cost", "min_duration_ms"]) next.delete(k); setParams(next, { replace: true }); setCursors([""]); }} />

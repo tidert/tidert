@@ -178,7 +178,7 @@ export default function SessionsList() {
           </Button>
         </div>
         {(textFilter || userIdFilter || appIdFilter || errorsOnly) && (
-          <span className="font-mono text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {groupBy === "user" ? byUserSorted.length : sessions.length}{q.data?.has_more ? "+" : ""} on this page
           </span>
         )}
@@ -191,7 +191,7 @@ export default function SessionsList() {
           ))}
         </div>
       ) : (groupBy === "user" ? byUserSorted.length : sessions.length) === 0 ? (
-        <div className="mt-4 rounded-md border border-border/30 bg-card/20 p-6 text-center font-mono text-xs text-muted-foreground">
+        <div className="mt-4 rounded-md border border-border/30 bg-card/20 p-6 text-center text-xs text-muted-foreground">
           No sessions in {period.id === "custom" ? period.label : `the ${period.label}`}.
         </div>
       ) : groupBy === "user" ? (

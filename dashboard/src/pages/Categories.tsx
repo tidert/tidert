@@ -55,7 +55,7 @@ export default function CategoriesPage() {
           Loading categories…
         </div>
       ) : rows.length === 0 ? (
-        <div className="surface rounded-lg p-12 text-center font-mono text-sm text-muted-foreground">
+        <div className="surface rounded-lg p-12 text-center text-sm text-muted-foreground">
           No categories yet. Create one to start gating credentials by tier.
         </div>
       ) : (

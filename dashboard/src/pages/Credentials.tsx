@@ -611,7 +611,7 @@ function CredentialDrillPanel({
                   ) : r.consecutive_failures > 0 ? (
                     <Badge
                       variant="outline"
-                      className="border-warning/40 text-warning font-mono text-[10px]"
+                      className="border-warning/40 text-warning text-xs"
                     >
                       recovering ({r.consecutive_failures})
                     </Badge>
@@ -681,7 +681,7 @@ function formatCount(n: number): string {
 function RoutingCell({ health }: { health: CredentialHealth | undefined }) {
   if (!health) {
     return (
-      <span className="font-mono text-[10px] text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         no data
       </span>
     );

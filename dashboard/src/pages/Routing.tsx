@@ -91,7 +91,7 @@ function RouteTestButton({ routeId }: { routeId: string }) {
             </DialogDescription>
           </DialogHeader>
           {!result ? (
-            <div className="font-mono text-sm text-muted-foreground">
+            <div className="text-sm text-muted-foreground">
               Sending 1-token call through this route...
             </div>
           ) : (

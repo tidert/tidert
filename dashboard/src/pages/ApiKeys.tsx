@@ -120,14 +120,14 @@ export default function ApiKeys() {
             value: "all",
             label: "All keys",
             badge: all.data ? <TabCount value={all.data.length} /> : undefined,
-            action: <span className="font-mono text-[11px] text-muted-foreground">everyone's keys, with 30-day usage</span>,
+            action: <span className="text-xs text-muted-foreground">everyone's keys, with 30-day usage</span>,
             content: <AllApiKeys />,
           },
           {
             value: "yours",
             label: "Your keys",
             badge: keys ? <TabCount value={keys.length} /> : undefined,
-            action: <span className="font-mono text-[11px] text-muted-foreground">create, rotate and revoke</span>,
+            action: <span className="text-xs text-muted-foreground">create, rotate and revoke</span>,
             content: yours,
           },
         ]}

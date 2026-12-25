@@ -233,7 +233,7 @@ export default function Diagnostics() {
             {refresh.isPending ? "reloading…" : "reload now"}
           </Button>
           {refresh.data && (
-            <div className="mt-3 rounded-md border border-border p-2 font-mono text-[10px]">
+            <div className="mt-3 rounded-md border border-border p-2 text-xs">
               ✓ {refresh.data.latency_ms}ms — plans {refresh.data.plans_reloaded} ·
               providers {refresh.data.cache.providers} ·
               creds {refresh.data.cache.credentials} ·
@@ -307,10 +307,10 @@ export default function Diagnostics() {
                       <SelectValue placeholder="pick a route…" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="_AUTO_" className="font-mono text-xs">
+                      <SelectItem value="_AUTO_" className="text-xs">
                         auto · alias → priority 0 (failover on)
                       </SelectItem>
-                      <SelectItem value="_MANUAL_" className="font-mono text-xs">
+                      <SelectItem value="_MANUAL_" className="text-xs">
                         type alias manually
                       </SelectItem>
                       {dropdownGroups.routes.length > 0 && (
@@ -341,7 +341,7 @@ export default function Diagnostics() {
                               <SelectItem
                                 key={`model:${m.alias}`}
                                 value={`model:${m.alias}`}
-                                className="font-mono text-xs"
+                                className="text-xs"
                               >
                                 {m.alias} · → {m.provider_slug} (provider default cred)
                               </SelectItem>
@@ -361,7 +361,7 @@ export default function Diagnostics() {
                                 key={`orphan:${m.alias}`}
                                 value={`model:${m.alias}`}
                                 disabled
-                                className="font-mono text-xs opacity-60"
+                                className="text-xs opacity-60"
                               >
                                 {m.alias} · {m.provider_slug} (no active cred)
                               </SelectItem>
@@ -520,7 +520,7 @@ export default function Diagnostics() {
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <Badge variant="destructive" className="font-mono text-[9px]">FAIL</Badge>
                         {chatResult.upstream_status !== undefined && chatResult.upstream_status > 0 && (
-                          <Badge variant="outline" className="font-mono text-[9px]">
+                          <Badge variant="outline" className="text-xs">
                             HTTP {chatResult.upstream_status}
                           </Badge>
                         )}
@@ -579,10 +579,10 @@ export default function Diagnostics() {
                       <SelectValue placeholder="pick a route…" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="_AUTO_" className="font-mono text-xs">
+                      <SelectItem value="_AUTO_" className="text-xs">
                         auto · alias → priority 0
                       </SelectItem>
-                      <SelectItem value="_MANUAL_" className="font-mono text-xs">
+                      <SelectItem value="_MANUAL_" className="text-xs">
                         type alias manually
                       </SelectItem>
                       {dropdownGroups.routes.length > 0 && (
@@ -613,7 +613,7 @@ export default function Diagnostics() {
                               <SelectItem
                                 key={`model:${m.alias}`}
                                 value={`model:${m.alias}`}
-                                className="font-mono text-xs"
+                                className="text-xs"
                               >
                                 {m.alias} · → {m.provider_slug} (provider default cred)
                               </SelectItem>
@@ -633,7 +633,7 @@ export default function Diagnostics() {
                                 key={`orphan:${m.alias}`}
                                 value={`model:${m.alias}`}
                                 disabled
-                                className="font-mono text-xs opacity-60"
+                                className="text-xs opacity-60"
                               >
                                 {m.alias} · {m.provider_slug} (no active cred)
                               </SelectItem>
@@ -714,7 +714,7 @@ export default function Diagnostics() {
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <Badge variant="destructive" className="font-mono text-[9px]">FAIL</Badge>
                         {transcribeResult.upstream_status !== undefined && transcribeResult.upstream_status > 0 && (
-                          <Badge variant="outline" className="font-mono text-[9px]">
+                          <Badge variant="outline" className="text-xs">
                             HTTP {transcribeResult.upstream_status}
                           </Badge>
                         )}
@@ -770,7 +770,7 @@ function Card({
 }
 
 function Loading() {
-  return <div className="py-2 text-center font-mono text-[11px] text-muted-foreground">loading…</div>;
+  return <div className="py-2 text-center  text-[11px] text-muted-foreground">loading…</div>;
 }
 
 function ErrorPanel({ err }: { err: unknown }) {

@@ -99,7 +99,7 @@ export default function Plans() {
                           ⚠ accepts any key
                         </Badge>
                       ) : p.allowed_categories.length === 0 ? (
-                        <Badge variant="outline" className="border-destructive/40 text-destructive font-mono text-[9px]">
+                        <Badge variant="outline" className="border-destructive/40 text-destructive text-xs">
                           locked (no key reachable)
                         </Badge>
                       ) : (
@@ -157,7 +157,7 @@ export default function Plans() {
 
 function Loading() {
   return (
-    <div className="surface rounded-lg p-8 text-center font-mono text-xs text-muted-foreground">
+    <div className="surface rounded-lg p-8 text-center text-xs text-muted-foreground">
       loading plans…
     </div>
   );
@@ -451,7 +451,7 @@ function PlanDialog({
               className="font-mono text-xs"
             />
             {jsonError && (
-              <div className="mt-1 font-mono text-[11px] text-destructive">json: {jsonError}</div>
+              <div className="mt-1 text-xs text-destructive">json: {jsonError}</div>
             )}
           </div>
         </div>

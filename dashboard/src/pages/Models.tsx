@@ -544,7 +544,7 @@ function ModelForm({
                   FAIL
                 </Badge>
                 {previewResult.upstream_status !== undefined && previewResult.upstream_status > 0 && (
-                  <Badge variant="outline" className="font-mono text-[9px]">
+                  <Badge variant="outline" className="text-xs">
                     HTTP {previewResult.upstream_status}
                   </Badge>
                 )}
@@ -1133,7 +1133,7 @@ export default function Models() {
                         <span className="font-mono text-[12px] font-medium">
                           {g.slug}
                         </span>
-                        <span className="font-mono text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {g.rows.length} model{g.rows.length !== 1 ? "s" : ""}
                         </span>
                         {ok === false && (

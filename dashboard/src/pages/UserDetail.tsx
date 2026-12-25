@@ -217,7 +217,7 @@ function QuotaSection({
               live counters · {quota.usage.counters.length}
             </div>
             {quota.usage.counters.length === 0 ? (
-              <div className="p-3 text-center font-mono text-[11px] text-muted-foreground">no usage</div>
+              <div className="p-3 text-center text-xs text-muted-foreground">no usage</div>
             ) : (
               <ul className="max-h-40 divide-y divide-border overflow-y-auto">
                 {quota.usage.counters.map((c, i) => (
@@ -391,7 +391,7 @@ function Card({
 }
 
 function Loading() {
-  return <div className="py-4 text-center font-mono text-xs text-muted-foreground">loading…</div>;
+  return <div className="py-4 text-center text-xs text-muted-foreground">loading…</div>;
 }
 
 function ErrorPanel({ err, title }: { err: unknown; title?: string }) {
@@ -501,7 +501,7 @@ function QuotaStateV2Section({ userId }: { userId: string }) {
             {isBlocked ? formatDuration(secondsRemaining) : "—"}
           </div>
           {isBlocked && s.block_metric && (
-            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+            <div className="mt-0.5 text-xs text-muted-foreground">
               metric: {s.block_metric}
             </div>
           )}
@@ -654,7 +654,7 @@ function BurnRateAlert({ userId }: { userId: string }) {
           ) : (
             <>
               hit the cap in{" "}
-              <span className="font-mono text-warning">
+              <span className="text-warning">
                 {daysToLimit.toFixed(1)} day{daysToLimit === 1 ? "" : "s"}
               </span>
               , leaving{" "}
@@ -696,7 +696,7 @@ function BurnStat({
         {value}
       </div>
       {hint && (
-        <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+        <div className="mt-0.5 text-xs text-muted-foreground">
           {hint}
         </div>
       )}
@@ -751,13 +751,13 @@ function ForecastSection({ userId }: { userId: string }) {
       </header>
 
       {f.isLoading ? (
-        <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+        <div className="text-xs text-muted-foreground">Loading...</div>
       ) : f.error ? (
-        <div className="font-mono text-xs text-destructive">
+        <div className="text-xs text-destructive">
           Failed to load forecast
         </div>
       ) : !f.data ? (
-        <div className="font-mono text-xs text-muted-foreground">No data</div>
+        <div className="text-xs text-muted-foreground">No data</div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -792,17 +792,17 @@ function ForecastSection({ userId }: { userId: string }) {
                   </defs>
                   <XAxis
                     dataKey="day"
-                    tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                    tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                     tickFormatter={(v: string) => v.slice(5)}
                   />
                   <YAxis
-                    tick={{ fontSize: 9, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
+                    tick={{ fontSize: 9, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                     tickFormatter={(v: number) => `$${v.toFixed(4)}`}
                   />
                   <RechartsTooltip
                     labelFormatter={(v) => `${v}`}
                     formatter={(v: number) => [`$${v.toFixed(6)}`, "cost"]}
-                    contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif" }}
+                    contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" }}
                   />
                   <Area
                     type="monotone"
@@ -816,7 +816,7 @@ function ForecastSection({ userId }: { userId: string }) {
             </div>
           )}
 
-          <div className="mt-3 font-mono text-[10px] text-muted-foreground">
+          <div className="mt-3 text-xs text-muted-foreground">
             Daily avg: {f.data.daily_avg_requests} requests, {f.data.daily_avg_tokens.toLocaleString()} tokens
           </div>
         </>
@@ -880,9 +880,9 @@ function AppsConsumedSection({ userId }: { userId: string }) {
       </header>
 
       {apps.isLoading ? (
-        <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+        <div className="text-xs text-muted-foreground">Loading...</div>
       ) : apps.error ? (
-        <div className="font-mono text-xs text-destructive">
+        <div className="text-xs text-destructive">
           Failed to load apps usage.
         </div>
       ) : apps.data?.apps?.length ? (
@@ -926,7 +926,7 @@ function AppsConsumedSection({ userId }: { userId: string }) {
         </TableScroll>
         )}</Paged>
       ) : (
-        <div className="font-mono text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           No app activity in the last {days} day{days !== 1 ? "s" : ""}.
         </div>
       )}

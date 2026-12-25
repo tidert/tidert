@@ -54,14 +54,14 @@ export function ModelsByCategoryView() {
 
   if (q.isLoading) {
     return (
-      <div className="surface mt-4 rounded-lg p-8 text-center font-mono text-xs text-muted-foreground">
+      <div className="surface mt-4 rounded-lg p-8 text-center text-xs text-muted-foreground">
         Loading models by category…
       </div>
     );
   }
   if (q.error || !q.data) {
     return (
-      <div className="surface mt-4 rounded-lg p-8 text-center font-mono text-xs text-destructive">
+      <div className="surface mt-4 rounded-lg p-8 text-center text-xs text-destructive">
         Failed to load: {String((q.error as Error)?.message ?? "unknown")}
       </div>
     );
@@ -72,7 +72,7 @@ export function ModelsByCategoryView() {
   return (
     <div className="mt-4 space-y-3">
       {categories.length === 0 && uncategorized.length === 0 ? (
-        <div className="surface rounded-lg p-12 text-center font-mono text-xs text-muted-foreground">
+        <div className="surface rounded-lg p-12 text-center text-xs text-muted-foreground">
           No models yet. Create one in a category to start.
         </div>
       ) : (
@@ -108,7 +108,7 @@ function CategorySection({ section }: { section: CategoryModelsSection }) {
           <code className="font-mono text-sm font-semibold">{section.slug}</code>
           <span className="text-sm text-muted-foreground">· {section.name}</span>
         </button>
-        <span className="font-mono text-[10px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {section.models.length} model{section.models.length === 1 ? "" : "s"}
         </span>
         <div className="flex-1" />
@@ -133,7 +133,7 @@ function CategorySection({ section }: { section: CategoryModelsSection }) {
             </p>
           )}
           {section.models.length === 0 ? (
-            <div className="px-4 py-6 text-center font-mono text-[11px] text-muted-foreground">
+            <div className="px-4 py-6 text-center text-xs text-muted-foreground">
               No models routed to this category yet. Click "Add model" to wire one.
             </div>
           ) : (
@@ -167,7 +167,7 @@ function UncategorizedSection({ models }: { models: ModelInCategory[] }) {
           <code className="font-mono text-sm font-semibold text-muted-foreground">uncategorized</code>
           <span className="text-sm text-muted-foreground">· legacy / catch-all</span>
         </button>
-        <span className="font-mono text-[10px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {models.length} model{models.length === 1 ? "" : "s"}
         </span>
       </header>
@@ -221,7 +221,7 @@ function ModelRow({ m }: { m: ModelInCategory }) {
         <span className="opacity-50"> · </span>
         ${m.cost_per_1k_output_tokens.toFixed(4)} out
       </div>
-      <div className="text-right font-mono text-[10px] text-muted-foreground">
+      <div className="text-right text-xs text-muted-foreground">
         {m.route_count} route{m.route_count === 1 ? "" : "s"}
       </div>
     </li>

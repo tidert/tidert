@@ -59,7 +59,7 @@ function OperationsCard() {
           value: "anomalies",
           label: "Anomalies",
           badge: anomalies.data ? <TabCount value={anomalyCount} tone={anomalyCount > 0 ? "warning" : "muted"} /> : undefined,
-          action: <span className="font-mono text-[11px] text-muted-foreground">yesterday vs 14 days</span>,
+          action: <span className="text-xs text-muted-foreground">yesterday vs 14 days</span>,
           content: <AnomaliesPanel />,
         },
         {
@@ -164,14 +164,14 @@ function CostCapPanel() {
   if (q.isLoading) {
     return (
       <div>
-        <div className="font-mono text-xs text-muted-foreground">Loading cost cap…</div>
+        <div className="text-xs text-muted-foreground">Loading cost cap…</div>
       </div>
     );
   }
   if (q.error || !q.data) {
     return (
       <div>
-        <div className="font-mono text-xs text-destructive">
+        <div className="text-xs text-destructive">
           Failed to load cost cap: {String((q.error as Error)?.message ?? "unknown")}
         </div>
       </div>
@@ -217,7 +217,7 @@ function CostCapPanel() {
           <div className="mt-1 text-lg font-semibold tabular-nums">
             {s.enforcement_on ? `$${s.cap_usd.toFixed(2)}` : "—"}
           </div>
-          <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+          <div className="mt-0.5 text-xs text-muted-foreground">
             per {s.period}
           </div>
         </div>
@@ -229,7 +229,7 @@ function CostCapPanel() {
             ${s.spent_usd.toFixed(4)}
           </div>
           {s.enforcement_on && (
-            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+            <div className="mt-0.5 text-xs text-muted-foreground">
               {s.used_percent.toFixed(1)}% used
             </div>
           )}
@@ -313,9 +313,9 @@ function AnomaliesPanel() {
     <div>
 
       {a.isLoading ? (
-        <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+        <div className="text-xs text-muted-foreground">Loading...</div>
       ) : !a.data || a.data.anomalies.length === 0 ? (
-        <div className="font-mono text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           No anomalies detected for {a.data?.yesterday_date ?? "yesterday"}.
         </div>
       ) : (
