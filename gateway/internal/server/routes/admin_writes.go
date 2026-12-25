@@ -1098,6 +1098,10 @@ func (h *AdminWritesHandler) CreatePlan(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_field", msg))
 		return
 	}
+	if err := quota.ValidateDefinition(body.QuotaDef); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", err.Error()))
+		return
+	}
 	quotaJSON := normalizeQuotaDef(body.QuotaDef)
 	_, err := h.DB.Exec(r.Context(), `
 		INSERT INTO gateway_plans (id, name, description, is_default, quota_def, allowed_categories, created_at, updated_at)
@@ -1192,6 +1196,10 @@ func (h *AdminWritesHandler) PutPlan(w http.ResponseWriter, r *http.Request) {
 		sets = append(sets, fmt.Sprintf("is_default=$%d", idx))
 		args = append(args, *body.IsDefault)
 		idx++
+	}
+	if err := quota.ValidateDefinition(body.QuotaDef); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", err.Error()))
+		return
 	}
 	if len(body.QuotaDef) > 0 {
 		sets = append(sets, fmt.Sprintf("quota_def=$%d::jsonb", idx))
@@ -1315,6 +1323,10 @@ func (h *AdminWritesHandler) AssignUserPlan(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	if err := quota.ValidateDefinition(body.OverrideQuotaDef); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", "override_quota_def: "+err.Error()))
+		return
+	}
 	overrideJSON := body.OverrideQuotaDef
 	if len(overrideJSON) == 0 {
 		overrideJSON = []byte("{}")
