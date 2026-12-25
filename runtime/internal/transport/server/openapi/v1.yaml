@@ -2549,14 +2549,20 @@ components:
       required: [run, agent]
       properties:
         <<: *event_fields
+        child_conversation:
+          type: string
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+        child_agent:
+          type: string
+          description: The sub-agent, the same on every stream.
         run:
           type: string
         agent:
           type: string
-          description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation.
+          description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
-          description: The sub-agent's own conversation. On `GET /v1/events` and in a family stream it is replaced by the conversation the event belongs to.
+          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           type: string
         task:
@@ -2567,12 +2573,20 @@ components:
       required: [run, agent, status, tool_calls, duration_ms, usage]
       properties:
         <<: *event_fields
+        child_conversation:
+          type: string
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+        child_agent:
+          type: string
+          description: The sub-agent, the same on every stream.
         run:
           type: string
         agent:
           type: string
+          description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
+          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           type: string
         status:
@@ -2596,12 +2610,20 @@ components:
       required: [run, agent, status, tool_calls, duration_ms, usage]
       properties:
         <<: *event_fields
+        child_conversation:
+          type: string
+          description: The sub-agent's own conversation, the same on every stream. Open it like any conversation to read its messages and follow its events.
+        child_agent:
+          type: string
+          description: The sub-agent, the same on every stream.
         run:
           type: string
         agent:
           type: string
+          description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation; `child_agent` keeps it.
         conversation:
           type: string
+          description: The sub-agent's own conversation. On `GET /v1/events` it is replaced by the conversation the event belongs to, the parent's; `child_conversation` keeps it.
         parent_run:
           type: string
         status:
