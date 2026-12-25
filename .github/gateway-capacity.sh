@@ -34,7 +34,7 @@ run() { # label url rps workers seconds
   echo "RESULT $1 rps=$3 workers=$4 | $(grep -E 'OK:|Throughput|p50 lat|p99 lat|p99.9' /tmp/h.log | sed 's/  */ /g' | tr '\n' ' ')| connections to the model=$peak gateway cpu=$(( (c1-c0) / $5 ))% of a core, memory=$(awk '/VmRSS/{print int($2/1024)}' /proc/$gw/status) MB | $(sed -n '/breakdown/,/^$/p' /tmp/h.log | tail -n +2 | tr -s ' ' | tr '\n' ';')"
 }
 if [ "$KIND" = latency ]; then
-  for rps in 100 1000 2000 3000 4000; do
+  for rps in 1000 2000 3000 4000; do
     run direct "$up/chat/completions" $rps $((rps/2+100)) 25
     run gateway http://127.0.0.1:8002/v1/chat/completions $rps $((rps/2+100)) 25
   done

@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [latency, inflight]
-        code: [before, after]
+        kind: [latency]
+        code: [after, after-2]
     services:
       postgres:
         image: postgres:16-alpine
