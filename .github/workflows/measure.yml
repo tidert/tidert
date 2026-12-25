@@ -1,0 +1,41 @@
+name: Measure
+on:
+  push:
+    branches: ["test/mcp-apps"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - "-race ./internal/infrastructure/modules/mcp ./internal/infrastructure/module/... ./internal/application/sessionstore"
+          - "-run 'V1|MCP|Surface|OpenAPI' ./internal/transport/server"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: cd runtime && go vet ./internal/infrastructure/modules/mcp ./internal/transport/server && go test -short ${{ matrix.run }}
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: |
+          set -eo pipefail
+          P=internal/infrastructure/modules/mcp
+          cd runtime
+          go test -c -o /tmp/new ./$P
+          cp $P/call_measure_test.go /tmp/keep.go
+          git checkout -q --force 5d872d197670c2faa66d308786ed3815aafc5507
+          cp /tmp/keep.go $P/call_measure_test.go
+          go test -c -o /tmp/old ./$P
+          for i in 1 2 3 4 5; do for v in old new; do
+            /tmp/$v -test.run '^$' -test.bench . -test.benchtime 3000x -test.benchmem | grep ^Benchmark | sed "s/^/$v /"
+          done; done
