@@ -755,7 +755,7 @@ function Card({
   className?: string;
 }) {
   return (
-    <div className={`surface rounded-lg p-4 ${className}`}>
+    <div className={`surface rounded-xl p-4 ${className}`}>
       <div className="mb-3">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           {icon}

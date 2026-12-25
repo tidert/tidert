@@ -84,7 +84,7 @@ export default function Audit() {
         }
       />
 
-      <div className="surface mt-4 flex flex-wrap items-center gap-2 rounded-lg p-3">
+      <div className="surface mt-4 flex flex-wrap items-center gap-2 rounded-xl p-3">
         <div className="flex items-center gap-1">
           {KINDS.map(({ id, label, icon: Icon }) => {
             const on = activeKinds.includes(id);
@@ -159,15 +159,15 @@ export default function Audit() {
       </div>
 
       {q.isLoading && !q.data ? (
-        <div className="surface mt-4 rounded-lg p-12 text-center text-xs text-muted-foreground">
+        <div className="surface mt-4 rounded-xl p-12 text-center text-xs text-muted-foreground">
           loading audit feed…
         </div>
       ) : q.error ? (
-        <div className="surface mt-4 rounded-lg p-6 text-sm text-destructive">
+        <div className="surface mt-4 rounded-xl p-6 text-sm text-destructive">
           {(q.error as Error).message}
         </div>
       ) : !q.data || q.data.events.length === 0 ? (
-        <div className="surface mt-4 rounded-lg p-12 text-center text-xs text-muted-foreground">
+        <div className="surface mt-4 rounded-xl p-12 text-center text-xs text-muted-foreground">
           No audit events in the last {days} day{days === 1 ? "" : "s"}
           {userFilter ? ` for user ${userFilter.slice(0, 12)}…` : ""}.
         </div>
@@ -219,7 +219,7 @@ function Row({
   const ts = evt.ts ? new Date(evt.ts) : null;
 
   return (
-    <div className="surface rounded-lg">
+    <div className="surface rounded-xl">
       <button
         type="button"
         onClick={onToggle}

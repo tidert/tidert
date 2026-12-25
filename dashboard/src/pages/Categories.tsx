@@ -52,15 +52,15 @@ export default function CategoriesPage() {
       />
 
       {q.isLoading ? (
-        <div className="surface rounded-lg p-6 text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-6 text-sm text-muted-foreground">
           Loading categories…
         </div>
       ) : rows.length === 0 ? (
-        <div className="surface rounded-lg p-12 text-center text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-12 text-center text-sm text-muted-foreground">
           No categories yet. Create one to start gating credentials by tier.
         </div>
       ) : (
-        <div className="mt-4 surface rounded-lg">
+        <div className="mt-4 surface rounded-xl">
           <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 text-xs font-medium text-muted-foreground">
             <div>slug · name</div>
             <div>description</div>
@@ -75,7 +75,7 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      <div className="mt-6 surface rounded-lg p-4 text-xs text-muted-foreground space-y-2">
+      <div className="mt-6 surface rounded-xl p-4 text-xs text-muted-foreground space-y-2">
         <p className="font-semibold text-foreground">How this interacts with the chat path</p>
         <ul className="list-disc list-inside space-y-1">
           <li>

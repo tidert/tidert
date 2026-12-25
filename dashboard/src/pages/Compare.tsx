@@ -88,7 +88,7 @@ export default function Compare() {
         }
       />
 
-      <div className="surface mt-4 grid gap-4 rounded-lg p-4 lg:grid-cols-[1fr_2fr]">
+      <div className="surface mt-4 grid gap-4 rounded-xl p-4 lg:grid-cols-[1fr_2fr]">
         <div>
           <label className="text-xs font-medium text-muted-foreground">
             Source alias
@@ -175,7 +175,7 @@ export default function Compare() {
       </div>
 
       {q.error && (
-        <div className="surface mt-4 rounded-lg p-4 text-sm text-destructive">
+        <div className="surface mt-4 rounded-xl p-4 text-sm text-destructive">
           {(q.error as Error).message}
         </div>
       )}
@@ -200,7 +200,7 @@ function CompareResults({
   return (
     <div className="mt-6 space-y-4">
       {/* Volume + actual cost summary */}
-      <div className="surface grid grid-cols-2 gap-4 rounded-lg p-4 md:grid-cols-4">
+      <div className="surface grid grid-cols-2 gap-4 rounded-xl p-4 md:grid-cols-4">
         <Stat label="actual cost" value={`$${fmtUsd(data.actual_cost_usd)}`} accent="primary" />
         <Stat label="requests" value={data.volume.requests.toLocaleString()} />
         <Stat
@@ -218,7 +218,7 @@ function CompareResults({
       </div>
 
       {/* The matrix */}
-      <div className="surface overflow-hidden rounded-lg">
+      <div className="surface overflow-hidden rounded-xl">
         <Paged rows={sorted}>{(pageRows) => (
         <table className="w-full font-mono text-sm">
           <thead className="bg-secondary/40 text-left text-xs font-medium text-foreground">

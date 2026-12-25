@@ -81,7 +81,7 @@ export function StatCard({
             : 'text-foreground';
 
   return (
-    <div role="group" aria-label={label} className="rounded-md border border-border bg-card p-4">
+    <div role="group" aria-label={label} className="surface rounded-xl p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
       <div className={cn('mt-2 text-2xl font-semibold tabular-nums', accentClass)}>{value}</div>
       {delta}

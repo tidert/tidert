@@ -109,7 +109,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
 
       {afterStats}
 
-      <div className="surface rounded-lg p-4">
+      <div className="surface rounded-xl p-4">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <div className="text-sm font-medium">Spend per day</div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
@@ -142,7 +142,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="surface rounded-lg p-4">
+        <div className="surface rounded-xl p-4">
           <div className="mb-2 text-sm font-medium">Top users by spend</div>
           {users.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No spend in this period.</p>
@@ -160,7 +160,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
           )}
         </div>
 
-        <div className="surface rounded-lg p-4">
+        <div className="surface rounded-xl p-4">
           <div className="mb-2 text-sm font-medium">Spend by application</div>
           {appRows.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No application has spent in this period.</p>

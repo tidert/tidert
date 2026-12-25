@@ -97,7 +97,7 @@ export function AllApiKeys() {
       ) : isLoading ? (
         <div className="mt-4 text-sm text-muted-foreground">Loading...</div>
       ) : filtered.length === 0 ? (
-        <div className="surface mt-4 rounded-lg p-8 text-center">
+        <div className="surface mt-4 rounded-xl p-8 text-center">
           <KeyRound className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
             {keys?.length === 0

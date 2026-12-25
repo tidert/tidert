@@ -158,7 +158,7 @@ export default function Plans() {
 
 function Loading() {
   return (
-    <div className="surface rounded-lg p-8 text-center text-xs text-muted-foreground">
+    <div className="surface rounded-xl p-8 text-center text-xs text-muted-foreground">
       loading plans…
     </div>
   );
@@ -166,7 +166,7 @@ function Loading() {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface rounded-lg p-12 text-center">
+    <div className="surface rounded-xl p-12 text-center">
       <div className="mb-2 text-xs font-medium text-muted-foreground">
         no plans yet
       </div>
@@ -191,7 +191,7 @@ function ErrorState({ err }: { err: unknown }) {
         ? err.message
         : String(err);
   return (
-    <div className="surface rounded-lg border border-destructive/40 bg-destructive/5 p-6">
+    <div className="surface rounded-xl border border-destructive/40 bg-destructive/5 p-6">
       <div className="text-xs font-medium text-destructive">
         gateway error
       </div>

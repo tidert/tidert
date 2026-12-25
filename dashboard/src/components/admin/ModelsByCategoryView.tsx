@@ -54,14 +54,14 @@ export function ModelsByCategoryView() {
 
   if (q.isLoading) {
     return (
-      <div className="surface mt-4 rounded-lg p-8 text-center text-xs text-muted-foreground">
+      <div className="surface mt-4 rounded-xl p-8 text-center text-xs text-muted-foreground">
         Loading models by category…
       </div>
     );
   }
   if (q.error || !q.data) {
     return (
-      <div className="surface mt-4 rounded-lg p-8 text-center text-xs text-destructive">
+      <div className="surface mt-4 rounded-xl p-8 text-center text-xs text-destructive">
         Failed to load: {String((q.error as Error)?.message ?? "unknown")}
       </div>
     );
@@ -72,7 +72,7 @@ export function ModelsByCategoryView() {
   return (
     <div className="mt-4 space-y-3">
       {categories.length === 0 && uncategorized.length === 0 ? (
-        <div className="surface rounded-lg p-12 text-center text-xs text-muted-foreground">
+        <div className="surface rounded-xl p-12 text-center text-xs text-muted-foreground">
           No models yet. Create one in a category to start.
         </div>
       ) : (
@@ -93,7 +93,7 @@ function CategorySection({ section }: { section: CategoryModelsSection }) {
   const [open, setOpen] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
   return (
-    <section className="surface rounded-lg">
+    <section className="surface rounded-xl">
       <header className="flex items-center gap-3 border-b border-border px-4 py-3">
         <button
           type="button"
@@ -152,7 +152,7 @@ function CategorySection({ section }: { section: CategoryModelsSection }) {
 function UncategorizedSection({ models }: { models: ModelInCategory[] }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="surface rounded-lg">
+    <section className="surface rounded-xl">
       <header className="flex items-center gap-3 border-b border-border px-4 py-3">
         <button
           type="button"

@@ -131,7 +131,7 @@ export default function Users() {
         </div>
       )}
 
-      <div className="surface overflow-hidden rounded-lg border border-border">
+      <div className="surface overflow-hidden rounded-xl border border-border">
         <Table>
           <TableHeader>
             <TableRow>

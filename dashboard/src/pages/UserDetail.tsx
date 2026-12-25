@@ -373,7 +373,7 @@ function Card({
   className?: string;
 }) {
   return (
-    <div className={`surface rounded-lg p-4 ${className}`}>
+    <div className={`surface rounded-xl p-4 ${className}`}>
       <div className="mb-3 flex items-center justify-between">
         <div>
           <div className="text-xs font-medium text-muted-foreground">

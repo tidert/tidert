@@ -774,17 +774,17 @@ export default function Models() {
       <PriceAlertsBanner />
 
       {models.error ? (
-        <div className="surface rounded-lg p-6 text-sm text-destructive">
+        <div className="surface rounded-xl p-6 text-sm text-destructive">
           Failed to load: {String((models.error as Error).message)}
         </div>
       ) : models.isLoading ? (
-        <div className="surface rounded-lg p-6 text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-6 text-sm text-muted-foreground">
           Loading...
         </div>
       ) : viewMode === "by-category" ? (
         <>
           <div className="mt-4 flex items-center gap-2">
-            <div className="surface flex flex-1 items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground">
+            <div className="surface flex flex-1 items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground">
               Grouped by credential category. Same alias can appear in multiple tiers.
             </div>
             <Button
@@ -802,7 +802,7 @@ export default function Models() {
       ) : (
         <>
         <div className="mt-4 flex items-center gap-2">
-          <div className="surface flex flex-1 items-center gap-2 rounded-lg px-3 py-2">
+          <div className="surface flex flex-1 items-center gap-2 rounded-xl px-3 py-2">
             <Search className="h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="search"

@@ -44,7 +44,7 @@ export default function AdminLayout() {
         <AppSidebar />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-border/70 bg-background/85 px-4 backdrop-blur-md">
             <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
             {section && (
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">

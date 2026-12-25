@@ -498,7 +498,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface flex flex-col items-center gap-3 rounded-lg p-12 text-center">
+    <div className="surface flex flex-col items-center gap-3 rounded-xl p-12 text-center">
       <Key className="h-10 w-10 text-muted-foreground" />
       <div className="text-base font-medium">No API keys yet</div>
       <p className="max-w-md text-sm text-muted-foreground">
@@ -514,7 +514,7 @@ function Empty({ onCreate }: { onCreate: () => void }) {
 
 function Loading() {
   return (
-    <div className="surface flex items-center gap-2 rounded-lg p-6 text-sm text-muted-foreground">
+    <div className="surface flex items-center gap-2 rounded-xl p-6 text-sm text-muted-foreground">
       <div className="h-3 w-3 animate-pulse rounded-full bg-muted-foreground" />
       Loading API keys…
     </div>
@@ -523,7 +523,7 @@ function Loading() {
 
 function ErrorState({ err }: { err: unknown }) {
   return (
-    <div className="surface rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+    <div className="surface rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
       <div className="font-medium">Failed to load API keys</div>
       <div className="mt-1 font-mono text-xs">{errMsg(err)}</div>
     </div>

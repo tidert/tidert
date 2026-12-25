@@ -842,17 +842,17 @@ export default function Credentials() {
       />
 
       {error ? (
-        <div className="surface rounded-lg p-6 text-sm text-destructive">
+        <div className="surface rounded-xl p-6 text-sm text-destructive">
           Failed to load: {String((error as Error).message)}
         </div>
       ) : isLoading ? (
-        <div className="surface rounded-lg p-6 text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-6 text-sm text-muted-foreground">
           Loading...
         </div>
       ) : (
         <>
         <div className="mt-4 flex items-center gap-2">
-          <div className="surface flex flex-1 items-center gap-2 rounded-lg px-3 py-2">
+          <div className="surface flex flex-1 items-center gap-2 rounded-xl px-3 py-2">
             <Search className="h-3.5 w-3.5 text-muted-foreground" />
             <input
               type="search"

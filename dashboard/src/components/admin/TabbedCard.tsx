@@ -35,7 +35,7 @@ export function TabbedCard({
   const current = tabs.find((t) => t.value === value) ?? tabs[0];
   if (!current) return null;
   return (
-    <Tabs value={current.value} onValueChange={setValue} className={cn("surface rounded-lg", className)}>
+    <Tabs value={current.value} onValueChange={setValue} className={cn("surface rounded-xl", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4">
         <TabsList aria-label={label} className="h-auto gap-5 rounded-none bg-transparent p-0">
           {tabs.map((t) => (

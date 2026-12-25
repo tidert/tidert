@@ -662,11 +662,11 @@ export default function Routing() {
       />
 
       {error ? (
-        <div className="surface rounded-lg p-6 text-sm text-destructive">
+        <div className="surface rounded-xl p-6 text-sm text-destructive">
           Failed to load: {String((error as Error).message)}
         </div>
       ) : isLoading ? (
-        <div className="surface rounded-lg p-6 text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-6 text-sm text-muted-foreground">
           Loading...
         </div>
       ) : (
@@ -696,7 +696,7 @@ export default function Routing() {
           </div>
 
           {filteredModels.length === 0 ? (
-            <div className="surface mt-4 rounded-lg p-6 text-sm text-muted-foreground">
+            <div className="surface mt-4 rounded-xl p-6 text-sm text-muted-foreground">
               {allModels.length === 0
                 ? "No models configured yet. Add one on the Models page."
                 : `No model or route matches "${search}".`}
@@ -709,7 +709,7 @@ export default function Routing() {
             );
             const takenPriorities = new Set(modelRoutes.map((r) => r.priority));
             return (
-              <div key={m.alias} className="surface rounded-lg overflow-hidden">
+              <div key={m.alias} className="surface rounded-xl overflow-hidden">
                 <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-secondary/30">
                   <div className="min-w-0 flex-1">
                     <code className="font-mono text-sm font-medium">
