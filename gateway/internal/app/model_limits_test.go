@@ -23,6 +23,7 @@ func TestPlans_AModelLimitStopsThatModelAndOnlyThatModel(t *testing.T) {
 		"quota_def": map[string]any{"models": map[string]any{"big": map[string]any{"requests": map[string]any{"per_day": 2}}}},
 	})
 	g.admin("PUT", "/admin/quota/users/ines", map[string]any{"plan_id": "capped"})
+	g.admin("PUT", "/admin/quota/users/omar", map[string]any{"plan_id": "capped", "override_quota_def": map[string]any{"models": map[string]any{"small": map[string]any{"requests": map[string]any{"per_day": 1}}}}})
 	_, key := g.createKey(bearer(id.token(t, "ines")), "chat:write", "embeddings:write")
 	up.reply = jsonReplyUsage("ok", 1, 1)
 	auth := []string{"Authorization", "Bearer " + key.Token}
@@ -64,6 +65,12 @@ func TestPlans_AModelLimitStopsThatModelAndOnlyThatModel(t *testing.T) {
 	}
 	if code, out := chat(map[string]any{"model": "small", "messages": []any{map[string]any{"role": "user", "content": "hi"}}}); code != 200 {
 		t.Fatalf("another model is not limited: %d %s", code, out)
+	}
+	_, omarKey := g.createKey(bearer(id.token(t, "omar")), "chat:write")
+	for i, want := range []int{200, 429} {
+		if code, _, out := g.post("/v1/chat/completions", map[string]any{"model": "small", "messages": []any{map[string]any{"role": "user", "content": "hi"}}}, "Authorization", "Bearer "+omarKey.Token); code != want {
+			t.Fatalf("a user's own override in short form applies, call %d: %d %s", i+1, code, out)
+		}
 	}
 	before := up.count()
 	code, out = chat(map[string]any{"model": "big", "models": []string{"small"}, "messages": []any{map[string]any{"role": "user", "content": "hi"}}})

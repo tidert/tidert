@@ -83,3 +83,24 @@ func TestModelLimits_ALongModelNameIsSavedAndReadBack(t *testing.T) {
 		t.Fatal("after a restart, the saved 7 and 3 more reach the limit of 10")
 	}
 }
+
+func TestOverrides_AUsersOwnModelAndConversationLimitsAreApplied(t *testing.T) {
+	plan := &Definition{Models: map[string]*ModelOverride{"big": {Requests: &Metric{PerDay: &Rule{Limit: 50}}}}}
+	merged := mergeDefs(plan, &Definition{
+		ConcurrentSessions: ptrInt(4),
+		SessionIdleSecs:    ptrInt(60),
+		Models: map[string]*ModelOverride{
+			"big":   {CostUSD: &Metric{PerMonth: &Rule{Limit: 5}}},
+			"small": {Requests: &Metric{PerDay: &Rule{Limit: 1}}},
+		},
+	})
+	if *merged.ConcurrentSessions != 4 || *merged.SessionIdleSecs != 60 {
+		t.Fatalf("conversation limits: %+v", merged)
+	}
+	if merged.Models["big"].Requests.PerDay.Limit != 50 || merged.Models["big"].CostUSD.PerMonth.Limit != 5 || merged.Models["small"].Requests.PerDay.Limit != 1 {
+		t.Fatalf("models: %+v", merged.Models)
+	}
+	if plan.Models["big"].CostUSD != nil || len(plan.Models) != 1 {
+		t.Fatal("the plan shared by every user must not change")
+	}
+}
