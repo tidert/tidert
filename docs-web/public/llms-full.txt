@@ -2820,150 +2820,6 @@ for await (const ev of streamTurn(`${BASE}/v1/conversations/${conversationId}/me
 
 
 ========================================================================
-# API reference
-Source: https://tidert.dev/docs/api/reference
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Agents
-Source: https://tidert.dev/docs/api/reference/agents
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Stream of every conversation
-Source: https://tidert.dev/docs/api/reference/all-conversations-stream
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Audio
-Source: https://tidert.dev/docs/api/reference/audio
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Channels
-Source: https://tidert.dev/docs/api/reference/channels
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Connectors
-Source: https://tidert.dev/docs/api/reference/connectors
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Conversation files
-Source: https://tidert.dev/docs/api/reference/conversation-files
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Conversations
-Source: https://tidert.dev/docs/api/reference/conversations
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Errors
-Source: https://tidert.dev/docs/api/reference/errors
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Events
-Source: https://tidert.dev/docs/api/reference/events
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Files
-Source: https://tidert.dev/docs/api/reference/files
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Knowledge
-Source: https://tidert.dev/docs/api/reference/knowledge
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Objects
-Source: https://tidert.dev/docs/api/reference/objects
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Machine-readable reference
-Source: https://tidert.dev/docs/api/reference/reference-files
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Replay
-Source: https://tidert.dev/docs/api/reference/replay
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Skills and saved prompts
-Source: https://tidert.dev/docs/api/reference/skills-and-snippets
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Users and plans
-Source: https://tidert.dev/docs/api/reference/users-and-plans
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
-# Workspace
-Source: https://tidert.dev/docs/api/reference/workspace
-========================================================================
-
-This page is generated from the API's OpenAPI description. Read that description instead: https://tidert.dev/docs/api/api-index#machine-readable-endpoints-for-coding-agents, or GET /v1/openapi.json on any runtime.
-
-
-========================================================================
 # Concepts
 Source: https://tidert.dev/docs/concepts
 ========================================================================
@@ -6386,7 +6242,9 @@ stays.
 | From the agent | On Telegram |
 | --- | --- |
 | Markdown | Telegram's own bold, italics, links, quotes and code |
-| A table | The same table in fixed-width text |
+| `<blockquote expandable>…</blockquote>` | A quote the person taps to open |
+| `<footer>…</footer>` | A closing note, in italics |
+| A table | The same table in fixed-width text, or a list row by row when it is too wide for a phone |
 | Up to 20 choices | Buttons. The one pressed is written in the message, and the buttons go away |
 | JPEG and PNG up to 10 MB, MP4, MP3 and M4A up to 50 MB | A photo, a video, an audio file |
 | OGG audio | A voice note |
@@ -6515,7 +6373,7 @@ When a person changes their number, WhatsApp gives them a new identity. They lin
 
 | From the agent | On WhatsApp |
 | --- | --- |
-| Markdown | WhatsApp's own bold, italics, lists and code |
+| Markdown | WhatsApp's own bold, italics, lists, quotes and code. WhatsApp has no tables: each row becomes one line |
 | Up to 3 short choices | Buttons |
 | 4 to 10 choices, or long labels | A list |
 | JPEG and PNG up to 5 MB, MP4 up to 16 MB, audio up to 16 MB | An image, a video, an audio message |
