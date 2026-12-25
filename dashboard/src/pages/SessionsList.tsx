@@ -76,7 +76,7 @@ export default function SessionsList() {
   );
 
   return (
-    <PageContainer className="max-w-[1600px]">
+    <PageContainer>
       <SectionHeader
         docs="monitor#sessions"
         title="Sessions"

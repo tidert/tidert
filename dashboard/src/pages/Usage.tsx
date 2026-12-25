@@ -172,7 +172,7 @@ export default function Usage() {
   const fmt = (n: number | undefined) => formatMetric(metric, n ?? 0);
 
   return (
-    <PageContainer className="max-w-[1600px]">
+    <PageContainer>
       <SectionHeader
         docs="monitor#usage"
         title="Usage"

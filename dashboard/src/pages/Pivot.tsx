@@ -117,7 +117,7 @@ export default function Pivot() {
   };
 
   return (
-    <PageContainer className="max-w-[1600px]">
+    <PageContainer>
       <SectionHeader
         docs="operate#pivot"
         title="Pivot table"
