@@ -52,12 +52,22 @@ type Sealer interface {
 
 // AccountView is an account without its settings.
 type AccountView struct {
-	Name  string `json:"name"`
-	User  string `json:"user"`
-	Key   string `json:"key,omitempty"`
-	Open  bool   `json:"open"`
-	Error string `json:"error,omitempty"`
+	Name string `json:"id"`
+	User string `json:"user"`
+	// Key names the account on its platform. Empty when that is a secret.
+	Key    string        `json:"key,omitempty"`
+	Status AccountStatus `json:"status"`
+	Error  string        `json:"error,omitempty"`
 }
+
+type AccountStatus string
+
+const (
+	AccountOpen AccountStatus = "open"
+	// AccountOpening is an account this worker has not opened yet.
+	AccountOpening AccountStatus = "opening"
+	AccountFailing AccountStatus = "failing"
+)
 
 // accounts keeps the accounts of the providers open. Its work follows what changed, not how many there are.
 type accounts struct {
@@ -421,6 +431,28 @@ func (m *Manager) RemoveAccount(ctx context.Context, project, provider, name str
 	return nil
 }
 
+// removeAccountsOf forgets the accounts a user has with a provider.
+func (m *Manager) removeAccountsOf(ctx context.Context, project, provider, user string) error {
+	if m.accounts == nil {
+		return nil
+	}
+	for {
+		page, err := m.accounts.store.Accounts(ctx, provider, user, "", accountsPage)
+		if err != nil {
+			return err
+		}
+		for _, a := range page {
+			_, name, _ := strings.Cut(a.Instance, "/")
+			if err := m.RemoveAccount(ctx, project, provider, name); err != nil && !errors.Is(err, ErrNoAccount) && !errors.Is(err, ErrNoAccounts) {
+				return err
+			}
+		}
+		if len(page) < accountsPage {
+			return nil
+		}
+	}
+}
+
 func (m *Manager) Account(ctx context.Context, project, provider, name string) (*AccountView, error) {
 	id, err := m.at(ctx, project, provider, name)
 	if err != nil {
@@ -457,14 +489,19 @@ func (m *Manager) Accounts(ctx context.Context, project, provider, user, after s
 
 func (s *accounts) view(a cq.Account) *AccountView {
 	_, name, _ := strings.Cut(a.Instance, "/")
-	v := &AccountView{Name: name, User: a.Owner, Key: a.Key}
+	v := &AccountView{Name: name, User: a.Owner, Key: a.Key, Status: AccountOpening}
 	if strings.HasPrefix(v.Key, hiddenKey) {
 		v.Key = ""
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if is, ok := s.all[a.Instance]; ok {
-		v.Open, v.Error = is.failures == 0 && is.revision != "", is.err
+		switch {
+		case is.failures > 0:
+			v.Status, v.Error = AccountFailing, is.err
+		case is.revision != "":
+			v.Status = AccountOpen
+		}
 	}
 	return v
 }

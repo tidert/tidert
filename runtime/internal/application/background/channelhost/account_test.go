@@ -65,7 +65,7 @@ func TestAccountsComeAndGoWithoutTouchingTheOthers(t *testing.T) {
 
 	for _, name := range []string{"ana", "ben"} {
 		got, err := set(name, "user-"+name, "s-"+name)
-		if err != nil || !got.Open || got.User != "user-"+name || got.Key != "" {
+		if err != nil || got.Status != AccountOpen || got.User != "user-"+name || got.Key != "" {
 			t.Fatalf("%s: %+v, %v", name, got, err)
 		}
 		expect(one, "just connected", name, "s-"+name, http.StatusBadRequest)
@@ -121,6 +121,15 @@ func TestAccountsComeAndGoWithoutTouchingTheOthers(t *testing.T) {
 	if out, err := store.Outcomes(ctx, "app.echo/ana", []string{"late"}); err != nil || len(out) != 1 || !out[0].Failed {
 		t.Fatalf("the late message: %+v, %v", out, err)
 	}
+
+	if _, err := set("cleo", "user-cleo", "s-cleo"); err != nil {
+		t.Fatal(err)
+	}
+	if err := one.ForgetUser(ctx, "p", "user-cleo"); err != nil {
+		t.Fatal(err)
+	}
+	expect(one, "once its user is deleted", "cleo", "s-cleo", http.StatusNotFound)
+	expect(one, "beside a deleted user", "ben", "s-ben", http.StatusBadRequest)
 
 	wanted = nil
 	one.reconcile(ctx)
