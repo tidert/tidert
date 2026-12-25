@@ -303,7 +303,7 @@ func (s *accounts) openWith(ctx context.Context, base Wanted, a cq.Account, isNe
 	}
 	maps.Copy(values, own)
 	spec := base.Spec
-	spec.ID = a.Instance
+	spec.ID, spec.Owner = a.Instance, a.Owner
 	spec.Instance.Shared, spec.Instance.Provider, spec.Instance.New = false, base.Spec.ID, isNew
 	if spec.Instance.WebhookURL != "" {
 		_, name, _ := strings.Cut(a.Instance, "/")
