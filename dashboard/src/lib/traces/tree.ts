@@ -1,4 +1,5 @@
 import type { TraceSpan } from "@/lib/api/traces";
+import { orderedAgentColors } from "@/lib/traces/format";
 
 export type StepKind = "agent" | "model" | "tool" | "handoff" | "span";
 
@@ -41,6 +42,7 @@ export type Trace = {
   errors: number;
   agents: number;
   slowestModel: string | null;
+  colors: Map<string, string>;
 };
 
 const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && v !== "" && !isNaN(+v) ? +v : 0);
@@ -168,6 +170,7 @@ export function buildTrace(input: TraceSpan[]): Trace {
     errors: all.filter((s) => s.error).length,
     agents: all.filter((s) => s.kind === "agent").length,
     slowestModel: models.length > 1 && slowest ? slowest.id : null,
+    colors: orderedAgentColors(all.filter((s) => s.kind === "agent").sort((a, b) => a.start - b.start).map((s) => s.label)),
   };
 }
 

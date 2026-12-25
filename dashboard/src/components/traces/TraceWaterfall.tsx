@@ -6,12 +6,13 @@ import { defaultOpen, visibleRows, type Step, type Trace } from "@/lib/traces/tr
 import { StepCard } from "./StepCard";
 import { ContextLanes } from "./ContextLanes";
 import { contextGrowth } from "@/lib/traces/context";
-import { agentColor, dur, firstColor, markOf, tok, usd } from "@/lib/traces/format";
+import { agentColor as fallbackColor, dur, firstColor, markOf, tok, usd } from "@/lib/traces/format";
 
 const ROW = 34;
 const BAD = "hsl(var(--destructive))";
 
-function colorOf(s: Step, steps: Map<string, Step>): string {
+function colorOf(s: Step, steps: Map<string, Step>, colors?: Map<string, string>): string {
+  const agentColor = (label: string) => colors?.get(label) ?? fallbackColor(label);
   if (s.kind === "agent") return agentColor(s.label);
   let p = s.parentId ? steps.get(s.parentId) : undefined;
   while (p && p.kind !== "agent") p = p.parentId ? steps.get(p.parentId) : undefined;
@@ -287,9 +288,11 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         </div>
       </div>
 
-      {showContext && <ContextLanes growth={growth} now={now} windowOf={windowOf} />}
+      {showContext && <ContextLanes growth={growth} now={now} windowOf={windowOf} colors={trace.colors} />}
 
-      <div className="grid grid-cols-[minmax(150px,38%)_minmax(0,1fr)] border-b border-border text-xs text-muted-foreground" style={{ height: 30 }}>
+      <div className="flex border-b border-border">
+      <div className="min-w-0 flex-1">
+      <div className="grid grid-cols-[minmax(150px,42%)_minmax(0,1fr)] border-b border-border text-xs text-muted-foreground" style={{ height: 30 }}>
         <div className="flex items-center border-r border-border pl-3">Steps</div>
         <div className="relative">
           {[0, 1, 2, 3, 4].map((i) => (
@@ -301,29 +304,23 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
       <div ref={body} role="tree" aria-label="Trace steps" className="relative max-h-[min(640px,70vh)] overflow-auto overscroll-contain" onScroll={(e) => {
         const top = e.currentTarget.scrollTop;
         setScrollTop(top);
-        if (Date.now() - movedAt.current > 600 && Math.abs(top - openedAt.current) > ROW * 2) setSelected(null);
       }}>
         <div style={{ height: rows.length * ROW, position: "relative" }}>
           {rows.slice(first, last).map(({ step: s, depth, open: isOpen, hasChildren }, k) => {
             const i = first + k;
-            const c = colorOf(s, trace.steps);
+            const c = colorOf(s, trace.steps, trace.colors);
             const bad = s.error || s.endedOnError;
             const running = now < s.end;
             const end = Math.min(s.end, now);
             const w = Math.max(pct(end - s.start), 0.35);
             const right = pct(s.start) + w > 80;
             const point = s.kind === "model" ? growth.byModel.get(s.id) : undefined;
-            const toolCtx = s.kind === "tool" || s.kind === "handoff" ? growth.byTool.get(s.id) : undefined;
             const label = running ? "" : s.kind === "model" ? `${dur(s.end - s.start)} · ${usd(s.cost)}` : s.kind === "agent" || s.kind === "handoff" ? `${dur(s.end - s.start)} · ${usd(s.total)}` : dur(s.end - s.start);
-            const ctxNote = running ? null : point ? (
-              <span className={cn("ml-1.5", point.added < 0 ? "text-warning" : "text-info")}>
-                · ctx {tok(point.tokens)}{point.added !== 0 && ` (${point.added > 0 ? "+" : "−"}${tok(Math.abs(point.added))}${point.added < 0 ? " shrank" : ""})`}
+            const ctxNote = running || !point ? null : (
+              <span className={cn("ml-1.5", point.added < 0 && "text-warning")} title="Input tokens of this call, as the provider counted them">
+                · {tok(point.tokens)} in context{point.added < 0 && `, ${tok(-point.added)} fewer after a compaction`}
               </span>
-            ) : toolCtx && toolCtx.measured && toolCtx.added > 0 ? (
-              <span className="ml-1.5 text-info" title="How many more input tokens the next model call read, as the provider counted them">· +{tok(toolCtx.added)} ctx</span>
-            ) : toolCtx && toolCtx.group > 1 && toolCtx.groupAdded > 0 && toolCtx.lastOfGroup ? (
-              <span className="ml-1.5 text-info" title="How many more input tokens the next model call read, as the provider counted them, for the tools that ran together">· these {toolCtx.group} tools +{tok(toolCtx.groupAdded)} ctx</span>
-            ) : null;
+            );
             return (
               <div
                 key={s.id}
@@ -350,7 +347,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                   if (e.key === "ArrowUp") (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
                 }}
                 className={cn(
-                  "absolute inset-x-0 grid cursor-pointer grid-cols-[minmax(150px,38%)_minmax(0,1fr)] items-center hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  "absolute inset-x-0 grid cursor-pointer grid-cols-[minmax(150px,42%)_minmax(0,1fr)] items-center hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                   selected?.id === s.id && "bg-muted/70",
                   depth === 0 && "bg-card",
                 )}
@@ -371,6 +368,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                     {s.label}
                     {s.detail && s.kind !== "tool" && <span className="ml-1.5 font-normal text-muted-foreground">{s.detail}</span>}
                   </span>
+                  {(s.kind === "agent" || s.kind === "handoff") && !running && !s.endedOnError && !reportOf(s) && <span className="ml-auto flex-none pl-2 text-xs tabular-nums text-muted-foreground">{label}</span>}
                   {s.endedOnError && !running && <span className="ml-auto flex-none text-xs text-destructive">ended on an error</span>}
                   {reportOf(s) && <span className={cn("flex-none text-xs text-warning", !s.endedOnError && "ml-auto")} title={reportOf(s)!.summary}>reported a problem</span>}
                 </div>
@@ -378,11 +376,11 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                   {s.start <= now && (
                     <>
                       <div data-bar className="absolute top-[9px] flex h-4 items-center justify-center overflow-hidden rounded-[5px] text-white" style={{ left: `${pct(s.start)}%`, width: `${w}%`, background: s.kind === "agent" || s.kind === "handoff" ? "transparent" : s.error ? BAD : c }}>
-                        {(s.kind === "agent" || s.kind === "handoff") && <Segments s={s} now={now} steps={trace.steps} hatched={s.kind === "handoff"} />}
+                        {(s.kind === "agent" || s.kind === "handoff") && <Segments s={s} now={now} steps={trace.steps} hatched={s.kind === "handoff"} colors={trace.colors} />}
                         {s.error && w > 1.2 && <X className="h-2.5 w-2.5" strokeWidth={3} />}
                         {s.retry && w > 1.2 && <RotateCcw className="h-2.5 w-2.5" strokeWidth={3} />}
                       </div>
-                      {label && (
+                      {label && !(s.kind === "agent" || s.kind === "handoff") && (
                         <span className="pointer-events-none absolute top-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground max-sm:hidden" style={right ? { right: `${100 - pct(s.start) + 0.8}%` } : { left: `calc(${pct(s.start) + w}% + 6px)` }}>
                           {label}
                           {ctxNote}
@@ -408,16 +406,19 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             );
           })}
           {links.map((l) => (
-            <div key={l.step.id} aria-hidden className="pointer-events-none absolute w-[1.5px] rounded-md opacity-60" style={{ background: colorOf(l.step, trace.steps), left: `calc(38% + (100% - 38%) * ${pct(l.step.start) / 100} + 2px)`, top: l.from * ROW + 25, height: (l.to - l.from) * ROW - 8 }} />
+            <div key={l.step.id} aria-hidden className="pointer-events-none absolute w-[1.5px] rounded-md opacity-60" style={{ background: colorOf(l.step, trace.steps, trace.colors), left: `calc(42% + (100% - 42%) * ${pct(l.step.start) / 100} + 2px)`, top: l.from * ROW + 25, height: (l.to - l.from) * ROW - 8 }} />
           ))}
           {now < trace.duration && (
-            <div aria-hidden className="pointer-events-none absolute top-0 z-10 w-px bg-foreground/80" style={{ left: `calc(38% + (100% - 38%) * ${now / D})`, height: Math.max(rows.length * ROW, 40) }} />
+            <div aria-hidden className="pointer-events-none absolute top-0 z-10 w-px bg-foreground/80" style={{ left: `calc(42% + (100% - 42%) * ${now / D})`, height: Math.max(rows.length * ROW, 40) }} />
           )}
         </div>
         {rows.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">No step matches.</div>}
       </div>
+      </div>
+      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps, trace.colors)} running={now < sel.end} onClose={() => setSelected(null)} onOpen={(id) => jumpTo(id)} toolContext={growth.byTool.get(sel.id)} modelContext={growth.byModel.get(sel.id)} />}
+      </div>
 
-      <div className="flex flex-wrap gap-3 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-muted-foreground">
         <Legend color={firstColor} label="Agent, its model calls and tools" />
         <Legend hatched label="Waiting" />
         <Legend color={BAD} label="Failed" />
@@ -432,12 +433,11 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         </span>
       </div>
 
-      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps)} anchor={selected.rect} running={now < sel.end} onClose={() => setSelected(null)} onOpen={(id) => jumpTo(id)} toolContext={growth.byTool.get(sel.id)} modelContext={growth.byModel.get(sel.id)} />}
     </div>
   );
 }
 
-function Segments({ s, now, steps, hatched }: { s: Step; now: number; steps: Map<string, Step>; hatched: boolean }) {
+function Segments({ s, now, steps, hatched, colors }: { s: Step; now: number; steps: Map<string, Step>; hatched: boolean; colors?: Map<string, string> }) {
   const end = Math.min(s.end, now);
   const span = end - s.start || 1;
   const kids = s.children.filter((k) => k.start < now);
@@ -448,7 +448,7 @@ function Segments({ s, now, steps, hatched }: { s: Step; now: number; steps: Map
   for (const k of kids) {
     if (k.start > cur + 60) wait(cur, k.start, `w${k.id}`);
     const ke = Math.min(k.end, now);
-    const c = k.error || k.endedOnError ? BAD : colorOf(k, steps);
+    const c = k.error || k.endedOnError ? BAD : colorOf(k, steps, colors);
     parts.push(<span key={k.id} data-part={k.id} title={`${k.label}${k.error || k.endedOnError ? " · failed" : ""}`} className="absolute inset-y-0 cursor-pointer rounded-md hover:brightness-125" style={{ left: `${((k.start - s.start) / span) * 100}%`, width: `${Math.max(((ke - k.start) / span) * 100, 0.8)}%`, background: k.kind === "tool" ? `color-mix(in srgb, ${c} 50%, hsl(var(--muted)))` : c, opacity: hatched ? 0.9 : 1 }} />);
     cur = Math.max(cur, ke);
   }

@@ -1,4 +1,4 @@
-const PALETTE = [1, 2, 3, 4, 5, 6, 7].map((n) => `hsl(var(--agent-${n}))`);
+const PALETTE = [1, 2, 3, 4, 5].map((n) => `hsl(var(--agent-${n}))`);
 
 export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(4)}`);
 export const dur = (ms: number) => (ms >= 10000 ? `${(ms / 1000).toFixed(0)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`);
@@ -12,6 +12,13 @@ export function agentColor(label: string): string {
 }
 
 export const firstColor = PALETTE[0];
+
+/** Agents coloured in the order they first appear, so the first agent of a trace is always the first colour and two agents never share one until the palette runs out. */
+export function orderedAgentColors(labels: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const l of labels) if (!out.has(l)) out.set(l, PALETTE[out.size % PALETTE.length]);
+  return out;
+}
 
 const MARKS: Record<string, { color: string; label: string }> = {
   "context compacting": { color: "hsl(var(--chart-3))", label: "Compaction started" },

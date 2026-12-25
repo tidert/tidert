@@ -3,7 +3,7 @@ import { agentColor, tok } from "@/lib/traces/format";
 import { contextAt, type ContextGrowth } from "@/lib/traces/context";
 
 /** Each agent's context at the replay's current moment, against its model's window: sub-agents have their own. */
-export function ContextLanes({ growth, now, windowOf }: { growth: ContextGrowth; now: number; windowOf?: (model: string) => number | undefined }) {
+export function ContextLanes({ growth, now, windowOf, colors }: { growth: ContextGrowth; now: number; windowOf?: (model: string) => number | undefined; colors?: Map<string, string> }) {
   if (!growth.agents.length) return null;
   const peak = Math.max(...growth.agents.flatMap((a) => a.points.map((p) => p.tokens)), 1);
   return (
@@ -17,7 +17,7 @@ export function ContextLanes({ growth, now, windowOf }: { growth: ContextGrowth;
           const p = contextAt(a, now);
           const w = windowOf?.(a.model);
           const scale = w && w > 0 ? w : peak;
-          const color = agentColor(a.label.replace(/ #\d+$/, ""));
+          const color = colors?.get(a.label.replace(/ #\d+$/, "")) ?? agentColor(a.label.replace(/ #\d+$/, ""));
           return (
             <li key={a.agentId} className={cn("grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-xs", !p && "opacity-40")}>
               <span className="truncate font-medium" title={a.label}>{a.label}</span>

@@ -41,7 +41,7 @@ describe("StepCard tokens", () => {
 describe("StepCard prompt parts", () => {
   it("shows what the prompt was made of, counted with the model's tokenizer", () => {
     open(modelCall({ "gateway.context": { measured: true, tokens: { instructions: 800, tools: 300, user: 40 }, framing: 60, tool_list: [{ name: "crm_search", tokens: 300 }] } }));
-    expect(screen.getByText("What the prompt was made of")).toBeInTheDocument();
+    expect(screen.getByText("Prompt")).toBeInTheDocument();
     expect(screen.getByText("Instructions").parentElement).toHaveTextContent("800");
     expect(screen.getByText("Framing added by the provider").parentElement).toHaveTextContent("60");
     expect(screen.getByText("crm_search")).toBeInTheDocument();
@@ -49,6 +49,6 @@ describe("StepCard prompt parts", () => {
 
   it("says when a model's tokens can only be counted by its provider", () => {
     open(modelCall({ "gateway.context": { measured: false, pieces: { user: 2, tools: 3 } } }));
-    expect(screen.getByText(/Not measured/)).toHaveTextContent("3 tool definitions, 2 user messages");
+    expect(screen.getByText("3 tool definitions, 2 user messages")).toBeInTheDocument();
   });
 });

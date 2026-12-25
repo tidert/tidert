@@ -20,7 +20,7 @@ function Long({ text, limit = 400, mono }: { text: string; limit?: number; mono?
   const long = text.length > limit;
   return (
     <div>
-      <p className={cn("whitespace-pre-wrap break-words text-[12px] leading-5", mono && "font-mono text-xs")}>{long && !all ? `${text.slice(0, limit)}…` : text}</p>
+      <p className={cn("whitespace-pre-wrap break-words text-[13px] leading-5", mono && "font-mono text-xs")}>{long && !all ? `${text.slice(0, limit)}…` : text}</p>
       {long && <button type="button" onClick={() => setAll((a) => !a)} className="text-xs text-primary hover:underline">{all ? "Show less" : `Show all (${text.length.toLocaleString()} characters)`}</button>}
     </div>
   );
@@ -35,8 +35,8 @@ function pretty(args: string): string {
 }
 
 /** A tool's arguments, as the model asked for them, and the result the model then received. */
-export function ToolExchange({ trace, step }: { trace: Trace; step: Step }) {
-  const [open, setOpen] = useState(false);
+export function ToolExchange({ trace, step, defaultOpen = false }: { trace: Trace; step: Step; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const models = siblingsModels(trace, step);
   const request = [...models].reverse().find((m) => m.start <= step.start);
   const next = models.find((m) => m.start >= step.end - 1);
@@ -54,6 +54,35 @@ export function ToolExchange({ trace, step }: { trace: Trace; step: Step }) {
 }
 
 const KIND = { added: "text-success", changed: "text-warning", removed: "text-destructive" } as const;
+
+/** What the user asked an agent in this turn and what the agent answered last, read from its first and last model calls. */
+export function AgentExchange({ trace, step }: { trace: Trace; step: Step }) {
+  const models = step.children.filter((c) => c.kind === "model").sort((a, b) => a.start - b.start);
+  const first = models[0];
+  const last = models[models.length - 1];
+  const a = useCallContent(trace.id, first?.id ?? "", !!first);
+  const b = useCallContent(trace.id, last?.id ?? "", !!last);
+  if (!first) return <p className="text-[13px] text-muted-foreground">This agent made no model call.</p>;
+  if (a.isLoading || b.isLoading) return <p className="text-[13px] text-muted-foreground">Loading…</p>;
+  if ((a.error instanceof GatewayApiError && a.error.status === 404) || (b.error instanceof GatewayApiError && b.error.status === 404)) return <p className="text-[13px] italic text-muted-foreground">{OFF}</p>;
+  const asked = [...(readInput(a.data?.input ?? "")?.messages ?? [])].reverse().find((m) => m.role === "user" && m.text);
+  const answered = readOutput(b.data?.output ?? "").find((m) => m.text);
+  return (
+    <ol className="space-y-2">
+      {asked && <Turn who={step.parentId ? "Task" : "User"} text={asked.text} tone="user" />}
+      {answered && <Turn who={step.label} text={answered.text} tone="agent" />}
+    </ol>
+  );
+}
+
+function Turn({ who, text, tone }: { who: string; text: string; tone: "user" | "agent" }) {
+  return (
+    <li className={cn("rounded-lg px-3 py-2.5", tone === "user" ? "bg-muted/70" : "border border-border")}>
+      <div className="mb-1 text-xs font-medium text-muted-foreground">{who}</div>
+      <Long text={text} limit={700} />
+    </li>
+  );
+}
 
 /** What changed in the messages this agent's model received since its previous call: what was added, shortened, rewritten or dropped. */
 export function ContextDiff({ trace, step }: { trace: Trace; step: Step }) {
@@ -150,7 +179,7 @@ function ResultShape({ text, open: always }: { text: string; open?: boolean }) {
   );
 }
 
-type Tab = "input" | "output" | "schema";
+type Tab = "call" | "schema";
 
 function Toggle<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return (
@@ -179,7 +208,7 @@ function short(v: unknown): string {
 
 /** A tool call as three views, like a trace viewer's run panel: what went in, what came out, and the contract between them. */
 function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | undefined; issues: Issue[]; args?: string; result?: string; hasNext: boolean }) {
-  const [tab, setTab] = useState<Tab>("input");
+  const [tab, setTab] = useState<Tab>("call");
   const [inView, setInView] = useState<"json" | "table">("json");
   const [outView, setOutView] = useState<"json" | "text" | "shape">("json");
   const [schemaView, setSchemaView] = useState<"table" | "json">("table");
@@ -197,19 +226,19 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
   const flagged = new Set(issues.map((i) => i.path));
   const bad = issues.some((i) => i.kind !== "unknown");
   const fields = fieldsOf(def?.parameters ?? null);
-  const tabs: [Tab, string][] = [["input", "Input"], ["output", "Output"], ["schema", "Schema"]];
+  const tabs: [Tab, string][] = [["call", "Call"], ["schema", "Schema"]];
   return (
     <div className="space-y-2">
       <div role="tablist" aria-label="Tool call" className="flex items-center gap-3 border-b border-border text-[12px]">
         {tabs.map(([t, text]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-0.5 pb-1", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {text}
-            {t === "input" && def && args != null && <span className={cn("ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle", bad ? "bg-destructive" : "bg-success")} />}
+            {t === "call" && def && args != null && <span className={cn("ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle", bad ? "bg-destructive" : "bg-success")} />}
           </button>
         ))}
       </div>
 
-      {tab === "input" && (
+      {tab === "call" && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
@@ -221,7 +250,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
           {args == null ? (
             <p className="text-[12px] text-muted-foreground">Not found in the model's answer.</p>
           ) : inView === "json" ? (
-            argsOk ? <JsonView value={parsedArgs} label="Input" /> : <pre className="whitespace-pre-wrap break-all rounded-md bg-muted/60 p-2 font-mono text-xs">{args}</pre>
+            argsOk ? <JsonView value={parsedArgs} label="Input" openDepth={4} /> : <pre className="whitespace-pre-wrap break-all rounded-md bg-muted/60 p-2 font-mono text-xs">{args}</pre>
           ) : fields.length ? (
             <Paged rows={fields}>{(page) => (
               <table className="w-full text-xs">
@@ -251,8 +280,8 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
         </div>
       )}
 
-      {tab === "output" && (
-        <div className="space-y-1.5">
+      {tab === "call" && (
+        <div className="space-y-1.5 pt-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">Result the model received{result != null ? ` · ${result.length.toLocaleString()} characters` : ""}</span>
             {result != null && resultIsJson && <Toggle<"json" | "text" | "shape"> label="Output view" value={outEffective} onChange={setOutView} options={[["json", "JSON"], ["text", "Text"], ["shape", "Structure"]]} />}
@@ -260,7 +289,7 @@ function ToolCallTabs({ def, issues, args, result, hasNext }: { def: ToolDef | u
           {result == null ? (
             <p className="text-[12px] text-muted-foreground">{hasNext ? "Not found in the next call's messages." : "No later model call in this turn."}</p>
           ) : outEffective === "json" ? (
-            <JsonView value={parsedResult} label="Output" />
+            <JsonView value={parsedResult} label="Output" openDepth={4} />
           ) : outEffective === "shape" ? (
             <ResultShape text={result} open />
           ) : (

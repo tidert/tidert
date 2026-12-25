@@ -5,24 +5,25 @@ import { useCallContent } from "@/lib/api/traces";
 import { cn } from "@/lib/utils";
 import { readInput, readOutput, type Message } from "@/lib/traces/content";
 
-const ROLE: Record<string, string> = { system: "text-chart-4", user: "text-info", assistant: "text-success", tool: "text-warning" };
+const ROLE: Record<string, string> = { system: "Instructions", user: "User", assistant: "Agent", tool: "Tool result" };
 
 function Bubble({ m }: { m: Message }) {
+  const limit = m.role === "system" || m.role === "tool" ? 220 : 600;
   const [all, setAll] = useState(false);
-  const long = m.text.length > 600;
+  const long = m.text.length > limit;
   return (
-    <li className="rounded-md border border-border bg-background/50 px-2.5 py-2">
-      <div className={cn("mb-1 text-xs font-medium", ROLE[m.role] ?? "text-muted-foreground")}>{m.role}</div>
-      {m.text && <p className="whitespace-pre-wrap break-words text-[12.5px] leading-5">{long && !all ? `${m.text.slice(0, 600)}…` : m.text}</p>}
-      {long && <button type="button" onClick={() => setAll((a) => !a)} className="mt-1 text-xs text-primary hover:underline">{all ? "Show less" : `Show all (${m.text.length.toLocaleString()} characters)`}</button>}
-      {m.tools?.map((t, i) => <pre key={i} className="mt-1 whitespace-pre-wrap break-all rounded-md bg-muted/60 px-1.5 py-1 font-mono text-xs">{t}</pre>)}
+    <li className={cn("rounded-lg px-3 py-2", m.role === "user" ? "bg-muted/70" : m.role === "assistant" ? "border border-border" : "bg-muted/30")}>
+      <div className="mb-0.5 text-xs font-medium text-muted-foreground">{ROLE[m.role] ?? m.role}</div>
+      {m.text && <p className={cn("whitespace-pre-wrap break-words leading-5", m.role === "tool" ? "font-mono text-xs" : "text-[13px]")}>{long && !all ? `${m.text.slice(0, limit)}…` : m.text}</p>}
+      {long && <button type="button" onClick={() => setAll((a) => !a)} className="mt-1 text-xs text-primary hover:underline">{all ? "Show less" : "Show all"}</button>}
+      {m.calls?.map((c, i) => <div key={i} className="mt-1.5 rounded-md bg-muted/60 px-2 py-1 font-mono text-xs"><span className="font-semibold">{c.name.replace(/__/g, ".")}</span><span className="break-all text-muted-foreground">{c.args}</span></div>)}
     </li>
   );
 }
 
 /** What a model call received and answered, read from the gateway only when the card asks for it. */
-export function CallContent({ traceId, spanId }: { traceId: string; spanId: string }) {
-  const [open, setOpen] = useState(false);
+export function CallContent({ traceId, spanId, defaultOpen = false }: { traceId: string; spanId: string; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [copied, setCopied] = useState("");
   const q = useCallContent(traceId, spanId, open);
   const off = q.error instanceof GatewayApiError && q.error.status === 404;
@@ -41,7 +42,7 @@ export function CallContent({ traceId, spanId }: { traceId: string; spanId: stri
         <span>Received{input ? ` · ${input.messages.length} messages${input.tools ? ` · ${input.tools} tools offered` : ""}` : ""}</span>
         <button type="button" onClick={() => copy("in", q.data!.input)} className="inline-flex items-center gap-1 hover:text-foreground">{copied === "in" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} request</button>
       </div>
-      {input ? <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">{input.messages.map((m, i) => <Bubble key={i} m={m} />)}</ol> : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 p-2 font-mono text-xs">{q.data.input}</pre>}
+      {input ? <ol className="space-y-1.5">{input.messages.map((m, i) => <Bubble key={i} m={m} />)}</ol> : <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 p-2 font-mono text-xs">{q.data.input}</pre>}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>Answered</span>
         <button type="button" onClick={() => copy("out", q.data!.output)} className="inline-flex items-center gap-1 hover:text-foreground">{copied === "out" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} answer</button>

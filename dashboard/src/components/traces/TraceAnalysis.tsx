@@ -81,7 +81,7 @@ function CostPanel({ trace, prices }: { trace: Trace; prices: PriceBook }) {
   const useMoney = money.priced && totalMoney > 0;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Bars title="By agent" total={trace.cost} rows={agents.map((a) => ({ key: a.key, label: a.label, value: a.cost, note: `${a.calls} model calls · ${tok(a.tokens)} tokens`, color: agentColor(a.label) }))} />
+      <Bars title="By agent" total={trace.cost} rows={agents.map((a) => ({ key: a.key, label: a.label, value: a.cost, note: `${a.calls} model calls · ${tok(a.tokens)} tokens`, color: trace.colors?.get(a.label) ?? agentColor(a.label) }))} />
       <Bars title="By model" total={trace.cost} rows={byModel.map((m) => ({ key: m.key, label: m.label, value: m.cost, note: `${m.calls} calls · ${tok(m.tokens)} tokens` }))} />
       <div>
         <div className="mb-2 text-sm font-medium">{useMoney ? "What the money paid for" : "What the tokens were"}</div>
@@ -123,7 +123,7 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <div className="text-sm font-medium">Context sent on each model call</div>
         <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {agents.map((a) => <span key={a} className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: agentColor(a) }} />{a}</span>)}
+          {agents.map((a) => <span key={a} className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: (trace.colors?.get(a) ?? agentColor(a)) }} />{a}</span>)}
           {measured.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t-2 border-foreground/70" />counted by the runtime</span>}
           {compactions.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block h-3 border-l-2 border-chart-3" />compaction</span>}
           {w && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t border-dashed border-destructive" />window {tok(w)}</span>}
@@ -147,7 +147,7 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
             ))}
             {measured.length > 0 && <Scatter name="runtime" data={measured} fill="hsl(var(--foreground))" line={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.7, strokeWidth: 1.5 }} shape={() => null} legendType="none" isAnimationActive={false} />}
             {agents.map((a) => (
-              <Scatter key={a} name={a} data={pts.filter((p) => p.agent === a)} fill={agentColor(a)} onClick={(d: { stepId?: string }) => d.stepId && onFocus(d.stepId)} className="cursor-pointer" />
+              <Scatter key={a} name={a} data={pts.filter((p) => p.agent === a)} fill={(trace.colors?.get(a) ?? agentColor(a))} onClick={(d: { stepId?: string }) => d.stepId && onFocus(d.stepId)} className="cursor-pointer" />
             ))}
           </ScatterChart>
         </ResponsiveContainer>
