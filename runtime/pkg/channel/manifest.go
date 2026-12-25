@@ -34,6 +34,8 @@ type Accounts struct {
 	// SharedWebhook says that the platform posts for all the accounts to the provider's address, which the plugin serves
 	// as an instance of its own. Otherwise each account has its address.
 	SharedWebhook bool `yaml:"shared_webhook"`
+	// Connect says that the plugin has a page to connect an account. Otherwise the person types the settings.
+	Connect bool `yaml:"connect"`
 }
 
 var (

@@ -164,6 +164,7 @@ runtime, install yours under the same name: yours is used, and an upgrade does n
 | `send` | `instance`, `target`, `message`, `idempotency_key` | `message_id` |
 | `typing` | `instance`, `target` | `{}`, if you announce `typing` |
 | `media.fetch` | `instance`, `ref`, `max_bytes`, `path` | `mime`, `name`, `size`, after writing the file at `path` |
+| `account.connect` | `config`, `secrets`, `answer` | Without `answer`, `page`: the `script` and `button` of the page where a person connects their account, and the `hosts` it talks to. With it, the `settings` of the account. Called only if the manifest says `accounts: { connect: true }` |
 | `health` | | `{}` |
 | `shutdown` | | `{}`, then your program ends |
 
