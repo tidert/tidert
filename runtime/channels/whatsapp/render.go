@@ -15,7 +15,7 @@ var (
 	emphasis  = regexp.MustCompile(`(^|[^\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*($|[^\w*])`)
 	struck    = regexp.MustCompile(`~~([^\s~](?:[^\n]*?[^\s~])?)~~`)
 	table     = regexp.MustCompile(`(?m)^[ \t]*\|.+\|[ \t]*\n[ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*(?:\n[ \t]*\|.*\|[ \t]*)*$`)
-	rule      = regexp.MustCompile(`(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\n?`)
+	rule      = regexp.MustCompile(`(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*(?:\n|\z)`)
 	folded    = regexp.MustCompile(`(?is)<blockquote(?: expandable)?>\s*(.*?)\s*</blockquote>`)
 	note      = regexp.MustCompile(`(?i)<footer>[ \t]*([^\s<][^\n]*?)[ \t]*</footer>`)
 	loose     = regexp.MustCompile(`(?i)</?(?:blockquote(?: expandable)?|footer)>[ \t]*\n?`)
