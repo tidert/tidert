@@ -293,6 +293,25 @@ field GitInfo.is_repo
 field GitInfo.root
 field Guard.message
 field Guard.rule
+field KnowledgeBase.created_at
+field KnowledgeBase.id
+field KnowledgeBase.name
+field KnowledgeDocument.bytes
+field KnowledgeDocument.chunks
+field KnowledgeDocument.created_at
+field KnowledgeDocument.error
+field KnowledgeDocument.folder
+field KnowledgeDocument.id
+field KnowledgeDocument.name
+field KnowledgeDocument.pages
+field KnowledgeDocument.schedule
+field KnowledgeDocument.source_type
+field KnowledgeDocument.status
+field KnowledgeDocument.url
+field KnowledgeHit.chunk
+field KnowledgeHit.score
+field KnowledgeHit.source
+field KnowledgeHit.text
 field Me.account
 field Me.account.id
 field Me.agents
@@ -515,6 +534,18 @@ field UserUsage.user
 field Widget.id
 field Widget.kind
 field Widget.state
+field WorkspaceFile.modified_at
+field WorkspaceFile.path
+field WorkspaceFile.size
+field WorkspaceFile.type
+field WorkspaceGit.branch
+field WorkspaceGit.detached
+field WorkspaceGit.head
+field WorkspaceGit.is_repo
+field WorkspaceGit.root
+field WorkspaceGitInit.git
+field WorkspaceGitInit.initialized
+field WorkspaceGitInit.workdir
 object Agent
 object AgentInterface
 object Approval
@@ -540,6 +571,9 @@ object Focus
 object FormField
 object GitInfo
 object Guard
+object KnowledgeBase
+object KnowledgeDocument
+object KnowledgeHit
 object Me
 object Message
 object MessagePart
@@ -566,6 +600,9 @@ object UserPlan
 object UserProfile
 object UserUsage
 object Widget
+object WorkspaceFile
+object WorkspaceGit
+object WorkspaceGitInit
 route DELETE /v1/agents/{agent}/connectors/{connector}
 route DELETE /v1/agents/{agent}/skills/{skill}
 route DELETE /v1/agents/{agent}/snippets/{snippet}

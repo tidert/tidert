@@ -1,5 +1,4 @@
 DELETE /v1/conversations/{conversation}/replay
-DELETE /v1/knowledge/{kb}/documents/{document}
 GET /v1/agents/{agent}/llms.txt
 GET /v1/conversations/{conversation}/events
 GET /v1/conversations/{conversation}/files
@@ -8,20 +7,12 @@ GET /v1/conversations/{conversation}/files/diff
 GET /v1/conversations/{conversation}/files/history
 GET /v1/conversations/{conversation}/replay
 GET /v1/events
-GET /v1/knowledge
-GET /v1/knowledge/{kb}/documents
 GET /v1/llms.txt
 GET /v1/openapi.json
-GET /v1/workspace
-GET /v1/workspace/files
-GET /v1/workspace/files/content
 POST /v1/audio/transcriptions
 POST /v1/conversations/{conversation}/files/link
 POST /v1/conversations/{conversation}/files/ops
 POST /v1/conversations/{conversation}/files/review
 POST /v1/conversations/{conversation}/replay
 POST /v1/conversations/{conversation}/replay/history
-POST /v1/knowledge/{kb}/documents
-POST /v1/knowledge/{kb}/search
-POST /v1/workspace/git-init
 PUT /v1/conversations/{conversation}/files/content

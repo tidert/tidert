@@ -8,6 +8,19 @@ security:
 - BearerAuth: []
 components:
   parameters:
+    KnowledgeBase:
+      name: kb
+      in: path
+      required: true
+      description: The knowledge base's id, from `GET /v1/knowledge`.
+      schema:
+        type: string
+    Workdir:
+      name: workdir
+      in: query
+      description: An absolute path, or `~/...`. The server user's home folder when absent.
+      schema:
+        type: string
     Channel:
       name: channel
       in: path
@@ -1814,6 +1827,112 @@ components:
         error:
           type: string
           description: Why it failed or still waits.
+    KnowledgeBase:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    KnowledgeHit:
+      type: object
+      required: [text, source, chunk, score]
+      properties:
+        text:
+          type: string
+          description: The passage.
+        source:
+          type: string
+          description: The document it comes from.
+        chunk:
+          type: integer
+          description: Its place in the document.
+        score:
+          type: number
+          description: How close it is to the query; higher is closer.
+    KnowledgeDocument:
+      type: object
+      required: [id, name, folder, source_type, status, chunks, bytes, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        folder:
+          type: string
+        source_type:
+          type: string
+          enum: [file, website, connector]
+        url:
+          type: string
+          description: For a website.
+        pages:
+          type: integer
+          description: For a website, the pages read.
+        schedule:
+          type: string
+          enum: [daily, weekly, monthly]
+          description: For a website read again on a schedule, how often. Absent otherwise.
+        status:
+          type: string
+          enum: [indexing, ready, failed]
+        error:
+          type: string
+          description: Why it failed.
+        chunks:
+          type: integer
+          description: Passages it was cut into.
+        bytes:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    WorkspaceGit:
+      type: object
+      description: The Git repository the folder is in.
+      required: [is_repo]
+      properties:
+        is_repo:
+          type: boolean
+        branch:
+          type: string
+        head:
+          type: string
+          description: The commit checked out.
+        detached:
+          type: boolean
+        root:
+          type: string
+          description: The repository's top folder.
+    WorkspaceGitInit:
+      type: object
+      required: [workdir, initialized, git]
+      properties:
+        workdir:
+          type: string
+        initialized:
+          type: boolean
+          description: '`false` when it already was a repository.'
+        git:
+          $ref: '#/components/schemas/WorkspaceGit'
+    WorkspaceFile:
+      type: object
+      required: [path, size, type, modified_at]
+      properties:
+        path:
+          type: string
+          description: Relative to `workdir`.
+        size:
+          type: integer
+        type:
+          type: string
+        modified_at:
+          type: string
+          format: date-time
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -3753,63 +3872,174 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/knowledge:
     get:
+      operationId: listKnowledge
+      tags: [Knowledge]
+      summary: List the knowledge bases
+      description: The knowledge bases the key reaches. `data` and `knowledge` hold the same list.
       responses:
         '200':
-          description: Success
-        default:
+          description: The knowledge bases.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List accessible knowledge bases
+                type: object
+                required: [data, knowledge, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KnowledgeBase'
+                  knowledge:
+                    type: array
+                    description: The same list as `data`, kept for older clients.
+                    items:
+                      $ref: '#/components/schemas/KnowledgeBase'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/knowledge/{kb}/documents:
     get:
+      operationId: listKnowledgeDocuments
+      tags: [Knowledge]
+      summary: List a knowledge base's documents
+      description: Newest first.
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeBase'
       responses:
         '200':
-          description: Success
-        default:
+          description: The documents.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List documents in a knowledge base
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KnowledgeDocument'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
     post:
+      operationId: addKnowledgeDocument
+      tags: [Knowledge]
+      summary: Add a document or a website
+      description: |
+        Give `file_hash` and `name` for a file uploaded with `POST /v1/files` (50 MB at most), or `url`
+        for a website, not both. The document is `indexing` at first: read the list until it is
+        `ready` or `failed`.
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeBase'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_hash:
+                  type: string
+                  description: The `hash` from `POST /v1/files`.
+                name:
+                  type: string
+                  description: The file name with its extension, which says how to read it. Needed with `file_hash`.
+                url:
+                  type: string
+                  description: A website to read.
+                folder:
+                  type: string
+                  description: A folder to file it under.
+            example:
+              file_hash: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+              name: warranty.pdf
       responses:
-        '200':
-          description: Success
-        default:
+        '201':
+          description: The document.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Index an uploaded file_hash or website URL into a knowledge base
+                $ref: '#/components/schemas/KnowledgeDocument'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/knowledge/{kb}/documents/{document}:
     delete:
+      operationId: deleteKnowledgeDocument
+      tags: [Knowledge]
+      summary: Remove a document
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeBase'
+        - name: document
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: Removed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Delete a document from a knowledge base
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/knowledge/{kb}/search:
     post:
+      operationId: searchKnowledge
+      tags: [Knowledge]
+      summary: Search a knowledge base
+      description: The passages closest in meaning to `query`, best first. `data` and `hits` hold the same list.
+      parameters:
+        - $ref: '#/components/parameters/KnowledgeBase'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+                top_k:
+                  type: integer
+                  minimum: 0
+                  maximum: 20
+                  description: Passages to return. 8 when absent or `0`.
+            example:
+              query: How long is the warranty?
+              top_k: 5
       responses:
         '200':
-          description: Success
-        default:
+          description: The passages.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Query a knowledge base
+                type: object
+                required: [data, hits]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/KnowledgeHit'
+                  hits:
+                    type: array
+                    description: The same list as `data`, kept for older clients.
+                    items:
+                      $ref: '#/components/schemas/KnowledgeHit'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/llms.txt:
     get:
       responses:
@@ -4283,52 +4513,168 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/workspace:
     get:
+      operationId: inspectWorkspace
+      tags: [Workspace]
+      summary: Look at a folder on the server
+      description: |
+        For a self-hosted runtime whose users choose a folder. A folder and the directories in it, to
+        let a user pick a `workdir`. `403 workdir_forbidden` for project users, whose folders the
+        server manages, and for hidden folders.
+      parameters:
+        - $ref: '#/components/parameters/Workdir'
       responses:
         '200':
-          description: Success
-        default:
+          description: The folder.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Inspect a local working directory, child folders, and Git branch metadata (allow_workdir
-        only)
+                type: object
+                required: [workdir, name, parent, home, is_project, directories]
+                properties:
+                  workdir:
+                    type: string
+                    description: The folder's absolute path.
+                  name:
+                    type: string
+                  parent:
+                    type: string
+                    description: The folder above. Empty at the root.
+                  home:
+                    type: string
+                    description: The server user's home folder.
+                  is_project:
+                    type: boolean
+                    description: The folder holds a code project.
+                  directories:
+                    type: array
+                    description: Folders inside it, by name, at most 250. Hidden ones are left out.
+                    items:
+                      type: object
+                      required: [name, path, is_git_repo, is_project]
+                      properties:
+                        name:
+                          type: string
+                        path:
+                          type: string
+                        is_git_repo:
+                          type: boolean
+                        is_project:
+                          type: boolean
+                  git:
+                    $ref: '#/components/schemas/WorkspaceGit'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/workspace/files:
     get:
+      operationId: listWorkspaceFiles
+      tags: [Workspace]
+      summary: Find files in a folder
+      description: Files whose path contains `q`, to mention one in a message. `data` and `files` hold the same list.
+      parameters:
+        - $ref: '#/components/parameters/Workdir'
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
-          description: Success
-        default:
+          description: The files.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List and search files in a local working directory before opening a conversation (allow_workdir
-        only)
+                type: object
+                required: [workdir, data, files, truncated, next_cursor]
+                properties:
+                  workdir:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkspaceFile'
+                  files:
+                    type: array
+                    description: The same list as `data`, kept for older clients.
+                    items:
+                      $ref: '#/components/schemas/WorkspaceFile'
+                  truncated:
+                    type: boolean
+                    description: More files match than the list holds.
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+                  git:
+                    $ref: '#/components/schemas/WorkspaceGit'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/workspace/files/content:
     get:
+      operationId: readWorkspaceFile
+      tags: [Workspace]
+      summary: Read a text file in a folder
+      description: |
+        `404 file_not_found` for a path outside the folder or missing, `413 file_too_large` above
+        200 KB, `415 binary_file` for a file that is not UTF-8 text.
+      parameters:
+        - $ref: '#/components/parameters/Workdir'
+        - name: path
+          in: query
+          required: true
+          description: Relative to `workdir`.
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The file.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read a text file in a local working directory before opening a conversation (allow_workdir
-        only)
+                type: object
+                required: [workdir, path, size, type, content]
+                properties:
+                  workdir:
+                    type: string
+                  path:
+                    type: string
+                  size:
+                    type: integer
+                  type:
+                    type: string
+                    description: Its media type, such as `text/typescript`.
+                  content:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/workspace/git-init:
     post:
+      operationId: initWorkspaceGit
+      tags: [Workspace]
+      summary: Make a folder a Git repository
+      description: '`201` once made; `200` with `initialized: false` when it already was one.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workdir]
+              properties:
+                workdir:
+                  type: string
+                  description: An absolute path.
+            example:
+              workdir: /home/ada/projects/site
       responses:
         '200':
-          description: Success
-        default:
+          description: It already was a repository.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Initialize a Git repository in a local working directory (allow_workdir only)
+                $ref: '#/components/schemas/WorkspaceGitInit'
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceGitInit'
+        default:
+          $ref: '#/components/responses/Error'
