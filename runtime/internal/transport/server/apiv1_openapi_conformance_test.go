@@ -181,6 +181,29 @@ func v1CheckSamples() []string {
 		}
 	}
 	for _, s := range samples {
+		if strings.HasPrefix(s.path, "/v1/") && strings.Contains(s.contentType, "text/event-stream") {
+			for _, frame := range strings.Split(string(s.response), "\n\n") {
+				kind, data := "", ""
+				for _, line := range strings.Split(frame, "\n") {
+					if v, ok := strings.CutPrefix(line, "event: "); ok {
+						kind = v
+					} else if v, ok := strings.CutPrefix(line, "data: "); ok {
+						data = v
+					}
+				}
+				if kind == "" {
+					continue
+				}
+				if _, ok := v1Dig(doc, "components", "x-events", kind); !ok {
+					report("event "+kind, fmt.Sprintf("%s %s sent the event %s in %s, which components.x-events does not describe", s.method, s.path, kind, s.test))
+					continue
+				}
+				if err := validate(v1Pointer("components", "x-events", kind), []byte(data)); err != nil {
+					report("event "+kind+" "+oneLine(err), fmt.Sprintf("the event %s sent by %s %s in %s does not fit its schema: %s\n    data: %s", kind, s.method, s.path, s.test, oneLine(err), clip([]byte(data))))
+				}
+			}
+			continue
+		}
 		if !strings.HasPrefix(s.path, "/v1/") || !strings.Contains(s.contentType, "application/json") {
 			continue
 		}

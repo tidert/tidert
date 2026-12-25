@@ -231,7 +231,7 @@ components:
         or a mode switch. `kind` says which; the fields that apply to it are present.
         Answer it with `POST /v1/conversations/{conversation}/approvals/{id}`.
       required: [id, action]
-      properties:
+      properties: &approval
         id:
           type: string
           description: Answer at `POST /v1/conversations/{conversation}/approvals/{id}`.
@@ -2117,6 +2117,566 @@ components:
           type: string
         text:
           type: string
+    EventFields:
+      type: object
+      description: Fields every event's `data` may carry, next to its own.
+      properties: &event_fields
+        seq:
+          type: integer
+          description: The event's place in the conversation's journal. Send it back as `Last-Event-ID` or `since` to resume after it.
+        at:
+          type: string
+          format: date-time
+          description: When the event was written. Absent on `GET /v1/events` and on the `conversation` header.
+        conversation:
+          type: string
+          description: On `GET /v1/events` and on a sub-agent's events in a family stream, the conversation the event belongs to.
+        agent:
+          type: string
+          description: On `GET /v1/events`, the agent of that conversation.
+        parent:
+          type: string
+          description: On `GET /v1/events`, when the event belongs to a sub-agent's run, the conversation that started it.
+        path:
+          type: array
+          items:
+            type: string
+          description: In a family stream, the chain of runs from the conversation down to the sub-agent that sent the event.
+    TurnStartedEvent:
+      type: object
+      description: The agent started a turn. Show a working indicator.
+      properties:
+        <<: *event_fields
+    TurnEndedEvent:
+      type: object
+      description: The turn ended. Hide the working indicator and enable input again.
+      properties:
+        <<: *event_fields
+        status:
+          type: string
+          enum: [done, errored, interrupted]
+    TextDeltaEvent:
+      type: object
+      description: A piece of the answer being written. Append `text` to the assistant message in progress.
+      required: [text]
+      properties:
+        <<: *event_fields
+        text:
+          type: string
+    ThinkingDeltaEvent:
+      type: object
+      description: A piece of the model's reasoning. Absent when the agent hides its work.
+      required: [text]
+      properties:
+        <<: *event_fields
+        text:
+          type: string
+    MessageEvent:
+      type: object
+      description: A whole message. For the assistant, `content` holds all the text the `text.delta` events streamed.
+      required: [role, content]
+      properties:
+        <<: *event_fields
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        client_message_id:
+          type: string
+          description: Always present on a user message, yours or one the runtime made.
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        from:
+          type: object
+          description: Another agent wrote this message into the conversation. It has `role` `user`, but no person wrote it.
+          required: [agent]
+          properties:
+            agent:
+              type: string
+            conversation:
+              type: string
+            kind:
+              type: string
+              description: '`agent_message` or `agent_reply`.'
+        reasoning:
+          type: string
+          description: The model's reasoning, when it was not streamed.
+    ToolCallEvent:
+      type: object
+      description: The agent calls a tool with these arguments.
+      required: [id, name, arguments]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+          description: The call's id. `tool.progress` and `tool.result` carry the same one.
+        name:
+          type: string
+          description: The full tool name, `server.tool` when it comes from a server.
+        tool:
+          type: string
+        server:
+          type: string
+        intent:
+          type: string
+          description: What the agent said the call is for, when it said so.
+        arguments:
+          description: The arguments, paths made relative to the conversation folder.
+    ToolProgressEvent:
+      type: object
+      description: A step of a tool call. With `status` `streaming`, the model is still writing the call's arguments.
+      required: [id, name]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+          description: The call's id. Inside `run_parallel`, `<call id>:<index>` for each sub-call.
+        name:
+          type: string
+        tool:
+          type: string
+        server:
+          type: string
+        status:
+          type: string
+          description: '`streaming` while the arguments are written; `completed` or `errored` for a finished sub-call.'
+        detail:
+          type: string
+          description: A short preview, such as a path or a command.
+        live_tokens:
+          type: integer
+          description: How many tokens of arguments the model has written so far.
+    ToolResultEvent:
+      type: object
+      description: A tool call ended.
+      required: [id, name, status]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+        name:
+          type: string
+        tool:
+          type: string
+        server:
+          type: string
+        status:
+          type: string
+          description: '`completed` or `errored`. A call the user denied ends `errored`, with an `error` that says so.'
+        duration_ms:
+          type: integer
+          description: The tool's own run time, without the wait for an approval.
+        output:
+          type: string
+          description: What the tool returned, as text.
+        result:
+          description: '`output` already parsed when it is JSON; otherwise the same text.'
+        diff:
+          type: string
+          description: The unified diff of a file edit.
+        files:
+          type: array
+          description: Files the tool made for the user.
+          items:
+            $ref: '#/components/schemas/Attachment'
+        error:
+          type: string
+    ApprovalRequestedEvent:
+      type: object
+      description: Something waits for the user. The fields are those of an [Approval](#approval); answer it with `POST /v1/conversations/{conversation}/approvals/{id}`.
+      required: [id, kind, action]
+      properties:
+        <<: [*event_fields, *approval]
+    ApprovalResolvedEvent:
+      type: object
+      description: A waiting card was answered. Collapse its controls and show the outcome.
+      required: [id, decision]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+        decision:
+          type: string
+          enum: [approved, denied, answered]
+        scope:
+          type: string
+          description: '`session` when approved for the rest of the conversation.'
+        reason:
+          type: string
+    QueueUpdatedEvent:
+      type: object
+      description: The queue of messages sent during a turn changed.
+      required: [action]
+      properties:
+        <<: *event_fields
+        action:
+          type: string
+          enum: [queued, started, cancelled, cleared]
+        id:
+          type: string
+          description: The queued message's id. Cancel it with `DELETE /v1/conversations/{conversation}/queue/{id}`.
+        client_message_id:
+          type: string
+        message:
+          type: string
+        position:
+          type: integer
+        inject:
+          type: boolean
+          description: The message goes into the running turn instead of waiting for the next.
+        attachment_count:
+          type: integer
+    UsageUpdatedEvent:
+      type: object
+      description: Sent once per turn, after its last model call. A field that is zero is left out.
+      properties:
+        <<: *event_fields
+        input_tokens:
+          type: integer
+          description: The turn's total over all its model calls, as for the next three.
+        output_tokens:
+          type: integer
+        reasoning_tokens:
+          type: integer
+        cache_read_tokens:
+          type: integer
+        cache_write_tokens:
+          type: integer
+        used_tokens:
+          type: integer
+          description: The prompt plus the answer of the turn's last model call.
+    ContextEvent:
+      type: object
+      description: The context changed. Sent several times in a turn.
+      required: [tokens, limit, pressure, window_known]
+      properties:
+        <<: *event_fields
+        tokens:
+          type: integer
+        window:
+          type: integer
+          description: Absent while the model's window is unknown.
+        limit:
+          type: integer
+          description: '`0` while the window is unknown.'
+        pressure:
+          type: number
+          description: '`0` while the window is unknown.'
+        window_known:
+          type: boolean
+        compact_at:
+          type: integer
+          description: Absent while the window is unknown.
+        breakdown:
+          type: object
+          description: What the context is made of, in tokens per part (`total`, `instructions`, `tools`, `summary`, `recalls`, `user`, `last_user`, `assistant`, `tool_calls`, `tool_results`, `media`, `framing`); `exact` is `false` while a part is still being counted.
+    ContextCompactingEvent:
+      type: object
+      description: The runtime is summarizing the start of the conversation to make room.
+      properties:
+        <<: *event_fields
+        cutoff_seq:
+          type: integer
+        reason:
+          type: string
+        strategy:
+          type: string
+        used_tokens:
+          type: integer
+    ContextCompactedEvent:
+      type: object
+      description: The summary is done.
+      required: [cutoff_seq]
+      properties:
+        <<: *event_fields
+        cutoff_seq:
+          type: integer
+          description: Events up to this one are now summarized.
+        used_tokens:
+          type: integer
+        tokens_freed:
+          type: integer
+    ConversationUpdatedEvent:
+      type: object
+      description: The conversation got a title.
+      required: [title]
+      properties:
+        <<: *event_fields
+        title:
+          type: string
+    ModeChangedEvent:
+      type: object
+      description: The agent's mode changed.
+      required: [mode]
+      properties:
+        <<: *event_fields
+        mode:
+          type: string
+        label:
+          type: string
+    PlanUpdatedEvent:
+      type: object
+      description: The goal or an item of the agent's checklist changed. One of `goal` and `todo` is present.
+      properties:
+        <<: *event_fields
+        goal:
+          type: string
+        todo:
+          type: object
+          required: [id, status]
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+              description: '`pending`, `in_progress`, `completed`, `done` or `blocked`.'
+            title:
+              type: string
+              description: Absent on an update that only changes `status`; keep the title you have.
+    TaskUpdatedEvent:
+      type: object
+      description: A command or a download running as a task changed state.
+      required: [task_id, status]
+      properties:
+        <<: *event_fields
+        task_id:
+          type: string
+        status:
+          type: string
+          description: '`running`, then `completed`, `errored` or `cancelled`.'
+        tool:
+          type: string
+        label:
+          type: string
+        error:
+          type: string
+    TurnRetryEvent:
+      type: object
+      description: A model call failed and will be tried again. Show one banner and update it in place.
+      required: [attempt, max, message, retry_in_ms]
+      properties:
+        <<: *event_fields
+        attempt:
+          type: integer
+          description: The try about to start; `2` for the first retry.
+        max:
+          type: integer
+          description: Tries in all.
+        message:
+          type: string
+        retry_in_ms:
+          type: integer
+        code:
+          type: string
+          description: A code of the `error` event.
+    WidgetUpdatedEvent:
+      type: object
+      description: Render or update a widget.
+      required: [id, kind, state]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+        kind:
+          type: string
+        state:
+          type: object
+    PreviewUpdatedEvent:
+      type: object
+      description: Open or refresh a live preview.
+      required: [id]
+      properties:
+        <<: *event_fields
+        id:
+          type: string
+        url:
+          type: string
+        status:
+          type: string
+        payload:
+          type: object
+    FileChangedEvent:
+      type: object
+      description: A file of the conversation folder changed through the `/v1` file routes. A file the agent writes shows in its `tool.result`.
+      required: [path, action]
+      properties:
+        <<: *event_fields
+        path:
+          type: string
+          description: Relative to the conversation folder.
+        action:
+          type: string
+          enum: [created, modified, deleted]
+        size:
+          type: integer
+    AgentStartedEvent:
+      type: object
+      description: A sub-agent started a run.
+      required: [run, agent]
+      properties:
+        <<: *event_fields
+        run:
+          type: string
+        agent:
+          type: string
+          description: The sub-agent. On `GET /v1/events` it is replaced by the agent of the conversation.
+        conversation:
+          type: string
+          description: The sub-agent's own conversation. On `GET /v1/events` and in a family stream it is replaced by the conversation the event belongs to.
+        parent_run:
+          type: string
+        task:
+          type: string
+    AgentProgressEvent:
+      type: object
+      description: A sub-agent's run moved on.
+      required: [run, agent, status, tool_calls, duration_ms, usage]
+      properties:
+        <<: *event_fields
+        run:
+          type: string
+        agent:
+          type: string
+        conversation:
+          type: string
+        parent_run:
+          type: string
+        status:
+          type: string
+        tool_calls:
+          type: integer
+        duration_ms:
+          type: integer
+        usage:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+        current_tool:
+          type: string
+    AgentEndedEvent:
+      type: object
+      description: A sub-agent's run ended.
+      required: [run, agent, status, tool_calls, duration_ms, usage]
+      properties:
+        <<: *event_fields
+        run:
+          type: string
+        agent:
+          type: string
+        conversation:
+          type: string
+        parent_run:
+          type: string
+        status:
+          type: string
+        tool_calls:
+          type: integer
+        duration_ms:
+          type: integer
+        usage:
+          type: object
+          properties:
+            input_tokens:
+              type: integer
+            output_tokens:
+              type: integer
+        result:
+          type: string
+        error:
+          type: string
+    ErrorEvent:
+      type: object
+      description: |
+        Something failed. `message` is safe to show; offer to retry when `retryable` is `true`.
+        In a turn, `code` is one of the codes of the `error` event (see the guide). When a stream
+        opened with `stream: true` cannot start the turn, the stream holds `conversation` then this
+        event, with the fields of an [Error](#error) and the HTTP `status` the request would have had.
+      required: [code, message, retryable]
+      properties:
+        <<: *event_fields
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        status:
+          type: integer
+        trace_id:
+          type: string
+        retry_after_seconds:
+          type: integer
+        fields:
+          type: object
+        quota:
+          $ref: '#/components/schemas/QuotaBlock'
+        candidates:
+          type: array
+          items:
+            type: string
+  x-events: &events
+    conversation:
+      $ref: '#/components/schemas/ConversationCreated'
+    turn.started:
+      $ref: '#/components/schemas/TurnStartedEvent'
+    thinking.delta:
+      $ref: '#/components/schemas/ThinkingDeltaEvent'
+    text.delta:
+      $ref: '#/components/schemas/TextDeltaEvent'
+    message:
+      $ref: '#/components/schemas/MessageEvent'
+    conversation.updated:
+      $ref: '#/components/schemas/ConversationUpdatedEvent'
+    usage.updated:
+      $ref: '#/components/schemas/UsageUpdatedEvent'
+    context:
+      $ref: '#/components/schemas/ContextEvent'
+    tool.call:
+      $ref: '#/components/schemas/ToolCallEvent'
+    tool.progress:
+      $ref: '#/components/schemas/ToolProgressEvent'
+    tool.result:
+      $ref: '#/components/schemas/ToolResultEvent'
+    turn.retry:
+      $ref: '#/components/schemas/TurnRetryEvent'
+    mode.changed:
+      $ref: '#/components/schemas/ModeChangedEvent'
+    widget.updated:
+      $ref: '#/components/schemas/WidgetUpdatedEvent'
+    preview.updated:
+      $ref: '#/components/schemas/PreviewUpdatedEvent'
+    plan.updated:
+      $ref: '#/components/schemas/PlanUpdatedEvent'
+    approval.requested:
+      $ref: '#/components/schemas/ApprovalRequestedEvent'
+    approval.resolved:
+      $ref: '#/components/schemas/ApprovalResolvedEvent'
+    queue.updated:
+      $ref: '#/components/schemas/QueueUpdatedEvent'
+    agent.started:
+      $ref: '#/components/schemas/AgentStartedEvent'
+    agent.progress:
+      $ref: '#/components/schemas/AgentProgressEvent'
+    agent.ended:
+      $ref: '#/components/schemas/AgentEndedEvent'
+    task.updated:
+      $ref: '#/components/schemas/TaskUpdatedEvent'
+    file.changed:
+      $ref: '#/components/schemas/FileChangedEvent'
+    context.compacting:
+      $ref: '#/components/schemas/ContextCompactingEvent'
+    context.compacted:
+      $ref: '#/components/schemas/ContextCompactedEvent'
+    error:
+      $ref: '#/components/schemas/ErrorEvent'
+    turn.ended:
+      $ref: '#/components/schemas/TurnEndedEvent'
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -3731,6 +4291,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConversationCreated'
             text/event-stream:
+              x-events: *events
               schema:
                 type: string
                 description: With `stream`, the events of [the stream](/docs/api/api-your-interface#4-render-each-sse-event), `conversation` first.
@@ -4088,6 +4649,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConversationTurn'
             text/event-stream:
+              x-events: *events
               schema:
                 type: string
         '403':
@@ -4335,6 +4897,7 @@ paths:
           description: The stream.
           content:
             text/event-stream:
+              x-events: *events
               schema:
                 type: string
         '404':
@@ -5153,6 +5716,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Turn'
             text/event-stream:
+              x-events: *events
               schema:
                 type: string
                 description: With `stream`, the events of the turn, `conversation` first.
@@ -5915,6 +6479,7 @@ paths:
           description: The stream.
           content:
             text/event-stream:
+              x-events: *events
               schema:
                 type: string
         '422':
