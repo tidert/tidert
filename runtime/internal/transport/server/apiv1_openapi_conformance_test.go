@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -17,6 +19,7 @@ import (
 )
 
 const v1OpenAPITodoFile = "testdata/v1_openapi_todo.txt"
+const v1OpenAPINeedsFile = "testdata/v1_openapi_needs.txt"
 
 type v1Sample struct {
 	method, path, test string
@@ -314,6 +317,13 @@ func v1UnprovenOps() []string {
 	for _, line := range strings.Split(string(raw), "\n") {
 		todo[line] = true
 	}
+	needs, _ := os.ReadFile(v1OpenAPINeedsFile)
+	for _, line := range strings.Split(string(needs), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 3 && !v1HostHas(f[2]) {
+			todo[f[0]+" "+f[1]] = true
+		}
+	}
 	ops := v1SpecOps()
 	proven := map[string]bool{}
 	v1SamplesMu.Lock()
@@ -332,4 +342,16 @@ func v1UnprovenOps() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func v1HostHas(tool string) bool {
+	if _, err := exec.LookPath(tool); err == nil {
+		return true
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(home, "."+tool, "bin", tool))
+	return err == nil
 }

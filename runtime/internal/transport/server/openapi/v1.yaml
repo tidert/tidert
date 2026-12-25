@@ -3659,6 +3659,7 @@ paths:
                     type: string
                   url:
                     type: string
+                    description: A path on this runtime, signed, that downloads the file without a key. Put the runtime's address before it.
                   expires_in:
                     type: integer
                     description: Seconds the link works.
