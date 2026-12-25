@@ -312,6 +312,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 	req *schemas.BifrostEmbeddingRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostEmbeddingResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -385,7 +386,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		altReq.Model = realModel
 

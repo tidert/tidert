@@ -863,6 +863,7 @@ func (h *ChatHandler) dispatchWithFailover(
 	req *schemas.BifrostChatRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostChatResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -965,7 +966,7 @@ func (h *ChatHandler) dispatchWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		altReq.Model = realModel
 
@@ -1155,6 +1156,7 @@ func networkCause(err error) string {
 }
 
 func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.BifrostContext, req *schemas.BifrostChatRequest, resolved *models.Model) (*openedStream, *schemas.BifrostError) {
+	base := *req
 	return h.streamWithFailover(r, ctx, string(req.Provider), resolved, func(alt *credentials.Resolved) (*schemas.BifrostContext, string, func(*schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError)) {
 		if alt == nil {
 			return ctx, string(req.Provider), func(b *schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError) {
@@ -1168,7 +1170,7 @@ func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.Bifro
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 			altBf.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		if alt.RealModelID != "" {
 			altReq.Model = alt.RealModelID
