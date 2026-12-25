@@ -2,7 +2,6 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -18,6 +17,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/domain/tool"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/mcpservers"
 	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"github.com/tidert/tidert/runtime/pkg/exactjson"
 	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
@@ -134,6 +134,7 @@ func (m *Module) OnToolsChanged(tell func(appID, userID string)) {
 }
 
 func (m *Module) Start(ctx context.Context) error {
+	m.pool.restart()
 	m.startHealth()
 	return m.Base.Start(ctx)
 }
@@ -158,6 +159,7 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 		return tool.Result{Success: false, Error: "mcp: unroutable tool " + toolName},
 			fmt.Errorf("mcp: unroutable tool %q", toolName)
 	}
+	ctx = withServers(ctx)
 	key, ok := m.ensureConnected(ctx, server)[server]
 	if !ok {
 		return tool.Result{Success: false, Error: "mcp: no server " + server}, fmt.Errorf("mcp: no server %q for this app", server)
@@ -166,13 +168,21 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 
 	var args map[string]any
 	if len(params) > 0 {
-		_ = json.Unmarshal(params, &args)
+		var err error
+		if args, err = exactjson.Object(params); err != nil {
+			return failResult(fmt.Errorf("mcp: the arguments are not a JSON object: %w", err)), nil
+		}
 	}
 	if args == nil {
 		args = map[string]any{}
 	}
 
-	switch action {
+	screenCall := module.IsScreenCall(ctx)
+	generic := action
+	if !screenCall && m.pool.toolOf(key, action) != nil {
+		generic = "" // the server has a tool of its own with this name
+	}
+	switch generic {
 	case "list_prompts":
 		return wrapJSON(server, map[string]any{"server_id": server, "prompts": m.pool.promptsOf(key)}), nil
 	case "get_prompt":
@@ -194,9 +204,15 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 		if err != nil {
 			return failResult(err), nil
 		}
+		if screenCall {
+			return asWritten(res), nil
+		}
 		return wrapJSON(server, res), nil
 	}
 
+	if refused := m.pool.refusedCaller(key, action, screenCall); refused != "" {
+		return tool.Result{Error: refused}, nil
+	}
 	ctx = withCallMeta(ctx, m.callMeta(ctx, server))
 	if module.ApprovalCardAsked(ctx) {
 		return m.approvalCard(ctx, server, key, action, args, timeout), nil
@@ -206,15 +222,18 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 		return m.pool.callTool(c, key, action, args)
 	})
 	if err != nil && !errors.Is(err, errCallTimeout) && !answeredByServer(err) {
-		resend := neverTaken(err) || m.pool.repeatable(key, action)
-		_, rerr := m.pool.reconnectFrom(ctx, key, used)
-		switch {
-		case !resend:
+		if neverTaken(err) || m.pool.repeatable(key, action) {
+			again, cancel := context.WithTimeout(ctx, timeout)
+			_, rerr := m.pool.reconnectFrom(again, key, used)
+			cancel()
+			if rerr == nil {
+				res, err = callWithDeadline(ctx, timeout, func(c context.Context) (*mcpsdk.CallToolResult, error) {
+					return m.pool.callTool(c, key, action, args)
+				})
+			}
+		} else {
+			m.pool.failed(key, used, err)
 			err = unknownOutcome(err)
-		case rerr == nil:
-			res, err = callWithDeadline(ctx, timeout, func(c context.Context) (*mcpsdk.CallToolResult, error) {
-				return m.pool.callTool(c, key, action, args)
-			})
 		}
 	}
 	if err != nil {
@@ -223,21 +242,38 @@ func (m *Module) Invoke(ctx context.Context, toolName string, params []byte) (to
 	if res.NeedsInput() {
 		return questionsOf(res), nil
 	}
+	if screenCall {
+		return asWritten(res), nil
+	}
 	readCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	files, told := userFiles(readCtx, res, func(c context.Context, uri string) (*mcpsdk.ReadResourceResult, error) {
 		return m.pool.readResource(c, key, uri)
 	})
-	return wrapResult(server, action, res, files, told), nil
+	out := wrapResult(server, action, res, files, told)
+	if sc, ok := m.serverConfig(ctx, server); ok && sc.Screens {
+		out = withScreen(out, m.pool.screenOf(key, action, res))
+	}
+	return out, nil
+}
+
+type serversKey struct{}
+
+// withServers reads the servers of the call's app once, for everything that the call asks of them.
+func withServers(ctx context.Context) context.Context {
+	return context.WithValue(ctx, serversKey{}, serversOf(ctx))
+}
+
+func serversOf(ctx context.Context) map[string]schema.MCPServerConfig {
+	if servers, ok := ctx.Value(serversKey{}).(map[string]schema.MCPServerConfig); ok {
+		return servers
+	}
+	servers, _ := schema.NormalizeServers(module.ModuleConfigFrom(ctx)["servers"])
+	return servers
 }
 
 func (m *Module) serverConfig(ctx context.Context, server string) (schema.MCPServerConfig, bool) {
-	cfg := module.ModuleConfigFrom(ctx)
-	if len(cfg) == 0 {
-		return schema.MCPServerConfig{}, false
-	}
-	servers, _ := schema.NormalizeServers(cfg["servers"])
-	sc, ok := servers[server]
+	sc, ok := serversOf(ctx)[server]
 	return sc, ok
 }
 
@@ -293,12 +329,8 @@ func (m *Module) callMeta(ctx context.Context, server string) mcpsdk.Meta {
 // already-connected server previously had no deadline at all), falling back
 // to defaultTimeout when unset or the server config can't be resolved.
 func (m *Module) serverCallTimeout(ctx context.Context, server string) time.Duration {
-	if cfg := module.ModuleConfigFrom(ctx); len(cfg) > 0 {
-		if servers, _ := schema.NormalizeServers(cfg["servers"]); servers != nil {
-			if sc, ok := servers[server]; ok && sc.Timeout > 0 {
-				return time.Duration(sc.Timeout * float64(time.Second))
-			}
-		}
+	if sc, ok := m.serverConfig(ctx, server); ok && sc.Timeout > 0 {
+		return time.Duration(sc.Timeout * float64(time.Second))
 	}
 	return defaultTimeout
 }
@@ -315,6 +347,13 @@ func (m *Module) serverCallTimeout(ctx context.Context, server string) time.Dura
 // callers can tell a slow-but-alive server apart from a dropped one.
 var errCallTimeout = errors.New("mcp: call timed out")
 
+// stoppedCall is a call the caller gave up. Like one out of time, it says nothing against the connection.
+type stoppedCall struct{}
+
+func (stoppedCall) Error() string { return "mcp: the call was stopped before the server answered" }
+
+func (stoppedCall) Is(target error) bool { return target == errCallTimeout }
+
 func callWithDeadline[T any](ctx context.Context, timeout time.Duration, fn func(context.Context) (T, error)) (T, error) {
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -330,11 +369,16 @@ func callWithDeadline[T any](ctx context.Context, timeout time.Duration, fn func
 	}()
 	select {
 	case out := <-ch:
-		return out.val, out.err
+		if out.err == nil || callCtx.Err() == nil {
+			return out.val, out.err
+		}
 	case <-callCtx.Done():
-		var zero T
-		return zero, fmt.Errorf("mcp: call timed out after %s: %w", timeout, errCallTimeout)
 	}
+	var zero T
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return zero, stoppedCall{}
+	}
+	return zero, fmt.Errorf("mcp: call timed out after %s: %w", timeout, errCallTimeout)
 }
 
 func isStdioOAuth(sc schema.MCPServerConfig) bool {
@@ -409,6 +453,7 @@ func toConnectSpec(sc schema.MCPServerConfig) (connectSpec, bool) {
 		URL:       sc.URL,
 		Headers:   sc.Headers,
 		Timeout:   timeout,
+		screens:   sc.Screens,
 	}, true
 }
 
@@ -426,11 +471,12 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 		}
 		return keys
 	}
-	servers, _ := schema.NormalizeServers(cfg["servers"])
+	servers := serversOf(ctx)
 	userID := callerUserID(ctx)
 	appID := callerAppID(ctx)
 	authCtx, _ := module.AuthContextFrom(ctx)
 	listingAuth := module.ListingAuthFrom(ctx)
+	var missing []func()
 	for id, sc := range servers {
 		if onlyServer != "" && id != onlyServer {
 			continue
@@ -456,26 +502,62 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 			}
 		}
 
-		existing, known := m.pool.get(key)
-		if known {
+		found := m.pool.state(key, spec.AuthFP)
+		if found.known {
 			m.pool.touch(key)
 		}
-		lim := currentLimits()
-		switch {
-		case known && !perUser:
+		if found.known && (!perUser || found.sameToken) {
+			switch {
+			case !found.connected:
+				m.pool.heal(key)
+			case found.listDue:
+				m.pool.toolsChanged(key)
+			}
 			continue
-		case known && existing.spec.AuthFP == spec.AuthFP && existing.status == statusConnected:
+		}
+		if found.connected && spec.AuthFP != "" && m.pool.renewed(key, spec) {
 			continue
-		case !known && strings.Contains(key, userKeySep):
-			m.pool.evictOldestUserConn(userKeySep, lim.MaxLocalProcesses)
-		case !known && strings.Contains(key, userHTTPKeySep):
-			m.pool.evictOldestUserConn(userHTTPKeySep, lim.MaxRemoteConnections)
 		}
-		if _, err := m.pool.connect(ctx, key, spec); err != nil {
-			slog.Warn("mcp: the agent cannot reach this server, its tools are left out", "server", id, "err", err)
-		}
+		missing = append(missing, func() { m.open(ctx, id, key, spec, !found.known) })
 	}
+	together(missing)
 	return keys
+}
+
+func (m *Module) open(ctx context.Context, id, key string, spec connectSpec, first bool) {
+	lim := currentLimits()
+	switch {
+	case first && strings.Contains(key, userKeySep):
+		m.pool.evictOldestUserConn(userKeySep, lim.MaxLocalProcesses)
+	case first && strings.Contains(key, userHTTPKeySep):
+		m.pool.evictOldestUserConn(userHTTPKeySep, lim.MaxRemoteConnections)
+	}
+	_, err := m.pool.connectUnless(ctx, key, spec, func(e *serverEntry) bool { return e.status == statusConnected })
+	if err == nil {
+		return
+	}
+	slog.Warn("mcp: the agent cannot reach this server, its tools are left out", "server", id, "err", err)
+	if te, ok := err.(*MCPTransportError); ok && te.Retryable {
+		m.pool.heal(key)
+	}
+}
+
+// together opens several servers at the same time: a turn waits for the slowest one, not for all of them in a row.
+func together(jobs []func()) {
+	if len(jobs) == 1 {
+		jobs[0]()
+		return
+	}
+	var wg sync.WaitGroup
+	for _, job := range jobs {
+		wg.Add(1)
+		go func() {
+			defer safego.Recover("mcp.open")
+			defer wg.Done()
+			job()
+		}()
+	}
+	wg.Wait()
 }
 
 func withListingAuthHeader(spec connectSpec, ac module.AuthContext) connectSpec {
@@ -513,7 +595,7 @@ func (m *Module) startHealth() {
 			case <-t.C:
 				hctx, cancel := context.WithTimeout(context.Background(), healthInterval)
 				for _, id := range pool.healthCheck(hctx) {
-					pool.reconnect(hctx, id)
+					pool.heal(id)
 				}
 				pool.refreshTools(hctx, toolsRefreshEvery)
 				if closed := pool.closeIdle(currentLimits().IdleTimeout); len(closed) > 0 {
