@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bot, ChevronDown, GitFork, Pause, Play, RotateCcw, Search, Sparkles, Wrench, X, RefreshCw } from "lucide-react";
+import { Bot, ChevronDown, GitFork, Pause, Play, RefreshCw, RotateCcw, Search, Shrink, Sparkles, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { reportOf } from "@/lib/traces/failures";
 import { defaultOpen, visibleRows, type Step, type Trace } from "@/lib/traces/tree";
@@ -12,6 +12,7 @@ const ROW = 34;
 const BAD = "hsl(var(--destructive))";
 
 function colorOf(s: Step, steps: Map<string, Step>, colors?: Map<string, string>): string {
+  if (s.kind === "span" && s.label === "Compaction") return "hsl(var(--chart-3))";
   const agentColor = (label: string) => colors?.get(label) ?? fallbackColor(label);
   if (s.kind === "agent") return agentColor(s.label);
   let p = s.parentId ? steps.get(s.parentId) : undefined;
@@ -24,7 +25,7 @@ function colorOf(s: Step, steps: Map<string, Step>, colors?: Map<string, string>
 }
 
 function Icon({ s, className }: { s: Step; className?: string }) {
-  const C = s.kind === "agent" ? Bot : s.kind === "model" ? Sparkles : s.kind === "handoff" ? GitFork : Wrench;
+  const C = s.kind === "agent" ? Bot : s.kind === "model" ? Sparkles : s.kind === "handoff" ? GitFork : s.kind === "span" && s.label === "Compaction" ? Shrink : Wrench;
   return <C className={className} aria-hidden />;
 }
 
@@ -44,7 +45,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
   const [open, setOpen] = useState(() => defaultOpen(trace));
   const [query, setQuery] = useState("");
   const [errorsOnly, setErrorsOnly] = useState(false);
-  const [selected, setSelected] = useState<{ id: string; rect: DOMRect } | null>(null);
+  const [selected, setSelected] = useState<{ id: string; rect?: DOMRect } | null>(() => (!bare || !trace.roots[0] || focus ? null : { id: trace.roots[0].id }));
   const [now, setNow] = useState(replay ? 0 : trace.duration);
   const [playing, setPlaying] = useState(replay);
   const [speed, setSpeed] = useState(2);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bot, Check, ChevronRight, Copy, GitFork, Link2, Sparkles, Wrench, X } from "lucide-react";
+import { Bot, Check, ChevronRight, Copy, GitFork, Link2, Shrink, Sparkles, Wrench, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Step, Trace } from "@/lib/traces/tree";
 import { compactionReason, dur, markOf, tok, usd } from "@/lib/traces/format";
@@ -83,13 +83,27 @@ function status(s: Step, running: boolean): [string, string] {
 export function StepCard({ step: s, trace, color, running, onClose, onOpen, toolContext, modelContext }: Props) {
   const bad = s.error || s.endedOnError;
   const [label, pc] = status(s, running);
-  const C = s.kind === "agent" ? Bot : s.kind === "model" ? Sparkles : s.kind === "handoff" ? GitFork : Wrench;
+  const C = s.kind === "agent" ? Bot : s.kind === "model" ? Sparkles : s.kind === "handoff" ? GitFork : s.kind === "span" && s.label === "Compaction" ? Shrink : Wrench;
   const parent = s.parentId ? trace.steps.get(s.parentId) : undefined;
   const cells: [string, string][] = [
     ["Duration", dur(s.end - s.start)],
     ["Started", `+${dur(s.start)}`],
-    ["Cost", usd(s.kind === "model" ? s.cost : s.total)],
   ];
+  if (s.kind === "model" || s.kind === "agent" || s.kind === "handoff") cells.push(["Cost", usd(s.kind === "model" ? s.cost : s.total)]);
+  if (s.kind === "span" && s.label === "Compaction") {
+    const n = (suffix: string) => Number(Object.entries(s.attributes).find(([k]) => k.endsWith(suffix))?.[1] ?? NaN);
+    const reason = String(Object.entries(s.attributes).find(([k]) => k.endsWith("compact.reason"))?.[1] ?? "");
+    const val = (v: number, f: (x: number) => string) => (Number.isFinite(v) ? f(v) : "—");
+    cells.push(
+      ["Tokens before", val(n("compact.tokens_before"), tok)],
+      ["Tokens after", val(n("compact.tokens_after"), tok)],
+      ["Freed", val(n("compact.tokens_freed"), tok)],
+      ["Messages dropped", val(n("compact.messages_dropped"), String)],
+      ["Kept as is", val(n("compact.keep_recent"), (x) => `${x} recent`)],
+      ["How", String(Object.entries(s.attributes).find(([k]) => k.endsWith("compact.strategy"))?.[1] ?? "—")],
+    );
+    if (reason) cells.push(["Why", compactionReason(reason)]);
+  }
   if (s.kind === "model") {
     const secs = (s.end - s.start) / 1000;
     const attempts = Number(s.attributes["gateway.attempts"] ?? 1);

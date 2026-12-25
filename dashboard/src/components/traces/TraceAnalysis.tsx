@@ -56,7 +56,7 @@ function Bars({ title, rows, total }: { title: string; rows: { key: string; labe
             <div className="mt-1 h-1.5 rounded-full bg-muted">
               <div className="h-1.5 rounded-full" style={{ width: `${total > 0 ? (r.value / total) * 100 : 0}%`, background: r.color ?? "hsl(var(--primary))" }} />
             </div>
-            <div className="mt-0.5 font-mono text-xs text-muted-foreground">{r.note}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">{r.note}</div>
           </li>
         ))}
       </ul>
@@ -126,7 +126,7 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
           {agents.map((a) => <span key={a} className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full" style={{ background: (trace.colors?.get(a) ?? agentColor(a)) }} />{a}</span>)}
           {measured.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t-2 border-foreground/70" />counted by the runtime</span>}
           {compactions.length > 0 && <span className="flex items-center gap-1.5"><i className="inline-block h-3 border-l-2 border-chart-3" />compaction</span>}
-          {w && <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t border-dashed border-destructive" />window {tok(w)}</span>}
+          {w ? <span className="flex items-center gap-1.5"><i className="inline-block w-3 border-t border-dashed border-destructive" />window {tok(w)}</span> : null}
         </div>
       </div>
       <div className="h-64">
@@ -165,14 +165,14 @@ function ErrorsPanel({ trace, onFocus }: { trace: Trace; onFocus: (id: string) =
       {groups.map((g) => (
         <li key={g.key} className="rounded-xl border border-destructive/30 bg-destructive/[0.04] p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-destructive/15 px-2 font-mono text-xs text-destructive">{g.steps.length}×</span>
+            <span className="rounded-full bg-destructive/15 px-2 text-xs font-medium tabular-nums text-destructive">{g.steps.length}×</span>
             <span className="font-medium">{g.tool}</span>
             {g.code && <span className="rounded-md border border-border px-1.5 font-mono text-xs text-muted-foreground">{g.code}</span>}
           </div>
           <p className="mt-1.5 whitespace-pre-wrap text-sm">{g.message}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {g.steps.map((s) => (
-              <button key={s.id} type="button" onClick={() => onFocus(s.id)} className="rounded-md border border-border bg-background/60 px-2 py-0.5 font-mono text-xs text-muted-foreground hover:text-foreground">
+              <button key={s.id} type="button" onClick={() => onFocus(s.id)} className="rounded-md border border-border bg-background/60 px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
                 {agentOf(s, trace.steps)} · +{dur(s.start)}
               </button>
             ))}
