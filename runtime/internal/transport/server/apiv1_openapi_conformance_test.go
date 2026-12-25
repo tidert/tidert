@@ -298,7 +298,8 @@ func TestV1OpenAPI_TheSpecCompiles(t *testing.T) {
 					}
 				}
 			}
-			if _, ok := op["requestBody"]; ok {
+			body, _ := op["requestBody"].(map[string]any)
+			if content, _ := body["content"].(map[string]any); content["application/json"] != nil {
 				if _, err := c.Compile(v1Pointer("paths", path, method, "requestBody", "content", "application/json", "schema")); err != nil {
 					t.Errorf("%s %s request: %v", method, path, err)
 				}

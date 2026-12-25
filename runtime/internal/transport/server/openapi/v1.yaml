@@ -8,6 +8,13 @@ security:
 - BearerAuth: []
 components:
   parameters:
+    Agent:
+      name: agent
+      in: path
+      required: true
+      description: The agent's id.
+      schema:
+        type: string
     Conversation:
       name: conversation
       in: path
@@ -1189,6 +1196,258 @@ components:
       required: [id, agent, status, pending_approvals]
       properties:
         <<: [*conversation, *turn]
+    Me:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [project, account]
+          description: '`project`: a project key or one of its users'' tokens. `account`: an account key.'
+        client_token:
+          type: boolean
+          description: The key is a user's client token (`eut_`).
+        allow_workdir:
+          type: boolean
+          description: The key may set `workdir` on a conversation.
+        agents:
+          type: array
+          description: The only agents the key may use. Absent when it may use all of its project's.
+          items:
+            type: string
+        project:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        account:
+          type: object
+          required: [id]
+          properties:
+            id:
+              type: string
+        user:
+          $ref: '#/components/schemas/User'
+        timezone:
+          type: string
+        locale:
+          type: string
+        plan:
+          $ref: '#/components/schemas/UserPlan'
+    UserPlan:
+      type: object
+      description: The user's plan now, what it allows and what is used.
+      required: [key, name, features, usage]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        until:
+          type: [string, 'null']
+          format: date-time
+          description: When the plan ends. `null` when it does not.
+        features:
+          type: object
+          description: The plan's features, as you declared them on `PUT /v1/plans/{plan}`.
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageLine'
+    UsageLine:
+      type: object
+      description: One counter in one period.
+      required: [counter, period, used, limit]
+      properties:
+        counter:
+          type: string
+          description: What is counted, such as `messages`.
+        period:
+          type: string
+          enum: [day, week, month, lifetime]
+        used:
+          type: number
+        limit:
+          type: [number, 'null']
+          description: The most allowed. `null` when unlimited.
+        resets_at:
+          type: string
+          format: date-time
+    Agent:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id:
+          type: string
+          description: The agent's id, sent as `agent` when opening a conversation.
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        kind:
+          type: string
+          enum: [chat, background, channel]
+          description: '`chat`: talks in conversations. `background`: works on its own schedule. `channel`: answers on a messaging channel.'
+        icon_url:
+          type: string
+          description: Path of its icon, from `GET /v1/agents/{agent}/icon`.
+        owned:
+          type: boolean
+          description: With an account key, the account owns it.
+        interface:
+          $ref: '#/components/schemas/AgentInterface'
+    AgentInterface:
+      type: object
+      description: What an interface needs to draw the agent. Only on `GET /v1/agents/{agent}`.
+      required: [quick_prompts, slash_commands, client_tools, attachments, models, workdir_mode, modes, features]
+      properties:
+        greeting:
+          type: string
+          description: The first words to show before the user writes.
+        quick_prompts:
+          type: array
+          description: Suggestions to tap, which send `message`.
+          items:
+            type: object
+            required: [label, message]
+            properties:
+              label:
+                type: string
+              message:
+                type: string
+              icon:
+                type: string
+        slash_commands:
+          type: array
+          items:
+            type: object
+            required: [command]
+            properties:
+              command:
+                type: string
+                description: Such as `/rider`.
+              description:
+                type: string
+              template:
+                type: string
+                description: The message the command sends.
+        client_tools:
+          type: array
+          description: Tools your interface runs itself. The agent calls them through `client_tool` cards.
+          items:
+            type: object
+            required: [name, description, display]
+            properties:
+              name:
+                type: string
+              description:
+                type: string
+              display:
+                type: boolean
+                description: The tool only shows something; the agent does not wait for an output.
+              timeout:
+                type: integer
+                description: Seconds the agent waits for the output. Absent when `display`.
+              parameters:
+                type: object
+                description: JSON Schema of the tool's arguments.
+        attachments:
+          type: object
+          required: [enabled, categories, max_file_bytes, max_files]
+          properties:
+            enabled:
+              type: boolean
+              description: Offer to attach files.
+            categories:
+              type: array
+              description: The kinds of files the agent declares it reads, such as `image` or `document`.
+              items:
+                type: string
+            max_file_bytes:
+              type: integer
+            max_files:
+              type: integer
+              description: Files per message.
+        models:
+          type: array
+          description: Models the user may pick, as `model` on a conversation.
+          items:
+            type: object
+            required: [id, default]
+            properties:
+              id:
+                type: string
+              default:
+                type: boolean
+        workdir_mode:
+          type: string
+          enum: [auto, none, required, fixed]
+          description: 'How the agent works with a folder. `none`: no workspace.'
+        modes:
+          type: array
+          description: The modes the user may switch between.
+          items:
+            type: object
+            required: [id, default]
+            properties:
+              id:
+                type: string
+              default:
+                type: boolean
+              label:
+                type: string
+              description:
+                type: string
+              icon:
+                type: string
+              accent:
+                type: string
+                description: A color for the mode.
+              i18n:
+                type: object
+                description: '`label` and `description` in other languages, keyed by language.'
+        default_mode:
+          type: string
+        theme:
+          type: object
+          description: Colors and style the app declares.
+        features:
+          type: object
+          description: What to show.
+          required: [show_work, thinking, subagents, workspace, user_skills, voice, one_shot, agent_can_switch_mode, connectors_required]
+          properties:
+            show_work:
+              type: boolean
+              description: Show tool calls and plans. When `false`, the runtime sends none.
+            thinking:
+              type: boolean
+              description: Show the model's reasoning.
+            subagents:
+              type: boolean
+            workspace:
+              type: boolean
+            user_skills:
+              type: boolean
+              description: Users may write their own skills (`/v1/agents/{agent}/skills`).
+            voice:
+              type: boolean
+              description: The agent talks (`POST .../voice`).
+            one_shot:
+              type: boolean
+              description: Call it with `POST /v1/agents/{agent}/invoke`, not in conversations.
+            agent_can_switch_mode:
+              type: boolean
+              description: The agent may switch mode itself, through `mode_switch` cards.
+            connectors_required:
+              type: array
+              description: Connectors each user connects with their own account, from `GET /v1/agents/{agent}/connectors`.
+              items:
+                type: string
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -1199,41 +1458,77 @@ components:
 paths:
   /v1/agents:
     get:
+      operationId: listAgents
+      tags: [Agents]
+      summary: List agents
+      description: The agents this key may talk to.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: owned
+          in: query
+          description: With an account key, `true` lists only the agents the account owns.
+          schema:
+            type: string
+            enum: ['true', 'false']
       responses:
         '200':
-          description: Success
-        default:
+          description: The agents.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List accessible agents
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Agent'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/lookup:
     get:
+      operationId: lookupAgent
+      tags: [Agents]
+      summary: Find an agent by name
+      description: Case and accents are ignored. `409 agent_ambiguous` with `candidates` when several agents share the name.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
       responses:
         '200':
-          description: Success
-        default:
+          description: The agent.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Find an agent by name (case and accent insensitive)
+                $ref: '#/components/schemas/Agent'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}:
     get:
+      operationId: getAgent
+      tags: [Agents]
+      summary: Read an agent and its interface
+      description: The agent, with `interface`, everything an interface needs to draw it.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The agent.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Get agent metadata and dynamic interface manifest (prompts, slash commands, client tools,
-        features)
+                $ref: '#/components/schemas/Agent'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/connectors:
     get:
       responses:
@@ -1272,64 +1567,170 @@ paths:
       summary: Start OAuth authorization or deposit an access token for a user connector
   /v1/agents/{agent}/docs:
     get:
+      operationId: listAgentDocs
+      tags: [Agents]
+      summary: List the agent's documentation pages
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The pages, in the order the app lists them.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List bundled agent documentation pages
+                type: object
+                required: [data, default_page, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title]
+                      properties:
+                        id:
+                          type: string
+                        title:
+                          type: string
+                        section:
+                          type: string
+                  default_page:
+                    type: string
+                    description: The page to open first. Empty when the agent has no pages.
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/docs/{page}:
     get:
+      operationId: getAgentDoc
+      tags: [Agents]
+      summary: Read one documentation page
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: page
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The page.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read one bundled agent documentation page
+                type: object
+                required: [id, title, markdown]
+                properties:
+                  id:
+                    type: string
+                  title:
+                    type: string
+                  markdown:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/functions/{function}:
     post:
+      operationId: callAgentFunction
+      tags: [Agents]
+      summary: Call a screen function
+      description: Runs one of the agent's functions marked for screens, with no model involved, and returns its output.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: function
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              description: The function's arguments.
       responses:
         '200':
-          description: Success
-        default:
+          description: What the function returned.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Call a deterministic screen function
+                type: object
+                required: [output]
+                properties:
+                  output:
+                    description: Any JSON.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/icon:
     get:
+      operationId: getAgentIcon
+      tags: [Agents]
+      summary: The agent's icon
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The image, with its own `Content-Type`.
           content:
-            application/json:
+            image/*:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Get agent icon
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/invoke:
     post:
+      operationId: invokeAgent
+      tags: [Agents]
+      summary: Run a one-shot agent
+      description: |
+        For agents in one-shot mode: one input, one output, no conversation. An agent that uses
+        conversations answers `422 not_one_shot`. Counts as a message in the user's plan.
+      parameters:
+        - $ref: '#/components/parameters/Agent'
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [input]
+              properties:
+                input:
+                  type: string
+                  minLength: 1
+                  maxLength: 100000
+                timeout_seconds:
+                  type: number
+                  minimum: 0
+                  maximum: 300
+                  description: Give up after this many seconds (`504 timeout`). `0` or absent waits up to 15 minutes.
+            example:
+              input: Summarize this rider in three lines.
       responses:
         '200':
-          description: Success
-        default:
+          description: The output.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Run a stateless one-shot invocation
+                type: object
+                required: [agent, output, duration_ms]
+                properties:
+                  agent:
+                    type: string
+                  output:
+                    description: The agent's answer. Parsed JSON when the agent answers JSON, its text otherwise.
+                  duration_ms:
+                    type: integer
+        default:
+          $ref: '#/components/responses/Error'
   /v1/agents/{agent}/llms.txt:
     get:
       responses:
@@ -2162,28 +2563,79 @@ paths:
       summary: Stream live SSE events across all conversations of the caller
   /v1/files:
     post:
+      operationId: uploadFile
+      tags: [Files]
+      summary: Upload a file
+      description: |
+        Stores a file of up to 32 MB, to attach to a message by its `hash`. Send it as
+        `multipart/form-data` in the field `file`, or as the raw body with its own `Content-Type`
+        and its name in `?name=`.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: name
+          in: query
+          description: The file's name, when the body is the raw file.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
       responses:
-        '200':
-          description: Success
-        default:
+        '201':
+          description: The stored file. Send it in `attachments`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Upload an attachment (raw binary body or multipart/form-data)
+                $ref: '#/components/schemas/Attachment'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/files/{hash}:
     get:
+      operationId: downloadFile
+      tags: [Files]
+      summary: Download a file
+      description: |
+        A file of a conversation: one the user sent or one the agent gave. Name the conversation
+        that holds it, or pass a `grant` from a link the agent shared.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+        - name: hash
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: conversation
+          in: query
+          description: The conversation that holds the file. Required without `grant`.
+          schema:
+            type: string
+        - name: grant
+          in: query
+          description: A grant from a shared link, which opens this file alone until it ends.
+          schema:
+            type: string
       responses:
         '200':
-          description: Success
-        default:
+          description: The file, with its own `Content-Type`.
           content:
-            application/json:
+            application/octet-stream:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Download an attachment belonging to a conversation
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
   /v1/knowledge:
     get:
       responses:
@@ -2257,27 +2709,54 @@ paths:
       summary: Client integration guide for engineers and coding agents
   /v1/me:
     get:
+      operationId: getMe
+      tags: [Account]
+      summary: Who is calling
+      description: The key's kind, its project and user, the user's time zone and language, and their plan and usage.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
       responses:
         '200':
-          description: Success
-        default:
+          description: The caller.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Current caller identity, preferences, plan and quota usage
+                $ref: '#/components/schemas/Me'
+        default:
+          $ref: '#/components/responses/Error'
     patch:
+      operationId: updateMe
+      tags: [Account]
+      summary: Set the user's time zone and language
+      description: The agent reads them to write dates and to answer in the user's language.
+      parameters:
+        - $ref: '#/components/parameters/RuntimeUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                timezone:
+                  type: string
+                  description: An IANA time zone, such as `Europe/Paris` or `UTC`.
+                locale:
+                  type: string
+                  description: A BCP 47 language tag, such as `en`, `fr` or `fr-FR`.
+            example:
+              timezone: Africa/Abidjan
+              locale: fr
       responses:
         '200':
-          description: Success
-        default:
+          description: The caller, changed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Update caller time zone and locale
+                $ref: '#/components/schemas/Me'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/openapi.json:
     get:
       responses:
