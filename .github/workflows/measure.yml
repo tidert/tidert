@@ -1,0 +1,32 @@
+name: measure
+on:
+  push:
+    branches: [test/mcp-tokens]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: tokens, cmd: "go vet ./internal/transport/server/mcpoauth ./internal/infrastructure/persistence/db ./internal/application/publicapi && go test -race -count=3 ./internal/transport/server/mcpoauth ./internal/infrastructure/persistence/db ./internal/application/publicapi ./internal/platform/..."}
+          - {name: server, cmd: "go test -short -run 'V1|MCP|OAuth|Connector|Catalog|OpenAPI|Surface' ./internal/transport/server"}
+          - {name: hotpath, cmd: "go test -C ../harness -run 'TestHotPath_' -count=1 ./integration/ && TIDE_HOT_PATH_PG_DSN=$TIDE_TEST_PG_DSN go test -C ../harness -run 'TestHotPath_' -count=1 ./integration/"}
+          - {name: speed, cmd: "bash ../.github/speed.sh"}
+    name: ${{ matrix.name }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TIDE_TEST_PG_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - run: ${{ matrix.cmd }}
