@@ -8,6 +8,20 @@ security:
 - BearerAuth: []
 components:
   parameters:
+    UserId:
+      name: user
+      in: path
+      required: true
+      description: Your own id for the user.
+      schema:
+        type: string
+    PlanKey:
+      name: plan
+      in: path
+      required: true
+      description: The plan's key.
+      schema:
+        type: string
     Skill:
       name: skill
       in: path
@@ -1297,6 +1311,7 @@ components:
         resets_at:
           type: string
           format: date-time
+          description: When the counter starts again. Absent for `lifetime`.
     Agent:
       type: object
       required: [id, name, kind]
@@ -1657,6 +1672,90 @@ components:
           type: integer
         tokens_model:
           type: string
+    UserProfile:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+          maxLength: 200
+        disabled:
+          type: boolean
+          description: A disabled user is refused on every call.
+        claims:
+          type: object
+          description: Facts only your server states, such as a tier or a role. The agent reads them. Replaces the previous ones; at most 1000 bytes of JSON.
+    ConnectorToken:
+      type: object
+      required: [access_token]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+        expires_at:
+          type: integer
+          description: Unix time in seconds.
+        expires_in:
+          type: integer
+          description: Seconds from now, when `expires_at` is absent.
+        scope:
+          type: string
+    UserUsage:
+      type: object
+      required: [user, plan, plan_name, plan_until, features, usage]
+      properties:
+        user:
+          type: string
+        plan:
+          type: string
+        plan_name:
+          type: string
+        plan_until:
+          type: [string, 'null']
+          format: date-time
+        features:
+          type: object
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageLine'
+    Plan:
+      type: object
+      required: [key, name, is_default, position, limits, features]
+      properties:
+        key:
+          type: string
+          description: A lowercase letter, then up to 39 of `a-z`, `0-9`, `_` and `-`.
+        name:
+          type: string
+        is_default:
+          type: boolean
+        position:
+          type: integer
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanLimit'
+        features:
+          type: object
+    PlanLimit:
+      type: object
+      required: [counter, amount, period]
+      properties:
+        counter:
+          type: string
+          enum: [messages]
+        amount:
+          type: number
+          description: A whole number.
+        period:
+          type: string
+          enum: [day, week, month, lifetime]
   securitySchemes:
     BearerAuth:
       bearerFormat: token
@@ -3528,145 +3627,401 @@ paths:
       summary: OpenAPI 3.1 specification
   /v1/plans:
     get:
+      operationId: listPlans
+      tags: [Plans]
+      summary: List your plans
       responses:
         '200':
-          description: Success
-        default:
+          description: The plans.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List project plans (sk_ only)
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Plan'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/plans/{plan}:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Delete a project plan (sk_ only)
     put:
+      operationId: putPlan
+      tags: [Plans]
+      summary: Create or replace a plan
+      description: A project holds 20 plans at most.
+      parameters:
+        - $ref: '#/components/parameters/PlanKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                is_default:
+                  type: boolean
+                  description: New users get the default plan. Mark another plan to change it; unmarking does nothing.
+                position:
+                  type: integer
+                  description: Order in lists.
+                limits:
+                  type: array
+                  maxItems: 30
+                  items:
+                    $ref: '#/components/schemas/PlanLimit'
+                features:
+                  type: object
+                  maxProperties: 50
+                  description: Your own values, given back in `/v1/me` and to the agent.
+            example:
+              name: Pro
+              limits:
+                - counter: messages
+                  amount: 1000
+                  period: month
+              features:
+                voice: true
       responses:
         '200':
-          description: Success
-        default:
+          description: The plan saved.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create or replace a project plan (sk_ only)
+                $ref: '#/components/schemas/Plan'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deletePlan
+      tags: [Plans]
+      summary: Delete a plan
+      description: '`409 default_plan` for the default plan: make another one the default first.'
+      parameters:
+        - $ref: '#/components/parameters/PlanKey'
+      responses:
+        '204':
+          description: Deleted.
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users:
     get:
+      operationId: listUsers
+      tags: [Users]
+      summary: List your users
+      description: Oldest first. Project secret key (`sk_`) only.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: Success
-        default:
+          description: One page of users.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: List project end users (sk_ only)
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+                  next_cursor:
+                    $ref: '#/components/schemas/NextCursor'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}:
-    delete:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Delete project end user, conversations, skills and tokens (sk_ only)
-    get:
-      responses:
-        '200':
-          description: Success
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Get project end user (sk_ only)
     put:
+      operationId: putUser
+      tags: [Users]
+      summary: Create or update a user
+      description: |
+        Creates the user on first sight (`201`, `created: true`), otherwise updates them (`200`).
+        Fields you leave out are kept. `409 user_conflict` for a user who signs in by themselves.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfile'
+            example:
+              email: ada@example.com
+              name: Ada
+              claims:
+                tier: pro
       responses:
         '200':
-          description: Success
-        default:
+          description: Updated.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create or update project end user and verified claims (sk_ only)
+                $ref: '#/components/schemas/User'
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getUser
+      tags: [Users]
+      summary: Read a user
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteUser
+      tags: [Users]
+      summary: Delete a user
+      description: The user, their tokens and their conversations are gone for your project.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id:
+                    type: string
+                  deleted:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/launch:
     post:
+      operationId: launchUser
+      tags: [Users]
+      summary: Open your published app signed in as a user
+      description: |
+        Gives a one-time sign-in that lasts 2 minutes. Send the user to `url`, or add `fragment` to
+        your app's address yourself. Creates the user on first sight.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                name:
+                  type: string
+                  maxLength: 200
+                claims:
+                  type: object
+                  description: Replaces the user's claims. At most 1000 bytes of JSON.
+                app_url:
+                  type: string
+                  description: Your published app's address. Must be on one of the project's allowed sites.
+            example:
+              app_url: https://app.example.com/
       responses:
-        '200':
-          description: Success
-        default:
+        '201':
+          description: The sign-in.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Create a one-time sign-in launch URL for an allowed web origin (sk_ only)
+                type: object
+                required: [user, fragment, expires_at]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  fragment:
+                    type: string
+                    description: '`#signin=<ticket>`, to put at the end of your app''s address.'
+                  url:
+                    type: string
+                    description: The address to open, when `app_url` was given or the project has one.
+                  expires_at:
+                    type: string
+                    format: date-time
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/plan:
     put:
+      operationId: setUserPlan
+      tags: [Users]
+      summary: Put a user on a plan
+      description: '`plan` absent or empty puts the user back on the default plan. Answers the user''s usage under the new plan.'
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan:
+                  type: string
+                  description: A key among `GET /v1/plans`.
+                until:
+                  type: string
+                  format: date-time
+                  description: When the plan ends, within the next 10 years. Never when absent.
+            example:
+              plan: pro
+              until: '2027-12-31T00:00:00Z'
       responses:
         '200':
-          description: Success
-        default:
+          description: The user's usage.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Assign a project plan to an end user (sk_ only)
+                $ref: '#/components/schemas/UserUsage'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/sign-out:
     post:
+      operationId: signOutUser
+      tags: [Users]
+      summary: Sign a user out everywhere
+      description: Every client token of the user stops working at once. Mint a new one to let them back.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
       responses:
         '200':
-          description: Success
-        default:
+          description: Signed out.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Revoke all active tokens of a project end user at once (sk_ only)
+                type: object
+                required: [id, signed_out]
+                properties:
+                  id:
+                    type: string
+                  signed_out:
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/token:
     post:
+      operationId: mintUserToken
+      tags: [Users]
+      summary: Give a user a client token
+      description: |
+        Your server calls it, then hands the token to the user's browser or app, which talks to `/v1`
+        as that user with `Authorization: Bearer eut_...`. Creates the user on first sight.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                name:
+                  type: string
+                  maxLength: 200
+                claims:
+                  type: object
+                  description: Replaces the user's claims. At most 1000 bytes of JSON.
+                ttl:
+                  type: integer
+                  minimum: 60
+                  maximum: 86400
+                  default: 3600
+                  description: Seconds the token lasts.
+                agents:
+                  type: array
+                  maxItems: 100
+                  description: Only these agents, among those the project exposes. All of them when absent.
+                  items:
+                    type: string
+                allow_workdir:
+                  type: boolean
+                  description: Let the user choose a folder on the server. Only for a self-hosted operator project.
+                mcp_tokens:
+                  type: object
+                  description: The user's own tokens for the agents' connectors, by connector id.
+                  additionalProperties:
+                    $ref: '#/components/schemas/ConnectorToken'
+            example:
+              ttl: 3600
+              agents: [support]
       responses:
-        '200':
-          description: Success
-        default:
+        '201':
+          description: The token.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Mint a scoped client bearer token (eut_) for Web, Desktop or Terminal (sk_ only)
+                type: object
+                required: [token, token_type, expires_in, expires_at, user]
+                properties:
+                  token:
+                    type: string
+                    description: Starts with `eut_`.
+                  token_type:
+                    type: string
+                    enum: [Bearer]
+                  expires_in:
+                    type: integer
+                  expires_at:
+                    type: string
+                    format: date-time
+                  user:
+                    $ref: '#/components/schemas/User'
+                  agents:
+                    type: array
+                    description: When `agents` was sent, the agents the token reaches.
+                    items:
+                      type: string
+                  allow_workdir:
+                    type: boolean
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/usage:
     get:
+      operationId: getUserUsage
+      tags: [Users]
+      summary: What a user used
+      parameters:
+        - $ref: '#/components/parameters/UserId'
       responses:
         '200':
-          description: Success
-        default:
+          description: The user's plan and counters.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-          description: Error
-      summary: Read plan counters and limits of an end user (sk_ only)
+                $ref: '#/components/schemas/UserUsage'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/workspace:
     get:
       responses:

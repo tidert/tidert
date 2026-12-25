@@ -84,6 +84,12 @@ field Connector.mode
 field Connector.provider
 field Connector.required
 field Connector.status
+field ConnectorToken.access_token
+field ConnectorToken.expires_at
+field ConnectorToken.expires_in
+field ConnectorToken.refresh_token
+field ConnectorToken.scope
+field ConnectorToken.token_type
 field ContextWindow.available
 field ContextWindow.breakdown
 field ContextWindow.compact_at
@@ -359,6 +365,15 @@ field MessagePart.tool
 field MessagePart.tool_calls
 field MessagePart.type
 field MessagePart.usage
+field Plan.features
+field Plan.is_default
+field Plan.key
+field Plan.limits
+field Plan.name
+field Plan.position
+field PlanLimit.amount
+field PlanLimit.counter
+field PlanLimit.period
 field Preview.id
 field Preview.payload
 field Preview.status
@@ -476,6 +491,16 @@ field UserPlan.key
 field UserPlan.name
 field UserPlan.until
 field UserPlan.usage
+field UserProfile.claims
+field UserProfile.disabled
+field UserProfile.email
+field UserProfile.name
+field UserUsage.features
+field UserUsage.plan
+field UserUsage.plan_name
+field UserUsage.plan_until
+field UserUsage.usage
+field UserUsage.user
 field Widget.id
 field Widget.kind
 field Widget.state
@@ -486,6 +511,7 @@ object Attachment
 object AttachmentRef
 object ClientInfo
 object Connector
+object ConnectorToken
 object ContextWindow
 object Conversation
 object ConversationCreated
@@ -504,6 +530,8 @@ object Me
 object Message
 object MessagePart
 object NextCursor
+object Plan
+object PlanLimit
 object Preview
 object QueueEntry
 object QuotaBlock
@@ -521,6 +549,8 @@ object Usage
 object UsageLine
 object User
 object UserPlan
+object UserProfile
+object UserUsage
 object Widget
 route DELETE /v1/agents/{agent}/connectors/{connector}
 route DELETE /v1/agents/{agent}/skills/{skill}
