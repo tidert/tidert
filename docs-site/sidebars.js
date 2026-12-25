@@ -129,6 +129,7 @@ const sidebars = {
         "howtos/install-an-mcp-server",
         "howtos/use-your-existing-users",
         "howtos/write-a-module",
+        "howtos/telegram-agent",
         "howtos/connect-a-channel",
         "howtos/connect-whatsapp",
         "howtos/connect-telegram",
