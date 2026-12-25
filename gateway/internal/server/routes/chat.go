@@ -1074,12 +1074,6 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 	}
 }
 
-// isRetriable reports whether a Bifrost upstream error should trigger
-// failover to the next priority route. Retriable = transient or capacity
-// errors that another credential might serve: 429, 5xx, network failures,
-// "unreachable". NOT retriable: 400 (bad request payload — same shape would
-// fail on any cred), 401/403 (cred-specific auth issues should propagate
-// so the operator sees the real cause).
 func isRetriable(bfErr *schemas.BifrostError) bool {
 	if bfErr == nil {
 		return false
@@ -1096,6 +1090,9 @@ func isRetriable(bfErr *schemas.BifrostError) bool {
 		return true
 	}
 	if code == 408 || code == 425 {
+		return true
+	}
+	if code == 401 || code == 402 || code == 403 {
 		return true
 	}
 	return false
