@@ -4442,7 +4442,10 @@ paths:
       operationId: listKnowledge
       tags: [Knowledge]
       summary: List the knowledge bases
-      description: The knowledge bases the key reaches. `data` and `knowledge` hold the same list.
+      description: |
+        The knowledge bases the key reaches. `data` and `knowledge` hold the same list.
+
+        Account key (`dk_`) or connected application only: `403 account_only` with a project key or a client token.
       responses:
         '200':
           description: The knowledge bases.
@@ -4470,7 +4473,10 @@ paths:
       operationId: listKnowledgeDocuments
       tags: [Knowledge]
       summary: List a knowledge base's documents
-      description: Newest first.
+      description: |
+        Newest first.
+
+        Account key (`dk_`) or connected application only: `403 account_only` with a project key or a client token.
       parameters:
         - $ref: '#/components/parameters/KnowledgeBase'
       responses:
@@ -4498,6 +4504,8 @@ paths:
         Give `file_hash` and `name` for a file uploaded with `POST /v1/files` (50 MB at most), or `url`
         for a website, not both. The document is `indexing` at first: read the list until it is
         `ready` or `failed`.
+
+        Account key (`dk_`) or connected application only: `403 account_only` with a project key or a client token.
       parameters:
         - $ref: '#/components/parameters/KnowledgeBase'
       requestBody:
@@ -4536,6 +4544,7 @@ paths:
       operationId: deleteKnowledgeDocument
       tags: [Knowledge]
       summary: Remove a document
+      description: 'Account key (`dk_`) or connected application only: `403 account_only` with a project key or a client token.'
       parameters:
         - $ref: '#/components/parameters/KnowledgeBase'
         - name: document
@@ -4564,7 +4573,10 @@ paths:
       operationId: searchKnowledge
       tags: [Knowledge]
       summary: Search a knowledge base
-      description: The passages closest in meaning to `query`, best first. `data` and `hits` hold the same list.
+      description: |
+        The passages closest in meaning to `query`, best first. `data` and `hits` hold the same list.
+
+        Account key (`dk_`) or connected application only: `403 account_only` with a project key or a client token.
       parameters:
         - $ref: '#/components/parameters/KnowledgeBase'
       requestBody:
