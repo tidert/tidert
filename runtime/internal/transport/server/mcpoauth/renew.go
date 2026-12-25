@@ -104,6 +104,7 @@ func (s *Service) renew(ctx context.Context, userID, provider string, refresh Re
 		if now, sealedNow, rerr := s.tokens.read(ctx, userID, provider); rerr == nil && sealedNow != sealed {
 			return now, nil
 		}
+		slog.Warn("mcpoauth: a token was not renewed", "provider", provider, "err", err.Error())
 		return nil, fmt.Errorf("mcpoauth: refresh %s token: %w", provider, err)
 	}
 	if fresh.RefreshToken == "" {
