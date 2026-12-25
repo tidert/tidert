@@ -126,6 +126,7 @@ const sidebars = {
         "howtos/howtos-rag",
         "howtos/attach-files-to-chat",
         "howtos/replay-a-conversation",
+        "howtos/connect-your-saas",
         "howtos/install-an-mcp-server",
         "howtos/use-your-existing-users",
         "howtos/write-a-module",

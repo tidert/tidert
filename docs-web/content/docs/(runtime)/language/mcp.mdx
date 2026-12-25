@@ -100,6 +100,24 @@ A user can also install a server once for themselves and apps then
 reference it by its id; see
 [Install an MCP server](/docs/howtos/install-an-mcp-server).
 
+To give your own product an agent, follow
+[Connect your SaaS, end to end](/docs/howtos/connect-your-saas).
+
+### Every setting of a server
+
+| Setting | Default | What it does |
+|---|---|---|
+| `transport` | `stdio` | `stdio`, `streamable_http` (or `http`), `sse` |
+| `command`, `args`, `env` | | The process to start, with `stdio` |
+| `url`, `headers` | | Where the server is, and what each request carries, with the other two |
+| `timeout` | `30` | Seconds a connection or a call may take, from 1 to 300 |
+| `auth` | | How the user is known to the server: `type: host_token` or `type: oauth2` |
+| `forward_context` | `false` | Sends the page's context, the conversation and the call's id in `_meta` |
+| `approval_card` | `false` | The server writes [what the user approves](/docs/howtos/connect-your-saas#5-ask-before-acting) |
+| `screens` | `false` | Tools may [show a page](#tools-that-show-a-screen) |
+
+A server's id is lower case letters, digits and `_`, and starts with a letter.
+
 ## Remote servers (SSE / streamable HTTP)
 
 A server that already runs somewhere else - not something TideRT spawns
