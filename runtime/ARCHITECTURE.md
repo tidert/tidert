@@ -9,10 +9,12 @@ TideRT runs as a daemon and a few worker processes it starts and supervises itse
 | Binary | Source | Role |
 |---|---|---|
 | `tided` | `cmd/tided` | The daemon: HTTP API, sessions, apps, approvals, streaming, and the harness it runs |
-| `tide-worker-llm` | `cmd/tide-worker-llm` | Calls the model providers, over a local socket from the daemon |
-| `tide-worker` | `cmd/tide-worker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
+| `tide-worker-llm` | `internal/entrypoint/llmworker` | Calls the model providers, over a local socket from the daemon, when `workers.llm.separate` is on |
+| `tide-worker` | `internal/entrypoint/toolworker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
 | `tide-worker-embeddings`, `-tokenizer`, `tide-voice`, `tide-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
 | `tide` | `cmd/tide`, `clients/cli` | The command-line client |
+
+On Linux and macOS a release ships one `tided` program: `tide-worker`, `tide-worker-llm` and `tide-background` are links to it, and `tided` takes the role its name gives it. `cmd/tide-worker`, `cmd/tide-worker-llm` and `cmd/tide-background` still build each role on its own, as the Windows release does.
 
 Workers are found next to the daemon's own binary, so a release is one folder. The gateway (`gateway/`) is a separate Go module: an LLM and MCP gateway that holds provider keys and tracks quotas and costs per customer.
 
@@ -67,7 +69,7 @@ An app is a YAML manifest (`schema_version: 1`): agents, their model, the module
 A module is a set of tools the agents can call: `filesystem`, `bash`, `http`, `mcp`, `rag`, `web`, `browser`, `scheduler` and more, in `internal/infrastructure/modules/`.
 
 - A module embeds `module.Base` from `pkg/module` (the SDK, Apache-2.0), registers its tools in its constructor and itself in an `init()` function.
-- The daemon includes a module through a blank import in `cmd/tided/main.go`; a module that may run in a worker is also imported in `cmd/tide-worker/main.go`.
+- The daemon includes a module through a blank import in `cmd/tided/main.go`; a module that may run in a worker is also imported in `internal/entrypoint/toolworker/toolworker.go`.
 - An app enables it under `tools.modules` and grants its tools under `tools.capabilities.grant`.
 
 To write one, follow [Write a module](../docs/howtos/write-a-module.md). For tools that live in your own product, you do not need a module: expose them over MCP and use the `mcp` module.
@@ -89,7 +91,7 @@ To write one, follow [Write a module](../docs/howtos/write-a-module.md). For too
 | MCP | `internal/infrastructure/modules/mcp`, `internal/infrastructure/mcphub`, `internal/infrastructure/mcpservers` |
 | Knowledge base, search | `internal/application/kb`, `internal/infrastructure/indexer`, `internal/infrastructure/embeddings`, `internal/infrastructure/csearch` |
 | Sandbox | `internal/infrastructure/modules/bash/sandbox.go` (`bwrap`), `internal/infrastructure/cgjail` (cgroups v2 limits) |
-| Background jobs, channels | `internal/application/background`, `cmd/tide-background` |
+| Background jobs, channels | `internal/application/background`, `internal/entrypoint/background` |
 | Config | `internal/platform/config`, `config.example.yaml` |
 | Clients | `clients/cli`, `dashboard/` |
 | Docs | `docs/` (the pages), `docs-web/` (the site) |

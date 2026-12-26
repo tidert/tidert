@@ -124,6 +124,10 @@ func (p *program) Stop(service.Service) error {
 }
 
 func main() {
+	if run := roleOf(os.Args); run != nil {
+		run()
+		return
+	}
 	_, _ = maxprocs.Set()
 	pathutil.AugmentPath()
 

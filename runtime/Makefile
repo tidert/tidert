@@ -62,12 +62,14 @@ build-cli:
 .PHONY: build-workers
 build-workers:
 	@for w in $(WORKERS); do \
+		if [ -z "$(EXT)" ] && [ "$$w" != tide-worker-embeddings ]; then ln -sfn $(BINARY_DAEMON) bin/$$w; continue; fi; \
 		$(GO) build $(GOFLAGS) -tags treesitter -ldflags "$(LDFLAGS)" -o bin/$$w$(EXT) ./cmd/$$w || exit 1; \
 	done
 
 .PHONY: build-services
 build-services:
 	@for s in $(SERVICES); do \
+		if [ -z "$(EXT)" ]; then ln -sfn $(BINARY_DAEMON) bin/$$s; continue; fi; \
 		$(GO) build $(GOFLAGS) -tags treesitter -ldflags "$(LDFLAGS)" -o bin/$$s$(EXT) ./cmd/$$s || exit 1; \
 	done
 	GO="$(GO)" EXT="$(EXT)" scripts/build-channels.sh $(CHANNELS) $(GOFLAGS)
@@ -77,7 +79,7 @@ dist: build
 	rm -rf $(DIST)
 	mkdir -p $(DIST)
 	@for b in $(ALL_BINS); do \
-		if [ -f "bin/$$b" ]; then cp "bin/$$b" "$(DIST)/"; \
+		if [ -f "bin/$$b" ]; then cp -P "bin/$$b" "$(DIST)/"; \
 		elif [ -f "bin/$$b$(EXT)" ]; then cp "bin/$$b$(EXT)" "$(DIST)/"; \
 		else echo "missing bin/$$b"; exit 1; fi; \
 	done
