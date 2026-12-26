@@ -380,11 +380,13 @@ uses. Setting it also starts the embeddings worker.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `knowledge.vector.type` | | `qdrant`, `postgres` (pgvector) or `elasticsearch`. |
+| `knowledge.vector.type` | | `qdrant`, `postgres` (pgvector), `elasticsearch` or `chroma`. |
 | `knowledge.vector.dsn` | `database.dsn` | `postgres`: the database. Empty, with `database.driver: postgres`, the runtime's own; empty on any other driver, the daemon refuses to start. |
-| `knowledge.vector.url` | | `qdrant` or `elasticsearch`: the address (`http://127.0.0.1:6334`). |
+| `knowledge.vector.url` | | Vector server address, for example `http://127.0.0.1:6334` (Qdrant) or `http://127.0.0.1:8000` (Chroma). |
 | `knowledge.vector.api_key` | | Their key. |
 | `knowledge.vector.index_name` | | Name of the collection or index. |
+| `knowledge.vector.tenant` | `default_tenant` | Chroma tenant. |
+| `knowledge.vector.database` | `default_database` | Chroma database. |
 
 ## `mcp`
 

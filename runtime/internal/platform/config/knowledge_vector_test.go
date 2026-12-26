@@ -27,3 +27,11 @@ func TestValidate_KnowledgePostgresNeedsAPostgresDatabase(t *testing.T) {
 		t.Fatal("an unknown type must be refused at start")
 	}
 }
+
+func TestValidate_KnowledgeChroma(t *testing.T) {
+	cfg := LocalDefaults()
+	cfg.Knowledge.Vector = VectorStore{Type: "chroma", URL: "http://localhost:8000", Tenant: "default_tenant", Database: "default_database"}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("chroma config: %v", err)
+	}
+}
