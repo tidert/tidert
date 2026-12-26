@@ -68,11 +68,11 @@ When `~/.local/bin` is not in your `PATH` yet, the installer says so and prints 
 - **Account:** a username and a password to sign in to the dashboard.
 - **Provider:** pick one in the list and paste its key. A model running on your machine with [Ollama](https://ollama.com), LM Studio or llama.cpp needs no key.
 - **Models:** tick the ones your apps may call. Each is added with its price when the public price lists have it.
-- **Ready:** create an API key. The page gives you the command of a first call, with the key in it:
+- **Ready:** create an API key. The page gives you the command of a first call, with the key in it, written `$TIDE_KEY` here:
 
 ```bash
 curl http://127.0.0.1:8002/v1/chat/completions \
-  -H "Authorization: Bearer sk-tide-..." \
+  -H "Authorization: Bearer $TIDE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "qwen2.5:7b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```

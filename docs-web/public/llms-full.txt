@@ -10069,12 +10069,12 @@ in the dashboard. Every step can be skipped and done later from its page.
    your apps may call: each is added with its price when the public price
    lists have it. A model on your machine needs no price.
 5. **Ready.** Create an API key there: the page gives the command of a first
-   call, with the key in it. The key is shown once; it is listed on
-   **API Keys**.
+   call, with the key in it, written `$TIDE_KEY` below. The key is shown
+   once; it is listed on **API Keys**.
 
 ```bash
 curl http://127.0.0.1:8002/v1/chat/completions \
-  -H "Authorization: Bearer sk-tide-..." \
+  -H "Authorization: Bearer $TIDE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "qwen2.5:7b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
