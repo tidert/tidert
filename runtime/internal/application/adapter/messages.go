@@ -298,6 +298,10 @@ func loadBinaryPart(ctx context.Context, p sessionstore.MessagePart, opts Option
 		warn(opts, "adapter: binary part missing blob ref", "type", p.Type)
 		return llm.ContentPart{}, false
 	}
+	if p.Type == sessionstore.PartTypeVideo {
+		// No provider takes a video here, so its content, often the largest of the conversation, is not read.
+		return llm.ContentPart{Type: llm.ContentTypeText, Text: videoNote(p.Blob, opts.NoWorkdir)}, true
+	}
 	if opts.LoadBlob == nil {
 		warn(opts, "adapter: no BlobLoader, dropping binary part",
 			"type", p.Type, "hash", p.Blob.Hash)
@@ -353,6 +357,19 @@ func sendsNatively(mime string) bool {
 		m = strings.TrimSpace(m[:i])
 	}
 	return m == "application/pdf"
+}
+
+// videoNote names a video that the user sent or that a tool made.
+func videoNote(b *sessionstore.BlobRef, noWorkdir bool) string {
+	name := filepath.Base(strings.TrimSpace(b.Name))
+	if name == "." || name == ".." || name == "/" {
+		name = b.Hash
+	}
+	saved := ""
+	if !noWorkdir {
+		saved = fmt.Sprintf(" If the user sent it, it is saved in the workspace as attachments/%s.", name)
+	}
+	return fmt.Sprintf("[A video, %q (%s, %d bytes). You cannot watch it.%s If what it shows matters, ask the user to describe it.]", name, b.Mime, b.Size, saved)
 }
 
 func attachedFileNote(b *sessionstore.BlobRef, size int, noWorkdir bool) string {
