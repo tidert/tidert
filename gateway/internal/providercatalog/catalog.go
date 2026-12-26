@@ -45,7 +45,7 @@ const (
 
 var Features = []string{FeatureChat, FeatureStream, FeatureTools, FeatureVision, FeatureCacheRead, FeatureCacheWrite}
 
-func (p Provider) Offered() bool {
+func (p Provider) Tested() bool {
 	return p.Proven != nil && p.Proven.Has(FeatureChat) && p.Proven.Has(FeatureStream)
 }
 
@@ -172,10 +172,15 @@ func All() []Provider {
 	return out
 }
 
-func Offered() []Provider {
-	var out []Provider
+func Listed() []Provider {
+	out := make([]Provider, 0, len(all))
 	for _, p := range all {
-		if p.Offered() {
+		if p.Tested() {
+			out = append(out, p)
+		}
+	}
+	for _, p := range all {
+		if !p.Tested() {
 			out = append(out, p)
 		}
 	}

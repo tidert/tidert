@@ -27,7 +27,7 @@ func TestCatalog_RefusesAnEntryTheGatewayCouldNotUse(t *testing.T) {
 	}
 }
 
-func TestCatalog_OnlyAProvenProviderIsOffered(t *testing.T) {
+func TestCatalog_TestedMeansProvenToChatAndStream(t *testing.T) {
 	ps, err := parse([]byte(`[
  {"slug":"a","name":"A","group":"lab","compat":"openai","base_url":"https://a.test/v1","env_var":"A_KEY","auth":"api_key"},
  {"slug":"b","name":"B","group":"lab","compat":"openai","base_url":"https://b.test/v1","env_var":"B_KEY","auth":"api_key","proven":{"date":"2026-12-26","model":"b-1","features":["chat"]}},
@@ -36,14 +36,14 @@ func TestCatalog_OnlyAProvenProviderIsOffered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var offered []string
+	var tested []string
 	for _, p := range ps {
-		if p.Offered() {
-			offered = append(offered, p.Slug)
+		if p.Tested() {
+			tested = append(tested, p.Slug)
 		}
 	}
-	if len(offered) != 1 || offered[0] != "c" {
-		t.Fatalf("only a provider proven to chat and stream is offered: %v", offered)
+	if len(tested) != 1 || tested[0] != "c" {
+		t.Fatalf("only a provider proven to chat and stream is tested: %v", tested)
 	}
 	for _, bad := range []string{
 		`[{"slug":"a","name":"A","group":"lab","compat":"openai","base_url":"https://a.test/v1","env_var":"A_KEY","auth":"api_key","proven":{"date":"","model":"x","features":["chat"]}}]`,

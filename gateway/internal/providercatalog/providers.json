@@ -48,7 +48,7 @@
   "name": "Cohere",
   "group": "lab",
   "compat": "openai_compat",
-  "base_url": "https://api.cohere.ai",
+  "base_url": "https://api.cohere.ai/compatibility/v1",
   "env_var": "COHERE_API_KEY",
   "keys_url": "https://dashboard.cohere.com/api-keys",
   "docs_url": "https://docs.cohere.com/reference/about",
@@ -60,7 +60,7 @@
   "name": "DeepSeek",
   "group": "lab",
   "compat": "openai_compat",
-  "base_url": "https://api.deepseek.com/v1",
+  "base_url": "https://api.deepseek.com",
   "env_var": "DEEPSEEK_API_KEY",
   "keys_url": "https://platform.deepseek.com/api_keys",
   "docs_url": "https://api-docs.deepseek.com/",
@@ -180,17 +180,6 @@
   "env_var": "REKA_API_KEY",
   "keys_url": "https://platform.reka.ai/apikeys",
   "docs_url": "https://docs.reka.ai/",
-  "auth": "api_key"
- },
- {
-  "slug": "writer",
-  "name": "Writer (Palmyra)",
-  "group": "lab",
-  "compat": "openai_compat",
-  "base_url": "https://api.writer.com/v1",
-  "env_var": "WRITER_API_KEY",
-  "keys_url": "https://app.writer.com/",
-  "docs_url": "https://dev.writer.com/",
   "auth": "api_key"
  },
  {
