@@ -75,7 +75,7 @@ func liveWriteJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// newLiveCronRearm mirrors cmd/tide-background/main.go's rearmFunc cron
+// newLiveCronRearm mirrors internal/entrypoint/background's rearmFunc cron
 // branch exactly (mgr.Arm + ca.Arm) - a real rearm, not a stub, so this test
 // proves the same code path production wires up.
 func newLiveCronRearm(st *store.Store, mgr *processor.Manager, ca *cron.Adapter) func(context.Context, CreateTriggerRequest) (store.Trigger, error) {

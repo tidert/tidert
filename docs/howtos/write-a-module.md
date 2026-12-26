@@ -158,7 +158,7 @@ Add a blank import to `runtime/cmd/tided/main.go`, with the other modules:
 _ "github.com/tidert/tidert/runtime/internal/infrastructure/modules/wordcount"
 ```
 
-If the module may run in a worker process (`workers.pools` in `config.yaml`), add the same import to `runtime/cmd/tide-worker/main.go`. Rebuild with `make -C runtime build`; the binaries land in `runtime/bin/`.
+If the module may run in a worker process (`workers.pools` in `config.yaml`), add the same import to `runtime/internal/entrypoint/toolworker/toolworker.go`. Rebuild with `make -C runtime build`; the binaries land in `runtime/bin/`.
 
 ## 4. Use it from an app
 

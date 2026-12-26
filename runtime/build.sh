@@ -44,10 +44,7 @@ mkdir -p bin
 
 TARGETS=(
   "bin/tided|./cmd/tided|${BASE_TAGS}"
-  "bin/tide-worker|./cmd/tide-worker|${BASE_TAGS}"
-  "bin/tide-worker-llm|./cmd/tide-worker-llm|${BASE_TAGS}"
   "bin/tide-worker-embeddings|./cmd/tide-worker-embeddings|${BASE_TAGS} onnx"
-  "bin/tide-background|./cmd/tide-background|${BASE_TAGS}"
 )
 
 for entry in "${TARGETS[@]}"; do
@@ -59,6 +56,8 @@ for entry in "${TARGETS[@]}"; do
     go build -trimpath -tags "$tags" -ldflags "$LDFLAGS" -o "$out" "$src"
   fi
 done
+
+for role in tide-worker tide-worker-llm tide-background; do ln -sfn tided "bin/$role"; done
 
 echo -e "\033[36mbuilding bin/tide (the CLI, from clients/cli)\033[0m"
 go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/tide" ./cmd/tide
