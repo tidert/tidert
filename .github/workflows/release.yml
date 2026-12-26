@@ -179,9 +179,11 @@ jobs:
           for b in tided tide-gateway tide-worker tide-worker-llm; do
             ./bin/$b -h >/dev/null 2>&1 || test $? -le 2
           done
-          said=$(timeout 20 ./bin/tide-worker-llm 2>&1 || true); grep -q '^worker-llm: bad handshake' <<<"$said"
-          said=$(timeout 20 ./bin/tide-worker 2>&1 </dev/null || true); grep -q '^tide-worker: worker: handshake' <<<"$said"
-          said=$(timeout 20 ./bin/tide-background bogus 2>&1 || true); grep -qF 'status|run)' <<<"$said"
+          within20() { perl -e 'alarm 20; exec @ARGV or exit 127' "$@"; }
+          expect() { local want=$1; shift; local said; said=$("$@" 2>&1 </dev/null || true); grep -qF -- "$want" <<<"$said" || { echo "::error::$* said: $said"; exit 1; }; }
+          expect 'worker-llm: bad handshake' within20 ./bin/tide-worker-llm
+          expect 'tide-worker: worker: handshake' within20 ./bin/tide-worker
+          expect 'status|run)' within20 ./bin/tide-background bogus
 
       - name: Archive
         shell: bash
