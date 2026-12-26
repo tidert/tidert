@@ -98,6 +98,49 @@ describe("Traces list", () => {
   });
 });
 
+describe("Trace preview", () => {
+  const T2 = "5bf92f3577b34da6a3ce929d0e0e4737";
+  const item = (id: string, name: string) => ({ trace_id: id, name, service: "tide", app_id: "support", session_id: "s1", start_ns: ms(0), end_ns: ms(9000), spans: 5, errors: 1, cost_usd: 0.131 });
+  function Where() {
+    const l = useLocation();
+    return <output data-testid="where">{l.pathname + l.search}</output>;
+  }
+
+  it("opens a trace beside the list, moves with J and K, and closes with Escape", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [item(T, "first turn"), item(T2, "second turn")] } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    render(<MemoryRouter initialEntries={["/traces"]}><TracesList /><Where /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole("link", { name: "first turn" }));
+    const panel = () => screen.getByText(/^\d of 2$/).closest("[role=dialog]") as HTMLElement;
+    const peek = panel();
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T}`);
+    expect(within(peek).getByText("1 of 2")).toBeInTheDocument();
+    expect(within(peek).getByRole("link", { name: /open/i })).toHaveAttribute("href", `/traces/${T}`);
+    expect(within(peek).getByRole("tree", { name: "Trace steps" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "first turn" }).closest("tr")).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T2}`);
+    expect(within(panel()).getByText("2 of 2")).toBeInTheDocument();
+    expect(within(panel()).getByRole("button", { name: "Next trace" })).toBeDisabled();
+
+    fireEvent.keyDown(window, { key: "k" });
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T}`);
+
+    fireEvent.keyDown(panel(), { key: "Escape" });
+    expect(screen.queryByText(/^\d of 2$/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).not.toContain("peek=");
+  });
+
+  it("keeps the full page one Ctrl click away", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [item(T, "first turn")] } };
+    render(<MemoryRouter initialEntries={["/traces"]}><TracesList /><Where /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "first turn" }), { ctrlKey: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
 describe("Trace detail", () => {
   it("draws the waterfall and opens a step's card with its cost, cache and error", () => {
     state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };

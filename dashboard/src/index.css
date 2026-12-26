@@ -197,3 +197,10 @@ body[data-sidebar-resizing] {
 body[data-sidebar-resizing] .group\/sidebar-wrapper * {
   transition: none !important;
 }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

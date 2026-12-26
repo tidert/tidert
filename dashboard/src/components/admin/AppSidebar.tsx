@@ -2,8 +2,10 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/admin/BrandMark';
 import { appConfig } from '@/lib/appConfig';
-import { BellRing, Database, FlaskConical, Activity, ArrowLeftRight, Boxes, GanttChart, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Network, Server, Settings as SettingsIcon, Stethoscope, Users as UsersIcon } from 'lucide-react';
+import { BellRing, Database, FlaskConical, Activity, ArrowLeftRight, Boxes, GanttChart, Grid3x3, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Search, Network, Server, Settings as SettingsIcon, Stethoscope, Users as UsersIcon } from 'lucide-react';
 import { extensionNav } from '@/lib/extensions';
+import { openCommandPalette } from '@/components/admin/CommandPalette';
+import { Kbd, modKey } from '@/components/ui/kbd';
 import {
   Sidebar,
   SidebarContent,
@@ -97,6 +99,26 @@ export function AppSidebar({ resize }: { resize?: ReactNode } = {}) {
             </div>
           )}
         </div>
+        <SidebarMenu className="pb-1">
+          <SidebarMenuItem>
+            {collapsed ? (
+              <SidebarMenuButton onClick={openCommandPalette} tooltip={`Search (${modKey} K)`} aria-label="Search">
+                <Search className="h-4 w-4" />
+              </SidebarMenuButton>
+            ) : (
+              <button
+                type="button"
+                onClick={openCommandPalette}
+                aria-label="Search"
+                className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background/60 px-2.5 text-[13px] text-muted-foreground shadow-[0_1px_0_rgb(0_0_0/0.02)] transition-colors hover:border-border hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>Search…</span>
+                <span className="ml-auto flex items-center gap-0.5"><Kbd>{modKey}</Kbd><Kbd>K</Kbd></span>
+              </button>
+            )}
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent>

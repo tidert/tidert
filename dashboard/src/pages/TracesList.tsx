@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { TracePeek } from "@/components/traces/TracePeek";
 import { Coins, Layers, Waypoints, Wrench } from "lucide-react";
 import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link, useSearchParams } from "react-router-dom";
@@ -91,6 +92,31 @@ export default function TracesList() {
       const when = x.last_seen_at ? new Date(x.last_seen_at).toLocaleString() : "";
       return { value: x.session_id, label: `${who} · ${when} · ${usd(x.cost_usd)} · ${x.session_id.slice(0, 8)}` };
     });
+
+  const peek = params.get("peek");
+  const openPeek = useCallback(
+    (id: string | null) =>
+      setParams(
+        (p) => {
+          const n = new URLSearchParams(p);
+          if (id) n.set("peek", id);
+          else n.delete("peek");
+          return n;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  useEffect(() => {
+    if (peek) document.querySelector(`[data-trace-row="${peek}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [peek]);
+  const onRowClick = (e: MouseEvent<HTMLTableRowElement>, id: string) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("a,button") && !t.closest("[data-trace-open]")) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openPeek(peek === id ? null : id);
+  };
 
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
@@ -196,10 +222,20 @@ export default function TracesList() {
               </thead>
               <tbody>
                 {q.data.items.map((t) => (
-                  <tr key={t.trace_id} className="border-t border-border hover:bg-muted/40">
+                  <tr
+                    key={t.trace_id}
+                    data-peek-keep=""
+                    data-trace-row={t.trace_id}
+                    aria-selected={peek === t.trace_id}
+                    onClick={(e) => onRowClick(e, t.trace_id)}
+                    className={cn(
+                      "cursor-pointer border-t border-border transition-colors hover:bg-muted/40",
+                      peek === t.trace_id && "bg-primary/[0.06] shadow-[inset_2px_0_0_hsl(var(--primary))] hover:bg-primary/[0.08]",
+                    )}
+                  >
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{new Date(t.start_ns / 1e6).toLocaleString()}</td>
                     <td className="px-3 py-2">
-                      <Link to={`/traces/${t.trace_id}`} className="text-primary hover:underline">{t.name}</Link>
+                      <Link to={`/traces/${t.trace_id}`} data-trace-open="" className="font-medium text-foreground hover:underline">{t.name}</Link>
                       <span className="ml-2 font-mono text-xs text-muted-foreground">{t.trace_id.slice(0, 8)}</span>
                     </td>
                     <td className="px-3 py-2">{t.user_id ? <button type="button" onClick={() => pick("user_id", t.user_id!, ["session_id"])} className="max-w-[220px] truncate text-left hover:underline" title="Show only this user's traces">{users.data?.get(t.user_id)?.email || users.data?.get(t.user_id)?.display_name || t.user_id}</button> : "—"}</td>
@@ -214,6 +250,7 @@ export default function TracesList() {
               </tbody>
             </table>
           </TableScroll>
+          <TracePeek traceId={peek} items={q.data.items} onOpen={openPeek} onClose={() => openPeek(null)} />
           <Pager
             page={cursors.length}
             label={`${q.data.items.length} traces`}

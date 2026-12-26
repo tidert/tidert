@@ -155,6 +155,16 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
     return () => window.removeEventListener("keydown", onKey);
   }, [trace]);
 
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = rowRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setNarrow(el.clientWidth > 0 && el.clientWidth < 760));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -291,7 +301,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
 
       {showContext && <ContextLanes growth={growth} now={now} windowOf={windowOf} colors={trace.colors} />}
 
-      <div className="flex border-b border-border">
+      <div ref={rowRef} className={cn("flex border-b border-border", narrow && "flex-col")}>
       <div className="min-w-0 flex-1">
       <div className="grid grid-cols-[minmax(150px,42%)_minmax(0,1fr)] border-b border-border text-xs text-muted-foreground" style={{ height: 30 }}>
         <div className="flex items-center border-r border-border pl-3">Steps</div>
@@ -315,6 +325,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
             const end = Math.min(s.end, now);
             const w = Math.max(pct(end - s.start), 0.35);
             const right = pct(s.start) + w > 80;
+            const inside = right && pct(s.start) < 30;
             const point = s.kind === "model" ? growth.byModel.get(s.id) : undefined;
             const label = running ? "" : s.kind === "model" ? `${dur(s.end - s.start)} · ${usd(s.cost)}` : s.kind === "agent" || s.kind === "handoff" ? `${dur(s.end - s.start)} · ${usd(s.total)}` : dur(s.end - s.start);
             const ctxNote = running || !point ? null : (
@@ -382,7 +393,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
                         {s.retry && w > 1.2 && <RotateCcw className="h-2.5 w-2.5" strokeWidth={3} />}
                       </div>
                       {label && !(s.kind === "agent" || s.kind === "handoff") && (
-                        <span className="pointer-events-none absolute top-2 whitespace-nowrap text-xs tabular-nums text-muted-foreground max-sm:hidden" style={right ? { right: `${100 - pct(s.start) + 0.8}%` } : { left: `calc(${pct(s.start) + w}% + 6px)` }}>
+                        <span className={cn("pointer-events-none absolute whitespace-nowrap text-xs tabular-nums max-sm:hidden", inside ? "top-[9px] flex h-4 items-center font-medium text-white" : "top-2 text-muted-foreground")} style={inside ? { right: `calc(${100 - pct(s.start) - w}% + 6px)` } : right ? { right: `${100 - pct(s.start) + 0.8}%` } : { left: `calc(${pct(s.start) + w}% + 6px)` }}>
                           {label}
                           {ctxNote}
                           {trace.slowestModel === s.id && <span className="ml-2 rounded-full border border-warning/40 bg-warning/15 px-2 text-xs font-medium text-warning">Slowest</span>}
@@ -416,7 +427,7 @@ export function TraceWaterfall({ trace, replay = false, focus, errorsSignal = 0,
         {rows.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">No step matches.</div>}
       </div>
       </div>
-      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps, trace.colors)} running={now < sel.end} onClose={() => setSelected(null)} onOpen={(id) => jumpTo(id)} toolContext={growth.byTool.get(sel.id)} modelContext={growth.byModel.get(sel.id)} />}
+      {sel && selected && <StepCard step={sel} trace={trace} color={colorOf(sel, trace.steps, trace.colors)} running={now < sel.end} onClose={() => setSelected(null)} onOpen={(id) => jumpTo(id)} toolContext={growth.byTool.get(sel.id)} modelContext={growth.byModel.get(sel.id)} stacked={narrow} />}
       </div>
 
       <div className="flex flex-wrap gap-3 px-3 py-2 text-xs text-muted-foreground">

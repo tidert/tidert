@@ -645,8 +645,8 @@ export default function Models() {
   const hardDelete = useHardDeleteModel();
   const [openNew, setOpenNew] = useState(false);
   const [editing, setEditing] = useState<ModelRow | null>(null);
-  const [search, setSearch] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const queryProvider = searchParams.get("provider") ?? "";
   const queryReal = searchParams.get("real") ?? "";
 

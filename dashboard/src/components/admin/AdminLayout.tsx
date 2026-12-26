@@ -1,10 +1,11 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { useState, type CSSProperties } from 'react';
+import { useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { CommandPalette } from '@/components/admin/CommandPalette';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { SidebarResizeHandle, useSidebarWidth } from '@/components/admin/SidebarResize';
 import { AppSidebar, groups } from './AppSidebar';
 import { Moon, Search, Sun } from 'lucide-react';
-import { saveTheme, storedTheme, type Theme } from '@/lib/theme';
+import { setTheme, storedTheme, subscribeTheme, type Theme } from '@/lib/theme';
 import { HeaderSlotsContext } from './HeaderSlots';
 
 function useSection() {
@@ -20,15 +21,12 @@ function useSection() {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(storedTheme);
+  const theme = useSyncExternalStore(subscribeTheme, storedTheme);
   const next: Theme = theme === 'dark' ? 'light' : 'dark';
   return (
     <button
       type="button"
-      onClick={() => {
-        saveTheme(next);
-        setTheme(next);
-      }}
+      onClick={() => setTheme(next)}
       aria-label={next === 'dark' ? 'Switch to dark mode' : 'Switch to light mode'}
       title={next === 'dark' ? 'Dark mode' : 'Light mode'}
       className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -71,6 +69,7 @@ export default function AdminLayout() {
             </div>
           </header>
 
+          <CommandPalette />
           <main className="flex-1 overflow-auto">
             <Outlet />
           </main>
