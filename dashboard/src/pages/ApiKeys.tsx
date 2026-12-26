@@ -115,7 +115,7 @@ export default function ApiKeys() {
         <div className="surface rounded-lg p-6 text-sm">
           <div className="font-medium">API keys are off on this gateway</div>
           <p className="mt-2 text-muted-foreground">
-            Start the gateway with <code className="font-mono">TIDE_GATEWAY_API_KEYS_ENABLED=1</code> to create keys that call it.
+            This gateway was started with <code className="font-mono">TIDE_GATEWAY_API_KEYS_ENABLED=off</code>. Restart it without this variable to create keys that call it. Up to v0.6.3, keys were on only with <code className="font-mono">TIDE_GATEWAY_API_KEYS_ENABLED=1</code>.
           </p>
         </div>
       </PageContainer>

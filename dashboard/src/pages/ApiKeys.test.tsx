@@ -92,7 +92,7 @@ describe("ApiKeys when the gateway has them off", () => {
     yours.state = { data: undefined, isLoading: false, error: new GatewayApiError(404, "404 page not found") };
     render(<MemoryRouter><ApiKeys /></MemoryRouter>);
     expect(screen.getByText("API keys are off on this gateway")).toBeInTheDocument();
-    expect(screen.getByText("TIDE_GATEWAY_API_KEYS_ENABLED=1")).toBeInTheDocument();
+    expect(screen.getByText("TIDE_GATEWAY_API_KEYS_ENABLED=off")).toBeInTheDocument();
     expect(screen.queryByText(/404/)).not.toBeInTheDocument();
     yours.state = null;
   });

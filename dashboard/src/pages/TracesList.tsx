@@ -177,7 +177,7 @@ export default function TracesList() {
         <GetStarted
           icon={Waypoints}
           title="Traces are off on this gateway"
-          description="Set TIDE_GATEWAY_TRACES=true and restart the gateway: every call is then recorded as a trace. TIDE_GATEWAY_TRACES_CONTENT=true also keeps the messages and the tool inputs and outputs."
+          description="This gateway was started with TIDE_GATEWAY_TRACES=off. Restart it without this variable: every call is then recorded as a trace. TIDE_GATEWAY_TRACES_CONTENT=true also keeps the messages and the tool inputs and outputs. Up to v0.6.3, traces were on only with TIDE_GATEWAY_TRACES=true."
           docs="monitor#traces"
           features={[
             { icon: Waypoints, title: "Every step of a turn", text: "The model calls and tool calls one message caused, on a time axis." },
@@ -186,7 +186,7 @@ export default function TracesList() {
             { icon: Wrench, title: "Tools, models, failures", text: "Which tools fail, which models are slow, every failed step." },
           ]}
         >
-          <CopyBlock code={"TIDE_GATEWAY_TRACES=true\nTIDE_GATEWAY_TRACES_CONTENT=true"} />
+          <CopyBlock code={"TIDE_GATEWAY_TRACES_CONTENT=true"} />
         </GetStarted>
       ) : q.error ? (
         <TableError title="Could not load traces" onRetry={() => q.refetch()} />
