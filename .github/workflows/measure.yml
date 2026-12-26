@@ -1,0 +1,28 @@
+name: measure
+on:
+  push:
+    branches: ["test/**"]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+          cache-dependency-path: |
+            runtime/go.sum
+            harness/go.sum
+            runtime/cmd/tided/go.sum
+      - if: matrix.part == 1
+        run: go test -C harness -count=1 -run 'TestPromptLedger|TestPromptCeiling' ./internal/runtime/
+      - run: make build
+        working-directory: runtime
+      - run: TIDE_E2E_BIN=$PWD/bin go test -tags e2e -count=8 -timeout 25m -v -run TestContextBudget_ToolResultsOfRealDocuments ./e2e/
+        working-directory: runtime
