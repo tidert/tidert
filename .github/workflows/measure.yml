@@ -1,0 +1,24 @@
+name: measure
+on: {push: {branches: [test/channels-open-together]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {part: [red, green, all]}}
+    defaults: {run: {working-directory: runtime}}
+    env: {D: ./internal/application/background/channelhost}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.part == 'red'
+        run: |
+          git checkout origin/main -- $D/manager.go
+          go test -race -count=60 -run 'TestAPersonConnectsTheirAccountOnThePage' $D > out 2>&1 || true
+          echo "races: $(grep -c 'DATA RACE' out)"; tail -3 out
+          grep -q 'DATA RACE' out
+      - if: matrix.part == 'green'
+        run: go test -race -count=60 -run 'TestAPersonConnectsTheirAccountOnThePage' $D
+      - if: matrix.part == 'all'
+        run: go vet $D && go test -race $D
