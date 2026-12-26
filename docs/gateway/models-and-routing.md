@@ -29,9 +29,13 @@ A provider has a slug, an auth type and a compat dialect.
 | `custom` | Free-form fields. |
 
 The **compat dialect** is the API the provider speaks: `openai`, `anthropic`,
-`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`. A
-**Base URL** is only used with `openai_compat` and `soniox`; `openai_compat` is the dialect for any OpenAI-compatible
-endpoint, such as Mistral, Groq, OpenRouter, vLLM or Ollama.
+`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
+`openai_compat` is the dialect for any OpenAI-compatible endpoint, such as
+Mistral, Groq, OpenRouter, vLLM or Ollama.
+
+The **Base URL** is where calls go. An `openai_compat` provider needs one:
+without it, its calls fail. With another dialect it is optional and replaces
+the provider's usual address, for example to go through a proxy.
 
 Two billing options sit on the provider:
 
@@ -135,9 +139,15 @@ The `X-Runtime-Attempts` response header says how many routes it tried and
 
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
-[category](#categories): 3 for `pro` keys, 1 for `free` keys. In the background
-the gateway probes blocked routes with a one-token call and unblocks them when
-they answer again. You can also act by hand:
+[category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
+`enterprise` keys. The route stays out for its category's cooldown (30 seconds
+for `pro` and `free`, 60 for `enterprise`) and comes back on its own when the
+cooldown ends; the gateway looks at blocked routes every 5 seconds.
+
+Every minute the gateway also asks each provider for its model list with each
+active key. A key the provider refuses (401 or 403) or reports out of credit
+(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+act by hand:
 
 | Action | Effect |
 | --- | --- |
@@ -147,8 +157,21 @@ they answer again. You can also act by hand:
 | Make primary | Moves it to priority 0. |
 
 With a `pro` primary route pointing at an unreachable host and a working route
-behind it, the first three calls answer with `X-Runtime-Attempts: 3`; from the
+behind it, the first three calls answer with `X-Runtime-Attempts: 2`; from the
 fourth, the dead route is blocked and calls answer in one attempt.
+
+A provider that accepts the connection and then sends nothing is cut off too,
+so a call never waits on a dead route:
+
+- **Streamed calls** wait at most `first_token_timeout_ms` (30 s by default) for
+  the provider's first token, then go to the next route. The last route is
+  never cut off: with nowhere left to go, its answer is still worth waiting for.
+- **Calls that are not streamed** get their whole answer at once, so the time a
+  long answer takes cannot be told from a dead provider. They are bounded by
+  `response_timeout_ms` (300 s by default). For a fast hand-over on these
+  calls, turn on the race below.
+
+Both are set per [category](#categories).
 
 ## Categories
 
@@ -166,6 +189,24 @@ Free keys are blocked on their first error and the gateway moves on, trying up
 to 10 alternatives, so that a rate-limited free key never reaches the caller.
 Paid keys are given more chances before they are set aside. You can edit these
 values and add your own categories.
+
+A category also sets how long its keys may keep a caller waiting:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `first_token_timeout_ms` | 30000 | A streamed call with no first token by then goes to the next route. 0 means no limit. |
+| `response_timeout_ms` | 300000 | The longest a call that is not streamed may take. It cannot exceed `TIDE_GATEWAY_PROVIDER_TIMEOUT_S`. |
+| `auto_race` | off, on for `free` | Races the routes of a call that is not streamed, see below. |
+| `race_after_ms` | 0 | With `auto_race`, how long the first route runs alone before the next one starts. |
+| `max_inflight` | 0 | The most calls a key serves at once; above it, calls go to the next route. 0 means no limit. |
+
+With `auto_race`, the first route starts alone; if it has not answered after
+`race_after_ms`, the next route starts beside it, the first answer is returned
+and the other call is cancelled. A route that fails hands over at once. With
+`race_after_ms` at 0, both start together. A cancelled call may still be
+charged by its provider for what it had already generated, so a race costs
+more than a plain call; it is on by default only for `free` keys. A call can
+also ask for a race of up to 4 routes with the `X-Runtime-Race-Count` header.
 
 Plans use categories to decide which keys their users may consume: see
 [Plans and quotas](./plans-and-quotas.md).
