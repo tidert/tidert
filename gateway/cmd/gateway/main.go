@@ -47,9 +47,13 @@ func main() {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
+	restart := false
 	select {
 	case sig := <-sigCh:
 		log.Info().Str("signal", sig.String()).Msg("shutdown signal received")
+	case <-gw.Restart:
+		log.Info().Msg("restarting on the database chosen during setup")
+		restart = true
 	case err := <-errCh:
 		log.Error().Err(err).Msg("server failed")
 		gw.Close()
@@ -62,4 +66,8 @@ func main() {
 		os.Exit(1)
 	}
 	log.Info().Msg("gateway-go stopped cleanly")
+	if restart {
+		gw.Close()
+		os.Exit(app.RestartExitCode)
+	}
 }

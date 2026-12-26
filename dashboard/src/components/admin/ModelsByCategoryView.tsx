@@ -1,3 +1,4 @@
+import { unitPrice } from "@/lib/spend";
 import { useMemo, useState } from "react";
 import {
   ChevronRight,
@@ -217,9 +218,9 @@ function ModelRow({ m }: { m: ModelInCategory }) {
         ) : null}
       </div>
       <div className="text-right text-xs text-muted-foreground tabular-nums">
-        ${m.cost_per_1k_input_tokens.toFixed(4)} in
+        {unitPrice(m.cost_per_1k_input_tokens)} in
         <span className="opacity-50"> · </span>
-        ${m.cost_per_1k_output_tokens.toFixed(4)} out
+        {unitPrice(m.cost_per_1k_output_tokens)} out
       </div>
       <div className="text-right text-xs text-muted-foreground">
         {m.route_count} route{m.route_count === 1 ? "" : "s"}

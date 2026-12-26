@@ -5,7 +5,11 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -146,4 +150,61 @@ func (l *LocalSignIn) dropOldestSessionLocked() {
 	if !first {
 		delete(l.sessions, oldest)
 	}
+}
+
+type savedSession struct {
+	Hash      string `json:"sha256"`
+	ExpiresNs int64  `json:"expires_ns"`
+}
+
+func (l *LocalSignIn) SaveSessions(path string) error {
+	l.mu.Lock()
+	now := l.now()
+	l.dropExpiredSessionsLocked(now)
+	out := make([]savedSession, 0, len(l.sessions))
+	for h, exp := range l.sessions {
+		out = append(out, savedSession{Hash: hex.EncodeToString(h[:]), ExpiresNs: exp.UnixNano()})
+	}
+	l.mu.Unlock()
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func (l *LocalSignIn) LoadSessions(path string) error {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	removeErr := os.Remove(path)
+	var saved []savedSession
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	for _, s := range saved {
+		b, err := hex.DecodeString(s.Hash)
+		exp := time.Unix(0, s.ExpiresNs)
+		if err != nil || len(b) != sha256.Size || !now.Before(exp) || exp.After(now.Add(LocalSessionTTL)) {
+			continue
+		}
+		if len(l.sessions) >= maxLocalSessions {
+			break
+		}
+		var h [sha256.Size]byte
+		copy(h[:], b)
+		l.sessions[h] = exp
+	}
+	return removeErr
 }

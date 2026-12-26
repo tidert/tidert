@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, KeyRound, Loader2 } from "lucide-react";
+import { AlertCircle, KeyRound, Loader2, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +8,7 @@ import { appConfig } from "@/lib/appConfig";
 import { api, GatewayApiError, getApiToken, setApiToken, SIGNED_OUT_EVENT } from "@/lib/api/client";
 import { CALLBACK_PATH, finishSignIn, startSignIn } from "@/lib/oidc";
 import { withBase } from "@/lib/base";
+import { fetchSetupStatus, passwordSignIn } from "@/lib/api/setup";
 
 type Access = "checking" | "admin" | "not_admin" | "invalid" | "unreachable";
 
@@ -125,10 +126,60 @@ function LocalCode({ code, onDone, onCancel }: { code: string; onDone: () => voi
   );
 }
 
+function PasswordForm({ onToken, onError }: { onToken: (t: string) => void; onError: (m: string | null) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!username.trim() || !password) return;
+        setBusy(true);
+        onError(null);
+        try {
+          const r = await passwordSignIn(username.trim(), password);
+          setPassword("");
+          onToken(r.token);
+        } catch (exc) {
+          onError((exc as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="signin-username">Username</Label>
+        <Input id="signin-username" autoComplete="username" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="signin-password">Password</Label>
+        <Input id="signin-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <Button type="submit" className="w-full gap-2" disabled={busy}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />} Sign in
+      </Button>
+    </form>
+  );
+}
+
 function SignIn({ problem, onToken }: { problem: Access | null; onToken: (t: string) => void }) {
   const { auth } = appConfig();
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState(false);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve()
+      .then(fetchSetupStatus)
+      .then((s) => live && setPassword(Boolean(s?.password_sign_in)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const others = Boolean(auth.oidc || auth.admin_key);
   const message =
     problem === "invalid"
       ? "This credential was refused or has expired."
@@ -145,8 +196,15 @@ function SignIn({ problem, onToken }: { problem: Access | null; onToken: (t: str
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error || message}
           </p>
         )}
+        {password && <PasswordForm onToken={onToken} onError={setError} />}
+        {password && others && (
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <div className="h-px flex-1 bg-border" /> or <div className="h-px flex-1 bg-border" />
+          </div>
+        )}
         {auth.oidc && (
           <Button
+            variant={password ? "outline" : "default"}
             className="w-full"
             onClick={() => startSignIn(auth.oidc!).catch((e: Error) => setError(e.message))}
           >
@@ -175,12 +233,12 @@ function SignIn({ problem, onToken }: { problem: Access | null; onToken: (t: str
               onChange={(e) => setKey(e.target.value)}
               placeholder="Paste the administrator key"
             />
-            <Button type="submit" variant={auth.oidc ? "outline" : "default"} className="w-full gap-2">
+            <Button type="submit" variant={auth.oidc || password ? "outline" : "default"} className="w-full gap-2">
               <KeyRound className="h-4 w-4" /> Sign in with the admin key
             </Button>
           </form>
         )}
-        {!auth.oidc && !auth.admin_key && (
+        {!auth.oidc && !auth.admin_key && !password && (
           <p className="text-sm text-muted-foreground">No sign-in method is enabled in config.json.</p>
         )}
       </div>

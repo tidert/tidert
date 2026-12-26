@@ -121,3 +121,5 @@ func clientIP(r *http.Request, trustProxyHeaders bool) string {
 	}
 	return peer
 }
+
+func ClientIP(r *http.Request, trustProxyHeaders bool) string { return clientIP(r, trustProxyHeaders) }

@@ -4,6 +4,12 @@ export function usd(v: number): string {
   return `$${v.toFixed(4)}`;
 }
 
+export function unitPrice(perK: number): string {
+  if (!perK) return "—";
+  const digits = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, maximumFractionDigits: 12 }).format(perK);
+  return `$${digits}/1k`;
+}
+
 export function count(v: number): string {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
   if (v >= 10_000) return `${(v / 1000).toFixed(0)}k`;

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Settings, { checkDraft, uptime } from "./Settings";
 import type { RuntimeFlag } from "@/lib/api/settings";
 
@@ -33,6 +33,10 @@ vi.mock("@/lib/api/diag", () => ({
   useDiagRefreshCache: () => ({ isPending: false, error: null, mutate: () => {}, data: { ok: false, latency_ms: 4, plans_reloaded: 1, cache: { providers: 2, models: 5 }, failed: { plans: "connection refused" }, instance: "gw-1/42" } }),
   useDiagQuickChat: () => ({ isPending: false, error: null, data: chatResult, mutate: (b: unknown) => sent.push(b) }),
 }));
+const reopened: number[] = [];
+vi.mock("@/lib/api/setup", () => ({
+  useReopenSetup: () => ({ isPending: false, mutateAsync: async () => { reopened.push(1); } }),
+}));
 vi.mock("@/lib/api/config", () => ({
   useModels: () => ({ isLoading: false, data: { rows: [{ alias: "m1", provider_slug: "openai", kind: "chat" }, { alias: "tts", provider_slug: "openai", kind: "audio" }] } }),
   useRoutes: () => ({ data: { rows: [{ id: "r2", model_alias: "m1", priority: 2, provider_slug: "groq", credential_label: "spare" }, { id: "r1", model_alias: "m1", priority: 1, provider_slug: "openai", credential_label: "main" }] } }),
@@ -62,6 +66,20 @@ describe("Settings", () => {
     fireEvent.change(input, { target: { value: "600" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(saved).toEqual([{ key: "response_cache_ttl_s", value: 600 }]);
+  });
+
+  it("opens the setup again", async () => {
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <Routes>
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/setup" element={<div>the setup</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Run setup again/ }));
+    expect(await screen.findByText("the setup")).toBeTruthy();
+    expect(reopened).toEqual([1]);
   });
 
   it("shows a connection without its secret", () => {

@@ -46,6 +46,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `TIDE_INSTANCE_ID` | host name | Name of this instance in the admin API, to tell instances apart. |
 | `TIDE_GATEWAY_INSTANCE_ID` | unset | Given back by `/healthz` as `instance`, so a program that started this gateway can check that the one answering on its port is its own. `tide dev` draws one at random. |
+| `TIDE_GATEWAY_SETUP_DATABASE_FILE` | unset | Set by `tide dev` alone: the file where the [setup](./access.md#the-first-launch-setup) saves the database it picks, after which the gateway exits with code 3 for `tide dev` to start it again. Unset, the setup cannot change the database. |
 
 ## Behind a reverse proxy
 
