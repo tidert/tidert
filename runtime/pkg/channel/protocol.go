@@ -7,7 +7,7 @@ import (
 )
 
 // Protocol is the version this code speaks. A minor version only adds methods, fields and capabilities.
-var Protocol = Version{Major: 1, Minor: 2}
+var Protocol = Version{Major: 1, Minor: 3}
 
 // Methods the host calls on a plugin.
 const (
@@ -153,6 +153,8 @@ const (
 	// EventHuman is a message that a human of the account wrote on the platform itself, not through send. Sender is the
 	// person they wrote to, and Chat is the chat with them. Since 1.2.
 	EventHuman EventType = "human"
+	// EventReaction is an emoji that a person put on a message, or took back. It has no parts. Since 1.3.
+	EventReaction EventType = "reaction"
 )
 
 type Event struct {
@@ -167,6 +169,33 @@ type Event struct {
 	Choice  string   `json:"choice,omitempty"`
 	Command *Command `json:"command,omitempty"`
 	Status  *Status  `json:"status,omitempty"`
+	// Reaction is set on EventReaction.
+	Reaction *Reaction `json:"reaction,omitempty"`
+}
+
+type Reaction struct {
+	// MessageID is the platform's id of the message: the one send returned, or the id of the event that brought it.
+	MessageID string `json:"message_id"`
+	// Emoji is empty when the person took their reaction back.
+	Emoji string `json:"emoji,omitempty"`
+}
+
+// Author is who wrote a message of the chat.
+type Author string
+
+const (
+	AuthorPerson Author = "person"
+	// AuthorAccount is the account the instance serves: the agent, or the app.
+	AuthorAccount Author = "account"
+)
+
+// Quote is an earlier message of the chat that a person answers.
+type Quote struct {
+	// MessageID is as in Reaction.
+	MessageID string `json:"message_id,omitempty"`
+	// Text is what the message said. Empty when the platform does not repeat it: the host looks for the message.
+	Text string `json:"text,omitempty"`
+	From Author `json:"from,omitempty"`
 }
 
 type Party struct {
@@ -203,6 +232,8 @@ type Part struct {
 	MIME string `json:"mime,omitempty"`
 	Size int64  `json:"size,omitempty"`
 	Name string `json:"name,omitempty"`
+	// Quote is set on the first part of a message that answers another. Since 1.3.
+	Quote *Quote `json:"quote,omitempty"`
 }
 
 type Command struct {

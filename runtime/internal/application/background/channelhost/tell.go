@@ -78,7 +78,7 @@ func (h *Host) Tell(ctx context.Context, link cq.Link, t Tell) error {
 	}
 	if len(outs) == 0 && t.Template != nil {
 		outs = append(outs, outbound{Message: channel.Message{Type: channel.MessageTemplate, Template: t.Template}})
-		told = "[Template " + t.Template.Name + "] " + strings.Join(t.Template.Params, ", ")
+		told = templateWords(*t.Template)
 	}
 	items := make([]cq.NewItem, len(outs))
 	for i, out := range outs {
@@ -145,14 +145,18 @@ func withTold(told []byte, text string) string {
 		return text
 	}
 	var lines []string
-	talked := false
+	talked, reacted := false, false
 	for _, raw := range entries {
 		var e cq.ToldEntry
 		if err := json.Unmarshal(raw, &e.Text); err != nil && json.Unmarshal(raw, &e) != nil {
 			continue
 		}
-		talked = talked || e.By != ""
+		reacted = reacted || e.By == cq.ToldByReaction
+		talked = talked || e.By == cq.ToldByPerson || e.By == cq.ToldByHuman
 		lines = append(lines, saidBy(e))
+	}
+	if reacted && !talked {
+		return "[Since you last read this chat]\n" + strings.Join(lines, "\n") + "\n[Their message]\n" + text
 	}
 	if !talked {
 		var texts []string
@@ -166,6 +170,8 @@ func withTold(told []byte, text string) string {
 func saidBy(e cq.ToldEntry) string {
 	who := "The app"
 	switch e.By {
+	case cq.ToldByReaction:
+		return e.Text
 	case cq.ToldByPerson:
 		who = "The person"
 	case cq.ToldByHuman:

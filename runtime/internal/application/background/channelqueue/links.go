@@ -33,6 +33,8 @@ type ToldBy string
 const (
 	ToldByPerson ToldBy = "person"
 	ToldByHuman  ToldBy = "human"
+	// ToldByReaction is a reaction of the person. Its text is a whole sentence.
+	ToldByReaction ToldBy = "reaction"
 )
 
 // ToldEntry is something said in a chat while the agent was not answering. The same one is kept once.

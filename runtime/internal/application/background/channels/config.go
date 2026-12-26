@@ -74,7 +74,7 @@ const (
 )
 
 // EventTypes are what an app's server can hear of.
-var EventTypes = []string{"message.received", "message.human", "message.sent", "message.failed", "link.created", "turn.completed", "turn.failed"}
+var EventTypes = []string{"message.received", "message.human", "message.reaction", "message.sent", "message.failed", "link.created", "turn.completed", "turn.failed"}
 
 // Validate checks the values that must be one of a list.
 func (c ConversationConfig) Validate() error {
