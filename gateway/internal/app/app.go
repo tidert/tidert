@@ -39,6 +39,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/ratelimit"
 	"github.com/tidert/tidert/gateway/internal/responsecache"
 	"github.com/tidert/tidert/gateway/internal/routehealth"
+	"github.com/tidert/tidert/gateway/internal/safeurl"
 	"github.com/tidert/tidert/gateway/internal/server"
 	"github.com/tidert/tidert/gateway/internal/telemetry/callspans"
 	"github.com/tidert/tidert/gateway/internal/traces"
@@ -96,6 +97,7 @@ func tuneDefaultHTTPTransport() {
 
 // Build wires the gateway from its configuration.
 func Build(parent context.Context, cfg config.Config) (*App, error) {
+	safeurl.SetServesLocally(config.ListensLocally(cfg.ListenAddr))
 	switch cfg.Dashboard {
 	case "auto", "on", "off":
 	default:

@@ -65,10 +65,13 @@ tide dev
   service: both can run side by side. Logs go to `~/.tide/dev/logs`.
 - **Ports:** it takes 8000 and 8002 when they are free, and else a free port
   that it names. It never stops the program that holds a port.
-- **A model on your machine:** the gateway refuses providers on your own
-  machine or network, except `127.0.0.1:11434`, where Ollama listens. Only that
-  port is opened, not the rest of `127.0.0.1`. `--local-model host:port` names
-  another one (repeat it for several), and `--local-model ""` opens none.
+- **A model on your machine:** the gateway may call the usual ports of
+  Ollama (11434), LM Studio (1234) and llama.cpp (8080) on this machine, and
+  nothing else on it. vLLM's usual port, 8000, is also TideRT's, so it stays
+  closed: start vLLM on another port and add `--local-model 127.0.0.1:PORT`
+  (repeat it for several). `--no-local-models` opens none. The gateway honours
+  these ports only while it listens on `127.0.0.1`; a gateway open to the
+  network never calls its own machine through them.
 - **The browser** opens the dashboard with a
   [one-time sign-in link](./gateway/access.md#a-one-time-sign-in-link-on-this-machine).
   `--no-open` skips the browser; `--print-link` prints that link instead

@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,6 +30,19 @@ var (
 	discardV6Prefix = netip.MustParsePrefix("100::/64")
 	docV6Prefix     = netip.MustParsePrefix("2001:db8::/32")
 )
+
+var servesLocally atomic.Bool
+
+func SetServesLocally(v bool) { servesLocally.Store(v) }
+
+func isLoopbackHost(host string) bool {
+	h := strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	a, err := netip.ParseAddr(h)
+	return err == nil && a.Unmap().IsLoopback()
+}
 
 type allowSpec struct {
 	hosts     map[string]bool
@@ -53,7 +67,9 @@ func loadAllowSpec() allowSpec {
 			continue
 		}
 		if h, port, err := net.SplitHostPort(e); err == nil && h != "" && validPort(port) {
-			spec.hostPorts[hostPortKey(h, port)] = true
+			if !isLoopbackHost(h) || servesLocally.Load() {
+				spec.hostPorts[hostPortKey(h, port)] = true
+			}
 			continue
 		}
 		if p, err := netip.ParsePrefix(e); err == nil {

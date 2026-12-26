@@ -204,6 +204,60 @@ func RuntimeEnv(base []string, p Paths) []string {
 	return childEnv(base, map[string]string{"TIDE_DATA_DIR": p.Runtime})
 }
 
+type LocalServer struct {
+	Name string
+	Port int
+}
+
+var LocalServers = []LocalServer{
+	{"Ollama", 11434},
+	{"LM Studio", 1234},
+	{"llama.cpp", 8080},
+	{"vLLM", 8000},
+}
+
+type Skipped struct {
+	Server LocalServer
+	Taken  int
+}
+
+func DefaultLocalModels(ownPorts ...int) ([]string, []Skipped) {
+	var open []string
+	var skipped []Skipped
+	for _, srv := range LocalServers {
+		if slicesContains(ownPorts, srv.Port) {
+			skipped = append(skipped, Skipped{Server: srv, Taken: srv.Port})
+			continue
+		}
+		p := strconv.Itoa(srv.Port)
+		open = append(open, net.JoinHostPort(loopback, p), net.JoinHostPort("localhost", p), net.JoinHostPort("::1", p))
+	}
+	return open, skipped
+}
+
+func slicesContains(xs []int, v int) bool {
+	for _, x := range xs {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func WithoutOwnPorts(models []string, ownPorts ...int) ([]string, []string) {
+	var keep, dropped []string
+	for _, m := range models {
+		_, port, _ := net.SplitHostPort(m)
+		n, _ := strconv.Atoi(port)
+		if slicesContains(ownPorts, n) {
+			dropped = append(dropped, m)
+			continue
+		}
+		keep = append(keep, m)
+	}
+	return keep, dropped
+}
+
 func LocalModels(raw []string) ([]string, error) {
 	out := make([]string, 0, len(raw))
 	for _, e := range raw {

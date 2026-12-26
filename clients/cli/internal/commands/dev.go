@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -18,7 +20,7 @@ import (
 )
 
 func NewDev() *cobra.Command {
-	var noOpen, printLink bool
+	var noOpen, printLink, noLocalModels bool
 	var localModels []string
 	cmd := &cobra.Command{
 		Use:   "dev",
@@ -32,19 +34,22 @@ func NewDev() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runDev(cmd.Context(), cmd.OutOrStdout(), devOptions{open: !noOpen, printLink: printLink, localModels: models})
+			o := devOptions{open: !noOpen, printLink: printLink, localModels: models, noLocalModels: noLocalModels}
+			return runDev(cmd.Context(), cmd.OutOrStdout(), o)
 		},
 	}
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "do not open the browser")
-	cmd.Flags().StringSliceVar(&localModels, "local-model", []string{devstack.DefaultLocalModel}, "host:port of a model server on your machine the gateway may call, such as Ollama; repeat it for several, empty for none")
+	cmd.Flags().StringSliceVar(&localModels, "local-model", nil, "host:port of another model server on your machine the gateway may call, besides the usual ports of Ollama, LM Studio and llama.cpp; repeat it for several")
+	cmd.Flags().BoolVar(&noLocalModels, "no-local-models", false, "let the gateway call no model server on this machine")
 	cmd.Flags().BoolVar(&printLink, "print-link", false, "print the one-time sign-in link (valid 2 minutes, once)")
 	return cmd
 }
 
 type devOptions struct {
-	open        bool
-	printLink   bool
-	localModels []string
+	open          bool
+	printLink     bool
+	localModels   []string
+	noLocalModels bool
 }
 
 func runDev(ctx context.Context, out io.Writer, o devOptions) error {
@@ -84,6 +89,15 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 		}
 		gport.Preferred = devstack.GatewayPort
 	}
+	tidePorts := []int{rport.Port, gport.Port, devstack.RuntimePort, devstack.GatewayPort}
+	var models, dropped []string
+	var skipped []devstack.Skipped
+	if !o.noLocalModels {
+		models, skipped = devstack.DefaultLocalModels(tidePorts...)
+		var extra []string
+		extra, dropped = devstack.WithoutOwnPorts(o.localModels, tidePorts...)
+		models = append(models, extra...)
+	}
 	if err := os.WriteFile(paths.RuntimeConfig(), devstack.RuntimeConfigYAML(paths, rport.Port, gport.Port), 0o600); err != nil {
 		return err
 	}
@@ -96,7 +110,7 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 		return fmt.Errorf("start tided: %w", err)
 	}
 	defer rt.stop()
-	gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port, o.localModels), filepath.Join(paths.Logs, "gateway.log"))
+	gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port, models), filepath.Join(paths.Logs, "gateway.log"))
 	if err != nil {
 		return fmt.Errorf("start tide-gateway: %w", err)
 	}
@@ -117,6 +131,7 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 	defer devstack.RemoveState(paths)
 
 	printSummary(out, paths, st, rport, gport)
+	printLocalModels(out, o, skipped, dropped)
 	if err := openDashboard(ctx, out, gport.Port, secrets, o); err != nil {
 		fmt.Fprintf(out, "  ! %v\n", err)
 	}
@@ -144,6 +159,35 @@ func printSummary(out io.Writer, paths devstack.Paths, st devstack.State, rport,
 	fmt.Fprintf(out, "  ✓ gateway    %s%s\n", devstack.URL(st.GatewayPort), moved(gport))
 	fmt.Fprintf(out, "  ✓ dashboard  %s/dashboard/\n", devstack.URL(st.GatewayPort))
 	fmt.Fprintf(out, "  data in %s\n", paths.Root)
+}
+
+func printLocalModels(out io.Writer, o devOptions, skipped []devstack.Skipped, dropped []string) {
+	if o.noLocalModels {
+		fmt.Fprintln(out, "  ✓ the gateway calls no model server on this machine")
+		return
+	}
+	var names []string
+	for _, srv := range devstack.LocalServers {
+		taken := false
+		for _, s := range skipped {
+			taken = taken || s.Server == srv
+		}
+		if !taken {
+			names = append(names, fmt.Sprintf("%s :%d", srv.Name, srv.Port))
+		}
+	}
+	for _, m := range o.localModels {
+		if !slices.Contains(dropped, m) {
+			names = append(names, m)
+		}
+	}
+	fmt.Fprintf(out, "  ✓ local models the gateway may call: %s\n", strings.Join(names, ", "))
+	for _, s := range skipped {
+		fmt.Fprintf(out, "  ! %s's usual port %d is also a TideRT port, so it stays closed: start %[1]s on another port and add --local-model 127.0.0.1:PORT\n", s.Server.Name, s.Taken)
+	}
+	for _, d := range dropped {
+		fmt.Fprintf(out, "  ! --local-model %s is a TideRT port (8000, 8002 or this run's own): not opened\n", d)
+	}
 }
 
 func openDashboard(ctx context.Context, out io.Writer, gatewayPort int, s devstack.Secrets, o devOptions) error {

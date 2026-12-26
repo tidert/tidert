@@ -60,7 +60,15 @@ func TestValidateEndpoint_HonoursExplicitPrivateAllowlist(t *testing.T) {
 	}
 }
 
+func servingLocally(t *testing.T, v bool) {
+	t.Helper()
+	before := servesLocally.Load()
+	SetServesLocally(v)
+	t.Cleanup(func() { SetServesLocally(before) })
+}
+
 func TestValidateEndpoint_AHostAndPortOpensThatPortOnly(t *testing.T) {
+	servingLocally(t, true)
 	t.Setenv(AllowLoopbackEnv, "")
 	t.Setenv(AllowedPrivateHostsEnv, "127.0.0.1:11434,[::1]:11434,localhost:8080")
 
@@ -76,7 +84,22 @@ func TestValidateEndpoint_AHostAndPortOpensThatPortOnly(t *testing.T) {
 	}
 }
 
+func TestValidateEndpoint_AGatewayOpenToTheNetworkNeverOpensItsOwnMachine(t *testing.T) {
+	servingLocally(t, false)
+	t.Setenv(AllowLoopbackEnv, "")
+	t.Setenv(AllowedPrivateHostsEnv, "127.0.0.1:11434,localhost:1234,[::1]:8080,10.42.0.7:8000")
+	for _, refused := range []string{"http://127.0.0.1:11434/v1", "http://localhost:1234/v1", "http://[::1]:8080/v1"} {
+		if err := ValidateEndpoint(refused, false); err == nil {
+			t.Fatalf("%s passed on a gateway that does not listen on loopback", refused)
+		}
+	}
+	if err := ValidateEndpoint("http://10.42.0.7:8000/v1", false); err != nil {
+		t.Fatalf("a model server on the private network: %v", err)
+	}
+}
+
 func TestTransport_DialsOnlyThePinnedPort(t *testing.T) {
+	servingLocally(t, true)
 	t.Setenv(AllowLoopbackEnv, "")
 	open := func() (*net.TCPListener, string) {
 		l, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})

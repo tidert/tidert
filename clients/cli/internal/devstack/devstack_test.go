@@ -206,3 +206,23 @@ func TestLocalModels_OpensAPortNeverAWholeAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultLocalModels_NeverOpensTheRuntimeOrTheGateway(t *testing.T) {
+	open, skipped := DefaultLocalModels(36525, 46309, RuntimePort, GatewayPort)
+	joined := "," + strings.Join(open, ",") + ","
+	for _, want := range []string{",127.0.0.1:11434,", ",localhost:11434,", ",[::1]:11434,", ",localhost:1234,", ",127.0.0.1:8080,"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %s in %s", want, joined)
+		}
+	}
+	if strings.Contains(joined, ":8000,") || strings.Contains(joined, ":8002,") {
+		t.Fatalf("its own ports were opened: %s", joined)
+	}
+	if len(skipped) != 1 || skipped[0].Server.Name != "vLLM" {
+		t.Fatalf("%+v", skipped)
+	}
+	keep, dropped := WithoutOwnPorts([]string{"127.0.0.1:9000", "localhost:8002"}, 8000, 8002)
+	if len(keep) != 1 || keep[0] != "127.0.0.1:9000" || len(dropped) != 1 {
+		t.Fatalf("%v %v", keep, dropped)
+	}
+}
