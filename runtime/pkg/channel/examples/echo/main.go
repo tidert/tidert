@@ -85,6 +85,10 @@ func (e *echo) Webhook(_ context.Context, req channel.WebhookRequest) (channel.W
 		Choice string `json:"choice"`
 		// Human is true for what the owner of the account wrote to this person.
 		Human bool `json:"human"`
+		// ReplyTo is the id of the message that this one answers.
+		ReplyTo string `json:"reply_to"`
+		// Reaction is an emoji put on a message, or taken back when it has none.
+		Reaction *channel.Reaction `json:"reaction"`
 	}
 	if json.Unmarshal(req.Body, &in) != nil || in.ID == "" || in.From == "" {
 		return channel.WebhookResponse{Status: http.StatusBadRequest}, nil
@@ -95,6 +99,9 @@ func (e *echo) Webhook(_ context.Context, req channel.WebhookRequest) (channel.W
 	}
 	if in.Media != nil {
 		parts = append(parts, *in.Media)
+	}
+	if in.ReplyTo != "" && len(parts) > 0 {
+		parts[0].Quote = &channel.Quote{MessageID: in.ReplyTo}
 	}
 	chat := channel.Chat{ID: in.From, Kind: channel.ChatPrivate}
 	if in.Group != "" {
@@ -107,14 +114,18 @@ func (e *echo) Webhook(_ context.Context, req channel.WebhookRequest) (channel.W
 	if in.Human {
 		kind = channel.EventHuman
 	}
+	if in.Reaction != nil {
+		kind = channel.EventReaction
+	}
 	return channel.WebhookResponse{Status: http.StatusOK, Events: []channel.Event{{
-		ID:     in.ID,
-		Type:   kind,
-		Choice: in.Choice,
-		At:     time.Now().UTC(),
-		Sender: channel.Party{ID: in.From},
-		Chat:   chat,
-		Parts:  parts,
+		ID:       in.ID,
+		Type:     kind,
+		Choice:   in.Choice,
+		At:       time.Now().UTC(),
+		Sender:   channel.Party{ID: in.From},
+		Chat:     chat,
+		Parts:    parts,
+		Reaction: in.Reaction,
 	}}}, nil
 }
 

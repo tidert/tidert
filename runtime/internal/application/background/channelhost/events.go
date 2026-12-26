@@ -15,7 +15,7 @@ import (
 type EventSink struct {
 	URL    string
 	Secret string
-	// Types are the events to send. Empty: every one but those of the turns.
+	// Types are the events to send. Empty: every one but the reactions and those of the turns.
 	Types []string
 }
 
@@ -24,7 +24,7 @@ func (s EventSink) wants(kind eventKind) bool {
 		return false
 	}
 	if len(s.Types) == 0 {
-		return kind != eventTurnDone && kind != eventTurnFailed
+		return kind != eventTurnDone && kind != eventTurnFailed && kind != eventReaction
 	}
 	return slices.Contains(s.Types, string(kind))
 }
@@ -35,9 +35,10 @@ const (
 	eventReceived eventKind = "message.received"
 	eventSent     eventKind = "message.sent"
 	// eventHuman is a message that a human of the business wrote on the platform itself.
-	eventHuman  eventKind = "message.human"
-	eventFailed eventKind = "message.failed"
-	eventLinked eventKind = "link.created"
+	eventHuman    eventKind = "message.human"
+	eventReaction eventKind = "message.reaction"
+	eventFailed   eventKind = "message.failed"
+	eventLinked   eventKind = "link.created"
 	// The turn events carry the whole exchange, with the calls of the agent.
 	eventTurnDone   eventKind = "turn.completed"
 	eventTurnFailed eventKind = "turn.failed"
@@ -62,8 +63,12 @@ type sentMessage struct {
 	Text string              `json:"text,omitempty"`
 	File string              `json:"file,omitempty"`
 	// Template is the name of a pre-approved message.
-	Template string           `json:"template,omitempty"`
-	Choices  []channel.Choice `json:"choices,omitempty"`
+	Template string            `json:"template,omitempty"`
+	Choices  []channel.Choice  `json:"choices,omitempty"`
+	Location *channel.Location `json:"location,omitempty"`
+	Contact  *channel.Contact  `json:"contact,omitempty"`
+	// Emoji is that of a reaction.
+	Emoji string `json:"emoji,omitempty"`
 	// ID is the client_message_id of a message the app sent.
 	ID string `json:"client_message_id,omitempty"`
 }
@@ -82,7 +87,8 @@ func (h *Host) event(spec InstanceSpec, chat, sender, key string, e appEvent) []
 }
 
 func (h *Host) received(spec InstanceSpec, ev channel.Event) []cq.NewItem {
-	if ev.Type == channel.EventStatus {
+	// A reaction is told once the message it is about has been found.
+	if ev.Type == channel.EventStatus || ev.Type == channel.EventReaction {
 		return nil
 	}
 	kind := eventReceived
@@ -124,7 +130,7 @@ func (h *Host) turnEnded(spec InstanceSpec, it cq.Item, user, text string, a Ans
 // turnFailed tells of a message that was given up. Its text is the one that arrived: a voice note has none.
 func (h *Host) turnFailed(spec InstanceSpec, it cq.Item, failure error) []cq.NewItem {
 	var ev channel.Event
-	if !spec.Events.wants(eventTurnFailed) || json.Unmarshal(it.Payload, &ev) != nil {
+	if !spec.Events.wants(eventTurnFailed) || json.Unmarshal(it.Payload, &ev) != nil || ev.Type == channel.EventReaction {
 		return nil
 	}
 	told := &turnTold{Text: messageText(ev), DurationMs: time.Since(it.At).Milliseconds()}
@@ -145,7 +151,7 @@ func (h *Host) sent(it cq.Item, failure error) []cq.NewItem {
 	if !ok || spec.Events.URL == "" || json.Unmarshal(it.Payload, &out) != nil {
 		return nil
 	}
-	m := sentMessage{Type: out.Message.Type, Text: out.Message.Text, Choices: out.Message.Choices, ID: out.ID}
+	m := sentMessage{Type: out.Message.Type, Text: out.Message.Text, Choices: out.Message.Choices, Location: out.Message.Location, Contact: out.Message.Contact, Emoji: out.Message.Emoji, ID: out.ID}
 	if out.File != nil {
 		m.File = out.File.Name
 	}

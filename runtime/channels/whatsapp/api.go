@@ -30,6 +30,8 @@ const (
 	maxRowTitle    = 24
 	maxRowAbout    = 72
 	maxCaption     = 1024
+	// maxSticker is for an animated one. A still one must be under 100 KB.
+	maxSticker = 500 << 10
 )
 
 var client = &http.Client{Transport: &http.Transport{
@@ -53,12 +55,21 @@ func (p *plugin) Send(ctx context.Context, in channel.SendParams) (channel.SendR
 			return channel.SendResult{}, channel.Errorf(channel.CodeInvalidParams, "a WhatsApp template needs its language, for example en or fr")
 		}
 		body = map[string]any{"type": "template", "template": template(*m.Template)}
-	case m.Type == channel.MessageFile && m.File != nil:
-		if body, err = a.file(ctx, *m.File); err != nil {
+	case (m.Type == channel.MessageFile || m.Type == channel.MessageSticker) && m.File != nil:
+		if body, err = a.file(ctx, *m.File, m.Type == channel.MessageSticker); err != nil {
 			return channel.SendResult{}, err
 		}
+	case m.Type == channel.MessageLocation && m.Location != nil:
+		body = map[string]any{"type": "location", "location": location(*m.Location)}
+	case m.Type == channel.MessageContact && m.Contact != nil:
+		body = map[string]any{"type": "contacts", "contacts": []any{contact(*m.Contact)}}
+	case m.Type == channel.MessageReaction && in.Target.ReplyTo != "":
+		body = map[string]any{"type": "reaction", "reaction": map[string]any{"message_id": in.Target.ReplyTo, "emoji": m.Emoji}}
 	default:
 		return channel.SendResult{}, channel.Errorf(channel.CodeUnsupported, "WhatsApp does not send this %q", m.Type)
+	}
+	if in.Target.ReplyTo != "" && in.Message.Type != channel.MessageReaction && in.Message.Type != channel.MessageTemplate {
+		body["context"] = map[string]any{"message_id": in.Target.ReplyTo}
 	}
 	body["messaging_product"], body["recipient_type"] = "whatsapp", "individual"
 	if isPhone(in.Target.ChatID) {
@@ -78,6 +89,38 @@ func (p *plugin) Send(ctx context.Context, in channel.SendParams) (channel.SendR
 		return channel.SendResult{}, nil
 	}
 	return channel.SendResult{MessageID: sent.Messages[0].ID}, nil
+}
+
+func location(l channel.Location) map[string]any {
+	out := map[string]any{"latitude": strconv.FormatFloat(l.Latitude, 'f', -1, 64), "longitude": strconv.FormatFloat(l.Longitude, 'f', -1, 64)}
+	if l.Name != "" {
+		out["name"] = l.Name
+	}
+	if l.Address != "" {
+		out["address"] = l.Address
+	}
+	return out
+}
+
+func contact(c channel.Contact) map[string]any {
+	phone := map[string]any{"phone": c.Phone}
+	// With the WhatsApp id, the card has a button to write to the person.
+	if digits, ok := strings.CutPrefix(strings.NewReplacer(" ", "", "-", "", ".", "", "(", "", ")", "").Replace(c.Phone), "+"); ok && isPhone(digits) {
+		phone["wa_id"] = digits
+	}
+	first, last, _ := strings.Cut(c.Name, " ")
+	name := map[string]any{"formatted_name": c.Name, "first_name": first}
+	if last != "" {
+		name["last_name"] = last
+	}
+	out := map[string]any{"name": name, "phones": []any{phone}}
+	if c.Email != "" {
+		out["emails"] = []any{map[string]any{"email": c.Email}}
+	}
+	if c.Company != "" {
+		out["org"] = map[string]any{"company": c.Company}
+	}
+	return out
 }
 
 // template fills the variables of the body, in order.
@@ -142,7 +185,8 @@ func kindOf(mime string, size int64) string {
 	return "document"
 }
 
-func (a *account) file(ctx context.Context, f channel.OutboundFile) (map[string]any, error) {
+// file uploads a file. What WhatsApp does not take as a sticker goes as an ordinary file.
+func (a *account) file(ctx context.Context, f channel.OutboundFile, sticker bool) (map[string]any, error) {
 	content, err := os.Open(f.Path)
 	if err != nil {
 		return nil, err
@@ -168,6 +212,9 @@ func (a *account) file(ctx context.Context, f channel.OutboundFile) (map[string]
 	}
 	kind := kindOf(mime, info.Size())
 	about := map[string]any{"id": id}
+	if sticker && mime == "image/webp" && info.Size() <= maxSticker {
+		return map[string]any{"type": "sticker", "sticker": about}, nil
+	}
 	if kind == "document" {
 		about["filename"] = f.Name
 	}

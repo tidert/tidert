@@ -45,7 +45,7 @@ type Item struct {
 	Link *Link
 	// MessageID is the platform's id of what was sent for an outbound item, recorded when it ends.
 	MessageID string
-	// Held is set on what Undelivered returns: the item still waits for the person to write.
+	// Held is set on what Undelivered and Message return: the item still waits for the person to write.
 	Held bool
 }
 
@@ -111,6 +111,8 @@ type Store interface {
 	// Undelivered marks as failed the outbound item sent under a platform's message id, and returns it, or nil when there
 	// is none. An item whose invitation was lost is not failed: it is returned as held, and still waits for its person.
 	Undelivered(ctx context.Context, instance, messageID, reason string) (*Item, error)
+	// Message returns what was sent to a sender, or received from them, under a platform's message id. nil: it is not stored.
+	Message(ctx context.Context, instance, sender, messageID string) (*Item, error)
 	// Outcomes reads what became of outbound items, by key.
 	Outcomes(ctx context.Context, instance string, keys []string) ([]Outcome, error)
 	// Purge deletes up to limit items that ended before a time, or are held since before it, and returns how many.

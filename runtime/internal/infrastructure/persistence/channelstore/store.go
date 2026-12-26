@@ -358,6 +358,28 @@ func (s *Store) Undelivered(ctx context.Context, instance, messageID, reason str
 	return &it, nil
 }
 
+func (s *Store) Message(ctx context.Context, instance, sender, messageID string) (*cq.Item, error) {
+	if messageID == "" {
+		return nil, nil
+	}
+	received := newRow(cq.NewItem{Direction: cq.Inbound, Instance: instance, Key: messageID}, time.Time{}).Key
+	for _, where := range []*gorm.DB{
+		s.db.Where("instance = ? AND message_id = ? AND message_id <> ''", instance, messageID),
+		s.db.Where("key = ?", received),
+	} {
+		var rows []row
+		if err := s.db.WithContext(ctx).Where(where).Where("sender = ?", sender).Order("id DESC").Limit(1).Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		if len(rows) > 0 {
+			it := rows[0].item()
+			it.Held = rows[0].State == itemHeld
+			return &it, nil
+		}
+	}
+	return nil, nil
+}
+
 func (s *Store) Invited(ctx context.Context, instance, sender string, since time.Time) (bool, error) {
 	var ids []uint64
 	err := s.db.WithContext(ctx).Model(&row{}).

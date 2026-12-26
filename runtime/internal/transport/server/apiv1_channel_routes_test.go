@@ -18,6 +18,7 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 	x := newV1Harness(t)
 	link := map[string]any{"sender": "33612345678", "user": "u_123", "conversation": "conv-chat-1", "context": map[string]any{"city": "Lyon"}, "paused": false}
 	account := map[string]any{"id": "ana", "user": "u_123", "key": "106540352242922", "status": "open"}
+	var told map[string]any
 	ops := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path[strings.Index(r.URL.Path, "/channels/shop.chat/")+len("/channels/shop.chat/"):]
 		switch r.Method + " " + path {
@@ -58,6 +59,12 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 		case "POST link-codes":
 			writeJSON(w, http.StatusOK, map[string]any{"code": "LINK-4821", "expires_in": 900})
 		case "POST messages", "GET messages":
+			told = nil
+			_ = json.NewDecoder(r.Body).Decode(&told)
+			if told["reaction"] == "🚫" {
+				http.Error(w, "this channel has no reactions", http.StatusUnprocessableEntity)
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]any{"id": r.URL.Query().Get("id"), "sender": "33612345678", "status": "sent"})
 		case "POST turns":
 			writeJSON(w, http.StatusOK, map[string]string{"id": r.URL.Query().Get("id"), "sender": "33612345678"})
@@ -91,6 +98,24 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 	want("POST", "/v1/channels/shop.chat/messages", `{"user":"u_123","text":"Your order has shipped."}`, func(o map[string]any) bool {
 		return strings.HasPrefix(o["id"].(string), "msg_") && o["status"] == "sent"
 	})
+	want("POST", "/v1/channels/shop.chat/messages", `{"user":"u_123","location":{"latitude":0,"longitude":2.5,"name":"Club"},"contact":{"name":"Ana","phone":"+44"},"reply_to":"w1"}`, func(map[string]any) bool {
+		return told["reply_to"] == "w1" && told["contact"].(map[string]any)["phone"] == "+44" && told["location"].(map[string]any)["latitude"] == 0.0
+	})
+	want("POST", "/v1/channels/shop.chat/messages", `{"user":"u_123","reaction":"","reply_to":"w1"}`, func(map[string]any) bool { return told["reaction"] == "" })
+	for body, param := range map[string]string{
+		`{"user":"u_123"}`: "text",
+		`{"user":"u_123","location":{"latitude":48}}`:                     "location",
+		`{"user":"u_123","location":{"latitude":91,"longitude":2}}`:       "location",
+		`{"user":"u_123","contact":{"name":"Ana"}}`:                       "contact",
+		`{"user":"u_123","reaction":"👍"}`:                                 "reply_to",
+		`{"user":"u_123","reaction":"👍","reply_to":"w1","text":"thanks"}`: "reaction",
+		`{"user":"u_123","reaction":"🚫","reply_to":"w1"}`:                 "reaction",
+	} {
+		rec, out := x.do(t, "POST", "/v1/channels/shop.chat/messages", server, body)
+		if raw, _ := json.Marshal(out); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(string(raw), `"`+param+`"`) {
+			t.Errorf("%s: %d %s, want a refusal of %s", body, rec.Code, raw, param)
+		}
+	}
 	want("GET", "/v1/channels/shop.chat/messages/order-981", "", func(o map[string]any) bool { return o["id"] == "order-981" })
 	want("POST", "/v1/channels/shop.chat/turns", `{"user":"u_123","text":"Confirm tomorrow at 10:00."}`, func(o map[string]any) bool {
 		return strings.HasPrefix(o["id"].(string), "turn_")

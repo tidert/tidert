@@ -48,6 +48,13 @@ type Tell struct {
 	Text     string
 	Files    []Attachment
 	Template *channel.Template
+	Sticker  *Attachment
+	Location *channel.Location
+	Contact  *channel.Contact
+	// Reaction is an emoji put on ReplyTo, sent alone. Empty: the reaction is taken back.
+	Reaction *string
+	// ReplyTo is the id of the event that brought the message this one answers.
+	ReplyTo string
 }
 
 // Tell sends a message to a linked person who may not be writing. The same id is sent once.
@@ -64,25 +71,17 @@ func (h *Host) Tell(ctx context.Context, link cq.Link, t Tell) error {
 		return ErrTemplateRefused
 	}
 	chat := cmp.Or(link.Chat, link.Sender)
-	var outs []outbound
-	for _, m := range splitMessages(t.Text, caps.Text.MaxLength) {
-		outs = append(outs, outbound{Message: m})
-	}
-	told := t.Text
-	for _, f := range t.Files {
-		if caps.Files == nil || (caps.Files.MaxBytes > 0 && f.Size > caps.Files.MaxBytes) {
-			return ErrFileRefused
-		}
-		outs = append(outs, outbound{Message: channel.Message{Type: channel.MessageFile}, File: &heldFile{Attachment: f, User: link.UserID}})
-		told = strings.TrimLeft(told+"\n[File] "+f.Name, "\n")
+	outs, told, err := t.outbounds(caps, link.UserID)
+	if err != nil {
+		return err
 	}
 	if len(outs) == 0 && t.Template != nil {
 		outs = append(outs, outbound{Message: channel.Message{Type: channel.MessageTemplate, Template: t.Template}})
-		told = "[Template " + t.Template.Name + "] " + strings.Join(t.Template.Params, ", ")
+		told = templateWords(*t.Template)
 	}
 	items := make([]cq.NewItem, len(outs))
 	for i, out := range outs {
-		out.Target, out.ID, out.Template = channel.Target{ChatID: chat}, t.ID, t.Template
+		out.Target.ChatID, out.ID, out.Template = chat, t.ID, t.Template
 		if i == 0 {
 			out.Parts = len(outs)
 		}
@@ -145,14 +144,18 @@ func withTold(told []byte, text string) string {
 		return text
 	}
 	var lines []string
-	talked := false
+	talked, reacted := false, false
 	for _, raw := range entries {
 		var e cq.ToldEntry
 		if err := json.Unmarshal(raw, &e.Text); err != nil && json.Unmarshal(raw, &e) != nil {
 			continue
 		}
-		talked = talked || e.By != ""
+		reacted = reacted || e.By == cq.ToldByReaction
+		talked = talked || e.By == cq.ToldByPerson || e.By == cq.ToldByHuman
 		lines = append(lines, saidBy(e))
+	}
+	if reacted && !talked {
+		return "[Since you last read this chat]\n" + strings.Join(lines, "\n") + "\n[Their message]\n" + text
 	}
 	if !talked {
 		var texts []string
@@ -166,6 +169,8 @@ func withTold(told []byte, text string) string {
 func saidBy(e cq.ToldEntry) string {
 	who := "The app"
 	switch e.By {
+	case cq.ToldByReaction:
+		return e.Text
 	case cq.ToldByPerson:
 		who = "The person"
 	case cq.ToldByHuman:

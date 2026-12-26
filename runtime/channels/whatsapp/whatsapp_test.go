@@ -154,6 +154,32 @@ func TestEveryKindOfMessageIsRead(t *testing.T) {
 	}
 }
 
+func TestRepliesAndReactions(t *testing.T) {
+	t.Parallel()
+	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
+	for about, want := range map[string]*channel.Quote{
+		`"context":{"from":"44700","id":"w0"},`: {MessageID: "w0", From: channel.AuthorAccount},
+		`"context":{"from":"336","id":"w0"},`:   {MessageID: "w0", From: channel.AuthorPerson},
+		`"context":{"forwarded":true},`:         nil,
+		"":                                      nil,
+	} {
+		ev := one(t, p, `"messages":[{"id":"w1","from":"336",`+about+`"type":"image","image":{"id":"m1","mime_type":"image/jpeg","caption":"this one"}}]`)
+		if len(ev.Parts) != 2 || !reflect.DeepEqual(ev.Parts[0].Quote, want) || ev.Parts[1].Quote != nil {
+			t.Errorf("%s gave %+v", about, ev.Parts)
+		}
+	}
+	button := one(t, p, `"messages":[{"id":"w1","from":"336","context":{"from":"44700","id":"w0"},"type":"interactive","interactive":{"button_reply":{"id":"b.1","title":"Yes"}}}]`)
+	if button.Type != channel.EventChoice || button.Parts[0].Quote != nil {
+		t.Errorf("a button gave %+v", button)
+	}
+	for body, emoji := range map[string]string{`{"message_id":"w0","emoji":"👍"}`: "👍", `{"message_id":"w0"}`: ""} {
+		ev := one(t, p, `"messages":[{"id":"w2","from":"336","type":"reaction","reaction":`+body+`}]`)
+		if ev.Type != channel.EventReaction || ev.ID != "w2" || ev.Sender.ID != "336" || *ev.Reaction != (channel.Reaction{MessageID: "w0", Emoji: emoji}) {
+			t.Errorf("%s gave %+v %+v", body, ev, ev.Reaction)
+		}
+	}
+}
+
 func TestWhatTheOwnerWritesInTheirPhone(t *testing.T) {
 	t.Parallel()
 	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
@@ -166,7 +192,7 @@ func TestWhatTheOwnerWritesInTheirPhone(t *testing.T) {
 		t.Errorf("an echo without the number is in the chat %q", ev.Chat.ID)
 	}
 	for _, silent := range []string{
-		`"message_echoes":[{"id":"w3","to":"336","type":"reaction","reaction":{"emoji":"👍"}}]`,
+		`"message_echoes":[{"id":"w3","to":"336","type":"reaction","reaction":{"message_id":"w1","emoji":"👍"}}]`,
 		`"message_echoes":[{"id":"w4","to":"336","type":"edit","edit":{}}]`,
 		`"message_echoes":[{"id":"w5","to":"336","type":"revoke","revoke":{}}]`,
 	} {
@@ -315,6 +341,53 @@ func TestSending(t *testing.T) {
 	}
 	if _, action := kind("Which?", long, "b"); !strings.Contains(action, `"title":"The big hall, with seat…"`) || !strings.Contains(action, `"description":"`+long+`"`) {
 		t.Errorf("a long label must stay readable: %s", action)
+	}
+}
+
+func TestSendingTheOtherKinds(t *testing.T) {
+	t.Parallel()
+	m := newMeta(t)
+	p := open(t, m.URL, nil)
+	dir := t.TempDir()
+	small, big := filepath.Join(dir, "small"), filepath.Join(dir, "big")
+	for path, size := range map[string]int{small: 9, big: maxSticker + 1} {
+		if err := os.WriteFile(path, make([]byte, size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sticker := func(path, mime string) channel.Message {
+		return channel.Message{Type: channel.MessageSticker, File: &channel.OutboundFile{Path: path, Name: "ok", MIME: mime}}
+	}
+	for _, c := range []struct {
+		m    channel.Message
+		want string
+	}{
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.85, Longitude: -2.5, Name: "Club"}},
+			`{"context":{"message_id":"w0"},"location":{"latitude":"48.85","longitude":"-2.5","name":"Club"},"type":"location"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana Silva", Phone: "+44 7700 900123", Email: "a@x.com", Company: "Club"}},
+			`{"contacts":[{"emails":[{"email":"a@x.com"}],"name":{"first_name":"Ana","formatted_name":"Ana Silva","last_name":"Silva"},"org":{"company":"Club"},"phones":[{"phone":"+44 7700 900123","wa_id":"447700900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana", Phone: "07700 900123"}},
+			`{"contacts":[{"name":{"first_name":"Ana","formatted_name":"Ana"},"phones":[{"phone":"07700 900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, `{"reaction":{"emoji":"👍","message_id":"w0"},"type":"reaction"}`},
+		{channel.Message{Type: channel.MessageReaction}, `{"reaction":{"emoji":"","message_id":"w0"},"type":"reaction"}`},
+		{sticker(small, "image/webp"), `{"context":{"message_id":"w0"},"sticker":{"id":"media-1"},"type":"sticker"}`},
+		{sticker(big, "image/webp"), `{"context":{"message_id":"w0"},"document":{"filename":"ok","id":"media-1"},"type":"document"}`},
+		{sticker(small, "image/png"), `{"context":{"message_id":"w0"},"image":{"id":"media-1"},"type":"image"}`},
+	} {
+		if _, err := p.Send(t.Context(), channel.SendParams{Instance: "one", Target: channel.Target{ChatID: "336", ReplyTo: "w0"}, Message: c.m}); err != nil {
+			t.Errorf("%+v: %v", c.m, err)
+			continue
+		}
+		body := m.last().body
+		for _, same := range []string{"messaging_product", "recipient_type", "to"} {
+			delete(body, same)
+		}
+		if got, _ := json.Marshal(body); string(got) != c.want {
+			t.Errorf("sent\n%s\nwant\n%s", got, c.want)
+		}
+	}
+	if err := send(t, p, "336", channel.Message{Type: channel.MessageReaction, Emoji: "👍"}); err == nil || channel.IsRetryable(err) {
+		t.Errorf("a reaction to nothing: %v", err)
 	}
 }
 

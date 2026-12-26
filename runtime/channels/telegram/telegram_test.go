@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -261,6 +262,35 @@ func TestEveryKindOfMessageIsRead(t *testing.T) {
 	}
 }
 
+func TestRepliesAndReactions(t *testing.T) {
+	t.Parallel()
+	p := open(t, fakeTelegram(t, nil))
+	const start = `{"update_id":1,"message":{"message_id":5,"from":{"id":42},"chat":{"id":42,"type":"private"},"text":"this one",`
+	for about, want := range map[string]*channel.Quote{
+		`"reply_to_message":{"message_id":4,"from":{"id":1001,"is_bot":true},"text":"Tuesday or Friday?"}`:                            {MessageID: "4", Text: "Tuesday or Friday?", From: channel.AuthorAccount},
+		`"reply_to_message":{"message_id":4,"from":{"id":1001,"is_bot":true},"text":"Tuesday or Friday?"},"quote":{"text":"Friday"}`:  {MessageID: "4", Text: "Friday", From: channel.AuthorAccount},
+		`"reply_to_message":{"message_id":3,"from":{"id":42},"caption":"the plan","document":{"file_id":"d","file_name":"plan.pdf"}}`: {MessageID: "3", Text: "the plan\n[File] plan.pdf", From: channel.AuthorPerson},
+		`"external_reply":{},"quote":{"text":"from another chat"}`:                                                                    {Text: "from another chat"},
+		`"reply_to_message":{"message_id":2,"forum_topic_created":{"name":"Shows"}}`:                                                  nil,
+		`"date":1`: nil,
+	} {
+		ev := post(t, p, start+about+`}}`).Events[0]
+		if len(ev.Parts) != 1 || ev.Parts[0].Text != "this one" || !reflect.DeepEqual(ev.Parts[0].Quote, want) {
+			t.Errorf("%s gave %+v %+v", about, ev.Parts, ev.Parts[0].Quote)
+		}
+	}
+	for now, emoji := range map[string]string{
+		`[{"type":"emoji","emoji":"👍"}]`: "👍",
+		`[]`:                             "",
+		`[{"type":"custom_emoji","custom_emoji_id":"1"}]`: "with an emoji that cannot be read here",
+	} {
+		ev := post(t, p, `{"update_id":9,"message_reaction":{"chat":{"id":42,"type":"private"},"message_id":4,"user":{"id":42,"first_name":"Sam"},"date":1798000000,"old_reaction":[],"new_reaction":`+now+`}}`).Events[0]
+		if ev.Type != channel.EventReaction || ev.ID == "" || ev.Sender != (channel.Party{ID: "42", Name: "Sam"}) || ev.Chat != (channel.Chat{ID: "42", Kind: channel.ChatPrivate}) || *ev.Reaction != (channel.Reaction{MessageID: "4", Emoji: emoji}) {
+			t.Errorf("%s gave %+v %+v", now, ev, ev.Reaction)
+		}
+	}
+}
+
 const press = `{"update_id":1,"callback_query":{"id":"q1","from":{"id":42,"first_name":"Sam"},"data":"b.1","message":{"message_id":5,"chat":{"id":42,"type":"private"},"text":"Send it?","entities":[{"type":"bold","offset":0,"length":4}],"reply_markup":{"inline_keyboard":[[{"text":"No","callback_data":"b.0"}],[{"text":"Yes","callback_data":"b.1"}]]}}}}`
 
 func TestAButtonIsAChoiceAndStopsWaiting(t *testing.T) {
@@ -314,6 +344,61 @@ func TestMessagesAreSentAsTelegramReadsThem(t *testing.T) {
 	}
 	if err := p.Typing(t.Context(), channel.TypingParams{Instance: "one", Target: channel.Target{ChatID: "42"}}); err != nil || f.seen("sendChatAction")[0].body["action"] != "typing" {
 		t.Errorf("typing: %v", err)
+	}
+}
+
+func TestSendingTheOtherKinds(t *testing.T) {
+	t.Parallel()
+	f := fakeTelegram(t, func(r request) (int, string) {
+		if r.method == "setMessageReaction" {
+			return http.StatusOK, `{"ok":true,"result":true}`
+		}
+		return 0, ""
+	})
+	p := open(t, f)
+	send := func(m channel.Message, reply string) error {
+		_, err := p.Send(t.Context(), channel.SendParams{Instance: "one", Target: channel.Target{ChatID: "42", ReplyTo: reply}, Message: m})
+		return err
+	}
+	const quoted = `"reply_parameters":{"allow_sending_without_reply":true,"message_id":5}`
+	for _, c := range []struct {
+		m            channel.Message
+		method, want string
+	}{
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.5, Longitude: -2.5}}, "sendLocation", `{"chat_id":"42","latitude":48.5,"longitude":-2.5,` + quoted + `}`},
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.5, Longitude: -2.5, Name: "Club"}}, "sendVenue", `{"address":"Club","chat_id":"42","latitude":48.5,"longitude":-2.5,` + quoted + `,"title":"Club"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana Silva", Phone: "+44"}}, "sendContact", `{"chat_id":"42","first_name":"Ana","last_name":"Silva","phone_number":"+44",` + quoted + `}`},
+		{channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, "setMessageReaction", `{"chat_id":"42","message_id":5,"reaction":[{"emoji":"👍","type":"emoji"}]}`},
+		{channel.Message{Type: channel.MessageReaction}, "setMessageReaction", `{"chat_id":"42","message_id":5,"reaction":[]}`},
+	} {
+		if err := send(c.m, "42:5"); err != nil {
+			t.Errorf("%s: %v", c.method, err)
+			continue
+		}
+		all := f.seen(c.method)
+		if got, _ := json.Marshal(all[len(all)-1].body); string(got) != c.want {
+			t.Errorf("sent\n%s\nwant\n%s", got, c.want)
+		}
+	}
+	if err := send(channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana", Phone: "+44", Company: "A; B"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	all := f.seen("sendContact")
+	if card := all[len(all)-1].body["vcard"]; card != "BEGIN:VCARD\nVERSION:3.0\nFN:Ana\nN:;Ana;;;\nTEL:+44\nORG:A\\; B\nEND:VCARD" {
+		t.Errorf("the card: %q", card)
+	}
+	path := filepath.Join(t.TempDir(), "content")
+	if err := os.WriteFile(path, []byte("webp"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := send(channel.Message{Type: channel.MessageSticker, File: &channel.OutboundFile{Path: path, Name: "ok.webp", MIME: "image/webp"}}, "5"); err != nil {
+		t.Fatal(err)
+	}
+	if raw := f.seen("sendSticker")[0].raw; !strings.Contains(raw, `name="sticker"`) || !strings.Contains(raw, `"message_id":5`) {
+		t.Errorf("a sticker: %s", raw)
+	}
+	if err := send(channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, ""); err == nil || channel.IsRetryable(err) {
+		t.Errorf("a reaction to nothing: %v", err)
 	}
 }
 
