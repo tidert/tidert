@@ -119,6 +119,16 @@ func (m promptMeasure) pieces() int {
 	return m.known + m.unknown + m.frame*m.messages + m.image*m.images + m.base
 }
 
+// noLargerThan keeps the provider's count as a limit once the view it described has shrunk. Pieces that left it take the
+// count away, and the sum of the others may be above it: without this, a request that was condensed measures larger than
+// the one that fitted, and messages are put out of view for nothing.
+func (m promptMeasure) noLargerThan(prev promptMeasure) promptMeasure {
+	if !m.hasAnchor && prev.hasAnchor && m.pieces() <= prev.pieces() && prev.total() < m.pieces() {
+		m.anchored, m.hasAnchor = prev.total(), true
+	}
+	return m
+}
+
 func textPiece(text string) promptPiece {
 	return promptPiece{key: pieceKey{size: len(text), hash: maphash.String(pieceSeed, text)}, raw: text}
 }
