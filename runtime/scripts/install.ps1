@@ -137,17 +137,15 @@ if ($env:TIDE_SKIP_SERVICE -eq "1") {
 }
 
 # ── Done ──
+$tideExe = Join-Path $BinDir "tide.exe"
 Write-Host ""
-Write-Host "✓ TideRT $VersionTag is ready!" -ForegroundColor Green
+Write-Host "✓ TideRT $VersionTag is ready" -ForegroundColor Green
 Write-Host ""
-Write-Host "  Commands:"
-Write-Host "    tide chat          Launch the TUI"
-Write-Host "    tide list          List installed apps"
-Write-Host "    tide upgrade       Check for updates"
-Write-Host "    tided status       Daemon status"
+Write-Host "  Start it in this terminal:   & `"$tideExe`" dev"
+Write-Host "  In a new terminal:           tide dev"
 Write-Host ""
-Write-Host "  Next steps:"
-Write-Host "    1. Edit config: $ConfigFile"
-Write-Host "    2. Start daemon: tided -config $ConfigFile run"
-Write-Host "    3. Open TUI:     tide chat"
+Write-Host "  It starts the runtime, the gateway and the dashboard on this machine and"
+Write-Host "  opens the dashboard on its setup page. Ctrl+C stops everything."
+Write-Host ""
+Write-Host "  Guide:      https://tidert.dev/docs/install"
 Write-Host ""

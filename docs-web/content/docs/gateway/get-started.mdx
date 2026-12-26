@@ -1,12 +1,27 @@
 ---
 title: "Get started with the gateway"
-description: "This page takes you from nothing to a first call that you can see, with its cost, in the dashboard. It takes about ten minutes."
+description: "This page takes you from nothing to a first call that you can see, with its cost, in the dashboard."
 sidebar_label: "Get started"
 ---
 
+## The fastest way: `tide dev`
+
+```bash
+curl -fsSL https://get.tidert.dev | bash
+tide dev
+```
+
+`tide dev` starts the gateway, its dashboard and the runtime on this machine,
+then opens the dashboard on its setup: a database, your account, a provider
+and its key, its models, then an API key with the command of a first call.
+That is steps 2 to 6 below, in one screen each:
+[Install](/docs/install#its-setup) shows them. The rest of this page does the
+same by hand, on a gateway you start yourself.
+
 ## 1. Run the gateway and its dashboard
 
-The quickstart starts the runtime, the gateway and the dashboard together:
+With Docker, the quickstart starts the runtime, the gateway and the dashboard
+together:
 
 ```bash
 git clone https://github.com/tidert/tidert.git

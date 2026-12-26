@@ -14,7 +14,7 @@ import (
 var version = "dev"
 
 func main() {
-	if err := fang.Execute(context.Background(), newRoot()); err != nil {
+	if err := fang.Execute(context.Background(), newRoot(), fang.WithVersion(version)); err != nil {
 		_ = err
 		os.Exit(1)
 	}

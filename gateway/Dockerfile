@@ -5,7 +5,8 @@ RUN go mod download
 COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH
-RUN CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/gateway ./cmd/gateway \
+ARG VERSION=dev
+RUN CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/gateway ./cmd/gateway \
  && CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/gateway-modal ./cmd/gateway-modal
 RUN mkdir -p /out/licenses && cp LICENSE /out/licenses/ \
  && if [ -f ee/LICENSE ]; then cp ee/LICENSE /out/licenses/LICENSE_EE; fi \

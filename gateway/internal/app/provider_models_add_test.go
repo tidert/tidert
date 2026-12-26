@@ -111,3 +111,38 @@ func TestNativeLocalServers_AnswerThroughTheirOwnAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderModels_AModelOnThisMachineSaysNoProviderBillsIt(t *testing.T) {
+	cat, _ := catalogServer(t)
+	g := newGateway(t, func(c *config.Config) {
+		c.PriceCatalogs = "litellm=litellm:" + cat.URL + "/litellm.json,openrouter=openrouter:" + cat.URL + "/models"
+	})
+	g.admin("POST", "/admin/providers", map[string]any{"slug": "ollama", "name": "Ollama", "base_url": "http://127.0.0.1:11434/v1", "compat": "openai_compat", "auth_type": "api_key"})
+	g.admin("POST", "/admin/credentials", map[string]any{"provider_slug": "ollama", "label": "local", "raw_value": "ollama"})
+	g.admin("POST", "/admin/providers", map[string]any{"slug": "remote", "name": "Remote", "base_url": "https://remote.test/v1", "compat": "openai_compat", "auth_type": "api_key"})
+	g.admin("POST", "/admin/credentials", map[string]any{"provider_slug": "remote", "label": "main", "raw_value": "sk-fake"})
+
+	for slug, want := range map[string]struct {
+		local  bool
+		reason string
+	}{"ollama": {true, "runs on this machine: no provider bills it"}, "remote": {false, "not in the price catalogs"}} {
+		code, out := g.do("POST", "/admin/providers/"+slug+"/models", map[string]any{"models": []string{slug + "-model:7b"}}, g.adminAuth...)
+		var res struct {
+			Added []struct {
+				Priced bool   `json:"priced"`
+				Local  bool   `json:"local"`
+				Reason string `json:"reason"`
+			} `json:"added"`
+		}
+		if code != 200 || json.Unmarshal(out, &res) != nil || len(res.Added) != 1 {
+			t.Fatalf("%s: %d %s", slug, code, out)
+		}
+		if a := res.Added[0]; a.Priced || a.Local != want.local || a.Reason != want.reason {
+			t.Errorf("%s: %s, want local=%v reason %q", slug, out, want.local, want.reason)
+		}
+	}
+	m := g.admin("GET", "/admin/models/ollama-model:7b", nil)
+	if in, _ := m["cost_per_1k_input_tokens"].(float64); in != 0 {
+		t.Fatalf("a model on this machine keeps the price it was given, 0: %v", in)
+	}
+}
