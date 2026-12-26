@@ -151,3 +151,25 @@ func TestPurgeForgetsWhatWasHeldTooLong(t *testing.T) {
 		t.Fatalf("purged %d, %v", n, err)
 	}
 }
+
+func TestAMessageIsFoundByItsPlatformID(t *testing.T) {
+	t.Parallel()
+	q, ctx := newStore(t), context.Background()
+	if _, err := q.Add(ctx, out("sam", "answer"), cq.NewItem{Direction: cq.Inbound, Instance: "one", Chat: "sam", Sender: "sam", Key: "p1", Payload: []byte("asked")}); err != nil {
+		t.Fatal(err)
+	}
+	sent := claim(t, q, cq.Outbound, time.Minute)[0]
+	sent.MessageID = "p2"
+	if err := q.Finish(ctx, sent); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ instance, sender, id, want string }{
+		{"one", "sam", "p1", "asked"}, {"one", "sam", "p2", "answer"},
+		{"one", "ana", "p2", ""}, {"two", "sam", "p2", ""}, {"one", "sam", "p3", ""}, {"one", "sam", "", ""},
+	} {
+		got, err := q.Message(ctx, c.instance, c.sender, c.id)
+		if err != nil || (got == nil) != (c.want == "") || (got != nil && string(got.Payload) != c.want) {
+			t.Errorf("%+v: %+v, %v", c, got, err)
+		}
+	}
+}
