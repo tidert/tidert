@@ -120,6 +120,11 @@ func FromUsage(e db.UsageEvent) Span {
 	} else {
 		s.TraceID = randomHex(16)
 	}
+	if pr := e.Pricing(); pr.Source != "" {
+		s.Attributes["gateway.cost.margin_usd"] = pr.MarginUSD
+		s.Attributes["gateway.cost.markup_percent"] = pr.MarkupPercent
+		s.Attributes["gateway.cost.source"] = pr.Source
+	}
 	if e.ServedBy != "" {
 		s.Attributes["gateway.served_by"] = e.ServedBy
 	}

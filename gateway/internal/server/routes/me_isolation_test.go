@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +24,9 @@ func TestScrubSpanForUser_RemovesOperatorInternals(t *testing.T) {
 			"gateway.cost.usd":              0.042,
 			"gateway.cost.upstream_usd":     0.031,
 			"gateway.cost.margin_usd":       0.011,
+			"gateway.cost.markup_percent":   35.0,
+			"gateway.cost.source":           "provider",
+			"gateway.cost.someday_new":      1.0,
 			"gateway.served_by":             "openrouter-pool-2",
 			"gateway.credential_id":         "cred-secret",
 			"gateway.credential_label":      "prod-key-1",
@@ -37,6 +41,11 @@ func TestScrubSpanForUser_RemovesOperatorInternals(t *testing.T) {
 	for _, hidden := range hiddenSpanAttributes {
 		if _, ok := got.Attributes[hidden]; ok {
 			t.Fatalf("expected hidden attribute %q to be scrubbed", hidden)
+		}
+	}
+	for k := range got.Attributes {
+		if strings.HasPrefix(k, "gateway.cost.") && k != "gateway.cost.usd" {
+			t.Fatalf("a user sees %q: what the gateway pays and earns stays with the admin", k)
 		}
 	}
 	if got.Attributes["gateway.cost.usd"] != 0.042 {

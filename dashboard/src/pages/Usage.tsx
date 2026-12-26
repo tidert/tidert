@@ -59,7 +59,7 @@ import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageTopUsersMonth } from "@/lib/api/dashboard";
 import { Paged } from "@/components/admin/Paged";
 import { formatCostMTD, tokenParts } from "@/lib/spend";
-import { usageCards } from "@/lib/extensions";
+import { earnings, usageCards } from "@/lib/extensions";
 import { PivotPanel } from "@/components/admin/PivotPanel";
 
 /**
@@ -388,6 +388,8 @@ function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
                 { key: "tokens_total", label: "tokens_total" },
                 { key: "requests", label: "requests" },
                 { key: "cost_usd", label: "cost_usd" },
+                { key: "upstream_cost_usd", label: "upstream_cost_usd" },
+                ...(earnings?.exportColumns ?? []),
                 { key: "users", label: "distinct_users" },
               ]}
             />
@@ -401,6 +403,7 @@ function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
                 tokens_total: p.tokens_total,
                 requests: p.requests,
                 cost_usd: p.cost_usd,
+                earned: earnings?.rowLabel(p) ?? null,
                 users: p.users,
               }))}
             />
@@ -423,6 +426,8 @@ function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
                 { key: "tokens_total", label: "tokens_total" },
                 { key: "requests", label: "requests" },
                 { key: "cost_usd", label: "cost_usd" },
+                { key: "upstream_cost_usd", label: "upstream_cost_usd" },
+                ...(earnings?.exportColumns ?? []),
                 { key: "users", label: "distinct_users" },
               ]}
             />
@@ -437,6 +442,7 @@ function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
                 tokens_total: m.tokens_total,
                 requests: m.requests,
                 cost_usd: m.cost_usd,
+                earned: earnings?.rowLabel(m) ?? null,
                 users: m.users,
               }))}
             />
@@ -627,7 +633,11 @@ function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
         {requests.data?.summary && (
           <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <MiniStat label="requests" value={requests.data.summary.requests.toLocaleString()} />
-            <MiniStat label="cost" value={`$${requests.data.summary.cost_usd.toFixed(2)}`} accent="primary" />
+            <MiniStat label="cost" value={sixDecimals(requests.data.summary.cost_usd)} accent="primary" />
+            {(() => {
+              const earned = earnings?.rowLabel(requests.data.summary, sixDecimals);
+              return earned ? <MiniStat label="earned" value={earned} /> : null;
+            })()}
             <MiniStat label="tokens in" value={formatBigInt(requests.data.summary.prompt_tokens)} />
             <MiniStat label="tokens out" value={formatBigInt(requests.data.summary.completion_tokens)} />
             <MiniStat
@@ -793,6 +803,7 @@ interface BreakdownRow {
   tokens_total: number;
   requests: number;
   cost_usd: number;
+  earned?: string | null;
   users: number;
 }
 
@@ -829,6 +840,7 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
               <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>{r.requests.toLocaleString()} req</span>
                 <span>${r.cost_usd.toFixed(4)}</span>
+                {r.earned && <span title="billed minus what the providers charged">earned {r.earned}</span>}
                 <span title="distinct users who hit this provider/model in the window">
                   {r.users} distinct user{r.users !== 1 ? "s" : ""}
                 </span>
@@ -1089,19 +1101,23 @@ function EmptyChart() {
   );
 }
 
+function sixDecimals(v: number): string {
+  return `$${v.toFixed(6)}`;
+}
+
 function shortId(id: string): string {
   if (id.length <= 10) return id;
   return id.slice(0, 8) + "…";
 }
 
 function formatMetric(metric: UsageMetric, v: number): string {
-  if (metric === "cost_usd") return `$${v.toFixed(6)}`;
+  if (metric.endsWith("_usd")) return `$${v.toFixed(6)}`;
   if (metric.startsWith("tokens")) return v.toLocaleString();
   return v.toLocaleString();
 }
 
 function formatTickShort(metric: UsageMetric, v: number): string {
-  if (metric === "cost_usd") return usdTick(v);
+  if (metric.endsWith("_usd")) return usdTick(v);
   return formatBigInt(v);
 }
 
@@ -1239,11 +1255,11 @@ function RequestsTable({
             <th className="w-[13%] px-3 pb-2 font-normal">model</th>
             <th className="w-[10%] px-3 pb-2 font-normal">app</th>
             <th className="w-[9%] px-3 pb-2 font-normal">agent</th>
-            <th className="w-[10%] px-3 pb-2 font-normal">session</th>
+            <th className="w-[8%] px-3 pb-2 font-normal">session</th>
             <th className="w-[9%] px-3 pb-2 text-right font-normal">tokens in/out</th>
             <th className="w-[8%] px-3 pb-2 text-right font-normal">cache r/w</th>
             <th className="w-[6%] px-3 pb-2 text-right font-normal">latency</th>
-            <th className="w-[7%] px-3 pb-2 text-right font-normal">cost</th>
+            <th className="w-[9%] px-3 pb-2 text-right font-normal">{earnings ? "cost · earned" : "cost"}</th>
             <th className="w-[4%] px-3 pb-2 font-normal">status</th>
           </tr>
         </thead>
@@ -1286,7 +1302,13 @@ function RequestsTable({
                   : "-"}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-right">{ev.latency_ms.toLocaleString()}ms</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right">${ev.cost_usd.toFixed(6)}</td>
+              <td className="whitespace-nowrap px-3 py-2 text-right">
+                {sixDecimals(ev.cost_usd)}
+                {(() => {
+                  const earned = earnings?.rowLabel(ev, sixDecimals);
+                  return earned ? <div className="text-xs text-muted-foreground" title={`the provider charged $${(ev.upstream_cost_usd ?? 0).toFixed(6)}`}>{earned}</div> : null;
+                })()}
+              </td>
               <td className="whitespace-normal break-words px-3 py-2">
                 {(() => {
                   const err = errorLabel(ev);

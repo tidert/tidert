@@ -40,6 +40,18 @@ export interface ModelPricingExtension {
 /** A card an extension adds to the totals of the Usage page. */
 export type UsageCard = ComponentType<{ totals: UsageSummary["totals"]; period: string }>;
 
+export interface CostSplit {
+  cost_usd: number;
+  upstream_cost_usd?: number;
+  margin_usd?: number;
+}
+
+export interface EarningsExtension {
+  callCells: (attributes: Record<string, unknown>) => [string, string][];
+  rowLabel: (row: CostSplit, format?: (usd: number) => string) => string | null;
+  exportColumns: { key: "margin_usd"; label: string }[];
+}
+
 /** What an optional part of the dashboard adds to it. */
 export interface DashboardExtension {
   routes?: ExtensionRoute[];
@@ -47,6 +59,7 @@ export interface DashboardExtension {
   datasetActions?: DatasetAction[];
   modelPricing?: ModelPricingExtension;
   usageCards?: UsageCard[];
+  earnings?: EarningsExtension;
 }
 
 const loaded = import.meta.glob<{ default: DashboardExtension }>("../ee/index.tsx", { eager: true });
@@ -59,3 +72,4 @@ export const extensionNav: ExtensionNavItem[] = extensions.flatMap((e) => e.nav 
 export const datasetActions: DatasetAction[] = extensions.flatMap((e) => e.datasetActions ?? []);
 export const modelPricing: ModelPricingExtension | undefined = extensions.find((e) => e.modelPricing)?.modelPricing;
 export const usageCards: UsageCard[] = extensions.flatMap((e) => e.usageCards ?? []);
+export const earnings: EarningsExtension | undefined = extensions.find((e) => e.earnings)?.earnings;
