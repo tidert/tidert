@@ -215,9 +215,9 @@ export default function SessionsList() {
       ) : groupBy === "user" ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {((pageRows) => (
-          <TableScroll surface={false}>
+          <TableScroll surface={false} maxHeight="640px">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-card/95 text-left text-xs text-muted-foreground backdrop-blur">
                 <tr className="border-b border-border">
                   <SortHeader label="User" sortKey="user" sort={userSort} onSort={toggleUserSort} />
                   <SortHeader label="Conversations" sortKey="sessions" sort={userSort} onSort={toggleUserSort} align="right" />
@@ -231,13 +231,13 @@ export default function SessionsList() {
               <tbody>
                 {pageRows.map((g) => (
                   <tr key={g.user_id} className="border-b border-border/60 hover:bg-muted/40">
-                    <td className="px-3 py-2.5">{g.user_id !== "unknown" ? <UserCell user_id={g.user_id} variant="email" /> : <span className="text-muted-foreground">unknown</span>}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{g.sessions}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{g.events.toLocaleString()}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fmtBigInt(g.prompt_tokens + g.completion_tokens)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{usd(g.cost_usd)}</td>
-                    <td className={cn("px-3 py-2.5 text-right tabular-nums", g.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{g.errors}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">{g.last_seen_at ? new Date(g.last_seen_at).toLocaleString() : "—"}</td>
+                    <td className="px-3 py-2">{g.user_id !== "unknown" ? <UserCell user_id={g.user_id} variant="email" /> : <span className="text-muted-foreground">unknown</span>}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{g.sessions}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{g.events.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBigInt(g.prompt_tokens + g.completion_tokens)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{usd(g.cost_usd)}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums", g.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{g.errors}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">{g.last_seen_at ? new Date(g.last_seen_at).toLocaleString() : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -249,9 +249,9 @@ export default function SessionsList() {
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {((pageRows) => (
-          <TableScroll surface={false}>
+          <TableScroll surface={false} maxHeight="640px">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-card/95 text-left text-xs text-muted-foreground backdrop-blur">
                 <tr className="border-b border-border">
                   <th className="px-3 py-2 font-normal">Conversation</th>
                   <th className="px-3 py-2 font-normal">User</th>
@@ -267,22 +267,22 @@ export default function SessionsList() {
               <tbody>
                 {pageRows.map((s) => (
                   <tr key={s.session_id} className="border-b border-border/60 hover:bg-muted/40">
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2">
                       <Link to={`/sessions/${encodeURIComponent(s.session_id)}`} className="inline-flex items-center gap-1.5 font-mono text-xs text-primary hover:underline" title={s.session_id}>
                         <MessagesSquare className="h-3.5 w-3.5 shrink-0" />
-                        {s.session_id.slice(0, 8)}
+                        {s.session_id.length > 14 ? `${s.session_id.slice(0, 8)}…` : s.session_id}
                       </Link>
                     </td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5">{s.user_id ? <UserCell user_id={s.user_id} variant="email" /> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5 text-muted-foreground" title={s.app_id ?? undefined}>
+                    <td className="max-w-[220px] truncate px-3 py-2">{s.user_id ? <UserCell user_id={s.user_id} variant="email" /> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="max-w-[220px] truncate px-3 py-2 text-muted-foreground" title={s.app_id ?? undefined}>
                       {s.app_id ? <Link to={`/apps/${encodeURIComponent(s.app_id)}`} className="hover:text-foreground hover:underline">{s.app_id}</Link> : "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{s.events.toLocaleString()}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{s.distinct_agents}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fmtBigInt(s.prompt_tokens + s.completion_tokens)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{usd(s.cost_usd)}</td>
-                    <td className={cn("px-3 py-2.5 text-right tabular-nums", s.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{s.errors}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "—"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{s.events.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{s.distinct_agents}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBigInt(s.prompt_tokens + s.completion_tokens)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{usd(s.cost_usd)}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums", s.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{s.errors}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "—"}</td>
                   </tr>
                 ))}
               </tbody>

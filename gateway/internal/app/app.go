@@ -30,6 +30,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/directory"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/messagenorm"
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/oauthflow"
@@ -231,6 +232,12 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 
 	var recorder *usage.Recorder
 	var traceStore *traces.Store
+	liveWindow := live.NewWindow()
+	liveHub := &live.Hub{Instance: live.InstanceKey(), Registry: live.NewRegistry(), Window: liveWindow}
+	if pool != nil && pool.Dialect() == db.Postgres {
+		liveHub.Shared = live.PGShared{DB: pool}
+		liveHub.Publish(ctx)
+	}
 	if pool != nil {
 		usageWorkers := cfg.UsageWorkers
 		if usageWorkers <= 0 {
@@ -241,6 +248,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 			usageQueue = 65536
 		}
 		recorder = usage.NewRecorder(db.NewUsageRepo(pool), usageWorkers, usageQueue)
+		recorder.Observe(func(e db.UsageEvent) { liveWindow.Add(liveDone(e)) })
 		if observe, stop, err := callspans.Start(ctx); err != nil {
 			log.Warn().Err(err).Msg("model call traces are off: the OpenTelemetry exporter could not start")
 		} else if observe != nil {
@@ -493,6 +501,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		Traces:        traceStore,
 		Alerts:        alertEngine,
 		Datasets:      datasetStore,
+		Live:          liveHub,
 	})
 
 	ok = true
@@ -588,4 +597,30 @@ func contentQueue(t config.TracesConfig) int {
 		return 0
 	}
 	return t.ContentQueue
+}
+
+func liveDone(e db.UsageEvent) live.Done {
+	d := live.Done{
+		At:       e.At,
+		UserID:   e.UserID,
+		Model:    e.Model,
+		Tokens:   int64(e.PromptTokens + e.CompletionTokens),
+		CostUSD:  e.TotalCostUSD,
+		CacheHit: e.CacheHit,
+		Failover: e.Attempts > 1,
+		Error:    e.ErrorClass != nil && *e.ErrorClass != "cache_hit",
+	}
+	if e.ExternalSID != nil {
+		d.SessionID = *e.ExternalSID
+	}
+	if e.AppID != nil {
+		d.AppID = *e.AppID
+	}
+	switch {
+	case e.LatencyNS > 0:
+		d.LatencyMS = float64(e.LatencyNS) / 1e6
+	case e.LatencyMS > 0:
+		d.LatencyMS = float64(e.LatencyMS)
+	}
+	return d
 }

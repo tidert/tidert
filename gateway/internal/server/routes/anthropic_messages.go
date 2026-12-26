@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -357,6 +358,8 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
+	liveID := h.Live.Begin(live.Call{SessionID: attr.SessionID, UserID: userIDFromCtx(r), AppID: attr.AppID, AgentID: attr.AgentID, Model: requestedModel, Stream: chatReq.Stream, Started: started})
+	defer h.Live.End(liveID)
 	if chatReq.Stream {
 		body = nil
 		h.handleAnthropicStream(w, r, bfCtx, bfReq, started, resolvedModel, requestedModel, attr)

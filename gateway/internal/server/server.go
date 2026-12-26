@@ -25,6 +25,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/directory"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/oauthflow"
@@ -63,6 +64,7 @@ type Deps struct {
 	Traces        *traces.Store
 	Alerts        *alerts.Engine
 	Datasets      *datasets.Store
+	Live          *live.Hub
 }
 
 type Server struct {
@@ -160,7 +162,11 @@ func New(cfg config.Config, deps Deps) *Server {
 		APIKeyVerifier: deps.Verifier.APIKey(),
 	}
 
+	if deps.Live != nil {
+		chatHandler.Live = deps.Live.Registry
+	}
 	adminRoutes := &routes.AdminHandler{
+		Live:          deps.Live,
 		MaxDays:       cfg.AnalyticsMaxDays,
 		DB:            deps.DB,
 		Plans:         deps.Plans,
