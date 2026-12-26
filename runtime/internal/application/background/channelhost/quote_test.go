@@ -119,15 +119,22 @@ func TestAReactionIsToldToAnAppThatAsksForIt(t *testing.T) {
 			until(t, "the reaction was not kept", func() bool { return strings.Contains(w.told(t), "👍") })
 			w.post(t, "s", "e1", "sam", "hi")
 		}
-		e := <-heard
-		if asks {
-			reaction := e["message"].(map[string]any)["reaction"].(map[string]any)
-			to := reaction["to"].(map[string]any)
-			if e["type"] != "message.reaction" || reaction["emoji"] != "👍" || to["text"] != "answer of room-1" || to["from"] != "account" {
-				t.Errorf("the app heard %v", e)
+		for {
+			e := <-heard
+			if !asks && e["type"] == "message.reaction" {
+				t.Errorf("an app that did not ask for reactions heard %v", e)
 			}
-		} else if e["type"] != "message.received" {
-			t.Errorf("an app that did not ask for reactions heard %v", e)
+			if !asks && e["type"] != "message.received" {
+				continue // the end of the first answer
+			}
+			if asks {
+				reaction := e["message"].(map[string]any)["reaction"].(map[string]any)
+				to := reaction["to"].(map[string]any)
+				if e["type"] != "message.reaction" || reaction["emoji"] != "👍" || to["text"] != "answer of room-1" || to["from"] != "account" {
+					t.Errorf("the app heard %v", e)
+				}
+			}
+			break
 		}
 		app.Close()
 	}
