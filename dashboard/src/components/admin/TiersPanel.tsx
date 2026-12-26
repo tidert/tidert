@@ -20,7 +20,7 @@ import type { CredentialRow } from "@/lib/api/config";
 import type { Plan } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-const secs = (s: number) => (s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
+const secs = (s: number) => (s >= 3600 && s % 3600 === 0 ? `${s / 3600} h` : s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`);
 const ms = (v: number) => secs(Math.round(v / 100) / 10);
 const errors = (n: number) => `after ${n} error${n === 1 ? "" : "s"} in a row`;
 
@@ -44,6 +44,10 @@ function settingsOf(c: CredentialCategory): Setting[] {
     });
   if (c.max_inflight !== undefined)
     out.push({ label: "Calls at once per key", value: c.max_inflight === 0 ? "no limit" : String(c.max_inflight), hint: "Above it, calls go to the next key." });
+  if (c.auth_block_s !== undefined)
+    out.push({ label: "Refused key set aside for", value: secs(c.auth_block_s), hint: "A key its provider refuses (401, 403) stops getting calls at once." });
+  if (c.out_of_credit_block_s !== undefined)
+    out.push({ label: "Key out of credit set aside for", value: secs(c.out_of_credit_block_s), hint: "A key its provider reports out of credit (402) stops getting calls at once." });
   return out;
 }
 
@@ -317,6 +321,9 @@ function TierDialog({ tier, onClose, onSave }: { tier: CredentialCategory | null
   const [race, setRace] = useState(tier?.auto_race ?? false);
   const [raceAfter, setRaceAfter] = useState(String((tier?.race_after_ms ?? 0) / 1000));
   const [inflight, setInflight] = useState(String(tier?.max_inflight ?? 0));
+  const blocks = tier ? tier.auth_block_s !== undefined : known.some((t) => t.auth_block_s !== undefined);
+  const [authBlock, setAuthBlock] = useState(String(tier?.auth_block_s ?? 300));
+  const [creditBlock, setCreditBlock] = useState(String(tier?.out_of_credit_block_s ?? 3600));
   const valid = /^[a-z0-9_-]{1,32}$/.test(slug) && name.trim().length > 0;
   const num = (v: string, d: number) => (v.trim() === "" || Number.isNaN(Number(v)) ? d : Number(v));
 
@@ -354,6 +361,16 @@ function TierDialog({ tier, onClose, onSave }: { tier: CredentialCategory | null
               <Input type="number" min={1} max={50} value={attempts} onChange={(e) => setAttempts(e.target.value)} />
             </Field>
           </div>
+          {blocks && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="Refused key set aside for (s)" hint="Its provider refused it (401, 403): set aside at once, whatever the count of errors.">
+                <Input type="number" min={1} max={604800} value={authBlock} onChange={(e) => setAuthBlock(e.target.value)} />
+              </Field>
+              <Field label="Key out of credit set aside for (s)" hint="Its provider says it has no credit left (402).">
+                <Input type="number" min={1} max={604800} value={creditBlock} onChange={(e) => setCreditBlock(e.target.value)} />
+              </Field>
+            </div>
+          )}
         </div>
 
         {advanced && (
@@ -409,6 +426,7 @@ function TierDialog({ tier, onClose, onSave }: { tier: CredentialCategory | null
                     max_inflight: num(inflight, 0),
                   }
                 : {}),
+              ...(blocks ? { auth_block_s: num(authBlock, 300), out_of_credit_block_s: num(creditBlock, 3600) } : {}),
             })
           }
         >
