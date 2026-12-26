@@ -214,6 +214,8 @@ export interface UsageBreakdownRow {
   tokens_input: number;
   tokens_output: number;
   cost_usd: number;
+  upstream_cost_usd?: number;
+  margin_usd?: number;
   users: number;
 }
 
@@ -243,6 +245,8 @@ export interface UsageMonthRow {
   requests: number;
   tokens_total: number;
   cost_usd: number;
+  upstream_cost_usd?: number;
+  margin_usd?: number;
   active_users: number;
 }
 

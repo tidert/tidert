@@ -153,3 +153,104 @@ func TestMargin_ADefaultSavedByAnotherInstanceIsReadFromTheDatabase(t *testing.T
 		t.Fatalf("after the reload: %+v", c)
 	}
 }
+
+func TestMargin_EachCallAndEachBreakdownShowWhatWasPaidAndEarned(t *testing.T) {
+	id := newIssuer(t)
+	up := newUpstream(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = true })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	g.routePriced(up, "m1", "gpt-4o", "openai_compat", gpt4o)
+	g.do("PATCH", "/admin/models/m1", map[string]any{"markup_percent": 25}, g.adminAuth...)
+	up.reply = usageCostReply(false, 0.004)
+	trace := "4bf92f3577b34da6a3ce929d0e0e4736"
+	for i := 0; i < 3; i++ {
+		h := bearer(id.token(t, "c1"))
+		if i == 0 {
+			h = append(h, "traceparent", "00-"+trace+"-00f067aa0ba902b7-01")
+		}
+		if code, out := g.do("POST", "/v1/chat/completions", chatOf("q"), h...); code != 200 {
+			t.Fatalf("%d %s", code, out)
+		}
+	}
+
+	var detail struct {
+		Spans []struct {
+			Attributes map[string]any `json:"attributes"`
+		} `json:"spans"`
+	}
+	eventually(t, "the call in its trace", func() bool {
+		_, out := g.do("GET", "/admin/traces/"+trace, nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &detail)
+		return len(detail.Spans) == 1
+	})
+	a := detail.Spans[0].Attributes
+	near := func(v any, want float64) bool { f, ok := v.(float64); return ok && math.Abs(f-want) < 1e-9 }
+	if !near(a["gateway.cost.upstream_usd"], 0.004) || !near(a["gateway.cost.margin_usd"], 0.001) || !near(a["gateway.cost.usd"], 0.005) ||
+		!near(a["gateway.cost.markup_percent"], 25) || a["gateway.cost.source"] != "provider" {
+		t.Fatalf("one call: %v", a)
+	}
+
+	type earned struct {
+		Cost     float64 `json:"cost_usd"`
+		Upstream float64 `json:"upstream_cost_usd"`
+		Margin   float64 `json:"margin_usd"`
+	}
+	check := func(what string, e earned) {
+		t.Helper()
+		if math.Abs(e.Cost-0.015) > 1e-9 || math.Abs(e.Upstream-0.012) > 1e-9 || math.Abs(e.Margin-0.003) > 1e-9 {
+			t.Fatalf("%s: %+v", what, e)
+		}
+	}
+	var byModel struct{ Models []earned }
+	eventually(t, "three billed calls", func() bool {
+		_, out := g.do("GET", "/admin/usage/top-models", nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &byModel)
+		return len(byModel.Models) == 1 && math.Abs(byModel.Models[0].Upstream-0.012) < 1e-9
+	})
+	check("by model", byModel.Models[0])
+	var byProvider struct{ Providers []earned }
+	_, out := g.do("GET", "/admin/usage/top-providers", nil, g.adminAuth...)
+	_ = json.Unmarshal(out, &byProvider)
+	if len(byProvider.Providers) != 1 {
+		t.Fatalf("%s", out)
+	}
+	check("by provider", byProvider.Providers[0])
+	var byMonth struct{ Series []earned }
+	_, out = g.do("GET", "/admin/usage/by-month?months=1", nil, g.adminAuth...)
+	_ = json.Unmarshal(out, &byMonth)
+	if len(byMonth.Series) != 1 {
+		t.Fatalf("%s", out)
+	}
+	check("by month", byMonth.Series[0])
+	var feed struct {
+		Summary earned
+		Items   []earned
+	}
+	_, out = g.do("GET", "/admin/usage/requests", nil, g.adminAuth...)
+	_ = json.Unmarshal(out, &feed)
+	if len(feed.Items) != 3 {
+		t.Fatalf("%s", out)
+	}
+	check("the request list", feed.Summary)
+	for _, it := range feed.Items {
+		if math.Abs(it.Cost-0.005) > 1e-9 || math.Abs(it.Upstream-0.004) > 1e-9 || math.Abs(it.Margin-0.001) > 1e-9 {
+			t.Fatalf("one request: %+v", it)
+		}
+	}
+	for metric, want := range map[string]float64{"cost_usd": 0.015, "upstream_cost_usd": 0.012, "margin_usd": 0.003} {
+		var tl struct {
+			Series []struct {
+				Value float64 `json:"value"`
+			} `json:"series"`
+		}
+		_, out = g.do("GET", "/admin/usage/timeline?days=1&metric="+metric, nil, g.adminAuth...)
+		_ = json.Unmarshal(out, &tl)
+		sum := 0.0
+		for _, p := range tl.Series {
+			sum += p.Value
+		}
+		if math.Abs(sum-want) > 1e-9 {
+			t.Fatalf("timeline %s: %s", metric, out)
+		}
+	}
+}

@@ -32,6 +32,11 @@ func scrubSpanForUser(sp traces.Span) traces.Span {
 		for _, k := range hiddenSpanAttributes {
 			delete(cleaned, k)
 		}
+		for k := range cleaned {
+			if strings.HasPrefix(k, "gateway.cost.") && k != "gateway.cost.usd" {
+				delete(cleaned, k)
+			}
+		}
 		sp.Attributes = cleaned
 	}
 	return sp

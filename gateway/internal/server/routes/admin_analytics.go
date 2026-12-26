@@ -211,6 +211,10 @@ func metricColumn(m string) string {
 		return "COALESCE(SUM(prompt_tokens + completion_tokens), 0)"
 	case "cost_usd":
 		return "COALESCE(SUM(total_cost_usd), 0)::float8"
+	case "upstream_cost_usd":
+		return "COALESCE(SUM(upstream_cost_usd), 0)::float8"
+	case "margin_usd":
+		return "COALESCE(SUM(total_cost_usd - upstream_cost_usd), 0)::float8"
 	case "cache_read_tokens":
 		return "COALESCE(SUM(cache_read_tokens), 0)"
 	case "cache_write_tokens":
@@ -298,6 +302,7 @@ func (h *AdminHandler) UsageTopProviders(w http.ResponseWriter, r *http.Request)
 			COALESCE(SUM(cache_write_tokens), 0) AS cache_write,
 			COALESCE(SUM(audio_seconds), 0)::float8 AS audio_seconds,
 			COALESCE(SUM(total_cost_usd), 0)::float8 AS cost_usd,
+			COALESCE(SUM(upstream_cost_usd), 0)::float8 AS upstream_cost_usd,
 			COUNT(DISTINCT user_id) AS users
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $3
@@ -315,8 +320,8 @@ func (h *AdminHandler) UsageTopProviders(w http.ResponseWriter, r *http.Request)
 	for rows.Next() {
 		var providerN *string
 		var requests, trans, tt, ti, to, cr, cw, users int64
-		var audio, cost float64
-		if err := rows.Scan(&providerN, &requests, &trans, &tt, &ti, &to, &cr, &cw, &audio, &cost, &users); err != nil {
+		var audio, cost, upstream float64
+		if err := rows.Scan(&providerN, &requests, &trans, &tt, &ti, &to, &cr, &cw, &audio, &cost, &upstream, &users); err != nil {
 			continue
 		}
 		name := "unknown"
@@ -340,6 +345,8 @@ func (h *AdminHandler) UsageTopProviders(w http.ResponseWriter, r *http.Request)
 			"audio_seconds":      round2(audio),
 			"audio_minutes":      round4(audio / 60),
 			"cost_usd":           round6(cost),
+			"upstream_cost_usd":  round6(upstream),
+			"margin_usd":         marginOf(cost, upstream),
 			"users":              users,
 		})
 	}
@@ -373,6 +380,7 @@ func (h *AdminHandler) UsageTopModels(w http.ResponseWriter, r *http.Request) {
 			COALESCE(SUM(cache_write_tokens), 0) AS cache_write,
 			COALESCE(SUM(audio_seconds), 0)::float8 AS audio_seconds,
 			COALESCE(SUM(total_cost_usd), 0)::float8 AS cost_usd,
+			COALESCE(SUM(upstream_cost_usd), 0)::float8 AS upstream_cost_usd,
 			COUNT(DISTINCT user_id) AS users
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $3
@@ -390,8 +398,8 @@ func (h *AdminHandler) UsageTopModels(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var modelN, provN *string
 		var requests, trans, tt, ti, to, cr, cw, users int64
-		var audio, cost float64
-		if err := rows.Scan(&modelN, &provN, &requests, &trans, &tt, &ti, &to, &cr, &cw, &audio, &cost, &users); err != nil {
+		var audio, cost, upstream float64
+		if err := rows.Scan(&modelN, &provN, &requests, &trans, &tt, &ti, &to, &cr, &cw, &audio, &cost, &upstream, &users); err != nil {
 			continue
 		}
 		m := "unknown"
@@ -420,6 +428,8 @@ func (h *AdminHandler) UsageTopModels(w http.ResponseWriter, r *http.Request) {
 			"audio_seconds":      round2(audio),
 			"audio_minutes":      round4(audio / 60),
 			"cost_usd":           round6(cost),
+			"upstream_cost_usd":  round6(upstream),
+			"margin_usd":         marginOf(cost, upstream),
 			"users":              users,
 		})
 	}
@@ -441,6 +451,7 @@ func (h *AdminHandler) UsageByMonth(w http.ResponseWriter, r *http.Request) {
 		       COUNT(*) AS requests,
 		       COALESCE(SUM(prompt_tokens+completion_tokens), 0) AS tokens,
 		       COALESCE(SUM(total_cost_usd), 0)::float8 AS cost,
+		       COALESCE(SUM(upstream_cost_usd), 0)::float8 AS upstream,
 		       COUNT(DISTINCT user_id) AS users
 		FROM gateway_usage_events
 		WHERE created_at >= $1
@@ -456,12 +467,12 @@ func (h *AdminHandler) UsageByMonth(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var m time.Time
 		var req, tk, usr int64
-		var cost float64
-		if err := rows.Scan(&m, &req, &tk, &cost, &usr); err == nil {
+		var cost, upstream float64
+		if err := rows.Scan(&m, &req, &tk, &cost, &upstream, &usr); err == nil {
 			key := m.Format("2006-01-02")
 			byMonth[key] = map[string]any{
 				"month": key, "requests": req, "tokens_total": tk,
-				"cost_usd": round6(cost), "active_users": usr,
+				"cost_usd": round6(cost), "upstream_cost_usd": round6(upstream), "margin_usd": marginOf(cost, upstream), "active_users": usr,
 			}
 		}
 	}
@@ -474,7 +485,7 @@ func (h *AdminHandler) UsageByMonth(w http.ResponseWriter, r *http.Request) {
 		} else {
 			series = append(series, map[string]any{
 				"month": key, "requests": 0, "tokens_total": 0,
-				"cost_usd": 0.0, "active_users": 0,
+				"cost_usd": 0.0, "upstream_cost_usd": 0.0, "margin_usd": 0.0, "active_users": 0,
 			})
 		}
 		cursor = cursor.AddDate(0, 1, 0)
@@ -2837,12 +2848,13 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 	}
 	{
 		var reqCount, promptTok, complTok, cacheRead, cacheWrite, errCount, distUsers, distModels int64
-		var cost, avgLat float64
+		var cost, upstream, avgLat float64
 		err := h.DB.QueryRow(r.Context(), `
 			SELECT COUNT(*),
 			       COALESCE(SUM(prompt_tokens), 0), COALESCE(SUM(completion_tokens), 0),
 			       COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			       COALESCE(SUM(total_cost_usd), 0)::float8,
+			       COALESCE(SUM(upstream_cost_usd), 0)::float8,
 			       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8,
 			       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != ''),
 			       COUNT(DISTINCT user_id), COUNT(DISTINCT model)
@@ -2850,7 +2862,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			WHERE `+filterWhere+`
 		`, filterArgs...).Scan(
 			&reqCount, &promptTok, &complTok, &cacheRead, &cacheWrite,
-			&cost, &avgLat, &errCount, &distUsers, &distModels,
+			&cost, &upstream, &avgLat, &errCount, &distUsers, &distModels,
 		)
 		if err == nil {
 			summary = map[string]any{
@@ -2860,6 +2872,8 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 				"cache_read_tokens":  cacheRead,
 				"cache_write_tokens": cacheWrite,
 				"cost_usd":           round6(cost),
+				"upstream_cost_usd":  round6(upstream),
+				"margin_usd":         marginOf(cost, upstream),
 				"avg_latency_ms":     round2(avgLat),
 				"errors":             errCount,
 				"distinct_users":     distUsers,
@@ -2885,7 +2899,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT id, created_at, user_id, provider, model, agent_id, agent_role, app_id, external_sid,
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
-		       COALESCE(latency_ms, 0), total_cost_usd, COALESCE(served_by, ''),
+		       COALESCE(latency_ms, 0), total_cost_usd, upstream_cost_usd, COALESCE(served_by, ''),
 		       COALESCE(error_class, ''), kind, attempts,
 		       COALESCE(error_code, ''), upstream_status, COALESCE(error_detail, ''),
 		       trace_id, parent_span_id, usage_source
@@ -2907,7 +2921,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 		userID, provider, model, kind, servedBy, errClass        string
 		agentID, agentRole, appID, sessionID                     *string
 		promptTok, complTok, cacheRead, cacheWrite, latency, att int64
-		cost                                                     float64
+		cost, upstream                                           float64
 		errCode, errDetail                                       string
 		upstreamStatus                                           *int
 		traceID, parentSpanID                                    *string
@@ -2919,7 +2933,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 		if err := rows.Scan(
 			&e.id, &e.createdAt, &e.userID, &e.provider, &e.model, &e.agentID, &e.agentRole, &e.appID, &e.sessionID,
 			&e.promptTok, &e.complTok, &e.cacheRead, &e.cacheWrite,
-			&e.latency, &e.cost, &e.servedBy, &e.errClass, &e.kind, &e.att,
+			&e.latency, &e.cost, &e.upstream, &e.servedBy, &e.errClass, &e.kind, &e.att,
 			&e.errCode, &e.upstreamStatus, &e.errDetail,
 			&e.traceID, &e.parentSpanID, &e.usageSource,
 		); err != nil {
@@ -2951,6 +2965,8 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			"cache_write_tokens": e.cacheWrite,
 			"latency_ms":         e.latency,
 			"cost_usd":           round6(e.cost),
+			"upstream_cost_usd":  round6(e.upstream),
+			"margin_usd":         marginOf(e.cost, e.upstream),
 			"served_by":          e.servedBy,
 			"error_class":        e.errClass,
 			"error_code":         e.errCode,
@@ -2976,6 +2992,8 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
+
+func marginOf(billed, upstream float64) float64 { return round6(round6(billed) - round6(upstream)) }
 
 func round2(v float64) float64 { return roundN(v, 2) }
 func round4(v float64) float64 { return roundN(v, 4) }

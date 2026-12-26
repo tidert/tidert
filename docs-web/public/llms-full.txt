@@ -5539,6 +5539,38 @@ request. Then timelines and top lists by user, provider and model, latency
 percentiles per provider, errors per provider and an hour-by-weekday heatmap.
 Every table can be exported.
 
+### What each call earned
+
+Every call keeps three amounts: what the provider charged, the margin added on
+top, and the price billed to the user. In a trace, a model call shows them as
+**Provider cost**, **Margin** with its percentage, **Billed**, and **Cost
+from**: the provider's bill when the provider reported what it charged, the
+price list otherwise. The **Every request** table shows what each call earned
+under its cost, and its total over the filters.
+
+The admin API gives the same amounts, as `cost_usd` (billed),
+`upstream_cost_usd` (what the provider charged) and `margin_usd` (the
+difference):
+
+| Endpoint | Where |
+|---|---|
+| `GET /admin/usage/summary` | `totals`, over the period |
+| `GET /admin/usage/requests` | each item, and `summary` |
+| `GET /admin/usage/top-models`, `GET /admin/usage/top-providers` | each row |
+| `GET /admin/usage/by-month` | each month |
+| `GET /admin/usage/timeline` | `metric=upstream_cost_usd` or `metric=margin_usd`, per day |
+
+A call's trace span carries `gateway.cost.usd`, `gateway.cost.upstream_usd`,
+`gateway.cost.margin_usd`, `gateway.cost.markup_percent` and
+`gateway.cost.source` (`provider` or `price_list`); calls recorded before this
+version have the first two only. These amounts are written with the call's
+usage, after the answer has left, so they add no time to a call. A user reading
+their own traces through `/v1/traces` sees only `gateway.cost.usd`, the price
+they were billed.
+
+Each amount is rounded to six decimals, and the margin is the difference of
+the two rounded amounts, so billed = provider cost + margin on every row shown.
+
 Each call's duration and the time to its first streamed token are kept to the
 nanosecond, and averages and percentiles are computed from those exact values.
 `GET /admin/usage/latency-stats` and `GET /v1/usage/me/latency-stats` return
