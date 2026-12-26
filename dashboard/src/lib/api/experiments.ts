@@ -21,6 +21,8 @@ export type VariantStats = {
   peak_prompt_tokens: number;
   latency_p50_ms: number;
   latency_p95_ms: number;
+  latency_p50_ns?: number;
+  latency_p95_ns?: number;
 };
 
 export type SessionVariant = { session_id: string; source_session_id?: string; variant: string; calls: number; messages: number; cost_usd: number; peak_prompt_tokens: number; errors: number };

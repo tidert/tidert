@@ -137,11 +137,7 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
   const [draft, setDraft] = useState<RuntimeFlag["value"]>(flag.value);
   const dirty = draft !== flag.value;
   const update = useUpdateRuntimeSetting();
-  // Defaults to TRUE for back-compat: flags without explicit
-  // `implemented` are assumed wired. Gateway-go ships the field
-  // explicitly for every flag in the surfaced list.
-  const wired = flag.implemented !== false;
-  const editable = live && wired;
+  const editable = live;
 
   const onSave = async () => {
     try {
@@ -171,15 +167,6 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
               <Badge variant="secondary" className="gap-1 font-mono text-xs">
                 <RotateCcw className="h-2.5 w-2.5" />
                 restart required
-              </Badge>
-            )}
-            {!wired && (
-              <Badge
-                variant="outline"
-                className="gap-1 border-warning/40 text-warning text-xs"
-                title="The gateway-go runtime does not read this flag yet. Toggling persists to DB but has no effect at request time."
-              >
-                not wired
               </Badge>
             )}
           </div>
