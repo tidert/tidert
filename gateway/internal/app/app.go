@@ -21,6 +21,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/audit"
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/background"
 	"github.com/tidert/tidert/gateway/internal/categories"
@@ -236,6 +237,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	}
 
 	var recorder *usage.Recorder
+	var auditLog *audit.Recorder
 	var traceStore *traces.Store
 	liveWindow := live.NewWindow()
 	liveHub := &live.Hub{Instance: live.InstanceKey(), Registry: live.NewRegistry(), Window: liveWindow}
@@ -278,6 +280,9 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 			log.Info().Int("retention_days", cfg.Traces.RetentionDays).Bool("content", cfg.Traces.Content).Msg("traces are stored and shown in the dashboard")
 		}
 		a.onClose(recorder.Shutdown)
+		auditLog = &audit.Recorder{DB: pool, Instance: live.InstanceKey()}
+		auditLog.Start(ctx)
+		a.onClose(func() { auditLog.Wait(5 * time.Second) })
 	}
 
 	var credRepo *credentials.Repo
@@ -507,6 +512,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		Alerts:        alertEngine,
 		Datasets:      datasetStore,
 		Live:          liveHub,
+		Audit:         auditLog,
 	})
 
 	ok = true

@@ -259,8 +259,10 @@ type Auth struct {
 	Issuers []TrustedIssuer `koanf:"issuers"`
 	// TokenExchange lets a host application's backend trade its user's token
 	// for a short-lived token of the daemon (RFC 8693).
-	TokenExchange TokenExchange `koanf:"token_exchange"`
-	GatewayTokens GatewayTokens `koanf:"gateway_tokens"`
+	TokenExchange        TokenExchange `koanf:"token_exchange"`
+	GatewayTokens        GatewayTokens `koanf:"gateway_tokens"`
+	RefreshURL           string        `koanf:"refresh_url"`
+	AccountGatewayTokens bool          `koanf:"account_gateway_tokens"`
 }
 
 type GatewayTokens struct {

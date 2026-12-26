@@ -1,13 +1,3 @@
-/**
- * TanStack hooks for the gateway runtime settings surface
- * (``/admin/settings/*``).
- *
- * Phase A is read-only: we display every operator-tunable flag and
- * its current value. Toggling still requires an env var change +
- * gateway restart. Phase B will add a PUT endpoint that mutates the
- * live ``Settings`` singleton without restart.
- */
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
@@ -21,8 +11,6 @@ export type RuntimeFlag = {
   editable: boolean;
   min?: number;
   max?: number;
-  restart_required?: boolean;
-  restart_reason?: string;
   implemented?: boolean;
 };
 
@@ -54,15 +42,6 @@ export type RuntimeSettingUpdate = {
   value: boolean | number | string | null;
 };
 
-/**
- * Phase B: persist a flag override. Server-side this writes to the
- * ``gateway_runtime_settings`` table AND mutates the live Settings
- * singleton so the dispatch path picks it up on the next request.
- *
- * In phase A this hook still exists but the endpoint returns 501 if
- * the operator tries to call it; the UI hides the save button while
- * ``live_override_enabled=false``.
- */
 export function useUpdateRuntimeSetting() {
   const qc = useQueryClient();
   return useMutation({

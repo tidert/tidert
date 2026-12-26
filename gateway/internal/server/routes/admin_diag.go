@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/usage"
 	"io"
 	"net/http"
 	"strings"
@@ -26,6 +28,8 @@ type DiagHandler struct {
 	Models      *models.Repo
 	Client      *account.Client
 	HTTPClient  *http.Client
+	Recorder    *usage.Recorder
+	GlobalCost  *globalcost.Tracker
 }
 
 // TestCredential does a real live probe of ONE specific credential - a
@@ -173,98 +177,196 @@ func (h *DiagHandler) TestCredential(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *DiagHandler) TestRoute(w http.ResponseWriter, r *http.Request) {
-	if !h.requireAdmin(w, r) {
-		return
-	}
-	rid := pathParam(r, "route_id")
-	id, err := uuid.Parse(rid)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, errPayload("invalid_id", "route_id must be UUID"))
-		return
-	}
-	var alias string
-	var credID uuid.UUID
-	if err := h.DB.QueryRow(r.Context(), `SELECT model_alias, credential_id FROM gateway_routes WHERE id=$1`, id).Scan(&alias, &credID); err != nil {
-		writeJSON(w, http.StatusNotFound, errPayload("not_found", "route not found"))
-		return
-	}
-	verdict := h.quickProbeAlias(r.Context(), alias)
-	verdict["route_id"] = id.String()
-	verdict["credential_id"] = credID.String()
-	writeJSON(w, http.StatusOK, verdict)
+	h.testRoute(w, r, 30)
 }
 
 func (h *DiagHandler) ProbeRoute(w http.ResponseWriter, r *http.Request) {
+	h.testRoute(w, r, 5)
+}
+
+func (h *DiagHandler) testRoute(w http.ResponseWriter, r *http.Request, maxTok int) {
 	if !h.requireAdmin(w, r) {
 		return
 	}
-	rid := pathParam(r, "route_id")
-	id, err := uuid.Parse(rid)
+	id, err := uuid.Parse(pathParam(r, "route_id"))
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_id", "route_id must be UUID"))
 		return
 	}
-	var alias string
-	if err := h.DB.QueryRow(r.Context(), `SELECT model_alias FROM gateway_routes WHERE id=$1`, id).Scan(&alias); err != nil {
-		writeJSON(w, http.StatusNotFound, errPayload("not_found", "route not found"))
+	t, status, msg := h.diagTarget(r.Context(), "", id.String())
+	if status != http.StatusOK {
+		writeJSON(w, status, errPayload(map[bool]string{true: "not_found", false: "not_configured"}[status == http.StatusNotFound], msg))
 		return
 	}
-	verdict := h.quickProbeAlias(r.Context(), alias)
-	verdict["route_id"] = id.String()
-	writeJSON(w, http.StatusOK, verdict)
+	out := h.diagCall(r, t, msg, nil, "Reply with the single word OK.", maxTok, nil)
+	out["route_id"] = id.String()
+	writeJSON(w, http.StatusOK, out)
 }
 
-func (h *DiagHandler) quickProbeAlias(ctx context.Context, alias string) map[string]any {
-	started := time.Now()
+type diagTarget struct {
+	alias    string
+	routeID  string
+	model    *models.Model
+	resolved credentials.Resolved
+	provider string
+	real     string
+}
+
+func (h *DiagHandler) diagTarget(ctx context.Context, alias, routeID string) (diagTarget, int, string) {
+	t := diagTarget{alias: alias, routeID: routeID}
 	if h.Models == nil || h.Credentials == nil || h.Client == nil {
-		return map[string]any{"ok": false, "error": "dependencies not configured"}
+		return t, http.StatusServiceUnavailable, "the gateway has no model catalogue, key store or upstream client"
 	}
-	m, err := h.Models.Get(ctx, alias)
-	if err != nil {
-		return map[string]any{"ok": false, "error": "model not configured: " + err.Error()}
+	if routeID != "" {
+		id, err := uuid.Parse(routeID)
+		if err != nil {
+			return t, http.StatusBadRequest, "route_id must be UUID"
+		}
+		a, res, err := h.Credentials.ResolveRoute(ctx, id)
+		if a == "" {
+			return t, http.StatusNotFound, "route not found"
+		}
+		t.alias = a
+		if err != nil {
+			return t, http.StatusOK, err.Error()
+		}
+		t.resolved = res
 	}
-	resolved, err := h.Credentials.ResolveForProvider(ctx, alias, m.ProviderSlug)
-	if err != nil {
-		return map[string]any{"ok": false, "error": "credential not resolved: " + err.Error()}
+	if m, err := h.Models.Get(ctx, t.alias); err == nil {
+		mm := m
+		t.model = &mm
+	} else if routeID == "" {
+		return t, http.StatusNotFound, fmt.Sprintf("no model named %q in the catalogue", t.alias)
 	}
-	credCtx := credentials.WithResolved(ctx, resolved)
-	bfCtx := schemas.NewBifrostContext(credCtx, time.Now().Add(30*time.Second))
+	if routeID == "" {
+		res, err := h.Credentials.ResolveForProvider(ctx, t.alias, t.model.ProviderSlug)
+		if err != nil {
+			return t, http.StatusOK, "no active key can serve " + t.alias + ": " + err.Error()
+		}
+		t.resolved = res
+	}
+	t.provider = t.resolved.ProviderSlug
+	if t.provider == "" && t.model != nil {
+		t.provider = t.model.ProviderSlug
+	}
+	t.real = t.resolved.RealModelID
+	if t.real == "" && t.model != nil {
+		t.real = t.model.RealModelID
+	}
+	return t, http.StatusOK, ""
+}
+
+func (h *DiagHandler) diagCall(r *http.Request, t diagTarget, failure string, system *string, prompt string, maxTok int, temperature *float64) map[string]any {
+	out := map[string]any{
+		"ok": false, "model_alias": t.alias, "alias": t.alias,
+		"provider": t.provider, "provider_slug": t.provider,
+		"real_model": t.real, "real_model_id": t.real,
+		"credential_id": nullableStr(t.resolved.CredentialID), "credential_label": nullableStr(t.resolved.Label),
+		"route_id": nullableStr(t.routeID), "latency_ms": int64(0),
+	}
+	if failure != "" {
+		out["error"] = failure
+		return out
+	}
+	credCtx := credentials.WithResolved(r.Context(), t.resolved)
+	bfCtx := schemas.NewBifrostContext(credCtx, time.Now().Add(60*time.Second))
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, credCtx)
-	hello := "ping"
-	maxTok := 5
-	resp, bfErr := h.Client.ChatCompletionRequest(bfCtx, &schemas.BifrostChatRequest{
-		Provider: schemas.ModelProvider(m.ProviderSlug),
-		Model:    m.RealModelID,
-		Input: []schemas.ChatMessage{{
-			Role:    "user",
-			Content: &schemas.ChatMessageContent{ContentStr: &hello},
-		}},
-		Params: &schemas.ChatParameters{MaxCompletionTokens: &maxTok},
-	})
+	if needsRawResponse(t.provider) {
+		bfCtx.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
+		bfCtx.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
+	}
+	var input []schemas.ChatMessage
+	if system != nil && strings.TrimSpace(*system) != "" {
+		sys := *system
+		input = append(input, schemas.ChatMessage{Role: "system", Content: &schemas.ChatMessageContent{ContentStr: &sys}})
+	}
+	input = append(input, schemas.ChatMessage{Role: "user", Content: &schemas.ChatMessageContent{ContentStr: &prompt}})
+	req := &schemas.BifrostChatRequest{
+		Provider: schemas.ModelProvider(t.provider),
+		Model:    t.real,
+		Input:    input,
+		Params:   &schemas.ChatParameters{MaxCompletionTokens: &maxTok, Temperature: temperature},
+	}
+	started := time.Now()
+	resp, bfErr := h.Client.ChatCompletionRequest(bfCtx, req)
 	elapsed := time.Since(started)
-	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
+	out["latency_ms"], out["latency_ns"] = elapsed.Milliseconds(), elapsed.Nanoseconds()
+	h.recordDiag(r, req, started, t.model, resp, bfErr)
 	if bfErr != nil {
-		return map[string]any{
-			"ok": false, "alias": alias, "provider_slug": m.ProviderSlug,
-			"real_model_id": m.RealModelID, "latency_ms": latency, "latency_ns": latencyNS,
-			"error": errMessage(bfErr),
+		out["error"] = errMessageBf(bfErr)
+		if bfErr.Error != nil && bfErr.Error.Type != nil && *bfErr.Error.Type == schemas.ProviderConnectionFailed {
+			out["error_class"] = "connection"
+			if bfErr.Error.Error != nil {
+				out["error"] = errMessageBf(bfErr) + ": " + bfErr.Error.Error.Error()
+			}
+		} else if bfErr.StatusCode != nil {
+			out["http_status"] = *bfErr.StatusCode
+			out["upstream_status"] = *bfErr.StatusCode
+		}
+		return out
+	}
+	out["ok"] = true
+	text := ""
+	if resp != nil && len(resp.Choices) > 0 && resp.Choices[0].Message != nil && resp.Choices[0].Message.Content != nil && resp.Choices[0].Message.Content.ContentStr != nil {
+		text = *resp.Choices[0].Message.Content.ContentStr
+	}
+	out["response_preview"] = text
+	if resp != nil && resp.Usage != nil {
+		in, o := resp.Usage.PromptTokens, resp.Usage.CompletionTokens
+		out["input_tokens"], out["output_tokens"], out["total_tokens"] = in, o, in+o
+		out["prompt_tokens"], out["completion_tokens"] = in, o
+		if t.model != nil {
+			out["cost_usd"] = round6(t.model.ListPrice(models.Usage{PromptTokens: in, CompletionTokens: o}))
 		}
 	}
-	out := map[string]any{
-		"ok": true, "alias": alias, "provider_slug": m.ProviderSlug,
-		"real_model_id": m.RealModelID, "latency_ms": latency, "latency_ns": latencyNS,
-	}
-	if resp != nil && resp.Usage != nil {
-		out["prompt_tokens"] = resp.Usage.PromptTokens
-		out["completion_tokens"] = resp.Usage.CompletionTokens
+	if resp != nil {
+		out["raw_response"] = bifrostToLiteLLM(resp)
 	}
 	return out
+}
+
+func (h *DiagHandler) recordDiag(r *http.Request, req *schemas.BifrostChatRequest, started time.Time, m *models.Model, resp *schemas.BifrostChatResponse, bfErr *schemas.BifrostError) {
+	if h.Recorder == nil {
+		return
+	}
+	uid := userIDFromCtx(r)
+	if uid == "" {
+		return
+	}
+	errClass := ""
+	if bfErr != nil {
+		errClass = "upstream_error"
+		if bfErr.IsBifrostError {
+			errClass = "gateway_error"
+		}
+	}
+	event := buildEvent(uid, req, started, errClass)
+	event.Kind = "diagnostic"
+	attachAPIKeyID(&event, r)
+	reported := 0.0
+	if resp != nil && resp.Usage != nil {
+		event.PromptTokens = resp.Usage.PromptTokens
+		event.CompletionTokens = resp.Usage.CompletionTokens
+		if d := resp.Usage.PromptTokensDetails; d != nil {
+			event.CacheReadTokens = d.CachedReadTokens
+			event.CacheWriteTokens = d.CachedWriteTokens
+		}
+		event.EffectiveTokensTotal = event.PromptTokens + event.CompletionTokens
+		reported = reportedCost(resp.Usage, resp.ExtraFields)
+	}
+	attachCost(&event, m, reported)
+	enrichEventError(&event, bfErr)
+	h.Recorder.Record(event)
+	if h.GlobalCost != nil && event.UpstreamCostUSD > 0 {
+		h.GlobalCost.Record(event.UpstreamCostUSD)
+	}
 }
 
 type quickChatRequest struct {
 	Model       string           `json:"model"`
 	Message     string           `json:"message"`
+	System      *string          `json:"system"`
 	Messages    []map[string]any `json:"messages"`
 	MaxTokens   int              `json:"max_tokens"`
 	Temperature *float64         `json:"temperature"`
@@ -281,137 +383,52 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 		badJSON(w, err)
 		return
 	}
-	if body.Model == "" {
-		writeJSON(w, http.StatusBadRequest, errPayload("missing_field", "model"))
+	if body.Model == "" && body.RouteID == "" {
+		writeJSON(w, http.StatusBadRequest, errPayload("missing_field", "model or route_id"))
+		return
+	}
+	if len(body.Tools) > 0 {
+		writeJSON(w, http.StatusBadRequest, errPayload("unsupported", "a test call sends no tools"))
 		return
 	}
 	if body.MaxTokens <= 0 || body.MaxTokens > 4000 {
-		body.MaxTokens = 64
-	}
-	started := time.Now()
-	if h.Client == nil {
-		writeJSON(w, http.StatusServiceUnavailable, errPayload("not_configured", "client unavailable"))
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_field", "max_tokens must be between 1 and 4000"))
 		return
 	}
-
-	providerSlug := ""
-	realModelID := body.Model
-	var modelAlias string = body.Model
-	if h.Models != nil {
-		if m, err := h.Models.Get(r.Context(), body.Model); err == nil {
-			providerSlug = m.ProviderSlug
-			realModelID = m.RealModelID
-		}
-	}
-	if providerSlug == "" {
-		if idx := indexOf(body.Model, "/"); idx > 0 {
-			providerSlug = body.Model[:idx]
-			realModelID = body.Model[idx+1:]
-		}
-	}
-	if providerSlug == "" {
-		writeJSON(w, http.StatusNotFound, map[string]any{
-			"detail": map[string]any{
-				"code":     "model_not_provided_by_tide",
-				"category": "configuration",
-				"provider": "unknown",
-				"model":    body.Model,
-			},
-		})
+	if body.Temperature != nil && (*body.Temperature < 0 || *body.Temperature > 2) {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_field", "temperature must be between 0 and 2"))
 		return
 	}
-
-	ctx := r.Context()
-	if h.Credentials != nil {
-		if cred, err := h.Credentials.ResolveForProvider(r.Context(), body.Model, providerSlug); err == nil {
-			ctx = credentials.WithResolved(ctx, cred)
+	prompt, system := body.Message, body.System
+	for _, m := range body.Messages {
+		c, _ := m["content"].(string)
+		switch m["role"] {
+		case "system":
+			if system == nil {
+				system = &c
+			}
+		case "user":
+			prompt = c
 		}
 	}
-	bfCtx := schemas.NewBifrostContext(ctx, time.Now().Add(30*time.Second))
-	defer bfCtx.Cancel()
-	applyOAuthHeaders(bfCtx, ctx)
-
-	prompt := body.Message
-	if prompt == "" && len(body.Messages) > 0 {
-		if s, ok := body.Messages[len(body.Messages)-1]["content"].(string); ok {
-			prompt = s
-		}
-	}
-	if prompt == "" {
-		prompt = "ping"
-	}
-	maxTok := body.MaxTokens
-	resp, bfErr := h.Client.ChatCompletionRequest(bfCtx, &schemas.BifrostChatRequest{
-		Provider: schemas.ModelProvider(providerSlug),
-		Model:    realModelID,
-		Input: []schemas.ChatMessage{{
-			Role:    "user",
-			Content: &schemas.ChatMessageContent{ContentStr: &prompt},
-		}},
-		Params: &schemas.ChatParameters{MaxCompletionTokens: &maxTok, Temperature: body.Temperature},
-	})
-	elapsed := time.Since(started)
-	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
-	if bfErr != nil {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":              false,
-			"model_alias":     modelAlias,
-			"error":           errMessageBf(bfErr),
-			"error_class":     "upstream_error",
-			"error_hint":      errMessageBf(bfErr),
-			"upstream_status": 0,
-			"latency_ms":      latency, "latency_ns": latencyNS,
-		})
+	if strings.TrimSpace(prompt) == "" {
+		writeJSON(w, http.StatusBadRequest, errPayload("missing_field", "message"))
 		return
 	}
-	text := ""
-	if resp != nil && len(resp.Choices) > 0 && resp.Choices[0].Message != nil && resp.Choices[0].Message.Content != nil {
-		if resp.Choices[0].Message.Content.ContentStr != nil {
-			text = *resp.Choices[0].Message.Content.ContentStr
+	t, status, msg := h.diagTarget(r.Context(), body.Model, body.RouteID)
+	if status != http.StatusOK {
+		code := map[int]string{http.StatusBadRequest: "invalid_id", http.StatusServiceUnavailable: "not_configured"}[status]
+		if code == "" {
+			code = "not_found"
 		}
+		writeJSON(w, status, errPayload(code, msg))
+		return
 	}
-	var inTok, outTok, totalTok int
-	if resp != nil && resp.Usage != nil {
-		inTok = resp.Usage.PromptTokens
-		outTok = resp.Usage.CompletionTokens
-		totalTok = inTok + outTok
-	}
-	_ = totalTok
-	cost := 0.0
-	if h.Models != nil {
-		if m, err := h.Models.Get(r.Context(), modelAlias); err == nil {
-			cost = m.ComputeCost(inTok, outTok, 0, 0, 0)
-		}
-	}
-	raw := map[string]any{}
-	if resp != nil {
-		raw = bifrostToLiteLLM(resp)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":            true,
-		"model_alias":   modelAlias,
-		"provider":      providerSlug,
-		"real_model":    realModelID,
-		"input_tokens":  inTok,
-		"output_tokens": outTok,
-		"cost_usd":      round6(cost),
-		"latency_ms":    latency, "latency_ns": latencyNS,
-		"response_preview": text,
-		"served_by":        providerSlug,
-		"attempts":         1,
-		"route_id":         nullableStr(body.RouteID),
-		"failover_trail":   []string{},
-		"raw_response":     raw,
-	})
-}
-
-func indexOf(s, sub string) int {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
-	}
-	return -1
+	out := h.diagCall(r, t, msg, system, prompt, body.MaxTokens, body.Temperature)
+	out["served_by"] = t.provider
+	out["attempts"] = 1
+	out["failover_trail"] = []string{}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func errMessageBf(bfErr *schemas.BifrostError) string {
@@ -429,66 +446,48 @@ func (h *DiagHandler) RefreshCache(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t0 := time.Now()
-
-	// Reload Bifrost provider catalogue (custom providers registered via DB).
-	_ = account.Reload(r.Context())
-
-	// Invalidate per-credential decrypted cache so the next dispatch reads
-	// the latest DB state (label / status / live_pool / secret).
+	failed := map[string]string{}
+	if err := account.Reload(r.Context()); err != nil {
+		failed["providers"] = err.Error()
+	}
 	if h.Credentials != nil {
 		h.Credentials.InvalidateAll()
 	}
 	if h.Models != nil {
 		h.Models.InvalidateAll()
+		h.Models.ReloadSettings(r.Context())
 	}
-
-	plansReloaded := 0
 	if h.Plans != nil {
-		_ = h.Plans.ReloadPlans(r.Context())
+		if err := h.Plans.ReloadPlans(r.Context()); err != nil {
+			failed["plans"] = err.Error()
+		}
 	}
+	cache := map[string]int{}
+	plans := 0
 	if h.DB != nil {
-		_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_plans`).Scan(&plansReloaded)
-	}
-
-	cache := map[string]int{
-		"providers":   0,
-		"credentials": 0,
-		"models":      0,
-		"routes":      0,
-	}
-	if h.DB != nil {
-		countQueries := []struct {
-			key string
-			sql string
-		}{
+		for _, q := range []struct{ key, sql string }{
 			{"providers", `SELECT COUNT(*) FROM gateway_providers WHERE archived_at IS NULL`},
-			{"credentials", `SELECT COUNT(*) FROM gateway_credentials`},
+			{"credentials", `SELECT COUNT(*) FROM gateway_credentials WHERE status = 'active'`},
 			{"models", `SELECT COUNT(*) FROM gateway_models WHERE archived_at IS NULL`},
 			{"routes", `SELECT COUNT(*) FROM gateway_routes`},
-		}
-		for _, q := range countQueries {
+			{"plans", `SELECT COUNT(*) FROM gateway_plans WHERE archived_at IS NULL`},
+		} {
 			var n int
-			if err := h.DB.QueryRow(r.Context(), q.sql).Scan(&n); err == nil {
-				cache[q.key] = n
+			if err := h.DB.QueryRow(r.Context(), q.sql).Scan(&n); err != nil {
+				failed[q.key] = err.Error()
+				continue
 			}
+			cache[q.key] = n
 		}
+		plans = cache["plans"]
 	}
-
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":         true,
+		"ok":         len(failed) == 0,
 		"latency_ms": time.Since(t0).Milliseconds(), "latency_ns": time.Since(t0).Nanoseconds(),
-		"plans_reloaded": plansReloaded,
+		"plans_reloaded": plans,
 		"cache":          cache,
-	})
-}
-
-func (h *DiagHandler) QuickTranscribe(w http.ResponseWriter, r *http.Request) {
-	if !h.requireAdmin(w, r) {
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"note":   "POST /v1/audio/transcriptions multipart instead",
-		"models": "use /admin/models filter by kind=audio",
+		"failed":         failed,
+		"instance":       instanceID(),
 	})
 }
 

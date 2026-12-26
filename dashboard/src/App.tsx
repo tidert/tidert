@@ -15,7 +15,6 @@ import Routing from "./pages/Routing";
 import Plans from "./pages/Plans";
 import Users from "./pages/Users";
 import UserDetail from "./pages/UserDetail";
-import Diagnostics from "./pages/Diagnostics";
 import Usage from "./pages/Usage";
 import SettingsPage from "./pages/Settings";
 import AppDetail from "./pages/AppDetail";
@@ -29,7 +28,6 @@ import Datasets, { DatasetDetail } from "./pages/Datasets";
 import TracesList from "./pages/TracesList";
 import TraceDetail from "./pages/TraceDetail";
 import ApiKeys from "./pages/ApiKeys";
-import Pivot from "./pages/Pivot";
 import Compare from "./pages/Compare";
 import Audit from "./pages/Audit";
 import NotFound from "./pages/NotFound.tsx";
@@ -76,7 +74,7 @@ const App = () => (
               <Route path="/users" element={<Users />} />
               <Route path="/users/:userId" element={<UserDetail />} />
               <Route path="/usage" element={<Usage />} />
-              <Route path="/diagnostics" element={<Diagnostics />} />
+              <Route path="/diagnostics" element={<Navigate to="/settings?tab=diagnostics" replace />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/apps" element={<AppsList />} />
               <Route path="/apps/:appId" element={<AppDetail />} />
@@ -91,7 +89,7 @@ const App = () => (
               <Route path="/datasets/:id" element={<DatasetDetail />} />
               <Route path="/traces/:traceId" element={<TraceDetail />} />
               <Route path="/api-keys" element={<ApiKeys />} />
-              <Route path="/pivot" element={<Pivot />} />
+              <Route path="/pivot" element={<Navigate to="/usage?tab=pivot" replace />} />
               <Route path="/compare" element={<Compare />} />
               <Route path="/audit" element={<Audit />} />
               {extensionRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}

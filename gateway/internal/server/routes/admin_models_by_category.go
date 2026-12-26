@@ -2,8 +2,9 @@ package routes
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/rs/zerolog/log"
+	"github.com/jackc/pgx/v5"
 	"net/http"
 	"sort"
 
@@ -333,6 +334,17 @@ func (h *AdminModelsByCategoryHandler) WireModelToCategory(w http.ResponseWriter
 
 	ctx := r.Context()
 
+	var provCompat string
+	var provBase *string
+	if err := h.DB.QueryRow(ctx, `SELECT compat, base_url FROM gateway_providers WHERE slug = $1 AND archived_at IS NULL`, body.ProviderSlug).Scan(&provCompat, &provBase); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeJSON(w, http.StatusNotFound, errPayload("not_found", "no provider "+body.ProviderSlug))
+			return
+		}
+		writeDBError(w, r, err)
+		return
+	}
+
 	// 1. Find the highest existing priority for this alias so we can
 	// extend (not re-number) on a re-wire of the same alias.
 	var maxPriority *int
@@ -451,8 +463,7 @@ func (h *AdminModelsByCategoryHandler) WireModelToCategory(w http.ResponseWriter
 			body.CostPerKCacheReadTokens, body.CostPerKCacheWriteTokens,
 			body.TokenMultiplier, body.MaxContextTokens)
 		if err != nil {
-			log.Error().Err(err).Str("path", r.URL.Path).Msg("request failed")
-			writeJSON(w, http.StatusInternalServerError, errPayload("db_model_insert", err.Error()))
+			writeDBError(w, r, err)
 			return
 		}
 		resp.ModelCreated = true
@@ -471,21 +482,19 @@ func (h *AdminModelsByCategoryHandler) WireModelToCategory(w http.ResponseWriter
 		_, err := tx.Exec(ctx, `
 			INSERT INTO gateway_routes
 				(id, model_alias, credential_id, priority, provider_slug,
-				 real_model_id, dispatch_headers, updated_at)
-			VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''), '{}'::jsonb, NOW())
+				 real_model_id, compat, base_url, dispatch_headers, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '{}'::jsonb, NOW())
 			ON CONFLICT DO NOTHING
-		`, id, body.Alias, credUUID, e.Priority, body.ProviderSlug, body.RealModelID)
+		`, id, body.Alias, credUUID, e.Priority, body.ProviderSlug, body.RealModelID, provCompat, provBase)
 		if err != nil {
-			log.Error().Err(err).Str("path", r.URL.Path).Msg("request failed")
-			writeJSON(w, http.StatusInternalServerError, errPayload("db_route_insert", err.Error()))
+			writeDBError(w, r, err)
 			return
 		}
 		resp.RoutesCreated++
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		log.Error().Err(err).Str("path", r.URL.Path).Msg("request failed")
-		writeJSON(w, http.StatusInternalServerError, errPayload("db_commit", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 

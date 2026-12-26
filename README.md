@@ -39,7 +39,7 @@ Your product exposes its tools over MCP and its users through token exchange, st
 
 TideRT has been developed for more than a year and already runs a good number of agents in production, behind the commercial products of the team that writes it. We open-sourced it in December 2026, so this repository's history starts there: the earlier history stayed private. The versions are still 0.x because the public API is settling, not because the code is new.
 
-One runtime on a 4-core machine carries **2,000 simultaneous conversations with no error**, at 3 to 7 times the throughput of LangGraph on the same agent and the same model. The benchmark is public and you can run it yourself: [runtime/bench](runtime/bench), [results](runtime/bench/results/2026-12-23-github-runner.md).
+One runtime on a 4-core machine carries **5,000 simultaneous conversations with no error**, at 2.6 to 4.4 times the throughput of LangGraph on Postgres and 5 to 13 times on SQLite, with the same agent and the same model. The benchmark is public and you can run it yourself: [runtime/bench](runtime/bench), [results](runtime/bench/results/2026-12-26-github-runner.md).
 
 ## Quick start
 

@@ -48,6 +48,7 @@ type Config struct {
 	MasterKey            string
 	CredentialTTLSeconds int
 	CORSAllowOrigins     []string
+	AuditPrefixes        []string
 
 	// Per-user rate limiter (post-auth). Sized for legitimate dashboard
 	// polling + concurrent chats. Defaults are deliberately permissive
@@ -190,6 +191,7 @@ func Load() Config {
 				"http://127.0.0.1:5173,http://127.0.0.1:8080,"+
 				"http://127.0.0.1:8081,http://127.0.0.1:8082",
 		)),
+		AuditPrefixes: auditPrefixes(getString("TIDE_GATEWAY_AUDIT_PREFIXES", "/admin/,/v1/internal/,/v1/api-keys,/v1/projects/,/v1/billing/")),
 		AppURL:        getString("TIDE_GATEWAY_APP_URL", ""),
 		MetricsToken:  getString("TIDE_GATEWAY_METRICS_TOKEN", ""),
 		MetricsPublic: getString("TIDE_GATEWAY_METRICS_PUBLIC", "") == "1",
@@ -212,7 +214,7 @@ func Load() Config {
 		GlobalCostCapUSD: getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
 		GlobalCostPeriod: getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
 
-		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", ""),
+		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", "on"),
 		PriceCheckInterval: getDuration("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),
 		PriceDriftPercent:  getFloat("TIDE_GATEWAY_PRICE_DRIFT_PERCENT", 5),
 
@@ -268,6 +270,13 @@ func getFloat(key string, fallback float64) float64 {
 // tolerant of a real-world env loader bug we hit on dev (bash
 // strips `"` around JSON arrays, breaking the issuer match silently
 // and returning 401 on every admin call).
+func auditPrefixes(raw string) []string {
+	if strings.EqualFold(strings.TrimSpace(raw), "off") {
+		return nil
+	}
+	return parseJSONStringList(raw)
+}
+
 func parseJSONStringList(raw string) []string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
