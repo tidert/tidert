@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, ChevronDown, ChevronRight, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X } from "lucide-react";
@@ -87,7 +88,7 @@ function CredTestButton({ credId }: { credId: string }) {
     try {
       const r = await test.mutateAsync(credId);
       if (r.ok) {
-        toast.success(`Reached ${r.provider} in ${r.latency_ms}ms`);
+        toast.success(`Reached ${r.provider} in ${dur(exactMs(r))}`);
       } else {
         toast.error(`Test failed: ${r.error || "unknown"}`);
       }
