@@ -38,6 +38,7 @@
 
 - [Access: API keys, runtime tokens and the admin key](https://tidert.dev/docs/gateway/access): Three kinds of callers reach the gateway, each with its own credential.
 - [Gateway configuration](https://tidert.dev/docs/gateway/configuration): The gateway reads its configuration from environment variables, read once at start. Everything else (providers, keys, models, routes, plans, alerts, settings) lives in its database and is changed from the dashboard or the admin API, without a restart.
+- [The dashboard: open it, sign in, put your brand on it](https://tidert.dev/docs/gateway/dashboard): The dashboard is the gateway's admin page: providers, keys, models, routing, spend and traces.
 - [Model gateway](https://tidert.dev/docs/gateway/gateway-index): The TideRT gateway sits between your agents and the model providers. Every model call goes through it, so it is the one place where you choose which models exist, hold the provider keys, decide who may spend how much, and see what every call did and cost.
 - [Get started with the gateway](https://tidert.dev/docs/gateway/get-started): This page takes you from nothing to a first call that you can see, with its cost, in the dashboard. It takes about ten minutes.
 - [Providers, models and routing](https://tidert.dev/docs/gateway/models-and-routing): Four pages decide where a call goes: Providers (the upstream APIs), Credentials (their keys), Models (the aliases your clients call, and their prices) and Routing (which key serves which alias, in whi
@@ -143,6 +144,7 @@
 - [Replay a conversation on a new runtime or model](https://tidert.dev/docs/howtos/replay-a-conversation): A replay sends the user messages of a past conversation again, in order, to a new conversation, to compare a new runtime version, model or prompt with the original on the same work.
 - [Your agent on Telegram, from zero](https://tidert.dev/docs/howtos/telegram-agent): In this guide you write an agent and talk to it on Telegram. It runs on your computer: you need no server, no public address and no code of your own.
 - [How to use your existing users (Supabase, Auth0, Clerk…)](https://tidert.dev/docs/howtos/use-your-existing-users): Your product already signs its users in, with Supabase, Auth0, Clerk, Keycloak, Okta or its own server.
+- [Your agent on WhatsApp, from zero](https://tidert.dev/docs/howtos/whatsapp-agent): In this guide you write an agent and talk to it on WhatsApp, then you open it to the users of your product with your own number. You need no code for the first part, and no copy of TideRT's source.
 - [How to write a channel](https://tidert.dev/docs/howtos/write-a-channel): A channel lets people write to agents from one messaging platform. You can write one in any language, without changing the runtime. In this guide you read a complete channel in Python, check it and install it. It takes about 30 minutes.
 - [How to write a module](https://tidert.dev/docs/howtos/write-a-module): A module gives your agents new tools.
 
@@ -155,7 +157,7 @@
 - [bash Module](https://tidert.dev/docs/reference/modules/bash): Run shell commands from the session workdir.
 - [browser Module](https://tidert.dev/docs/reference/modules/browser): Drive a real browser session - open, act, read.
 - [catalog Module](https://tidert.dev/docs/reference/modules/catalog): Discover the real modules and tools available, with exact params.
-- [channels Module](https://tidert.dev/docs/reference/modules/channels): Background I/O adapters; catalog stub, no send_message tool family.
+- [channels Module](https://tidert.dev/docs/reference/modules/channels): What brings messages and events to an app.
 - [connector Module](https://tidert.dev/docs/reference/modules/connector): Native connectors (Gmail, Slack, Google Sheets, …) as agent tools.
 - [context_builder Module](https://tidert.dev/docs/reference/modules/context_builder): Auto-loaded meta-tools and primitives (search, execute, parallel, background, ask_user, ...).
 - [database Module](https://tidert.dev/docs/reference/modules/database): SQL/NoSQL connections - connect, query, disconnect.

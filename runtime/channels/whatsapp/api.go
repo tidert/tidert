@@ -7,13 +7,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tidert/tidert/runtime/pkg/channel"
@@ -302,25 +305,38 @@ func metaHost(address string) bool {
 }
 
 func (a *account) post(ctx context.Context, path string, body, out any) error {
-	raw, err := json.Marshal(body)
+	return a.graph(ctx, http.MethodPost, "/"+a.phoneID+path, body, out)
+}
+
+func (a *account) graph(ctx context.Context, method, path string, body, out any) error {
+	var sent io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		sent = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, a.api+path, sent)
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.api+"/"+a.phoneID+path, bytes.NewReader(raw))
-	if err != nil {
-		return err
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Content-Type", "application/json")
 	return a.do(req, out)
 }
 
 func (a *account) do(req *http.Request, out any) error {
-	req.Header.Set("Authorization", "Bearer "+a.token)
+	if a.token != "" {
+		req.Header.Set("Authorization", "Bearer "+a.token)
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return channel.Temporary(0, "WhatsApp does not answer: %v", cause(err))
 	}
 	defer func() { _ = res.Body.Close() }()
+	a.checkVersion(res.Header)
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
 		return channel.Temporary(0, "WhatsApp's answer was cut: %v", err)
@@ -335,6 +351,43 @@ func (a *account) do(req *http.Request, out any) error {
 		return channel.Temporary(0, "WhatsApp's answer is not the expected JSON")
 	}
 	return nil
+}
+
+// owned checks that the token opens the number. Without it, whoever knows the id of a number could connect it and read
+// what its customers write.
+func (a *account) owned(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.api+"/"+a.phoneID+"?fields=id", nil)
+	if err != nil {
+		return err
+	}
+	var got struct {
+		ID string `json:"id"`
+	}
+	if err := a.do(req, &got); err != nil {
+		return err
+	}
+	if got.ID != a.phoneID {
+		return channel.Errorf(channel.CodeConfig, "this access token does not open the number %s", a.phoneID)
+	}
+	return nil
+}
+
+var (
+	versionForm = regexp.MustCompile(`^v[0-9]+\.[0-9]+$`)
+	// versionsTold holds what checkVersion has already said: once for all the numbers.
+	versionsTold sync.Map
+)
+
+// checkVersion says when Meta answers with another version than the one asked for. It does so without an error once a
+// version has expired, about two years after its release, and answers may then have another shape.
+func (a *account) checkVersion(answer http.Header) {
+	used := answer.Get("Facebook-Api-Version")
+	if used == "" || used == a.version {
+		return
+	}
+	if _, told := versionsTold.LoadOrStore(a.version+" "+used, true); !told {
+		log.Printf("instance %s: Meta answers with the version %s of its API and not with %s, which has expired or does not exist: set api_version", a.id, used, a.version)
+	}
 }
 
 // cause leaves out the address, which names the number.

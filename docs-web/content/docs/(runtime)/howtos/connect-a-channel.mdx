@@ -3,8 +3,8 @@ title: "How to connect a messaging channel"
 description: "People can write to your agent from a messaging platform. In this guide you connect a channel to an app, say who each person is, and give the agent what your product knows about them. It takes about 15 minutes."
 ---
 
-Starting from nothing? [Your agent on Telegram, from zero](/docs/howtos/telegram-agent) goes from the installation to the first
-answer.
+Starting from nothing? [Your agent on WhatsApp](/docs/howtos/whatsapp-agent) and [your agent on Telegram](/docs/howtos/telegram-agent) go from
+the installation to the first answer.
 
 Experimental: channels as plugins need the `channel_plugins` [feature gate](/docs/versioning), and may change.
 
@@ -48,7 +48,8 @@ directory. Copy it to `~/.tide/channels/<name>/<version>/`:
 
 ```bash
 mkdir -p ~/.tide/channels/chatbox
-cp -r runtime/pkg/channel/examples/chatbox ~/.tide/channels/chatbox/1.0.0
+git clone --depth 1 https://github.com/tidert/tidert.git
+cp -r tidert/runtime/pkg/channel/examples/chatbox ~/.tide/channels/chatbox/1.0.0
 ```
 
 `chatbox` is an example channel in Python, for a platform that posts JSON. An upgrade of the runtime never writes in
@@ -72,11 +73,12 @@ tools:
               users: { mode: linked }
 ```
 
-Then set the secrets, for an app named `support`:
+Then set the secrets, for an app named `support`. Each command asks for its value, so that it does not stay in the history of
+your terminal:
 
 ```bash
-tide secret set support CHATBOX_TOKEN <the platform's token>
-tide secret set support PROJECT_KEY sk_...
+tide secret set support CHATBOX_TOKEN
+tide secret set support PROJECT_KEY
 ```
 
 - `channel` is the name and the version: `chatbox@1` takes the highest installed `1.x.y`, read when `tide-background` starts.
@@ -95,7 +97,7 @@ https://agents.example.com/channels/support.chat
 A platform names a person by its own id, such as a phone number. Your server tells the runtime, once, which user that
 is. The runtime keeps it: no request goes to your server when the person writes.
 
-**You know the sender's id.** Link it:
+**You know the sender's id**, and your product has proof that it is theirs, such as a code sent to their number. Link it:
 
 ```bash
 curl -X PUT "https://agents.example.com/v1/channels/support.chat/links/33612345678" \
@@ -312,8 +314,9 @@ worked) and `bad_code_text` (it did not).
 
 ### Decide on each message
 
-Links are enough for most products. Use `resolver` when your server must see each message first, for example to answer
-some of them without the agent. It adds the time of one request to each message.
+Links are enough when the agent has no tool that acts for the person. Use `resolver` when its tools read or change the data
+of the person who writes: your server then gives a token of that person with each message, and the tools run with their
+rights. It also lets your server answer some messages without the agent. It adds the time of one request to each message.
 
 ```yaml
 users:
@@ -324,7 +327,16 @@ users:
 ```
 
 The runtime posts the sender, the user it knows for them and the message, signed as the
-[Standard Webhooks](https://www.standardwebhooks.com) specification says. Your server answers one of these:
+[Standard Webhooks](https://www.standardwebhooks.com) specification says. **Check the signature** before you answer: the
+answer holds a token. [This example](/docs/howtos/whatsapp-agent#your-server-decides-tools-with-the-persons-rights) does it. The `type`
+says why the runtime asks:
+
+| `type` | Why |
+| --- | --- |
+| `message` | A person wrote. When your server [asked the agent to work](#have-the-agent-work-first), the `type` inside `message` is `turn`. |
+| `token` | The `token` of a person has expired while the agent works for them. Answer `run` with the same `user` and a new `token`. |
+
+Your server answers one of these:
 
 ```json
 { "action": "run", "user": "u_123", "context": { "city": "Lyon" } }
@@ -354,6 +366,91 @@ Each attachment of the message has a `url` that serves the file for 15 minutes.
 
 If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
 meantime.
+
+## When each of your users has their own account
+
+Your customers can each connect their own WhatsApp number or Telegram bot. The agent then answers the people who write to
+them. Set `accounts: true` on the provider, and leave out the settings that differ for each account:
+
+```yaml
+providers:
+  phone:
+    channel: whatsapp@1
+    accounts: true
+    config:
+      app_secret: "{{secret.WHATSAPP_APP_SECRET}}"
+      verify_token: "{{secret.WHATSAPP_VERIFY_TOKEN}}"
+    conversation:
+      key: "{{secret.PROJECT_KEY}}"
+      users: { mode: open }
+```
+
+### Let them connect it themselves
+
+Ask for a link from your server, and open it in your customer's browser. `ana` is the id you choose for the account, and
+`user` is your id for the customer:
+
+```bash
+curl -X POST https://agents.example.com/v1/channels/support.phone/connect-links \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"account": "ana", "user": "u_123", "name": "Ana Silva", "return_url": "https://app.example.com/settings"}'
+```
+
+```json
+{ "url": "https://agents.example.com/channels/support.phone/connect#eyJ...", "expires_in": 900 }
+```
+
+The page has one button. On WhatsApp it opens Meta's sign-up window, where your customer chooses their number. On
+Telegram it asks for the bot's token. They then come back to `return_url`, with `account=ana&status=connected` added.
+
+- The link connects this account only, once, and for 15 minutes unless you set `ttl`. Whoever has it can use it: ask for
+  one when your customer presses your button, and give it to nobody else.
+- `return_url` only tells your page what to show. Read the account with `GET` to be sure that it is connected.
+- Set `TIDE_BG_PUBLIC_URL` to the public address of the runtime: the page is served there.
+
+WhatsApp needs two more settings on the provider:
+
+```yaml
+    config:
+      app_id: "1234567890"             # your Meta app
+      signup_config_id: "9876543210"   # its Facebook Login for Business configuration
+```
+
+At Meta, before your customers can use it:
+
+1. Create a Facebook Login for Business configuration for WhatsApp Embedded Signup. Its id is `signup_config_id`.
+2. In the settings of Facebook Login for Business, turn on login with the JavaScript SDK, and add the runtime's address to
+   the allowed domains and to the valid OAuth redirect URIs. It must be `https`.
+3. Point the app's webhook to the provider's address, as in [the WhatsApp guide](/docs/howtos/whatsapp-agent).
+4. Become a Tech Provider and pass App Review. Until then, only people with a role on your app can connect a number.
+
+Each customer adds a payment method in WhatsApp Manager, for the messages that Meta charges.
+
+### Connect it from your server
+
+If you already have the settings of the account, send them:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"user": "u_123", "name": "Ana Silva", "email": "ana@example.com",
+       "settings": {"phone_number_id": "106540352242922", "access_token": "EAAG..."}}'
+```
+
+| Channel | Settings of an account | Webhook |
+| --- | --- | --- |
+| WhatsApp | `phone_number_id`, `access_token` | One for all the numbers: the provider's own address |
+| Telegram | `token` | Nothing to set |
+
+- The runtime checks the account with the platform before it answers, and starts without a restart. If new settings are
+  refused, the account keeps the previous ones.
+- `GET` on the same address gives the `status`: `open`, `opening` or `failing`, with the reason in `error`.
+- `DELETE` disconnects the account and erases its settings, its links and its unsent messages. Deleting the user does the same.
+- The settings are stored encrypted and never returned.
+- The people who write are strangers: each has their own conversation, and none acts as your customer. Their usage is filed
+  under your customer in the gateway.
+- To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
+  `support.phone%2Fana` in the address.
 
 ## In the conversation
 

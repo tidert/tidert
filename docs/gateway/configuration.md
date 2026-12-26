@@ -12,12 +12,7 @@ settings) lives in its database and is changed from the dashboard or the
 admin API, without a restart.
 
 This page lists every variable. Durations ending in `_S` are in seconds.
-A switch is on with `1`, `true`, `on` or `yes`, and off with `0`, `false`,
-`off`, `no` or nothing. The four that open the gateway,
-`TIDE_GATEWAY_AUTH_DISABLED`, `TIDE_GATEWAY_METRICS_PUBLIC`,
-`TIDE_GATEWAY_PPROF` and `TIDE_GATEWAY_TRUST_PROXY_HEADERS`, take only `1` or
-`0`. A value the gateway cannot read, such as `10m` for a number of seconds,
-stops it at start with the name of the variable, rather than being ignored.
+A flag is on with `1` (or `true` where the table says so).
 
 ## Required
 
@@ -71,11 +66,11 @@ The quickstart's `up.sh` generates the two keys at random;
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_TRACES` | off | Records every call as a trace. |
-| `TIDE_GATEWAY_TRACES_CONTENT` | off | Also records the messages and tool inputs and outputs. |
+| `TIDE_GATEWAY_TRACES` | off | `true` records every call as a trace. |
+| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. |
 | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | 7 | How long traces are kept. |
-| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | Turns on gateway API keys (`sk-tide-…`). |
-| `TIDE_GATEWAY_MODELS_PUBLIC` | off | Serves `GET /v1/models` without a key. |
+| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | `1` turns on gateway API keys (`sk-tide-…`). |
+| `TIDE_GATEWAY_MODELS_PUBLIC` | off | `1` or `true` serves `GET /v1/models` without a key. |
 | `TIDE_GATEWAY_DASHBOARD_URL` | | The dashboard's address, for links in alerts. |
 | `TIDE_GATEWAY_ALERTS_INTERVAL_S` | 60 | How often alert rules are checked. |
 | `TIDE_GATEWAY_ALERTS_TELEGRAM_API` | `https://api.telegram.org` | Telegram's API address, for Telegram alert channels. |
@@ -122,7 +117,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`. The runtime is one; your identity provider can be another. |
+| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`, and optionally `roles_claim` (where the roles are, default `roles`, a dotted path works) and `admin_roles` (the roles that administer the gateway, default `["admin"]`). The runtime is one; your identity provider can be another. |
 | `TIDE_GATEWAY_SERVICE_SECRET` | | A secret shared with the runtime, which sets the same variable. The runtime sends it with each call it makes for a user who came through an API key or a published agent; without it, or with another value, those calls are refused with `403` (`embed_scope`). |
 | `TIDE_GATEWAY_AUTH_JWKS_URL` | | One more issuer, older form: the keys of tokens whose `iss` is `TIDE_GATEWAY_AUTH_ISSUER`. Prefer `TIDE_GATEWAY_AUTH_ISSUERS`. |
 | `TIDE_GATEWAY_AUTH_ISSUER` | `tide` | The `iss` expected with `TIDE_GATEWAY_AUTH_JWKS_URL`. |
@@ -138,6 +133,7 @@ those that drifted.
 | `TIDE_GATEWAY_PROVIDER_BUFFER_SIZE` | 5000 | Calls waiting per provider. |
 | `TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST` | 10000 | Open connections per provider host. 10000 is also the maximum. |
 | `TIDE_GATEWAY_PROVIDER_TIMEOUT_S` | 300 | The longest one call to a provider may last, in seconds, and the highest `response_timeout_ms` a [category](./models-and-routing.md#categories) may set. |
+| `TIDE_GATEWAY_PROVIDER_CONNECT_TIMEOUT_MS` | 5000 | The longest the gateway waits to reach a provider host, DNS lookup included. A host that does not accept by then counts as a failure and the call goes to the next route. |
 | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | Request objects prepared in advance, to avoid allocating under load. |
 | `TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S` | 60 | How long a decrypted provider key stays cached. A rotated key is used after at most this long. |
 | `TIDE_GATEWAY_APP_URL` | | Sent to OpenRouter as `HTTP-Referer`, so your app shows in its rankings. |

@@ -178,7 +178,7 @@ func (h *AdminWritesHandler) CreateProvider(w http.ResponseWriter, r *http.Reque
 		    archived_at=NULL, updated_at=NOW()
 	`, body.Slug, body.Name, body.BaseURL, body.Compat, body.EnvVar, body.AuthType, string(metadata), string(authSchema))
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	_ = account.Reload(r.Context())
@@ -289,7 +289,7 @@ func (h *AdminWritesHandler) PatchProvider(w http.ResponseWriter, r *http.Reques
 	sql := fmt.Sprintf("UPDATE gateway_providers SET %s, updated_at=NOW() WHERE slug=$%d", setSQL, len(args))
 	tag, err := h.DB.Exec(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -314,7 +314,7 @@ func (h *AdminWritesHandler) ArchiveProvider(w http.ResponseWriter, r *http.Requ
 	}
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_providers WHERE slug=$1`, slug)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -474,7 +474,7 @@ func (h *AdminWritesHandler) CreateModel(w http.ResponseWriter, r *http.Request)
 		pricingSource, body.MarkupPercent, string(tiersJSON), body.CostPerWebSearch, body.CostPerImage,
 	)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	writeModelByAlias(w, r, h.AdminHandler, body.Alias, http.StatusCreated)
@@ -643,7 +643,7 @@ func (h *AdminWritesHandler) PatchModel(w http.ResponseWriter, r *http.Request) 
 	sql := fmt.Sprintf("UPDATE gateway_models SET %s, updated_at=NOW() WHERE alias=$%d", setSQL, len(args))
 	tag, err := h.DB.Exec(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -666,7 +666,7 @@ func (h *AdminWritesHandler) ArchiveModel(w http.ResponseWriter, r *http.Request
 		`UPDATE gateway_models SET archived_at = COALESCE(archived_at, now()), updated_at = now() WHERE alias=$1`,
 		alias)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -687,7 +687,7 @@ func (h *AdminWritesHandler) UnarchiveModel(w http.ResponseWriter, r *http.Reque
 		`UPDATE gateway_models SET archived_at = NULL, updated_at = now() WHERE alias=$1`,
 		alias)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -710,7 +710,7 @@ func (h *AdminWritesHandler) DeleteModel(w http.ResponseWriter, r *http.Request)
 	if err := h.DB.QueryRow(r.Context(),
 		`SELECT EXISTS(SELECT 1 FROM gateway_usage_events WHERE model = $1)`, alias,
 	).Scan(&used); err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if used {
@@ -721,7 +721,7 @@ func (h *AdminWritesHandler) DeleteModel(w http.ResponseWriter, r *http.Request)
 
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_models WHERE alias=$1`, alias)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -820,7 +820,7 @@ func (h *AdminWritesHandler) CreateCredential(w http.ResponseWriter, r *http.Req
 		VALUES ($1, $2, $3, $4, 1, 'active', NOW(), $5, true, $6)
 	`, id, body.ProviderSlug, body.Label, encrypted, createdBy, category)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	// Rebuild plan caches so the new credential is immediately visible
@@ -940,7 +940,7 @@ func (h *AdminWritesHandler) PatchCredential(w http.ResponseWriter, r *http.Requ
 	sql := fmt.Sprintf("UPDATE gateway_credentials SET %s WHERE id=$%d", strings.Join(sets, ", "), idx)
 	tag, err := h.DB.Exec(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -985,7 +985,7 @@ func (h *AdminWritesHandler) DeleteCredential(w http.ResponseWriter, r *http.Req
 	}
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_credentials WHERE id = $1`, credID)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -1029,6 +1029,25 @@ func normalizeQuotaDef(raw json.RawMessage) json.RawMessage {
 		"per_week":   "fixed_weekly",
 		"per_month":  "fixed_monthly",
 	}
+	scopes := []map[string]any{m}
+	if models, ok := m["models"].(map[string]any); ok {
+		for _, ov := range models {
+			if scope, ok := ov.(map[string]any); ok {
+				scopes = append(scopes, scope)
+			}
+		}
+	}
+	for _, scope := range scopes {
+		normalizeMetricRules(scope, windowResets)
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+func normalizeMetricRules(m map[string]any, windowResets map[string]string) {
 	for _, metric := range []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "messages", "audio_seconds", "transcriptions"} {
 		mv, ok := m[metric].(map[string]any)
 		if !ok {
@@ -1052,11 +1071,6 @@ func normalizeQuotaDef(raw json.RawMessage) json.RawMessage {
 			}
 		}
 	}
-	out, err := json.Marshal(m)
-	if err != nil {
-		return raw
-	}
-	return out
 }
 
 func (h *AdminWritesHandler) CreatePlan(w http.ResponseWriter, r *http.Request) {
@@ -1085,12 +1099,16 @@ func (h *AdminWritesHandler) CreatePlan(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	quotaJSON := normalizeQuotaDef(body.QuotaDef)
+	if err := quota.ValidateDefinition(quotaJSON); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", err.Error()))
+		return
+	}
 	_, err := h.DB.Exec(r.Context(), `
 		INSERT INTO gateway_plans (id, name, description, is_default, quota_def, allowed_categories, created_at, updated_at)
 		VALUES ($1, $2, NULLIF($3, ''), $4, $5::jsonb, $6, NOW(), NOW())
 	`, body.ID, body.Name, body.Description, body.IsDefault, string(quotaJSON), body.AllowedCategories)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if h.Plans != nil {
@@ -1180,8 +1198,13 @@ func (h *AdminWritesHandler) PutPlan(w http.ResponseWriter, r *http.Request) {
 		idx++
 	}
 	if len(body.QuotaDef) > 0 {
+		quotaJSON := normalizeQuotaDef(body.QuotaDef)
+		if err := quota.ValidateDefinition(quotaJSON); err != nil {
+			writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", err.Error()))
+			return
+		}
 		sets = append(sets, fmt.Sprintf("quota_def=$%d::jsonb", idx))
-		args = append(args, string(normalizeQuotaDef(body.QuotaDef)))
+		args = append(args, string(quotaJSON))
 		idx++
 	}
 	if len(body.AllowedCategories) > 0 {
@@ -1211,7 +1234,7 @@ func (h *AdminWritesHandler) PutPlan(w http.ResponseWriter, r *http.Request) {
 	sql := fmt.Sprintf("UPDATE gateway_plans SET %s, updated_at=NOW() WHERE id=$%d", strings.Join(sets, ", "), idx)
 	tag, err := h.DB.Exec(r.Context(), sql, args...)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -1252,7 +1275,7 @@ func (h *AdminWritesHandler) DeletePlan(w http.ResponseWriter, r *http.Request) 
 	id := pathParam(r, "plan_id")
 	tag, err := h.DB.Exec(r.Context(), `UPDATE gateway_plans SET archived_at = NOW() WHERE id = $1 AND archived_at IS NULL`, id)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	if tag.RowsAffected() == 0 {
@@ -1302,6 +1325,13 @@ func (h *AdminWritesHandler) AssignUserPlan(w http.ResponseWriter, r *http.Reque
 	}
 
 	overrideJSON := body.OverrideQuotaDef
+	if len(overrideJSON) > 0 {
+		overrideJSON = normalizeQuotaDef(overrideJSON)
+	}
+	if err := quota.ValidateDefinition(overrideJSON); err != nil {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", "override_quota_def: "+err.Error()))
+		return
+	}
 	if len(overrideJSON) == 0 {
 		overrideJSON = []byte("{}")
 	}
@@ -1314,7 +1344,7 @@ func (h *AdminWritesHandler) AssignUserPlan(w http.ResponseWriter, r *http.Reque
 	// kind "" lets the helper auto-derive initial/manual/update. The
 	// Stripe webhook calls the same helper with kind="stripe".
 	if err := quota.AssignUserPlan(r.Context(), h.DB, h.Plans, h.Engine, userID, body.PlanID, overrideJSON, assignedBy, "", body.Reason); err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 
