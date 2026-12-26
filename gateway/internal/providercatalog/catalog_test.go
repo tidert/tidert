@@ -55,3 +55,24 @@ func TestCatalog_OnlyAProvenProviderIsOffered(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalog_AnAddressWithAnAccountAsksForIt(t *testing.T) {
+	cf, ok := Find("cloudflare")
+	if !ok || len(cf.Params()) != 1 || cf.Params()[0] != "account_id" {
+		t.Fatalf("cloudflare: %+v", cf)
+	}
+	if got := cf.Fill(map[string]string{"account_id": "abc123"}); got != "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1" {
+		t.Fatal(got)
+	}
+	if BaseURL("cloudflare") != "" {
+		t.Fatal("an address still waiting for its account is never used as a default")
+	}
+	for _, bad := range []string{
+		`[{"slug":"a","name":"A","group":"cloud","compat":"openai","base_url":"https://{region}.a.test/v1","env_var":"A_KEY","auth":"api_key"}]`,
+		`[{"slug":"a","name":"A","group":"cloud","compat":"openai","base_url":"https://a.test/{Account}/v1","env_var":"A_KEY","auth":"api_key"}]`,
+	} {
+		if _, err := parse([]byte(bad)); err == nil {
+			t.Fatalf("refused: %s", bad)
+		}
+	}
+}

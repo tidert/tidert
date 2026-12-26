@@ -14,6 +14,7 @@ export type CatalogProvider = {
   docs_url: string;
   auth: "api_key" | "none";
   added: boolean;
+  params?: string[];
   proven: { date: string; model: string; features: string[] };
 };
 

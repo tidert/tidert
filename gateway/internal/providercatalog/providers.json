@@ -438,6 +438,18 @@
   "prices": "ovhcloud"
  },
  {
+  "slug": "cloudflare",
+  "name": "Cloudflare Workers AI",
+  "group": "cloud",
+  "compat": "openai_compat",
+  "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+  "env_var": "CLOUDFLARE_API_TOKEN",
+  "keys_url": "",
+  "docs_url": "https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/",
+  "auth": "api_key",
+  "prices": "cloudflare"
+ },
+ {
   "slug": "huggingface",
   "name": "Hugging Face Inference Providers",
   "group": "aggregator",

@@ -21,6 +21,15 @@ func TestCatalog_EveryProviderAnswersThroughTheGateway(t *testing.T) {
 		if p.Group == "local" {
 			continue
 		}
+		base := p.BaseURL
+		if len(p.Params()) > 0 {
+			fake := map[string]string{}
+			for _, k := range p.Params() {
+				fake[k] = "0123456789abcdef0123456789abcdef"
+			}
+			base = p.Fill(fake)
+			p.BaseURL = base
+		}
 		g.admin("POST", "/admin/providers", map[string]any{"slug": p.Slug, "name": p.Name, "base_url": p.BaseURL, "compat": p.Compat, "auth_type": "api_key", "env_var": p.EnvVar})
 		cred := g.admin("POST", "/admin/credentials", map[string]any{"provider_slug": p.Slug, "label": "check", "raw_value": "sk-tidert-catalog-check"})
 		alias := "check-" + p.Slug

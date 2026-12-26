@@ -78,7 +78,24 @@ func init() {
 	}
 }
 
-var priceName = regexp.MustCompile(`^[a-z0-9_]+$`)
+var (
+	priceName = regexp.MustCompile(`^[a-z0-9_]+$`)
+	param     = regexp.MustCompile(`\{[a-z_]+\}`)
+)
+
+func (p Provider) Params() []string {
+	var out []string
+	for _, m := range param.FindAllString(p.BaseURL, -1) {
+		out = append(out, strings.Trim(m, "{}"))
+	}
+	return out
+}
+
+func (p Provider) Fill(values map[string]string) string {
+	return param.ReplaceAllStringFunc(p.BaseURL, func(m string) string {
+		return values[strings.Trim(m, "{}")]
+	})
+}
 
 var (
 	groups  = map[string]bool{"lab": true, "inference": true, "aggregator": true, "cloud": true, "local": true}
@@ -109,7 +126,17 @@ func parse(b []byte) ([]Provider, error) {
 		case p.Auth == "api_key" && p.EnvVar == "":
 			return nil, fmt.Errorf("provider catalogue: %s needs an env_var", p.Slug)
 		}
-		u, err := url.Parse(p.BaseURL)
+		filled := param.ReplaceAllString(p.BaseURL, "x")
+		if strings.ContainsAny(filled, "{}") {
+			return nil, fmt.Errorf("provider catalogue: %s has a bad placeholder in %q", p.Slug, p.BaseURL)
+		}
+		u, err := url.Parse(filled)
+		if err == nil && param.MatchString(u.Host) {
+			err = fmt.Errorf("placeholder in host")
+		}
+		if u2, _ := url.Parse(p.BaseURL); err == nil && (u2 == nil || u2.Host != u.Host) {
+			err = fmt.Errorf("placeholder in host")
+		}
 		if err != nil || u.Host == "" || strings.HasSuffix(p.BaseURL, "/") {
 			return nil, fmt.Errorf("provider catalogue: %s has a bad base_url %q", p.Slug, p.BaseURL)
 		}
@@ -171,5 +198,9 @@ func ByHost(host string) (Provider, bool) {
 }
 
 func BaseURL(slug string) string {
-	return bySlug[slug].BaseURL
+	p := bySlug[slug]
+	if len(p.Params()) > 0 {
+		return ""
+	}
+	return p.BaseURL
 }

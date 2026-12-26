@@ -58,6 +58,21 @@ func TestCatalog_Bench(t *testing.T) {
 		} else if !reachable(p.BaseURL) {
 			continue
 		}
+		if params := p.Params(); len(params) > 0 {
+			values := map[string]string{}
+			missing := ""
+			for _, k := range params {
+				name := "TIDE_BENCH_" + strings.ToUpper(p.Slug+"_"+k)
+				if values[k] = os.Getenv(name); values[k] == "" {
+					missing = name
+				}
+			}
+			if missing != "" {
+				t.Errorf("%s needs %s to be benched", p.Slug, missing)
+				continue
+			}
+			p.BaseURL = p.Fill(values)
+		}
 		proof, notes := benchProvider(g, p, key, user)
 		proofs[p.Slug] = proof
 		lines = append(lines, fmt.Sprintf("%-14s %-40s %-50s %s", p.Slug, proof.Model, strings.Join(proof.Features, ","), strings.Join(notes, "; ")))

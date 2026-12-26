@@ -150,8 +150,13 @@ itself.
 The providers of the dashboard's **New provider** come from
 `gateway/internal/providercatalog/providers.json`. An entry gives the slug,
 name, group, dialect, base URL, key variable, and the links to get a key and
-read the docs, all taken from the provider's own documentation. The dashboard
-lists an entry only once it carries a proof. From `gateway/`:
+read the docs, all taken from the provider's own documentation. When the
+address holds an account of the user, write it as a placeholder in the path,
+such as `{account_id}`: the dashboard asks for it, and the bench reads it from
+`TIDE_BENCH_<SLUG>_<PLACEHOLDER>`. `prices` names the provider in the public
+price list (LiteLLM's `litellm_provider`), so its models take their price from
+there. The dashboard lists an entry only once it carries a proof. From
+`gateway/`:
 
 ```sh
 go test ./internal/providercatalog/

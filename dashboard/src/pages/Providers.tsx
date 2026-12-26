@@ -336,10 +336,12 @@ export default function Providers() {
   const [step, setStep] = useState<"catalog" | "form">("catalog");
   const [picked, setPicked] = useState<CatalogProvider | null>(null);
   const [apiKey, setApiKey] = useState("");
+  const [params, setParams] = useState<Record<string, string>>({});
   const createCred = useCreateCredential();
   const setOpenNew = (o: boolean) => {
     setOpenNewRaw(o);
     setApiKey("");
+    setParams({});
     if (o) {
       setStep("catalog");
       setPicked(null);
@@ -422,6 +424,20 @@ export default function Providers() {
                       : <>See <a className="text-foreground underline underline-offset-2" href={picked.docs_url} target="_blank" rel="noreferrer">its documentation</a> to get a key, then add it on Credentials.</>}
                 </p>
               )}
+              {(picked?.params ?? []).map((name) => (
+                <div key={name} className="grid gap-1.5">
+                  <Label htmlFor={`new-provider-param-${name}`} className="text-xs">
+                    {paramLabel(name)} (part of its address)
+                  </Label>
+                  <Input
+                    id={`new-provider-param-${name}`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={params[name] ?? ""}
+                    onChange={(e) => setParams((prev) => ({ ...prev, [name]: e.target.value.trim() }))}
+                  />
+                </div>
+              ))}
               <div className="grid gap-1.5">
                 <Label htmlFor="new-provider-key" className="text-xs">
                   {picked?.auth === "none" ? "Key (optional: a local server needs none)" : "API key (optional: you can add it later on Credentials)"}
@@ -441,10 +457,16 @@ export default function Providers() {
                 initial={picked ? { slug: picked.slug, name: picked.name, base_url: picked.base_url, compat: picked.compat, env_var: picked.env_var, auth_type: "api_key" } : blank}
                 submitLabel="Create"
                 onSubmit={async (f) => {
+                  const base = fillParams(f.base_url, params);
+                  const missing = base.match(/\{([a-z_]+)\}/)?.[1];
+                  if (missing) {
+                    toast.error(`Fill in ${paramLabel(missing)} first`);
+                    return;
+                  }
                   try {
                     await createMut.mutateAsync({
                       ...f,
-                      base_url: f.base_url || null,
+                      base_url: base || null,
                       env_var: f.env_var || null,
                     });
                     const key = apiKey.trim();
@@ -709,4 +731,13 @@ function EditForm({ row, onClose }: { row: ProviderRow; onClose: () => void }) {
       }}
     />
   );
+}
+
+export function paramLabel(name: string): string {
+  const words = name.split("_").map((w) => (w === "id" ? "ID" : w));
+  return words.map((w, i) => (i === 0 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+}
+
+export function fillParams(base: string, values: Record<string, string>): string {
+  return base.replace(/\{([a-z_]+)\}/g, (m, k: string) => (values[k] ? encodeURIComponent(values[k]) : m));
 }
