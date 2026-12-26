@@ -57,6 +57,8 @@ func (p *plugin) Info() channel.Info {
 		Typing:        true,
 		TypingSeconds: 25,
 		Templates:     true,
+		Sends:         []channel.MessageType{channel.MessageLocation, channel.MessageContact, channel.MessageSticker, channel.MessageReaction},
+		Quotes:        true,
 		// WhatsApp takes free messages for a day after the person's last one.
 		ReplyWindowSeconds: 24 * 60 * 60,
 		SenderID:           channel.SenderPhone,

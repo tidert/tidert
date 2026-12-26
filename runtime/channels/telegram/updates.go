@@ -22,22 +22,38 @@ type update struct {
 	ID       int64     `json:"update_id"`
 	Message  *message  `json:"message"`
 	Callback *callback `json:"callback_query"`
+	Reaction *reaction `json:"message_reaction"`
+}
+
+type reaction struct {
+	MessageID int64 `json:"message_id"`
+	Date      int64 `json:"date"`
+	// User is absent when the reaction is anonymous.
+	User *user `json:"user"`
+	Chat chat  `json:"chat"`
+	Now  []struct {
+		Type  string `json:"type"`
+		Emoji string `json:"emoji"`
+	} `json:"new_reaction"`
+}
+
+type chat struct {
+	ID   int64  `json:"id"`
+	Type string `json:"type"`
 }
 
 type user struct {
 	ID        int64  `json:"id"`
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
+	Bot       bool   `json:"is_bot"`
 }
 
 type message struct {
-	ID   int64 `json:"message_id"`
-	Date int64 `json:"date"`
-	From *user `json:"from"`
-	Chat struct {
-		ID   int64  `json:"id"`
-		Type string `json:"type"`
-	} `json:"chat"`
+	ID       int64 `json:"message_id"`
+	Date     int64 `json:"date"`
+	From     *user `json:"from"`
+	Chat     chat  `json:"chat"`
 	ThreadID int64 `json:"message_thread_id"`
 	// InTopic is false when ThreadID only names the message replied to.
 	InTopic bool `json:"is_topic_message"`
@@ -46,6 +62,12 @@ type message struct {
 	Entities json.RawMessage `json:"entities"`
 	Caption  string          `json:"caption"`
 	Rich     json.RawMessage `json:"rich_message"`
+
+	// ReplyTo is the message that this one answers, and Quote the words the person chose in it.
+	ReplyTo *message `json:"reply_to_message"`
+	Quote   *struct {
+		Text string `json:"text"`
+	} `json:"quote"`
 
 	Photo     []file `json:"photo"`
 	Voice     *file  `json:"voice"`
@@ -263,15 +285,78 @@ func (u update) event() (channel.Event, bool) {
 	case u.Message != nil && u.Message.From != nil:
 		m := u.Message
 		chat, ok := m.chat()
-		ev := channel.Event{Type: channel.EventMessage, Parts: m.parts(), Sender: m.From.party(), Chat: chat, At: time.Unix(m.Date, 0).UTC()}
+		ev := channel.Event{Type: channel.EventMessage, Parts: m.partsWithQuote(), Sender: m.From.party(), Chat: chat, At: time.Unix(m.Date, 0).UTC()}
 		// Not the update's id: Telegram starts again from any number after a quiet week.
 		ev.ID = strconv.FormatInt(m.Chat.ID, 10) + ":" + strconv.FormatInt(m.ID, 10)
 		if ev.Command = command(m.Text); ev.Command != nil {
 			ev.Type = channel.EventCommand
 		}
 		return ev, ok && len(ev.Parts) > 0
+	case u.Reaction != nil && u.Reaction.User != nil:
+		r := u.Reaction
+		ev := channel.Event{Type: channel.EventReaction, Sender: r.User.party(), Chat: r.Chat.chat(), At: time.Unix(r.Date, 0).UTC(),
+			Reaction: &channel.Reaction{MessageID: strconv.FormatInt(r.MessageID, 10), Emoji: r.emoji()}}
+		// The date too: Telegram starts the ids of its updates again.
+		ev.ID = fmt.Sprintf("reaction:%d:%d:%d:%d", r.Chat.ID, r.MessageID, r.Date, u.ID)
+		return ev, r.Chat.Type != "channel"
 	}
 	return channel.Event{}, false
+}
+
+func (r *reaction) emoji() string {
+	var all []string
+	for _, one := range r.Now {
+		switch {
+		case one.Emoji != "":
+			all = append(all, one.Emoji)
+		case one.Type == "paid":
+			all = append(all, "⭐")
+		default:
+			all = append(all, "with an emoji that cannot be read here")
+		}
+	}
+	return strings.Join(all, " ")
+}
+
+// partsWithQuote are the parts of a message, with the words of the one it answers.
+func (m *message) partsWithQuote() []channel.Part {
+	parts := m.parts()
+	if len(parts) == 0 || (m.ReplyTo == nil && m.Quote == nil) {
+		return parts
+	}
+	var q channel.Quote
+	if to := m.ReplyTo; to != nil {
+		said := to.parts()
+		if len(said) == 0 {
+			// Said by Telegram itself, such as the start of a topic.
+			return parts
+		}
+		q.MessageID, q.Text = strconv.FormatInt(to.ID, 10), summary(said)
+		if q.From = channel.AuthorPerson; to.From != nil && to.From.Bot {
+			q.From = channel.AuthorAccount
+		}
+	}
+	if m.Quote != nil && m.Quote.Text != "" {
+		q.Text = m.Quote.Text
+	}
+	parts[0].Quote = &q
+	return parts
+}
+
+// summary is the text of a message, with the names of its files.
+func summary(parts []channel.Part) string {
+	var words []string
+	for _, p := range parts {
+		words = append(words, p.Text)
+		switch p.Type {
+		case channel.PartText:
+		case channel.PartAudio:
+			words = append(words, "[Voice message]")
+		default:
+			words = append(words, "[File] "+p.Name)
+		}
+	}
+	return joined("\n", words...)
 }
 
 func (u user) party() channel.Party {
@@ -280,14 +365,19 @@ func (u user) party() channel.Party {
 
 // chat names the topic too, so that the answer goes where the person wrote.
 func (m *message) chat() (channel.Chat, bool) {
-	out := channel.Chat{ID: strconv.FormatInt(m.Chat.ID, 10), Kind: channel.ChatGroup}
+	out := m.Chat.chat()
 	if m.InTopic && m.ThreadID != 0 {
 		out.ID += topicMark + strconv.FormatInt(m.ThreadID, 10)
 	}
-	if m.Chat.Type == "private" {
+	return out, m.Chat.Type != "channel"
+}
+
+func (c chat) chat() channel.Chat {
+	out := channel.Chat{ID: strconv.FormatInt(c.ID, 10), Kind: channel.ChatGroup}
+	if c.Type == "private" {
 		out.Kind = channel.ChatPrivate
 	}
-	return out, m.Chat.Type != "channel"
+	return out
 }
 
 // command reads "/name@bot args".

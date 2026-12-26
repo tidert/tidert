@@ -221,9 +221,21 @@ const stopLane = "\nstop"
 // statusLane keeps what a platform says of a message apart from what people write.
 const statusLane = "\nstatus"
 
+// humanLane keeps what a human of the business writes apart: it must not wait for the turn it silences.
+const humanLane = "\nhuman"
+
+// reactionLane keeps reactions apart: they must not cut a batch of messages.
+const reactionLane = "\nreaction"
+
 func (s InstanceSpec) laneOf(ev channel.Event) string {
 	if ev.Type == channel.EventStatus {
 		return ev.Chat.ID + statusLane
+	}
+	if ev.Type == channel.EventHuman {
+		return ev.Chat.ID + humanLane
+	}
+	if ev.Type == channel.EventReaction {
+		return ev.Chat.ID + reactionLane
 	}
 	if s.isStop(ev) {
 		return ev.Chat.ID + stopLane
@@ -231,7 +243,9 @@ func (s InstanceSpec) laneOf(ev channel.Event) string {
 	return ev.Chat.ID
 }
 
-func chatOf(it cq.Item) string { return strings.TrimSuffix(it.Chat, stopLane) }
+func chatOf(it cq.Item) string {
+	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(it.Chat, stopLane), humanLane), reactionLane)
+}
 
 // isStop reads "/stop", and a message that is only one of the app's stop words, whatever its case and closing punctuation.
 func (s InstanceSpec) isStop(ev channel.Event) bool {
