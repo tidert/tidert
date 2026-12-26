@@ -1392,7 +1392,7 @@ Every error uses one JSON envelope and states whether the client may retry:
 | 401 | Missing, malformed, expired, or revoked credential (`unauthorized`). |
 | 403 | Credential lacks permission (`server_only`, `origin_not_allowed`, `user_disabled`, `project_key_required`, `insufficient_scope`). |
 | 404 | Unknown agent, conversation, file, user, or plan, or a resource owned by another user. |
-| 409 | State conflict (`subagent_conversation`, `run_not_running`, `agent_ambiguous`, `idempotency_key_in_use`, `user_conflict`, `answer_pending`). |
+| 409 | State conflict (`subagent_conversation`, `run_not_running`, `agent_ambiguous`, `idempotency_key_in_use`, `user_conflict`, `answer_pending`, `agent_paused`). |
 | 413 | Request body exceeds the endpoint limit (`body_too_large`). |
 | 422 | Validation failure (`invalid_request`, `user_required`, `idempotency_key_reused`). `error.fields` names each faulty field or header with the reason: `{"emial": "unknown field"}`, `{"name": "must be a string"}`, `{"Runtime-User": "required"}`. Unknown JSON fields are always rejected, so a typo never silently does nothing. |
 | 429 | Rate limit or plan quota reached (`error.quota` details the counter and reset time; `Retry-After` header is set). |
@@ -1576,10 +1576,12 @@ writing with the country code works: `+33 6 12 34 56 78` or `33612345678`.
 | `GET /v1/channels/{channel}/links/{sender}` | Read the `user`, the `context` and the `conversation` of a sender. `404 link_not_found` when there is none. |
 | `GET /v1/channels/{channel}/links` | List links in the order of their senders (`user`, `limit` 1 to 100, `cursor` = `next_cursor`). |
 | `DELETE /v1/channels/{channel}/links/{sender}` | Remove a link. |
+| `PUT /v1/channels/{channel}/links/{sender}/pause` | Leave the person to a human for some `seconds`, or until you end it (`{}`). The agent stops and stays silent. |
+| `DELETE /v1/channels/{channel}/links/{sender}/pause` | Give the person back to the agent. |
 | `POST /v1/channels/{channel}/link-codes` | Create a `code` for a `user`, with an optional `context` (`ttl` in seconds, 900 by default, 86400 at most). Whoever sends it on the channel, once, is linked to that user. Use it when you do not know the sender's id. |
 | `POST /v1/channels/{channel}/connect-links` | Create a link on which a `user` connects their own `account` to the channel (`return_url`, `ttl` in seconds, 900 by default, 86400 at most). |
 | `POST /v1/channels/{channel}/messages` | Send a `text`, `attachments` or both to a linked `user` or `sender` who is not writing, with an optional `template` (`name`, `language`, `params`) for when the platform takes no free message. `client_message_id` makes a retry safe. |
-| `POST /v1/channels/{channel}/turns` | Have the agent work for a linked `user` or `sender` who is not writing, and send them its answer. `text` says what to do; `context` (with the link's context, at most 16 KB of JSON, else `422` on `context`), `template` and `conversation` are optional. `"conversation": "new"` runs the turn in a conversation of its own. The same `client_message_id` runs once. `409 answer_pending` while a turn waits for this person's answer; a question whose turn has ended stays open and refuses nothing. |
+| `POST /v1/channels/{channel}/turns` | Have the agent work for a linked `user` or `sender` who is not writing, and send them its answer. `text` says what to do; `context` (with the link's context, at most 16 KB of JSON, else `422` on `context`), `template` and `conversation` are optional. `"conversation": "new"` runs the turn in a conversation of its own. The same `client_message_id` runs once. `409 answer_pending` while a turn waits for this person's answer; a question whose turn has ended stays open and refuses nothing. `409 agent_paused` while a human answers this person. |
 | `GET /v1/channels/{channel}/messages/{id}` | Read its `status`: `queued`, `waiting` (for the person to write), `sent` or `failed`, with the `error`. |
 
 Only the project whose key the channel acts with can read or change its links, or send on it: any other gets
@@ -6627,6 +6629,7 @@ conversation:
 | `type` | When |
 | --- | --- |
 | `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
 | `message.failed` | A message could not be sent. `error` says why. It can follow `message.sent`, if the platform took the message and could not deliver it. |
 | `link.created` | A person linked their account with a code. |
@@ -6818,6 +6821,69 @@ curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
   under your customer in the gateway.
 - To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
   `support.phone%2Fana` in the address.
+
+### Choose what the people who write may use
+
+The agent is told whose account it answers on: "They write to: Ana Silva (id on the app's own site: u_123)". This comes from
+the runtime, never from the message. Without more, the people who write have no access to your customer's data. List the
+tools that the agent may use for them:
+
+```yaml
+tools:
+  capabilities:
+    grant:
+      - module: mcp
+    visitors:
+      allow:
+        - module: mcp
+          tools: [free_slots, book]
+      functions: [quote]
+```
+
+- As soon as `visitors` is there, the runtime hides and refuses every other tool and function when it answers these
+  people. An empty `visitors: {}` leaves none. Your customer keeps all of them in your own app.
+- A listed tool of an MCP server with `auth: host_token` or `oauth2` is called with the token of the customer who owns the
+  account, so `free_slots` reads Ana's calendar. The call says for whom in `_meta.visitor`, an id that stays the same
+  for each person. List only tools that are safe in the hands of anyone.
+- With `host_token`, the runtime needs a token of that customer that has not expired, even when they are away:
+  [send it from your server](/docs/howtos/connect-your-saas).
+- A function reads whose account it is in `ctx.user.visitor_of`: `{"external_id": "u_123", "name": "Ana Silva"}`.
+- `approve` still applies: the question goes to the person who writes. Do not count on it to protect your customer.
+- These rules are for channels whose users have their own accounts, not for `users.mode: resolver`.
+
+## Let a human take over
+
+The owner of an account can answer someone themselves. Say how long the agent then leaves the chat to them:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  human_pause: 4h
+```
+
+When they write to a person on the platform, in the WhatsApp Business app for example, the agent stops the answer it was
+writing and stays silent in that chat for 4 hours after their last message. The other chats go on. Without `human_pause`,
+the agent goes on answering.
+
+To take over from your own app, or to end a pause:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" -d '{"seconds": 3600}'
+
+curl -X DELETE https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY"
+```
+
+- Send `{}` for a pause that lasts until you end it.
+- Send your team's answers with [a message](#6-write-first): it is sent during a pause too.
+- The agent does not answer what the person wrote during the pause. It reads it, and what the human wrote, with their next
+  message. It gets the text, and the names of the files and voice messages, but not what is in them.
+- A turn that you [ask the agent for](#have-the-agent-work-first) is refused with `409 agent_paused`.
+- `GET` on the link says whether it is `paused`, and until when.
+
+WhatsApp reports what the owner writes only for a number that is also used in the WhatsApp Business app. In your Meta app,
+subscribe to the `smb_message_echoes` field, beside `messages`. A Telegram bot has no owner's app: use the two requests.
 
 ## In the conversation
 
@@ -7314,6 +7380,10 @@ With `forward_context: true`, each call carries this in `_meta`:
 | `call_id` | This call: keep it to recognise a call you have already done |
 
 This is information, not proof. Decide what a user may do from the token.
+
+When the agent answers [a person who writes to your user](/docs/howtos/connect-a-channel#choose-what-the-people-who-write-may-use),
+the token is your user's and `_meta.visitor` names that person. It is there whatever the settings: refuse with it what only
+your user may do.
 
 ### Let a tool end the turn
 
@@ -9356,7 +9426,7 @@ Keep nothing on disk. Your program can be stopped at any time and started on ano
 | Field | Meaning |
 | --- | --- |
 | `id` | The platform's id of the event |
-| `type` | `message`, `choice` (a button was pressed), `command` or `status` |
+| `type` | `message`, `choice` (a button was pressed), `command`, `status`, or `human` (since protocol 1.2): the owner of the account wrote to the person on the platform itself. `sender` is still the person, never the owner. Do not report the messages of `send` this way. |
 | `at` | When it was written, as `2026-12-22T21:04:53Z` |
 | `sender` | `id`, and `name` if you know it |
 | `chat` | `id`, and `kind`: `private` or `group`. Groups are not answered. |
@@ -10851,6 +10921,8 @@ The top-level `context.sections[]` takes the same fields for every agent.
 | `tools.capabilities.deny[]` | list | Same fields: the call is refused. |
 | `tools.capabilities.hidden_actions[]` | list | Same fields: hidden from the agent, still usable by hooks and setup. |
 | `tools.capabilities.hidden_modules` | list of module ids | Modules hidden from the agent, still usable by hooks and setup. |
+| `tools.capabilities.visitors.allow[]` | list | Same fields: the only tools run for a person who writes on the channel account of one of your users. They run with that user's MCP credentials. |
+| `tools.capabilities.visitors.functions` | list of function names | The app's own functions run for that person. |
 | `tools.capabilities.approval_timeout` | 30–3600 seconds | How long a call waits for a person. Default `3600`. |
 | `tools.capabilities.approval_on_message` | `wait`, `answer` | What a message does to a call that waits. `wait`: it is held until the person decides. `answer`: the call is dropped and the agent reads the message. Default `wait`. |
 | `tools.capabilities.max_data_classification` | `public`, `internal`, `confidential`, `restricted` | A tool whose data class is above it is refused. Omitted: no limit. |
@@ -15028,6 +15100,7 @@ CapabilitiesConfig ::= {
                          [ approval_on_message: "wait" | "answer" ],           # default wait
                          [ hidden_modules: [string, ...] ],
                          [ hidden_actions: [CapabilityGrant, ...] ],
+                         [ visitors: { [ allow: [CapabilityGrant, ...] ], [ functions: [string, ...] ] } ],
                          [ max_data_classification: string ],
                          [ rate_limits: { string: int } ]
                        }
@@ -16880,6 +16953,8 @@ compile error.
 | `approval_on_message` | `wait` \| `answer` | `wait` | What a message the user writes does to a card that waits. `wait`: the message is held until they decide. `answer`: the card closes, the action is not run, and the agent reads the message at once. |
 | `hidden_modules` | list[string] | `[]` | Modules hidden from the agent index but still callable from hooks. |
 | `hidden_actions` | list[CapabilityGrant] | `[]` | Specific actions hidden but executable internally. |
+| `visitors.allow` | list[CapabilityGrant] | none | The only tools run for [a person who writes to one of your users](/docs/howtos/connect-a-channel#choose-what-the-people-who-write-may-use). |
+| `visitors.functions` | list[string] | none | The app's own functions run for them, by name. |
 
 `CapabilityGrant` is `{module: str, actions: list[str], reason:
 str}` (`tools:` also works as an alias for `actions:` - both are
@@ -16904,6 +16979,7 @@ Real order - note **1c runs between 1a and 1b**, not after:
 | Gate | Code label | Triggers when... |
 |------|------------|-------------------|
 | 0 | `gate0_inactive` | The app is installed but disabled (`tide disable <app>`). |
+| 1d | `gate1d_visitor` | The turn is for a visitor, and the tool is not in `visitors`. Checked first, the app's own functions included. |
 | 1a | `gate1a_module` | The agent's per-agent `modules` restriction leaves the module out. |
 | 1c | `gate1c_mcp_server` | Module is `mcp_<server>` and the app has an `allowed_servers` list that doesn't include `<server>`. No-op if the app declares no MCP server allowlist. |
 | 1b | `gate1b_hidden` | The action is in `hidden_actions`, or its module in `hidden_modules`. |
@@ -25208,6 +25284,11 @@ can call. If the action's module isn't there, the call is blocked.
 This is what
 [per-agent module restriction](/docs/tutorial/advanced-01-isolation)
 relies on.
+
+**Gate 1d - visitor.** Checked before all the others, and only when
+the agent answers a person who writes on the channel account of one of
+your users: with `tools.capabilities.visitors`, any tool or function
+that is not listed there is refused.
 
 **Gate 1c - mcp_server.** Only relevant to `mcp_<server>` modules:
 if the app declares an MCP server allowlist, a server not on it is

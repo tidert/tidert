@@ -265,6 +265,7 @@ conversation:
 | `type` | When |
 | --- | --- |
 | `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
 | `message.failed` | A message could not be sent. `error` says why. It can follow `message.sent`, if the platform took the message and could not deliver it. |
 | `link.created` | A person linked their account with a code. |
@@ -456,6 +457,69 @@ curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
   under your customer in the gateway.
 - To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
   `support.phone%2Fana` in the address.
+
+### Choose what the people who write may use
+
+The agent is told whose account it answers on: "They write to: Ana Silva (id on the app's own site: u_123)". This comes from
+the runtime, never from the message. Without more, the people who write have no access to your customer's data. List the
+tools that the agent may use for them:
+
+```yaml
+tools:
+  capabilities:
+    grant:
+      - module: mcp
+    visitors:
+      allow:
+        - module: mcp
+          tools: [free_slots, book]
+      functions: [quote]
+```
+
+- As soon as `visitors` is there, the runtime hides and refuses every other tool and function when it answers these
+  people. An empty `visitors: {}` leaves none. Your customer keeps all of them in your own app.
+- A listed tool of an MCP server with `auth: host_token` or `oauth2` is called with the token of the customer who owns the
+  account, so `free_slots` reads Ana's calendar. The call says for whom in `_meta.visitor`, an id that stays the same
+  for each person. List only tools that are safe in the hands of anyone.
+- With `host_token`, the runtime needs a token of that customer that has not expired, even when they are away:
+  [send it from your server](connect-your-saas.md).
+- A function reads whose account it is in `ctx.user.visitor_of`: `{"external_id": "u_123", "name": "Ana Silva"}`.
+- `approve` still applies: the question goes to the person who writes. Do not count on it to protect your customer.
+- These rules are for channels whose users have their own accounts, not for `users.mode: resolver`.
+
+## Let a human take over
+
+The owner of an account can answer someone themselves. Say how long the agent then leaves the chat to them:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  human_pause: 4h
+```
+
+When they write to a person on the platform, in the WhatsApp Business app for example, the agent stops the answer it was
+writing and stays silent in that chat for 4 hours after their last message. The other chats go on. Without `human_pause`,
+the agent goes on answering.
+
+To take over from your own app, or to end a pause:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" -d '{"seconds": 3600}'
+
+curl -X DELETE https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY"
+```
+
+- Send `{}` for a pause that lasts until you end it.
+- Send your team's answers with [a message](#6-write-first): it is sent during a pause too.
+- The agent does not answer what the person wrote during the pause. It reads it, and what the human wrote, with their next
+  message. It gets the text, and the names of the files and voice messages, but not what is in them.
+- A turn that you [ask the agent for](#have-the-agent-work-first) is refused with `409 agent_paused`.
+- `GET` on the link says whether it is `paused`, and until when.
+
+WhatsApp reports what the owner writes only for a number that is also used in the WhatsApp Business app. In your Meta app,
+subscribe to the `smb_message_echoes` field, beside `messages`. A Telegram bot has no owner's app: use the two requests.
 
 ## In the conversation
 
