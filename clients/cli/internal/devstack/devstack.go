@@ -187,7 +187,7 @@ workers:
 }
 
 func childEnv(base []string, extra map[string]string) []string {
-	out := make([]string, 0, len(base)+len(extra))
+	var out []string
 	for _, kv := range base {
 		if strings.HasPrefix(kv, "TIDE_") {
 			continue
