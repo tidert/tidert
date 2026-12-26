@@ -468,6 +468,12 @@ func mergeDefs(base, override *Definition) *Definition {
 	if override.PrepaidOnly != nil {
 		out.PrepaidOnly = override.PrepaidOnly
 	}
+	if override.MessagesPerSession != nil {
+		out.MessagesPerSession = override.MessagesPerSession
+	}
+	if override.SessionDurationSecs != nil {
+		out.SessionDurationSecs = override.SessionDurationSecs
+	}
 	if override.ConcurrentSessions != nil {
 		out.ConcurrentSessions = override.ConcurrentSessions
 	}

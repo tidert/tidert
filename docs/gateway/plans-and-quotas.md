@@ -76,6 +76,8 @@ A plan can also set:
 | --- | --- |
 | `concurrent_sessions` | How many conversations a user may have open at once. See [Conversations open at once](#conversations-open-at-once). |
 | `session_idle_seconds` | How long a conversation stays open after its last call ends, from 1 to 604800. Default 300. |
+| `messages_per_session` | How many messages one conversation may have. See [Limits on one conversation](#limits-on-one-conversation). |
+| `session_duration_seconds` | How long one conversation may last from its first call. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
 | `models` | Limits for one model alias. See [Limits per model](#limits-per-model). |
 
@@ -123,6 +125,29 @@ every `TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S` seconds. In the moments between
 two exchanges, one more conversation than the limit can open on another
 gateway. A gateway that stops releases its conversations within three
 intervals.
+
+## Limits on one conversation
+
+A conversation is the calls that share a session id, as above, for as long as
+the id is used.
+
+- `messages_per_session` counts the calls served in the conversation,
+  including answers from the response cache. A call the provider failed is not
+  counted. Calls still running count, so a burst cannot pass the limit.
+- `session_duration_seconds` runs from the conversation's first call.
+
+Past either limit, the next call in that conversation gets `429` with the type
+`session_messages_exceeded` or `session_duration_exceeded`, and no
+`Retry-After`, since the conversation will not reopen: the client starts a new
+one, with a new session id. Other conversations are not affected, and calls
+without a session id are not counted.
+
+Gateways on one database share each conversation's count and start through
+it, every `TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S` seconds, and read it back after
+a restart. Calls sent to two gateways in the same interval can pass the
+message limit by the calls of that interval. A conversation's count is kept
+for `TIDE_GATEWAY_SESSION_LIMITS_RETENTION_DAYS` days after its last call, 90
+by default.
 
 ## Which keys a plan may use
 

@@ -145,6 +145,7 @@ those that drifted.
 | --- | --- | --- |
 | `TIDE_GATEWAY_DB_MAX_CONNS` | two fifths of the server's `max_connections`, 200 at most | PostgreSQL connections per instance. The default lets the gateway and `gateway-modal` share one server. Lower it when more services or instances use the same database; put PgBouncer in front above about 10,000 requests per second. |
 | `TIDE_GATEWAY_USAGE_WORKERS` | 8 or the CPU count | Workers writing each call's usage and cost. |
+| `TIDE_GATEWAY_SESSION_LIMITS_RETENTION_DAYS` | 90 | Days a conversation's message count and start are kept after its last call, for plans that set `messages_per_session` or `session_duration_seconds`. |
 | `TIDE_GATEWAY_USAGE_QUEUE_SIZE` | 65536 | Calls waiting to be recorded. |
 | `TIDE_GATEWAY_CACHE_REDIS_URL`, `TIDE_GATEWAY_QUOTA_REDIS_URL` | | Not used in this version: quotas and caches work from the database alone. The admin settings page only shows whether they are set. |
 

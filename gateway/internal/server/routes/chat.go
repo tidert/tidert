@@ -1889,7 +1889,9 @@ func (h *ChatHandler) recordCacheHit(r *http.Request, modelAlias string, servedB
 	//    DO record the equivalent-tokens-if-uncached on the usage_event
 	//    so analytics aren't blind to cache savings.
 	if h.Quota != nil {
-		h.Quota.Record(h.Quota.BillingIdentity(uid), []quota.Increment{
+		billTo := h.Quota.BillingIdentity(uid)
+		h.Quota.RecordConversationMessage(billTo, wire.SessionID(r.Header))
+		h.Quota.Record(billTo, []quota.Increment{
 			{Metric: "requests", Delta: 1},
 			{Metric: "messages", Delta: 1},
 		})
@@ -1973,6 +1975,7 @@ func (h *ChatHandler) incrementQuota(r *http.Request, e db.UsageEvent, m *models
 			incs = append(incs, quota.Increment{Metric: "tokens_cache_write", Delta: float64(e.CacheWriteTokens)})
 		}
 	}
+	h.Quota.RecordConversationMessage(billTo, wire.SessionID(r.Header))
 	overage := quota.IsOverageMode(r.Context())
 	if cost := e.TotalCostUSD; cost > 0 {
 		incs = append(incs, quota.Increment{Metric: "cost_usd", Delta: cost})
