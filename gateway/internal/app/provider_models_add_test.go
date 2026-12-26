@@ -92,3 +92,22 @@ func TestWireCategory_AModelAddedToACategoryAnswers(t *testing.T) {
 		t.Fatalf("a wired model must answer through its provider: %d %s", code, out)
 	}
 }
+
+func TestNativeLocalServers_AnswerThroughTheirOwnAddress(t *testing.T) {
+	for _, slug := range []string{"ollama", "sgl"} {
+		t.Run(slug, func(t *testing.T) {
+			up := newUpstream(t)
+			up.reply = jsonReply("hello")
+			g := newGateway(t, nil)
+			g.admin("POST", "/admin/providers", map[string]any{"slug": slug, "name": slug, "base_url": up.srv.URL + "/v1", "compat": "openai", "auth_type": "api_key"})
+			g.admin("POST", "/admin/credentials", map[string]any{"provider_slug": slug, "label": "local", "raw_value": "none"})
+			code, out := g.do("POST", "/admin/providers/"+slug+"/models", map[string]any{"models": []string{"qwen-local"}}, g.adminAuth...)
+			if code != 200 {
+				t.Fatalf("%d %s", code, out)
+			}
+			if code, out := g.do("POST", "/v1/chat/completions", map[string]any{"model": "qwen-local", "messages": []any{map[string]any{"role": "user", "content": "hi"}}}); code != 200 {
+				t.Fatalf("a local %s server must answer: %d %s", slug, code, out)
+			}
+		})
+	}
+}

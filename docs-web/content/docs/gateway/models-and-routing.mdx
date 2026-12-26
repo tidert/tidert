@@ -12,26 +12,33 @@ Every change takes effect on the next request, without a restart.
 
 ![Providers](/img/gateway/providers.webp)
 
-### Ready providers
+### Proven providers
 
-**New provider** opens a catalogue of 49 providers whose address, dialect and
-key variable are already set. Pick one, create it, then add its key on
-**Credentials**. Nothing is added until you pick it, and you can change any
-field before creating it.
+**New provider** opens a catalogue of providers whose address, dialect and
+key variable are already set. Pick one, paste its key if it needs one, and
+create it: its models are listed right away. Nothing is added until you pick
+it, and you can change any field before creating it.
 
-- **Model makers**: OpenAI, Anthropic, Google Gemini, Mistral AI, Cohere, DeepSeek, xAI (Grok), Moonshot AI (Kimi), Z.ai (GLM), Alibaba Cloud Model Studio (Qwen), MiniMax, AI21 Labs, Perplexity, Upstage (Solar), StepFun, Inception Labs (Mercury), Reka, Writer (Palmyra).
-- **Fast inference**: Groq, Cerebras, Together AI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, Novita AI, Nebius Token Factory, Featherless, Parasail, Baseten, FriendliAI, Inference.net, Chutes, SiliconFlow, Nscale, Venice.ai, Morph.
-- **Routers**: Hugging Face Inference Providers, OpenRouter, Vercel AI Gateway, Requesty, AI/ML API, Poe.
-- **Clouds**: Scaleway Generative APIs, OVHcloud AI Endpoints.
-- **On your machine**: Ollama, LM Studio, vLLM, llama.cpp server.
+The catalogue only lists a provider once it has been proven through the
+gateway with a real key and a real model. Each card shows what was proven:
 
-`GET /admin/providers/catalog` returns the same list, each entry with
-`added: true` once a provider with its slug exists. Every online entry is
-checked by calling it through the gateway with a fake key: the provider must
-refuse the key, or answer about the model, never "not found". To add one,
-open a pull request on `gateway/internal/providercatalog/providers.json` and
-run `TIDE_CATALOG_LIVE=1 go test -run TestCatalog_EveryProvider ./internal/app/`
-from `gateway/`.
+| Tag | What was checked |
+| --- | --- |
+| Chat | a call answers and its tokens are recorded in Usage |
+| Streaming | a streamed call answers and its tokens are recorded |
+| Tools | the model calls a tool it is given |
+| Images | the model reads an image and names its colour |
+| Cache read | a repeated long prompt is reported as read from the provider's cache |
+| Cache write | the provider reports what it wrote to its cache |
+
+A tag that is missing was not proven: the provider, or the model it was
+tested with, did not do it through the gateway. The proof keeps the date and
+the model. `gateway/internal/providercatalog/providers.json` also holds
+providers that are set up but not proven yet; they stay out of the list until
+someone proves them.
+
+`GET /admin/providers/catalog` returns the proven providers, each with its
+`proven` record and `added: true` once a provider with its slug exists.
 
 Another provider can still be set up by hand.
 

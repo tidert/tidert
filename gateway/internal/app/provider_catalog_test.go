@@ -3,9 +3,11 @@ package app
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/tidert/tidert/gateway/internal/providercatalog"
 )
 
-func TestProviderCatalog_ListsReadyProvidersAndWhichAreAdded(t *testing.T) {
+func TestProviderCatalog_ListsOnlyProvenProvidersAndWhichAreAdded(t *testing.T) {
 	g := newGateway(t, nil)
 	read := func() map[string]map[string]any {
 		code, out := g.do("GET", "/admin/providers/catalog", nil, g.adminAuth...)
@@ -22,12 +24,24 @@ func TestProviderCatalog_ListsReadyProvidersAndWhichAreAdded(t *testing.T) {
 		return m
 	}
 	before := read()
-	groq := before["groq"]
-	if len(before) < 40 || groq["added"] != false || groq["base_url"] != "https://api.groq.com/openai/v1" || groq["env_var"] != "GROQ_API_KEY" {
-		t.Fatalf("catalogue: %d entries, groq %v", len(before), groq)
+	offered := providercatalog.Offered()
+	if len(before) != len(offered) {
+		t.Fatalf("the catalogue must list exactly the proven providers: %d listed, %d proven", len(before), len(offered))
 	}
-	g.admin("POST", "/admin/providers", map[string]any{"slug": "groq", "name": groq["name"], "base_url": groq["base_url"], "compat": groq["compat"], "auth_type": "api_key"})
-	if read()["groq"]["added"] != true {
+	for _, p := range providercatalog.All() {
+		if _, listed := before[p.Slug]; listed != p.Offered() {
+			t.Fatalf("%s: listed %v, proven %v", p.Slug, listed, p.Offered())
+		}
+	}
+	if len(offered) == 0 {
+		return
+	}
+	first := before[offered[0].Slug]
+	if first["added"] != false || first["proven"] == nil {
+		t.Fatalf("an offered provider carries its proof and is not added yet: %v", first)
+	}
+	g.admin("POST", "/admin/providers", map[string]any{"slug": first["slug"], "name": first["name"], "base_url": first["base_url"], "compat": first["compat"], "auth_type": "api_key"})
+	if read()[offered[0].Slug]["added"] != true {
 		t.Fatal("an added provider must say so")
 	}
 }

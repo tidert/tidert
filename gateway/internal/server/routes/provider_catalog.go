@@ -34,9 +34,9 @@ func (h *AdminHandler) ProviderCatalog(w http.ResponseWriter, r *http.Request) {
 		providercatalog.Provider
 		Added bool `json:"added"`
 	}
-	all := providercatalog.All()
-	out := make([]entry, 0, len(all))
-	for _, p := range all {
+	offered := providercatalog.Offered()
+	out := make([]entry, 0, len(offered))
+	for _, p := range offered {
 		out = append(out, entry{p, added[p.Slug]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"providers": out})

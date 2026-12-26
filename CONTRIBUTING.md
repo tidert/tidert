@@ -147,20 +147,26 @@ itself.
 
 ## Adding a provider to the catalogue
 
-The ready providers of the dashboard's **New provider** come from
+The providers of the dashboard's **New provider** come from
 `gateway/internal/providercatalog/providers.json`. An entry gives the slug,
 name, group, dialect, base URL, key variable, and the links to get a key and
-read the docs, all taken from the provider's own documentation. Then, from
-`gateway/`:
+read the docs, all taken from the provider's own documentation. The dashboard
+lists an entry only once it carries a proof. From `gateway/`:
 
 ```sh
 go test ./internal/providercatalog/
 TIDE_CATALOG_LIVE=1 go test -run TestCatalog_EveryProvider ./internal/app/
+TIDE_CATALOG_BENCH=1 TIDE_CATALOG_BENCH_WRITE=1 TIDE_CATALOG_BENCH_ONLY=<slug> \
+  <ITS_KEY_VARIABLE>=... go test -v -run TestCatalog_Bench ./internal/app/
 ```
 
 The second test calls every provider through the gateway with a fake key and
-fails unless each one refuses the key or answers about the model. Say in the
-pull request that both passed.
+fails unless each one refuses the key or answers about the model. The third
+uses your real key: it picks the provider's cheapest model in the public price
+lists (or `TIDE_BENCH_MODEL_<SLUG>`), checks chat, streaming, tools, images and
+the cache through the gateway, and writes what passed into the entry's
+`proven` record. It costs a few cents. Say in the pull request that all three
+passed and keep the written proof.
 
 ## Reporting bugs
 

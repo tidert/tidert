@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
+	"time"
 )
 
 //go:embed providers.json
@@ -21,6 +23,40 @@ type Provider struct {
 	KeysURL string `json:"keys_url"`
 	DocsURL string `json:"docs_url"`
 	Auth    string `json:"auth"`
+	Proven  *Proof `json:"proven,omitempty"`
+}
+
+type Proof struct {
+	Date     string   `json:"date"`
+	Model    string   `json:"model"`
+	Features []string `json:"features"`
+}
+
+const (
+	FeatureChat       = "chat"
+	FeatureStream     = "stream"
+	FeatureTools      = "tools"
+	FeatureVision     = "vision"
+	FeatureCacheRead  = "cache_read"
+	FeatureCacheWrite = "cache_write"
+)
+
+var Features = []string{FeatureChat, FeatureStream, FeatureTools, FeatureVision, FeatureCacheRead, FeatureCacheWrite}
+
+func (p Provider) Offered() bool {
+	return p.Proven != nil && p.Proven.Has(FeatureChat) && p.Proven.Has(FeatureStream)
+}
+
+func (p *Proof) Has(f string) bool {
+	if p == nil {
+		return false
+	}
+	for _, x := range p.Features {
+		if x == f {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -81,6 +117,16 @@ func parse(b []byte) ([]Provider, error) {
 				return nil, fmt.Errorf("provider catalogue: %s has a link that is not https: %q", p.Slug, l)
 			}
 		}
+		if p.Proven != nil {
+			if _, err := time.Parse("2006-01-02", p.Proven.Date); err != nil || p.Proven.Model == "" {
+				return nil, fmt.Errorf("provider catalogue: %s: a proof needs its date and the model it was made with", p.Slug)
+			}
+			for _, f := range p.Proven.Features {
+				if !slices.Contains(Features, f) {
+					return nil, fmt.Errorf("provider catalogue: %s: unknown feature %q", p.Slug, f)
+				}
+			}
+		}
 		seen[p.Slug] = true
 	}
 	return ps, nil
@@ -89,6 +135,16 @@ func parse(b []byte) ([]Provider, error) {
 func All() []Provider {
 	out := make([]Provider, len(all))
 	copy(out, all)
+	return out
+}
+
+func Offered() []Provider {
+	var out []Provider
+	for _, p := range all {
+		if p.Offered() {
+			out = append(out, p)
+		}
+	}
 	return out
 }
 

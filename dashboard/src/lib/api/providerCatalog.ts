@@ -14,6 +14,16 @@ export type CatalogProvider = {
   docs_url: string;
   auth: "api_key" | "none";
   added: boolean;
+  proven: { date: string; model: string; features: string[] };
+};
+
+export const FEATURE_LABELS: Record<string, string> = {
+  chat: "Chat",
+  stream: "Streaming",
+  tools: "Tools",
+  vision: "Images",
+  cache_read: "Cache read",
+  cache_write: "Cache write",
 };
 
 export function useProviderCatalog(enabled = true) {

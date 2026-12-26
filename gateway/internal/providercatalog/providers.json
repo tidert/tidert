@@ -503,7 +503,16 @@
   "env_var": "",
   "keys_url": "",
   "docs_url": "https://docs.ollama.com/api/openai-compatibility",
-  "auth": "none"
+  "auth": "none",
+  "proven": {
+   "date": "2026-12-26",
+   "model": "qwen2.5:7b",
+   "features": [
+    "chat",
+    "stream",
+    "tools"
+   ]
+  }
  },
  {
   "slug": "lmstudio",
