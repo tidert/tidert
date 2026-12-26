@@ -78,8 +78,8 @@ def main(path):
         for backend in backends:
             out += ["### " + backend, ""]
             out += [
-                "| Concurrent conversations | Turns/s TideRT | Turns/s LangGraph | × | p99 TideRT | p99 LangGraph | Peak memory TideRT | Peak memory LangGraph | CPU per turn TideRT | CPU per turn LangGraph | Errors |",
-                "|---|---|---|---|---|---|---|---|---|---|---|",
+                "| Concurrent conversations | Turns/s TideRT | Turns/s LangGraph | × | p99 TideRT | p99 LangGraph | Peak memory TideRT | Peak memory LangGraph | CPU per turn TideRT | CPU per turn LangGraph | Errors TideRT | Errors LangGraph |",
+                "|---|---|---|---|---|---|---|---|---|---|---|---|",
             ]
             levels = sorted({c for (s, b, c, _) in groups if s == scenario and b == backend})
             for c in levels:
@@ -87,11 +87,11 @@ def main(path):
                 l = groups.get((scenario, backend, c, "langgraph"), [])
                 tt, lt = median(t, "turns_per_s"), median(l, "turns_per_s")
                 ratio = "%.1f" % (tt / lt) if tt and lt else "-"
-                errors = sum(r["errors"] for r in t + l)
                 out.append(
-                    "| %d | %.0f | %.0f | %s | %.0f ms | %.0f ms | %.0f MB | %.0f MB | %.2f ms | %.2f ms | %d |"
+                    "| %d | %.0f | %.0f | %s | %.0f ms | %.0f ms | %.0f MB | %.0f MB | %.2f ms | %.2f ms | %d | %d |"
                     % (c, tt, lt, ratio, median(t, "p99_ms"), median(l, "p99_ms"), median(t, "peak_rss_mb"), median(l, "peak_rss_mb"),
-                       median(t, "cpu_ms_per_turn"), median(l, "cpu_ms_per_turn"), errors)
+                       median(t, "cpu_ms_per_turn"), median(l, "cpu_ms_per_turn"),
+                       sum(r["errors"] for r in t), sum(r["errors"] for r in l))
                 )
             out.append("")
     out += ["Reproduce: `bench/suite.sh` (see bench/README.md). Raw results: `all.jsonl`.", ""]
