@@ -518,6 +518,7 @@ func (d *Daemon) setSecrets(w http.ResponseWriter, r *http.Request) {
 
 const bgAuthApp = "__bg_auth__"
 const bgAuthKey = "refresh_token"
+const bgAuthGatewayKey = "gateway_key"
 
 // provisionAppTriggers creates the CURRENT user's own per-user triggers for an
 // app (armed under their account, keyed by their uid). This is how a user "turns

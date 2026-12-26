@@ -1047,6 +1047,7 @@ route DELETE /v1/conversations/{conversation}/replay
 route DELETE /v1/knowledge/{kb}/documents/{document}
 route DELETE /v1/plans/{plan}
 route DELETE /v1/users/{user}
+route DELETE /v1/users/{user}/account-session
 route GET /v1/agents
 route GET /v1/agents/lookup
 route GET /v1/agents/{agent}
@@ -1135,4 +1136,5 @@ route PUT /v1/channels/{channel}/links/{sender}/pause
 route PUT /v1/conversations/{conversation}/files/content
 route PUT /v1/plans/{plan}
 route PUT /v1/users/{user}
+route PUT /v1/users/{user}/account-session
 route PUT /v1/users/{user}/plan
