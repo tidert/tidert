@@ -137,7 +137,7 @@ describe("overview", () => {
     );
     const ops = screen.getByRole("tablist", { name: "Operations" });
     expect(within(ops).getByRole("tab", { name: /Live/ }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByText("calls on the wire now")).toBeTruthy();
+    expect(screen.getByText("calls in progress")).toBeTruthy();
     const row = screen.getAllByRole("link", { name: /fred@agency.test/ }).find((a) => a.getAttribute("href") === "/sessions/conv-42")!;
     expect(row).toBeTruthy();
     expect(within(row).getByText("3 agents")).toBeTruthy();

@@ -34,12 +34,13 @@ type liveRow struct {
 }
 
 type liveSnapshot struct {
-	Instance     string    `json:"instance"`
-	ObservedAt   string    `json:"observed_at"`
-	Inflight     int64     `json:"inflight"`
-	BlockedCount int       `json:"blocked_count"`
-	Credentials  int       `json:"credentials"`
-	Rows         []liveRow `json:"rows"`
+	Instance     string          `json:"instance"`
+	ObservedAt   string          `json:"observed_at"`
+	Inflight     int64           `json:"inflight"`
+	BlockedCount int             `json:"blocked_count"`
+	Credentials  int             `json:"credentials"`
+	Rows         []liveRow       `json:"rows"`
+	View         json.RawMessage `json:"view,omitempty"`
 }
 
 // snapshot reads the in-memory store. Cheap and allocation-bounded by the
@@ -106,8 +107,17 @@ func (h *AdminHandler) LiveStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 
+	var view <-chan []byte
+	if h.Live != nil {
+		ch, stop := h.Live.Subscribe()
+		defer stop()
+		view = ch
+	}
+	var last []byte
 	send := func() bool {
-		payload, err := json.Marshal(h.snapshot())
+		snap := h.snapshot()
+		snap.View = last
+		payload, err := json.Marshal(snap)
 		if err != nil {
 			return true // A bad frame is not worth dropping the connection.
 		}
@@ -116,6 +126,15 @@ func (h *AdminHandler) LiveStream(w http.ResponseWriter, r *http.Request) {
 		}
 		flusher.Flush()
 		return true
+	}
+
+	if view != nil {
+		select {
+		case last = <-view:
+		case <-time.After(liveTickInterval):
+		case <-r.Context().Done():
+			return
+		}
 	}
 
 	// One frame immediately, so the view fills the moment it subscribes rather
@@ -134,7 +153,15 @@ func (h *AdminHandler) LiveStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-deadline:
 			return
+		case b := <-view:
+			last = b
+			if !send() {
+				return
+			}
 		case <-ticker.C:
+			if view != nil {
+				continue
+			}
 			if !send() {
 				return
 			}

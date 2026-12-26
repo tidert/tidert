@@ -17,6 +17,7 @@ import (
 
 	"github.com/tidert/tidert/gateway/internal/account"
 	"github.com/tidert/tidert/gateway/internal/credentials"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/quota"
@@ -187,6 +188,8 @@ func (h *ChatHandler) Responses(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
+	liveID := h.Live.Begin(live.Call{SessionID: attr.SessionID, UserID: userIDFromCtx(r), AppID: attr.AppID, AgentID: attr.AgentID, Model: requestedModel, Stream: env.Stream, Started: started})
+	defer h.Live.End(liveID)
 	if env.Stream {
 		body = nil
 		h.handleResponsesStream(w, r, bfCtx, bfReq, started, resolvedModel, requestedModel, attr)

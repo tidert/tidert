@@ -550,8 +550,9 @@ export type LiveSession = {
 export type LiveSessions = { window_seconds: number; now: string; total: number; sessions: LiveSession[] };
 
 /** Conversations with a model call in the window, sub-agents folded in; refreshes every 3s. */
-export function useLiveSessions(windowSeconds = 300, limit = 20) {
+export function useLiveSessions(windowSeconds = 300, limit = 20, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["usage", "live", "sessions", windowSeconds, limit],
     queryFn: () => api<LiveSessions>(`/admin/usage/live/sessions?window_seconds=${windowSeconds}&limit=${limit}`),
     refetchInterval: 3_000,
@@ -559,8 +560,9 @@ export function useLiveSessions(windowSeconds = 300, limit = 20) {
 }
 
 /** Real-time activity, refreshes every 5s. */
-export function useUsageLive(windowSeconds: number = 60) {
+export function useUsageLive(windowSeconds: number = 60, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["usage", "live", windowSeconds],
     queryFn: () =>
       api<UsageLive>(`/admin/usage/live?window_seconds=${windowSeconds}`),
