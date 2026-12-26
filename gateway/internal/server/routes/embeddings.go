@@ -101,6 +101,11 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("model %q is unknown (no DB alias, no provider prefix)", req.Model))
 		return
 	}
+	releaseModel, admitted := h.admitModel(w, r, ctxOut, requestedModel, resolvedModel)
+	if !admitted {
+		return
+	}
+	defer releaseModel()
 	if blocked, ok := ctxOut.Value(routeBlockedByPlanKey).(planBlockInfo); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -160,7 +165,7 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 		Params:   params,
 	}
 
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(5*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	if needsRawResponse(string(provider)) {
@@ -312,6 +317,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 	req *schemas.BifrostEmbeddingRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostEmbeddingResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -375,7 +381,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 			break
 		}
 		altCtx := credentials.WithResolved(r.Context(), alt)
-		altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(5*time.Minute))
+		altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 		applyOAuthHeaders(altBf, altCtx)
 		if needsRawResponse(alt.ProviderSlug) {
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
@@ -385,7 +391,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		altReq.Model = realModel
 

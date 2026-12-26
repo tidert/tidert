@@ -30,18 +30,20 @@ const (
 // row is one message on its way in or out. The two partial indexes hold the unfinished rows only, so taking a
 // message costs the same whatever the past of its chat.
 type row struct {
-	ID          uint64       `gorm:"primaryKey;autoIncrement;index:idx_channel_items_open_lane,priority:2"`
-	Direction   cq.Direction `gorm:"size:8;not null;index:idx_channel_items_open_due,priority:1,where:state IN ('pending'\\,'leased')"`
-	Instance    string       `gorm:"size:191;not null;index:idx_channel_items_held,priority:1,where:state = 'held';index:idx_channel_items_message,priority:1,where:message_id <> ''"`
-	Chat        string       `gorm:"size:191;not null"`
-	Sender      string       `gorm:"size:191;not null;default:'';index:idx_channel_items_held,priority:2,where:state = 'held'"`
-	MessageID   string       `gorm:"size:400;not null;default:'';index:idx_channel_items_message,priority:2,where:message_id <> ''"`
-	Lane        string       `gorm:"size:400;not null;index:idx_channel_items_open_lane,priority:1,where:state IN ('pending'\\,'leased')"`
-	Key         string       `gorm:"size:400;not null;uniqueIndex"`
-	Payload     []byte       `gorm:"not null"`
-	State       itemState    `gorm:"size:16;not null"`
-	Attempts    int          `gorm:"not null;default:0"`
-	RunAfter    time.Time    `gorm:"not null;index:idx_channel_items_open_due,priority:2"`
+	ID        uint64       `gorm:"primaryKey;autoIncrement;index:idx_channel_items_open_lane,priority:2"`
+	Direction cq.Direction `gorm:"size:8;not null;index:idx_channel_items_open_due,priority:1,where:state IN ('pending'\\,'leased')"`
+	Instance  string       `gorm:"size:191;not null;index:idx_channel_items_held,priority:1,where:state = 'held';index:idx_channel_items_message,priority:1,where:message_id <> ''"`
+	// Provider is empty on the rows stored before the column was.
+	Provider    string    `gorm:"size:191;not null;default:''"`
+	Chat        string    `gorm:"size:191;not null"`
+	Sender      string    `gorm:"size:191;not null;default:'';index:idx_channel_items_held,priority:2,where:state = 'held'"`
+	MessageID   string    `gorm:"size:400;not null;default:'';index:idx_channel_items_message,priority:2,where:message_id <> ''"`
+	Lane        string    `gorm:"size:400;not null;index:idx_channel_items_open_lane,priority:1,where:state IN ('pending'\\,'leased')"`
+	Key         string    `gorm:"size:400;not null;uniqueIndex"`
+	Payload     []byte    `gorm:"not null"`
+	State       itemState `gorm:"size:16;not null"`
+	Attempts    int       `gorm:"not null;default:0"`
+	RunAfter    time.Time `gorm:"not null;index:idx_channel_items_open_due,priority:2"`
 	LockedUntil *time.Time
 	ClaimToken  string `gorm:"size:64;not null;default:''"`
 	LastError   string `gorm:"type:text"`
@@ -58,7 +60,7 @@ func (r row) item() cq.Item {
 
 func newRow(n cq.NewItem, now time.Time) row {
 	scope := string(n.Direction) + ":" + n.Instance + ":"
-	return row{Direction: n.Direction, Instance: n.Instance, Chat: n.Chat, Sender: n.Sender, Lane: scope + n.Chat, Key: scope + n.Key, Payload: n.Payload, State: itemPending, RunAfter: now}
+	return row{Direction: n.Direction, Instance: n.Instance, Provider: cq.Provider(n.Instance), Chat: n.Chat, Sender: n.Sender, Lane: scope + n.Chat, Key: scope + n.Key, Payload: n.Payload, State: itemPending, RunAfter: now}
 }
 
 type pluginState struct {
@@ -76,7 +78,7 @@ type Store struct {
 var _ cq.Store = (*Store)(nil)
 
 func New(db *gorm.DB) (*Store, error) {
-	if err := db.AutoMigrate(&row{}, &pluginState{}, &linkRow{}, &codeRow{}); err != nil {
+	if err := db.AutoMigrate(&row{}, &pluginState{}, &linkRow{}, &codeRow{}, &accountRow{}); err != nil {
 		return nil, err
 	}
 	return &Store{db: db}, nil
@@ -117,7 +119,7 @@ type claimed struct {
 	HeardAt      *time.Time
 }
 
-func (s *Store) Claim(ctx context.Context, direction cq.Direction, instances []string, limit int, lease time.Duration) ([]cq.Item, error) {
+func (s *Store) Claim(ctx context.Context, direction cq.Direction, providers []string, limit int, lease time.Duration) ([]cq.Item, error) {
 	now := time.Now().UTC()
 	args := map[string]any{"direction": direction, "now": now}
 	token := uuid.NewString()
@@ -127,7 +129,7 @@ func (s *Store) Claim(ctx context.Context, direction cq.Direction, instances []s
 		// The sender's link comes with the claim: handling a message reads nothing more, and what it uses is current
 		// whatever another instance changed.
 		sel := tx.Model(&row{}).Joins("LEFT JOIN channel_links link ON link.instance = channel_items.instance AND link.sender = channel_items.sender").
-			Where("channel_items.instance IN ?", instances).Where(claimable, args).Order("channel_items.id").Limit(limit)
+			Where("(channel_items.provider IN ? OR (channel_items.provider = '' AND channel_items.instance IN ?))", providers, providers).Where(claimable, args).Order("channel_items.id").Limit(limit)
 		if tx.Name() == "postgres" {
 			sel = sel.Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "channel_items"}, Options: "SKIP LOCKED"})
 		}
@@ -209,7 +211,12 @@ func (s *Store) Outcomes(ctx context.Context, instance string, keys []string) ([
 func (s *Store) Purge(ctx context.Context, before time.Time, limit int) (int, error) {
 	old := s.db.Model(&row{}).Select("id").Where("ended_at < ? OR (state = 'held' AND created_at < ?)", before.UTC(), before.UTC()).Limit(limit)
 	res := s.db.WithContext(ctx).Where("id IN (?)", old).Delete(&row{})
-	return int(res.RowsAffected), res.Error
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	// Every worker has long seen that these accounts were removed.
+	err := s.db.WithContext(ctx).Where("removed_at < ?", before.UTC()).Delete(&accountRow{}).Error
+	return int(res.RowsAffected), err
 }
 
 func (s *Store) Following(ctx context.Context, it cq.Item) ([]cq.Item, error) {
@@ -269,6 +276,12 @@ func (s *Store) Finish(ctx context.Context, it cq.Item, produced ...cq.NewItem) 
 func (s *Store) Retry(ctx context.Context, it cq.Item, after time.Duration, reason string) error {
 	return held(s.db.WithContext(ctx), it, map[string]any{
 		"state": itemPending, "run_after": time.Now().UTC().Add(after), "locked_until": nil, "claim_token": "", "last_error": reason,
+	})
+}
+
+func (s *Store) Release(ctx context.Context, it cq.Item, after time.Duration) error {
+	return held(s.db.WithContext(ctx), it, map[string]any{
+		"state": itemPending, "run_after": time.Now().UTC().Add(after), "locked_until": nil, "claim_token": "", "attempts": gorm.Expr("attempts - 1"),
 	})
 }
 

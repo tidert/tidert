@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"github.com/tidert/tidert/gateway/internal/server/middleware"
 	"io"
 	"net"
 	"net/http"
@@ -106,6 +107,7 @@ type ctxKey int
 const (
 	routeBlockedByPlanKey ctxKey = 1
 	lookupOutageKey       ctxKey = 2
+	modelQuotaKey         ctxKey = 3
 )
 
 type ChatHandler struct {
@@ -431,6 +433,11 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// a 403 with structured detail instead of dispatching toward Bifrost
 	// without a credential (which would yield a misleading 500 "no keys
 	// found for provider X").
+	releaseModel, admitted := h.admitModel(w, r, ctxOut, req.Model, resolvedModel)
+	if !admitted {
+		return
+	}
+	defer releaseModel()
 	if blocked, ok := ctxOut.Value(routeBlockedByPlanKey).(planBlockInfo); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -537,7 +544,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		Params:   params,
 	}
 
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(10*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	if needsRawResponse(string(provider)) {
@@ -645,6 +652,42 @@ func applyOAuthHeaders(bfCtx *schemas.BifrostContext, parent context.Context) {
 }
 
 func (h *ChatHandler) resolveModel(r *http.Request, requestedModel string) (schemas.ModelProvider, string, *models.Model, context.Context) {
+	provider, real, resolved, ctx := h.resolveModelRoute(r, requestedModel)
+	if h.Quota != nil {
+		if uid := userIDFromCtx(r); uid != "" {
+			alias := requestedModel
+			if resolved != nil && resolved.Alias != "" {
+				alias = resolved.Alias
+			}
+			if block := h.Quota.CheckModel(ctx, h.Quota.BillingIdentity(uid), alias); block != nil {
+				ctx = context.WithValue(ctx, modelQuotaKey, block)
+			}
+		}
+	}
+	return provider, real, resolved, ctx
+}
+
+func (h *ChatHandler) admitModel(w http.ResponseWriter, r *http.Request, ctx context.Context, alias string, resolved *models.Model) (func(), bool) {
+	if block, ok := ctx.Value(modelQuotaKey).(*quota.BlockInfo); ok {
+		middleware.WriteQuotaBlock(w, block)
+		return nil, false
+	}
+	uid := userIDFromCtx(r)
+	if h.Quota == nil || uid == "" {
+		return func() {}, true
+	}
+	if resolved != nil && resolved.Alias != "" {
+		alias = resolved.Alias
+	}
+	block, release := h.Quota.AdmitModel(ctx, h.Quota.BillingIdentity(uid), alias)
+	if block != nil {
+		middleware.WriteQuotaBlock(w, block)
+		return nil, false
+	}
+	return release, true
+}
+
+func (h *ChatHandler) resolveModelRoute(r *http.Request, requestedModel string) (schemas.ModelProvider, string, *models.Model, context.Context) {
 	ctx := r.Context()
 	var modelErr error
 	if h.Models != nil {
@@ -863,6 +906,7 @@ func (h *ChatHandler) dispatchWithFailover(
 	req *schemas.BifrostChatRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostChatResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -954,7 +998,7 @@ func (h *ChatHandler) dispatchWithFailover(
 		// Build a fresh context with the alternate credential injected so
 		// OAuth headers / extra headers are re-applied via applyOAuthHeaders.
 		altCtx := credentials.WithResolved(r.Context(), alt)
-		altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+		altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 		applyOAuthHeaders(altBf, altCtx)
 		if needsRawResponse(alt.ProviderSlug) {
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
@@ -965,7 +1009,7 @@ func (h *ChatHandler) dispatchWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		altReq.Model = realModel
 
@@ -1045,15 +1089,9 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 		// The request was refused, not the provider: a conversation too long
 		// for the model says nothing about the route.
 	case status == 401 || status == 403:
-		// Auth invalid — credential is broken until rotated. Block
-		// for 5 minutes so the dashboard can show the operator without
-		// permanent-marking a transient JWKS hiccup.
-		h.Health.MarkBlocked(credID, time.Now().Add(5*time.Minute), "auth_invalid_"+errClass)
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.AuthBlockFor()), "auth_invalid_"+errClass)
 	case status == 402:
-		// Out of credit / billing rejected. Sticky 1h block —
-		// unlikely to recover without an admin top-up, but we don't
-		// nuke it forever in case the provider auto-resets.
-		h.Health.MarkBlocked(credID, time.Now().Add(1*time.Hour), "out_of_credit")
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.CreditBlockFor()), "out_of_credit")
 	case status == 429:
 		if hasFailover {
 			h.Health.MarkBlocked(credID, time.Now().Add(time.Duration(cooldownS)*time.Second), "rate_limit_429")
@@ -1155,6 +1193,7 @@ func networkCause(err error) string {
 }
 
 func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.BifrostContext, req *schemas.BifrostChatRequest, resolved *models.Model) (*openedStream, *schemas.BifrostError) {
+	base := *req
 	return h.streamWithFailover(r, ctx, string(req.Provider), resolved, func(alt *credentials.Resolved) (*schemas.BifrostContext, string, func(*schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError)) {
 		if alt == nil {
 			return ctx, string(req.Provider), func(b *schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError) {
@@ -1162,13 +1201,13 @@ func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.Bifro
 			}
 		}
 		altCtx := credentials.WithResolved(r.Context(), *alt)
-		altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+		altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 		applyOAuthHeaders(altBf, altCtx)
 		if needsRawResponse(alt.ProviderSlug) {
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 			altBf.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		if alt.RealModelID != "" {
 			altReq.Model = alt.RealModelID
@@ -1731,7 +1770,7 @@ func (h *ChatHandler) tryAlternativeAlias(r *http.Request, alias string, rawBody
 		Input:    messages,
 		Params:   params,
 	}
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(10*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	mergeNormalizationHeaders(bfCtx, altReq.Headers)
@@ -1944,6 +1983,11 @@ func (h *ChatHandler) incrementQuota(r *http.Request, e db.UsageEvent, m *models
 	// The counters were already at their limit when overage began, so the block
 	// reasserts the moment the wallet empties. Real usage is still recorded in
 	// gateway_usage_events for billing/analytics — that path is separate.
+	alias := e.Model
+	if m != nil && m.Alias != "" {
+		alias = m.Alias
+	}
+	h.Quota.RecordModel(r.Context(), billTo, alias, incs)
 	if overage {
 		return
 	}

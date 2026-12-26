@@ -132,8 +132,15 @@ type BlockInfo struct {
 	Reason       string
 	Metric       string
 	Window       string
+	Model        string
 	Limit        float64
 	Actual       float64
+}
+
+func (e *Engine) SetFlushInterval(d time.Duration) {
+	if d > 0 {
+		e.flushInterval = d
+	}
 }
 
 // NewEngine builds the in-memory quota engine but does NOT start the

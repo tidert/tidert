@@ -37,7 +37,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_MAX_REQUEST_BYTES` | 20 MB | Largest request body, in bytes. |
 | `TIDE_GATEWAY_READ_HEADER_S` | 10 | Longest time to read a request's headers. |
 | `TIDE_GATEWAY_READ_S` | 60 | Longest time to read a whole request. |
-| `TIDE_GATEWAY_WRITE_S` | 600 | Longest response; streams of long answers need it. |
+| `TIDE_GATEWAY_WRITE_S` | 600 | Longest response; streams of long answers need it. No call to a model lasts longer. |
 | `TIDE_GATEWAY_IDLE_S` | 300 | How long an idle keep-alive connection stays open. |
 | `TIDE_GATEWAY_REQUEST_IDLE_S` | 120 | Not used in this version. |
 | `TIDE_GATEWAY_SHUTDOWN_GRACE_S` | 15 | On stop, how long requests in progress may finish. |
@@ -58,6 +58,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | --- | --- | --- |
 | `TIDE_GATEWAY_PREAUTH_IP_RPS` | 200 | Requests per second from one IP, checked before the key or token. Calls from the runtime that carry `TIDE_GATEWAY_SERVICE_SECRET` are not counted. `0` turns it off. |
 | `TIDE_GATEWAY_PREAUTH_IP_BURST` | 400 | Its burst. |
+| `TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S` | 5 | How often quota counters are written to the database, in seconds. Shorter loses less on a crash and writes more. |
 | `TIDE_GATEWAY_USER_RPS` | 5000 | Requests per second per user, after authentication. A plan's limits ([Plans and quotas](plans-and-quotas.md)) apply on top. |
 | `TIDE_GATEWAY_USER_BURST` | 10000 | Its burst. |
 
@@ -116,7 +117,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`. The runtime is one; your identity provider can be another. |
+| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`, and optionally `roles_claim` (where the roles are, default `roles`, a dotted path works) and `admin_roles` (the roles that administer the gateway, default `["admin"]`). The runtime is one; your identity provider can be another. |
 | `TIDE_GATEWAY_SERVICE_SECRET` | | A secret shared with the runtime, which sets the same variable. The runtime sends it with each call it makes for a user who came through an API key or a published agent; without it, or with another value, those calls are refused with `403` (`embed_scope`). |
 | `TIDE_GATEWAY_AUTH_JWKS_URL` | | One more issuer, older form: the keys of tokens whose `iss` is `TIDE_GATEWAY_AUTH_ISSUER`. Prefer `TIDE_GATEWAY_AUTH_ISSUERS`. |
 | `TIDE_GATEWAY_AUTH_ISSUER` | `tide` | The `iss` expected with `TIDE_GATEWAY_AUTH_JWKS_URL`. |

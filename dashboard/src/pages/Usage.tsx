@@ -125,7 +125,7 @@ export default function Usage() {
   }));
   const appDirectory = useUsageByApp(365, 200);
   const appOptions = (appDirectory.data?.apps ?? []).map((a) => ({ value: a.app_id, label: a.app_id }));
-  const modelDirectory = useUsageTopModels(365, 200);
+  const modelDirectory = useUsageTopModels(365, 100);
   const modelOptions = (modelDirectory.data?.models ?? []).map((m) => ({
     value: m.model,
     label: `${m.provider}/${m.model}`,
@@ -171,8 +171,9 @@ export default function Usage() {
   const fmt = (n: number | undefined) => formatMetric(metric, n ?? 0);
 
   return (
-    <PageContainer className="max-w-[1600px]">
+    <PageContainer>
       <SectionHeader
+        docs="monitor#usage"
         title="Usage"
         description="Consumption, refreshed every minute."
         action={
@@ -249,7 +250,7 @@ export default function Usage() {
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-3">
         {/* Timeline */}
         <ChartCard
-          eyebrow={`timeline · ${metric}`}
+          eyebrow={`Timeline · ${metric}`}
           subtitle={period.compare ? `${period.label}, dashed: ${period.previousLabel}` : period.label}
           icon={Activity}
           className="lg:col-span-2"
@@ -279,7 +280,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -288,7 +289,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(metric, v)}
@@ -315,7 +316,7 @@ export default function Usage() {
 
         {/* Top users */}
         <ChartCard
-          eyebrow={`top users · ${metric}`}
+          eyebrow={`Top users · ${metric}`}
           subtitle={topUsersMode === "monthly" ? "calendar month" : `${period.label}`}
           icon={UsersIcon}
           action={
@@ -323,7 +324,7 @@ export default function Usage() {
               value={topUsersMode}
               onValueChange={(v) => setTopUsersMode(v as "window" | "monthly")}
             >
-              <SelectTrigger className="h-7 w-28 text-[10px] font-mono">
+              <SelectTrigger className="h-7 w-28 text-xs font-mono">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -347,13 +348,13 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickFormatter={(v) => formatTickShort(metric, v)}
                 />
                 <YAxis
                   dataKey="user"
                   type="category"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   width={90}
                 />
                 <Tooltip
@@ -371,7 +372,7 @@ export default function Usage() {
       {/* Charts: top providers + top models */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <ChartCard
-          eyebrow="top providers"
+          eyebrow="Top providers"
           subtitle={`tokens · ${period.label}`}
           icon={Server}
           action={
@@ -405,7 +406,7 @@ export default function Usage() {
         </ChartCard>
 
         <ChartCard
-          eyebrow="top models"
+          eyebrow="Top models"
           subtitle={`tokens · ${period.label}`}
           icon={Boxes}
           action={
@@ -444,7 +445,7 @@ export default function Usage() {
       {/* Charts: stacked timeline + latency */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <ChartCard
-          eyebrow="timeline by provider (stacked)"
+          eyebrow="Timeline by provider (stacked)"
           subtitle={`${stacked.data?.metric ?? "tokens"} · ${period.label}`}
           icon={Layers3}
         >
@@ -454,7 +455,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -463,7 +464,7 @@ export default function Usage() {
                   }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => formatTickShort(stacked.data?.metric ?? "tokens_total", v)}
@@ -483,7 +484,7 @@ export default function Usage() {
         </ChartCard>
 
         <ChartCard
-          eyebrow="latency by provider"
+          eyebrow="Latency by provider"
           subtitle={`p50 / p95 / p99 · ${period.label}`}
           icon={Timer}
         >
@@ -496,7 +497,7 @@ export default function Usage() {
       {/* Charts: errors + heatmap */}
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <ChartCard
-          eyebrow="errors by provider"
+          eyebrow="Errors by provider"
           subtitle={
             errors.data
               ? `${errors.data.errors.reduce((s, e) => s + e.count, 0)} errors / ${errors.data.total_requests} requests · ${period.label}`
@@ -507,14 +508,14 @@ export default function Usage() {
           {errors.isLoading ? <ChartSkeleton /> : errors.data?.errors?.length ? (
             <ErrorsTable rows={errors.data.errors} total={errors.data.total_requests} />
           ) : (
-            <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
-              no errors in window
+            <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+              No errors in this window
             </div>
           )}
         </ChartCard>
 
         <ChartCard
-          eyebrow="hourly heatmap (UTC)"
+          eyebrow="Hourly heatmap (UTC)"
           subtitle={`requests by day-of-week × hour · ${period.label}`}
           icon={Activity}
         >
@@ -527,7 +528,7 @@ export default function Usage() {
       {/* Charts: observability — cache, failover, served-by */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard
-          eyebrow="response cache"
+          eyebrow="Response cache"
           subtitle={`hit rate · ${period.label}`}
           icon={Database}
         >
@@ -537,7 +538,7 @@ export default function Usage() {
         </ChartCard>
 
         <ChartCard
-          eyebrow="cross-provider failover"
+          eyebrow="Cross-provider failover"
           subtitle={`% requests that walked beyond primary · ${period.label}`}
           icon={Network}
         >
@@ -547,7 +548,7 @@ export default function Usage() {
         </ChartCard>
 
         <ChartCard
-          eyebrow="served-by"
+          eyebrow="Served by"
           subtitle={`who actually answered, including via failover · ${period.label}`}
           icon={Zap}
           className="lg:col-span-2"
@@ -561,7 +562,7 @@ export default function Usage() {
       {/* Charts: by month */}
       <div className="mt-4">
         <ChartCard
-          eyebrow="monthly trend"
+          eyebrow="Monthly trend"
           subtitle="last 6 months · all metrics"
           icon={Activity}
         >
@@ -571,7 +572,7 @@ export default function Usage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="month"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(d) => {
@@ -582,7 +583,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="tokens"
                   orientation="left"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={formatBigInt}
@@ -590,7 +591,7 @@ export default function Usage() {
                 <YAxis
                   yAxisId="cost"
                   orientation="right"
-                  tick={{ fontSize: 10, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(v) => `$${formatCostMTD(v)}`}
@@ -612,10 +613,10 @@ export default function Usage() {
       </div>
 
       {/* Raw request feed - every event, every user, one row each */}
-      <section className="mt-6 rounded-lg border border-border/40 bg-card/30 p-5">
+      <section className="mt-6 rounded-xl border border-border/40 bg-card/30 p-5">
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <div className="text-xs font-medium text-muted-foreground">
               requests
             </div>
             <h3 className="text-lg font-semibold tracking-tight">
@@ -627,7 +628,7 @@ export default function Usage() {
             value={String(requestsDays)}
             onValueChange={(v) => { setRequestsDays(Number(v)); resetRequestsPaging(); }}
           >
-            <SelectTrigger className="h-8 w-32 font-mono text-xs">
+            <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -709,7 +710,7 @@ export default function Usage() {
         )}
 
         {requests.isLoading && !requests.data ? (
-          <div className="font-mono text-xs text-muted-foreground">Loading...</div>
+          <div className="text-xs text-muted-foreground">Loading...</div>
         ) : requests.data?.items?.length ? (
           <>
             {/* Bounded height: this is a live feed over a window that can
@@ -718,7 +719,7 @@ export default function Usage() {
                 with it. */}
             <RequestsTable rows={requests.data.items} userLabel={userLabel} maxHeight="520px" />
             <div className="mt-3 flex items-center justify-between">
-              <div className="font-mono text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground">
                 page {requestCursors.length} · {requests.data.items.length} rows
                 {requests.data.summary && ` of ~${requests.data.summary.requests.toLocaleString()} in window`}
               </div>
@@ -730,7 +731,7 @@ export default function Usage() {
                   disabled={requestCursors.length <= 1}
                   onClick={() => setRequestCursors((c) => c.slice(0, -1))}
                 >
-                  ← previous
+                  ← Previous
                 </Button>
                 <Button
                   variant="outline"
@@ -742,13 +743,13 @@ export default function Usage() {
                     setRequestCursors((c) => [...c, requests.data!.next_cursor])
                   }
                 >
-                  {requests.isFetching ? "loading..." : "next →"}
+                  {requests.isFetching ? "Loading…" : "Next →"}
                 </Button>
               </div>
             </div>
           </>
         ) : (
-          <div className="font-mono text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             No requests match these filters in the last {requestsDays} day{requestsDays !== 1 ? "s" : ""}.
           </div>
         )}
@@ -773,8 +774,8 @@ function MiniStat({
     accent === "primary" ? "text-primary" : accent === "accent" ? "text-accent" : accent === "destructive" ? "text-destructive" : "text-foreground";
   return (
     <div className="rounded-md border border-border/30 bg-background/40 px-2.5 py-2">
-      <div className="truncate font-mono text-[9px] uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 truncate font-mono text-sm font-semibold tabular-nums", accentClass)}>{value}</div>
+      <div className="truncate text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={cn("mt-0.5 truncate text-sm font-semibold tabular-nums", accentClass)}>{value}</div>
     </div>
   );
 }
@@ -796,7 +797,7 @@ function FilterField({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+      <label className="text-xs font-medium text-muted-foreground">
         {label}
       </label>
       <Input
@@ -832,7 +833,7 @@ function ChartCard({
     <div className={`surface rounded-lg ${className ?? ""}`}>
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             {eyebrow}
           </div>
           {subtitle && <div className="mt-0.5 text-sm">{subtitle}</div>}
@@ -874,12 +875,12 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
                     {r.label}
                   </div>
                   {r.sublabel && (
-                    <div className="truncate font-mono text-[10px] text-muted-foreground">
+                    <div className="truncate font-mono text-xs text-muted-foreground">
                       {r.sublabel}
                     </div>
                   )}
                 </div>
-                <div className="font-mono text-xs tabular-nums text-foreground">
+                <div className="text-xs tabular-nums text-foreground">
                   {formatBigInt(r.tokens_total)}
                 </div>
               </div>
@@ -889,7 +890,7 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>{r.requests.toLocaleString()} req</span>
                 <span>${r.cost_usd.toFixed(4)}</span>
                 <span title="distinct users who hit this provider/model in the window">
@@ -1007,11 +1008,11 @@ function ErrorsTable({ rows, total }: { rows: ErrorRow[]; total: number }) {
                   <div className="truncate font-mono text-xs text-foreground">
                     {r.error_class}
                   </div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground">
+                  <div className="truncate font-mono text-xs text-muted-foreground">
                     {r.provider}
                   </div>
                 </div>
-                <div className="font-mono text-xs tabular-nums text-foreground">
+                <div className="text-xs tabular-nums text-foreground">
                   {r.count.toLocaleString()}
                 </div>
               </div>
@@ -1021,7 +1022,7 @@ function ErrorsTable({ rows, total }: { rows: ErrorRow[]; total: number }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>{errRate.toFixed(2)}% of all requests</span>
               </div>
             </div>
@@ -1051,7 +1052,7 @@ function Heatmap({ cells }: { cells: HeatmapCell[] }) {
   }
   return (
     <div className="h-full overflow-auto">
-      <div className="inline-grid gap-px font-mono text-[9px]" style={{ gridTemplateColumns: `auto repeat(24, minmax(14px, 1fr))` }}>
+      <div className="inline-grid gap-px font-mono text-xs" style={{ gridTemplateColumns: `auto repeat(24, minmax(14px, 1fr))` }}>
         {/* hour headers */}
         <div className="text-muted-foreground px-1" />
         {Array.from({ length: 24 }, (_, h) => (
@@ -1091,13 +1092,13 @@ function Heatmap({ cells }: { cells: HeatmapCell[] }) {
 const tooltipStyle = {
   background: "hsl(var(--popover))",
   border: "1px solid hsl(var(--border))",
-  fontFamily: "monospace",
+  fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif",
   fontSize: 11,
 };
 
 function ChartSkeleton() {
   return (
-    <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
+    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
       loading chart…
     </div>
   );
@@ -1105,8 +1106,8 @@ function ChartSkeleton() {
 
 function EmptyChart() {
   return (
-    <div className="flex h-full w-full items-center justify-center font-mono text-xs text-muted-foreground">
-      no data in window
+    <div className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+      No data in this window
     </div>
   );
 }
@@ -1165,18 +1166,18 @@ function CacheStatsPanel({ data }: { data: UsageCacheStats }) {
             </defs>
             <XAxis
               dataKey="day"
-              tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: string) => v.slice(5)}
             />
             <YAxis
-              tick={{ fontSize: 9, fontFamily: "monospace", fill: "hsl(var(--muted-foreground))" }}
+              tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
               tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
               domain={[0, 1]}
             />
             <Tooltip
               labelFormatter={(v) => `${v}`}
               formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, "hit rate"]}
-              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "monospace" }}
+              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" }}
             />
             <Area
               type="monotone"
@@ -1208,13 +1209,13 @@ function FailoverStatsPanel({ data }: { data: UsageFailoverStats }) {
       </div>
       <div className="grid grid-cols-2 gap-3 text-xs">
         <div>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 text-xs font-medium text-muted-foreground">
             failing primaries
           </div>
           <ProviderBars rows={data.failing_providers} colorVar="--destructive" />
         </div>
         <div>
-          <div className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <div className="mb-1 text-xs font-medium text-muted-foreground">
             saved by
           </div>
           <ProviderBars rows={data.saved_by} colorVar="--primary" />
@@ -1233,25 +1234,25 @@ function ProviderBars({
 }) {
   const max = Math.max(1, ...rows.map((r) => r.events));
   if (rows.length === 0) {
-    return <div className="font-mono text-[10px] text-muted-foreground">none</div>;
+    return <div className="font-mono text-xs text-muted-foreground">none</div>;
   }
   return (
     <div className="flex flex-col gap-1">
       {rows.slice(0, 5).map((r) => (
         <div key={r.provider} className="flex items-center gap-2">
-          <span className="w-20 truncate font-mono text-[11px] text-foreground">
+          <span className="w-20 truncate font-mono text-xs text-foreground">
             {r.provider}
           </span>
-          <div className="relative h-2 flex-1 rounded bg-muted/40">
+          <div className="relative h-2 flex-1 rounded-md bg-muted/40">
             <div
-              className="absolute left-0 top-0 h-full rounded"
+              className="absolute left-0 top-0 h-full rounded-md"
               style={{
                 width: `${(r.events / max) * 100}%`,
                 backgroundColor: `hsl(var(${colorVar}))`,
               }}
             />
           </div>
-          <span className="w-10 text-right font-mono text-[10px] text-muted-foreground">
+          <span className="w-10 text-right font-mono text-xs text-muted-foreground">
             {r.events}
           </span>
         </div>
@@ -1277,7 +1278,7 @@ function RequestsTable({
           instead of the container adapting to the widest cell. */}
       <table className="w-full min-w-[860px] table-fixed text-base">
         <thead className="sticky top-0 z-10 bg-card">
-          <tr className="border-b border-border/30 text-left font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
             <th className="w-[11%] px-3 pb-2 font-normal">time</th>
             <th className="w-[13%] px-3 pb-2 font-normal">user</th>
             <th className="w-[13%] px-3 pb-2 font-normal">model</th>
@@ -1335,9 +1336,9 @@ function RequestsTable({
                 {(() => {
                   const err = errorLabel(ev);
                   return err ? (
-                    <Badge variant="destructive" className="font-mono text-[10px]" title={err.detail || undefined}>{err.label}</Badge>
+                    <Badge variant="destructive" className="font-mono text-xs" title={err.detail || undefined}>{err.label}</Badge>
                   ) : (
-                    <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">ok</Badge>
+                    <Badge variant="outline" className="font-mono text-xs text-muted-foreground">ok</Badge>
                   );
                 })()}
               </td>
@@ -1355,7 +1356,7 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
       <Paged rows={rows}>{(pageRows) => (
       <table className="w-full text-xs">
         <thead>
-          <tr className="border-b border-border/30 text-left font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
             <th className="pb-1 font-normal">provider</th>
             <th className="pb-1 text-right font-normal">requests</th>
             <th className="pb-1 text-right font-normal">tokens</th>
@@ -1363,7 +1364,7 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
             <th className="pb-1 text-right font-normal">via fb</th>
           </tr>
         </thead>
-        <tbody className="font-mono text-[11px]">
+        <tbody className="font-mono text-xs">
           {pageRows.map((r) => (
             <tr key={r.provider} className="border-b border-border/10">
               <td className="py-1 text-foreground">{r.provider}</td>

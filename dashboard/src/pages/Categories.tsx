@@ -4,6 +4,7 @@ import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -45,22 +46,23 @@ export default function CategoriesPage() {
   return (
     <PageContainer>
       <SectionHeader
-        title="Credential Categories"
+        title="Categories"
         description="Credential tiers and how each handles failures."
+        docs="models-and-routing#categories"
         action={<CreateCategoryButton />}
       />
 
       {q.isLoading ? (
-        <div className="surface rounded-lg p-6 text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-6 text-sm text-muted-foreground">
           Loading categories…
         </div>
       ) : rows.length === 0 ? (
-        <div className="surface rounded-lg p-12 text-center font-mono text-sm text-muted-foreground">
+        <div className="surface rounded-xl p-12 text-center text-sm text-muted-foreground">
           No categories yet. Create one to start gating credentials by tier.
         </div>
       ) : (
-        <div className="mt-4 surface rounded-lg">
-          <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <div className="mt-4 surface rounded-xl">
+          <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 text-xs font-medium text-muted-foreground">
             <div>slug · name</div>
             <div>description</div>
             <div className="text-right">fails before block</div>
@@ -74,7 +76,7 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      <div className="mt-6 surface rounded-lg p-4 text-xs text-muted-foreground space-y-2">
+      <div className="mt-6 surface rounded-xl p-4 text-xs text-muted-foreground space-y-2">
         <p className="font-semibold text-foreground">How this interacts with the chat path</p>
         <ul className="list-disc list-inside space-y-1">
           <li>
@@ -115,14 +117,14 @@ function CategoryRow({ cat }: { cat: CredentialCategory }) {
       <div className="text-xs text-muted-foreground truncate" title={cat.description}>
         {cat.description || <span className="italic">(no description)</span>}
       </div>
-      <div className="text-right font-mono text-sm tabular-nums">
+      <div className="text-right text-sm tabular-nums">
         {cat.fails_before_block}
         {cat.fails_before_block === 1 && (
-          <span className="ml-1 text-[10px] text-warning">fail-fast</span>
+          <span className="ml-1 text-xs text-warning">fail-fast</span>
         )}
       </div>
-      <div className="text-right font-mono text-sm tabular-nums">{cat.default_cooldown_s}s</div>
-      <div className="text-right font-mono text-sm tabular-nums">{cat.max_attempts}</div>
+      <div className="text-right text-sm tabular-nums">{cat.default_cooldown_s}s</div>
+      <div className="text-right text-sm tabular-nums">{cat.max_attempts}</div>
       <div className="flex items-center justify-end gap-1">
         <Dialog open={editing} onOpenChange={setEditing}>
           <DialogTrigger asChild>
@@ -218,6 +220,14 @@ function EditCategoryDialog({
   const [failsBeforeBlock, setFailsBeforeBlock] = useState<string>(String(cat?.fails_before_block ?? 3));
   const [defaultCooldownS, setDefaultCooldownS] = useState<string>(String(cat?.default_cooldown_s ?? 30));
   const [maxAttempts, setMaxAttempts] = useState<string>(String(cat?.max_attempts ?? 3));
+  const [firstTokenMs, setFirstTokenMs] = useState<string>(String(cat?.first_token_timeout_ms ?? 30000));
+  const [responseMs, setResponseMs] = useState<string>(String(cat?.response_timeout_ms ?? 300000));
+  const [autoRace, setAutoRace] = useState<boolean>(cat?.auto_race ?? false);
+  const [raceAfterMs, setRaceAfterMs] = useState<string>(String(cat?.race_after_ms ?? 0));
+  const [maxInflight, setMaxInflight] = useState<string>(String(cat?.max_inflight ?? 0));
+  const [authBlockS, setAuthBlockS] = useState<string>(String(cat?.auth_block_s ?? 300));
+  const [creditBlockS, setCreditBlockS] = useState<string>(String(cat?.out_of_credit_block_s ?? 3600));
+  const num = (v: string, d: number) => (v.trim() === "" || Number.isNaN(Number(v)) ? d : Number(v));
 
   const valid = slug.match(/^[a-z0-9_-]{1,32}$/) && name.length > 0;
 
@@ -241,7 +251,7 @@ function EditCategoryDialog({
             disabled={!isCreate}
             className="mt-1 font-mono text-sm"
           />
-          <p className="mt-1 text-[10px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             lowercase, digits, _, - (max 32). Immutable once created.
           </p>
         </div>
@@ -261,7 +271,7 @@ function EditCategoryDialog({
           <div>
             <Label className="text-xs">Fails before block</Label>
             <Input type="number" min={1} max={100} value={failsBeforeBlock} onChange={(e) => setFailsBeforeBlock(e.target.value)} className="mt-1 font-mono text-sm" />
-            <p className="mt-1 text-[10px] text-muted-foreground">1 = fail-fast (free tier)</p>
+            <p className="mt-1 text-xs text-muted-foreground">1 = fail-fast (free tier)</p>
           </div>
           <div>
             <Label className="text-xs">Default cooldown (s)</Label>
@@ -270,7 +280,38 @@ function EditCategoryDialog({
           <div>
             <Label className="text-xs">Max attempts</Label>
             <Input type="number" min={1} max={50} value={maxAttempts} onChange={(e) => setMaxAttempts(e.target.value)} className="mt-1 font-mono text-sm" />
-            <p className="mt-1 text-[10px] text-muted-foreground">How far to cascade in tier</p>
+            <p className="mt-1 text-xs text-muted-foreground">How far to cascade in tier</p>
+          </div>
+          <div>
+            <Label className="text-xs">First token timeout (ms)</Label>
+            <Input type="number" min={0} max={600000} value={firstTokenMs} onChange={(e) => setFirstTokenMs(e.target.value)} className="mt-1 font-mono text-sm" />
+            <p className="mt-1 text-[10px] text-muted-foreground">Streams. 0 = no limit</p>
+          </div>
+          <div>
+            <Label className="text-xs">Response timeout (ms)</Label>
+            <Input type="number" min={1000} value={responseMs} onChange={(e) => setResponseMs(e.target.value)} className="mt-1 font-mono text-sm" />
+            <p className="mt-1 text-[10px] text-muted-foreground">Calls not streamed</p>
+          </div>
+          <div>
+            <Label className="text-xs">Race after (ms)</Label>
+            <Input type="number" min={0} max={600000} value={raceAfterMs} onChange={(e) => setRaceAfterMs(e.target.value)} disabled={!autoRace} className="mt-1 font-mono text-sm" />
+            <div className="mt-1.5 flex items-center gap-2">
+              <Switch checked={autoRace} onCheckedChange={setAutoRace} aria-label="Race routes" />
+              <span className="text-[10px] text-muted-foreground">Race routes</span>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">Calls at once per key</Label>
+            <Input type="number" min={0} max={100000} value={maxInflight} onChange={(e) => setMaxInflight(e.target.value)} className="mt-1 font-mono text-sm" />
+            <p className="mt-1 text-[10px] text-muted-foreground">0 = no limit</p>
+          </div>
+          <div>
+            <Label className="text-xs">Refused key set aside (s)</Label>
+            <Input type="number" min={1} max={604800} value={authBlockS} onChange={(e) => setAuthBlockS(e.target.value)} className="mt-1 font-mono text-sm" />
+          </div>
+          <div>
+            <Label className="text-xs">Out of credit set aside (s)</Label>
+            <Input type="number" min={1} max={604800} value={creditBlockS} onChange={(e) => setCreditBlockS(e.target.value)} className="mt-1 font-mono text-sm" />
           </div>
         </div>
       </div>
@@ -287,6 +328,13 @@ function EditCategoryDialog({
               fails_before_block: Number(failsBeforeBlock) || 3,
               default_cooldown_s: Number(defaultCooldownS) || 30,
               max_attempts: Number(maxAttempts) || 3,
+              auto_race: autoRace,
+              first_token_timeout_ms: num(firstTokenMs, 30000),
+              response_timeout_ms: num(responseMs, 300000),
+              race_after_ms: num(raceAfterMs, 0),
+              max_inflight: num(maxInflight, 0),
+              auth_block_s: num(authBlockS, 300),
+              out_of_credit_block_s: num(creditBlockS, 3600),
             })
           }
         >
