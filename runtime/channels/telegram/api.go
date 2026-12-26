@@ -42,6 +42,11 @@ func (p *plugin) Send(ctx context.Context, in channel.SendParams) (channel.SendR
 		return channel.SendResult{}, err
 	}
 	to := target(in.Target.ChatID)
+	about, answers := messageID(in.Target.ReplyTo)
+	if answers && in.Message.Type != channel.MessageReaction {
+		// The person may have deleted the message: the answer goes out all the same.
+		to["reply_parameters"] = map[string]any{"message_id": about, "allow_sending_without_reply": true}
+	}
 	switch m := in.Message; {
 	case m.Type == channel.MessageText:
 		return b.write(ctx, to, m.Text)
@@ -53,7 +58,19 @@ func (p *plugin) Send(ctx context.Context, in channel.SendParams) (channel.SendR
 		to["reply_markup"] = map[string]any{"inline_keyboard": rows}
 		return b.write(ctx, to, m.Text)
 	case m.Type == channel.MessageFile && m.File != nil:
-		return b.sendFile(ctx, to, *m.File)
+		return b.sendFile(ctx, to, *m.File, false)
+	case m.Type == channel.MessageSticker && m.File != nil:
+		return b.sendFile(ctx, to, *m.File, true)
+	case m.Type == channel.MessageLocation && m.Location != nil:
+		return b.sendLocation(ctx, to, *m.Location)
+	case m.Type == channel.MessageContact && m.Contact != nil:
+		return b.sendContact(ctx, to, *m.Contact)
+	case m.Type == channel.MessageReaction && answers:
+		reaction := []map[string]any{}
+		if m.Emoji != "" {
+			reaction = append(reaction, map[string]any{"type": "emoji", "emoji": m.Emoji})
+		}
+		return channel.SendResult{}, b.call(ctx, "setMessageReaction", map[string]any{"chat_id": to["chat_id"], "message_id": about, "reaction": reaction}, nil)
 	default:
 		return channel.SendResult{}, channel.Errorf(channel.CodeUnsupported, "Telegram does not send this %q", m.Type)
 	}
@@ -66,6 +83,44 @@ func target(chat string) map[string]any {
 		out["message_thread_id"] = n
 	}
 	return out
+}
+
+// messageID reads the id of a message: the one Send gave, or the end of an event's.
+func messageID(id string) (int64, bool) {
+	n, err := strconv.ParseInt(id[strings.LastIndex(id, ":")+1:], 10, 64)
+	return n, err == nil && n > 0
+}
+
+func (b *bot) sendLocation(ctx context.Context, body map[string]any, l channel.Location) (channel.SendResult, error) {
+	body["latitude"], body["longitude"] = l.Latitude, l.Longitude
+	method := "sendLocation"
+	if l.Name != "" || l.Address != "" {
+		// A place needs both.
+		method, body["title"], body["address"] = "sendVenue", cmp.Or(l.Name, l.Address), cmp.Or(l.Address, l.Name)
+	}
+	var out sent
+	err := b.call(ctx, method, body, &out)
+	return out.result(), err
+}
+
+var vcardText = strings.NewReplacer("\\", "\\\\", ",", "\\,", ";", "\\;", "\r", "", "\n", "\\n")
+
+func (b *bot) sendContact(ctx context.Context, body map[string]any, c channel.Contact) (channel.SendResult, error) {
+	first, last, _ := strings.Cut(c.Name, " ")
+	body["phone_number"], body["first_name"], body["last_name"] = c.Phone, first, last
+	if c.Email != "" || c.Company != "" {
+		card := "BEGIN:VCARD\nVERSION:3.0\nFN:" + vcardText.Replace(c.Name) + "\nN:" + vcardText.Replace(last) + ";" + vcardText.Replace(first) + ";;;\nTEL:" + vcardText.Replace(c.Phone)
+		if c.Company != "" {
+			card += "\nORG:" + vcardText.Replace(c.Company)
+		}
+		if c.Email != "" {
+			card += "\nEMAIL:" + vcardText.Replace(c.Email)
+		}
+		body["vcard"] = card + "\nEND:VCARD"
+	}
+	var out sent
+	err := b.call(ctx, "sendContact", body, &out)
+	return out.result(), err
 }
 
 type sent struct {
@@ -107,7 +162,7 @@ func methodOf(mime string, size int64) (method, field string) {
 	return "sendDocument", "document"
 }
 
-func (b *bot) sendFile(ctx context.Context, to map[string]any, f channel.OutboundFile) (channel.SendResult, error) {
+func (b *bot) sendFile(ctx context.Context, to map[string]any, f channel.OutboundFile, sticker bool) (channel.SendResult, error) {
 	content, err := os.Open(f.Path)
 	if err != nil {
 		return channel.SendResult{}, err
@@ -126,10 +181,20 @@ func (b *bot) sendFile(ctx context.Context, to map[string]any, f channel.Outboun
 	if topic, ok := to["message_thread_id"].(int64); ok {
 		fields["message_thread_id"] = strconv.FormatInt(topic, 10)
 	}
+	if answers, ok := to["reply_parameters"]; ok {
+		raw, err := json.Marshal(answers)
+		if err != nil {
+			return channel.SendResult{}, err
+		}
+		fields["reply_parameters"] = string(raw)
+	}
 	if f.Caption != "" {
 		fields["caption"], fields["parse_mode"] = render(cut(f.Caption, maxCaption)), "HTML"
 	}
 	method, field := methodOf(mime, info.Size())
+	if sticker {
+		method, field = "sendSticker", "sticker"
+	}
 	var out sent
 	for {
 		// Its own reader each time: a refusal may come while the file is still being sent.

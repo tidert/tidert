@@ -91,6 +91,7 @@ func (h *ChatHandler) dispatchSpeculativeRace(
 	resolved *models.Model,
 	count int,
 ) (*schemas.BifrostChatResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	allRoutes, lerr := h.Credentials.ResolveAllRoutesForAlias(r.Context(), resolved.Alias)
 	if lerr != nil || len(allRoutes) == 0 {
 		return h.dispatchWithFailover(r, ctx, req, resolved)
@@ -157,7 +158,7 @@ func (h *ChatHandler) dispatchSpeculativeRace(
 			}()
 
 			altCtx := credentials.WithResolved(raceCtx, alt)
-			altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+			altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 			defer altBf.Cancel()
 			applyOAuthHeaders(altBf, altCtx)
 			if needsRawResponseCapture(alt.ProviderSlug) {
@@ -169,7 +170,7 @@ func (h *ChatHandler) dispatchSpeculativeRace(
 			if alt.RealModelID != "" {
 				realModel = alt.RealModelID
 			}
-			altReq := *req
+			altReq := base
 			altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 			altReq.Model = realModel
 
@@ -266,6 +267,7 @@ type hedgeResult struct {
 }
 
 func (h *ChatHandler) dispatchHedged(r *http.Request, ctx *schemas.BifrostContext, req *schemas.BifrostChatRequest, resolved *models.Model, primaryCredID string, primaryPolicy categories.Policy) (*schemas.BifrostChatResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	routes, _ := h.Credentials.ResolveAllRoutesForAlias(r.Context(), resolved.Alias)
 	routes = h.routesForCaller(r, routes)
 	candidates := []*credentials.Resolved{nil}
@@ -287,13 +289,13 @@ func (h *ChatHandler) dispatchHedged(r *http.Request, ctx *schemas.BifrostContex
 		bf, credID, category, call := ctx, primaryCredID, "", req
 		if alt != nil {
 			altCtx := credentials.WithResolved(r.Context(), *alt)
-			bf = schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+			bf = schemas.NewBifrostContext(altCtx, callDeadline())
 			applyOAuthHeaders(bf, altCtx)
 			if needsRawResponse(alt.ProviderSlug) {
 				bf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 				bf.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 			}
-			altReq := *req
+			altReq := base
 			altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 			if alt.RealModelID != "" {
 				altReq.Model = alt.RealModelID

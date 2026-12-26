@@ -119,7 +119,8 @@ When a person changes their number, WhatsApp gives them a new identity. They lin
 | Image, sticker, document, video | A file, with its caption |
 | Location, contact card | A line of text that describes it |
 | A press on a button or a list | The choice |
-| Reaction | Nothing |
+| A reply to a precise message | The message, and [which one it replies to](connect-a-channel.md#in-the-conversation) |
+| Reaction | A line that it reads with the next message |
 
 | From the agent | On WhatsApp |
 | --- | --- |
@@ -128,6 +129,14 @@ When a person changes their number, WhatsApp gives them a new identity. They lin
 | 4 to 10 choices, or long labels | A list |
 | JPEG and PNG up to 5 MB, MP4 up to 16 MB, audio up to 16 MB | An image, a video, an audio message |
 | Other files up to 100 MB | A document |
+
+| [From your server](connect-a-channel.md#6-write-first) | On WhatsApp |
+| --- | --- |
+| `location` | A place on the map |
+| `contact` | A contact card. The person can write to a number given with `+` and the country code |
+| `sticker` | A sticker, for a WebP under 100 KB, or 500 KB if it is animated. Other files are sent as documents |
+| `reaction` | An emoji on a message of the last 30 days |
+| `reply_to` | The message, quoted above yours |
 
 The person sees "typing…" and the read mark while the agent works.
 

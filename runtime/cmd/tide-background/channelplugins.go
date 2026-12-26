@@ -19,6 +19,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/background/discovery"
 	"github.com/tidert/tidert/runtime/internal/application/background/service"
 	"github.com/tidert/tidert/runtime/internal/infrastructure/persistence/channelstore"
+	"github.com/tidert/tidert/runtime/internal/transport/server/mcpoauth"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
@@ -75,10 +76,11 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 			spec.Texts = channelTexts(p.Conversation.Texts)
 			spec.LastOnly = p.Conversation.Answers == channels.AnswersLast
 			spec.StopWords = p.Conversation.StopWords
+			spec.HumanPause, _ = p.Conversation.HumanPauseFor()
 			if cfg.PublicURL != "" {
 				spec.Instance.WebhookURL = strings.TrimRight(cfg.PublicURL, "/") + "/channels/" + id
 			}
-			out = append(out, channelhost.Wanted{Spec: spec, Values: p.Config, Key: p.Conversation.Key, Err: p.Err})
+			out = append(out, channelhost.Wanted{Spec: spec, Values: p.Config, Key: p.Conversation.Key, Accounts: p.Accounts, Err: p.Err})
 		}
 		return out, nil
 	}
@@ -89,7 +91,12 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 		channelhost.Settings{Turns: cfg.ChannelTurns, Sends: cfg.ChannelSends, Plugin: channelhost.Options{Log: log}})
 	api.Renew = host.Renew
 	log.Info("background: channel plugins are on (experimental)", "dirs", channelDirs())
-	return manager.Serve(host, api), nil
+	manager.Serve(host, api)
+	sealer, err := mcpoauth.NewSealer(mcpoauth.DefaultKeyPath())
+	if err != nil {
+		return nil, fmt.Errorf("channel plugins: the key that encrypts the accounts: %w", err)
+	}
+	return manager.WithAccounts(store, sealer), nil
 }
 
 func channelTexts(t channels.TextsConfig) channelhost.Texts {

@@ -182,6 +182,22 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 
 A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
 
+The other things you can send, each in place of the text or with it:
+
+| Field | Example | On a channel that has none |
+| --- | --- | --- |
+| `location` | `{ "latitude": 48.85, "longitude": 2.35, "name": "Le Club", "address": "1 rue X" }` | Text |
+| `contact` | `{ "name": "Ana Silva", "phone": "+44 7700 900123", "email": "ana@example.com" }` | Text |
+| `sticker` | `{ "hash": "<the hash you received>", "mime": "image/webp" }` | A file |
+| `reaction` | `"👍"`, with `reply_to`. It is sent alone. `""` takes it back | Refused with `422` |
+
+`reply_to` shows the person which of their messages you answer. Give the `message.id` you received in
+[`message.received`](#7-hear-what-happens). A channel that cannot show it sends the message without it.
+
+```json
+{ "user": "u_123", "text": "Yes, that one.", "reply_to": "wamid.HBgLMzM2..." }
+```
+
 ### When the platform refuses free messages
 
 Some platforms take a free message only for a time after the person last wrote: 24 hours on WhatsApp. After that, they
@@ -264,14 +280,16 @@ conversation:
 
 | `type` | When |
 | --- | --- |
-| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.received` | A person wrote. `message` has its `id`, the `text` and the `attachments`. |
+| `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
+| `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
 | `message.failed` | A message could not be sent. `error` says why. It can follow `message.sent`, if the platform took the message and could not deliver it. |
 | `link.created` | A person linked their account with a code. |
 | `turn.completed` | The agent ended its answer. `turn` has the whole exchange. Sent only if `types` names it. |
 | `turn.failed` | A message was given up, after all its attempts. `error` says why. Sent only if `types` names it. |
 
-`types` chooses the events. Without it, you get every event except the two `turn` ones.
+`types` chooses the events. Without it, you get every event except `message.reaction` and the two `turn` ones.
 
 ```json
 { "id": "channel-event-81", "type": "message.sent", "at": "2026-12-22T21:04:53Z",
@@ -367,10 +385,159 @@ With `run`, these fields are optional:
 | `app` | Another app that must answer. It must be in `resolver.apps`. |
 | `token` | A [client token](../api/api-index.md#2-client-bearer-token-eut_) of this user, or an [exchanged one](../api/api-index.md#3-identity-provider-token-exchange-rfc-8693). With it, `conversation.key` is not needed. |
 
-Each attachment of the message has a `url` that serves the file for 15 minutes.
+When the person replies to an earlier message, `message.quote` has its `text`, and `from`: `account`, `person`, or `human`
+for a human of the business. Each attachment of the message has a `url` that serves the file for 15 minutes.
 
 If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
 meantime.
+
+## When each of your users has their own account
+
+Your customers can each connect their own WhatsApp number or Telegram bot. The agent then answers the people who write to
+them. Set `accounts: true` on the provider, and leave out the settings that differ for each account:
+
+```yaml
+providers:
+  phone:
+    channel: whatsapp@1
+    accounts: true
+    config:
+      app_secret: "{{secret.WHATSAPP_APP_SECRET}}"
+      verify_token: "{{secret.WHATSAPP_VERIFY_TOKEN}}"
+    conversation:
+      key: "{{secret.PROJECT_KEY}}"
+      users: { mode: open }
+```
+
+### Let them connect it themselves
+
+Ask for a link from your server, and open it in your customer's browser. `ana` is the id you choose for the account, and
+`user` is your id for the customer:
+
+```bash
+curl -X POST https://agents.example.com/v1/channels/support.phone/connect-links \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"account": "ana", "user": "u_123", "name": "Ana Silva", "return_url": "https://app.example.com/settings"}'
+```
+
+```json
+{ "url": "https://agents.example.com/channels/support.phone/connect#eyJ...", "expires_in": 900 }
+```
+
+The page has one button. On WhatsApp it opens Meta's sign-up window, where your customer chooses their number. On
+Telegram it asks for the bot's token. They then come back to `return_url`, with `account=ana&status=connected` added.
+
+- The link connects this account only, once, and for 15 minutes unless you set `ttl`. Whoever has it can use it: ask for
+  one when your customer presses your button, and give it to nobody else.
+- `return_url` only tells your page what to show. Read the account with `GET` to be sure that it is connected.
+- Set `TIDE_BG_PUBLIC_URL` to the public address of the runtime: the page is served there.
+
+WhatsApp needs two more settings on the provider:
+
+```yaml
+    config:
+      app_id: "1234567890"             # your Meta app
+      signup_config_id: "9876543210"   # its Facebook Login for Business configuration
+```
+
+At Meta, before your customers can use it:
+
+1. Create a Facebook Login for Business configuration for WhatsApp Embedded Signup. Its id is `signup_config_id`.
+2. In the settings of Facebook Login for Business, turn on login with the JavaScript SDK, and add the runtime's address to
+   the allowed domains and to the valid OAuth redirect URIs. It must be `https`.
+3. Point the app's webhook to the provider's address, as in [the WhatsApp guide](whatsapp-agent.md).
+4. Become a Tech Provider and pass App Review. Until then, only people with a role on your app can connect a number.
+
+Each customer adds a payment method in WhatsApp Manager, for the messages that Meta charges.
+
+### Connect it from your server
+
+If you already have the settings of the account, send them:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"user": "u_123", "name": "Ana Silva", "email": "ana@example.com",
+       "settings": {"phone_number_id": "106540352242922", "access_token": "EAAG..."}}'
+```
+
+| Channel | Settings of an account | Webhook |
+| --- | --- | --- |
+| WhatsApp | `phone_number_id`, `access_token` | One for all the numbers: the provider's own address |
+| Telegram | `token` | Nothing to set |
+
+- The runtime checks the account with the platform before it answers, and starts without a restart. If new settings are
+  refused, the account keeps the previous ones.
+- `GET` on the same address gives the `status`: `open`, `opening` or `failing`, with the reason in `error`.
+- `DELETE` disconnects the account and erases its settings, its links and its unsent messages. Deleting the user does the same.
+- The settings are stored encrypted and never returned.
+- The people who write are strangers: each has their own conversation, and none acts as your customer. Their usage is filed
+  under your customer in the gateway.
+- To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
+  `support.phone%2Fana` in the address.
+
+### Choose what the people who write may use
+
+The agent is told whose account it answers on: "They write to: Ana Silva (id on the app's own site: u_123)". This comes from
+the runtime, never from the message. Without more, the people who write have no access to your customer's data. List the
+tools that the agent may use for them:
+
+```yaml
+tools:
+  capabilities:
+    grant:
+      - module: mcp
+    visitors:
+      allow:
+        - module: mcp
+          tools: [free_slots, book]
+      functions: [quote]
+```
+
+- As soon as `visitors` is there, the runtime hides and refuses every other tool and function when it answers these
+  people. An empty `visitors: {}` leaves none. Your customer keeps all of them in your own app.
+- A listed tool of an MCP server with `auth: host_token` or `oauth2` is called with the token of the customer who owns the
+  account, so `free_slots` reads Ana's calendar. The call says for whom in `_meta.visitor`, an id that stays the same
+  for each person. List only tools that are safe in the hands of anyone.
+- With `host_token`, the runtime needs a token of that customer that has not expired, even when they are away:
+  [send it from your server](connect-your-saas.md).
+- A function reads whose account it is in `ctx.user.visitor_of`: `{"external_id": "u_123", "name": "Ana Silva"}`.
+- `approve` still applies: the question goes to the person who writes. Do not count on it to protect your customer.
+- These rules are for channels whose users have their own accounts, not for `users.mode: resolver`.
+
+## Let a human take over
+
+The owner of an account can answer someone themselves. Say how long the agent then leaves the chat to them:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  human_pause: 4h
+```
+
+When they write to a person on the platform, in the WhatsApp Business app for example, the agent stops the answer it was
+writing and stays silent in that chat for 4 hours after their last message. The other chats go on. Without `human_pause`,
+the agent goes on answering.
+
+To take over from your own app, or to end a pause:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" -d '{"seconds": 3600}'
+
+curl -X DELETE https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY"
+```
+
+- Send `{}` for a pause that lasts until you end it.
+- Send your team's answers with [a message](#6-write-first): it is sent during a pause too.
+- The agent does not answer what the person wrote during the pause. It reads it, and what the human wrote, with their next
+  message. It gets the text, and the names of the files and voice messages, but not what is in them.
+- A turn that you [ask the agent for](#have-the-agent-work-first) is refused with `409 agent_paused`.
+- `GET` on the link says whether it is `paused`, and until when.
+
+WhatsApp reports what the owner writes only for a number that is also used in the WhatsApp Business app. In your Meta app,
+subscribe to the `smb_message_echoes` field, beside `messages`. A Telegram bot has no owner's app: use the two requests.
 
 ## In the conversation
 
@@ -379,6 +546,9 @@ meantime.
 - **Stopping.** `/stop` stops the answer being written and drops the messages that wait behind it. Add your own words with
   `conversation.stop_words: [stop, arrête]`. A message stops the agent only if it is one of them and nothing else;
   capitals and a final `.` or `!` do not matter.
+- **Replies.** When a person replies to a precise message, the agent reads which one, with its words: `[They reply to your
+  message: "Tuesday or Friday?"]`. The runtime finds the words of the messages it still has, those of the last 7 days.
+- **Reactions.** An emoji on a message starts no turn. The agent reads it with the person's next message.
 - **Approvals and questions.** They are asked in the chat, with buttons when the platform has them, else by number.
 - **Files.** A file that a tool gives for the user is sent in the chat, if the channel can send files.
 - **Groups.** The agent does not answer messages from groups. `texts.group` is sent instead, if you set it.

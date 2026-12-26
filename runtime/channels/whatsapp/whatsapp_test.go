@@ -46,9 +46,17 @@ type state struct {
 	values map[string]json.RawMessage
 	reads  int
 	down   bool
+	given  []string
 }
 
-func (s *state) Events(context.Context, string, []channel.Event) error { return nil }
+func (s *state) Events(_ context.Context, instance string, events []channel.Event) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, ev := range events {
+		s.given = append(s.given, instance+":"+ev.ID)
+	}
+	return nil
+}
 
 func (s *state) State(_ context.Context, _, key string) (json.RawMessage, error) {
 	s.mu.Lock()
@@ -143,6 +151,54 @@ func TestEveryKindOfMessageIsRead(t *testing.T) {
 	ev := one(t, p, `"statuses":[{"id":"w9","status":"failed","recipient_user_id":"FR.9","errors":[{"code":131047,"title":"Re-engagement message"}]}]`)
 	if ev.Type != channel.EventStatus || ev.Sender.ID != "FR.9" || ev.Status.MessageID != "w9" || !strings.Contains(ev.Status.Error, "131047") {
 		t.Errorf("a failed message gave %+v, %+v", ev, ev.Status)
+	}
+}
+
+func TestRepliesAndReactions(t *testing.T) {
+	t.Parallel()
+	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
+	for about, want := range map[string]*channel.Quote{
+		`"context":{"from":"44700","id":"w0"},`: {MessageID: "w0", From: channel.AuthorAccount},
+		`"context":{"from":"336","id":"w0"},`:   {MessageID: "w0", From: channel.AuthorPerson},
+		`"context":{"forwarded":true},`:         nil,
+		"":                                      nil,
+	} {
+		ev := one(t, p, `"messages":[{"id":"w1","from":"336",`+about+`"type":"image","image":{"id":"m1","mime_type":"image/jpeg","caption":"this one"}}]`)
+		if len(ev.Parts) != 2 || !reflect.DeepEqual(ev.Parts[0].Quote, want) || ev.Parts[1].Quote != nil {
+			t.Errorf("%s gave %+v", about, ev.Parts)
+		}
+	}
+	button := one(t, p, `"messages":[{"id":"w1","from":"336","context":{"from":"44700","id":"w0"},"type":"interactive","interactive":{"button_reply":{"id":"b.1","title":"Yes"}}}]`)
+	if button.Type != channel.EventChoice || button.Parts[0].Quote != nil {
+		t.Errorf("a button gave %+v", button)
+	}
+	for body, emoji := range map[string]string{`{"message_id":"w0","emoji":"👍"}`: "👍", `{"message_id":"w0"}`: ""} {
+		ev := one(t, p, `"messages":[{"id":"w2","from":"336","type":"reaction","reaction":`+body+`}]`)
+		if ev.Type != channel.EventReaction || ev.ID != "w2" || ev.Sender.ID != "336" || *ev.Reaction != (channel.Reaction{MessageID: "w0", Emoji: emoji}) {
+			t.Errorf("%s gave %+v %+v", body, ev, ev.Reaction)
+		}
+	}
+}
+
+func TestWhatTheOwnerWritesInTheirPhone(t *testing.T) {
+	t.Parallel()
+	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
+	ev := one(t, p, `"message_echoes":[{"id":"w1","from":"44700","to":"336","to_user_id":"FR.1","timestamp":"1798000000","type":"text","text":{"body":"I will call you"}}]`)
+	if ev.Type != channel.EventHuman || ev.ID != "w1" || ev.Sender.ID != "336" || ev.Chat.ID != "336" || ev.Parts[0].Text != "I will call you" || ev.At.Unix() != 1798000000 {
+		t.Errorf("an echo gave %+v", ev)
+	}
+	// The number is hidden from now on: it is the same chat.
+	if ev := one(t, p, `"message_echoes":[{"id":"w2","from":"44700","to_user_id":"FR.1","type":"text","text":{"body":"Done"}}]`); ev.Chat.ID != "336" {
+		t.Errorf("an echo without the number is in the chat %q", ev.Chat.ID)
+	}
+	for _, silent := range []string{
+		`"message_echoes":[{"id":"w3","to":"336","type":"reaction","reaction":{"message_id":"w1","emoji":"👍"}}]`,
+		`"message_echoes":[{"id":"w4","to":"336","type":"edit","edit":{}}]`,
+		`"message_echoes":[{"id":"w5","to":"336","type":"revoke","revoke":{}}]`,
+	} {
+		if got, err := post(t, p, silent); err != nil || got.Status != http.StatusOK || len(got.Events) != 0 {
+			t.Errorf("%s gave %+v, %v", silent, got, err)
+		}
 	}
 }
 
@@ -288,6 +344,53 @@ func TestSending(t *testing.T) {
 	}
 }
 
+func TestSendingTheOtherKinds(t *testing.T) {
+	t.Parallel()
+	m := newMeta(t)
+	p := open(t, m.URL, nil)
+	dir := t.TempDir()
+	small, big := filepath.Join(dir, "small"), filepath.Join(dir, "big")
+	for path, size := range map[string]int{small: 9, big: maxSticker + 1} {
+		if err := os.WriteFile(path, make([]byte, size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sticker := func(path, mime string) channel.Message {
+		return channel.Message{Type: channel.MessageSticker, File: &channel.OutboundFile{Path: path, Name: "ok", MIME: mime}}
+	}
+	for _, c := range []struct {
+		m    channel.Message
+		want string
+	}{
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.85, Longitude: -2.5, Name: "Club"}},
+			`{"context":{"message_id":"w0"},"location":{"latitude":"48.85","longitude":"-2.5","name":"Club"},"type":"location"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana Silva", Phone: "+44 7700 900123", Email: "a@x.com", Company: "Club"}},
+			`{"contacts":[{"emails":[{"email":"a@x.com"}],"name":{"first_name":"Ana","formatted_name":"Ana Silva","last_name":"Silva"},"org":{"company":"Club"},"phones":[{"phone":"+44 7700 900123","wa_id":"447700900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana", Phone: "07700 900123"}},
+			`{"contacts":[{"name":{"first_name":"Ana","formatted_name":"Ana"},"phones":[{"phone":"07700 900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, `{"reaction":{"emoji":"👍","message_id":"w0"},"type":"reaction"}`},
+		{channel.Message{Type: channel.MessageReaction}, `{"reaction":{"emoji":"","message_id":"w0"},"type":"reaction"}`},
+		{sticker(small, "image/webp"), `{"context":{"message_id":"w0"},"sticker":{"id":"media-1"},"type":"sticker"}`},
+		{sticker(big, "image/webp"), `{"context":{"message_id":"w0"},"document":{"filename":"ok","id":"media-1"},"type":"document"}`},
+		{sticker(small, "image/png"), `{"context":{"message_id":"w0"},"image":{"id":"media-1"},"type":"image"}`},
+	} {
+		if _, err := p.Send(t.Context(), channel.SendParams{Instance: "one", Target: channel.Target{ChatID: "336", ReplyTo: "w0"}, Message: c.m}); err != nil {
+			t.Errorf("%+v: %v", c.m, err)
+			continue
+		}
+		body := m.last().body
+		for _, same := range []string{"messaging_product", "recipient_type", "to"} {
+			delete(body, same)
+		}
+		if got, _ := json.Marshal(body); string(got) != c.want {
+			t.Errorf("sent\n%s\nwant\n%s", got, c.want)
+		}
+	}
+	if err := send(t, p, "336", channel.Message{Type: channel.MessageReaction, Emoji: "👍"}); err == nil || channel.IsRetryable(err) {
+		t.Errorf("a reaction to nothing: %v", err)
+	}
+}
+
 func TestSendingAFile(t *testing.T) {
 	t.Parallel()
 	m := newMeta(t)
@@ -414,6 +517,72 @@ func BenchmarkRender(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		render(text)
+	}
+}
+
+func TestManyNumbersShareOneWebhook(t *testing.T) {
+	t.Parallel()
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/v27.0/")
+		if r.Header.Get("Authorization") != "Bearer token-of-"+id {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"error":{"code":10,"message":"no permission"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"id":"`+id+`"}`)
+	}))
+	defer meta.Close()
+	host := &state{values: map[string]json.RawMessage{}}
+	p := &plugin{accounts: map[string]*account{}}
+	connect := func(name, phone, token string) error {
+		return p.Open(t.Context(), channel.Instance{ID: "app.wa/" + name, Provider: "app.wa", New: true,
+			Config:  map[string]any{"phone_number_id": phone, "api_base": meta.URL},
+			Secrets: map[string]string{"access_token": token, "app_secret": "sec", "verify_token": "ver"}}, host)
+	}
+	for name, phone := range map[string]string{"ana": "1", "ben": "2"} {
+		if err := connect(name, phone, "token-of-"+phone); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := connect("thief", "3", "token-of-1"); err == nil || channel.IsRetryable(err) {
+		t.Fatalf("a number was connected with the token of another: %v", err)
+	}
+	if err := connect("copy", "1", "token-of-1"); err == nil || !strings.Contains(err.Error(), "already connected") {
+		t.Fatalf("a number was connected twice: %v", err)
+	}
+	if err := p.Open(t.Context(), channel.Instance{ID: "app.wa", Shared: true, Config: map[string]any{"api_base": meta.URL},
+		Secrets: map[string]string{"app_secret": "sec", "verify_token": "ver"}}, host); err != nil {
+		t.Fatal(err)
+	}
+	hook := func(secret string) channel.WebhookResponse {
+		t.Helper()
+		var changes []string
+		for i, phone := range []string{"1", "2", "9"} {
+			changes = append(changes, fmt.Sprintf(`{"changes":[{"value":{"metadata":{"phone_number_id":%q},"messages":[{"id":"m%d","from":"336","type":"text","text":{"body":"hi"}}]}}]}`, phone, i))
+		}
+		body := []byte(`{"entry":[` + strings.Join(changes, ",") + `]}`)
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write(body)
+		got, err := p.Webhook(t.Context(), channel.WebhookRequest{Instance: "app.wa", Method: http.MethodPost, Body: body,
+			Headers: map[string][]string{"X-Hub-Signature-256": {"sha256=" + hex.EncodeToString(mac.Sum(nil))}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := hook("forged"); got.Status != http.StatusUnauthorized || len(host.given) != 0 {
+		t.Fatalf("a forged post: %+v, %v", got, host.given)
+	}
+	// The number 9 is nobody's: the others are served all the same.
+	if got := hook("sec"); got.Status != http.StatusOK || !reflect.DeepEqual(host.given, []string{"app.wa/ana:m0", "app.wa/ben:m1"}) {
+		t.Fatalf("got %+v, given %v", got, host.given)
+	}
+	host.given = nil
+	if err := p.Close(t.Context(), "app.wa/ana"); err != nil {
+		t.Fatal(err)
+	}
+	if hook("sec"); !reflect.DeepEqual(host.given, []string{"app.wa/ben:m1"}) {
+		t.Fatalf("after one left: %v", host.given)
 	}
 }
 

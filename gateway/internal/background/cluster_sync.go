@@ -171,9 +171,9 @@ func listenLoop(
 		case ChannelConfigCache:
 			handleConfigChange(ctx, credRepo, modelRepo, plansReg, engine, catStore, keys, notif.Payload)
 		case ChannelRuntimeSettings:
-			// Settings live in the DB; the runtime settings GET reads them
-			// each time so there's no local cache to invalidate. Future
-			// hook lands here.
+			if modelRepo != nil {
+				modelRepo.ReloadSettings(ctx)
+			}
 		case ChannelQuotaBlocks:
 			// Quota blocks are in-memory per instance; the engine's
 			// supervisor will re-evaluate on its own tick.

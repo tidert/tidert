@@ -40,6 +40,8 @@ type value struct {
 	} `json:"contacts"`
 	Messages []message `json:"messages"`
 	Statuses []status  `json:"statuses"`
+	// Echoes are what the owner of the number wrote in the WhatsApp Business app.
+	Echoes []message `json:"message_echoes"`
 }
 
 type message struct {
@@ -48,13 +50,26 @@ type message struct {
 	From string `json:"from"`
 	// FromUserID is the id WhatsApp gives the person for this business.
 	FromUserID string `json:"from_user_id"`
-	GroupID    string `json:"group_id"`
-	Timestamp  string `json:"timestamp"`
-	Type       string `json:"type"`
+	// To and ToUserID are the person an echo was written to.
+	To        string `json:"to"`
+	ToUserID  string `json:"to_user_id"`
+	GroupID   string `json:"group_id"`
+	Timestamp string `json:"timestamp"`
+	Type      string `json:"type"`
 
 	Text struct {
 		Body string `json:"body"`
 	} `json:"text"`
+	// Context names the message that this one answers. It is also there, without an id, for a message forwarded.
+	Context struct {
+		From string `json:"from"`
+		ID   string `json:"id"`
+	} `json:"context"`
+	Reaction struct {
+		MessageID string `json:"message_id"`
+		// Emoji is absent when the reaction is taken back.
+		Emoji string `json:"emoji"`
+	} `json:"reaction"`
 	Image       *media `json:"image"`
 	Audio       *media `json:"audio"`
 	Video       *media `json:"video"`
@@ -129,11 +144,29 @@ func (p *plugin) Webhook(ctx context.Context, req channel.WebhookRequest) (chann
 	out := channel.WebhookResponse{Status: http.StatusOK}
 	for _, entry := range in.Entry {
 		for _, change := range entry.Changes {
-			events, err := a.events(ctx, change.Value)
-			if err != nil {
-				return channel.WebhookResponse{}, err
+			v := change.Value
+			if len(v.Messages) == 0 && len(v.Statuses) == 0 && len(v.Echoes) == 0 {
+				continue
 			}
-			out.Events = append(out.Events, events...)
+			// Meta posts all the numbers of an app to one address.
+			to := p.at(a, v.Metadata.PhoneNumberID)
+			if to == nil {
+				log.Printf("instance %s: a message for the number %q was left out: no account here serves it", a.id, v.Metadata.PhoneNumberID)
+				continue
+			}
+			events, err := to.events(ctx, v)
+			switch {
+			case err != nil:
+				return channel.WebhookResponse{}, err
+			case to == a:
+				out.Events = append(out.Events, events...)
+			case len(events) > 0:
+				// Meta is answered once they are stored. When one account fails it posts them all again, and those
+				// already stored are not stored twice.
+				if err := a.host.Events(ctx, to.id, events); err != nil {
+					return channel.WebhookResponse{}, err
+				}
+			}
 		}
 	}
 	return out, nil
@@ -159,19 +192,14 @@ func signed(secret string, body []byte, header string) bool {
 }
 
 func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) {
-	if len(v.Messages) == 0 && len(v.Statuses) == 0 {
-		return nil, nil
-	}
-	// Meta posts all the numbers of an app to one address.
-	if v.Metadata.PhoneNumberID != a.phoneID {
-		log.Printf("instance %s: a message for the number %q was left out: this instance serves %q", a.id, v.Metadata.PhoneNumberID, a.phoneID)
-		return nil, nil
-	}
 	var out []channel.Event
 	for _, m := range v.Messages {
 		ev, ok := read(m)
 		if !ok || m.ID == "" {
 			continue
+		}
+		if m.Context.ID != "" && ev.Type == channel.EventMessage && len(ev.Parts) > 0 {
+			ev.Parts[0].Quote = &channel.Quote{MessageID: m.Context.ID, From: m.author(m.Context.From)}
 		}
 		sender, err := a.people.id(ctx, a, m.From, m.FromUserID)
 		if err != nil {
@@ -186,6 +214,29 @@ func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) 
 		if m.GroupID != "" {
 			ev.Chat = channel.Chat{ID: m.GroupID, Kind: channel.ChatGroup}
 		}
+		out = append(out, ev)
+	}
+	for _, m := range v.Echoes {
+		if m.ID == "" || m.Type == "edit" || m.Type == "revoke" || m.Type == "reaction" {
+			continue
+		}
+		ev, ok := read(m)
+		if !ok {
+			continue
+		}
+		for i := range ev.Parts {
+			ev.Parts[i].Text = strings.Replace(ev.Parts[i].Text, "[The person sent ", "[The human sent ", 1)
+		}
+		person, err := a.people.id(ctx, a, m.To, m.ToUserID)
+		if err != nil {
+			return nil, err
+		}
+		if person == "" {
+			continue
+		}
+		ev.ID, ev.At, ev.Type = m.ID, when(m.Timestamp), channel.EventHuman
+		ev.Sender = channel.Party{ID: person}
+		ev.Chat = channel.Chat{ID: person, Kind: channel.ChatPrivate}
 		out = append(out, ev)
 	}
 	for _, s := range v.Statuses {
@@ -205,6 +256,17 @@ func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) 
 		})
 	}
 	return out, nil
+}
+
+// author is who wrote a message that this one answers, when WhatsApp says enough to know.
+func (m message) author(number string) channel.Author {
+	switch {
+	case number == "" || m.From == "":
+		return ""
+	case number == m.From:
+		return channel.AuthorPerson
+	}
+	return channel.AuthorAccount
 }
 
 func nameOf(v value, m message) string {
@@ -238,8 +300,11 @@ func read(m message) (channel.Event, bool) {
 		return ev, true
 	}
 	switch {
-	case m.Type == "reaction", m.Type == "system":
+	case m.Type == "system":
 		return channel.Event{}, false
+	case m.Type == "reaction":
+		r := m.Reaction
+		return channel.Event{Type: channel.EventReaction, Reaction: &channel.Reaction{MessageID: r.MessageID, Emoji: r.Emoji}}, r.MessageID != ""
 	case m.Type == "text":
 		return text(m.Text.Body)
 	case m.Type == "button":

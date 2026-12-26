@@ -66,6 +66,23 @@ type resolvedEvent struct {
 	Choice      string               `json:"choice,omitempty"`
 	Command     *channel.Command     `json:"command,omitempty"`
 	Attachments []resolvedAttachment `json:"attachments,omitempty"`
+	// Quote is the earlier message that this one answers.
+	Quote    *resolvedQuote    `json:"quote,omitempty"`
+	Reaction *resolvedReaction `json:"reaction,omitempty"`
+}
+
+type resolvedQuote struct {
+	MessageID string         `json:"message_id,omitempty"`
+	From      channel.Author `json:"from,omitempty"`
+	Text      string         `json:"text,omitempty"`
+	// ID is the client_message_id of a message the app sent.
+	ID string `json:"client_message_id,omitempty"`
+}
+
+type resolvedReaction struct {
+	// Emoji is empty when the person took their reaction back.
+	Emoji string        `json:"emoji"`
+	To    resolvedQuote `json:"to"`
 }
 
 type resolvedAttachment struct {
@@ -107,7 +124,7 @@ var appClient = &http.Client{
 
 func (h *Host) resolve(ctx context.Context, spec InstanceSpec, it cq.Item, ev channel.Event) (Verdict, error) {
 	id := fmt.Sprintf("channel-%d", it.ID)
-	link := it.Link
+	link := spec.known(it.Link)
 	ask := resolveRequest{Type: resolveMessage, ID: id, Instance: spec.ID, App: spec.App, Sender: ev.Sender, Message: h.resolvedEvent(spec, ev)}
 	if link != nil {
 		ask.User, ask.Conversation = link.UserID, link.Conversation
@@ -142,10 +159,16 @@ func (h *Host) resolve(ctx context.Context, spec InstanceSpec, it cq.Item, ev ch
 		return Verdict{Person: &person}, nil
 	}
 	// Another user, app or conversation: what the former one was asked is not theirs to answer.
-	if err := h.people.KeepLink(ctx, cq.Link{Instance: spec.ID, Sender: ev.Sender.ID, UserID: person.UserID, App: app, Conversation: person.Conversation, Chat: ev.Chat.ID}); err != nil {
+	kept := cq.Link{Instance: spec.ID, Sender: ev.Sender.ID, UserID: person.UserID, App: app, Conversation: person.Conversation, Chat: ev.Chat.ID}
+	first := link == nil && it.Link != nil
+	if first {
+		// Nobody had them before: what a human wrote to them is for this user's agent.
+		kept.Told = it.Link.Told
+	}
+	if err := h.people.KeepLink(ctx, kept); err != nil {
 		return Verdict{}, channel.Temporary(0, "the link could not be stored")
 	}
-	return Verdict{Person: &person, Moved: true}, nil
+	return Verdict{Person: &person, Moved: !first}, nil
 }
 
 // Renew returns a fresh token for a person whose own has expired, or who never had one here.
@@ -239,6 +262,9 @@ func sign(to http.Header, secret, id string, at time.Time, body []byte) {
 func (h *Host) resolvedEvent(spec InstanceSpec, ev channel.Event) *resolvedEvent {
 	out := &resolvedEvent{ID: ev.ID, Type: ev.Type, At: ev.At, Text: messageText(ev), Choice: ev.Choice, Command: ev.Command}
 	for _, p := range ev.Parts {
+		if q := p.Quote; q != nil && out.Quote == nil {
+			out.Quote = &resolvedQuote{MessageID: q.MessageID, From: q.From, Text: q.Text}
+		}
 		if p.Type == channel.PartText {
 			continue
 		}

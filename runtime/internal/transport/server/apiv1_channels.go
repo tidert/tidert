@@ -2,10 +2,12 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +20,7 @@ import (
 
 	bgchannels "github.com/tidert/tidert/runtime/internal/application/background/channels"
 	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
@@ -61,42 +64,68 @@ func (d *Daemon) channelPluginsOn() bool {
 	return d.cfg != nil && d.cfg.Background.OpsURL != "" && bgchannels.Plugins.Enabled()
 }
 
-func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, sent any) {
+// v1ChannelCall asks the background service about a channel and sends what it answers. It returns false when the
+// service refused, for the route to say why.
+func (d *Daemon) v1ChannelCall(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, sent any) (status int, refusal string, done bool) {
 	if !d.channelPluginsOn() {
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "channel plugins are not turned on in this runtime"})
-		return
+		return 0, "", true
 	}
 	var payload []byte
 	if sent != nil {
 		payload, _ = json.Marshal(sent)
 	}
-	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(chi.URLParam(r, "channel"))+"/"+path, q, payload)
-	switch {
-	case err == nil && status == http.StatusOK:
+	status, body, err := d.channelOps(r.Context(), method, p.Project.ID, url.PathEscape(v1PathValue(r, "channel"))+"/"+path, q, payload)
+	if err != nil {
+		d.logger.Warn("channels: the background service does not answer", slog.String("err", err.Error()))
+		v1ChannelsDown(w, r)
+		return 0, "", true
+	}
+	if status == http.StatusOK {
 		v1OK(w, http.StatusOK, json.RawMessage(body))
-	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "not linked"):
+		return 0, "", true
+	}
+	return status, strings.TrimSpace(string(body)), false
+}
+
+func v1ChannelsDown(w http.ResponseWriter, r *http.Request) {
+	v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "the channels are not available now", RetryAfter: 2})
+}
+
+func v1NoChannel(w http.ResponseWriter, r *http.Request) {
+	v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "no channel with this id acts for this project; its id is <agent>.<provider>"})
+}
+
+func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Principal, method, path string, q url.Values, sent any) {
+	status, refusal, done := d.v1ChannelCall(w, r, p, method, path, q, sent)
+	if done {
+		return
+	}
+	switch {
+	case status == http.StatusNotFound && strings.Contains(refusal, "not linked"):
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "link_not_found", Message: "this sender is not linked to a user"})
-	case err == nil && status == http.StatusNotFound && strings.Contains(string(body), "no such message"):
+	case status == http.StatusNotFound && strings.Contains(refusal, "no such message"):
 		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "message_not_found", Message: "no message with this id was sent on this channel, or it is too old"})
-	case err == nil && status == http.StatusBadRequest && strings.Contains(string(body), "country code"):
-		v1Invalid(w, r, "sender", strings.TrimSpace(string(body)))
-	case err == nil && status == http.StatusUnprocessableEntity && strings.Contains(string(body), "16 KB"):
+	case status == http.StatusBadRequest && strings.Contains(refusal, "country code"):
+		v1Invalid(w, r, "sender", refusal)
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "16 KB"):
 		v1Invalid(w, r, "context", "with the link's context, at most 16 KB of JSON")
-	case err == nil && status == http.StatusUnprocessableEntity && strings.Contains(string(body), "template"):
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "template"):
 		v1Invalid(w, r, "template", "this channel has no template messages")
-	case err == nil && status == http.StatusUnprocessableEntity:
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "reactions"):
+		v1Invalid(w, r, "reaction", "this channel has no reactions")
+	case status == http.StatusUnprocessableEntity:
 		v1Invalid(w, r, "attachments", "this channel sends no file, or not one of this size")
-	case err == nil && status == http.StatusConflict && strings.Contains(string(body), "answer first"):
+	case status == http.StatusConflict && strings.Contains(refusal, "answer first"):
 		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "answer_pending", Message: "the agent waits for this person's answer: ask again once they have given it"})
-	case err == nil && status == http.StatusConflict:
+	case status == http.StatusConflict && strings.Contains(refusal, "paused"):
+		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "agent_paused", Message: "a human answers this person: resume the agent first"})
+	case status == http.StatusConflict:
 		v1Fail(w, r, v1Problem{Status: http.StatusConflict, Code: "several_senders", Message: "this user has several senders on this channel: name one with sender"})
-	case err == nil && status == http.StatusNotFound:
-		v1Fail(w, r, v1Problem{Status: http.StatusNotFound, Code: "channel_not_found", Message: "no channel with this id acts for this project; its id is <agent>.<provider>"})
+	case status == http.StatusNotFound:
+		v1NoChannel(w, r)
 	default:
-		if err != nil {
-			d.logger.Warn("channels: the background service does not answer", slog.String("err", err.Error()))
-		}
-		v1Fail(w, r, v1Problem{Status: http.StatusServiceUnavailable, Code: "unavailable", Message: "the channels are not available now", RetryAfter: 2})
+		v1ChannelsDown(w, r)
 	}
 }
 
@@ -165,6 +194,38 @@ func (d *Daemon) v1ChannelLink(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// v1MaxPause keeps a pause within what a time can hold. A longer one is a pause without an end.
+const v1MaxPause = 366 * 24 * 60 * 60
+
+// v1PauseOnChannel leaves a person to a human, or gives them back to the agent.
+func (d *Daemon) v1PauseOnChannel(w http.ResponseWriter, r *http.Request) {
+	p := v1ProjectOnly(w, r)
+	if p == nil {
+		return
+	}
+	sender, ok := v1Sender(w, r)
+	if !ok {
+		return
+	}
+	q := url.Values{"sender": {sender}}
+	if r.Method == http.MethodPut {
+		var in struct {
+			Seconds *int `json:"seconds"`
+		}
+		if !v1Decode(w, r, &in) {
+			return
+		}
+		if in.Seconds != nil {
+			if *in.Seconds < 1 || *in.Seconds > v1MaxPause {
+				v1Invalid(w, r, "seconds", "1 to 31622400, or absent for a pause without an end")
+				return
+			}
+			q.Set("seconds", strconv.Itoa(*in.Seconds))
+		}
+	}
+	d.v1ChannelOp(w, r, p, r.Method, "pause", q, nil)
+}
+
 func (d *Daemon) v1ChannelLinks(w http.ResponseWriter, r *http.Request) {
 	p := v1ProjectOnly(w, r)
 	if p == nil {
@@ -203,6 +264,21 @@ func (d *Daemon) v1ChannelLinkCode(w http.ResponseWriter, r *http.Request) {
 	d.v1ChannelOp(w, r, p, http.MethodPost, "link-codes", url.Values{"user": {in.User}, "ttl": {strconv.Itoa(in.TTL)}}, v1About(in.Context))
 }
 
+// v1MaxMessageID bounds the platform's id of a message, as the channels store it.
+const v1MaxMessageID = 400
+
+// v1Location tells a place at 0 from one with no coordinates.
+type v1Location struct {
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	Name      string   `json:"name,omitempty"`
+	Address   string   `json:"address,omitempty"`
+}
+
+func (l v1Location) valid() bool {
+	return l.Latitude != nil && l.Longitude != nil && math.Abs(*l.Latitude) <= 90 && math.Abs(*l.Longitude) <= 180
+}
+
 // v1TellOnChannel sends a message the person did not ask for: a reminder, a result.
 func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 	p := v1ProjectOnly(w, r)
@@ -216,13 +292,37 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 		ID       string            `json:"client_message_id"`
 		Files    []v1Attachment    `json:"attachments"`
 		Template *channel.Template `json:"template"`
+		Sticker  *v1Attachment     `json:"sticker"`
+		Location *v1Location       `json:"location"`
+		Contact  *channel.Contact  `json:"contact"`
+		Reaction *string           `json:"reaction"`
+		ReplyTo  string            `json:"reply_to"`
 	}
 	if !v1Decode(w, r, &in) || !v1Addressee(w, r, in.User, in.Sender) || !v1TemplateNamed(w, r, in.Template) || !v1ClientID(w, r, in.ID) {
 		return
 	}
+	nothing := strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 && in.Template == nil && in.Sticker == nil && in.Location == nil && in.Contact == nil
 	switch {
-	case strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 && in.Template == nil:
-		v1Invalid(w, r, "text", "give a text, attachments or a template")
+	case nothing && in.Reaction == nil:
+		v1Invalid(w, r, "text", "give a text, attachments, a template, a sticker, a location, a contact or a reaction")
+		return
+	case !nothing && in.Reaction != nil:
+		v1Invalid(w, r, "reaction", "a reaction is sent alone")
+		return
+	case in.Reaction != nil && in.ReplyTo == "":
+		v1Invalid(w, r, "reply_to", "name the message to react to")
+		return
+	case in.Reaction != nil && len(*in.Reaction) > 64:
+		v1Invalid(w, r, "reaction", "one emoji, or an empty text to take the reaction back")
+		return
+	case len(in.ReplyTo) > v1MaxMessageID:
+		v1Invalid(w, r, "reply_to", "at most 400 characters")
+		return
+	case in.Location != nil && !in.Location.valid():
+		v1Invalid(w, r, "location", "it needs a latitude from -90 to 90 and a longitude from -180 to 180")
+		return
+	case in.Contact != nil && (strings.TrimSpace(in.Contact.Name) == "" || strings.TrimSpace(in.Contact.Phone) == ""):
+		v1Invalid(w, r, "contact", "it needs a name and a phone")
 		return
 	case len(in.Text) > v1MaxContent:
 		v1Invalid(w, r, "text", "at most 100000 characters")
@@ -232,18 +332,30 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	lent := func(f sessionstore.BlobRef) map[string]any {
+		return map[string]any{"hash": f.Hash, "mime": f.Mime, "size": f.Size, "name": f.Name, "grant": d.fileGrant(p.Project.ID, f.Hash, time.Now().Add(fileGrantLasts))}
+	}
 	files := make([]map[string]any, len(refs))
 	for i, f := range refs {
 		if f.Name == "" {
 			v1Invalid(w, r, "attachments", "each file needs a name: the person sees it")
 			return
 		}
-		files[i] = map[string]any{"hash": f.Hash, "mime": f.Mime, "size": f.Size, "name": f.Name, "grant": d.fileGrant(p.Project.ID, f.Hash, time.Now().Add(fileGrantLasts))}
+		files[i] = lent(f)
+	}
+	sent := map[string]any{"text": in.Text, "files": files, "template": in.Template, "location": in.Location, "contact": in.Contact, "reaction": in.Reaction, "reply_to": in.ReplyTo}
+	if in.Sticker != nil {
+		sticker, ok := d.v1Attachments(w, r, []v1Attachment{*in.Sticker})
+		if !ok {
+			return
+		}
+		sticker[0].Name = cmp.Or(sticker[0].Name, "sticker.webp")
+		sent["sticker"] = lent(sticker[0])
 	}
 	if in.ID == "" {
 		in.ID = "msg_" + uuid.NewString()
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, map[string]any{"text": in.Text, "files": files, "template": in.Template})
+	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, sent)
 }
 
 // v1AskOnChannel has the agent work for a person who is not writing: a routine, or the rest of a task.
