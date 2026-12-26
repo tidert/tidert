@@ -1,0 +1,26 @@
+name: measure
+on: {push: {branches: [test/channel-visitors]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: {fail-fast: false, matrix: {part: [red, harness, runtime, server]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.part == 'red'
+        run: |
+          git checkout origin/feat/channel-takeover -- runtime/internal/transport/server/app_accounts.go runtime/internal/application/policy/rungates.go harness/internal/runtime/context/ctxinject/builtins.go runtime/internal/infrastructure/modules/mcp/module.go
+          (cd harness && go test ./internal/runtime/context/ctxinject -run TestAccount 2>&1 | tail -20)
+          cd runtime && go test ./internal/application/policy ./internal/infrastructure/modules/mcp ./internal/transport/server -run 'TestAVisitorGets|AlwaysKnowsItServesAVisitor|TestOperatorKey_Acts' 2>&1 | tail -40
+      - if: matrix.part == 'harness'
+        working-directory: harness
+        run: go vet ./... && go test ./...
+      - if: matrix.part == 'runtime'
+        working-directory: runtime
+        run: go vet ./internal/... && go test ./pkg/... ./internal/infrastructure/modules/mcp/... ./internal/application/policy/... ./internal/application/compiler/...
+      - if: matrix.part == 'server'
+        working-directory: runtime
+        run: go test ./internal/transport/server/...
