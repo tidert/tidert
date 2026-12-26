@@ -78,6 +78,13 @@ func Recovery(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
+				// A handler gives up on an answer already begun this way, a reverse
+				// proxy among them when one side leaves. net/http then breaks the
+				// connection, so the caller sees that the answer is not whole.
+				if rec == http.ErrAbortHandler {
+					log.Info().Str("path", r.URL.Path).Msg("answer cut short")
+					panic(rec)
+				}
 				log.Error().
 					Interface("panic", rec).
 					Str("stack", string(debug.Stack())).
