@@ -29,7 +29,7 @@ function ThemeToggle() {
       onClick={() => setTheme(next)}
       aria-label={next === 'dark' ? 'Switch to dark mode' : 'Switch to light mode'}
       title={next === 'dark' ? 'Dark mode' : 'Light mode'}
-      className="grid h-8 w-8 place-items-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="grid h-7 w-7 place-items-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
     </button>
@@ -59,9 +59,9 @@ export default function AdminLayout() {
               )}
               <span ref={setCrumb} className="flex min-w-0 items-center gap-2" />
             </nav>
-            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <div ref={setActions} className="flex shrink-0 items-center gap-1.5 sm:gap-2 [&>div]:flex-nowrap [&_button]:shrink-0 [&_a]:shrink-0" />
-              <div title="Operational" aria-label="Operational" className="hidden h-8 shrink-0 items-center sm:flex gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground">
+            <div data-header-actions="" className="ml-auto flex shrink-0 items-center gap-1.5">
+              <div ref={setActions} className="flex shrink-0 items-center gap-1.5 [&>div]:flex-nowrap [&_button]:shrink-0 [&_a]:shrink-0" />
+              <div title="Operational" aria-label="Operational" className="hidden h-7 shrink-0 items-center gap-2 rounded-md border border-border px-2.5 text-muted-foreground sm:flex">
                 <span className="dot-pulse text-success" />
                 <span className="hidden text-foreground md:inline">Operational</span>
               </div>

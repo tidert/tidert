@@ -204,3 +204,25 @@ body[data-sidebar-resizing] .group\/sidebar-wrapper * {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+[data-header-actions] {
+  font-size: 12.5px;
+}
+[data-header-actions] :is(button, a, select, input, [role="combobox"]) {
+  height: 28px !important;
+  min-height: 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 500;
+  border-radius: 6px;
+  line-height: 1;
+  font-family: inherit !important;
+  gap: 6px;
+}
+[data-header-actions] :is(button, a):not(.w-7) {
+  padding-inline: 10px;
+}
+[data-header-actions] :is(button, a) svg {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
+}

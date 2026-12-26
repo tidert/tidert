@@ -95,18 +95,22 @@ export default function SessionsList() {
               <Button
                 variant={groupBy === "session" ? "default" : "ghost"}
                 size="sm"
-                className="gap-1 rounded-none font-mono text-xs"
+                className="gap-1 rounded-none text-xs"
                 onClick={() => setGroupBy("session")}
+                aria-label="By session"
+                aria-pressed={groupBy === "session"}
               >
-                <MessagesSquare className="h-3 w-3" /> by session
+                <MessagesSquare className="h-3 w-3" /><span className="hidden sm:inline">By session</span>
               </Button>
               <Button
                 variant={groupBy === "user" ? "default" : "ghost"}
                 size="sm"
-                className="gap-1 rounded-none font-mono text-xs"
+                className="gap-1 rounded-none text-xs"
                 onClick={() => setGroupBy("user")}
+                aria-label="By user"
+                aria-pressed={groupBy === "user"}
               >
-                <Users className="h-3 w-3" /> by user
+                <Users className="h-3 w-3" /><span className="hidden sm:inline">By user</span>
               </Button>
             </div>
             {groupBy === "user" ? (
