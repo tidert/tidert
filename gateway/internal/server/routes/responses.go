@@ -102,6 +102,11 @@ func (h *ChatHandler) Responses(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("model %q is unknown (no DB alias, no provider prefix)", env.Model))
 		return
 	}
+	releaseModel, admitted := h.admitModel(w, r, ctxOut, requestedModel, resolvedModel)
+	if !admitted {
+		return
+	}
+	defer releaseModel()
 	if blocked, ok := ctxOut.Value(routeBlockedByPlanKey).(planBlockInfo); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -296,6 +301,7 @@ func (h *ChatHandler) dispatchResponsesWithFailover(
 	req *schemas.BifrostResponsesRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostResponsesResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -379,7 +385,7 @@ func (h *ChatHandler) dispatchResponsesWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = altProvider
 		altReq.Model = realModel
 
@@ -426,6 +432,7 @@ func (h *ChatHandler) openResponsesStreamWithFailover(
 	req *schemas.BifrostResponsesRequest,
 	resolved *models.Model,
 ) (*openedStream, *schemas.BifrostError) {
+	base := *req
 	return h.streamWithFailover(r, ctx, string(req.Provider), resolved, func(alt *credentials.Resolved) (*schemas.BifrostContext, string, func(*schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError)) {
 		if alt == nil {
 			return ctx, string(req.Provider), func(b *schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError) {
@@ -441,7 +448,7 @@ func (h *ChatHandler) openResponsesStreamWithFailover(
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 			altBf.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = altProvider
 		if alt.RealModelID != "" {
 			altReq.Model = alt.RealModelID

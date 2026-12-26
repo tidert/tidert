@@ -1439,6 +1439,17 @@ email address). Administration endpoints take the user ID in the URL path,
 require a project secret key (`sk_...`), and never use the `Runtime-User`
 header.
 
+## Count one user's usage as another's
+
+Some requests act for a person who is not your customer, such as a stranger who
+writes to your customer's WhatsApp number. Name that person in `Runtime-User` and
+your customer in `Runtime-Billed-User`. The gateway then files the model calls
+under your customer, with their name and email. The person keeps their own
+conversations and gets no access to your customer's data. Both must be users of
+the same project, and the setting stays until a request names another user.
+
+[Channels with accounts](/docs/howtos/connect-a-channel) do this by themselves.
+
 ## Users
 
 | Endpoint | Purpose |
@@ -1566,6 +1577,7 @@ writing with the country code works: `+33 6 12 34 56 78` or `33612345678`.
 | `GET /v1/channels/{channel}/links` | List links in the order of their senders (`user`, `limit` 1 to 100, `cursor` = `next_cursor`). |
 | `DELETE /v1/channels/{channel}/links/{sender}` | Remove a link. |
 | `POST /v1/channels/{channel}/link-codes` | Create a `code` for a `user`, with an optional `context` (`ttl` in seconds, 900 by default, 86400 at most). Whoever sends it on the channel, once, is linked to that user. Use it when you do not know the sender's id. |
+| `POST /v1/channels/{channel}/connect-links` | Create a link on which a `user` connects their own `account` to the channel (`return_url`, `ttl` in seconds, 900 by default, 86400 at most). |
 | `POST /v1/channels/{channel}/messages` | Send a `text`, `attachments` or both to a linked `user` or `sender` who is not writing, with an optional `template` (`name`, `language`, `params`) for when the platform takes no free message. `client_message_id` makes a retry safe. |
 | `POST /v1/channels/{channel}/turns` | Have the agent work for a linked `user` or `sender` who is not writing, and send them its answer. `text` says what to do; `context` (with the link's context, at most 16 KB of JSON, else `422` on `context`), `template` and `conversation` are optional. `"conversation": "new"` runs the turn in a conversation of its own. The same `client_message_id` runs once. `409 answer_pending` while a turn waits for this person's answer; a question whose turn has ended stays open and refuses nothing. |
 | `GET /v1/channels/{channel}/messages/{id}` | Read its `status`: `queued`, `waiting` (for the person to write), `sent` or `failed`, with the `error`. |
@@ -4649,7 +4661,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`. The runtime is one; your identity provider can be another. |
+| `TIDE_GATEWAY_AUTH_ISSUERS` | | A JSON list of token issuers to trust, each with `issuer`, `jwks_url` and `audience`, and optionally `roles_claim` (where the roles are, default `roles`, a dotted path works) and `admin_roles` (the roles that administer the gateway, default `["admin"]`). The runtime is one; your identity provider can be another. |
 | `TIDE_GATEWAY_SERVICE_SECRET` | | A secret shared with the runtime, which sets the same variable. The runtime sends it with each call it makes for a user who came through an API key or a published agent; without it, or with another value, those calls are refused with `403` (`embed_scope`). |
 | `TIDE_GATEWAY_AUTH_JWKS_URL` | | One more issuer, older form: the keys of tokens whose `iss` is `TIDE_GATEWAY_AUTH_ISSUER`. Prefer `TIDE_GATEWAY_AUTH_ISSUERS`. |
 | `TIDE_GATEWAY_AUTH_ISSUER` | `tide` | The `iss` expected with `TIDE_GATEWAY_AUTH_JWKS_URL`. |
@@ -4772,6 +4784,131 @@ the database is reachable and how many provider keys are healthy:
 
 
 ========================================================================
+# The dashboard: open it, sign in, put your brand on it
+Source: https://tidert.dev/docs/gateway/dashboard
+========================================================================
+
+The dashboard is the gateway's admin page: providers, keys, models, routing,
+spend and traces. It comes in two forms that read the same settings:
+
+| Form | Where it runs | When to use it |
+| --- | --- | --- |
+| Served by the gateway | `http://<gateway>/dashboard/`, inside the `tide-gateway` binary | On your machine, or anywhere you run the binary without Docker. |
+| The Docker image | `ghcr.io/tidert/dashboard`, its own address (`8080` in the quickstart) | Docker and Kubernetes deployments, behind your own domain. |
+
+## Open the dashboard served by the gateway
+
+`TIDE_GATEWAY_DASHBOARD` decides when the gateway serves it:
+
+| Value | Effect |
+| --- | --- |
+| `auto` (default) | Served only when the gateway listens on this machine alone: `127.0.0.1`, `::1` or `localhost`. |
+| `on` | Always served, also on a gateway open to the network. |
+| `off` | Never served. |
+
+So a gateway started with `TIDE_GATEWAY_ADDR=127.0.0.1:8002` shows it at
+`http://127.0.0.1:8002/dashboard/`, and one listening on `:8002` does not until
+you set `on`. The page sends a strict Content Security Policy and cannot be
+framed by another site.
+
+This dashboard is on the gateway's own origin, so it needs no
+`TIDE_GATEWAY_CORS_ALLOW_ORIGINS` entry.
+
+## Sign in
+
+The sign-in screen offers what `config.json` enables:
+
+- **The admin key**, `TIDE_GATEWAY_ADMIN_KEY`, pasted once per tab. The tab
+  forgets it when it closes.
+- **Your identity provider** (OIDC). Trust it in
+  `TIDE_GATEWAY_AUTH_ISSUERS`; its users are administrators when their token
+  carries an admin role. Each issuer reads its roles from `roles_claim`
+  (default `roles`, a dotted path such as `realm_access.roles` works) and
+  counts `admin_roles` as administrators (default `["admin"]`).
+- **A one-time link**, on a gateway that listens on this machine alone: no key
+  is typed into the browser. See
+  [A one-time sign-in link](/docs/gateway/access#a-one-time-sign-in-link-on-this-machine).
+
+## Put your brand on it
+
+With no brand set, the dashboard shows TideRT: its mark, its name, "Gateway"
+under it, and its tab icon. To show your own, give the dashboard a
+`config.json`:
+
+```json
+{
+  "gateway_url": "",
+  "brand": {
+    "name": "Acme AI",
+    "tagline": "Model console",
+    "logo_url": "https://acme.example/brand/mark.svg",
+    "favicon_url": "https://acme.example/brand/favicon.svg",
+    "accent": "#7c3aed"
+  },
+  "auth": {
+    "admin_key": true
+  }
+}
+```
+
+| Key | Effect | Default |
+| --- | --- | --- |
+| `brand.name` | Shown in the sidebar, on the sign-in and in the browser tab. | `TideRT` |
+| `brand.tagline` | The line under the name. | `Gateway` |
+| `brand.logo_url` | The square mark beside the name, shown at 32 px in the sidebar and 40 px on the sign-in. | The TideRT mark while the name is TideRT; otherwise the first letter of your name. |
+| `brand.favicon_url` | The browser tab icon. | The TideRT mark while the name is TideRT; otherwise the browser's default. |
+| `brand.accent` | The main colour (buttons, active items), as `#rrggbb`. | The TideRT blue. |
+| `brand.docs_url` | Where the "Docs" link beside each page's description points, an `https:` address; each page adds its own path, such as `/models-and-routing#routing`. | The TideRT docs while the name is TideRT; otherwise no link. |
+| `gateway_url` | The gateway to call. Empty means the page's own origin. | Empty |
+| `auth.admin_key` | Offer sign-in with the admin key. | `true` |
+| `auth.oidc` | Offer sign-in with your identity provider: `issuer`, `client_id`, and optionally `scopes`, `audience`, `label`. Left incomplete, it is not shown. | Not shown |
+
+A key left out or left empty takes its default. As soon as you set your own
+`name`, the TideRT mark and tab icon are no longer used: without your own
+`logo_url`, the first letter of your name is shown instead.
+
+### On the dashboard served by the gateway
+
+Point `TIDE_GATEWAY_DASHBOARD_CONFIG` at the file:
+
+```bash
+TIDE_GATEWAY_DASHBOARD_CONFIG=/etc/tide/dashboard.json tide-gateway
+```
+
+The gateway reads the file at every visit: edit it and reload the page, no
+restart. A file that cannot be read gives the page a `500` instead of a
+silent fallback.
+
+The gateway serves only the dashboard's own files, so the logo and the tab
+icon must be an `https://` address or a `data:` URL such as
+`data:image/svg+xml;base64,…`. The page's security policy refuses any other
+source.
+
+### On the Docker image
+
+Set the brand with environment variables, no rebuild:
+
+| Variable | Key |
+| --- | --- |
+| `BRAND_NAME` | `brand.name` |
+| `BRAND_TAGLINE` | `brand.tagline` |
+| `BRAND_LOGO_URL` | `brand.logo_url` |
+| `BRAND_FAVICON_URL` | `brand.favicon_url` |
+| `BRAND_ACCENT` | `brand.accent` |
+| `BRAND_DOCS_URL` | `brand.docs_url` |
+| `GATEWAY_URL` | `gateway_url` |
+| `AUTH_ADMIN_KEY` | `auth.admin_key` (`false` hides it) |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_SCOPES`, `OIDC_AUDIENCE`, `OIDC_LABEL` | `auth.oidc` |
+
+In the quickstart, put your files in `deploy/quickstart/brand/`. The image
+serves that folder at `/brand/`, so `BRAND_LOGO_URL=/brand/logo.svg` works.
+Or mount your own `config.json` read-only over
+`/usr/share/nginx/html/config.json` (with `:ro`): the image then keeps it and
+ignores the variables. A writable file is rewritten at start as soon as one
+variable is set.
+
+
+========================================================================
 # Model gateway
 Source: https://tidert.dev/docs/gateway/gateway-index
 ========================================================================
@@ -4864,7 +5001,8 @@ tide-gateway
 
 Then open `http://127.0.0.1:8002/dashboard/`. A gateway that listens beyond
 this machine serves the dashboard only with `TIDE_GATEWAY_DASHBOARD=on`
-([configuration](/docs/gateway/configuration#server)).
+([configuration](/docs/gateway/configuration#server)). To show your own name, logo
+and colour, see [The dashboard](/docs/gateway/dashboard#put-your-brand-on-it).
 
 Two features are off by default. Turn them on before you go further, or
 the Traces page stays empty and the API Keys page says that keys are off.
@@ -5008,9 +5146,13 @@ A provider has a slug, an auth type and a compat dialect.
 | `custom` | Free-form fields. |
 
 The **compat dialect** is the API the provider speaks: `openai`, `anthropic`,
-`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`. A
-**Base URL** is only used with `openai_compat` and `soniox`; `openai_compat` is the dialect for any OpenAI-compatible
-endpoint, such as Mistral, Groq, OpenRouter, vLLM or Ollama.
+`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
+`openai_compat` is the dialect for any OpenAI-compatible endpoint, such as
+Mistral, Groq, OpenRouter, vLLM or Ollama.
+
+The **Base URL** is where calls go. An `openai_compat` provider needs one:
+without it, its calls fail. With another dialect it is optional and replaces
+the provider's usual address, for example to go through a proxy.
 
 Two billing options sit on the provider:
 
@@ -5114,9 +5256,15 @@ The `X-Runtime-Attempts` response header says how many routes it tried and
 
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
-[category](#categories): 3 for `pro` keys, 1 for `free` keys. In the background
-the gateway probes blocked routes with a one-token call and unblocks them when
-they answer again. You can also act by hand:
+[category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
+`enterprise` keys. The route stays out for its category's cooldown (30 seconds
+for `pro` and `free`, 60 for `enterprise`) and comes back on its own when the
+cooldown ends; the gateway looks at blocked routes every 5 seconds.
+
+Every minute the gateway also asks each provider for its model list with each
+active key. A key the provider refuses (401 or 403) or reports out of credit
+(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+act by hand:
 
 | Action | Effect |
 | --- | --- |
@@ -5165,7 +5313,7 @@ A category also sets how long its keys may keep a caller waiting:
 | --- | --- | --- |
 | `first_token_timeout_ms` | 30000 | A streamed call with no first token by then goes to the next route. 0 means no limit. |
 | `response_timeout_ms` | 300000 | The longest a call that is not streamed may take. It cannot exceed `TIDE_GATEWAY_PROVIDER_TIMEOUT_S`. |
-| `auto_race` | off, on for `free` | Races the routes of a call that is not streamed, see below. |
+| `auto_race` | off, on for `free` | Races the routes of a call, streamed or not, see below. |
 | `race_after_ms` | 0 | With `auto_race`, how long the first route runs alone before the next one starts. |
 | `max_inflight` | 0 | The most calls a key serves at once; above it, calls go to the next route. 0 means no limit. |
 | `auth_block_s` | 300 | How long a key its provider refused (401, 403) is set aside, in seconds, when the model has another route. |
@@ -5177,11 +5325,13 @@ rate-limited key is set aside for `default_cooldown_s`.
 
 With `auto_race`, the first route starts alone; if it has not answered after
 `race_after_ms`, the next route starts beside it, the first answer is returned
-and the other call is cancelled. A route that fails hands over at once. With
-`race_after_ms` at 0, both start together. A cancelled call may still be
-charged by its provider for what it had already generated, so a race costs
-more than a plain call; it is on by default only for `free` keys. A call can
-also ask for a race of up to 4 routes with the `X-Runtime-Race-Count` header.
+and the other call is cancelled. For a streamed call, the answer is the first
+token: the route that sends it first is streamed to the client. A route that
+fails hands over at once. With `race_after_ms` at 0, both start together. A
+cancelled call may still be charged by its provider for what it had already
+generated, so a race costs more than a plain call; it is on by default only for
+`free` keys. A call that is not streamed can also ask for a race of up to 4
+routes with the `X-Runtime-Race-Count` header.
 
 Plans use categories to decide which keys their users may consume: see
 [Plans and quotas](/docs/gateway/plans-and-quotas).
@@ -5197,8 +5347,10 @@ where did the money go, and what exactly did this agent do. The screenshots
 on this page come from a gateway in production; names, emails and messages
 were replaced before they were taken.
 
-Every page has the same period picker (24 h to all time, or a custom range)
-and a **vs previous** switch that compares each figure with the period before.
+The pages that sum a period have a period picker with a custom range, and
+most have a **vs previous** switch that compares each figure with the period
+before. The ranges fit the page: Usage goes from 24 hours to all time, Overview
+from 7 days, Traces from 1 hour to 7 days.
 
 ## Attribute every call
 
@@ -5454,7 +5606,7 @@ call to any alias or route.
 Settings apply on the next request, without a restart, except the ones marked
 **restart required**. Some are marked **not wired**: they are shown but have no
 effect yet. Today that is the response cache, the cross-provider failover
-tuning and the auto-truncation settings. Failover itself works; only its
+tuning, the auto-truncation settings and the quota flush interval. Failover itself works; only its
 tuning knobs are not wired. **Default margin** (enterprise) is the margin
 added to models that have none of their own.
 
@@ -5535,7 +5687,33 @@ A plan can also set:
 | `concurrent_sessions` | How many conversations a user may have open at once. See [Conversations open at once](#conversations-open-at-once). |
 | `session_idle_seconds` | How long a conversation stays open after its last call ends, from 1 to 604800. Default 300. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
-| `models` | Different limits per model alias, for example a tighter cap on an expensive model. |
+| `models` | Limits for one model alias. See [Limits per model](#limits-per-model). |
+
+## Limits per model
+
+`models` gives a model alias its own limits, with the same metrics, windows
+and short form as the plan:
+
+```json
+{
+  "requests": {"per_day": 1000},
+  "models": {
+    "big": {"requests": {"per_day": 50}, "cost_usd": {"per_month": 20}}
+  }
+}
+```
+
+Here a user makes up to 1000 calls a day, of which at most 50 to `big`. A
+model's limits count only the calls served by that alias, through every
+route: `/v1/chat/completions`, `/v1/messages`, `/v1/responses` and
+`/v1/embeddings`. They hold even when the user's wallet pays past the plan.
+Calls still running count against them, so a burst of parallel calls cannot
+pass them.
+
+A call to a model over its limit tries the fallbacks the call lists in
+`models`, as a call to an unknown model does. With none left it gets `429`
+with `"reason": "model_quota_exceeded"` and the alias in `detail.model`.
+Answers served from the response cache cost nothing and are not counted.
 
 ## Conversations open at once
 
@@ -6556,6 +6734,91 @@ Each attachment of the message has a `url` that serves the file for 15 minutes.
 If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
 meantime.
 
+## When each of your users has their own account
+
+Your customers can each connect their own WhatsApp number or Telegram bot. The agent then answers the people who write to
+them. Set `accounts: true` on the provider, and leave out the settings that differ for each account:
+
+```yaml
+providers:
+  phone:
+    channel: whatsapp@1
+    accounts: true
+    config:
+      app_secret: "{{secret.WHATSAPP_APP_SECRET}}"
+      verify_token: "{{secret.WHATSAPP_VERIFY_TOKEN}}"
+    conversation:
+      key: "{{secret.PROJECT_KEY}}"
+      users: { mode: open }
+```
+
+### Let them connect it themselves
+
+Ask for a link from your server, and open it in your customer's browser. `ana` is the id you choose for the account, and
+`user` is your id for the customer:
+
+```bash
+curl -X POST https://agents.example.com/v1/channels/support.phone/connect-links \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"account": "ana", "user": "u_123", "name": "Ana Silva", "return_url": "https://app.example.com/settings"}'
+```
+
+```json
+{ "url": "https://agents.example.com/channels/support.phone/connect#eyJ...", "expires_in": 900 }
+```
+
+The page has one button. On WhatsApp it opens Meta's sign-up window, where your customer chooses their number. On
+Telegram it asks for the bot's token. They then come back to `return_url`, with `account=ana&status=connected` added.
+
+- The link connects this account only, once, and for 15 minutes unless you set `ttl`. Whoever has it can use it: ask for
+  one when your customer presses your button, and give it to nobody else.
+- `return_url` only tells your page what to show. Read the account with `GET` to be sure that it is connected.
+- Set `TIDE_BG_PUBLIC_URL` to the public address of the runtime: the page is served there.
+
+WhatsApp needs two more settings on the provider:
+
+```yaml
+    config:
+      app_id: "1234567890"             # your Meta app
+      signup_config_id: "9876543210"   # its Facebook Login for Business configuration
+```
+
+At Meta, before your customers can use it:
+
+1. Create a Facebook Login for Business configuration for WhatsApp Embedded Signup. Its id is `signup_config_id`.
+2. In the settings of Facebook Login for Business, turn on login with the JavaScript SDK, and add the runtime's address to
+   the allowed domains and to the valid OAuth redirect URIs. It must be `https`.
+3. Point the app's webhook to the provider's address, as in [the WhatsApp guide](/docs/howtos/whatsapp-agent).
+4. Become a Tech Provider and pass App Review. Until then, only people with a role on your app can connect a number.
+
+Each customer adds a payment method in WhatsApp Manager, for the messages that Meta charges.
+
+### Connect it from your server
+
+If you already have the settings of the account, send them:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" \
+  -d '{"user": "u_123", "name": "Ana Silva", "email": "ana@example.com",
+       "settings": {"phone_number_id": "106540352242922", "access_token": "EAAG..."}}'
+```
+
+| Channel | Settings of an account | Webhook |
+| --- | --- | --- |
+| WhatsApp | `phone_number_id`, `access_token` | One for all the numbers: the provider's own address |
+| Telegram | `token` | Nothing to set |
+
+- The runtime checks the account with the platform before it answers, and starts without a restart. If new settings are
+  refused, the account keeps the previous ones.
+- `GET` on the same address gives the `status`: `open`, `opening` or `failing`, with the reason in `error`.
+- `DELETE` disconnects the account and erases its settings, its links and its unsent messages. Deleting the user does the same.
+- The settings are stored encrypted and never returned.
+- The people who write are strangers: each has their own conversation, and none acts as your customer. Their usage is filed
+  under your customer in the gateway.
+- To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
+  `support.phone%2Fana` in the address.
+
 ## In the conversation
 
 - **Several messages in a row.** By default each one gets an answer. With `conversation.batch: { idle: 2s, max: 10s }`, the
@@ -7051,6 +7314,19 @@ With `forward_context: true`, each call carries this in `_meta`:
 | `call_id` | This call: keep it to recognise a call you have already done |
 
 This is information, not proof. Decide what a user may do from the token.
+
+### Let a tool end the turn
+
+After each tool, the agent reads the result and goes on. Some tools leave nothing to add: "nothing to report" in a routine,
+or a form that your page has just opened. Set `ends_turn: true` on the server, and answer with this `_meta`:
+
+```json
+{ "content": [{ "type": "text", "text": "Nothing was sent." }], "_meta": { "ends_turn": true } }
+```
+
+The agent is not called again, so it writes nothing more and you do not pay for that call. It goes on all the same if a
+tool called at the same time has failed. The API answers `ended_by_tool: true`. On a channel with
+`conversation.answers: last`, nothing is sent.
 
 ## 7. Put the conversation in your page
 
@@ -9025,6 +9301,25 @@ To release a new version, raise `version` in `channel.yaml` and in `initialize`,
 Apps on `chatbox@1` take the highest `1.x.y` when `tide-background` starts again. To change a channel that comes with the
 runtime, install yours under the same name: yours is used, and an upgrade does not touch it.
 
+## Let an app have many accounts
+
+An app can let each of its users [connect their own account](/docs/howtos/connect-a-channel#when-each-of-your-users-has-their-own-account).
+Say in `channel.yaml` which settings each account has of its own; the others are the app's:
+
+```yaml
+title: Chatbox                 # the name people know the platform by
+accounts:
+  key: webhook_token           # names the account: two accounts never share its value
+  settings: [webhook_token]
+```
+
+- Your program receives one `instance.open` for each account, with `provider` set to the provider's id. `new: true` asks
+  you to check with the platform that the settings own the account.
+- If the platform posts for all the accounts to one address, add `shared_webhook: true`. Your program then also opens the
+  provider itself, with `shared: true`, and gives the events of each account with the `events` request.
+- The page where a person connects their account asks for these settings, with the `title` and `description` that `config`
+  gives them. If the platform has a sign-in window, add `connect: true` and answer `account.connect` instead.
+
 ## Protocol reference
 
 ### Requests your program answers
@@ -9038,6 +9333,7 @@ runtime, install yours under the same name: yours is used, and an upgrade does n
 | `send` | `instance`, `target`, `message`, `idempotency_key` | `message_id` |
 | `typing` | `instance`, `target` | `{}`, if you announce `typing` |
 | `media.fetch` | `instance`, `ref`, `max_bytes`, `path` | `mime`, `name`, `size`, after writing the file at `path` |
+| `account.connect` | `config`, `secrets`, `answer` | Without `answer`, `page`: the `script` and `button` of the page where a person connects their account, and the `hosts` it talks to. With it, the `settings` of the account. Called only if the manifest says `accounts: { connect: true }` |
 | `health` | | `{}` |
 | `shutdown` | | `{}`, then your program ends |
 
@@ -15388,6 +15684,7 @@ To give your own product an agent, follow
 | `forward_context` | `false` | Sends the page's context, the conversation and the call's id in `_meta` |
 | `approval_card` | `false` | The server writes [what the user approves](/docs/howtos/connect-your-saas#5-ask-before-acting) |
 | `screens` | `false` | Tools may [show a page](#tools-that-show-a-screen) |
+| `ends_turn` | `false` | Tools may [end the turn](/docs/howtos/connect-your-saas#let-a-tool-end-the-turn) |
 
 A server's id is lower case letters, digits and `_`, and starts with a letter.
 `__` separates a server from its tool in a tool's name, so an id has no double

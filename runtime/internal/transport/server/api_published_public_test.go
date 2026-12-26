@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -238,6 +239,37 @@ func TestOperatorKey_ActsForItsUsersAsTheAgentsPublisher(t *testing.T) {
 	}
 	if owner, _ := id.Claims.Raw["owner"].(string); owner != "paul" {
 		t.Fatalf("owner = %q, want the agent's publisher, whose secrets the agent reads", owner)
+	}
+	claims, err := publicapi.VerifyEndUserToken(x.d.endUserTokenKey(), out.Token, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	email, name := "alice@agency.test", "Alice Martin"
+	if err := publicapi.New(x.d.gdb).SetEndUserProfile(context.Background(), claims.ProjectID, claims.EndUserID, &email, &name); err != nil {
+		t.Fatal(err)
+	}
+	if id, err = x.d.exchangeEndUserToken(context.Background(), out.Token); err != nil || id.Claims.Email != email || id.Claims.Name != name {
+		t.Fatalf("the gateway cannot show who the user is: %+v, %v", id, err)
+	}
+	st := publicapi.New(x.d.gdb)
+	stranger, err := st.EnsureEndUser(context.Background(), claims.ProjectID, "channel-1", publicapi.UserToken, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := st.EndUserByID(context.Background(), claims.ProjectID, claims.EndUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.BillEndUserTo(context.Background(), stranger, owner); err != nil {
+		t.Fatal(err)
+	}
+	raw := publicapi.MintEndUserToken(x.d.endUserTokenKey(), publicapi.EndUserClaims{ProjectID: claims.ProjectID, EndUserID: stranger.ID, Exp: time.Now().Add(time.Hour).Unix(), Gen: stranger.TokenGen})
+	got, err := x.d.exchangeEndUserToken(context.Background(), raw)
+	if err != nil || got.Claims.UserID != publicapi.EndUserPrincipal(stranger) || got.Claims.Billed == nil || got.Claims.Billed.ID != publicapi.EndUserPrincipal(owner) || got.Claims.Billed.Name != name {
+		t.Fatalf("a stranger acts as themselves and counts as the owner's usage: %+v, %v", got, err)
+	}
+	if err := st.BillEndUserTo(context.Background(), owner, &models.PublicEndUser{ID: "other", ProjectID: "another"}); !errors.Is(err, publicapi.ErrBadInput) {
+		t.Fatalf("a user of another project pays: %v", err)
 	}
 
 	x.d.appMgr = &fakeAppMgr{apps: map[string]*appmgr.RuntimeApp{
