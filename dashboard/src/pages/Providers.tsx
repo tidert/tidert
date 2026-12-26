@@ -446,11 +446,6 @@ export default function Providers() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {search
-              ? `${filteredRows.length}/${allRows.length}`
-              : `${allRows.length}`}
-          </span>
         </div>
 
         <TableScroll maxHeight="70vh" className="mt-4">

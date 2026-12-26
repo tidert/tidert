@@ -692,9 +692,6 @@ export default function Routing() {
                 <X className="h-4 w-4" />
               </button>
             )}
-            <span className="absolute right-10 top-1/2 -translate-y-1/2 text-xs tabular-nums text-muted-foreground">
-              {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
-            </span>
           </div>
 
           {filteredModels.length === 0 ? (

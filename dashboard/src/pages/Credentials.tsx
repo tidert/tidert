@@ -909,9 +909,6 @@ export default function Credentials() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {search ? `${filteredCreds.length}/${allCreds.length}` : `${allCreds.length}`}
-          </span>
         </div>
         <TableScroll maxHeight="70vh" className="mt-4">
           <div className="min-w-[1100px]">
