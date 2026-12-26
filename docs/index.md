@@ -17,9 +17,9 @@ TideRT is not a new project: it has been developed for more than a year and
 already runs a good number of agents in production. It was open-sourced in
 December 2026, which is why its public history starts there. In a public
 benchmark you can run yourself, one runtime on a 4-core machine carries
-5,000 simultaneous conversations with no error, at 2 to 4 times the
-throughput of LangGraph on Postgres and 5 to 12 times on SQLite, with the same
-agent and model.
+5,000 simultaneous conversations with no error, at 2.6 to 4.4 times
+the throughput of LangGraph on Postgres and 5 to 13 times on SQLite, with the
+same agent and model.
 
 ```yaml title="hello/app.yaml"
 schema_version: 1

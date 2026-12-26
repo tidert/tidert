@@ -161,8 +161,8 @@ func (m *gormManager) InstallWithOpts(ctx context.Context, source, userJWT strin
 		case !byokUserSet:
 			byok = value
 		}
-	} else if m.cfg.NoGateway && !byokUserSet && bringsOwnModel(result.Definition) {
-		byok = true
+	} else if !byokUserSet {
+		byok = m.cfg.NoGateway && bringsOwnModel(result.Definition)
 	}
 
 	row := models.App{
