@@ -35,6 +35,14 @@ components:
       description: '`<agent>.<provider>`, the provider being its name in the agent''s `app.yaml`.'
       schema:
         type: string
+    ChannelAccount:
+      in: path
+      name: account
+      required: true
+      description: Your id for the account, 1 to 64 letters, digits, `_` or `-`.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
     Sender:
       name: sender
       in: path
@@ -123,6 +131,15 @@ components:
         maxLength: 128
         minLength: 1
         type: string
+    RuntimeBilledUser:
+      description: Another user of the project whose usage this user's counts as, from now on. Only with a project secret key.
+      in: header
+      name: Runtime-Billed-User
+      required: false
+      schema:
+        maxLength: 128
+        minLength: 1
+        type: string
     TraceId:
       description: Caller trace identifier echoed on responses and errors.
       in: header
@@ -152,8 +169,11 @@ components:
         '503': [unavailable]
       x-error-catalog:
         account_only: 'This route takes an account key (`dk_`) or a connected application, not a project key or a client token.'
+        account_not_found: 'No account with this id on this channel.'
+        account_taken: 'This number or bot is already connected under another id.'
         agent_ambiguous: 'Several agents have this name. Use the agent''s id; `candidates` lists the ids.'
         agent_not_found: 'No agent with this id or name is reachable with this key.'
+        agent_paused: 'A human answers this person. End the pause first.'
         answer_pending: 'A turn waits for a person''s decision or answer. Send again once it is given, or once the turn has ended.'
         app_url_not_allowed: '`app_url` is not on one of the project''s allowed sites.'
         append_failed: 'The conversation''s history could not be written. Retry; the status says whether the store was busy (`429`) or stopping (`503`).'
@@ -1397,6 +1417,7 @@ components:
           enum: [all]
     AttachmentRef:
       type: object
+      description: A file uploaded with `POST /v1/files`.
       required: [hash]
       properties:
         hash:
@@ -2093,9 +2114,29 @@ components:
           description: The period the amount applies to. `lifetime` never starts again.
           type: string
           enum: [day, week, month, lifetime]
+    ChannelAccount:
+      type: object
+      required: [id, user, status]
+      properties:
+        id:
+          type: string
+          description: The id you gave the account.
+        user:
+          type: string
+          description: Your id for the user whose account it is.
+        key:
+          type: string
+          description: The platform's id of the account, such as a WhatsApp `phone_number_id`. Absent when the platform has only a secret.
+        status:
+          type: string
+          enum: [open, opening, failing]
+          description: '`open`: the agent answers there. `opening`: it is about to. `failing`: it could not be opened and is tried again; `error` says why.'
+        error:
+          type: string
+          description: Why the account could not be opened.
     ChannelLink:
       type: object
-      required: [sender, user]
+      required: [sender, user, paused]
       properties:
         sender:
           type: string
@@ -2109,6 +2150,13 @@ components:
         context:
           description: The context set with the link. Absent when none.
           type: object
+        paused:
+          description: '`true` while a human answers this person and the agent is silent.'
+          type: boolean
+        paused_until:
+          description: When the agent answers again. Absent for a pause without an end.
+          type: string
+          format: date-time
     ChannelTemplate:
       type: object
       description: A message the platform accepts outside its window, approved on the platform beforehand.
@@ -2126,6 +2174,44 @@ components:
           type: array
           items:
             type: string
+    ChannelLocation:
+      type: object
+      description: A place on the map. A channel with no locations sends it as text.
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          description: Degrees north of the equator.
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          description: Degrees east of Greenwich.
+          type: number
+          minimum: -180
+          maximum: 180
+        name:
+          description: The name of the place.
+          type: string
+        address:
+          description: The address of the place.
+          type: string
+    ChannelContact:
+      type: object
+      description: A contact card. A channel with no contacts sends it as text.
+      required: [name, phone]
+      properties:
+        name:
+          description: The full name.
+          type: string
+        phone:
+          description: The number, with + and the country code.
+          type: string
+        email:
+          description: The email address.
+          type: string
+        company:
+          description: The company.
+          type: string
     ChannelMessage:
       type: object
       required: [id, sender, status]
@@ -4438,6 +4524,270 @@ paths:
           x-error-codes: [transcription_unavailable]
         default:
           $ref: '#/components/responses/Error'
+  /v1/channels/{channel}/accounts:
+    get:
+      operationId: listChannelAccounts
+      tags: [Channels]
+      summary: List the accounts your users connected
+      description: In the order of their ids. The settings are never returned. Experimental, behind the `channel_plugins` feature gate.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - name: user
+          in: query
+          description: Only this user's accounts.
+          schema:
+            type: string
+        - name: limit
+          description: How many accounts per page, 1 to 100.
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of accounts.
+          content:
+            application/json:
+              example:
+                data:
+                - id: ana
+                  user: u_123
+                  key: '106540352242922'
+                  status: open
+                next_cursor: ''
+              schema:
+                type: object
+                required: [data, next_cursor]
+                properties:
+                  data:
+                    description: The accounts, in the order of their ids.
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChannelAccount'
+                  next_cursor:
+                    type: string
+                    description: Send it as `cursor` for the next page. Empty on the last page.
+        '404':
+          description: |-
+            `account_not_found`: No account with this id on this channel.
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [account_not_found, channel_not_found]
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/channels/{channel}/accounts/{account}:
+    put:
+      operationId: putChannelAccount
+      tags: [Channels]
+      summary: Connect an account of one of your users
+      description: |
+        The agent then answers the people who write to it. The provider must have `accounts: true`. The channel
+        checks the settings with the platform first; when they are refused, what was connected before stays.
+        The user is created when they are new.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/ChannelAccount'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user, settings]
+              properties:
+                user:
+                  type: string
+                  description: 'Your id for the user, 1 to 128 characters among letters, digits and `. _ : @ + -`.'
+                name:
+                  type: string
+                  maxLength: 200
+                  description: The user's name, kept in their profile.
+                email:
+                  type: string
+                  description: The user's email, kept in their profile.
+                settings:
+                  type: object
+                  description: The settings the channel keeps for each account. For WhatsApp, `phone_number_id` and `access_token`. For Telegram, `token`. They are stored encrypted.
+            example:
+              user: u_123
+              name: Ana Silva
+              settings:
+                phone_number_id: '106540352242922'
+                access_token: EAAG...
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              example:
+                id: ana
+                user: u_123
+                key: '106540352242922'
+                status: open
+              schema:
+                $ref: '#/components/schemas/ChannelAccount'
+        '404':
+          description: |-
+            `account_not_found`: No account with this id on this channel.
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [account_not_found, channel_not_found]
+        '409':
+          description: |-
+            `account_taken`: This number or bot is already connected under another id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [account_taken]
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: getChannelAccount
+      tags: [Channels]
+      summary: Read a connected account
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/ChannelAccount'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              example:
+                id: ana
+                user: u_123
+                key: '106540352242922'
+                status: open
+              schema:
+                $ref: '#/components/schemas/ChannelAccount'
+        '404':
+          description: |-
+            `account_not_found`: No account with this id on this channel.
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [account_not_found, channel_not_found]
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteChannelAccount
+      tags: [Channels]
+      summary: Disconnect an account
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/ChannelAccount'
+      responses:
+        '200':
+          description: Disconnected. Its settings, its links and its unsent messages are erased.
+          content:
+            application/json:
+              example:
+                deleted: true
+              schema:
+                type: object
+                required: [deleted]
+                properties:
+                  deleted:
+                    description: Always `true`.
+                    type: boolean
+                    enum: [true]
+        '404':
+          description: |-
+            `account_not_found`: No account with this id on this channel.
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [account_not_found, channel_not_found]
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/channels/{channel}/connect-links:
+    post:
+      operationId: createChannelConnectLink
+      tags: [Channels]
+      summary: Create a link on which a user connects their account
+      description: |
+        Open the link in the user's browser. On WhatsApp the page opens Meta's sign-up window; on Telegram it asks for
+        the bot's token. Once connected, the agent answers the people who write to the account, and the user goes to
+        `return_url` with `account` and `status=connected` added. A link connects one account, once. The user is
+        created when they are new. Experimental, behind the `channel_plugins` feature gate.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account, user]
+              properties:
+                account:
+                  type: string
+                  description: Your id for the account, 1 to 64 letters, digits, `_` or `-`. If it exists, the user replaces what is connected.
+                user:
+                  type: string
+                  description: 'Your id for the user, 1 to 128 characters among letters, digits and `. _ : @ + -`.'
+                name:
+                  type: string
+                  maxLength: 200
+                  description: The user's name, kept in their profile.
+                email:
+                  type: string
+                  description: The user's email, kept in their profile.
+                return_url:
+                  type: string
+                  description: The page of your product that the user comes back to.
+                ttl:
+                  type: integer
+                  minimum: 0
+                  maximum: 86400
+                  description: Seconds the link lasts. 900 when absent or `0`.
+            example:
+              account: ana
+              user: u_123
+              name: Ana Silva
+              return_url: https://app.example.com/settings
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              example:
+                url: https://agents.example.com/channels/support.phone/connect#eyJ...
+                expires_in: 900
+              schema:
+                type: object
+                required: [url, expires_in]
+                properties:
+                  url:
+                    type: string
+                    description: The page to open. Whoever has it can connect the account, so give it to this user only.
+                  expires_in:
+                    type: integer
+                    description: Seconds.
+        '404':
+          description: |-
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [channel_not_found]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/channels/{channel}/link-codes:
     post:
       operationId: createChannelLinkCode
@@ -4498,13 +4848,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
   /v1/channels/{channel}/links:
@@ -4539,6 +4890,7 @@ paths:
                 - context:
                     city: Lyon
                   conversation: conv-chat-1
+                  paused: false
                   sender: '33612345678'
                   user: u_123
                 next_cursor: ''
@@ -4566,13 +4918,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
   /v1/channels/{channel}/links/{sender}:
@@ -4614,6 +4967,7 @@ paths:
                 context:
                   city: Lyon
                 conversation: conv-chat-1
+                paused: false
                 sender: '33612345678'
                 user: u_123
               schema:
@@ -4630,13 +4984,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
     get:
@@ -4656,6 +5011,7 @@ paths:
                 context:
                   city: Lyon
                 conversation: conv-chat-1
+                paused: false
                 sender: '33612345678'
                 user: u_123
               schema:
@@ -4672,13 +5028,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
     delete:
@@ -4715,13 +5072,116 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/channels/{channel}/links/{sender}/pause:
+    put:
+      operationId: pauseChannelLink
+      tags: [Channels]
+      summary: Leave a person to a human
+      description: |
+        The agent stops what it is doing for them and stays silent. What is said meanwhile is kept, and the agent reads
+        it with their next message once the pause has ended. A shorter pause does not cut a longer one.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/Sender'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                seconds:
+                  type: integer
+                  minimum: 1
+                  maximum: 31622400
+                  description: How long the pause lasts. Without it, until you end it.
+            example:
+              seconds: 3600
+      responses:
+        '200':
+          description: The link, paused.
+          content:
+            application/json:
+              example:
+                conversation: conv-chat-1
+                paused: true
+                paused_until: '2026-12-26T12:00:00Z'
+                sender: '33612345678'
+                user: u_123
+              schema:
+                $ref: '#/components/schemas/ChannelLink'
+        '404':
+          description: |-
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+            `link_not_found`: This sender is not linked to a user.
+            `message_not_found`: No message with this id was sent on this channel, or it is too old.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [channel_not_found, link_not_found, message_not_found]
+        '409':
+          description: |-
+            `agent_paused`: A human answers this person. End the pause first.
+            `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
+            `several_senders`: The user has several senders on this channel. Name one with `sender`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [agent_paused, answer_pending, several_senders]
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: resumeChannelLink
+      tags: [Channels]
+      summary: Give a person back to the agent
+      description: The agent answers their next message.
+      parameters:
+        - $ref: '#/components/parameters/Channel'
+        - $ref: '#/components/parameters/Sender'
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              example:
+                conversation: conv-chat-1
+                paused: false
+                sender: '33612345678'
+                user: u_123
+              schema:
+                $ref: '#/components/schemas/ChannelLink'
+        '404':
+          description: |-
+            `channel_not_found`: No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`.
+            `link_not_found`: This sender is not linked to a user.
+            `message_not_found`: No message with this id was sent on this channel, or it is too old.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [channel_not_found, link_not_found, message_not_found]
+        '409':
+          description: |-
+            `agent_paused`: A human answers this person. End the pause first.
+            `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
+            `several_senders`: The user has several senders on this channel. Name one with `sender`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
   /v1/channels/{channel}/messages:
@@ -4733,7 +5193,9 @@ paths:
         A reminder, a result. Name a linked `user` or a `sender`, not both. When the platform takes no
         free message (outside its window), give a `template`: it goes out first and the message is
         `waiting` until the person writes. `409 several_senders` when the user has more than one sender
-        on the channel: name one with `sender`.
+        on the channel: name one with `sender`. A `sticker` is a
+        WebP picture. Where the channel has none, a `sticker` goes as a file, a `location` and a `contact`
+        as text, and a `reaction` is refused.
       parameters:
         - $ref: '#/components/parameters/Channel'
       requestBody:
@@ -4753,7 +5215,7 @@ paths:
                 text:
                   type: string
                   maxLength: 100000
-                  description: A text, `attachments` or a `template` is needed.
+                  description: A text, or one of the other fields that carry something to send, is needed.
                 attachments:
                   type: array
                   description: Files uploaded with `POST /v1/files`. Each needs a `name`, which the person sees.
@@ -4761,6 +5223,20 @@ paths:
                     $ref: '#/components/schemas/AttachmentRef'
                 template:
                   $ref: '#/components/schemas/ChannelTemplate'
+                sticker:
+                  $ref: '#/components/schemas/AttachmentRef'
+                location:
+                  $ref: '#/components/schemas/ChannelLocation'
+                contact:
+                  $ref: '#/components/schemas/ChannelContact'
+                reaction:
+                  type: string
+                  maxLength: 64
+                  description: An emoji to put on the message named by `reply_to`, sent alone. Empty takes the reaction back.
+                reply_to:
+                  type: string
+                  maxLength: 400
+                  description: The `id` of a message you received from this person, to show which one you answer. Required with `reaction`.
                 client_message_id:
                   type: string
                   description: Your id for the message, 1 to 128 visible ASCII characters. A retry with the same id sends nothing more.
@@ -4791,13 +5267,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         '503':
           description: |-
             `files_unavailable`: File storage is not available on this runtime.
@@ -4845,13 +5322,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
   /v1/channels/{channel}/turns:
@@ -4930,13 +5408,14 @@ paths:
           x-error-codes: [channel_not_found, link_not_found, message_not_found]
         '409':
           description: |-
+            `agent_paused`: A human answers this person. End the pause first.
             `answer_pending`: A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended.
             `several_senders`: The user has several senders on this channel. Name one with `sender`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-          x-error-codes: [answer_pending, several_senders]
+          x-error-codes: [agent_paused, answer_pending, several_senders]
         default:
           $ref: '#/components/responses/Error'
   /v1/conversations:
@@ -4950,6 +5429,7 @@ paths:
         to get it in the JSON body. Without either, the call returns at once with `status: running`.
       parameters:
         - $ref: '#/components/parameters/RuntimeUser'
+        - $ref: '#/components/parameters/RuntimeBilledUser'
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/TraceId'
       requestBody:

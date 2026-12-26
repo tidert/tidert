@@ -34,6 +34,8 @@ export type CredentialCategory = {
   response_timeout_ms?: number;
   race_after_ms?: number;
   max_inflight?: number;
+  auth_block_s?: number;
+  out_of_credit_block_s?: number;
 };
 
 export type CredentialCategoryInput = {
@@ -49,6 +51,8 @@ export type CredentialCategoryInput = {
   response_timeout_ms?: number;
   race_after_ms?: number;
   max_inflight?: number;
+  auth_block_s?: number;
+  out_of_credit_block_s?: number;
 };
 
 export type CredentialCategoryPatch = Partial<Omit<CredentialCategoryInput, "slug">>;

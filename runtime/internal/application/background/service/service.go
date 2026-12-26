@@ -45,10 +45,17 @@ type Channels interface {
 	Link(ctx context.Context, project, instance, sender string) (*cq.Link, error)
 	Links(ctx context.Context, project, instance, userID, after string, limit int) ([]cq.Link, error)
 	DeleteLink(ctx context.Context, project, instance, sender string) error
+	Pause(ctx context.Context, project, instance, sender string, until time.Time) (*cq.Link, error)
+	Resume(ctx context.Context, project, instance, sender string) (*cq.Link, error)
 	Tell(ctx context.Context, project, instance, sender, userID string, t channelhost.Tell) (*channelhost.Told, error)
 	Ask(ctx context.Context, project, instance, sender, userID string, t channelhost.AskedTurn) (string, error)
 	Told(ctx context.Context, project, instance, id string) (*channelhost.Told, error)
 	ForgetUser(ctx context.Context, project, userID string) error
+	SetAccount(ctx context.Context, project, provider, name, user string, settings map[string]any) (*channelhost.AccountView, error)
+	Account(ctx context.Context, project, provider, name string) (*channelhost.AccountView, error)
+	Accounts(ctx context.Context, project, provider, user, after string, limit int) ([]channelhost.AccountView, error)
+	RemoveAccount(ctx context.Context, project, provider, name string) error
+	ConnectLink(ctx context.Context, project, provider, name, user, back string, lasts time.Duration) (string, error)
 }
 
 type Service struct {

@@ -4,17 +4,91 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/tidert/tidert/gateway/internal/runtimesettings"
 )
 
 const localMaxEntries = 5000
 
 type entry struct {
-	payload   any
-	servedBy  string // provider slug that originally served this response
-	expiresAt time.Time
+	payload  any
+	servedBy string
+	storedAt time.Time
+	era      uint64
 }
+
+const (
+	EnabledKey = "cache_enabled"
+	TTLKey     = "cache_default_ttl_seconds"
+	DefaultTTL = 300
+	minTTL     = 10
+	maxTTL     = 86400
+)
+
+var (
+	enabled    atomic.Bool
+	ttlSeconds atomic.Int64
+	era        atomic.Uint64
+)
+
+func init() {
+	enabled.Store(true)
+	ttlSeconds.Store(DefaultTTL)
+	runtimesettings.Register(runtimesettings.Setting{
+		Key: EnabledKey,
+		Spec: map[string]any{"key": EnabledKey, "group": "cache", "kind": "bool",
+			"label":       "Response cache",
+			"description": "Answers an identical call again from memory: same caller, same body, temperature 0, no tools, not streamed. Off = no lookup at all.",
+			"implemented": true},
+		Default: true,
+		Check: func(v []byte) string {
+			var b bool
+			if json.Unmarshal(v, &b) != nil {
+				return EnabledKey + " must be true or false"
+			}
+			return ""
+		},
+		Apply: func(v []byte) {
+			var b bool
+			if json.Unmarshal(v, &b) == nil && enabled.Swap(b) && !b {
+				era.Add(1)
+			}
+		},
+	})
+	runtimesettings.Register(runtimesettings.Setting{
+		Key: TTLKey,
+		Spec: map[string]any{"key": TTLKey, "group": "cache", "kind": "int",
+			"label": "Cache lifetime (s)", "min": minTTL, "max": maxTTL,
+			"description": "How long a cached answer is served. A shorter lifetime also applies to answers already cached.",
+			"implemented": true},
+		Default: DefaultTTL,
+		Check: func(v []byte) string {
+			if _, ok := parseTTL(v); !ok {
+				return fmt.Sprintf("%s must be a whole number of seconds between %d and %d", TTLKey, minTTL, maxTTL)
+			}
+			return ""
+		},
+		Apply: func(v []byte) {
+			if n, ok := parseTTL(v); ok {
+				ttlSeconds.Store(n)
+			}
+		},
+	})
+}
+
+func parseTTL(v []byte) (int64, bool) {
+	var f float64
+	if json.Unmarshal(v, &f) != nil || f != float64(int64(f)) || f < minTTL || f > maxTTL {
+		return 0, false
+	}
+	return int64(f), true
+}
+
+func ttl() time.Duration { return time.Duration(ttlSeconds.Load()) * time.Second }
 
 // Cache uses an RWMutex so the chat hot path (which only reads) doesn't
 // serialise behind unrelated cache writes. Get is by far the dominant op
@@ -24,18 +98,13 @@ type Cache struct {
 	mu      sync.RWMutex
 	entries map[string]entry
 	order   []string
-	maxAge  time.Duration
 }
 
-func NewCache(maxAge time.Duration) *Cache {
-	if maxAge <= 0 {
-		maxAge = 5 * time.Minute
-	}
-	return &Cache{
-		entries: make(map[string]entry, localMaxEntries),
-		maxAge:  maxAge,
-	}
+func NewCache() *Cache {
+	return &Cache{entries: make(map[string]entry, localMaxEntries)}
 }
+
+func (c *Cache) On() bool { return c != nil && enabled.Load() }
 
 func (c *Cache) Get(key string) (any, bool) {
 	payload, _, ok := c.GetWithMeta(key)
@@ -48,15 +117,18 @@ func (c *Cache) Get(key string) (any, bool) {
 // can't tell which provider produced the cached response and
 // dashboards show empty served_by attribution for every cache hit.
 func (c *Cache) GetWithMeta(key string) (any, string, bool) {
+	if !c.On() {
+		return nil, "", false
+	}
 	c.mu.RLock()
 	e, ok := c.entries[key]
 	c.mu.RUnlock()
 	if !ok {
 		return nil, "", false
 	}
-	if time.Now().After(e.expiresAt) {
+	if e.era != era.Load() || time.Since(e.storedAt) >= ttl() {
 		c.mu.Lock()
-		if cur, ok := c.entries[key]; ok && cur.expiresAt == e.expiresAt {
+		if cur, ok := c.entries[key]; ok && cur.storedAt == e.storedAt {
 			delete(c.entries, key)
 		}
 		c.mu.Unlock()
@@ -73,9 +145,12 @@ func (c *Cache) Set(key string, payload any) {
 // dispatcher MUST pass the provider slug it just used so cache hits can
 // preserve that information in usage_events.
 func (c *Cache) SetWithMeta(key string, payload any, servedBy string) {
+	if !c.On() {
+		return
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.entries[key] = entry{payload: payload, servedBy: servedBy, expiresAt: time.Now().Add(c.maxAge)}
+	c.entries[key] = entry{payload: payload, servedBy: servedBy, storedAt: time.Now(), era: era.Load()}
 	c.order = append(c.order, key)
 	if len(c.order) > localMaxEntries {
 		old := c.order[0]

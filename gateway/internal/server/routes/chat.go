@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"github.com/tidert/tidert/gateway/internal/server/middleware"
 	"io"
 	"net"
 	"net/http"
@@ -21,6 +20,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/maximhq/bifrost/core/schemas"
+	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
 	"github.com/tidert/tidert/gateway/internal/account"
@@ -38,6 +38,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/responsecache"
 	"github.com/tidert/tidert/gateway/internal/routehealth"
 	"github.com/tidert/tidert/gateway/internal/routing"
+	"github.com/tidert/tidert/gateway/internal/server/middleware"
 	"github.com/tidert/tidert/gateway/internal/traces"
 	"github.com/tidert/tidert/gateway/internal/usage"
 )
@@ -102,6 +103,8 @@ type planBlockInfo struct {
 	Provider string
 	Alias    string
 }
+
+var planFilterLog = log.Sample(&zerolog.BurstSampler{Burst: 1, Period: time.Minute})
 
 type ctxKey int
 
@@ -214,6 +217,7 @@ func (h *ChatHandler) Completions(w http.ResponseWriter, r *http.Request) {
 	}
 	newBody, err := json.Marshal(raw)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("internal_error")
 		writeError(w, http.StatusInternalServerError, "internal_error", "remarshal: "+err.Error())
 		return
 	}
@@ -377,7 +381,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	// call, the cache hit costs us nothing upstream. We bump only the
 	// "requests" + "messages" metrics, which rate-limit the request
 	// itself, not the spend.
-	if h.ResponseCache != nil && !req.Stream {
+	if h.ResponseCache.On() && !req.Stream {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := json.Unmarshal(body, &bodyMap); jerr == nil {
@@ -546,7 +550,7 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		Params:   params,
 	}
 
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(10*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	if needsRawResponse(string(provider)) {
@@ -752,29 +756,12 @@ func (h *ChatHandler) resolveModelRoute(r *http.Request, requestedModel string) 
 									}
 									return schemas.ModelProvider(m.ProviderSlug), realModel, &resolved, ctx
 								}
-								// Filter wiped every candidate: signal to the
-								// handler so it returns a clean 403 instead of
-								// letting Bifrost fail with a confusing 500
-								// "no keys found for provider X". The handler
-								// at the call site checks for this sentinel.
-								// DIAG: dump exactly why each candidate was filtered
-								// out (its category + the plan-allow verdict) so we
-								// can see the live cache state instead of guessing.
-								for _, cnd := range candidates {
-									log.Warn().
-										Str("alias", requestedModel).
-										Str("plan_id", planID).
-										Str("cred_id", cnd.CredentialID).
-										Str("cred_category", cnd.Category).
-										Bool("is_plan_allowed", h.Categories.IsPlanAllowed(planID, cnd.CredentialID)).
-										Msg("DIAG candidate filtered")
-								}
-								log.Warn().
+								planFilterLog.Warn().
 									Str("alias", requestedModel).
 									Str("plan_id", planID).
 									Str("provider", m.ProviderSlug).
-									Int("candidates_before_filter", len(candidates)).
-									Msg("no credential matches plan's allowed_categories for this provider")
+									Int("credentials", len(candidates)).
+									Msg("no credential of this provider is in a category the plan allows")
 								ctx = context.WithValue(ctx, routeBlockedByPlanKey, planBlockInfo{
 									PlanID:   planID,
 									Provider: m.ProviderSlug,
@@ -875,7 +862,7 @@ func (h *ChatHandler) handleUnary(w http.ResponseWriter, r *http.Request, ctx *s
 	// the cache holds the map by reference, so releasing would corrupt
 	// the next cache hit. When caching, the GC reclaims via TTL eviction.
 	cached := false
-	if h.ResponseCache != nil {
+	if h.ResponseCache.On() {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := json.Unmarshal(rawBody, &bodyMap); jerr == nil {
@@ -910,6 +897,7 @@ func (h *ChatHandler) dispatchWithFailover(
 	req *schemas.BifrostChatRequest,
 	resolved *models.Model,
 ) (*schemas.BifrostChatResponse, *schemas.BifrostError, string, int, []string) {
+	base := *req
 	primaryCredID := ""
 	primaryCategory := ""
 	if cred, ok := credentials.FromContext(ctx); ok {
@@ -1001,7 +989,7 @@ func (h *ChatHandler) dispatchWithFailover(
 		// Build a fresh context with the alternate credential injected so
 		// OAuth headers / extra headers are re-applied via applyOAuthHeaders.
 		altCtx := credentials.WithResolved(r.Context(), alt)
-		altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+		altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 		applyOAuthHeaders(altBf, altCtx)
 		if needsRawResponse(alt.ProviderSlug) {
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
@@ -1012,7 +1000,7 @@ func (h *ChatHandler) dispatchWithFailover(
 		if alt.RealModelID != "" {
 			realModel = alt.RealModelID
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		altReq.Model = realModel
 
@@ -1092,15 +1080,9 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 		// The request was refused, not the provider: a conversation too long
 		// for the model says nothing about the route.
 	case status == 401 || status == 403:
-		// Auth invalid — credential is broken until rotated. Block
-		// for 5 minutes so the dashboard can show the operator without
-		// permanent-marking a transient JWKS hiccup.
-		h.Health.MarkBlocked(credID, time.Now().Add(5*time.Minute), "auth_invalid_"+errClass)
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.AuthBlockFor()), "auth_invalid_"+errClass)
 	case status == 402:
-		// Out of credit / billing rejected. Sticky 1h block —
-		// unlikely to recover without an admin top-up, but we don't
-		// nuke it forever in case the provider auto-resets.
-		h.Health.MarkBlocked(credID, time.Now().Add(1*time.Hour), "out_of_credit")
+		h.Health.MarkBlocked(credID, time.Now().Add(policy.CreditBlockFor()), "out_of_credit")
 	case status == 429:
 		if hasFailover {
 			h.Health.MarkBlocked(credID, time.Now().Add(time.Duration(cooldownS)*time.Second), "rate_limit_429")
@@ -1124,12 +1106,6 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 	}
 }
 
-// isRetriable reports whether a Bifrost upstream error should trigger
-// failover to the next priority route. Retriable = transient or capacity
-// errors that another credential might serve: 429, 5xx, network failures,
-// "unreachable". NOT retriable: 400 (bad request payload — same shape would
-// fail on any cred), 401/403 (cred-specific auth issues should propagate
-// so the operator sees the real cause).
 func isRetriable(bfErr *schemas.BifrostError) bool {
 	if bfErr == nil {
 		return false
@@ -1146,6 +1122,9 @@ func isRetriable(bfErr *schemas.BifrostError) bool {
 		return true
 	}
 	if code == 408 || code == 425 {
+		return true
+	}
+	if code == 401 || code == 402 || code == 403 {
 		return true
 	}
 	return false
@@ -1202,6 +1181,7 @@ func networkCause(err error) string {
 }
 
 func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.BifrostContext, req *schemas.BifrostChatRequest, resolved *models.Model) (*openedStream, *schemas.BifrostError) {
+	base := *req
 	return h.streamWithFailover(r, ctx, string(req.Provider), resolved, func(alt *credentials.Resolved) (*schemas.BifrostContext, string, func(*schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError)) {
 		if alt == nil {
 			return ctx, string(req.Provider), func(b *schemas.BifrostContext) (chan *schemas.BifrostStreamChunk, *schemas.BifrostError) {
@@ -1209,13 +1189,13 @@ func (h *ChatHandler) openStreamWithFailover(r *http.Request, ctx *schemas.Bifro
 			}
 		}
 		altCtx := credentials.WithResolved(r.Context(), *alt)
-		altBf := schemas.NewBifrostContext(altCtx, time.Now().Add(10*time.Minute))
+		altBf := schemas.NewBifrostContext(altCtx, callDeadline())
 		applyOAuthHeaders(altBf, altCtx)
 		if needsRawResponse(alt.ProviderSlug) {
 			altBf.SetValue(schemas.BifrostContextKeyAllowPerRequestRawOverride, true)
 			altBf.SetValue(schemas.BifrostContextKeySendBackRawResponse, true)
 		}
-		altReq := *req
+		altReq := base
 		altReq.Provider = schemas.ModelProvider(alt.ProviderSlug)
 		if alt.RealModelID != "" {
 			altReq.Model = alt.RealModelID
@@ -1778,7 +1758,7 @@ func (h *ChatHandler) tryAlternativeAlias(r *http.Request, alias string, rawBody
 		Input:    messages,
 		Params:   params,
 	}
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(10*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	mergeNormalizationHeaders(bfCtx, altReq.Headers)

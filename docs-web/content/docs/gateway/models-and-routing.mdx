@@ -134,6 +134,11 @@ The gateway tries the routes in priority order and returns the first answer.
 The `X-Runtime-Attempts` response header says how many routes it tried and
 `X-Runtime-Provider` which one answered.
 
+A route that fails is left for the next one at once when its provider is
+unreachable, too slow, overloaded (429, 5xx), or refuses its key (401, 403) or
+asks for payment (402). A request the provider finds invalid (400, 413, 422)
+would fail on any route, so it goes back to the caller.
+
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
 [category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
@@ -143,7 +148,9 @@ cooldown ends; the gateway looks at blocked routes every 5 seconds.
 
 Every minute the gateway also asks each provider for its model list with each
 active key. A key the provider refuses (401 or 403) or reports out of credit
-(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+(402) is blocked for 15 minutes, before a user's call reaches it. A call
+that meets such a key goes on to the model's next route, like a 429 or a 5xx;
+a model with a single route returns the provider's own status. You can also
 act by hand:
 
 | Action | Effect |
@@ -194,17 +201,25 @@ A category also sets how long its keys may keep a caller waiting:
 | --- | --- | --- |
 | `first_token_timeout_ms` | 30000 | A streamed call with no first token by then goes to the next route. 0 means no limit. |
 | `response_timeout_ms` | 300000 | The longest a call that is not streamed may take. It cannot exceed `TIDE_GATEWAY_PROVIDER_TIMEOUT_S`. |
-| `auto_race` | off, on for `free` | Races the routes of a call that is not streamed, see below. |
+| `auto_race` | off, on for `free` | Races the routes of a call, streamed or not, see below. |
 | `race_after_ms` | 0 | With `auto_race`, how long the first route runs alone before the next one starts. |
 | `max_inflight` | 0 | The most calls a key serves at once; above it, calls go to the next route. 0 means no limit. |
+| `auth_block_s` | 300 | How long a key its provider refused (401, 403) is set aside, in seconds, when the model has another route. |
+| `out_of_credit_block_s` | 3600 | How long a key out of credit (402) is set aside, in seconds. |
+
+A key set aside is tried again once its time is up, by the next call or by the
+probe that checks every key each minute, which uses the same durations. A
+rate-limited key is set aside for `default_cooldown_s`.
 
 With `auto_race`, the first route starts alone; if it has not answered after
 `race_after_ms`, the next route starts beside it, the first answer is returned
-and the other call is cancelled. A route that fails hands over at once. With
-`race_after_ms` at 0, both start together. A cancelled call may still be
-charged by its provider for what it had already generated, so a race costs
-more than a plain call; it is on by default only for `free` keys. A call can
-also ask for a race of up to 4 routes with the `X-Runtime-Race-Count` header.
+and the other call is cancelled. For a streamed call, the answer is the first
+token: the route that sends it first is streamed to the client. A route that
+fails hands over at once. With `race_after_ms` at 0, both start together. A
+cancelled call may still be charged by its provider for what it had already
+generated, so a race costs more than a plain call; it is on by default only for
+`free` keys. A call that is not streamed can also ask for a race of up to 4
+routes with the `X-Runtime-Race-Count` header.
 
 Plans use categories to decide which keys their users may consume: see
 [Plans and quotas](/docs/gateway/plans-and-quotas).

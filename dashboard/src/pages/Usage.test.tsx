@@ -41,7 +41,6 @@ vi.mock("@/lib/api/usage", () => ({
   useUsageRequestsAdmin: () => ({ data: undefined, isLoading: false, error: null }),
   useUsageServedBy: () => ({ data: undefined, isLoading: false, error: null }),
   useUsageTopUsersMonth: () => ({ data: undefined, isLoading: false, error: null }),
-  useUsageTruncationStats: () => ({ data: undefined, isLoading: false, error: null }),
   useUsageSummary: () => ({
     data: {
       window: { from: "2026-05-01", to: "2026-05-07", label: "month_to_date" },
