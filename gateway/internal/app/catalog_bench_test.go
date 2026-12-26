@@ -67,9 +67,9 @@ func TestCatalog_Bench(t *testing.T) {
 		t.Fatal("no provider was benched: no key was set")
 	}
 	for slug, pr := range proofs {
-		if pr.Model == "" {
+		if pr.Model == "" || len(pr.Features) == 0 {
 			delete(proofs, slug)
-			t.Errorf("%s was not benched: see its line above; its entry is left as it was", slug)
+			t.Errorf("%s proved nothing: see its line above; its entry is left as it was", slug)
 		}
 	}
 	if os.Getenv("TIDE_CATALOG_BENCH_WRITE") == "" {
