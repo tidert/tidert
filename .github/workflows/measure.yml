@@ -1,0 +1,16 @@
+name: measure
+on:
+  push:
+    branches: ["test/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+      - run: go test -C gateway -count=1 -run TestRecovery -v ./internal/server/middleware/
