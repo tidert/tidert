@@ -101,6 +101,11 @@ func (h *ChatHandler) Embeddings(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("model %q is unknown (no DB alias, no provider prefix)", req.Model))
 		return
 	}
+	releaseModel, admitted := h.admitModel(w, r, ctxOut, requestedModel, resolvedModel)
+	if !admitted {
+		return
+	}
+	defer releaseModel()
 	if blocked, ok := ctxOut.Value(routeBlockedByPlanKey).(planBlockInfo); ok {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -314,7 +319,7 @@ func (h *ChatHandler) dispatchEmbeddingWithFailover(
 ) (*schemas.BifrostEmbeddingResponse, *schemas.BifrostError, string, int, []string) {
 	primaryCredID := ""
 	primaryCategory := ""
-	if cred, ok := credentials.FromContext(r.Context()); ok {
+	if cred, ok := credentials.FromContext(ctx); ok {
 		primaryCredID = cred.CredentialID
 		primaryCategory = cred.Category
 	}
