@@ -154,6 +154,32 @@ func TestEveryKindOfMessageIsRead(t *testing.T) {
 	}
 }
 
+func TestRepliesAndReactions(t *testing.T) {
+	t.Parallel()
+	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
+	for about, want := range map[string]*channel.Quote{
+		`"context":{"from":"44700","id":"w0"},`: {MessageID: "w0", From: channel.AuthorAccount},
+		`"context":{"from":"336","id":"w0"},`:   {MessageID: "w0", From: channel.AuthorPerson},
+		`"context":{"forwarded":true},`:         nil,
+		"":                                      nil,
+	} {
+		ev := one(t, p, `"messages":[{"id":"w1","from":"336",`+about+`"type":"image","image":{"id":"m1","mime_type":"image/jpeg","caption":"this one"}}]`)
+		if len(ev.Parts) != 2 || !reflect.DeepEqual(ev.Parts[0].Quote, want) || ev.Parts[1].Quote != nil {
+			t.Errorf("%s gave %+v", about, ev.Parts)
+		}
+	}
+	button := one(t, p, `"messages":[{"id":"w1","from":"336","context":{"from":"44700","id":"w0"},"type":"interactive","interactive":{"button_reply":{"id":"b.1","title":"Yes"}}}]`)
+	if button.Type != channel.EventChoice || button.Parts[0].Quote != nil {
+		t.Errorf("a button gave %+v", button)
+	}
+	for body, emoji := range map[string]string{`{"message_id":"w0","emoji":"👍"}`: "👍", `{"message_id":"w0"}`: ""} {
+		ev := one(t, p, `"messages":[{"id":"w2","from":"336","type":"reaction","reaction":`+body+`}]`)
+		if ev.Type != channel.EventReaction || ev.ID != "w2" || ev.Sender.ID != "336" || *ev.Reaction != (channel.Reaction{MessageID: "w0", Emoji: emoji}) {
+			t.Errorf("%s gave %+v %+v", body, ev, ev.Reaction)
+		}
+	}
+}
+
 func TestWhatTheOwnerWritesInTheirPhone(t *testing.T) {
 	t.Parallel()
 	p := open(t, "http://unused", &state{values: map[string]json.RawMessage{}})
@@ -166,7 +192,7 @@ func TestWhatTheOwnerWritesInTheirPhone(t *testing.T) {
 		t.Errorf("an echo without the number is in the chat %q", ev.Chat.ID)
 	}
 	for _, silent := range []string{
-		`"message_echoes":[{"id":"w3","to":"336","type":"reaction","reaction":{"emoji":"👍"}}]`,
+		`"message_echoes":[{"id":"w3","to":"336","type":"reaction","reaction":{"message_id":"w1","emoji":"👍"}}]`,
 		`"message_echoes":[{"id":"w4","to":"336","type":"edit","edit":{}}]`,
 		`"message_echoes":[{"id":"w5","to":"336","type":"revoke","revoke":{}}]`,
 	} {

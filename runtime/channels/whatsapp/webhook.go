@@ -60,6 +60,16 @@ type message struct {
 	Text struct {
 		Body string `json:"body"`
 	} `json:"text"`
+	// Context names the message that this one answers. It is also there, without an id, for a message forwarded.
+	Context struct {
+		From string `json:"from"`
+		ID   string `json:"id"`
+	} `json:"context"`
+	Reaction struct {
+		MessageID string `json:"message_id"`
+		// Emoji is absent when the reaction is taken back.
+		Emoji string `json:"emoji"`
+	} `json:"reaction"`
 	Image       *media `json:"image"`
 	Audio       *media `json:"audio"`
 	Video       *media `json:"video"`
@@ -188,6 +198,9 @@ func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) 
 		if !ok || m.ID == "" {
 			continue
 		}
+		if m.Context.ID != "" && ev.Type == channel.EventMessage && len(ev.Parts) > 0 {
+			ev.Parts[0].Quote = &channel.Quote{MessageID: m.Context.ID, From: m.author(m.Context.From)}
+		}
 		sender, err := a.people.id(ctx, a, m.From, m.FromUserID)
 		if err != nil {
 			return nil, err
@@ -204,7 +217,7 @@ func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) 
 		out = append(out, ev)
 	}
 	for _, m := range v.Echoes {
-		if m.ID == "" || m.Type == "edit" || m.Type == "revoke" {
+		if m.ID == "" || m.Type == "edit" || m.Type == "revoke" || m.Type == "reaction" {
 			continue
 		}
 		ev, ok := read(m)
@@ -245,6 +258,17 @@ func (a *account) events(ctx context.Context, v value) ([]channel.Event, error) 
 	return out, nil
 }
 
+// author is who wrote a message that this one answers, when WhatsApp says enough to know.
+func (m message) author(number string) channel.Author {
+	switch {
+	case number == "" || m.From == "":
+		return ""
+	case number == m.From:
+		return channel.AuthorPerson
+	}
+	return channel.AuthorAccount
+}
+
 func nameOf(v value, m message) string {
 	for _, c := range v.Contacts {
 		if (c.WaID != "" && c.WaID == m.From) || (c.UserID != "" && c.UserID == m.FromUserID) {
@@ -276,8 +300,11 @@ func read(m message) (channel.Event, bool) {
 		return ev, true
 	}
 	switch {
-	case m.Type == "reaction", m.Type == "system":
+	case m.Type == "system":
 		return channel.Event{}, false
+	case m.Type == "reaction":
+		r := m.Reaction
+		return channel.Event{Type: channel.EventReaction, Reaction: &channel.Reaction{MessageID: r.MessageID, Emoji: r.Emoji}}, r.MessageID != ""
 	case m.Type == "text":
 		return text(m.Text.Body)
 	case m.Type == "button":

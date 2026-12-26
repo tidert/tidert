@@ -70,7 +70,9 @@ type Turn struct {
 	// MessageID is the same each time one message is tried again, so that the runtime runs it once.
 	MessageID string
 	Text      string
-	Files     []Attachment
+	// Said is Text without the messages that it answers.
+	Said  string
+	Files []Attachment
 	// Texts are the words of an approval.
 	Texts Texts
 	// LastOnly leaves out what the agent says between its tool calls.
@@ -672,7 +674,7 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 		if it.Direction == cq.Inbound {
 			spec, _, _ := h.instance(it.Instance)
 			// The person did not ask for an asked turn: only the app hears that it failed.
-			if asked == nil && !strings.HasSuffix(it.Chat, humanLane) {
+			if asked == nil && !strings.HasSuffix(it.Chat, humanLane) && !strings.HasSuffix(it.Chat, reactionLane) {
 				apology = h.replies(it, 0, spec.Texts.withDefaults().Failed)
 			}
 			apology = append(apology, h.turnFailed(spec, it, err)...)
@@ -735,6 +737,9 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if ev.Type == channel.EventHuman {
 		return h.humanWrote(ctx, spec, it, ev)
 	}
+	if ev.Type == channel.EventReaction {
+		return h.reacted(ctx, spec, it, ev)
+	}
 	texts := spec.Texts.withDefaults()
 	// Groups need their own rules on whose rights a tool runs with (RFC 0004, open questions).
 	if ev.Chat.Kind == channel.ChatGroup {
@@ -751,6 +756,9 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if resolver {
 		// The app's server decides on a whole batch, not on each of its messages.
 		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
+			return nil, err
+		}
+		if ev, err = h.withQuotes(ctx, it, ev); err != nil {
 			return nil, err
 		}
 	}
@@ -795,23 +803,27 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
 			return nil, err
 		}
+		if ev, err = h.withQuotes(ctx, it, ev); err != nil {
+			return nil, err
+		}
 	}
 	var limit int64
 	if caps.Files != nil {
 		limit = caps.Files.MaxBytes
 	}
-	text, files, err := h.read(ctx, spec, plugin, limit, person, person.reads(ev))
+	text, said, files, err := h.read(ctx, spec, plugin, limit, person, person.reads(ev))
 	if err != nil {
 		return nil, err
 	}
 	if person.Append != "" {
 		text = strings.TrimLeft(text+"\n"+person.Append, "\n")
+		said = strings.TrimLeft(said+"\n"+person.Append, "\n")
 	}
 	if text == "" && len(files) == 0 && ev.Type != channel.EventChoice {
 		return nil, nil
 	}
 	open := openAskOf(it.Link)
-	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files, Texts: texts, LastOnly: spec.LastOnly, Asked: asked != nil}
+	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Said: said, Files: files, Texts: texts, LastOnly: spec.LastOnly, Asked: asked != nil}
 	reply, err := Answer{}, errNoDecision
 	apart, placed := "", placeOf(it)
 	if placed == "" && open != nil {
@@ -926,9 +938,9 @@ func (p Person) reads(ev channel.Event) channel.Event {
 				if part.Text == "" || p.Text != "" {
 					continue
 				}
-				part = channel.Part{Type: channel.PartText, Text: part.Text}
+				part = channel.Part{Type: channel.PartText, Text: part.Text, Quote: part.Quote}
 			} else if p.Text != "" {
-				part.Text = ""
+				part.Text, part.Quote = "", nil
 			}
 		}
 		parts = append(parts, part)
@@ -955,7 +967,7 @@ func (h *Host) decide(ctx context.Context, ev channel.Event, open *openAsk, turn
 	case button:
 		d = open.pressed(ev.Choice)
 	case len(turn.Files) == 0:
-		d = open.typed(turn.Text)
+		d = open.typed(turn.Said)
 	}
 	if d == nil && !button {
 		return Answer{}, errNoDecision

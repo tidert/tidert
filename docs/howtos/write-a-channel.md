@@ -206,15 +206,26 @@ Keep nothing on disk. Your program can be stopped at any time and started on ano
 | Field | Meaning |
 | --- | --- |
 | `id` | The platform's id of the event |
-| `type` | `message`, `choice` (a button was pressed), `command`, `status`, or `human` (since protocol 1.2): the owner of the account wrote to the person on the platform itself. `sender` is still the person, never the owner. Do not report the messages of `send` this way. |
+| `type` | `message`, `choice` (a button was pressed), `command`, `status`, or `human` (since protocol 1.2): the owner of the account wrote to the person on the platform itself. `sender` is still the person, never the owner. Do not report the messages of `send` this way. `reaction` (since protocol 1.3): a person put an emoji on a message. |
 | `at` | When it was written, as `2026-12-22T21:04:53Z` |
 | `sender` | `id`, and `name` if you know it |
 | `chat` | `id`, and `kind`: `private` or `group`. Groups are not answered. |
-| `parts` | A list of `text`, `audio`, `image` or `file` parts. A text has `text`. The others have `ref`, and `mime`, `size` and `name` if you know them. |
+| `parts` | A list of `text`, `audio`, `image` or `file` parts. A text has `text`. The others have `ref`, and `mime`, `size` and `name` if you know them. If the message answers an earlier one, its first part also has [`quote`](#replies-and-reactions). |
 | `choice` | For a `choice`: the id of the button, as you received it in `send` |
 | `command` | For a `command`: `name` and `args`. The runtime handles `start` (a link code) and `stop`. If your platform has no commands, send plain messages: `/start <code>` and `/stop` are recognised in them too. |
 
 `ref` is any text that lets `media.fetch` find the file later.
+
+#### Replies and reactions
+
+Both are optional, since protocol 1.3. A channel that reports neither works as before.
+
+- **A reply.** Put `quote` on the first part: `{"message_id": "...", "text": "...", "from": "account"}`. `message_id` is the id
+  you returned from `send`, or the `id` of the event that brought the message. `from` is `account` for what the agent or
+  the app sent, and `person` for what the person wrote. If your platform does not repeat the words, leave `text` out: the
+  runtime looks for the message.
+- **A reaction.** Give an event of type `reaction`, without parts, with `reaction: {"message_id": "...", "emoji": "👍"}`.
+  Leave `emoji` out when the person takes it back.
 
 ### Messages
 

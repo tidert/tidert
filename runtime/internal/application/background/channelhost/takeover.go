@@ -65,7 +65,10 @@ func (h *Host) takeOver(ctx context.Context, spec InstanceSpec, t cq.Takeover, a
 	t.Told = func(dropped []cq.Item) []cq.ToldEntry {
 		var all []cq.ToldEntry
 		for _, it := range dropped {
-			all = append(all, saidIn(it)...)
+			var ev channel.Event
+			if json.Unmarshal(it.Payload, &ev) == nil {
+				all = append(all, saidIn(it, ev)...)
+			}
 		}
 		return append(all, said...)
 	}
@@ -107,7 +110,11 @@ func (h *Host) keepForLater(ctx context.Context, it cq.Item, ev channel.Event) e
 	if ev.Type == eventAsked {
 		return ErrPaused
 	}
-	said := saidIn(it)
+	ev, err := h.withQuotes(ctx, it, ev)
+	if err != nil {
+		return err
+	}
+	said := saidIn(it, ev)
 	if len(said) == 0 {
 		return nil
 	}
@@ -117,15 +124,20 @@ func (h *Host) keepForLater(ctx context.Context, it cq.Item, ev channel.Event) e
 	return nil
 }
 
-// saidIn is what the person wrote in an item.
-func saidIn(it cq.Item) []cq.ToldEntry {
-	var ev channel.Event
-	if json.Unmarshal(it.Payload, &ev) != nil || ev.Type == eventAsked {
+// saidIn is what the person wrote in an item, which holds ev.
+func saidIn(it cq.Item, ev channel.Event) []cq.ToldEntry {
+	if ev.Type == eventAsked {
 		return nil
 	}
 	text := wordsOf(ev)
 	if text == "" {
 		return nil
+	}
+	for _, p := range ev.Parts {
+		if p.Quote != nil {
+			text = quoteWords(*p.Quote) + "\n" + text
+			break
+		}
 	}
 	return []cq.ToldEntry{{By: cq.ToldByPerson, ID: strconv.FormatUint(it.ID, 10), Text: text}}
 }
