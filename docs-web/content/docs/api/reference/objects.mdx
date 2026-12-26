@@ -341,6 +341,18 @@ A waiting card was answered. Collapse its controls and show the outcome.
   }}
 />
 
+## ChannelAccount [#channelaccount]
+
+<TypeTable
+  type={{
+    "id": { description: <>{"The id you gave the account."}</>, type: "string", required: true },
+    "user": { description: <>{"Your id for the user whose account it is."}</>, type: "string", required: true },
+    "key": { description: <>{"The platform's id of the account, such as a WhatsApp "}<code>{"phone_number_id"}</code>{". Absent when the platform has only a secret."}</>, type: "string" },
+    "status": { description: <><code>{"open"}</code>{": the agent answers there. "}<code>{"opening"}</code>{": it is about to. "}<code>{"failing"}</code>{": it could not be opened and is tried again; "}<code>{"error"}</code>{" says why."}</>, type: "\"open\" | \"opening\" | \"failing\"", required: true },
+    "error": { description: <>{"Why the account could not be opened."}</>, type: "string" },
+  }}
+/>
+
 ## ChannelLink [#channellink]
 
 <TypeTable
@@ -686,6 +698,7 @@ The new conversation. With `message` and `wait`, it also carries the turn's outc
     "message.queue_id": { description: <>{"When queued, the id to cancel it with "}<code>{"DELETE .../queue/{entry}"}</code>{"."}</>, type: "string" },
     "message.position": { description: <>{"When queued, its place in the queue, from 1."}</>, type: "integer" },
     "reply": { description: <>{"The agent's last answer in this turn."}</>, type: "string" },
+    "ended_by_tool": { description: <><code>{"true"}</code>{" when a tool ended the turn. The agent wrote nothing after it: "}<code>{"reply"}</code>{" is what it said before, if anything."}</>, type: "boolean" },
     "replies": { description: <>{"Every answer the agent wrote in this turn, in order."}</>, type: "Message[]", typeDescriptionLink: "/docs/api/reference/objects#message" },
     "tool_calls": { description: <>{"The tools the agent called in this turn, as "}<code>{"tool"}</code>{" parts without "}<code>{"type"}</code>{"."}</>, type: "MessagePart[]", typeDescriptionLink: "/docs/api/reference/objects#messagepart" },
     "files": { description: <>{"Files the agent gave the user in this turn."}</>, type: "Attachment[]", typeDescriptionLink: "/docs/api/reference/objects#attachment" },
@@ -827,6 +840,7 @@ The conversation, with the outcome of the turn when `wait` was set.
     "message.queue_id": { description: <>{"When queued, the id to cancel it with "}<code>{"DELETE .../queue/{entry}"}</code>{"."}</>, type: "string" },
     "message.position": { description: <>{"When queued, its place in the queue, from 1."}</>, type: "integer" },
     "reply": { description: <>{"The agent's last answer in this turn."}</>, type: "string" },
+    "ended_by_tool": { description: <><code>{"true"}</code>{" when a tool ended the turn. The agent wrote nothing after it: "}<code>{"reply"}</code>{" is what it said before, if anything."}</>, type: "boolean" },
     "replies": { description: <>{"Every answer the agent wrote in this turn, in order."}</>, type: "Message[]", typeDescriptionLink: "/docs/api/reference/objects#message" },
     "tool_calls": { description: <>{"The tools the agent called in this turn, as "}<code>{"tool"}</code>{" parts without "}<code>{"type"}</code>{"."}</>, type: "MessagePart[]", typeDescriptionLink: "/docs/api/reference/objects#messagepart" },
     "files": { description: <>{"Files the agent gave the user in this turn."}</>, type: "Attachment[]", typeDescriptionLink: "/docs/api/reference/objects#attachment" },
@@ -1789,6 +1803,7 @@ turn ends, stops on a card, or after `wait` seconds, whichever comes first.
     "message.queue_id": { description: <>{"When queued, the id to cancel it with "}<code>{"DELETE .../queue/{entry}"}</code>{"."}</>, type: "string" },
     "message.position": { description: <>{"When queued, its place in the queue, from 1."}</>, type: "integer" },
     "reply": { description: <>{"The agent's last answer in this turn."}</>, type: "string" },
+    "ended_by_tool": { description: <><code>{"true"}</code>{" when a tool ended the turn. The agent wrote nothing after it: "}<code>{"reply"}</code>{" is what it said before, if anything."}</>, type: "boolean" },
     "replies": { description: <>{"Every answer the agent wrote in this turn, in order."}</>, type: "Message[]", typeDescriptionLink: "/docs/api/reference/objects#message" },
     "pending_approvals": { description: <>{"Cards that wait for the user, oldest first. Empty when none."}</>, type: "Approval[]", typeDescriptionLink: "/docs/api/reference/objects#approval" },
     "tool_calls": { description: <>{"The tools the agent called in this turn, as "}<code>{"tool"}</code>{" parts without "}<code>{"type"}</code>{"."}</>, type: "MessagePart[]", typeDescriptionLink: "/docs/api/reference/objects#messagepart" },
