@@ -95,6 +95,9 @@ func tuneDefaultHTTPTransport() {
 
 // Build wires the gateway from its configuration.
 func Build(parent context.Context, cfg config.Config) (*App, error) {
+	if cfg.InvalidEnv != nil {
+		return nil, cfg.InvalidEnv
+	}
 	switch cfg.Dashboard {
 	case "auto", "on", "off":
 	default:

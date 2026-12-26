@@ -2,15 +2,16 @@ package config
 
 import (
 	"encoding/json"
+	"github.com/tidert/tidert/gateway/internal/envvar"
 	"net"
 	"os"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
 )
 
 type Config struct {
+	InvalidEnv             error
 	AnalyticsMaxDays       int
 	ListenAddr             string
 	Dashboard              string
@@ -143,44 +144,45 @@ type TracesConfig struct {
 }
 
 func Load() Config {
-	return Config{
+	var env envvar.Reader
+	cfg := Config{
 		ListenAddr:          getString("TIDE_GATEWAY_ADDR", ":8002"),
 		Dashboard:           strings.ToLower(strings.TrimSpace(getString("TIDE_GATEWAY_DASHBOARD", "auto"))),
 		DashboardConfigFile: getString("TIDE_GATEWAY_DASHBOARD_CONFIG", ""),
-		LogLevel:            getString("TIDE_GATEWAY_LOG_LEVEL", "info"),
-		ShutdownGracePeriod: getDuration("TIDE_GATEWAY_SHUTDOWN_GRACE_S", 15),
-		ReadHeaderTimeout:   getDuration("TIDE_GATEWAY_READ_HEADER_S", 10),
-		ReadTimeout:         getDuration("TIDE_GATEWAY_READ_S", 60),
-		WriteTimeout:        getDuration("TIDE_GATEWAY_WRITE_S", 600),
-		QuotaFlushInterval:  getDuration("TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S", 5),
-		IdleTimeout:         getDuration("TIDE_GATEWAY_IDLE_S", 300),
-		RequestIdleTimeout:  getDuration("TIDE_GATEWAY_REQUEST_IDLE_S", 120),
+		LogLevel:            env.OneOf("TIDE_GATEWAY_LOG_LEVEL", "info", "trace", "debug", "info", "warn", "error", "fatal", "panic", "disabled"),
+		ShutdownGracePeriod: env.Seconds("TIDE_GATEWAY_SHUTDOWN_GRACE_S", 15),
+		ReadHeaderTimeout:   env.Seconds("TIDE_GATEWAY_READ_HEADER_S", 10),
+		ReadTimeout:         env.Seconds("TIDE_GATEWAY_READ_S", 60),
+		WriteTimeout:        env.Seconds("TIDE_GATEWAY_WRITE_S", 600),
+		QuotaFlushInterval:  env.Seconds("TIDE_GATEWAY_QUOTA_FLUSH_INTERVAL_S", 5),
+		IdleTimeout:         env.Seconds("TIDE_GATEWAY_IDLE_S", 300),
+		RequestIdleTimeout:  env.Seconds("TIDE_GATEWAY_REQUEST_IDLE_S", 120),
 		// 20 MB: a single vision turn carries a base64 screenshot (Craft desktop
 		// preview, ~1.3x inflation) on top of the full conversation, which blew
 		// past the old 4 MB cap → "failed to read body: request body too large".
-		MaxRequestBytes: getInt64("TIDE_GATEWAY_MAX_REQUEST_BYTES", 20*1024*1024),
+		MaxRequestBytes: env.Int64("TIDE_GATEWAY_MAX_REQUEST_BYTES", 20*1024*1024),
 		// Pre-allocated sync.Pool for hot Bifrost objects. NOT a concurrency
 		// cap (Bifrost grows the pool on demand) — sizing it large just
 		// reduces GC pressure under sustained load. 5000 covers a comfortable
 		// 5K req/s working set on a single instance.
-		BifrostPoolSize:        getInt("TIDE_GATEWAY_BIFROST_POOL_SIZE", 5000),
-		H2MaxConcurrentStreams: getInt("TIDE_GATEWAY_H2_MAX_CONCURRENT_STREAMS", 4096),
-		UsageWorkers:           getInt("TIDE_GATEWAY_USAGE_WORKERS", max(8, runtime.NumCPU())),
-		UsageQueueSize:         getInt("TIDE_GATEWAY_USAGE_QUEUE_SIZE", 65536),
-		UserRPS:                getFloat("TIDE_GATEWAY_USER_RPS", 5000),
-		UserBurst:              getInt("TIDE_GATEWAY_USER_BURST", 10000),
+		BifrostPoolSize:        env.Int("TIDE_GATEWAY_BIFROST_POOL_SIZE", 5000),
+		H2MaxConcurrentStreams: env.Int("TIDE_GATEWAY_H2_MAX_CONCURRENT_STREAMS", 4096),
+		UsageWorkers:           env.Int("TIDE_GATEWAY_USAGE_WORKERS", max(8, runtime.NumCPU())),
+		UsageQueueSize:         env.Int("TIDE_GATEWAY_USAGE_QUEUE_SIZE", 65536),
+		UserRPS:                env.Float("TIDE_GATEWAY_USER_RPS", 5000),
+		UserBurst:              env.Int("TIDE_GATEWAY_USER_BURST", 10000),
 		JWKSURL:                getString("TIDE_GATEWAY_AUTH_JWKS_URL", ""),
 		JWTIssuer:              getString("TIDE_GATEWAY_AUTH_ISSUER", "tide"),
 		JWTAcceptIssuers:       parseJSONStringList(getString("TIDE_GATEWAY_AUTH_ACCEPT_ISSUERS", "")),
 		AuthIssuers:            getString("TIDE_GATEWAY_AUTH_ISSUERS", ""),
 		AdminKey:               getString("TIDE_GATEWAY_ADMIN_KEY", ""),
-		AuthDisabled:           getString("TIDE_GATEWAY_AUTH_DISABLED", "") == "1",
+		AuthDisabled:           env.Strict("TIDE_GATEWAY_AUTH_DISABLED"),
 		// Off by default — additive feature flag, opt-in. Set to "1" to
 		// turn on personal API keys (sk-tide-* tokens).
-		APIKeysEnabled:       getString("TIDE_GATEWAY_API_KEYS_ENABLED", "") == "1",
+		APIKeysEnabled:       env.Bool("TIDE_GATEWAY_API_KEYS_ENABLED"),
 		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
 		MasterKey:            getString("TIDE_GATEWAY_MASTER_KEY", ""),
-		CredentialTTLSeconds: getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
+		CredentialTTLSeconds: env.Int("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
 		CORSAllowOrigins: parseJSONStringList(getString(
 			"TIDE_GATEWAY_CORS_ALLOW_ORIGINS",
 			"http://localhost:5173,http://localhost:3000,http://localhost:8080,"+
@@ -190,8 +192,8 @@ func Load() Config {
 		)),
 		AppURL:        getString("TIDE_GATEWAY_APP_URL", ""),
 		MetricsToken:  getString("TIDE_GATEWAY_METRICS_TOKEN", ""),
-		MetricsPublic: getString("TIDE_GATEWAY_METRICS_PUBLIC", "") == "1",
-		ModelsPublic:  getString("TIDE_GATEWAY_MODELS_PUBLIC", "") == "1" || strings.EqualFold(getString("TIDE_GATEWAY_MODELS_PUBLIC", ""), "true"),
+		MetricsPublic: env.Strict("TIDE_GATEWAY_METRICS_PUBLIC"),
+		ModelsPublic:  env.Bool("TIDE_GATEWAY_MODELS_PUBLIC"),
 		AppName:       getString("TIDE_GATEWAY_APP_NAME", ""),
 
 		TLSCertFile: getString("TIDE_GATEWAY_TLS_CERT_FILE", ""),
@@ -201,57 +203,54 @@ func Load() Config {
 		// profiles to feed into Profile-Guided Optimization. Off by
 		// default — never leave on in prod (information disclosure +
 		// DoS surface).
-		PProfEnabled: getString("TIDE_GATEWAY_PPROF", "") == "1",
+		PProfEnabled: env.Strict("TIDE_GATEWAY_PPROF"),
 
-		PreAuthIPRPS:      getFloat("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
-		PreAuthIPBurst:    getInt("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
-		TrustProxyHeaders: getString("TIDE_GATEWAY_TRUST_PROXY_HEADERS", "") == "1",
+		PreAuthIPRPS:      env.Float("TIDE_GATEWAY_PREAUTH_IP_RPS", 200),
+		PreAuthIPBurst:    env.Int("TIDE_GATEWAY_PREAUTH_IP_BURST", 400),
+		TrustProxyHeaders: env.Strict("TIDE_GATEWAY_TRUST_PROXY_HEADERS"),
 
-		GlobalCostCapUSD: getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
-		GlobalCostPeriod: getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
+		GlobalCostCapUSD: env.Float("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
+		GlobalCostPeriod: env.OneOf("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly", "daily", "monthly"),
 
 		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", ""),
-		PriceCheckInterval: getDuration("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),
-		PriceDriftPercent:  getFloat("TIDE_GATEWAY_PRICE_DRIFT_PERCENT", 5),
+		PriceCheckInterval: env.Seconds("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),
+		PriceDriftPercent:  env.Float("TIDE_GATEWAY_PRICE_DRIFT_PERCENT", 5),
 
 		// Default targets the local modal binary on :8003. Disable the
 		// proxy by setting the env var to the empty string.
 		ModalProxyURL: getString("TIDE_GATEWAY_MODAL_PROXY_URL", "http://127.0.0.1:8003"),
 
 		GatewayServiceSecret: getString("TIDE_GATEWAY_SERVICE_SECRET", ""),
-		AnalyticsMaxDays:     getInt("TIDE_GATEWAY_ANALYTICS_MAX_DAYS", 0),
+		AnalyticsMaxDays:     env.Int("TIDE_GATEWAY_ANALYTICS_MAX_DAYS", 0),
 		Traces: TracesConfig{
-			Enabled:           strings.EqualFold(getString("TIDE_GATEWAY_TRACES", ""), "true"),
-			RetentionDays:     getInt("TIDE_GATEWAY_TRACES_RETENTION_DAYS", 7),
-			QueueSize:         getInt("TIDE_GATEWAY_TRACES_QUEUE", 4096),
-			Workers:           getInt("TIDE_GATEWAY_TRACES_WORKERS", 2),
-			BatchSize:         getInt("TIDE_GATEWAY_TRACES_BATCH", 500),
-			MaxBodyBytes:      getInt64("TIDE_GATEWAY_TRACES_MAX_BODY_BYTES", 8*1024*1024),
-			MaxAttributes:     getInt("TIDE_GATEWAY_TRACES_MAX_ATTRIBUTES", 128),
-			MaxValueBytes:     getInt("TIDE_GATEWAY_TRACES_MAX_VALUE_BYTES", 4096),
-			MaxEvents:         getInt("TIDE_GATEWAY_TRACES_MAX_EVENTS", 128),
-			MaxSpansPerTrace:  getInt("TIDE_GATEWAY_TRACES_MAX_SPANS_PER_TRACE", 10000),
-			Content:           strings.EqualFold(getString("TIDE_GATEWAY_TRACES_CONTENT", ""), "true"),
-			ContentQueue:      getInt("TIDE_GATEWAY_TRACES_CONTENT_QUEUE", 1024),
-			ContentMaxBytes:   getInt("TIDE_GATEWAY_TRACES_CONTENT_MAX_BYTES", 262144),
-			FailureVerifyDays: getInt("TIDE_GATEWAY_FAILURE_VERIFY_DAYS", 3),
+			Enabled:           env.Bool("TIDE_GATEWAY_TRACES"),
+			RetentionDays:     env.Int("TIDE_GATEWAY_TRACES_RETENTION_DAYS", 7),
+			QueueSize:         env.Int("TIDE_GATEWAY_TRACES_QUEUE", 4096),
+			Workers:           env.Int("TIDE_GATEWAY_TRACES_WORKERS", 2),
+			BatchSize:         env.Int("TIDE_GATEWAY_TRACES_BATCH", 500),
+			MaxBodyBytes:      env.Int64("TIDE_GATEWAY_TRACES_MAX_BODY_BYTES", 8*1024*1024),
+			MaxAttributes:     env.Int("TIDE_GATEWAY_TRACES_MAX_ATTRIBUTES", 128),
+			MaxValueBytes:     env.Int("TIDE_GATEWAY_TRACES_MAX_VALUE_BYTES", 4096),
+			MaxEvents:         env.Int("TIDE_GATEWAY_TRACES_MAX_EVENTS", 128),
+			MaxSpansPerTrace:  env.Int("TIDE_GATEWAY_TRACES_MAX_SPANS_PER_TRACE", 10000),
+			Content:           env.Bool("TIDE_GATEWAY_TRACES_CONTENT"),
+			ContentQueue:      env.Int("TIDE_GATEWAY_TRACES_CONTENT_QUEUE", 1024),
+			ContentMaxBytes:   env.Int("TIDE_GATEWAY_TRACES_CONTENT_MAX_BYTES", 262144),
+			FailureVerifyDays: env.Int("TIDE_GATEWAY_FAILURE_VERIFY_DAYS", 3),
 		},
-		Datasets: DatasetsConfig{MaxEventsBytes: getInt("TIDE_GATEWAY_DATASETS_MAX_EVENTS_BYTES", 0)},
+		Datasets: DatasetsConfig{MaxEventsBytes: env.Int("TIDE_GATEWAY_DATASETS_MAX_EVENTS_BYTES", 0)},
 		Alerts: AlertsConfig{
-			Interval:     getDuration("TIDE_GATEWAY_ALERTS_INTERVAL_S", 60),
+			Interval:     env.Seconds("TIDE_GATEWAY_ALERTS_INTERVAL_S", 60),
 			DashboardURL: getString("TIDE_GATEWAY_DASHBOARD_URL", ""),
 			TelegramAPI:  getString("TIDE_GATEWAY_ALERTS_TELEGRAM_API", "https://api.telegram.org"),
 		},
 	}
-}
-
-func getFloat(key string, fallback float64) float64 {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.ParseFloat(v, 64); err == nil {
-			return n
-		}
+	for _, key := range []string{"TIDE_GATEWAY_DB_MAX_CONNS", "TIDE_GATEWAY_PROVIDER_TIMEOUT_S", "TIDE_GATEWAY_PROVIDER_CONCURRENCY", "TIDE_GATEWAY_PROVIDER_BUFFER_SIZE", "TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST", "TIDE_GATEWAY_STRIPE_RECONCILE_S"} {
+		env.Int(key, 0)
 	}
-	return fallback
+	env.Bool("TIDE_GATEWAY_ALLOW_LOOPBACK")
+	cfg.InvalidEnv = env.Err()
+	return cfg
 }
 
 // parseJSONStringList accepts three formats so deployment env files
@@ -301,33 +300,6 @@ func getString(key, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-func getInt(key string, fallback int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
-		}
-	}
-	return fallback
-}
-
-func getInt64(key string, fallback int64) int64 {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return n
-		}
-	}
-	return fallback
-}
-
-func getDuration(key string, fallbackSec int) time.Duration {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return time.Duration(n) * time.Second
-		}
-	}
-	return time.Duration(fallbackSec) * time.Second
 }
 
 func (c Config) ServiceSecret() string {
