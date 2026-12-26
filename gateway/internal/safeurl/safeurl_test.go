@@ -138,3 +138,18 @@ func TestSameEndpointOrigin(t *testing.T) {
 		t.Fatal("empty to custom host must not match")
 	}
 }
+
+func TestAllowLoopback_CountsOnlyOnAGatewayListeningLocally(t *testing.T) {
+	t.Setenv(AllowedPrivateHostsEnv, "")
+	t.Setenv(AllowLoopbackEnv, "1")
+	servingLocally(t, false)
+	for _, refused := range []string{"http://127.0.0.1:11434/v1", "http://localhost:8000/v1", "http://[::1]:9000/v1"} {
+		if err := ValidateEndpoint(refused, false); err == nil {
+			t.Fatalf("%s passed on a gateway open to the network", refused)
+		}
+	}
+	SetServesLocally(true)
+	if err := ValidateEndpoint("http://127.0.0.1:11434/v1", false); err != nil {
+		t.Fatalf("a gateway on loopback: %v", err)
+	}
+}

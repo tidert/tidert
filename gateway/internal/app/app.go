@@ -98,6 +98,9 @@ func tuneDefaultHTTPTransport() {
 // Build wires the gateway from its configuration.
 func Build(parent context.Context, cfg config.Config) (*App, error) {
 	safeurl.SetServesLocally(config.ListensLocally(cfg.ListenAddr))
+	if safeurl.LoopbackRequested() && !config.ListensLocally(cfg.ListenAddr) {
+		log.Warn().Str("addr", cfg.ListenAddr).Msg("TIDE_GATEWAY_ALLOW_LOOPBACK is ignored: this gateway listens on the network, so it never calls its own machine. For a model on this server, list its private address and port in TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS, such as 10.0.0.5:8000")
+	}
 	switch cfg.Dashboard {
 	case "auto", "on", "off":
 	default:

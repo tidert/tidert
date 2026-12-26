@@ -129,13 +129,15 @@ func (s allowSpec) allowsAddr(a netip.Addr) bool {
 	return false
 }
 
-func loopbackAllowed() bool {
+func LoopbackRequested() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(AllowLoopbackEnv))) {
 	case "1", "true", "yes", "on":
 		return true
 	}
 	return false
 }
+
+func loopbackAllowed() bool { return servesLocally.Load() && LoopbackRequested() }
 
 func isBlockedHostname(host string, allowLoop bool, spec allowSpec) bool {
 	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))

@@ -154,7 +154,7 @@ so that a provider URL cannot be used to reach your internal network.
 
 | Variable | |
 | --- | --- |
-| `TIDE_GATEWAY_ALLOW_LOOPBACK` | `1` allows `127.0.0.1` and `localhost`, for a model on the same machine. |
+| `TIDE_GATEWAY_ALLOW_LOOPBACK` | `1` allows every port of `127.0.0.1` and `localhost`, for a model on the same machine. Ignored, with a warning at start, unless `TIDE_GATEWAY_ADDR` listens on loopback. |
 | `TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS` | Hosts, IPs or CIDR ranges on your private network that providers may use, separated by commas. An entry with a port, such as `10.0.0.7:8000` or `127.0.0.1:11434`, opens that port alone, not the rest of the address. An entry on the gateway's own machine (`127.0.0.1`, `::1`, `localhost`) counts only while `TIDE_GATEWAY_ADDR` listens on loopback. |
 
 Metadata hosts and the `.internal` and `.local` domains stay blocked whatever
