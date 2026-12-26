@@ -34,6 +34,8 @@ type Person struct {
 	Token string
 	// Sender is the id a new token is asked with.
 	Sender string
+	// BilledTo is the user of the app whose usage this person's messages count as. Empty: the person's own.
+	BilledTo string
 }
 
 // Verdict is what to do with a message: run a turn as Person, or only send Replies.
@@ -107,7 +109,9 @@ type InstanceSpec struct {
 	LastOnly bool
 	// StopWords are the messages that stop the agent, besides /stop.
 	StopWords []string
-	Instance  channel.Instance
+	// Owner is the user of the app whose account the instance is. Empty when the instance is the app's.
+	Owner    string
+	Instance channel.Instance
 }
 
 // Answer is what a turn says to the person, and the files it gives them.
@@ -223,7 +227,9 @@ func (s Settings) withDefaults() Settings {
 // Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
 type Host struct {
 	// wanted says that an instance that is not open should be: it is opening, or cannot open for now.
-	wanted  func(instance string) bool
+	wanted func(instance string) bool
+	// removed says that an account which is not open here no longer exists.
+	removed func(ctx context.Context, instance string) bool
 	queue   cq.Store
 	catalog channel.Catalog
 	people  People
@@ -232,6 +238,7 @@ type Host struct {
 
 	mu        sync.RWMutex
 	instances map[string]InstanceSpec
+	providers map[string]openCount
 	plugins   map[string]*Supervisor
 
 	atWork sync.Map // claim (id, token) → *work
@@ -250,7 +257,7 @@ type work struct {
 
 func NewHost(queue cq.Store, catalog channel.Catalog, people People, runtime Runtime, set Settings) *Host {
 	return &Host{queue: queue, catalog: catalog, people: people, runtime: runtime, set: set.withDefaults(),
-		instances: map[string]InstanceSpec{}, plugins: map[string]*Supervisor{}, wake: map[cq.Direction]chan struct{}{cq.Inbound: make(chan struct{}, 1), cq.Outbound: make(chan struct{}, 1), cq.Event: make(chan struct{}, 1)}}
+		instances: map[string]InstanceSpec{}, providers: map[string]openCount{}, plugins: map[string]*Supervisor{}, wake: map[cq.Direction]chan struct{}{cq.Inbound: make(chan struct{}, 1), cq.Outbound: make(chan struct{}, 1), cq.Event: make(chan struct{}, 1)}}
 }
 
 // Open starts serving an instance. Its values are the app's settings, checked against the plugin's manifest.
@@ -261,16 +268,17 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 	}
 	spec.Channel = installed.Name + "@" + installed.Version
 	spec.Instance.ID = spec.ID
-	if spec.Instance.Config, spec.Instance.Secrets, err = installed.SplitConfig(values); err != nil {
+	split := installed.SplitConfig
+	if spec.Instance.Shared {
+		split = installed.SplitShared
+	}
+	if spec.Instance.Config, spec.Instance.Secrets, err = split(values); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	plugin := h.plugins[spec.Channel]
-	if plugin == nil {
-		plugin = NewSupervisor(installed.Manifest, h.answerPlugin(spec.Channel), h.set.Plugin)
-		h.plugins[spec.Channel] = plugin
+	if spec.Instance.Shared && !installed.Accounts.SharedWebhook {
+		return nil
 	}
-	h.mu.Unlock()
+	plugin := h.plugin(installed.Manifest)
 	if len(spec.Users.Allow) > 0 {
 		caps, err := plugin.Capabilities(ctx)
 		if err != nil {
@@ -286,17 +294,30 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 	}
 	h.mu.Lock()
 	// Known before it opens: a polling plugin may hand over events at once.
-	h.instances[spec.ID] = spec
+	h.setInstance(spec.ID, &spec)
 	h.mu.Unlock()
 	if err := plugin.Open(ctx, spec.Instance); err != nil {
 		if !channel.IsRetryable(err) {
 			h.mu.Lock()
-			delete(h.instances, spec.ID)
+			h.setInstance(spec.ID, nil)
 			h.mu.Unlock()
 		}
 		return fmt.Errorf("channel instance %s: %w", spec.ID, err)
 	}
 	return nil
+}
+
+// plugin is the process of a channel, which starts at its first call.
+func (h *Host) plugin(m channel.Manifest) *Supervisor {
+	name := m.Name + "@" + m.Version
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	plugin := h.plugins[name]
+	if plugin == nil {
+		plugin = NewSupervisor(m, h.answerPlugin(name), h.set.Plugin)
+		h.plugins[name] = plugin
+	}
+	return plugin
 }
 
 func (h *Host) CloseInstance(ctx context.Context, id string) error {
@@ -305,23 +326,52 @@ func (h *Host) CloseInstance(ctx context.Context, id string) error {
 		return nil
 	}
 	h.mu.Lock()
-	delete(h.instances, spec.ID)
+	h.setInstance(spec.ID, nil)
 	h.mu.Unlock()
 	return plugin.CloseInstance(ctx, id)
 }
 
-// open lists the instances that have items of a direction.
+// open lists the providers that have items of a direction.
 func (h *Host) open(direction cq.Direction) []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var out []string
-	for id, spec := range h.instances {
-		if direction != cq.Event || spec.Events.URL != "" {
-			out = append(out, id)
+	for provider, open := range h.providers {
+		if direction != cq.Event || open.events > 0 {
+			out = append(out, provider)
 		}
 	}
 	slices.Sort(out)
 	return out
+}
+
+// setInstance records an instance, or forgets it when spec is nil. h.mu is held.
+func (h *Host) setInstance(id string, spec *InstanceSpec) {
+	provider := cq.Provider(id)
+	n := h.providers[provider]
+	if was, ok := h.instances[id]; ok {
+		n.add(was, -1)
+		delete(h.instances, id)
+	}
+	if spec != nil {
+		n.add(*spec, 1)
+		h.instances[id] = *spec
+	}
+	if n.all == 0 {
+		delete(h.providers, provider)
+		return
+	}
+	h.providers[provider] = n
+}
+
+// openCount is how many instances of a provider are open, and how many of them tell the app what happens.
+type openCount struct{ all, events int }
+
+func (c *openCount) add(spec InstanceSpec, by int) {
+	c.all += by
+	if spec.Events.URL != "" {
+		c.events += by
+	}
 }
 
 func (h *Host) instance(id string) (InstanceSpec, *Supervisor, bool) {
@@ -577,9 +627,24 @@ func (h *Host) purge(ctx context.Context) {
 	}
 }
 
+// notOpenDelay is when a message of an account that is not open here is looked at again, here or by another worker.
+const notOpenDelay = time.Second
+
 func (h *Host) handle(ctx context.Context, it cq.Item) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if _, _, ok := h.instance(it.Instance); !ok {
+		if h.removed != nil && h.removed(ctx, it.Instance) {
+			if err := h.queue.Fail(ctx, it, "the account was removed"); err != nil {
+				h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
+			}
+			return
+		}
+		if err := h.queue.Release(ctx, it, notOpenDelay); err != nil {
+			h.set.Plugin.Log.Warn("channel: message not given back", "item", it.ID, "err", err.Error())
+		}
+		return
+	}
 	key := claimKey{it.ID, it.ClaimToken}
 	h.atWork.Store(key, &work{item: it, stop: cancel})
 	defer h.atWork.Delete(key)
