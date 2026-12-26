@@ -31,7 +31,7 @@ const (
 )
 
 // updateKinds are the updates read. Telegram sends no other.
-var updateKinds = []string{"message", "callback_query"}
+var updateKinds = []string{"message", "callback_query", "message_reaction"}
 
 type plugin struct {
 	mu   sync.RWMutex

@@ -266,13 +266,14 @@ conversation:
 | --- | --- |
 | `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
 | `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
+| `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
 | `message.failed` | A message could not be sent. `error` says why. It can follow `message.sent`, if the platform took the message and could not deliver it. |
 | `link.created` | A person linked their account with a code. |
 | `turn.completed` | The agent ended its answer. `turn` has the whole exchange. Sent only if `types` names it. |
 | `turn.failed` | A message was given up, after all its attempts. `error` says why. Sent only if `types` names it. |
 
-`types` chooses the events. Without it, you get every event except the two `turn` ones.
+`types` chooses the events. Without it, you get every event except `message.reaction` and the two `turn` ones.
 
 ```json
 { "id": "channel-event-81", "type": "message.sent", "at": "2026-12-22T21:04:53Z",
@@ -368,7 +369,8 @@ With `run`, these fields are optional:
 | `app` | Another app that must answer. It must be in `resolver.apps`. |
 | `token` | A [client token](../api/api-index.md#2-client-bearer-token-eut_) of this user, or an [exchanged one](../api/api-index.md#3-identity-provider-token-exchange-rfc-8693). With it, `conversation.key` is not needed. |
 
-Each attachment of the message has a `url` that serves the file for 15 minutes.
+When the person replies to an earlier message, `message.quote` has its `text`, and `from`: `account`, `person`, or `human`
+for a human of the business. Each attachment of the message has a `url` that serves the file for 15 minutes.
 
 If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
 meantime.
@@ -528,6 +530,9 @@ subscribe to the `smb_message_echoes` field, beside `messages`. A Telegram bot h
 - **Stopping.** `/stop` stops the answer being written and drops the messages that wait behind it. Add your own words with
   `conversation.stop_words: [stop, arrête]`. A message stops the agent only if it is one of them and nothing else;
   capitals and a final `.` or `!` do not matter.
+- **Replies.** When a person replies to a precise message, the agent reads which one, with its words: `[They reply to your
+  message: "Tuesday or Friday?"]`. The runtime finds the words of the messages it still has, those of the last 7 days.
+- **Reactions.** An emoji on a message starts no turn. The agent reads it with the person's next message.
 - **Approvals and questions.** They are asked in the chat, with buttons when the platform has them, else by number.
 - **Files.** A file that a tool gives for the user is sent in the chat, if the channel can send files.
 - **Groups.** The agent does not answer messages from groups. `texts.group` is sent instead, if you set it.

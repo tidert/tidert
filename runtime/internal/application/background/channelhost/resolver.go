@@ -66,6 +66,23 @@ type resolvedEvent struct {
 	Choice      string               `json:"choice,omitempty"`
 	Command     *channel.Command     `json:"command,omitempty"`
 	Attachments []resolvedAttachment `json:"attachments,omitempty"`
+	// Quote is the earlier message that this one answers.
+	Quote    *resolvedQuote    `json:"quote,omitempty"`
+	Reaction *resolvedReaction `json:"reaction,omitempty"`
+}
+
+type resolvedQuote struct {
+	MessageID string         `json:"message_id,omitempty"`
+	From      channel.Author `json:"from,omitempty"`
+	Text      string         `json:"text,omitempty"`
+	// ID is the client_message_id of a message the app sent.
+	ID string `json:"client_message_id,omitempty"`
+}
+
+type resolvedReaction struct {
+	// Emoji is empty when the person took their reaction back.
+	Emoji string        `json:"emoji"`
+	To    resolvedQuote `json:"to"`
 }
 
 type resolvedAttachment struct {
@@ -245,6 +262,9 @@ func sign(to http.Header, secret, id string, at time.Time, body []byte) {
 func (h *Host) resolvedEvent(spec InstanceSpec, ev channel.Event) *resolvedEvent {
 	out := &resolvedEvent{ID: ev.ID, Type: ev.Type, At: ev.At, Text: messageText(ev), Choice: ev.Choice, Command: ev.Command}
 	for _, p := range ev.Parts {
+		if q := p.Quote; q != nil && out.Quote == nil {
+			out.Quote = &resolvedQuote{MessageID: q.MessageID, From: q.From, Text: q.Text}
+		}
 		if p.Type == channel.PartText {
 			continue
 		}

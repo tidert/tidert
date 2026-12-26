@@ -84,7 +84,9 @@ stays.
 | Photo, sticker, document, video, animation | A file, with its caption |
 | Animated sticker, location, contact, poll, dice | A line of text that describes it |
 | A press on a button | The choice |
-| A change to a message already sent, a reaction | Nothing |
+| A reply to a precise message | The message, and [which one it replies to](connect-a-channel.md#in-the-conversation) |
+| Reaction, if Telegram gives it to the bot | A line that it reads with the next message |
+| A change to a message already sent | Nothing |
 
 | From the agent | On Telegram |
 | --- | --- |
