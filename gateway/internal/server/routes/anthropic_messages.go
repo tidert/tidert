@@ -221,7 +221,7 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	requestedModel := areq.Model
-	if h.ResponseCache != nil && !chatReq.Stream {
+	if h.ResponseCache.On() && !chatReq.Stream {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := chatJSON.Unmarshal(body, &bodyMap); jerr == nil {
@@ -913,7 +913,7 @@ func (h *ChatHandler) handleAnthropicUnary(
 	emitFailoverHeaders(w, resp, attempts, trail)
 
 	out := bifrostToAnthropicMessage(resp, requestedModel)
-	if h.ResponseCache != nil && len(rawBody) > 0 {
+	if h.ResponseCache.On() && len(rawBody) > 0 {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := chatJSON.Unmarshal(rawBody, &bodyMap); jerr == nil {

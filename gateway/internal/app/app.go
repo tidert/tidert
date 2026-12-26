@@ -484,7 +484,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		Plans:         plansReg,
 		CredCipher:    credCipher,
 		OAuthStore:    oauthflow.NewStore(),
-		ResponseCache: responsecache.NewCache(5 * time.Minute),
+		ResponseCache: responsecache.NewCache(),
 		GlobalCost:    globalCost,
 		Categories:    categoryStore,
 		Extensions:    exts,
