@@ -195,6 +195,8 @@ func New(cfg config.Config, deps Deps) *Server {
 		Credentials:  deps.Credentials,
 		Models:       deps.Models,
 		Client:       deps.Client,
+		Recorder:     deps.Recorder,
+		GlobalCost:   deps.GlobalCost,
 	}
 
 	oauthRoutes := &routes.OAuthHandler{

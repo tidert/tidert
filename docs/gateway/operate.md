@@ -181,7 +181,10 @@ questions without touching live traffic.
   cache, so the answer is exactly the provider's. You see the provider, its
   model, the key used, the time, the tokens and the list price, or the
   provider's error and HTTP status. A provider that cannot be reached is
-  reported as such, without a status. The provider bills the call; it is not
-  recorded in Usage.
+  reported as such, without a status. The provider bills the call, so it is
+  recorded in Usage under your account with the kind `diagnostic`, and counts
+  toward the gateway's spending cap, but not toward any plan quota.
 
-**Routing** has the same test on each route, and **Credentials** on each key.
+**Routing** has the same test on each route, recorded the same way.
+**Credentials** tests a key by listing the provider's models, which costs
+nothing.

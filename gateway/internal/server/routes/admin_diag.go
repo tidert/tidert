@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/usage"
 	"io"
 	"net/http"
 	"strings"
@@ -26,6 +28,8 @@ type DiagHandler struct {
 	Models      *models.Repo
 	Client      *account.Client
 	HTTPClient  *http.Client
+	Recorder    *usage.Recorder
+	GlobalCost  *globalcost.Tracker
 }
 
 // TestCredential does a real live probe of ONE specific credential - a
@@ -193,7 +197,7 @@ func (h *DiagHandler) testRoute(w http.ResponseWriter, r *http.Request, maxTok i
 		writeJSON(w, status, errPayload(map[bool]string{true: "not_found", false: "not_configured"}[status == http.StatusNotFound], msg))
 		return
 	}
-	out := h.diagCall(r.Context(), t, msg, nil, "Reply with the single word OK.", maxTok, nil)
+	out := h.diagCall(r, t, msg, nil, "Reply with the single word OK.", maxTok, nil)
 	out["route_id"] = id.String()
 	writeJSON(w, http.StatusOK, out)
 }
@@ -251,7 +255,7 @@ func (h *DiagHandler) diagTarget(ctx context.Context, alias, routeID string) (di
 	return t, http.StatusOK, ""
 }
 
-func (h *DiagHandler) diagCall(ctx context.Context, t diagTarget, failure string, system *string, prompt string, maxTok int, temperature *float64) map[string]any {
+func (h *DiagHandler) diagCall(r *http.Request, t diagTarget, failure string, system *string, prompt string, maxTok int, temperature *float64) map[string]any {
 	out := map[string]any{
 		"ok": false, "model_alias": t.alias, "alias": t.alias,
 		"provider": t.provider, "provider_slug": t.provider,
@@ -263,7 +267,7 @@ func (h *DiagHandler) diagCall(ctx context.Context, t diagTarget, failure string
 		out["error"] = failure
 		return out
 	}
-	credCtx := credentials.WithResolved(ctx, t.resolved)
+	credCtx := credentials.WithResolved(r.Context(), t.resolved)
 	bfCtx := schemas.NewBifrostContext(credCtx, time.Now().Add(60*time.Second))
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, credCtx)
@@ -277,14 +281,16 @@ func (h *DiagHandler) diagCall(ctx context.Context, t diagTarget, failure string
 		input = append(input, schemas.ChatMessage{Role: "system", Content: &schemas.ChatMessageContent{ContentStr: &sys}})
 	}
 	input = append(input, schemas.ChatMessage{Role: "user", Content: &schemas.ChatMessageContent{ContentStr: &prompt}})
-	started := time.Now()
-	resp, bfErr := h.Client.ChatCompletionRequest(bfCtx, &schemas.BifrostChatRequest{
+	req := &schemas.BifrostChatRequest{
 		Provider: schemas.ModelProvider(t.provider),
 		Model:    t.real,
 		Input:    input,
 		Params:   &schemas.ChatParameters{MaxCompletionTokens: &maxTok, Temperature: temperature},
-	})
+	}
+	started := time.Now()
+	resp, bfErr := h.Client.ChatCompletionRequest(bfCtx, req)
 	out["latency_ms"] = time.Since(started).Milliseconds()
+	h.recordDiag(r, req, started, t.model, resp, bfErr)
 	if bfErr != nil {
 		out["error"] = errMessageBf(bfErr)
 		if bfErr.Error != nil && bfErr.Error.Type != nil && *bfErr.Error.Type == schemas.ProviderConnectionFailed {
@@ -316,6 +322,43 @@ func (h *DiagHandler) diagCall(ctx context.Context, t diagTarget, failure string
 		out["raw_response"] = bifrostToLiteLLM(resp)
 	}
 	return out
+}
+
+func (h *DiagHandler) recordDiag(r *http.Request, req *schemas.BifrostChatRequest, started time.Time, m *models.Model, resp *schemas.BifrostChatResponse, bfErr *schemas.BifrostError) {
+	if h.Recorder == nil {
+		return
+	}
+	uid := userIDFromCtx(r)
+	if uid == "" {
+		return
+	}
+	errClass := ""
+	if bfErr != nil {
+		errClass = "upstream_error"
+		if bfErr.IsBifrostError {
+			errClass = "gateway_error"
+		}
+	}
+	event := buildEvent(uid, req, started, errClass)
+	event.Kind = "diagnostic"
+	attachAPIKeyID(&event, r)
+	reported := 0.0
+	if resp != nil && resp.Usage != nil {
+		event.PromptTokens = resp.Usage.PromptTokens
+		event.CompletionTokens = resp.Usage.CompletionTokens
+		if d := resp.Usage.PromptTokensDetails; d != nil {
+			event.CacheReadTokens = d.CachedReadTokens
+			event.CacheWriteTokens = d.CachedWriteTokens
+		}
+		event.EffectiveTokensTotal = event.PromptTokens + event.CompletionTokens
+		reported = reportedCost(resp.Usage, resp.ExtraFields)
+	}
+	attachCost(&event, m, reported)
+	enrichEventError(&event, bfErr)
+	h.Recorder.Record(event)
+	if h.GlobalCost != nil && event.UpstreamCostUSD > 0 {
+		h.GlobalCost.Record(event.UpstreamCostUSD)
+	}
 }
 
 type quickChatRequest struct {
@@ -379,7 +422,7 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, errPayload(code, msg))
 		return
 	}
-	out := h.diagCall(r.Context(), t, msg, system, prompt, body.MaxTokens, body.Temperature)
+	out := h.diagCall(r, t, msg, system, prompt, body.MaxTokens, body.Temperature)
 	out["served_by"] = t.provider
 	out["attempts"] = 1
 	out["failover_trail"] = []string{}

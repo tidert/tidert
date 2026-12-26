@@ -349,7 +349,7 @@ function TestCallPanel() {
   return (
     <Panel
       title="Test a call"
-      blurb="Sends one chat call straight to a provider, without quotas, failover or the response cache, so you see exactly what that provider answers. The provider bills it; it is not recorded in Usage."
+      blurb="Sends one chat call straight to a provider, without quotas, failover or the response cache, so you see exactly what that provider answers. The provider bills it, so it is recorded in Usage under your account, as kind diagnostic."
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">

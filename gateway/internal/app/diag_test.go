@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -112,5 +113,25 @@ func TestDiag_ReloadAndSystemSayWhatTheyFound(t *testing.T) {
 	}
 	if code, _ := g.do("POST", "/admin/diag/quick-transcribe", nil, g.adminAuth...); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
 		t.Fatalf("the transcribe stub answered %d", code)
+	}
+}
+
+func TestDiag_ATestCallIsInUsageAsADiagnostic(t *testing.T) {
+	u := newUpstream(t)
+	g := newGateway(t, nil)
+	g.route(u, "m1", "up-model")
+	u.reply = jsonReply("ok")
+	if code, out := g.do("POST", "/admin/diag/quick-chat", map[string]any{"model": "m1", "message": "hi", "max_tokens": 10}, "X-Runtime-User-Id", "ops"); code != 200 {
+		t.Fatalf("%d %s", code, out)
+	}
+	var kind string
+	var prompt, completion int
+	var billed float64
+	eventually(t, "the test call in usage", func() bool {
+		return g.pool.QueryRow(context.Background(), `SELECT kind, prompt_tokens, completion_tokens, total_cost_usd FROM gateway_usage_events WHERE user_id = 'ops'`).Scan(&kind, &prompt, &completion, &billed) == nil
+	})
+	want := 9*0.0025/1000 + 4*0.01/1000
+	if kind != "diagnostic" || prompt != 9 || completion != 4 || math.Abs(billed-want) > 1e-6 {
+		t.Fatalf("usage row: kind %q, %d+%d tokens, $%v (want $%v)", kind, prompt, completion, billed, want)
 	}
 }

@@ -23,14 +23,25 @@ vi.mock("@/lib/api/experiments", () => ({
       ],
     },
   }),
-  useVersionTrend: () => ({ isLoading: false, data: { points: [{ version: "1.4.0", day: "2026-12-12", calls: 10, messages: 5, cost_usd: 0.2, cost_per_message_usd: 0.04, cache_read_share: 0.4, errors: 0, latency_avg_ms: 1000 }] } }),
+  useVersionTrend: () => ({ isLoading: false, data: { points: trend.points } }),
 }));
 
 beforeEach(() => {
   globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
 });
 
+const allPoints = [{ version: "", day: "2026-12-11", calls: 121, messages: 1, cost_usd: 0.02, cost_per_message_usd: 0.02, cache_read_share: 0, errors: 0, latency_avg_ms: 900 }, { version: "1.4.0", day: "2026-12-12", calls: 10, messages: 5, cost_usd: 0.2, cost_per_message_usd: 0.04, cache_read_share: 0.4, errors: 0, latency_avg_ms: 1000 }];
+const trend = { points: allPoints };
+
 describe("Experiments", () => {
+  it("plots only calls sent with a version, and says so when there is none", () => {
+    trend.points = allPoints.slice(0, 1);
+    render(<MemoryRouter><Experiments /></MemoryRouter>);
+    expect(screen.getByText("No message with a version yet")).toBeInTheDocument();
+    expect(screen.queryByText("unknown")).not.toBeInTheDocument();
+    trend.points = allPoints;
+  });
+
   it("lists experiments and links each to its comparison", () => {
     render(<MemoryRouter><Experiments /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "memory-tree" })).toHaveAttribute("href", "/experiments/memory-tree");
