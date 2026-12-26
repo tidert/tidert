@@ -37,7 +37,7 @@ export function TabbedCard({
   return (
     <Tabs value={current.value} onValueChange={setValue} className={cn("surface rounded-xl", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4">
-        <TabsList aria-label={label} className="h-auto gap-5 rounded-none bg-transparent p-0">
+        <TabsList aria-label={label} className="no-scrollbar -mx-4 h-auto max-w-[calc(100%+2rem)] justify-start gap-5 overflow-x-auto rounded-none bg-transparent p-0 px-4">
           {tabs.map((t) => (
             <TabsTrigger
               key={t.value}

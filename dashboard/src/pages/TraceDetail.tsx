@@ -3,58 +3,20 @@ import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download } from "lucide-react";
 import { PageContainer } from "@/components/admin/Primitives";
-import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Button } from "@/components/ui/button";
-import { TraceWaterfall } from "@/components/traces/TraceWaterfall";
-import { InsightStrip, TraceTabs } from "@/components/traces/TraceAnalysis";
-import { tracesDisabled, useTrace, useTraces } from "@/lib/api/traces";
-import { useUserDirectory } from "@/lib/api/auth";
-import { useModels } from "@/lib/api/config";
-import { buildTrace } from "@/lib/traces/tree";
-import { insights, type PriceBook, type Windows } from "@/lib/traces/insights";
-import { dur, usd } from "@/lib/traces/format";
-
-function useCatalog(): { prices: PriceBook; windows: Windows } {
-  const models = useModels();
-  return useMemo(() => {
-    const rows = models.data?.rows ?? [];
-    const find = (m: string) => rows.find((r) => r.alias === m) ?? rows.find((r) => m.endsWith(`/${r.alias}`) || r.alias.endsWith(`/${m}`));
-    return {
-      prices: (m: string) => {
-        const r = find(m);
-        return r ? { input: r.cost_per_1k_input_tokens, output: r.cost_per_1k_output_tokens, cacheRead: r.cost_per_1k_cache_read_tokens, cacheWrite: r.cost_per_1k_cache_write_tokens } : undefined;
-      },
-      windows: (m: string) => find(m)?.max_context_tokens ?? undefined,
-    };
-  }, [models.data]);
-}
+import { useTraces } from "@/lib/api/traces";
+import { TraceBody, useTraceView } from "@/components/traces/TraceView";
 
 /** One trace: what happened in a sentence each, the waterfall of every agent, tool and model call, and where the time and money went. */
 export default function TraceDetail() {
   const { traceId = "" } = useParams<{ traceId: string }>();
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
-  const id = traceId.toLowerCase();
-  const q = useTrace(id);
-  const trace = useMemo(() => (q.data ? buildTrace(q.data.spans) : null), [q.data]);
-  const first = q.data?.spans.find((s) => s.session_id || s.app_id || s.user_id);
-  const users = useUserDirectory();
-  const { prices, windows } = useCatalog();
-  const said = useMemo(() => (trace ? insights(trace, prices, windows) : []), [trace, prices, windows]);
-  const [focus, setFocus] = useState<{ id: string; n: number } | undefined>(() => {
-    const s = params.get("step");
-    return s ? { id: s, n: 0 } : undefined;
-  });
+  const view = useTraceView(traceId);
+  const { id, q, trace, first, who, root, started } = view;
   const [copied, setCopied] = useState(false);
-  const [tab, setTab] = useState("steps");
-  const focusOn = useCallback((stepId: string) => {
-    setTab("steps");
-    setFocus((f) => ({ id: stepId, n: (f?.n ?? 0) + 1 }));
-  }, []);
-  const [lastStep, setLastStep] = useState<string | null>(() => params.get("step"));
   const onSelect = useCallback(
     (stepId: string | null) => {
-      if (stepId) setLastStep(stepId);
       setParams(
         (p) => {
           const n = new URLSearchParams(p);
@@ -73,10 +35,6 @@ export default function TraceDetail() {
   const at = ordered.findIndex((t) => t.trace_id === id);
   const prev = first?.session_id && at > 0 ? ordered[at - 1] : undefined;
   const next = first?.session_id && at >= 0 && at < ordered.length - 1 ? ordered[at + 1] : undefined;
-
-  const root = trace?.roots[0];
-  const who = first?.user_id ? users.data?.get(first.user_id)?.email || users.data?.get(first.user_id)?.display_name || first.user_id : "";
-  const started = q.data?.spans.length ? new Date(Math.min(...q.data.spans.map((s) => s.start_ns)) / 1e6) : null;
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(q.data, null, 2)], { type: "application/json" });
@@ -143,30 +101,7 @@ export default function TraceDetail() {
         </div>
       </header>
 
-      {!/^[0-9a-f]{32}$/i.test(traceId) ? (
-        <TableEmpty title="Not a trace id" description="A trace id is 32 hexadecimal characters." />
-      ) : q.isLoading ? (
-        <TableLoading rows={10} />
-      ) : tracesDisabled(q.error) ? (
-        <TableEmpty title="No trace with this id" description="It may be past the retention, or traces are not stored on this gateway (TIDE_GATEWAY_TRACES)." />
-      ) : q.error ? (
-        <TableError title="Could not load the trace" onRetry={() => q.refetch()} />
-      ) : trace ? (
-        <>
-          {q.data?.truncated && <p className="mb-3 text-sm text-warning">This trace has more steps than the gateway returns at once; the latest ones are not shown.</p>}
-          <InsightStrip items={said} onFocus={focusOn} onErrors={() => setTab("errors")} />
-          <TraceTabs
-            trace={trace}
-            prices={prices}
-            windows={windows}
-            onFocus={focusOn}
-            tab={tab}
-            onTab={setTab}
-            selected={lastStep}
-            steps={<TraceWaterfall trace={trace} focus={focus} onSelect={onSelect} bare windowOf={windows} />}
-          />
-        </>
-      ) : null}
+      <TraceBody view={view} initialStep={params.get("step")} onSelect={onSelect} />
     </PageContainer>
   );
 }

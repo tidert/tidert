@@ -1,8 +1,11 @@
-const PALETTE = [1, 2, 3, 4, 5].map((n) => `hsl(var(--agent-${n}))`);
+const PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `hsl(var(--series-${n}))`);
+const OTHER_AGENT = "hsl(var(--series-other))";
 
 export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(4)}`);
 export const dur = (ms: number) =>
   ms >= 10000 ? `${(ms / 1000).toFixed(0)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : ms >= 9.95 ? `${Math.round(ms)}ms` : ms >= 1 ? `${ms.toFixed(1)}ms` : ms > 0 ? `${Math.round(ms * 1000)}µs` : "0ms";
+export const exactMs = (r: { latency_ms?: number | null; latency_ns?: number | null }) =>
+  r.latency_ns != null && r.latency_ns > 0 ? r.latency_ns / 1e6 : (r.latency_ms ?? 0);
 export const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
 
 /** Each agent keeps one colour across the trace: its bar, its model calls and its tools. */
@@ -14,10 +17,10 @@ export function agentColor(label: string): string {
 
 export const firstColor = PALETTE[0];
 
-/** Agents coloured in the order they first appear, so the first agent of a trace is always the first colour and two agents never share one until the palette runs out. */
+/** Agents coloured in the order they first appear, so the first agent of a trace is always the first colour; past the sixth, agents share the neutral colour and are told apart by their name. */
 export function orderedAgentColors(labels: string[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const l of labels) if (!out.has(l)) out.set(l, PALETTE[out.size % PALETTE.length]);
+  for (const l of labels) if (!out.has(l)) out.set(l, out.size < PALETTE.length ? PALETTE[out.size] : OTHER_AGENT);
   return out;
 }
 

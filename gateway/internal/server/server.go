@@ -25,6 +25,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/directory"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/oauthflow"
@@ -63,6 +64,7 @@ type Deps struct {
 	Traces        *traces.Store
 	Alerts        *alerts.Engine
 	Datasets      *datasets.Store
+	Live          *live.Hub
 }
 
 type Server struct {
@@ -160,7 +162,11 @@ func New(cfg config.Config, deps Deps) *Server {
 		APIKeyVerifier: deps.Verifier.APIKey(),
 	}
 
+	if deps.Live != nil {
+		chatHandler.Live = deps.Live.Registry
+	}
 	adminRoutes := &routes.AdminHandler{
+		Live:          deps.Live,
 		MaxDays:       cfg.AnalyticsMaxDays,
 		DB:            deps.DB,
 		Plans:         deps.Plans,
@@ -494,7 +500,6 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Get("/admin/usage/cache-stats", adminRoutes.UsageCacheStats)
 			pr.Get("/admin/usage/failover-stats", adminRoutes.UsageFailoverStats)
 			pr.Get("/admin/usage/served-by", adminRoutes.UsageServedBy)
-			pr.Get("/admin/usage/truncation-stats", adminRoutes.UsageTruncationStats)
 			pr.Get("/admin/usage/by-app", adminRoutes.UsageByApp)
 			pr.Get("/admin/usage/by-app/{app_id}/users", adminRoutes.UsageByAppUsers)
 			pr.Get("/admin/usage/by-app/{app_id}/agents", adminRoutes.UsageByAppAgents)

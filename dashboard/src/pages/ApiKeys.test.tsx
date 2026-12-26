@@ -53,6 +53,15 @@ describe("API Keys", () => {
     expect(screen.getByText("ci-runner")).toBeTruthy();
     expect(screen.queryByText("billing-sync")).toBeNull();
   });
+
+  it("does not invite to create a first key when other users already have some", () => {
+    yours.state = { data: [], isLoading: false, error: null };
+    render(<MemoryRouter><ApiKeys /></MemoryRouter>);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Your keys/ }));
+    expect(screen.getByText(/No key belongs to you yet/)).toBeTruthy();
+    expect(screen.queryByText("Create your first API key")).toBeNull();
+    yours.state = null;
+  });
 });
 
 describe("Sidebar", () => {

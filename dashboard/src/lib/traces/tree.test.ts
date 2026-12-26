@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildTrace, visibleRows, defaultOpen } from "./tree";
 import type { TraceSpan } from "@/lib/api/traces";
+import { orderedAgentColors } from "./format";
 
 const T = "4bf92f3577b34da6a3ce929d0e0e4736";
 const ms = (n: number) => 1_000_000_000_000 + n * 1e6;
@@ -236,10 +237,20 @@ describe("a tool's schema", () => {
 describe("agent colours", () => {
   it("gives the first agent of a trace the first colour and never one agent's colour to another", () => {
     const t = buildTrace(spans);
-    expect(t.colors.get("assistant")).toBe("hsl(var(--agent-1))");
-    expect(t.colors.get("mail_writer")).toBe("hsl(var(--agent-2))");
+    expect(t.colors.get("assistant")).toBe("hsl(var(--series-1))");
+    expect(t.colors.get("mail_writer")).toBe("hsl(var(--series-2))");
     const named = buildTrace([span("a", undefined, "agent turn", 0, 10, { attributes: { "tide.agent_id": "support-agent", "tide.turn_id": "x" } })]);
-    expect(named.colors.get("support-agent")).toBe("hsl(var(--agent-1))");
+    expect(named.colors.get("support-agent")).toBe("hsl(var(--series-1))");
+  });
+
+  it("never gives a seventh agent the colour of an earlier one: past six, agents share the neutral colour", () => {
+    const labels = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"];
+    const colors = orderedAgentColors(labels);
+    const firstSix = labels.slice(0, 6).map((l) => colors.get(l));
+    expect(new Set(firstSix).size).toBe(6);
+    expect(colors.get("a7")).toBe("hsl(var(--series-other))");
+    expect(colors.get("a8")).toBe("hsl(var(--series-other))");
+    expect(firstSix).not.toContain("hsl(var(--series-other))");
   });
 });
 

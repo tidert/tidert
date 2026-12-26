@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
+import { FlaskConical as GsFlaskConical, Split as GsSplit, Tag as GsTag } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { usdTick, Legend, dayLabel, grid, lineCursor, makeTip, margin, seriesColors, xAxis, yAxis } from "@/components/charts/kit";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { Paged } from "@/components/admin/Paged";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Button } from "@/components/ui/button";
 import { useExperiment, useExperiments, useVersionTrend, type VariantStats } from "@/lib/api/experiments";
-import { agentColor, dur, tok, usd } from "@/lib/traces/format";
+import { dur, exactMs, tok, usd } from "@/lib/traces/format";
 import { cn } from "@/lib/utils";
 import { PeriodControl } from "@/components/admin/PeriodControl";
 import { usePeriod, type Span } from "@/lib/period";
@@ -32,8 +35,8 @@ const ROWS: { label: string; value: (v: VariantStats) => number; show: (v: Varia
   { label: "Read from cache", value: (v) => v.cache_read_share, show: (v) => pct(v.cache_read_share), lowerIsBetter: false },
   { label: "Written to cache", value: (v) => v.cache_write_tokens, show: (v) => tok(v.cache_write_tokens) },
   { label: "Peak context", value: (v) => v.peak_prompt_tokens, show: (v) => tok(v.peak_prompt_tokens) },
-  { label: "Latency p50", value: (v) => v.latency_p50_ms, show: (v) => dur(v.latency_p50_ms) },
-  { label: "Latency p95", value: (v) => v.latency_p95_ms, show: (v) => dur(v.latency_p95_ms) },
+  { label: "Latency p50", value: (v) => exactMs({ latency_ms: v.latency_p50_ms, latency_ns: v.latency_p50_ns }), show: (v) => dur(exactMs({ latency_ms: v.latency_p50_ms, latency_ns: v.latency_p50_ns })) },
+  { label: "Latency p95", value: (v) => exactMs({ latency_ms: v.latency_p95_ms, latency_ns: v.latency_p95_ns }), show: (v) => dur(exactMs({ latency_ms: v.latency_p95_ms, latency_ns: v.latency_p95_ns })) },
   { label: "Errors", value: (v) => v.errors, show: (v) => String(v.errors) },
   { label: "Model calls", value: (v) => v.calls, show: (v) => v.calls.toLocaleString() },
 ];
@@ -43,6 +46,7 @@ export function ExperimentDetail() {
   const { name = "" } = useParams<{ name: string }>();
   const q = useExperiment(name);
   const variants = q.data?.variants ?? [];
+  const variantColors = seriesColors(variants.map((v) => v.variant));
   const [baseName, setBase] = useState("");
   const base = variants.find((v) => v.variant === baseName) ?? variants[0];
   const sessions = useMemo(() => {
@@ -82,7 +86,7 @@ export function ExperimentDetail() {
                   <th className="px-3 py-2.5 font-normal" />
                   {variants.map((v) => (
                     <th key={v.variant} className="px-3 py-2.5 text-right font-normal">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"><i className="h-2 w-2 rounded-full" style={{ background: agentColor(v.variant) }} />{v.variant || "(no variant)"}</span>
+                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"><i className="h-2 w-2 rounded-full" style={{ background: variantColors.get(v.variant) }} />{v.variant || "(no variant)"}</span>
                       <span className="block text-xs">{(v.versions ?? []).join(", ") || "—"} · {v.messages} messages</span>
                     </th>
                   ))}
@@ -154,22 +158,25 @@ function VersionTrend({ span }: { span: Span }) {
       row[v] = p.cost_per_message_usd;
       byDay.set(p.day, row);
     }
-    return { rows: [...byDay.values()], versions: [...vs] };
+    return { rows: [...byDay.values()].sort((a, b) => String(a.day).localeCompare(String(b.day))), versions: [...vs] };
   }, [q.data]);
+  const colors = seriesColors(versions);
   if (q.isLoading) return <TableLoading rows={4} />;
   if (!rows.length) return <TableEmpty title="No message with a version yet" description="Runtimes send their version with each model call; it appears here day by day." />;
   return (
-    <div className="h-72 rounded-xl border border-border bg-card p-3">
+    <div className="flex h-72 flex-col rounded-xl border border-border bg-card p-3">
+      <Legend items={versions.map((v) => ({ key: v, label: v, color: colors.get(v)! }))} className="mb-2" />
+      <div className="min-h-0 flex-1">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-          <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-          <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-          <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 12 }} formatter={(v: number, name: string) => [usd(v), `cost per message · ${name}`]} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          {versions.map((v) => <Line key={v} type="monotone" dataKey={v} stroke={agentColor(v)} strokeWidth={2} dot={{ r: 2 }} connectNulls />)}
+        <LineChart data={rows} margin={margin}>
+          <CartesianGrid {...grid} />
+          <XAxis dataKey="day" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+          <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
+          <Tooltip cursor={lineCursor} content={makeTip({ title: (d) => dayLabel(d), value: (v) => usd(v), name: (k) => k })} />
+          {versions.map((v) => <Line key={v} type="monotone" dataKey={v} stroke={colors.get(v)} strokeWidth={2} dot={rows.length <= 2 ? { r: 3, strokeWidth: 0, fill: colors.get(v) } : false} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} connectNulls isAnimationActive={false} />)}
         </LineChart>
       </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -185,7 +192,18 @@ export default function Experiments() {
       <VersionTrend span={control.period.span} />
       <h3 className="mb-2 mt-6 text-sm font-semibold">Experiments</h3>
       {q.isLoading ? <TableLoading rows={4} /> : q.error ? <TableError title="Could not load the experiments" onRetry={() => q.refetch()} /> : !(q.data?.experiments ?? []).length ? (
-        <TableEmpty title="No experiment yet" description="Replay conversations with runtimed replay, or run a runtime with TIDE_LLM_EXPERIMENT and TIDE_LLM_EXPERIMENT_VARIANT set." />
+        <GetStarted
+          icon={GsFlaskConical}
+          title="No experiment yet"
+          description="Calls sent with X-Runtime-Experiment and X-Runtime-Variant are grouped by experiment and compared variant by variant."
+          docs="operate#experiments"
+          features={[
+            { icon: GsSplit, title: "Variant against variant", text: "Calls, cost, tokens and latency side by side." },
+            { icon: GsTag, title: "Release by release", text: "Calls sent with X-Runtime-Version are plotted as cost per message." },
+          ]}
+        >
+          <CopyBlock code={'-H "X-Runtime-Experiment: new-prompt" \\\n-H "X-Runtime-Variant: b"'} />
+        </GetStarted>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Paged rows={q.data?.experiments ?? []}>{(page) => (

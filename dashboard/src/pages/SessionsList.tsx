@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link, useSearchParams } from "react-router-dom";
+import { PieChart, Gauge, ListOrdered } from "lucide-react";
 import { MessagesSquare, AlertTriangle, Database, Network, Search, X, Users } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { UserCell } from "@/components/admin/UserCell";
@@ -93,18 +95,22 @@ export default function SessionsList() {
               <Button
                 variant={groupBy === "session" ? "default" : "ghost"}
                 size="sm"
-                className="gap-1 rounded-none font-mono text-xs"
+                className="gap-1 rounded-none text-xs"
                 onClick={() => setGroupBy("session")}
+                aria-label="By session"
+                aria-pressed={groupBy === "session"}
               >
-                <MessagesSquare className="h-3 w-3" /> by session
+                <MessagesSquare className="h-3 w-3" /><span className="hidden sm:inline">By session</span>
               </Button>
               <Button
                 variant={groupBy === "user" ? "default" : "ghost"}
                 size="sm"
-                className="gap-1 rounded-none font-mono text-xs"
+                className="gap-1 rounded-none text-xs"
                 onClick={() => setGroupBy("user")}
+                aria-label="By user"
+                aria-pressed={groupBy === "user"}
               >
-                <Users className="h-3 w-3" /> by user
+                <Users className="h-3 w-3" /><span className="hidden sm:inline">By user</span>
               </Button>
             </div>
             {groupBy === "user" ? (
@@ -192,15 +198,26 @@ export default function SessionsList() {
           ))}
         </div>
       ) : (groupBy === "user" ? byUserSorted.length : sessions.length) === 0 ? (
-        <div className="mt-4 rounded-md border border-border/30 bg-card/20 p-6 text-center text-xs text-muted-foreground">
-          No sessions in {period.id === "custom" ? period.label : `the ${period.label}`}.
-        </div>
+        <GetStarted
+          icon={MessagesSquare}
+          title={`No conversation in ${period.id === "custom" ? period.label : `the ${period.label}`}`}
+          description="Each X-Runtime-Session-Id is one conversation, with its turns, agents, tokens and cost. The TideRT runtime sends it for you; any other client can add it."
+          docs="monitor#sessions"
+          features={[
+            { icon: MessagesSquare, title: "A whole conversation", text: "Every turn sent with the same session id, with its user, app and agents." },
+            { icon: PieChart, title: "Why it cost what it cost", text: "The answers the user saw against the calls the agent made for itself." },
+            { icon: Gauge, title: "Whether the cache worked", text: "And what could have been saved." },
+            { icon: ListOrdered, title: "Every model call in order", text: "With the context sent on each one and the cost of each message." },
+          ]}
+        >
+          <CopyBlock code={'-H "X-Runtime-Session-Id: demo-1"'} />
+        </GetStarted>
       ) : groupBy === "user" ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {((pageRows) => (
-          <TableScroll surface={false}>
+          <TableScroll surface={false} maxHeight="640px">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-card/95 text-left text-xs text-muted-foreground backdrop-blur">
                 <tr className="border-b border-border">
                   <SortHeader label="User" sortKey="user" sort={userSort} onSort={toggleUserSort} />
                   <SortHeader label="Conversations" sortKey="sessions" sort={userSort} onSort={toggleUserSort} align="right" />
@@ -214,13 +231,13 @@ export default function SessionsList() {
               <tbody>
                 {pageRows.map((g) => (
                   <tr key={g.user_id} className="border-b border-border/60 hover:bg-muted/40">
-                    <td className="px-3 py-2.5">{g.user_id !== "unknown" ? <UserCell user_id={g.user_id} variant="email" /> : <span className="text-muted-foreground">unknown</span>}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{g.sessions}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{g.events.toLocaleString()}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fmtBigInt(g.prompt_tokens + g.completion_tokens)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{usd(g.cost_usd)}</td>
-                    <td className={cn("px-3 py-2.5 text-right tabular-nums", g.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{g.errors}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">{g.last_seen_at ? new Date(g.last_seen_at).toLocaleString() : "—"}</td>
+                    <td className="px-3 py-2">{g.user_id !== "unknown" ? <UserCell user_id={g.user_id} variant="email" /> : <span className="text-muted-foreground">unknown</span>}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{g.sessions}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{g.events.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBigInt(g.prompt_tokens + g.completion_tokens)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{usd(g.cost_usd)}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums", g.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{g.errors}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">{g.last_seen_at ? new Date(g.last_seen_at).toLocaleString() : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -232,9 +249,9 @@ export default function SessionsList() {
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {((pageRows) => (
-          <TableScroll surface={false}>
+          <TableScroll surface={false} maxHeight="640px">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-card/95 text-left text-xs text-muted-foreground backdrop-blur">
                 <tr className="border-b border-border">
                   <th className="px-3 py-2 font-normal">Conversation</th>
                   <th className="px-3 py-2 font-normal">User</th>
@@ -250,22 +267,22 @@ export default function SessionsList() {
               <tbody>
                 {pageRows.map((s) => (
                   <tr key={s.session_id} className="border-b border-border/60 hover:bg-muted/40">
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-2">
                       <Link to={`/sessions/${encodeURIComponent(s.session_id)}`} className="inline-flex items-center gap-1.5 font-mono text-xs text-primary hover:underline" title={s.session_id}>
                         <MessagesSquare className="h-3.5 w-3.5 shrink-0" />
-                        {s.session_id.slice(0, 8)}
+                        {s.session_id.length > 14 ? `${s.session_id.slice(0, 8)}…` : s.session_id}
                       </Link>
                     </td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5">{s.user_id ? <UserCell user_id={s.user_id} variant="email" /> : <span className="text-muted-foreground">—</span>}</td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5 text-muted-foreground" title={s.app_id ?? undefined}>
+                    <td className="max-w-[220px] truncate px-3 py-2">{s.user_id ? <UserCell user_id={s.user_id} variant="email" /> : <span className="text-muted-foreground">—</span>}</td>
+                    <td className="max-w-[220px] truncate px-3 py-2 text-muted-foreground" title={s.app_id ?? undefined}>
                       {s.app_id ? <Link to={`/apps/${encodeURIComponent(s.app_id)}`} className="hover:text-foreground hover:underline">{s.app_id}</Link> : "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{s.events.toLocaleString()}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{s.distinct_agents}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{fmtBigInt(s.prompt_tokens + s.completion_tokens)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{usd(s.cost_usd)}</td>
-                    <td className={cn("px-3 py-2.5 text-right tabular-nums", s.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{s.errors}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-muted-foreground">{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "—"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{s.events.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{s.distinct_agents}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{fmtBigInt(s.prompt_tokens + s.completion_tokens)}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{usd(s.cost_usd)}</td>
+                    <td className={cn("px-3 py-2 text-right tabular-nums", s.errors > 0 ? "text-destructive" : "text-muted-foreground")}>{s.errors}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground">{s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "—"}</td>
                   </tr>
                 ))}
               </tbody>

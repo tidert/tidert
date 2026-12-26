@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useState } from "react";
 import { RefreshCw, Activity, Send, Database, Cpu, ChevronDown, ChevronRight, MessageSquare, Mic } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
@@ -92,7 +93,7 @@ export default function Diagnostics() {
       const r = await refresh.mutateAsync();
       toast({
         title: "Cache reloaded",
-        description: `plans=${r.plans_reloaded}  providers=${r.cache.providers}  models=${r.cache.models}  creds=${r.cache.credentials}  routes=${r.cache.routes}  in ${r.latency_ms}ms`,
+        description: `plans=${r.plans_reloaded}  providers=${r.cache.providers}  models=${r.cache.models}  creds=${r.cache.credentials}  routes=${r.cache.routes}  in ${dur(exactMs(r))}`,
       });
     } catch (e) {
       toast({ title: "Refresh failed", description: errMsg(e), variant: "destructive" });
@@ -235,7 +236,7 @@ export default function Diagnostics() {
           </Button>
           {refresh.data && (
             <div className="mt-3 rounded-md border border-border p-2 text-xs">
-              ✓ {refresh.data.latency_ms}ms — plans {refresh.data.plans_reloaded} ·
+              ✓ {dur(exactMs(refresh.data))} — plans {refresh.data.plans_reloaded} ·
               providers {refresh.data.cache.providers} ·
               creds {refresh.data.cache.credentials} ·
               models {refresh.data.cache.models} ·
@@ -462,7 +463,7 @@ export default function Diagnostics() {
                     <>
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className="font-mono text-xs">OK</Badge>
-                        <span className="text-muted-foreground">{chatResult.latency_ms}ms</span>
+                        <span className="text-muted-foreground">{dur(exactMs(chatResult))}</span>
                         <span className="text-muted-foreground">·</span>
                         <span>{chatResult.provider} / {chatResult.real_model}</span>
                         <span className="text-muted-foreground">·</span>
@@ -690,7 +691,7 @@ export default function Diagnostics() {
                     <>
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         <Badge variant="secondary" className="font-mono text-xs">OK</Badge>
-                        <span className="text-muted-foreground">{transcribeResult.latency_ms}ms</span>
+                        <span className="text-muted-foreground">{dur(exactMs(transcribeResult))}</span>
                         {transcribeResult.duration_seconds !== undefined && (
                           <>
                             <span className="text-muted-foreground">·</span>

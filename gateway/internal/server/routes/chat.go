@@ -30,6 +30,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/extension"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/messagenorm"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
@@ -126,6 +127,7 @@ type ChatHandler struct {
 	Health        *routehealth.Store
 	GlobalCost    *globalcost.Tracker
 	ProductCost   extension.CostSink
+	Live          *live.Registry
 }
 
 type usageAccumulator struct {
@@ -569,6 +571,8 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
+	liveID := h.Live.Begin(live.Call{SessionID: attr.SessionID, UserID: userIDFromCtx(r), AppID: attr.AppID, AgentID: attr.AgentID, Model: req.Model, Stream: req.Stream, Started: started})
+	defer h.Live.End(liveID)
 	if req.Stream {
 		body = nil
 		h.handleStream(w, r, bfCtx, bfReq, started, resolvedModel, attr)
@@ -1102,12 +1106,6 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 	}
 }
 
-// isRetriable reports whether a Bifrost upstream error should trigger
-// failover to the next priority route. Retriable = transient or capacity
-// errors that another credential might serve: 429, 5xx, network failures,
-// "unreachable". NOT retriable: 400 (bad request payload — same shape would
-// fail on any cred), 401/403 (cred-specific auth issues should propagate
-// so the operator sees the real cause).
 func isRetriable(bfErr *schemas.BifrostError) bool {
 	if bfErr == nil {
 		return false
@@ -1124,6 +1122,9 @@ func isRetriable(bfErr *schemas.BifrostError) bool {
 		return true
 	}
 	if code == 408 || code == 425 {
+		return true
+	}
+	if code == 401 || code == 402 || code == 403 {
 		return true
 	}
 	return false

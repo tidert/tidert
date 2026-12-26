@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type MouseEvent } from "react";
+import { TracePeek } from "@/components/traces/TracePeek";
+import { Coins, Layers, Waypoints, Wrench } from "lucide-react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
@@ -90,6 +93,31 @@ export default function TracesList() {
       return { value: x.session_id, label: `${who} · ${when} · ${usd(x.cost_usd)} · ${x.session_id.slice(0, 8)}` };
     });
 
+  const peek = params.get("peek");
+  const openPeek = useCallback(
+    (id: string | null) =>
+      setParams(
+        (p) => {
+          const n = new URLSearchParams(p);
+          if (id) n.set("peek", id);
+          else n.delete("peek");
+          return n;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  useEffect(() => {
+    if (peek) document.querySelector(`[data-trace-row="${peek}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [peek]);
+  const onRowClick = (e: MouseEvent<HTMLTableRowElement>, id: string) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("a,button") && !t.closest("[data-trace-open]")) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openPeek(peek === id ? null : id);
+  };
+
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
@@ -146,14 +174,35 @@ export default function TracesList() {
       {q.isLoading ? (
         <TableLoading rows={8} />
       ) : tracesDisabled(q.error) ? (
-        <TableEmpty
-          title="Traces are not stored on this gateway"
-          description="Set TIDE_GATEWAY_TRACES=true on the gateway and point the runtime's OTEL_EXPORTER_OTLP_ENDPOINT at it. See Deployment › Traces and sessions in the dashboard."
-        />
+        <GetStarted
+          icon={Waypoints}
+          title="Traces are off on this gateway"
+          description="Set TIDE_GATEWAY_TRACES=true and restart the gateway: every call is then recorded as a trace. TIDE_GATEWAY_TRACES_CONTENT=true also keeps the messages and the tool inputs and outputs."
+          docs="monitor#traces"
+          features={[
+            { icon: Waypoints, title: "Every step of a turn", text: "The model calls and tool calls one message caused, on a time axis." },
+            { icon: Coins, title: "What it cost", text: "Split by agent, by model, and between fresh input, cache and output." },
+            { icon: Layers, title: "The context, call by call", text: "Plotted against the model's window, with the share read from cache." },
+            { icon: Wrench, title: "Tools, models, failures", text: "Which tools fail, which models are slow, every failed step." },
+          ]}
+        >
+          <CopyBlock code={"TIDE_GATEWAY_TRACES=true\nTIDE_GATEWAY_TRACES_CONTENT=true"} />
+        </GetStarted>
       ) : q.error ? (
         <TableError title="Could not load traces" onRetry={() => q.refetch()} />
       ) : !q.data?.items.length ? (
-        <TableEmpty title="No trace in this window" description="Traces appear here a few seconds after a message is answered." />
+        <GetStarted
+          icon={Waypoints}
+          title="No trace in this window"
+          description="A trace appears here a few seconds after a call is answered. Widen the period, or send a call through the gateway."
+          docs="monitor#traces"
+          features={[
+            { icon: Waypoints, title: "Every step of a turn", text: "The model calls and tool calls one message caused, on a time axis." },
+            { icon: Coins, title: "What it cost", text: "Split by agent, by model, and between fresh input, cache and output." },
+            { icon: Layers, title: "The context, call by call", text: "Plotted against the model's window, with the share read from cache." },
+            { icon: Wrench, title: "Tools, models, failures", text: "Which tools fail, which models are slow, every failed step." },
+          ]}
+        />
       ) : (
         <>
           <TableScroll maxHeight="640px">
@@ -173,10 +222,20 @@ export default function TracesList() {
               </thead>
               <tbody>
                 {q.data.items.map((t) => (
-                  <tr key={t.trace_id} className="border-t border-border hover:bg-muted/40">
+                  <tr
+                    key={t.trace_id}
+                    data-peek-keep=""
+                    data-trace-row={t.trace_id}
+                    aria-selected={peek === t.trace_id}
+                    onClick={(e) => onRowClick(e, t.trace_id)}
+                    className={cn(
+                      "cursor-pointer border-t border-border transition-colors hover:bg-muted/40",
+                      peek === t.trace_id && "bg-primary/[0.06] shadow-[inset_2px_0_0_hsl(var(--primary))] hover:bg-primary/[0.08]",
+                    )}
+                  >
                     <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">{new Date(t.start_ns / 1e6).toLocaleString()}</td>
                     <td className="px-3 py-2">
-                      <Link to={`/traces/${t.trace_id}`} className="text-primary hover:underline">{t.name}</Link>
+                      <Link to={`/traces/${t.trace_id}`} data-trace-open="" className="font-medium text-foreground hover:underline">{t.name}</Link>
                       <span className="ml-2 font-mono text-xs text-muted-foreground">{t.trace_id.slice(0, 8)}</span>
                     </td>
                     <td className="px-3 py-2">{t.user_id ? <button type="button" onClick={() => pick("user_id", t.user_id!, ["session_id"])} className="max-w-[220px] truncate text-left hover:underline" title="Show only this user's traces">{users.data?.get(t.user_id)?.email || users.data?.get(t.user_id)?.display_name || t.user_id}</button> : "—"}</td>
@@ -191,6 +250,7 @@ export default function TracesList() {
               </tbody>
             </table>
           </TableScroll>
+          <TracePeek traceId={peek} items={q.data.items} onOpen={openPeek} onClose={() => openPeek(null)} />
           <Pager
             page={cursors.length}
             label={`${q.data.items.length} traces`}

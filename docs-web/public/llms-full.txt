@@ -5256,6 +5256,11 @@ The gateway tries the routes in priority order and returns the first answer.
 The `X-Runtime-Attempts` response header says how many routes it tried and
 `X-Runtime-Provider` which one answered.
 
+A route that fails is left for the next one at once when its provider is
+unreachable, too slow, overloaded (429, 5xx), or refuses its key (401, 403) or
+asks for payment (402). A request the provider finds invalid (400, 413, 422)
+would fail on any route, so it goes back to the caller.
+
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
 [category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
@@ -5265,7 +5270,9 @@ cooldown ends; the gateway looks at blocked routes every 5 seconds.
 
 Every minute the gateway also asks each provider for its model list with each
 active key. A key the provider refuses (401 or 403) or reports out of credit
-(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+(402) is blocked for 15 minutes, before a user's call reaches it. A call
+that meets such a key goes on to the model's next route, like a 429 or a 5xx;
+a model with a single route returns the provider's own status. You can also
 act by hand:
 
 | Action | Effect |
@@ -5296,7 +5303,8 @@ Both are set per [category](#categories).
 
 ![Credential categories: how each tier handles failures](/img/gateway/categories.webp)
 
-A category is a tier of credentials, with its own failure policy:
+A category is a tier of credentials, with its own failure policy. In the
+dashboard, categories are the **Tiers** tab of **Credentials**:
 
 | Category | Fails before block | Cooldown | Max attempts |
 | --- | --- | --- | --- |
@@ -5383,9 +5391,14 @@ recorded too, at no cost, with the reason.
 The top row sums the period: spend, requests, tokens (input, output and how
 much was read from the provider's cache) and active users. Below it, four tabs:
 
-- **Live** – calls in flight, calls per minute, spend and latency over the last
-  60 seconds, and the conversations that made a model call in the last
-  5 minutes.
+- **Live** – calls in progress, calls per minute, spend, latency and errors
+  over the last 60 seconds, and the conversations at work: a conversation shows
+  as soon as its first call starts, and stays for 5 minutes after its last one.
+  The gateway pushes this view every second from memory, so it costs nothing on
+  the path of a call. With several instances on one PostgreSQL database, each
+  instance shares its part through the database only while someone is
+  watching, and the view adds them up. The 5 most recent conversations show;
+  the Sessions page lists them all.
 - **Anomalies** – users whose spend yesterday was far from their usual level
   over the 14 days before.
 - **Spend cap** – progress towards the gateway-wide cap, when one is set
