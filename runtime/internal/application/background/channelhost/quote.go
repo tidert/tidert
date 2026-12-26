@@ -78,6 +78,9 @@ func (o outbound) words() string {
 	if t := o.Message.Template; t != nil {
 		words = append(words, templateWords(*t))
 	}
+	if kind := kindWords(o.Message); kind != "" {
+		words = append(words, kind)
+	}
 	return strings.Join(words, "\n")
 }
 

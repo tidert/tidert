@@ -148,7 +148,7 @@ func (h *Host) fileReplies(it cq.Item, a Answer) []cq.NewItem {
 }
 
 // deliverFile sends a file, or tells the person that it could not be sent.
-func (h *Host) deliverFile(ctx context.Context, it cq.Item, plugin *Supervisor, f heldFile, send func(channel.Message, string) error) error {
+func (h *Host) deliverFile(ctx context.Context, it cq.Item, plugin *Supervisor, kind channel.MessageType, f heldFile, send func(channel.Message, string) error) error {
 	err := func() error {
 		caps, err := plugin.Capabilities(ctx)
 		if err != nil {
@@ -175,7 +175,7 @@ func (h *Host) deliverFile(ctx context.Context, it cq.Item, plugin *Supervisor, 
 		if err := h.runtime.Download(ctx, it.Instance, person, f.Attachment, path); err != nil {
 			return err
 		}
-		return send(channel.Message{Type: channel.MessageFile, File: &channel.OutboundFile{Path: path, Name: f.Name, MIME: f.MIME}}, it.Key)
+		return send(channel.Message{Type: kind, File: &channel.OutboundFile{Path: path, Name: f.Name, MIME: f.MIME}}, it.Key)
 	}()
 	// The app learns that its own file was not sent. The person did not ask for it.
 	if err == nil || ctx.Err() != nil || f.Grant != "" || (channel.IsRetryable(err) && it.Attempts < h.set.MaxAttempts) {

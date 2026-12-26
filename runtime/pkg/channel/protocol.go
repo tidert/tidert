@@ -55,6 +55,10 @@ type Capabilities struct {
 	// SenderID is what the ids of senders are, when an app can know them before a person writes.
 	SenderID  SenderID `json:"sender_id,omitempty"`
 	Templates bool     `json:"templates,omitempty"`
+	// Sends are the types of messages the channel sends besides those its other capabilities announce. Since 1.3.
+	Sends []MessageType `json:"sends,omitempty"`
+	// Quotes says that send shows which message it answers, named by target.reply_to. Since 1.3.
+	Quotes bool `json:"quotes,omitempty"`
 	// ReplyWindowSeconds limits free messages after the person's last one. 0 means no limit.
 	ReplyWindowSeconds int `json:"reply_window_seconds,omitempty"`
 }
@@ -249,7 +253,8 @@ type Status struct {
 
 type Target struct {
 	ChatID string `json:"chat_id"`
-	// ReplyTo is the platform id of the message being answered, when the platform can quote it.
+	// ReplyTo is the message being answered, or reacted to: the id that send returned, or the id of the event that brought
+	// it. send receives it only from a host that saw quotes, or the type reaction, announced.
 	ReplyTo string `json:"reply_to,omitempty"`
 }
 
@@ -260,6 +265,14 @@ const (
 	MessageFile     MessageType = "file"
 	MessageChoices  MessageType = "choices"
 	MessageTemplate MessageType = "template"
+
+	// These are sent only to a channel that announces them. Since 1.3.
+	MessageLocation MessageType = "location"
+	MessageContact  MessageType = "contact"
+	// MessageSticker carries its picture in File.
+	MessageSticker MessageType = "sticker"
+	// MessageReaction puts Emoji on the message named by target.reply_to. Without an emoji it takes the reaction back.
+	MessageReaction MessageType = "reaction"
 )
 
 type Message struct {
@@ -268,6 +281,24 @@ type Message struct {
 	File     *OutboundFile `json:"file,omitempty"`
 	Choices  []Choice      `json:"choices,omitempty"`
 	Template *Template     `json:"template,omitempty"`
+	Location *Location     `json:"location,omitempty"`
+	Contact  *Contact      `json:"contact,omitempty"`
+	Emoji    string        `json:"emoji,omitempty"`
+}
+
+type Location struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Name      string  `json:"name,omitempty"`
+	Address   string  `json:"address,omitempty"`
+}
+
+type Contact struct {
+	Name string `json:"name"`
+	// Phone starts with + and the country code.
+	Phone   string `json:"phone"`
+	Email   string `json:"email,omitempty"`
+	Company string `json:"company,omitempty"`
 }
 
 type OutboundFile struct {

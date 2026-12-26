@@ -61,7 +61,7 @@ func (s *Service) channelRoutes(m *http.ServeMux) {
 				http.Error(w, err.Error(), http.StatusConflict)
 			case errors.Is(err, channelhost.ErrSenderID):
 				http.Error(w, err.Error(), http.StatusBadRequest)
-			case errors.Is(err, channelhost.ErrFileRefused), errors.Is(err, channelhost.ErrTemplateRefused), errors.Is(err, channelhost.ErrContextTooLarge):
+			case errors.Is(err, channelhost.ErrFileRefused), errors.Is(err, channelhost.ErrTemplateRefused), errors.Is(err, channelhost.ErrReactionRefused), errors.Is(err, channelhost.ErrContextTooLarge):
 				http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 			case errors.Is(err, channelhost.ErrSeveralSenders), errors.Is(err, channelhost.ErrAskOpen), errors.Is(err, channelhost.ErrPaused):
 				http.Error(w, err.Error(), http.StatusConflict)
@@ -252,12 +252,18 @@ func (s *Service) tell(r *http.Request) (any, error) {
 		Text     string                   `json:"text"`
 		Files    []channelhost.Attachment `json:"files"`
 		Template *channel.Template        `json:"template"`
+		Sticker  *channelhost.Attachment  `json:"sticker"`
+		Location *channel.Location        `json:"location"`
+		Contact  *channel.Contact         `json:"contact"`
+		Reaction *string                  `json:"reaction"`
+		ReplyTo  string                   `json:"reply_to"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
 		return nil, err
 	}
 	q := r.URL.Query()
-	return showTold(s.plugins.Tell(r.Context(), r.PathValue("project"), r.PathValue("instance"), q.Get("sender"), q.Get("user"), channelhost.Tell{ID: q.Get("id"), Text: in.Text, Files: in.Files, Template: in.Template}))
+	return showTold(s.plugins.Tell(r.Context(), r.PathValue("project"), r.PathValue("instance"), q.Get("sender"), q.Get("user"), channelhost.Tell{ID: q.Get("id"), Text: in.Text, Files: in.Files, Template: in.Template,
+		Sticker: in.Sticker, Location: in.Location, Contact: in.Contact, Reaction: in.Reaction, ReplyTo: in.ReplyTo}))
 }
 
 func (s *Service) askTurn(r *http.Request) (any, error) {

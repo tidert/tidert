@@ -237,6 +237,13 @@ Both are optional, since protocol 1.3. A channel that reports neither works as b
 | `file` | `file`: `path`, `name`, `mime`, `caption` | `files` |
 | `choices` | `text`, `choices`: a list of `id` and `label` | `choices` |
 | `template` | `template`: `name`, `language`, `params` | `templates` |
+| `location` | `location`: `latitude`, `longitude`, `name`, `address` | `sends: [location]` |
+| `contact` | `contact`: `name`, `phone`, `email`, `company` | `sends: [contact]` |
+| `sticker` | `file`, as above | `sends: [sticker]` |
+| `reaction` | `emoji`, for the message `target.reply_to`. No emoji: the reaction is taken back | `sends: [reaction]` |
+
+The last four exist since protocol 1.3. A channel that does not announce them receives none: the runtime sends a location
+and a contact as text, a sticker as a file, and refuses a reaction.
 
 ### When a message is not delivered
 
@@ -253,6 +260,8 @@ If the platform reports later that it could not deliver a message, give an event
 | `files.max_bytes` | You can send files. The largest size, for the files you send and those you fetch. |
 | `choices.max` | You can send buttons, up to this number. Without it, the runtime asks by number. |
 | `templates` | You can send messages that the platform approved before |
+| `sends` | The other types you can send: `location`, `contact`, `sticker`, `reaction` |
+| `quotes` | You can show which message is answered. `send` then has `target.reply_to`: an id you returned, or the `id` of an event you gave |
 | `reply_window_seconds` | How long the platform takes free messages after the person last wrote. After it, the runtime sends the app's template and keeps the message until the person writes |
 | `typing` | You can show that an answer is being written. `target.reply_to` is the message being answered |
 | `typing_seconds` | How long the platform shows it after one call. The host calls again before the end. By default, every 5 seconds |
