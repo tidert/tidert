@@ -151,8 +151,8 @@ function VersionTrend({ span }: { span: Span }) {
     const byDay = new Map<string, Record<string, number | string>>();
     const vs = new Set<string>();
     for (const p of q.data?.points ?? []) {
-      if (!p.messages) continue;
-      const v = p.version || "unknown";
+      if (!p.messages || !p.version) continue;
+      const v = p.version;
       vs.add(v);
       const row = byDay.get(p.day) ?? { day: p.day };
       row[v] = p.cost_per_message_usd;

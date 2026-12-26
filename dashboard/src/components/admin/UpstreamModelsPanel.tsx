@@ -1,21 +1,11 @@
-/**
- * UpstreamModelsPanel - lazy-loaded list of models a provider's API
- * exposes (live introspection via the gateway's
- * /admin/providers/{slug}/upstream-models endpoint).
- *
- * Used in two places:
- *   1. Providers page - expandable per row so the operator can
- *      inspect what's available without leaving the catalogue.
- *   2. Models page (Add form) - same data backs the datalist
- *      autocomplete so picking a real_model_id is one click.
- *
- * Click a model id to copy it to the clipboard (handy when porting
- * to the Add Model form). Cached 5 min via react-query.
- */
 import { useMemo, useState } from "react";
 import { AlertTriangle, Copy, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useUpstreamModels } from "@/lib/api/config";
+import { useModels, useUpstreamModels } from "@/lib/api/config";
+import { useAddProviderModels, type AddProviderModelsResult } from "@/lib/api/pricing";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 
 const FRIENDLY_REASONS: Record<string, string> = {
@@ -42,21 +32,21 @@ export function UpstreamModelsPanel({
   enabled = true,
   compact = false,
   onPick,
+  canAdd = false,
 }: {
   slug: string;
-  /** Defer the network call until the parent really needs it (e.g.
-   *  when the row gets expanded). */
   enabled?: boolean;
-  /** Tighter spacing for inline use in dialogs / forms. */
   compact?: boolean;
-  /** When set, every row shows an extra "+" button — clicking it
-   *  fires this callback (typically: navigate to the Add Model
-   *  form with the id and provider pre-filled). The default
-   *  click-to-copy behavior is preserved. */
   onPick?: (modelId: string) => void;
+  canAdd?: boolean;
 }) {
   const q = useUpstreamModels(slug, enabled);
+  const existing = useModels();
+  const add = useAddProviderModels();
   const [filter, setFilter] = useState("");
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [result, setResult] = useState<AddProviderModelsResult | null>(null);
+  const taken = useMemo(() => new Set((existing.data?.rows ?? []).map((m) => m.alias)), [existing.data]);
 
   const rows = q.data?.rows ?? [];
   const reason = q.data?.reason;
@@ -111,6 +101,25 @@ export function UpstreamModelsPanel({
     }
   };
 
+  const toggle = (id: string) =>
+    setChosen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const addChosen = async () => {
+    try {
+      const r = await add.mutateAsync({ slug, models: [...chosen] });
+      setResult(r);
+      setChosen(new Set());
+      const priced = r.added.filter((a) => a.priced).length;
+      toast.success(`${r.added.length} model${r.added.length === 1 ? "" : "s"} added, ${priced} with a price from the public lists`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const containerCls = compact
     ? "flex flex-col gap-1.5 px-2 pt-2 pb-2"
     : "flex flex-col gap-2 px-3 pt-3 pb-3";
@@ -140,6 +149,14 @@ export function UpstreamModelsPanel({
             key={m.id}
             className="group flex items-center justify-between gap-2 px-2.5 py-1.5 transition-colors hover:bg-secondary/40"
           >
+            {canAdd && (
+              <Checkbox
+                aria-label={`Choose ${m.id}`}
+                checked={taken.has(m.id) || chosen.has(m.id)}
+                disabled={taken.has(m.id)}
+                onCheckedChange={() => toggle(m.id)}
+              />
+            )}
             <button
               type="button"
               onClick={() => void copy(m.id)}
@@ -148,6 +165,7 @@ export function UpstreamModelsPanel({
             >
               <span className="truncate font-mono text-xs">
                 {m.id}
+                {canAdd && taken.has(m.id) && <span className="ml-2 font-sans text-muted-foreground">added</span>}
               </span>
               {m.display_name && m.display_name !== m.id && (
                 <span className="truncate text-xs text-muted-foreground">
@@ -156,7 +174,7 @@ export function UpstreamModelsPanel({
               )}
             </button>
             <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-              {onPick && (
+              {onPick && !canAdd && (
                 <button
                   type="button"
                   onClick={() => onPick(m.id)}
@@ -183,9 +201,38 @@ export function UpstreamModelsPanel({
           </div>
         )}
       </div>
+      {canAdd && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" className="h-8" disabled={!chosen.size || add.isPending} onClick={() => void addChosen()}>
+            {add.isPending ? "Adding…" : chosen.size ? `Add ${chosen.size} model${chosen.size === 1 ? "" : "s"}` : "Choose models to add"}
+          </Button>
+          <span className="text-xs text-muted-foreground">Each is added under its own name, routed through every key of this provider, with its price when the public price lists have it.</span>
+        </div>
+      )}
+      {result && (
+        <div role="status" className="rounded-md border border-border p-2 text-xs">
+          {result.added.map((a) => (
+            <div key={a.alias} className="flex flex-wrap gap-x-2">
+              <span className="font-mono">{a.alias}</span>
+              <span className={a.priced ? "text-success" : "text-warning"}>
+                {a.priced ? "priced" : `no price yet: ${a.reason ?? "set it on Models"}`}
+              </span>
+            </div>
+          ))}
+          {result.skipped.map((s) => (
+            <div key={s.model} className="flex flex-wrap gap-x-2 text-muted-foreground">
+              <span className="font-mono">{s.model || "(empty)"}</span>
+              <span>skipped: {s.reason}</span>
+            </div>
+          ))}
+          {result.added.some((a) => !a.priced) && (
+            <Link to="/models" className="mt-1 inline-block underline underline-offset-2">Set the missing prices on Models</Link>
+          )}
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">
         {onPick
-          ? "Click + to add as alias · click row to copy · cached 5 min"
+          ? canAdd ? "Click a row to copy its id · cached 5 min" : "Click + to add as alias · click row to copy · cached 5 min"
           : "Click a row to copy the model id · cached 5 min · live data"}
       </p>
     </div>

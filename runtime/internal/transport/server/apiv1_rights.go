@@ -123,6 +123,8 @@ var v1Rights = []v1ScopedRoute{
 	{http.MethodGet, "/v1/users/{user}", v1ProjectKey, v1NotDelegated},
 	{http.MethodDelete, "/v1/users/{user}", v1ProjectKey, v1NotDelegated},
 	{http.MethodPost, "/v1/users/{user}/sign-out", v1ProjectKey, v1NotDelegated},
+	{http.MethodPut, "/v1/users/{user}/account-session", v1ProjectKey, v1NotDelegated},
+	{http.MethodDelete, "/v1/users/{user}/account-session", v1ProjectKey, v1NotDelegated},
 	{http.MethodPost, "/v1/users/{user}/launch", v1ProjectKey, v1NotDelegated},
 	{http.MethodPost, "/v1/users/{user}/token", v1ProjectKey, v1NotDelegated},
 	{http.MethodPut, "/v1/users/{user}/plan", v1ProjectKey, v1NotDelegated},

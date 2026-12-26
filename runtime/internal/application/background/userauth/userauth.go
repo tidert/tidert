@@ -67,8 +67,9 @@ type TokenResult struct {
 }
 
 type Client struct {
-	base string
-	hc   *http.Client
+	base       string
+	refreshURL string
+	hc         *http.Client
 }
 
 func NewClient(authURL string) *Client {
@@ -78,9 +79,18 @@ func NewClient(authURL string) *Client {
 	}
 }
 
+func (c *Client) WithRefreshURL(u string) *Client {
+	c.refreshURL = strings.TrimSpace(u)
+	return c
+}
+
 func (c *Client) Refresh(ctx context.Context, refreshToken string) (TokenResult, error) {
 	body, _ := json.Marshal(map[string]string{"refresh_token": refreshToken})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/auth/refresh", bytes.NewReader(body))
+	target := c.base + "/auth/refresh"
+	if c.refreshURL != "" {
+		target = c.refreshURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(body))
 	if err != nil {
 		return TokenResult{}, err
 	}

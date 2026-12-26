@@ -2,11 +2,13 @@ package pricecatalog
 
 import (
 	"math"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/tidert/tidert/gateway/internal/models"
+	"github.com/tidert/tidert/gateway/internal/providercatalog"
 )
 
 type Catalog struct {
@@ -97,6 +99,11 @@ func seller(m Model) string {
 		}
 	}
 	if host != "" {
+		if u, err := url.Parse(host); err == nil {
+			if p, ok := providercatalog.ByHost(u.Hostname()); ok && p.Prices != "" {
+				return p.Slug
+			}
+		}
 		return ""
 	}
 	for _, s := range []string{strings.ToLower(m.Compat), strings.ToLower(m.ProviderSlug)} {
@@ -104,7 +111,20 @@ func seller(m Model) string {
 			return v
 		}
 	}
+	if p, ok := providercatalog.Find(strings.ToLower(m.ProviderSlug)); ok && p.Prices != "" {
+		return p.Slug
+	}
 	return ""
+}
+
+func sellerNames(who string) []string {
+	if s, ok := sellers[who]; ok {
+		return s
+	}
+	if p, ok := providercatalog.Find(who); ok && p.Prices != "" {
+		return []string{p.Prices}
+	}
+	return nil
 }
 
 var (
@@ -162,6 +182,11 @@ func keysFor(m Model, format string) []string {
 			if p, ok := litellmPrefix[who]; ok {
 				keys = append(keys, spellings(p+bare)...)
 				keys = append(keys, spellings(bare)...)
+			} else if names := sellerNames(who); len(names) > 0 {
+				keys = append(keys, spellings(names[0]+"/"+id)...)
+				keys = append(keys, spellings(names[0]+"/"+bare)...)
+				keys = append(keys, spellings(id)...)
+				keys = append(keys, spellings(bare)...)
 			}
 		}
 	}
@@ -171,7 +196,7 @@ func keysFor(m Model, format string) []string {
 func Lookup(m Model, catalogs []Catalog) (Price, bool) {
 	who := seller(m)
 	allowed := map[string]bool{}
-	for _, s := range sellers[who] {
+	for _, s := range sellerNames(who) {
 		allowed[s] = true
 	}
 	if len(allowed) == 0 {
