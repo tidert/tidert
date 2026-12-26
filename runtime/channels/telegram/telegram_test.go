@@ -347,6 +347,61 @@ func TestMessagesAreSentAsTelegramReadsThem(t *testing.T) {
 	}
 }
 
+func TestSendingTheOtherKinds(t *testing.T) {
+	t.Parallel()
+	f := fakeTelegram(t, func(r request) (int, string) {
+		if r.method == "setMessageReaction" {
+			return http.StatusOK, `{"ok":true,"result":true}`
+		}
+		return 0, ""
+	})
+	p := open(t, f)
+	send := func(m channel.Message, reply string) error {
+		_, err := p.Send(t.Context(), channel.SendParams{Instance: "one", Target: channel.Target{ChatID: "42", ReplyTo: reply}, Message: m})
+		return err
+	}
+	const quoted = `"reply_parameters":{"allow_sending_without_reply":true,"message_id":5}`
+	for _, c := range []struct {
+		m            channel.Message
+		method, want string
+	}{
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.5, Longitude: -2.5}}, "sendLocation", `{"chat_id":"42","latitude":48.5,"longitude":-2.5,` + quoted + `}`},
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.5, Longitude: -2.5, Name: "Club"}}, "sendVenue", `{"address":"Club","chat_id":"42","latitude":48.5,"longitude":-2.5,` + quoted + `,"title":"Club"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana Silva", Phone: "+44"}}, "sendContact", `{"chat_id":"42","first_name":"Ana","last_name":"Silva","phone_number":"+44",` + quoted + `}`},
+		{channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, "setMessageReaction", `{"chat_id":"42","message_id":5,"reaction":[{"emoji":"👍","type":"emoji"}]}`},
+		{channel.Message{Type: channel.MessageReaction}, "setMessageReaction", `{"chat_id":"42","message_id":5,"reaction":[]}`},
+	} {
+		if err := send(c.m, "42:5"); err != nil {
+			t.Errorf("%s: %v", c.method, err)
+			continue
+		}
+		all := f.seen(c.method)
+		if got, _ := json.Marshal(all[len(all)-1].body); string(got) != c.want {
+			t.Errorf("sent\n%s\nwant\n%s", got, c.want)
+		}
+	}
+	if err := send(channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana", Phone: "+44", Company: "A; B"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	all := f.seen("sendContact")
+	if card := all[len(all)-1].body["vcard"]; card != "BEGIN:VCARD\nVERSION:3.0\nFN:Ana\nN:;Ana;;;\nTEL:+44\nORG:A\\; B\nEND:VCARD" {
+		t.Errorf("the card: %q", card)
+	}
+	path := filepath.Join(t.TempDir(), "content")
+	if err := os.WriteFile(path, []byte("webp"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := send(channel.Message{Type: channel.MessageSticker, File: &channel.OutboundFile{Path: path, Name: "ok.webp", MIME: "image/webp"}}, "5"); err != nil {
+		t.Fatal(err)
+	}
+	if raw := f.seen("sendSticker")[0].raw; !strings.Contains(raw, `name="sticker"`) || !strings.Contains(raw, `"message_id":5`) {
+		t.Errorf("a sticker: %s", raw)
+	}
+	if err := send(channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, ""); err == nil || channel.IsRetryable(err) {
+		t.Errorf("a reaction to nothing: %v", err)
+	}
+}
+
 func TestAFileGoesAsWhatItIs(t *testing.T) {
 	t.Parallel()
 	f := fakeTelegram(t, func(r request) (int, string) {

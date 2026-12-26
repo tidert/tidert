@@ -2,10 +2,12 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -18,6 +20,7 @@ import (
 
 	bgchannels "github.com/tidert/tidert/runtime/internal/application/background/channels"
 	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/pkg/channel"
 )
 
@@ -109,6 +112,8 @@ func (d *Daemon) v1ChannelOp(w http.ResponseWriter, r *http.Request, p *v1Princi
 		v1Invalid(w, r, "context", "with the link's context, at most 16 KB of JSON")
 	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "template"):
 		v1Invalid(w, r, "template", "this channel has no template messages")
+	case status == http.StatusUnprocessableEntity && strings.Contains(refusal, "reactions"):
+		v1Invalid(w, r, "reaction", "this channel has no reactions")
 	case status == http.StatusUnprocessableEntity:
 		v1Invalid(w, r, "attachments", "this channel sends no file, or not one of this size")
 	case status == http.StatusConflict && strings.Contains(refusal, "answer first"):
@@ -259,6 +264,21 @@ func (d *Daemon) v1ChannelLinkCode(w http.ResponseWriter, r *http.Request) {
 	d.v1ChannelOp(w, r, p, http.MethodPost, "link-codes", url.Values{"user": {in.User}, "ttl": {strconv.Itoa(in.TTL)}}, v1About(in.Context))
 }
 
+// v1MaxMessageID bounds the platform's id of a message, as the channels store it.
+const v1MaxMessageID = 400
+
+// v1Location tells a place at 0 from one with no coordinates.
+type v1Location struct {
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
+	Name      string   `json:"name,omitempty"`
+	Address   string   `json:"address,omitempty"`
+}
+
+func (l v1Location) valid() bool {
+	return l.Latitude != nil && l.Longitude != nil && math.Abs(*l.Latitude) <= 90 && math.Abs(*l.Longitude) <= 180
+}
+
 // v1TellOnChannel sends a message the person did not ask for: a reminder, a result.
 func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 	p := v1ProjectOnly(w, r)
@@ -272,13 +292,37 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 		ID       string            `json:"client_message_id"`
 		Files    []v1Attachment    `json:"attachments"`
 		Template *channel.Template `json:"template"`
+		Sticker  *v1Attachment     `json:"sticker"`
+		Location *v1Location       `json:"location"`
+		Contact  *channel.Contact  `json:"contact"`
+		Reaction *string           `json:"reaction"`
+		ReplyTo  string            `json:"reply_to"`
 	}
 	if !v1Decode(w, r, &in) || !v1Addressee(w, r, in.User, in.Sender) || !v1TemplateNamed(w, r, in.Template) || !v1ClientID(w, r, in.ID) {
 		return
 	}
+	nothing := strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 && in.Template == nil && in.Sticker == nil && in.Location == nil && in.Contact == nil
 	switch {
-	case strings.TrimSpace(in.Text) == "" && len(in.Files) == 0 && in.Template == nil:
-		v1Invalid(w, r, "text", "give a text, attachments or a template")
+	case nothing && in.Reaction == nil:
+		v1Invalid(w, r, "text", "give a text, attachments, a template, a sticker, a location, a contact or a reaction")
+		return
+	case !nothing && in.Reaction != nil:
+		v1Invalid(w, r, "reaction", "a reaction is sent alone")
+		return
+	case in.Reaction != nil && in.ReplyTo == "":
+		v1Invalid(w, r, "reply_to", "name the message to react to")
+		return
+	case in.Reaction != nil && len(*in.Reaction) > 64:
+		v1Invalid(w, r, "reaction", "one emoji, or an empty text to take the reaction back")
+		return
+	case len(in.ReplyTo) > v1MaxMessageID:
+		v1Invalid(w, r, "reply_to", "at most 400 characters")
+		return
+	case in.Location != nil && !in.Location.valid():
+		v1Invalid(w, r, "location", "it needs a latitude from -90 to 90 and a longitude from -180 to 180")
+		return
+	case in.Contact != nil && (strings.TrimSpace(in.Contact.Name) == "" || strings.TrimSpace(in.Contact.Phone) == ""):
+		v1Invalid(w, r, "contact", "it needs a name and a phone")
 		return
 	case len(in.Text) > v1MaxContent:
 		v1Invalid(w, r, "text", "at most 100000 characters")
@@ -288,18 +332,30 @@ func (d *Daemon) v1TellOnChannel(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	lent := func(f sessionstore.BlobRef) map[string]any {
+		return map[string]any{"hash": f.Hash, "mime": f.Mime, "size": f.Size, "name": f.Name, "grant": d.fileGrant(p.Project.ID, f.Hash, time.Now().Add(fileGrantLasts))}
+	}
 	files := make([]map[string]any, len(refs))
 	for i, f := range refs {
 		if f.Name == "" {
 			v1Invalid(w, r, "attachments", "each file needs a name: the person sees it")
 			return
 		}
-		files[i] = map[string]any{"hash": f.Hash, "mime": f.Mime, "size": f.Size, "name": f.Name, "grant": d.fileGrant(p.Project.ID, f.Hash, time.Now().Add(fileGrantLasts))}
+		files[i] = lent(f)
+	}
+	sent := map[string]any{"text": in.Text, "files": files, "template": in.Template, "location": in.Location, "contact": in.Contact, "reaction": in.Reaction, "reply_to": in.ReplyTo}
+	if in.Sticker != nil {
+		sticker, ok := d.v1Attachments(w, r, []v1Attachment{*in.Sticker})
+		if !ok {
+			return
+		}
+		sticker[0].Name = cmp.Or(sticker[0].Name, "sticker.webp")
+		sent["sticker"] = lent(sticker[0])
 	}
 	if in.ID == "" {
 		in.ID = "msg_" + uuid.NewString()
 	}
-	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, map[string]any{"text": in.Text, "files": files, "template": in.Template})
+	d.v1ChannelOp(w, r, p, http.MethodPost, "messages", url.Values{"user": {in.User}, "sender": {in.Sender}, "id": {in.ID}}, sent)
 }
 
 // v1AskOnChannel has the agent work for a person who is not writing: a routine, or the rest of a task.
