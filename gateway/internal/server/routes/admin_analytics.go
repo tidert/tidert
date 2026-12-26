@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 func parseDays(r *http.Request, def, max int) int {
@@ -1825,8 +1828,8 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	rowDim, colDim := firstNonEmpty(q.Get("row"), q.Get("rows"), "provider"), firstNonEmpty(q.Get("col"), q.Get("cols"), "model")
-	rowExpr, ok1 := pivotDims[rowDim]
-	colExpr, ok2 := pivotDims[colDim]
+	_, ok1 := pivotDims[rowDim]
+	_, ok2 := pivotDims[colDim]
 	if !ok1 || !ok2 {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_dim", "row/col not valid"))
 		return
@@ -1836,8 +1839,7 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	value := firstNonEmpty(q.Get("value"), "requests")
-	val, ok := pivotValues[value]
-	if !ok {
+	if _, ok := pivotValues[value]; !ok {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_value", "value not valid"))
 		return
 	}
@@ -1859,28 +1861,36 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		args = append(args, aid)
 		where = append(where, fmt.Sprintf("app_id = $%d", len(args)))
 	}
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(`+rowExpr+`, 'unknown'), COALESCE(`+colExpr+`, 'unknown'),
+	res, err := runPivot(r.Context(), h.DB, rowDim, colDim, value, where, args, maxRows, maxCols, withOther)
+	if err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	res["days"] = win.Days()
+	res["available_dims"], res["available_values"] = pivotDimOrder, pivotValueOrder
+	writeJSON(w, http.StatusOK, res)
+}
+
+func runPivot(ctx context.Context, pool *db.Pool, rowDim, colDim, value string, where []string, args []any, maxRows, maxCols int, withOther bool) (map[string]any, error) {
+	val := pivotValues[value]
+	rows, err := pool.Query(ctx, `
+		SELECT COALESCE(`+pivotDims[rowDim]+`, 'unknown'), COALESCE(`+pivotDims[colDim]+`, 'unknown'),
 		       (`+val.num+`)::float8, (`+val.den+`)::float8
 		FROM gateway_usage_events
 		WHERE `+strings.Join(where, " AND ")+`
 		GROUP BY 1, 2
 	`, args...)
 	if err != nil {
-		writeDBError(w, r, err)
-		return
+		return nil, err
 	}
 	cells, err := scanPivotCells(rows, pivotTimeDims[rowDim], pivotTimeDims[colDim])
 	if err != nil {
-		writeDBError(w, r, err)
-		return
+		return nil, err
 	}
 	res := buildPivot(cells, val, pivotTimeDims[rowDim], pivotTimeDims[colDim], maxRows, maxCols, withOther)
-	res["days"] = win.Days()
 	res["row"], res["col"], res["value"] = rowDim, colDim, value
 	res["unit"], res["ratio"] = val.unit, val.ratio
-	res["available_dims"], res["available_values"] = pivotDimOrder, pivotValueOrder
-	writeJSON(w, http.StatusOK, res)
+	return res, nil
 }
 
 const pivotOther = "__other__"

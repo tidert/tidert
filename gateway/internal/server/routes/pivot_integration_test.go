@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
@@ -135,5 +136,51 @@ func TestPivot_EveryTotalIsTrueAndNothingIsHidden(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: status %d", qs, rec.Code)
 		}
+	}
+}
+
+func TestUsageMePivot_OnlyTheCallersCallsWithTrueTotals(t *testing.T) {
+	pool, ctx := dbtest.Open(t)
+	repo := db.NewUsageRepo(pool)
+	day := time.Now().UTC().Truncate(24 * time.Hour).Add(-24 * time.Hour)
+	ms := func(v int64) int64 { return v * int64(time.Millisecond) }
+	fail := "upstream"
+	for _, e := range []db.UsageEvent{
+		{UserID: "me", Model: "m1", LatencyMS: 100, LatencyNS: ms(100), At: day.Add(23*time.Hour + 30*time.Minute)},
+		{UserID: "me", Model: "m1", LatencyMS: 300, LatencyNS: ms(300), At: day.Add(25 * time.Hour)},
+		{UserID: "me", Model: "m1", LatencyMS: 5000, LatencyNS: ms(5000), ErrorClass: &fail, At: day.Add(25 * time.Hour)},
+		{UserID: "someone-else", Model: "m1", LatencyMS: 9000, LatencyNS: ms(9000), At: day.Add(25 * time.Hour)},
+	} {
+		e.Provider, e.Kind = "p", "chat"
+		if err := repo.Insert(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uh := &UserHandler{DB: pool, MaxDays: 365}
+	get := func(qs string) (int, pivotOut) {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/v1/usage/me/pivot?days=7&"+qs, nil).WithContext(auth.WithPrincipal(ctx, &auth.Principal{UserID: "me"}))
+		uh.UsageMePivot(rec, req)
+		var p pivotOut
+		_ = json.Unmarshal(rec.Body.Bytes(), &p)
+		return rec.Code, p
+	}
+	code, p := get("row=model&col=day&value=avg_latency_ms")
+	if code != http.StatusOK {
+		t.Fatalf("status %d", code)
+	}
+	if p.Grand == nil || *p.Grand != 200 {
+		t.Fatalf("average over the caller's successful calls only, got %v", p.Grand)
+	}
+	if len(p.ColKeys) != 2 || p.ColKeys[0] != day.Format(time.RFC3339) {
+		t.Fatalf("a call at 23:30 UTC belongs to its UTC day: %v", p.ColKeys)
+	}
+	_, p = get("row=model&col=day&value=requests")
+	if p.Grand == nil || *p.Grand != 3 {
+		t.Fatalf("another user's calls must never be counted: %v", p.Grand)
+	}
+	_, p = get("row=model&col=day&value=error_rate")
+	if p.Grand == nil || math.Abs(*p.Grand-1.0/3) > 1e-6 {
+		t.Fatalf("error rate %v", p.Grand)
 	}
 }

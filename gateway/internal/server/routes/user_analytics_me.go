@@ -22,27 +22,6 @@ func requireUserPrincipal(w http.ResponseWriter, r *http.Request) (string, bool)
 	return p.UserID, true
 }
 
-var allowedUserPivotDims = map[string]string{
-	"app_id":   "app_id",
-	"agent_id": "agent_id",
-	"model":    "model",
-	"day":      "date_trunc('day', created_at)::text",
-	"hour":     "date_trunc('hour', created_at)::text",
-	"week":     "date_trunc('week', created_at)::text",
-	"month":    "date_trunc('month', created_at)::text",
-}
-
-var allowedUserPivotValues = map[string]string{
-	"requests":       "COUNT(*)",
-	"tokens_total":   "COALESCE(SUM(prompt_tokens+completion_tokens), 0)",
-	"tokens_input":   "COALESCE(SUM(prompt_tokens), 0)",
-	"tokens_output":  "COALESCE(SUM(completion_tokens), 0)",
-	"cost_usd":       "COALESCE(SUM(total_cost_usd), 0)",
-	"avg_latency_ms": "COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)",
-	"errors":         "COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit')",
-	"cache_hits":     "COUNT(*) FILTER (WHERE cache_hit)",
-}
-
 func scrubUsageDetailEventForUser(e usageDetailEvent) map[string]any {
 	return map[string]any{
 		"id":                 strconv.FormatInt(e.id, 10),
@@ -1096,9 +1075,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	if colDim == "" {
 		colDim = "day"
 	}
-	rowExpr, ok1 := allowedUserPivotDims[rowDim]
-	colExpr, ok2 := allowedUserPivotDims[colDim]
-	if !ok1 || !ok2 {
+	if !userPivotDims[rowDim] || !userPivotDims[colDim] {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_dim", "row/col not valid"))
 		return
 	}
@@ -1110,8 +1087,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	if value == "" {
 		value = "requests"
 	}
-	valExpr, ok3 := allowedUserPivotValues[value]
-	if !ok3 {
+	if !userPivotValues[value] {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_value", "value not valid"))
 		return
 	}
@@ -1121,6 +1097,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	}
 	maxRows := parseCap(r, "max_rows", 30, 200)
 	maxCols := parseCap(r, "max_cols", 30, 200)
+	withOther := r.URL.Query().Get("others") == "1" || r.URL.Query().Get("others") == "true"
 
 	where := []string{"user_id = $1", "created_at >= $2", "created_at < $3"}
 	args := []any{uid, win.From, win.To}
@@ -1128,81 +1105,31 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 		args = append(args, aid)
 		where = append(where, fmt.Sprintf("app_id = $%d", len(args)))
 	}
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(`+rowExpr+`::text, 'unknown') AS r,
-		       COALESCE(`+colExpr+`::text, 'unknown') AS c,
-		       `+valExpr+`::float8 AS v
-		FROM gateway_usage_events
-		WHERE `+strings.Join(where, " AND ")+`
-		GROUP BY 1, 2 ORDER BY 1, 2
-	`, args...)
+	res, err := runPivot(r.Context(), h.DB, rowDim, colDim, value, where, args, maxRows, maxCols, withOther)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not compute pivot"))
 		return
 	}
-	defer rows.Close()
-	type cellRaw struct {
-		row, col string
-		value    float64
+	res["days"] = win.Days()
+	res["available_dims"] = userPivotDimOrder
+	res["available_values"] = userPivotValueOrder
+	writeJSON(w, http.StatusOK, res)
+}
+
+var userPivotDimOrder = []string{"app_id", "agent_id", "model", "day", "hour", "week", "month"}
+
+var userPivotValueOrder = []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "avg_latency_ms", "errors", "cache_hits", "cost_per_request", "error_rate"}
+
+var userPivotDims = setOf(userPivotDimOrder)
+
+var userPivotValues = setOf(userPivotValueOrder)
+
+func setOf(xs []string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
 	}
-	raw := []cellRaw{}
-	rowKeys := map[string]float64{}
-	colKeys := map[string]float64{}
-	grand := 0.0
-	for rows.Next() {
-		var rv, cv string
-		var v float64
-		if err := rows.Scan(&rv, &cv, &v); err == nil {
-			rounded := round6(v)
-			raw = append(raw, cellRaw{row: rv, col: cv, value: rounded})
-			rowKeys[rv] += rounded
-			colKeys[cv] += rounded
-			grand += rounded
-		}
-	}
-	truncatedRows := len(rowKeys) > maxRows
-	truncatedCols := len(colKeys) > maxCols
-	topRowKeys := topNKeys(rowKeys, maxRows)
-	topColKeys := topNKeys(colKeys, maxCols)
-	out := []map[string]any{}
-	for _, c := range raw {
-		if _, ok := topRowKeys[c.row]; !ok {
-			continue
-		}
-		if _, ok := topColKeys[c.col]; !ok {
-			continue
-		}
-		out = append(out, map[string]any{"row": c.row, "col": c.col, "value": c.value})
-	}
-	rowOut := map[string]float64{}
-	rkeysList := make([]string, 0, len(topRowKeys))
-	for k := range topRowKeys {
-		rowOut[k] = round6(rowKeys[k])
-		rkeysList = append(rkeysList, k)
-	}
-	colOut := map[string]float64{}
-	ckeysList := make([]string, 0, len(topColKeys))
-	for k := range topColKeys {
-		colOut[k] = round6(colKeys[k])
-		ckeysList = append(ckeysList, k)
-	}
-	sort.Strings(rkeysList)
-	sort.Strings(ckeysList)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"days":             win.Days(),
-		"row":              rowDim,
-		"col":              colDim,
-		"value":            value,
-		"cells":            out,
-		"row_totals":       rowOut,
-		"col_totals":       colOut,
-		"row_keys":         rkeysList,
-		"col_keys":         ckeysList,
-		"grand_total":      round6(grand),
-		"truncated":        truncatedRows || truncatedCols,
-		"available_dims":   []string{"app_id", "agent_id", "model", "day", "hour", "week", "month"},
-		"available_values": []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "avg_latency_ms", "errors", "cache_hits"},
-	})
+	return m
 }
 
 func (h *UserHandler) UsageMeCompareAliases(w http.ResponseWriter, r *http.Request) {
