@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
+import { SidebarResizeHandle, useSidebarWidth } from '@/components/admin/SidebarResize';
 import { AppSidebar, groups } from './AppSidebar';
 import { Moon, Search, Sun } from 'lucide-react';
 import { saveTheme, storedTheme, type Theme } from '@/lib/theme';
@@ -41,11 +42,12 @@ export default function AdminLayout() {
   const section = useSection();
   const [crumb, setCrumb] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   return (
     <HeaderSlotsContext.Provider value={{ section: section?.title, crumb, actions }}>
-    <SidebarProvider>
+    <SidebarProvider style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
       <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar />
+        <AppSidebar resize={<SidebarResizeHandle width={sidebarWidth} onWidth={setSidebarWidth} />} />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border/70 bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">

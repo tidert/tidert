@@ -189,3 +189,11 @@
     100% { box-shadow: 0 0 0 0 transparent; }
   }
 }
+
+body[data-sidebar-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+body[data-sidebar-resizing] .group\/sidebar-wrapper * {
+  transition: none !important;
+}

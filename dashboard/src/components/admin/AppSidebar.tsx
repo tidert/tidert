@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/admin/BrandMark';
 import { appConfig } from '@/lib/appConfig';
@@ -77,7 +78,7 @@ function useFiringRules() {
   return (q.data?.rules ?? []).filter((r) => r.enabled && r.state === 'firing').length;
 }
 
-export function AppSidebar() {
+export function AppSidebar({ resize }: { resize?: ReactNode } = {}) {
   const firing = useFiringRules();
   const { state } = useSidebar();
   const collapsed = state === 'collapsed';
@@ -149,6 +150,7 @@ export function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      {resize}
     </Sidebar>
   );
 }
