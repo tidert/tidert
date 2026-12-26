@@ -1,10 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Setup from "./Setup";
 import { SetupGate } from "@/components/admin/SetupGate";
 
-let setupState: { finished: boolean; skipped: boolean; has_account: boolean; database: { driver: string } } | undefined;
+let setupState:
+  | {
+      finished: boolean;
+      skipped: boolean;
+      has_account: boolean;
+      database: { driver: string; editable?: boolean };
+    }
+  | undefined;
+const chosen: unknown[] = [];
+let waited = 0;
 const created: unknown[] = [];
 const finished: boolean[] = [];
 let createError: Error | null = null;
@@ -20,37 +30,136 @@ vi.mock("@/lib/api/setup", () => ({
       return { username: "paul" };
     },
   }),
-  useFinishSetup: () => ({ isPending: false, mutateAsync: async (s: boolean) => { finished.push(s); } }),
+  useChooseDatabase: () => ({
+    isPending: false,
+    mutateAsync: async (b: { driver: string; url?: string }) => {
+      if (b.url?.includes("wrong"))
+        throw new Error("Postgres did not accept the connection");
+      chosen.push(b);
+      return { driver: b.driver, restart: true };
+    },
+  }),
+  waitForGateway: async () => {
+    waited++;
+  },
+  useFinishSetup: () => ({
+    isPending: false,
+    mutateAsync: async (s: boolean) => {
+      finished.push(s);
+    },
+  }),
 }));
 vi.mock("@/lib/api/config", () => ({
   useModels: () => ({ data: { rows: [] } }),
-  useProviders: () => ({ data: { rows: [{ slug: "ollama", name: "Ollama", archived_at: null, credential_count: 1 }] } }),
-  useCreateProvider: () => ({ isPending: false, mutateAsync: async () => ({}) }),
-  useCreateCredential: () => ({ isPending: false, mutateAsync: async () => ({}) }),
+  useProviders: () => ({
+    data: {
+      rows: [
+        {
+          slug: "ollama",
+          name: "Ollama",
+          archived_at: null,
+          credential_count: 1,
+        },
+      ],
+    },
+  }),
+  useCreateProvider: () => ({
+    isPending: false,
+    mutateAsync: async () => ({}),
+  }),
+  useCreateCredential: () => ({
+    isPending: false,
+    mutateAsync: async () => ({}),
+  }),
 }));
 vi.mock("@/components/admin/ProviderCatalogPicker", () => ({
   ProviderCatalogPicker: () => <div>catalogue</div>,
   host: (u: string) => u,
 }));
-vi.mock("@/components/admin/UpstreamModelsPanel", () => ({ UpstreamModelsPanel: ({ slug }: { slug: string }) => <div>models of {slug}</div> }));
+vi.mock("@/components/admin/UpstreamModelsPanel", () => ({
+  UpstreamModelsPanel: ({ slug }: { slug: string }) => (
+    <div>models of {slug}</div>
+  ),
+}));
 
 function at(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/setup" element={<Setup />} />
-        <Route path="/" element={<SetupGate><div>dashboard home</div></SetupGate>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/setup" element={<Setup />} />
+          <Route
+            path="/"
+            element={
+              <SetupGate>
+                <div>dashboard home</div>
+              </SetupGate>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
 describe("setup", () => {
   beforeEach(() => {
-    setupState = { finished: false, skipped: false, has_account: false, database: { driver: "sqlite" } };
+    setupState = {
+      finished: false,
+      skipped: false,
+      has_account: false,
+      database: { driver: "sqlite" },
+    };
     created.length = 0;
     finished.length = 0;
     createError = null;
+    chosen.length = 0;
+    waited = 0;
+  });
+
+  it("asks for the database first only when tide dev can change it", async () => {
+    at("/setup");
+    expect(screen.queryByText("Pick its database")).toBeNull();
+    setupState = {
+      ...setupState!,
+      database: { driver: "sqlite", editable: true },
+    };
+    at("/setup");
+    expect(screen.getByText("Pick its database")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Postgres/ }));
+    fireEvent.change(screen.getByLabelText("Postgres address"), {
+      target: { value: "mysql://x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByRole("alert").textContent).toContain("Postgres address");
+    fireEvent.change(screen.getByLabelText("Postgres address"), {
+      target: { value: "postgres://u:wrong@h/db" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "did not accept",
+    );
+    expect(chosen).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Postgres address"), {
+      target: { value: "postgres://u:p@h/db" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Create your account")).toBeTruthy();
+    expect(chosen).toEqual([
+      { driver: "postgres", url: "postgres://u:p@h/db" },
+    ]);
+    expect(waited).toBe(1);
+  });
+
+  it("keeps SQLite without restarting the gateway", async () => {
+    setupState = {
+      ...setupState!,
+      database: { driver: "sqlite", editable: true },
+    };
+    at("/setup");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Create your account")).toBeTruthy();
+    expect(chosen).toHaveLength(0);
   });
 
   it("opens before the dashboard until it is finished", () => {
@@ -63,32 +172,56 @@ describe("setup", () => {
 
   it("checks the account before sending it", async () => {
     at("/setup");
-    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "x" } });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "x" },
+    });
     fireEvent.click(screen.getByText("Create the account"));
     expect(screen.getByRole("alert").textContent).toContain("3 to 64");
-    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "Paul" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "short" } });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "Paul" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "short" },
+    });
     fireEvent.click(screen.getByText("Create the account"));
     expect(screen.getByRole("alert").textContent).toContain("12 characters");
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough password" } });
-    fireEvent.change(screen.getByLabelText("Confirm the password"), { target: { value: "a long enough passworD" } });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "a long enough password" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm the password"), {
+      target: { value: "a long enough passworD" },
+    });
     fireEvent.click(screen.getByText("Create the account"));
     expect(screen.getByRole("alert").textContent).toContain("differ");
     expect(created).toHaveLength(0);
-    fireEvent.change(screen.getByLabelText("Confirm the password"), { target: { value: "a long enough password" } });
+    fireEvent.change(screen.getByLabelText("Confirm the password"), {
+      target: { value: "a long enough password" },
+    });
     fireEvent.click(screen.getByText("Create the account"));
-    await waitFor(() => expect(created).toEqual([{ username: "paul", password: "a long enough password" }]));
+    await waitFor(() =>
+      expect(created).toEqual([
+        { username: "paul", password: "a long enough password" },
+      ]),
+    );
     expect(await screen.findByText("Pick a provider")).toBeTruthy();
   });
 
   it("shows the gateway's refusal", async () => {
     createError = new Error("an account already exists: sign in with it");
     at("/setup");
-    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "paul" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough password" } });
-    fireEvent.change(screen.getByLabelText("Confirm the password"), { target: { value: "a long enough password" } });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "paul" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "a long enough password" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm the password"), {
+      target: { value: "a long enough password" },
+    });
     fireEvent.click(screen.getByText("Create the account"));
-    expect((await screen.findByRole("alert")).textContent).toContain("already exists");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "already exists",
+    );
   });
 
   it("goes on with a provider already connected", async () => {

@@ -74,6 +74,9 @@ tide dev
   own:** the gateway must give the instance id it was started with, and the
   runtime must publish the key `tide dev` holds. Anything else on those ports
   stops it.
+- **The first launch** opens the [setup](/docs/gateway/access#the-first-launch-setup):
+  the gateway's database (SQLite by default, or your Postgres), your account,
+  a first provider with its key, then its models. Every step can be skipped.
 - **Run it again** while it runs: it opens the dashboard once more. Ctrl+C
   stops both. `tide status` and `tide chat` find its runtime without any
   setting.

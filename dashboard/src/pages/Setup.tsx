@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, ArrowRight, Check, KeyRound, Loader2, Server, Sparkles, UserRound } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, ArrowRight, Check, Database, KeyRound, Loader2, Server, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,11 +11,13 @@ import { UpstreamModelsPanel } from "@/components/admin/UpstreamModelsPanel";
 import { appConfig } from "@/lib/appConfig";
 import { useCreateCredential, useCreateProvider, useModels, useProviders } from "@/lib/api/config";
 import type { CatalogProvider } from "@/lib/api/providerCatalog";
-import { MIN_PASSWORD, useCreateAccount, useFinishSetup, useSetupState } from "@/lib/api/setup";
+import { MIN_PASSWORD, useChooseDatabase, useCreateAccount, useFinishSetup, useSetupState, waitForGateway } from "@/lib/api/setup";
 import { fillParams, paramLabel } from "@/pages/Providers";
 import { cn } from "@/lib/utils";
 
-type StepId = "account" | "provider" | "models" | "done";
+type StepId = "database" | "account" | "provider" | "models" | "done";
+
+const DATABASE_STEP = { id: "database" as const, title: "Its database", hint: "Where the gateway keeps its data", icon: Database };
 
 const STEPS: { id: StepId; title: string; hint: string; icon: typeof UserRound }[] = [
   { id: "account", title: "Your account", hint: "Sign in with a password", icon: UserRound },
@@ -54,6 +57,77 @@ function Footer({ onSkip, skipLabel = "Skip this step", children }: { onSkip?: (
       )}
       <div className="flex items-center gap-2">{children}</div>
     </div>
+  );
+}
+
+function DatabaseStep({ driver, onNext }: { driver: string; onNext: () => void }) {
+  const choose = useChooseDatabase();
+  const qc = useQueryClient();
+  const [pick, setPick] = useState<"sqlite" | "postgres">(driver === "postgres" ? "postgres" : "sqlite");
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (pick === "postgres" && !/^postgres(ql)?:\/\/.+/.test(url.trim())) return setError("Give a Postgres address such as postgres://user:password@host:5432/database");
+    if (pick === driver && pick === "sqlite") return onNext();
+    try {
+      const r = await choose.mutateAsync(pick === "postgres" ? { driver: "postgres", url: url.trim() } : { driver: "sqlite" });
+      if (r.restart) {
+        setRestarting(true);
+        await waitForGateway(Date.now());
+        await qc.invalidateQueries();
+      }
+      onNext();
+    } catch (exc) {
+      setError((exc as Error).message);
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  const option = (id: "sqlite" | "postgres", title: string, text: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={pick === id}
+      onClick={() => setPick(id)}
+      className={cn("grid gap-1 rounded-lg border px-4 py-3 text-left transition-colors", pick === id ? "border-foreground bg-muted/50" : "border-border hover:bg-muted/30")}
+    >
+      <span className="flex items-center justify-between text-sm font-medium">
+        {title} {driver === id && <span className="text-xs font-normal text-muted-foreground">in use</span>}
+      </span>
+      <span className="text-xs text-muted-foreground">{text}</span>
+    </button>
+  );
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <StepHeader title="Pick its database">Choose it first: the account, providers and traces you add next are kept there.</StepHeader>
+      <div className="grid max-w-xl gap-3">
+        {error && <Problem>{error}</Problem>}
+        <div role="radiogroup" aria-label="Database" className="grid gap-2 sm:grid-cols-2">
+          {option("sqlite", "SQLite", "A file in ~/.tide/dev, nothing to install. Right for one person on one machine.")}
+          {option("postgres", "Postgres", "Your own server. Right for a team, or to keep the data elsewhere.")}
+        </div>
+        {pick === "postgres" && (
+          <div className="grid gap-1.5 pt-2">
+            <Label htmlFor="setup-database-url">Postgres address</Label>
+            <Input id="setup-database-url" type="password" autoComplete="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="postgres://user:password@localhost:5432/tide" />
+            <p className="text-xs text-muted-foreground">Tested before it is saved, in a file only you can read. The gateway then restarts on it, empty.</p>
+          </div>
+        )}
+      </div>
+      <Footer onSkip={onNext}>
+        <Button type="submit" disabled={choose.isPending || restarting} className="gap-1.5">
+          {(choose.isPending || restarting) && <Loader2 className="h-4 w-4 animate-spin" />}
+          {restarting ? "Restarting the gateway…" : choose.isPending ? "Testing the connection…" : "Continue"}
+          {!choose.isPending && !restarting && <ArrowRight className="h-4 w-4" />}
+        </Button>
+      </Footer>
+    </form>
   );
 }
 
@@ -296,11 +370,14 @@ export default function Setup() {
   const navigate = useNavigate();
   const state = useSetupState();
   const finish = useFinishSetup();
-  const [step, setStep] = useState<StepId>("account");
+  const [step, setStep] = useState<StepId | null>(null);
   const [provider, setProvider] = useState<{ slug: string; name: string } | null>(null);
   const [accountMade, setAccountMade] = useState(false);
   const { name } = appConfig().brand;
-  const index = STEPS.findIndex((s) => s.id === step);
+  const editable = Boolean(state.data?.database?.editable);
+  const steps = useMemo(() => (editable ? [DATABASE_STEP, ...STEPS] : STEPS), [editable]);
+  const current = step ?? (editable ? "database" : "account");
+  const index = steps.findIndex((s) => s.id === current);
 
   const close = async (skipped: boolean) => {
     try {
@@ -334,7 +411,7 @@ export default function Setup() {
       <main className="mx-auto grid max-w-[1040px] gap-8 px-6 py-10 md:grid-cols-[240px_1fr]">
         <nav aria-label="Setup steps">
           <ol className="grid gap-1">
-            {STEPS.map((s, i) => {
+            {steps.map((s, i) => {
               const Icon = s.icon;
               const done = i < index;
               const current = i === index;
@@ -355,10 +432,11 @@ export default function Setup() {
           </ol>
         </nav>
         <section className="surface rounded-xl border border-border p-6 md:p-8">
-          {step === "account" && <AccountStep hasAccount={hasAccount} onNext={(created) => { if (created) setAccountMade(true); setStep("provider"); }} />}
-          {step === "provider" && <ProviderStep onNext={(slug, n) => { setProvider({ slug, name: n }); setStep("models"); }} onSkip={() => setStep("done")} />}
-          {step === "models" && provider && <ModelsStep slug={provider.slug} name={provider.name} onNext={() => setStep("done")} />}
-          {step === "done" && <DoneStep account={hasAccount} provider={provider?.name ?? null} onOpen={() => close(false)} busy={finish.isPending} />}
+          {current === "database" && <DatabaseStep driver={state.data?.database?.driver ?? "sqlite"} onNext={() => setStep("account")} />}
+          {current === "account" && <AccountStep hasAccount={hasAccount} onNext={(created) => { if (created) setAccountMade(true); setStep("provider"); }} />}
+          {current === "provider" && <ProviderStep onNext={(slug, n) => { setProvider({ slug, name: n }); setStep("models"); }} onSkip={() => setStep("done")} />}
+          {current === "models" && provider && <ModelsStep slug={provider.slug} name={provider.name} onNext={() => setStep("done")} />}
+          {current === "done" && <DoneStep account={hasAccount} provider={provider?.name ?? null} onOpen={() => close(false)} busy={finish.isPending} />}
         </section>
       </main>
     </div>

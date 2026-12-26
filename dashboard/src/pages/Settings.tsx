@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Lock, RefreshCw, RotateCcw, Send, XCircle } from "lucide-react";
 import { PageContainer, SectionHeader, StatCard } from "@/components/admin/Primitives";
 import { SearchPicker } from "@/components/admin/SearchPicker";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useRuntimeSettings, useUpdateRuntimeSetting, type RuntimeFlag, type SensitiveFlag } from "@/lib/api/settings";
 import { useDiagQuickChat, useDiagRefreshCache, useDiagSystem, type DiagQuickChatResult, type DiagRefreshResult } from "@/lib/api/diag";
 import { useModels, useRoutes } from "@/lib/api/config";
+import { useReopenSetup } from "@/lib/api/setup";
 import { dur, exactMs } from "@/lib/traces/format";
 
 const GROUPS: Record<string, { title: string; blurb: string }> = {
@@ -120,7 +121,39 @@ function GeneralPanel() {
           </div>
         </Panel>
       ))}
+      <SetupPanel />
     </div>
+  );
+}
+
+function SetupPanel() {
+  const reopen = useReopenSetup();
+  const navigate = useNavigate();
+  return (
+    <Panel
+      title="Setup"
+      blurb="Walk through the first-launch steps again: a provider, its key and its models. What is already set stays."
+      action={
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={reopen.isPending}
+          className="gap-1.5"
+          onClick={async () => {
+            try {
+              await reopen.mutateAsync();
+              navigate("/setup");
+            } catch (exc) {
+              toast({ title: "The setup did not open", description: (exc as Error).message, variant: "destructive" });
+            }
+          }}
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Run setup again
+        </Button>
+      }
+    >
+      {null}
+    </Panel>
   );
 }
 
