@@ -75,6 +75,7 @@ func (h *AdminHandler) ListExperiments(w http.ResponseWriter, r *http.Request) {
 		ORDER BY MAX(created_at) DESC
 	`, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -119,6 +120,7 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		WHERE m.experiment = $1 AND (u.experiment IS NULL OR u.experiment <> $1)
 	`, name)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -242,6 +244,7 @@ func (h *AdminHandler) UsageByVersion(w http.ResponseWriter, r *http.Request) {
 		ORDER BY day ASC
 	`, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -305,6 +308,7 @@ func (h *AdminHandler) AddExperimentSession(w http.ResponseWriter, r *http.Reque
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (experiment, session_id) DO UPDATE SET variant = excluded.variant, source_session_id = excluded.source_session_id
 	`, name, req.SessionID, req.Variant, source); err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not add the conversation to the experiment"))
 		return
 	}
@@ -317,6 +321,7 @@ func (h *AdminHandler) RemoveExperimentSession(w http.ResponseWriter, r *http.Re
 	}
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_experiment_sessions WHERE experiment = $1 AND session_id = $2`, pathParam(r, "experiment"), pathParam(r, "session"))
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not remove the conversation from the experiment"))
 		return
 	}
