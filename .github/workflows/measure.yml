@@ -1,0 +1,45 @@
+name: measure
+on: {push: {branches: [test/channel-kinds]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      pg:
+        image: postgres:17
+        env: {POSTGRES_PASSWORD: p}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    strategy: {fail-fast: false, matrix: {part: [red, compat, new, race, postgres, server]}}
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.part == 'red'
+        run: |
+          B=origin/feat/channel-quotes
+          git checkout $B -- channels/whatsapp/api.go channels/telegram/api.go internal/transport/server/apiv1_channels.go
+          sed -i 's/, \*out.File, send)/, *out.File, send)/; s/maxSticker+1/500<<10+1/; s/maxSticker + 1/500<<10 + 1/' channels/whatsapp/whatsapp_test.go
+          go test ./channels/... -run 'TestSendingTheOtherKinds' 2>&1 | cut -c1-300 | tail -40
+          go test ./internal/transport/server -run TestV1Channels_Routes 2>&1 | cut -c1-300 | tail -20
+      # The tests and the example channel as they were before replies and the new kinds.
+      - if: matrix.part == 'compat'
+        run: |
+          B=origin/feat/channel-visitors
+          D=internal/application/background/channelhost
+          git checkout $B -- pkg/channel/examples/echo channels/whatsapp/whatsapp_test.go channels/telegram/telegram_test.go internal/transport/server/apiv1_channel_routes_test.go $(git ls-tree --name-only $B $D/ | grep '_test.go$' | grep -v media_test.go)
+          rm $D/quote_test.go $D/kinds_test.go
+          git status --short
+          go test ./channels/... ./$D/... ./pkg/channel/... ./internal/application/background/...
+          go test ./internal/transport/server -run Channel
+      - if: matrix.part == 'new'
+        run: go vet ./channels/... ./pkg/channel/... ./internal/application/background/... ./internal/transport/server/ && go test ./channels/... ./pkg/channel/... ./internal/application/background/... ./internal/infrastructure/persistence/channelstore/... ./cmd/tide-background/...
+      - if: matrix.part == 'race'
+        run: go test -race ./channels/... ./internal/application/background/channelhost/
+      - if: matrix.part == 'postgres'
+        env: {TIDE_TEST_PG_DSN: "postgres://postgres:p@localhost:5432/postgres?sslmode=disable"}
+        run: go test ./internal/application/background/channelhost/ ./internal/infrastructure/persistence/channelstore/...
+      - if: matrix.part == 'server'
+        run: go test ./internal/transport/server/ -run V1
