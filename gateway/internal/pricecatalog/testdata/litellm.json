@@ -1,4 +1,11 @@
 {
+ "cerebras/llama-3.3-70b": {
+  "input_cost_per_token": 8.5e-07,
+  "litellm_provider": "cerebras",
+  "max_input_tokens": 128000,
+  "mode": "chat",
+  "output_cost_per_token": 1.2e-06
+ },
  "claude-haiku-4-5": {
   "cache_creation_input_token_cost": 1.25e-06,
   "cache_creation_input_token_cost_above_1hr": 2e-06,
@@ -60,6 +67,20 @@
   "supports_response_schema": true,
   "supports_tool_choice": true,
   "supports_vision": true
+ },
+ "command-a-03-2025": {
+  "input_cost_per_token": 2.5e-06,
+  "litellm_provider": "cohere_chat",
+  "max_input_tokens": 256000,
+  "mode": "chat",
+  "output_cost_per_token": 1e-05
+ },
+ "fireworks_ai/accounts/fireworks/models/deepseek-v3": {
+  "input_cost_per_token": 9e-07,
+  "litellm_provider": "fireworks_ai",
+  "max_input_tokens": 131072,
+  "mode": "chat",
+  "output_cost_per_token": 9e-07
  },
  "gemini-2.5-pro": {
   "cache_read_input_token_cost": 1.25e-07,
@@ -286,6 +307,22 @@
   "supports_vision": true,
   "supports_web_search": true
  },
+ "moonshot/kimi-k2.5": {
+  "cache_read_input_token_cost": 1e-07,
+  "input_cost_per_token": 6e-07,
+  "litellm_provider": "moonshot",
+  "max_input_tokens": 262144,
+  "mode": "chat",
+  "output_cost_per_token": 3e-06
+ },
+ "novita/deepseek/deepseek-v3.2": {
+  "cache_read_input_token_cost": 1.345e-07,
+  "input_cost_per_token": 2.69e-07,
+  "litellm_provider": "novita",
+  "max_input_tokens": 163840,
+  "mode": "chat",
+  "output_cost_per_token": 4e-07
+ },
  "sample_spec": {
   "code_interpreter_cost_per_session": 0.0,
   "computer_use_input_cost_per_1k_tokens": 0.0,
@@ -340,6 +377,13 @@
   "output_cost_per_token_batches": 0.0,
   "output_vector_size": 1536,
   "source": "https://developers.openai.com/api/docs/pricing"
+ },
+ "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo": {
+  "input_cost_per_token": 1.04e-06,
+  "litellm_provider": "together_ai",
+  "max_input_tokens": 131072,
+  "mode": "chat",
+  "output_cost_per_token": 1.04e-06
  },
  "vercel_ai_gateway/anthropic/claude-sonnet-4": {
   "cache_creation_input_token_cost": 3.75e-06,

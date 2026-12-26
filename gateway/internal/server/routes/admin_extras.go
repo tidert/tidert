@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/tidert/tidert/gateway/internal/providercatalog"
 	"io"
 	"net/http"
 	"os"
@@ -240,30 +241,16 @@ func (h *AdminHandler) GetProvider(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// canonicalBaseURLsByProvider mirrors the hardcoded defaults Python uses when
-// a provider row has no base_url but a known slug.
-var canonicalBaseURLsByProvider = map[string]string{
-	"openai":     "https://api.openai.com/v1",
-	"deepseek":   "https://api.deepseek.com/v1",
-	"xai":        "https://api.x.ai/v1",
-	"mistral":    "https://api.mistral.ai/v1",
-	"groq":       "https://api.groq.com/openai/v1",
-	"perplexity": "https://api.perplexity.ai",
-	"soniox":     "https://api.soniox.com/v1",
-	// OpenAI-compatible inference providers / aggregators. Without these
-	// entries the dashboard's "list upstream models" picker returns
-	// no_base_url and the user can't pick a real_model_id.
-	"nvidia_nim":   "https://integrate.api.nvidia.com/v1",
-	"together_ai":  "https://api.together.xyz/v1",
-	"fireworks_ai": "https://api.fireworks.ai/inference/v1",
-	"openrouter":   "https://openrouter.ai/api/v1",
-	"cerebras":     "https://api.cerebras.ai/v1",
-	"cohere":       "https://api.cohere.ai/compatibility/v1",
-	"hyperbolic":   "https://api.hyperbolic.xyz/v1",
-	"sambanova":    "https://api.sambanova.ai/v1",
-	"parasail":     "https://api.parasail.io/v1",
-	"featherless":  "https://api.featherless.ai/v1",
-	"huggingface":  "https://api-inference.huggingface.co/v1",
+var modelListBaseOverrides = map[string]string{
+	"cohere": "https://api.cohere.ai/compatibility/v1",
+	"soniox": "https://api.soniox.com/v1",
+}
+
+func canonicalBaseURLFor(slug string) string {
+	if u := modelListBaseOverrides[slug]; u != "" {
+		return u
+	}
+	return providercatalog.BaseURL(slug)
 }
 
 // canonicalGeminiBaseURL is the Google Generative Language API root for the
@@ -286,7 +273,7 @@ func buildUpstreamModelsRequest(slug, baseURL, compat, authType, apiKey string, 
 	case "openai", "openai_compat", transcribe.SonioxDialect:
 		canonical := baseURL
 		if canonical == "" {
-			canonical = canonicalBaseURLsByProvider[slug]
+			canonical = canonicalBaseURLFor(slug)
 		}
 		if canonical == "" {
 			return "", nil, false, "no_base_url"

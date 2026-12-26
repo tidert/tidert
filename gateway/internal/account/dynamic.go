@@ -209,17 +209,41 @@ func (a *DynamicAccount) GetConfiguredProviders() ([]schemas.ModelProvider, erro
 // in context, otherwise falls back to the static account, otherwise empty.
 func (a *DynamicAccount) GetKeysForProvider(ctx context.Context, providerKey schemas.ModelProvider) ([]schemas.Key, error) {
 	if resolved, ok := credentials.FromContext(ctx); ok && resolved.APIKey != "" {
-		return []schemas.Key{{
+		key := schemas.Key{
 			ID:     fmt.Sprintf("dyn-%s-%s", providerKey, resolved.CredentialID),
 			Value:  schemas.SecretVar{Val: resolved.APIKey},
 			Models: schemas.WhiteList{"*"},
 			Weight: 1.0,
-		}}, nil
+		}
+		a.addServerURL(&key, providerKey, resolved.BaseURL)
+		return []schemas.Key{key}, nil
 	}
 	if keys, err := a.fallback.GetKeysForProvider(ctx, providerKey); err == nil {
 		return keys, nil
 	}
 	return []schemas.Key{}, nil
+}
+
+func (a *DynamicAccount) addServerURL(key *schemas.Key, providerKey schemas.ModelProvider, routeBase string) {
+	if providerKey != schemas.Ollama && providerKey != schemas.SGL {
+		return
+	}
+	base := routeBase
+	if base == "" {
+		a.mu.RLock()
+		base = a.providers[string(providerKey)].BaseURL
+		a.mu.RUnlock()
+	}
+	base = strings.TrimSuffix(strings.TrimSuffix(base, "/"), "/v1")
+	if base == "" {
+		return
+	}
+	url := schemas.SecretVar{Val: base}
+	if providerKey == schemas.Ollama {
+		key.OllamaKeyConfig = &schemas.OllamaKeyConfig{URL: url}
+	} else {
+		key.SGLKeyConfig = &schemas.SGLKeyConfig{URL: url}
+	}
 }
 
 // GetConfigForProvider returns the provider's configuration, with room for the

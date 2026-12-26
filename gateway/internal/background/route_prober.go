@@ -3,6 +3,7 @@ package background
 import (
 	"context"
 	"encoding/json"
+	"github.com/tidert/tidert/gateway/internal/providercatalog"
 	"net/http"
 	"strings"
 	"time"
@@ -234,7 +235,7 @@ func probeOne(
 		// on whether the URL already has /v1.
 		canon := baseURL
 		if canon == "" {
-			canon = canonicalBaseURL(t.providerSlug)
+			canon = providercatalog.BaseURL(t.providerSlug)
 			if canon == "" {
 				return
 			}
@@ -304,26 +305,6 @@ func pickAPIKey(secret map[string]string) string {
 		if v != "" {
 			return v
 		}
-	}
-	return ""
-}
-
-// canonicalBaseURL provides the well-known default base_url for known slugs
-// when the DB doesn't set one (mirrors Python's bootstrap_seed defaults).
-func canonicalBaseURL(slug string) string {
-	switch slug {
-	case "openai":
-		return "https://api.openai.com/v1"
-	case "deepseek":
-		return "https://api.deepseek.com/v1"
-	case "xai":
-		return "https://api.x.ai/v1"
-	case "mistral":
-		return "https://api.mistral.ai/v1"
-	case "groq":
-		return "https://api.groq.com/openai/v1"
-	case "perplexity":
-		return "https://api.perplexity.ai"
 	}
 	return ""
 }

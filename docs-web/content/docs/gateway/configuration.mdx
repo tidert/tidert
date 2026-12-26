@@ -103,7 +103,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_PRICE_CATALOGS` | off | `on` uses the public catalogs (LiteLLM's price list and OpenRouter's model list). Or name them: `litellm,openrouter`, or `name=URL` for your own. |
+| `TIDE_GATEWAY_PRICE_CATALOGS` | on | The public price lists the gateway reads: LiteLLM's price list and OpenRouter's model list. It downloads them and sends nothing. `off` stops it; or name them: `litellm,openrouter`, or `name=URL` for your own. |
 | `TIDE_GATEWAY_PRICE_CHECK_S` | 21600 | How often prices are compared (every 6 hours). |
 | `TIDE_GATEWAY_PRICE_DRIFT_PERCENT` | 5 | A difference above this percentage is flagged. |
 

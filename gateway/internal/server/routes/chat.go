@@ -1399,16 +1399,22 @@ func hasFinishReason(chunk *schemas.BifrostStreamChunk) bool {
 }
 
 var rawCacheTokenExtractors = map[string]func([]byte) (int, int, bool){
-	"deepseek": extractPromptCacheHitTokens,
-	"zhipu":    extractPromptCacheHitTokens,
-	"zai":      extractPromptCacheHitTokens,
-	"glm":      extractPromptCacheHitTokens,
-	"moonshot": extractPromptCacheHitTokens,
-	"kimi":     extractPromptCacheHitTokens,
-	"xiaomi":   extractPromptCacheHitTokens,
-	"mimo":     extractPromptCacheHitTokens,
-	"yi":       extractPromptCacheHitTokens,
-	"01ai":     extractPromptCacheHitTokens,
+	"deepseek":    extractPromptCacheHitTokens,
+	"zhipu":       extractPromptCacheHitTokens,
+	"zai":         extractPromptCacheHitTokens,
+	"glm":         extractPromptCacheHitTokens,
+	"moonshot":    extractPromptCacheHitTokens,
+	"kimi":        extractPromptCacheHitTokens,
+	"xiaomi":      extractPromptCacheHitTokens,
+	"mimo":        extractPromptCacheHitTokens,
+	"yi":          extractPromptCacheHitTokens,
+	"01ai":        extractPromptCacheHitTokens,
+	"stepfun":     extractUsageCacheTokens,
+	"together_ai": extractUsageCacheTokens,
+	"qwen":        extractUsageCacheTokens,
+	"venice":      extractUsageCacheTokens,
+	"novita":      extractUsageCacheTokens,
+	"nscale":      extractUsageCacheTokens,
 }
 
 func needsRawResponseCapture(providerSlug string) bool {
@@ -1426,6 +1432,42 @@ func extractPromptCacheHitTokens(raw []byte) (int, int, bool) {
 		return 0, 0, false
 	}
 	return body.Usage.PromptCacheHitTokens, 0, true
+}
+
+func extractUsageCacheTokens(raw []byte) (int, int, bool) {
+	var body struct {
+		Usage struct {
+			CachedTokens         int `json:"cached_tokens"`
+			PromptCacheHitTokens int `json:"prompt_cache_hit_tokens"`
+			Details              struct {
+				CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+				CreatedCacheTokens       int `json:"created_cache_tokens"`
+				CacheCreationPrompt      int `json:"cache_creation_Prompt_tokens"`
+				CacheReadPrompt          int `json:"cache_read_Prompt_tokens"`
+			} `json:"prompt_tokens_details"`
+		} `json:"usage"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return 0, 0, false
+	}
+	u := body.Usage
+	read := max(u.CachedTokens, u.PromptCacheHitTokens, u.Details.CacheReadPrompt)
+	write := max(u.Details.CacheCreationInputTokens, u.Details.CreatedCacheTokens, u.Details.CacheCreationPrompt)
+	return read, write, read > 0 || write > 0
+}
+
+func fillCacheFromRaw(provider string, extra schemas.BifrostResponseExtraFields, read, write *int) {
+	if *read > 0 && *write > 0 {
+		return
+	}
+	if r, w, ok := fallbackCacheTokensFromRaw(provider, extra); ok {
+		if *read == 0 {
+			*read = r
+		}
+		if *write == 0 {
+			*write = w
+		}
+	}
 }
 
 func rawResponseBytes(raw any) []byte {
@@ -1478,13 +1520,7 @@ func accumulateUsage(acc *usageAccumulator, chunk *schemas.BifrostStreamChunk) {
 				acc.cacheWrite = u.PromptTokensDetails.CachedWriteTokens
 			}
 		}
-		if acc.cacheRead == 0 && acc.cacheWrite == 0 {
-			provider := string(chunk.BifrostChatResponse.ExtraFields.Provider)
-			if r, w, ok := fallbackCacheTokensFromRaw(provider, chunk.BifrostChatResponse.ExtraFields); ok {
-				acc.cacheRead = r
-				acc.cacheWrite = w
-			}
-		}
+		fillCacheFromRaw(string(chunk.BifrostChatResponse.ExtraFields.Provider), chunk.BifrostChatResponse.ExtraFields, &acc.cacheRead, &acc.cacheWrite)
 	}
 }
 
@@ -1530,13 +1566,7 @@ func (h *ChatHandler) recordResponseWithTrail(
 			event.CacheReadTokens = u.PromptTokensDetails.CachedReadTokens
 			event.CacheWriteTokens = u.PromptTokensDetails.CachedWriteTokens
 		}
-		if event.CacheReadTokens == 0 && event.CacheWriteTokens == 0 {
-			provider := string(resp.ExtraFields.Provider)
-			if r, w, ok := fallbackCacheTokensFromRaw(provider, resp.ExtraFields); ok {
-				event.CacheReadTokens = r
-				event.CacheWriteTokens = w
-			}
-		}
+		fillCacheFromRaw(string(resp.ExtraFields.Provider), resp.ExtraFields, &event.CacheReadTokens, &event.CacheWriteTokens)
 		if event.CacheWriteTokens == 0 {
 			if r, w := inlineCacheTokens(rawResponseBytes(resp.ExtraFields.RawResponse)); w > 0 {
 				event.CacheWriteTokens = w
@@ -1841,12 +1871,7 @@ func enrichResponseWithProviderAndCost(out map[string]any, resp *schemas.Bifrost
 		cacheRead = u.PromptTokensDetails.CachedReadTokens
 		cacheWrite = u.PromptTokensDetails.CachedWriteTokens
 	}
-	if cacheRead == 0 && cacheWrite == 0 {
-		provider := string(resp.ExtraFields.Provider)
-		if r, w, ok := fallbackCacheTokensFromRaw(provider, resp.ExtraFields); ok {
-			cacheRead, cacheWrite = r, w
-		}
-	}
+	fillCacheFromRaw(string(resp.ExtraFields.Provider), resp.ExtraFields, &cacheRead, &cacheWrite)
 	cost := m.ChargeFor(models.Usage{PromptTokens: u.PromptTokens, CompletionTokens: u.CompletionTokens, CacheReadTokens: cacheRead, CacheWriteTokens: cacheWrite, WebSearches: webSearchesIn(u)}, reportedCost(u, resp.ExtraFields)).Billed
 	if usage, ok := out["usage"].(map[string]any); ok {
 		usage["total_cost"] = cost
