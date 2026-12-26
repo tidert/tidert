@@ -11,6 +11,8 @@ import (
 	"github.com/tidert/tidert/gateway/internal/categories"
 	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/live"
+	"github.com/tidert/tidert/gateway/internal/models"
 	"github.com/tidert/tidert/gateway/internal/quota"
 	"github.com/tidert/tidert/gateway/internal/responsecache"
 	"github.com/tidert/tidert/gateway/internal/routehealth"
@@ -18,7 +20,9 @@ import (
 
 type AdminHandler struct {
 	MaxDays int
+	Live    *live.Hub
 	DB      *db.Pool
+	Models  *models.Repo
 	Plans   *quota.Registry
 	// Engine is the in-memory quota state. Admin write handlers call
 	// Engine.ClearBlock(userID) immediately after a successful DB

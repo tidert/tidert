@@ -26,7 +26,7 @@ Source: https://tidert.dev/docs
   </Card>
 </Cards>
 
-TideRT is not a new project. It has been developed for more than a year and already runs a good number of agents in production; its public history starts in December 2026, when it was open-sourced. In a [public benchmark](https://github.com/tidert/tidert/blob/main/runtime/bench/results/2026-12-23-github-runner.md) you can run yourself, one runtime on a 4-core machine carries 2,000 simultaneous conversations with no error, at 3 to 7 times the throughput of LangGraph on the same agent and model.
+TideRT is not a new project. It has been developed for more than a year and already runs a good number of agents in production; its public history starts in December 2026, when it was open-sourced. In a [public benchmark](https://github.com/tidert/tidert/blob/main/runtime/bench/results/2026-12-26-github-runner.md) you can run yourself, one runtime on a 4-core machine carries 5,000 simultaneous conversations with no error, at 2 to 4 times the throughput of LangGraph on Postgres and 5 to 12 times on SQLite, with the same agent and model.
 
 ## Your first agent in two minutes
 
@@ -4580,6 +4580,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_DASHBOARD` | `auto` | `on` serves the dashboard at `/dashboard/`, from the gateway itself. `off` never serves it. `auto` serves it only when the gateway listens on this machine alone (`127.0.0.1`, `::1` or `localhost`), so a gateway open to the network does not show it unless you ask. Any other value stops the start. |
 | `TIDE_GATEWAY_DASHBOARD_CONFIG` | | A JSON file served as the dashboard's `config.json` (brand, sign-in methods). Without it, the dashboard signs in with the admin key and calls this gateway. |
 | `TIDE_GATEWAY_CORS_ALLOW_ORIGINS` | local dashboard ports | Origins allowed to call the gateway from a browser, separated by commas. Add your dashboard's. |
+| `TIDE_GATEWAY_AUDIT_PREFIXES` | `/admin/,/v1/internal/,/v1/api-keys,/v1/projects/,/v1/billing/` | Paths whose changes (POST, PUT, PATCH, DELETE) are written to the audit log, separated by commas. `off` turns the log off. |
 | `TIDE_GATEWAY_MAX_REQUEST_BYTES` | 20 MB | Largest request body, in bytes. |
 | `TIDE_GATEWAY_READ_HEADER_S` | 10 | Longest time to read a request's headers. |
 | `TIDE_GATEWAY_READ_S` | 60 | Longest time to read a whole request. |
@@ -5391,9 +5392,14 @@ recorded too, at no cost, with the reason.
 The top row sums the period: spend, requests, tokens (input, output and how
 much was read from the provider's cache) and active users. Below it, four tabs:
 
-- **Live** – calls in flight, calls per minute, spend and latency over the last
-  60 seconds, and the conversations that made a model call in the last
-  5 minutes.
+- **Live** – calls in progress, calls per minute, spend, latency and errors
+  over the last 60 seconds, and the conversations at work: a conversation shows
+  as soon as its first call starts, and stays for 5 minutes after its last one.
+  The gateway pushes this view every second from memory, so it costs nothing on
+  the path of a call. With several instances on one PostgreSQL database, each
+  instance shares its part through the database only while someone is
+  watching, and the view adds them up. The 5 most recent conversations show;
+  the Sessions page lists them all.
 - **Anomalies** – users whose spend yesterday was far from their usual level
   over the 14 days before.
 - **Spend cap** – progress towards the gateway-wide cap, when one is set
@@ -5477,6 +5483,17 @@ them as `p50_ns`, `p95_ns`, `p99_ns`, `max_ns` and `first_token_p50_ns`,
 `p99_ms` and `max_ms`, the same values rounded to whole milliseconds. Calls
 recorded before this version kept only whole milliseconds, cut rather than
 rounded, and are counted as such.
+
+`GET /admin/usage/pivot` and `GET /v1/usage/me/pivot` (the caller's own calls,
+by app, agent, model and time only) cross two dimensions with `row`, `col` and
+`value`. Days, hours, weeks and months are cut in UTC and written in RFC 3339,
+like `2026-12-26T00:00:00Z`. A rate or an average (`avg_latency_ms`,
+`cost_per_request`, `error_rate`) is computed over all the calls of a cell or a
+total, and the answer says so with `ratio` and gives the `unit`; average time
+counts successful calls only. Rows and columns come biggest first, time in
+order. Past `max_rows` or `max_cols` (30 by default, up to 200), `hidden_rows`
+and `hidden_cols` say how many were left out; with `others=1` they are gathered
+in a row and a column named `__other__`, so every total matches its cells.
 
 ![Tokens by provider and by model, cost timeline and latency per provider](/img/gateway/usage-2.webp)
 
@@ -5564,18 +5581,44 @@ in `target`.
 
 ![Pivot table: tokens by provider and model](/img/gateway/pivot.webp)
 
-Cross any two dimensions (user, app, provider, model, day, served-by…) on any
-measure (cost, requests, tokens, errors, cache hits, failovers). The presets
-on top are the questions people ask most: cost per user and app, requests per
-app and day, tokens per provider and model.
+The **Pivot** tab of **Usage** crosses any two dimensions of every call: user,
+app, agent, end user, API key, model, provider, the provider that answered,
+kind of call, error, version, experiment, variant, hour, day, week or month.
+Each cell shows calls, cost, cost per call, tokens, average time, errors, error
+rate, cache hits or calls moved to another key, for the period chosen at the
+top of the page and, if you like, for one user or one app.
+
+The biggest rows and columns come first, days and hours in order, in UTC; past
+30 of them, the rest are gathered in **Other**, so a total always matches its
+cells. A total of a rate or an average is computed over all the calls it
+covers, never added up; average time counts successful calls only. The pivot
+you build is kept in the page address, so you can share it, and it exports to
+CSV or JSON. The presets are the questions people ask most.
 
 ### Compare
 
 ![Compare: re-price past traffic on other models](/img/gateway/compare.webp)
 
-Pick an alias and up to 12 other models: the gateway re-prices the alias's
-real traffic over the window at each candidate's prices, so you see what the
-same work would have cost elsewhere.
+Pick the model you use today and up to 20 others: the gateway reprices every
+call that model really served in the period with each candidate's prices, the
+way it bills: fresh input, cache reads and writes, output, audio, the price
+tier that applies to the size of each call, and the token multiplier. You see
+what the same work would have cost elsewhere, the difference with the model you
+use today, the cost per call, and the latency and error rate each candidate had
+on your own traffic.
+
+**Speed and reliability, by provider** puts every provider that answered these
+models side by side: calls and share, median and p95 time, time to the first
+token, output tokens per second, errors, and calls it handed to another
+provider. It marks the fastest, the quickest first token, the most tokens per
+second and the fewest errors among the providers with enough calls (20 by
+default, set on the page). Times count successful calls only.
+
+Narrow it to one app or one user. A model with no price set, or missing from the
+catalogue, is shown as such and never as free. Calls answered from the response
+cache cost nothing on any model; web searches and images are not repriced. No
+traffic is rerouted: a cheaper model can answer differently, so check its
+answers, with a replay for instance, before you switch.
 
 ### Experiments
 
@@ -5597,8 +5640,19 @@ agent, and shows each message beside what it cost and did the first time.
 
 ![Audit: the timeline of plan, model and provider changes](/img/gateway/audit.webp)
 
-The timeline of plan, model and provider changes: what was created, modified
-or removed, and when. It can be filtered by kind and exported.
+Every change made through the console or the admin API is written to the
+audit log: who made it (the account or the key), what it touched (the object
+and its id), the names of the fields sent, whether it went through, the
+address it came from, the client, and the instance that served it. Attempts
+that were refused, for a missing key or role, are kept too. Values are never
+stored, so no key or secret reaches the log. Entries are only ever added.
+
+The log covers the paths in `TIDE_GATEWAY_AUDIT_PREFIXES`: by default the admin
+API, the internal API, API keys, projects and billing. It is written in the
+background and adds nothing to model calls. Filter it by account, object,
+text or refused changes, open an entry for its details, and export it.
+Changes made before the log existed are not in it. The **Plan changes** tab
+keeps the full history of every user's plan.
 
 ## Diagnostics
 

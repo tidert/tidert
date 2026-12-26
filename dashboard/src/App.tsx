@@ -29,7 +29,6 @@ import Datasets, { DatasetDetail } from "./pages/Datasets";
 import TracesList from "./pages/TracesList";
 import TraceDetail from "./pages/TraceDetail";
 import ApiKeys from "./pages/ApiKeys";
-import Pivot from "./pages/Pivot";
 import Compare from "./pages/Compare";
 import Audit from "./pages/Audit";
 import NotFound from "./pages/NotFound.tsx";
@@ -91,7 +90,7 @@ const App = () => (
               <Route path="/datasets/:id" element={<DatasetDetail />} />
               <Route path="/traces/:traceId" element={<TraceDetail />} />
               <Route path="/api-keys" element={<ApiKeys />} />
-              <Route path="/pivot" element={<Pivot />} />
+              <Route path="/pivot" element={<Navigate to="/usage?tab=pivot" replace />} />
               <Route path="/compare" element={<Compare />} />
               <Route path="/audit" element={<Audit />} />
               {extensionRoutes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}

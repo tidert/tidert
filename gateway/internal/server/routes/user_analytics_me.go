@@ -23,27 +23,6 @@ func requireUserPrincipal(w http.ResponseWriter, r *http.Request) (string, bool)
 	return p.UserID, true
 }
 
-var allowedUserPivotDims = map[string]string{
-	"app_id":   "app_id",
-	"agent_id": "agent_id",
-	"model":    "model",
-	"day":      "date_trunc('day', created_at)::text",
-	"hour":     "date_trunc('hour', created_at)::text",
-	"week":     "date_trunc('week', created_at)::text",
-	"month":    "date_trunc('month', created_at)::text",
-}
-
-var allowedUserPivotValues = map[string]string{
-	"requests":       "COUNT(*)",
-	"tokens_total":   "COALESCE(SUM(prompt_tokens+completion_tokens), 0)",
-	"tokens_input":   "COALESCE(SUM(prompt_tokens), 0)",
-	"tokens_output":  "COALESCE(SUM(completion_tokens), 0)",
-	"cost_usd":       "COALESCE(SUM(total_cost_usd), 0)",
-	"avg_latency_ms": "COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)",
-	"errors":         "COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit')",
-	"cache_hits":     "COUNT(*) FILTER (WHERE cache_hit)",
-}
-
 func scrubUsageDetailEventForUser(e usageDetailEvent) map[string]any {
 	return map[string]any{
 		"id":                 strconv.FormatInt(e.id, 10),
@@ -1111,9 +1090,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	if colDim == "" {
 		colDim = "day"
 	}
-	rowExpr, ok1 := allowedUserPivotDims[rowDim]
-	colExpr, ok2 := allowedUserPivotDims[colDim]
-	if !ok1 || !ok2 {
+	if !userPivotDims[rowDim] || !userPivotDims[colDim] {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_dim", "row/col not valid"))
 		return
 	}
@@ -1125,8 +1102,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	if value == "" {
 		value = "requests"
 	}
-	valExpr, ok3 := allowedUserPivotValues[value]
-	if !ok3 {
+	if !userPivotValues[value] {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_value", "value not valid"))
 		return
 	}
@@ -1136,6 +1112,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	}
 	maxRows := parseCap(r, "max_rows", 30, 200)
 	maxCols := parseCap(r, "max_cols", 30, 200)
+	withOther := r.URL.Query().Get("others") == "1" || r.URL.Query().Get("others") == "true"
 
 	where := []string{"user_id = $1", "created_at >= $2", "created_at < $3"}
 	args := []any{uid, win.From, win.To}
@@ -1143,82 +1120,32 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 		args = append(args, aid)
 		where = append(where, fmt.Sprintf("app_id = $%d", len(args)))
 	}
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(`+rowExpr+`::text, 'unknown') AS r,
-		       COALESCE(`+colExpr+`::text, 'unknown') AS c,
-		       `+valExpr+`::float8 AS v
-		FROM gateway_usage_events
-		WHERE `+strings.Join(where, " AND ")+`
-		GROUP BY 1, 2 ORDER BY 1, 2
-	`, args...)
+	res, err := runPivot(r.Context(), h.DB, rowDim, colDim, value, where, args, maxRows, maxCols, withOther)
 	if err != nil {
 		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not compute pivot")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not compute pivot"))
 		return
 	}
-	defer rows.Close()
-	type cellRaw struct {
-		row, col string
-		value    float64
+	res["days"] = win.Days()
+	res["available_dims"] = userPivotDimOrder
+	res["available_values"] = userPivotValueOrder
+	writeJSON(w, http.StatusOK, res)
+}
+
+var userPivotDimOrder = []string{"app_id", "agent_id", "model", "day", "hour", "week", "month"}
+
+var userPivotValueOrder = []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "avg_latency_ms", "errors", "cache_hits", "cost_per_request", "error_rate"}
+
+var userPivotDims = setOf(userPivotDimOrder)
+
+var userPivotValues = setOf(userPivotValueOrder)
+
+func setOf(xs []string) map[string]bool {
+	m := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		m[x] = true
 	}
-	raw := []cellRaw{}
-	rowKeys := map[string]float64{}
-	colKeys := map[string]float64{}
-	grand := 0.0
-	for rows.Next() {
-		var rv, cv string
-		var v float64
-		if err := rows.Scan(&rv, &cv, &v); err == nil {
-			rounded := round6(v)
-			raw = append(raw, cellRaw{row: rv, col: cv, value: rounded})
-			rowKeys[rv] += rounded
-			colKeys[cv] += rounded
-			grand += rounded
-		}
-	}
-	truncatedRows := len(rowKeys) > maxRows
-	truncatedCols := len(colKeys) > maxCols
-	topRowKeys := topNKeys(rowKeys, maxRows)
-	topColKeys := topNKeys(colKeys, maxCols)
-	out := []map[string]any{}
-	for _, c := range raw {
-		if _, ok := topRowKeys[c.row]; !ok {
-			continue
-		}
-		if _, ok := topColKeys[c.col]; !ok {
-			continue
-		}
-		out = append(out, map[string]any{"row": c.row, "col": c.col, "value": c.value})
-	}
-	rowOut := map[string]float64{}
-	rkeysList := make([]string, 0, len(topRowKeys))
-	for k := range topRowKeys {
-		rowOut[k] = round6(rowKeys[k])
-		rkeysList = append(rkeysList, k)
-	}
-	colOut := map[string]float64{}
-	ckeysList := make([]string, 0, len(topColKeys))
-	for k := range topColKeys {
-		colOut[k] = round6(colKeys[k])
-		ckeysList = append(ckeysList, k)
-	}
-	sort.Strings(rkeysList)
-	sort.Strings(ckeysList)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"days":             win.Days(),
-		"row":              rowDim,
-		"col":              colDim,
-		"value":            value,
-		"cells":            out,
-		"row_totals":       rowOut,
-		"col_totals":       colOut,
-		"row_keys":         rkeysList,
-		"col_keys":         ckeysList,
-		"grand_total":      round6(grand),
-		"truncated":        truncatedRows || truncatedCols,
-		"available_dims":   []string{"app_id", "agent_id", "model", "day", "hour", "week", "month"},
-		"available_values": []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "avg_latency_ms", "errors", "cache_hits"},
-	})
+	return m
 }
 
 func (h *UserHandler) UsageMeCompareAliases(w http.ResponseWriter, r *http.Request) {
@@ -1226,111 +1153,19 @@ func (h *UserHandler) UsageMeCompareAliases(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	source := strings.TrimSpace(r.URL.Query().Get("source"))
-	candidatesRaw := strings.TrimSpace(r.URL.Query().Get("candidates"))
-	if source == "" || candidatesRaw == "" {
-		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "source and candidates are required"))
+	source, candidates, ok := compareParams(w, r)
+	if !ok {
 		return
 	}
-	candidates := splitCSV(candidatesRaw)
-	if len(candidates) > 20 {
-		candidates = candidates[:20]
-	}
-	win, okW := mustWindow(w, r, 30, h.MaxDays)
-	if !okW {
+	win, ok := mustWindow(w, r, 30, h.MaxDays)
+	if !ok {
 		return
 	}
-	var reqs, trans, promptTok, complTok, cacheRead, cacheWrite int64
-	var audioSecs, actualCost float64
-	err := h.DB.QueryRow(r.Context(), `
-		SELECT COUNT(*),
-		       COUNT(*) FILTER (WHERE kind='transcription'),
-		       COALESCE(SUM(prompt_tokens), 0),
-		       COALESCE(SUM(completion_tokens), 0),
-		       COALESCE(SUM(cache_read_tokens), 0),
-		       COALESCE(SUM(cache_write_tokens), 0),
-		       COALESCE(SUM(audio_seconds), 0)::float8,
-		       COALESCE(SUM(total_cost_usd), 0)::float8
-		FROM gateway_usage_events
-		WHERE user_id = $1 AND model = $2 AND created_at >= $3 AND created_at < $4
-	`, uid, source, win.From, win.Until()).Scan(&reqs, &trans, &promptTok, &complTok, &cacheRead, &cacheWrite, &audioSecs, &actualCost)
+	res, err := compareAliases(r.Context(), h.DB, h.Models, compareScope{UserID: uid, AppID: strings.TrimSpace(r.URL.Query().Get("app_id"))}, source, candidates, win)
 	if err != nil {
 		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not aggregate source traffic")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not aggregate source traffic"))
 		return
 	}
-	nonCached := promptTok - cacheRead - cacheWrite
-	if nonCached < 0 {
-		nonCached = 0
-	}
-	audioMinutes := audioSecs / 60.0
-
-	catalog := map[string]struct {
-		in, out, cr, cw, audio float64
-	}{}
-	if h.Models != nil {
-		if list, _, err := h.Models.ListAvailableWithGen(r.Context()); err == nil {
-			for _, m := range list {
-				catalog[m.Alias] = struct {
-					in, out, cr, cw, audio float64
-				}{
-					in:    m.CostPer1KInput,
-					out:   m.CostPer1KOutput,
-					cr:    m.CostPer1KCacheRead,
-					cw:    m.CostPer1KCacheWrite,
-					audio: m.CostPerMinuteAudio,
-				}
-			}
-		}
-	}
-
-	out := make([]map[string]any, 0, len(candidates))
-	for _, alias := range candidates {
-		p, found := catalog[alias]
-		if !found {
-			out = append(out, map[string]any{
-				"alias": alias, "provider": nil, "found": false,
-				"cost_usd": nil, "delta_usd": nil, "delta_pct": nil,
-			})
-			continue
-		}
-		chatCost := (float64(nonCached)/1000.0)*p.in +
-			(float64(complTok)/1000.0)*p.out +
-			(float64(cacheRead)/1000.0)*p.cr +
-			(float64(cacheWrite)/1000.0)*p.cw
-		audioCost := audioMinutes * p.audio
-		total := chatCost + audioCost
-		delta := total - actualCost
-		var deltaPct any
-		if actualCost > 0 {
-			deltaPct = round2((delta / actualCost) * 100.0)
-		}
-		out = append(out, map[string]any{
-			"alias":          alias,
-			"provider":       nil,
-			"found":          true,
-			"cost_usd":       round6(total),
-			"chat_cost_usd":  round6(chatCost),
-			"audio_cost_usd": round6(audioCost),
-			"delta_usd":      round6(delta),
-			"delta_pct":      deltaPct,
-		})
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"source": source,
-		"days":   win.Days(),
-		"volume": map[string]any{
-			"requests":                reqs,
-			"transcriptions":          trans,
-			"prompt_tokens":           promptTok,
-			"completion_tokens":       complTok,
-			"non_cached_input_tokens": nonCached,
-			"cache_read_tokens":       cacheRead,
-			"cache_write_tokens":      cacheWrite,
-			"audio_seconds":           round2(audioSecs),
-			"audio_minutes":           round4(audioMinutes),
-		},
-		"actual_cost_usd": round6(actualCost),
-		"candidates":      out,
-	})
+	writeJSON(w, http.StatusOK, res)
 }

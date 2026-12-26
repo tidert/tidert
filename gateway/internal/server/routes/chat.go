@@ -30,6 +30,7 @@ import (
 	"github.com/tidert/tidert/gateway/internal/db"
 	"github.com/tidert/tidert/gateway/internal/extension"
 	"github.com/tidert/tidert/gateway/internal/globalcost"
+	"github.com/tidert/tidert/gateway/internal/live"
 	"github.com/tidert/tidert/gateway/internal/messagenorm"
 	"github.com/tidert/tidert/gateway/internal/metrics"
 	"github.com/tidert/tidert/gateway/internal/models"
@@ -126,6 +127,7 @@ type ChatHandler struct {
 	Health        *routehealth.Store
 	GlobalCost    *globalcost.Tracker
 	ProductCost   extension.CostSink
+	Live          *live.Registry
 }
 
 type usageAccumulator struct {
@@ -569,6 +571,8 @@ func (h *ChatHandler) ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
+	liveID := h.Live.Begin(live.Call{SessionID: attr.SessionID, UserID: userIDFromCtx(r), AppID: attr.AppID, AgentID: attr.AgentID, Model: req.Model, Stream: req.Stream, Started: started})
+	defer h.Live.End(liveID)
 	if req.Stream {
 		body = nil
 		h.handleStream(w, r, bfCtx, bfReq, started, resolvedModel, attr)

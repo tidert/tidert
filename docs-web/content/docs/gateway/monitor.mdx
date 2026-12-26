@@ -42,9 +42,14 @@ recorded too, at no cost, with the reason.
 The top row sums the period: spend, requests, tokens (input, output and how
 much was read from the provider's cache) and active users. Below it, four tabs:
 
-- **Live** – calls in flight, calls per minute, spend and latency over the last
-  60 seconds, and the conversations that made a model call in the last
-  5 minutes.
+- **Live** – calls in progress, calls per minute, spend, latency and errors
+  over the last 60 seconds, and the conversations at work: a conversation shows
+  as soon as its first call starts, and stays for 5 minutes after its last one.
+  The gateway pushes this view every second from memory, so it costs nothing on
+  the path of a call. With several instances on one PostgreSQL database, each
+  instance shares its part through the database only while someone is
+  watching, and the view adds them up. The 5 most recent conversations show;
+  the Sessions page lists them all.
 - **Anomalies** – users whose spend yesterday was far from their usual level
   over the 14 days before.
 - **Spend cap** – progress towards the gateway-wide cap, when one is set
@@ -128,6 +133,17 @@ them as `p50_ns`, `p95_ns`, `p99_ns`, `max_ns` and `first_token_p50_ns`,
 `p99_ms` and `max_ms`, the same values rounded to whole milliseconds. Calls
 recorded before this version kept only whole milliseconds, cut rather than
 rounded, and are counted as such.
+
+`GET /admin/usage/pivot` and `GET /v1/usage/me/pivot` (the caller's own calls,
+by app, agent, model and time only) cross two dimensions with `row`, `col` and
+`value`. Days, hours, weeks and months are cut in UTC and written in RFC 3339,
+like `2026-12-26T00:00:00Z`. A rate or an average (`avg_latency_ms`,
+`cost_per_request`, `error_rate`) is computed over all the calls of a cell or a
+total, and the answer says so with `ratio` and gives the `unit`; average time
+counts successful calls only. Rows and columns come biggest first, time in
+order. Past `max_rows` or `max_cols` (30 by default, up to 200), `hidden_rows`
+and `hidden_cols` say how many were left out; with `others=1` they are gathered
+in a row and a column named `__other__`, so every total matches its cells.
 
 ![Tokens by provider and by model, cost timeline and latency per provider](/img/gateway/usage-2.webp)
 

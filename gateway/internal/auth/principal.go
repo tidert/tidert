@@ -26,7 +26,30 @@ var adminsWithoutSecondFactor sync.Map
 
 var principalKey = ctxKey{}
 
+type slotKey struct{}
+
+type Slot struct {
+	mu sync.Mutex
+	p  *Principal
+}
+
+func WithSlot(ctx context.Context) (context.Context, *Slot) {
+	s := &Slot{}
+	return context.WithValue(ctx, slotKey{}, s), s
+}
+
+func (s *Slot) Principal() *Principal {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.p
+}
+
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
+	if s, ok := ctx.Value(slotKey{}).(*Slot); ok && p != nil {
+		s.mu.Lock()
+		s.p = p
+		s.mu.Unlock()
+	}
 	return context.WithValue(ctx, principalKey, p)
 }
 
