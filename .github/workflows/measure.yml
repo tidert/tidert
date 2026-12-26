@@ -1,0 +1,43 @@
+name: measure
+on: {push: {branches: [test/channel-quotes]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      pg:
+        image: postgres:17
+        env: {POSTGRES_PASSWORD: p}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    strategy: {fail-fast: false, matrix: {part: [red, compat, new, race, postgres]}}
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - if: matrix.part == 'red'
+        run: |
+          B=origin/feat/channel-visitors
+          git checkout $B -- channels/whatsapp/webhook.go channels/telegram/updates.go internal/application/background/channelhost/host.go internal/application/background/channelhost/media.go internal/application/background/channelhost/media_test.go
+          go test ./channels/... -run 'TestRepliesAndReactions' 2>&1 | tail -40
+          git checkout HEAD -- internal/application/background/channelhost
+          sed -i 's/found, _, err := h.earlier(ctx, it, \*p.Quote)/found, err := *p.Quote, error(nil)/; s/return h.reacted(ctx, spec, it, ev)/return nil, nil/' internal/application/background/channelhost/quote.go internal/application/background/channelhost/host.go
+          timeout 300 go test ./internal/application/background/channelhost -run 'TestTheAgentKnows|TestAReactionWaits' 2>&1 | tail -30
+      # The tests and the example channel as they were: nothing that existed may change.
+      - if: matrix.part == 'compat'
+        run: |
+          B=origin/feat/channel-visitors
+          D=internal/application/background/channelhost
+          git checkout $B -- pkg/channel/examples/echo $(git ls-tree --name-only $B $D/ | grep '_test.go$' | grep -v media_test.go)
+          rm $D/quote_test.go
+          git status --short
+          go test ./$D/... ./pkg/channel/... ./internal/application/background/...
+      - if: matrix.part == 'new'
+        run: go vet ./channels/... ./pkg/channel/... ./internal/application/background/... ./internal/infrastructure/persistence/... && go test ./channels/... ./pkg/channel/... ./internal/application/background/... ./internal/infrastructure/persistence/channelstore/... ./cmd/tide-background/...
+      - if: matrix.part == 'race'
+        run: go test -race ./channels/... ./internal/application/background/channelhost/
+      - if: matrix.part == 'postgres'
+        env: {TIDE_TEST_PG_DSN: "postgres://postgres:p@localhost:5432/postgres?sslmode=disable"}
+        run: go test ./internal/application/background/channelhost/ ./internal/infrastructure/persistence/channelstore/...
