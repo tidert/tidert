@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type Provider struct {
 	KeysURL string `json:"keys_url"`
 	DocsURL string `json:"docs_url"`
 	Auth    string `json:"auth"`
+	Prices  string `json:"prices,omitempty"`
 	Proven  *Proof `json:"proven,omitempty"`
 }
 
@@ -76,6 +78,8 @@ func init() {
 	}
 }
 
+var priceName = regexp.MustCompile(`^[a-z0-9_]+$`)
+
 var (
 	groups  = map[string]bool{"lab": true, "inference": true, "aggregator": true, "cloud": true, "local": true}
 	compats = map[string]bool{"openai": true, "anthropic": true, "gemini": true, "openai_compat": true}
@@ -117,6 +121,9 @@ func parse(b []byte) ([]Provider, error) {
 				return nil, fmt.Errorf("provider catalogue: %s has a link that is not https: %q", p.Slug, l)
 			}
 		}
+		if p.Prices != "" && !priceName.MatchString(p.Prices) {
+			return nil, fmt.Errorf("provider catalogue: %s has a bad prices name %q", p.Slug, p.Prices)
+		}
 		if p.Proven != nil {
 			if _, err := time.Parse("2006-01-02", p.Proven.Date); err != nil || p.Proven.Model == "" {
 				return nil, fmt.Errorf("provider catalogue: %s: a proof needs its date and the model it was made with", p.Slug)
@@ -151,6 +158,16 @@ func Offered() []Provider {
 func Find(slug string) (Provider, bool) {
 	p, ok := bySlug[slug]
 	return p, ok
+}
+
+func ByHost(host string) (Provider, bool) {
+	host = strings.ToLower(host)
+	for _, p := range all {
+		if u, err := url.Parse(p.BaseURL); err == nil && host != "" && strings.ToLower(u.Hostname()) == host {
+			return p, true
+		}
+	}
+	return Provider{}, false
 }
 
 func BaseURL(slug string) string {

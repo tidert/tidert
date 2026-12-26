@@ -1055,11 +1055,7 @@ func bifrostToAnthropicMessage(bf *schemas.BifrostChatResponse, requestedModel s
 				cacheRead = u.PromptTokensDetails.CachedReadTokens
 				cacheWrite = u.PromptTokensDetails.CachedWriteTokens
 			}
-			if cacheRead == 0 && cacheWrite == 0 {
-				if rTok, wTok, ok := fallbackCacheTokensFromRaw(string(bf.ExtraFields.Provider), bf.ExtraFields); ok {
-					cacheRead, cacheWrite = rTok, wTok
-				}
-			}
+			fillCacheFromRaw(string(bf.ExtraFields.Provider), bf.ExtraFields, &cacheRead, &cacheWrite)
 		}
 	}
 

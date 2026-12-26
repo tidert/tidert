@@ -52,7 +52,8 @@
   "env_var": "COHERE_API_KEY",
   "keys_url": "https://dashboard.cohere.com/api-keys",
   "docs_url": "https://docs.cohere.com/reference/about",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "cohere_chat"
  },
  {
   "slug": "deepseek",
@@ -85,7 +86,8 @@
   "env_var": "MOONSHOT_API_KEY",
   "keys_url": "https://platform.moonshot.ai/console/api-keys",
   "docs_url": "https://platform.moonshot.ai/docs",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "moonshot"
  },
  {
   "slug": "zai",
@@ -96,7 +98,8 @@
   "env_var": "ZAI_API_KEY",
   "keys_url": "https://z.ai/manage-apikey/apikey-list",
   "docs_url": "https://docs.z.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "zai"
  },
  {
   "slug": "qwen",
@@ -107,7 +110,8 @@
   "env_var": "DASHSCOPE_API_KEY",
   "keys_url": "https://modelstudio.console.alibabacloud.com/",
   "docs_url": "https://www.alibabacloud.com/help/en/model-studio/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "dashscope"
  },
  {
   "slug": "minimax",
@@ -118,7 +122,8 @@
   "env_var": "MINIMAX_API_KEY",
   "keys_url": "https://www.minimax.io/platform/user-center/basic-information/interface-key",
   "docs_url": "https://www.minimax.io/platform/document",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "minimax"
  },
  {
   "slug": "ai21",
@@ -129,7 +134,8 @@
   "env_var": "AI21_API_KEY",
   "keys_url": "https://studio.ai21.com/account/api-key",
   "docs_url": "https://docs.ai21.com/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "ai21"
  },
  {
   "slug": "perplexity",
@@ -140,7 +146,8 @@
   "env_var": "PERPLEXITY_API_KEY",
   "keys_url": "https://www.perplexity.ai/settings/api",
   "docs_url": "https://docs.perplexity.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "perplexity"
  },
  {
   "slug": "upstage",
@@ -162,17 +169,6 @@
   "env_var": "STEPFUN_API_KEY",
   "keys_url": "https://platform.stepfun.ai/",
   "docs_url": "https://platform.stepfun.ai/docs",
-  "auth": "api_key"
- },
- {
-  "slug": "inception",
-  "name": "Inception Labs (Mercury)",
-  "group": "lab",
-  "compat": "openai_compat",
-  "base_url": "https://api.inceptionlabs.ai/v1",
-  "env_var": "INCEPTION_API_KEY",
-  "keys_url": "https://platform.inceptionlabs.ai/",
-  "docs_url": "https://docs.inceptionlabs.ai/",
   "auth": "api_key"
  },
  {
@@ -217,7 +213,8 @@
   "env_var": "CEREBRAS_API_KEY",
   "keys_url": "https://cloud.cerebras.ai/",
   "docs_url": "https://inference-docs.cerebras.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "cerebras"
  },
  {
   "slug": "together_ai",
@@ -228,7 +225,8 @@
   "env_var": "TOGETHER_API_KEY",
   "keys_url": "https://api.together.ai/settings/api-keys",
   "docs_url": "https://docs.together.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "together_ai"
  },
  {
   "slug": "fireworks_ai",
@@ -239,7 +237,8 @@
   "env_var": "FIREWORKS_API_KEY",
   "keys_url": "https://app.fireworks.ai/settings/users/api-keys",
   "docs_url": "https://docs.fireworks.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "fireworks_ai"
  },
  {
   "slug": "deepinfra",
@@ -250,7 +249,8 @@
   "env_var": "DEEPINFRA_API_KEY",
   "keys_url": "https://deepinfra.com/dash/api_keys",
   "docs_url": "https://deepinfra.com/docs",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "deepinfra"
  },
  {
   "slug": "sambanova",
@@ -261,7 +261,8 @@
   "env_var": "SAMBANOVA_API_KEY",
   "keys_url": "https://cloud.sambanova.ai/apis",
   "docs_url": "https://docs.sambanova.ai/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "sambanova"
  },
  {
   "slug": "nvidia_nim",
@@ -279,11 +280,12 @@
   "name": "Novita AI",
   "group": "inference",
   "compat": "openai_compat",
-  "base_url": "https://api.novita.ai/v3/openai",
+  "base_url": "https://api.novita.ai/openai/v1",
   "env_var": "NOVITA_API_KEY",
   "keys_url": "https://novita.ai/settings/key-management",
-  "docs_url": "https://novita.ai/docs",
-  "auth": "api_key"
+  "docs_url": "https://docs.novita.ai/",
+  "auth": "api_key",
+  "prices": "novita"
  },
  {
   "slug": "nebius",
@@ -294,7 +296,8 @@
   "env_var": "NEBIUS_API_KEY",
   "keys_url": "",
   "docs_url": "https://docs.tokenfactory.nebius.com/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "nebius"
  },
  {
   "slug": "featherless",
@@ -327,7 +330,8 @@
   "env_var": "BASETEN_API_KEY",
   "keys_url": "https://app.baseten.co/settings/api_keys",
   "docs_url": "https://docs.baseten.co/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "baseten"
  },
  {
   "slug": "friendli",
@@ -338,7 +342,8 @@
   "env_var": "FRIENDLI_TOKEN",
   "keys_url": "https://friendli.ai/suite/",
   "docs_url": "https://friendli.ai/docs",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "friendliai"
  },
  {
   "slug": "inference_net",
@@ -382,7 +387,8 @@
   "env_var": "NSCALE_API_KEY",
   "keys_url": "https://console.nscale.com/",
   "docs_url": "https://docs.nscale.com/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "nscale"
  },
  {
   "slug": "venice",
@@ -404,7 +410,8 @@
   "env_var": "MORPH_API_KEY",
   "keys_url": "https://morphllm.com/dashboard",
   "docs_url": "https://docs.morphllm.com/",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "morph"
  },
  {
   "slug": "scaleway",
@@ -415,7 +422,8 @@
   "env_var": "SCW_SECRET_KEY",
   "keys_url": "",
   "docs_url": "",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "scaleway"
  },
  {
   "slug": "ovhcloud",
@@ -426,7 +434,8 @@
   "env_var": "OVH_AI_ENDPOINTS_ACCESS_TOKEN",
   "keys_url": "https://endpoints.ai.cloud.ovh.net/",
   "docs_url": "https://help.ovhcloud.com/csm/en-public-cloud-ai-endpoints-getting-started",
-  "auth": "api_key"
+  "auth": "api_key",
+  "prices": "ovhcloud"
  },
  {
   "slug": "huggingface",

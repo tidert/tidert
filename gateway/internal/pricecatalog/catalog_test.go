@@ -145,3 +145,29 @@ func TestCatalog_OffUnlessTheDeveloperTurnsItOn(t *testing.T) {
 		t.Fatal("bogus accepted")
 	}
 }
+
+func TestCatalog_ProvidersOfTheCatalogueGetTheirOwnPrices(t *testing.T) {
+	cats := load(t)
+	for _, c := range []struct {
+		name, base, model, key string
+		input, cacheRead       float64
+	}{
+		{"together", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo", "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo", 0.00104, 0},
+		{"fireworks", "https://api.fireworks.ai/inference/v1", "accounts/fireworks/models/deepseek-v3", "fireworks_ai/accounts/fireworks/models/deepseek-v3", 0.0009, 0},
+		{"novita", "https://api.novita.ai/v3/openai", "deepseek/deepseek-v3.2", "novita/deepseek/deepseek-v3.2", 0.000269, 0.0001345},
+		{"moonshot", "https://api.moonshot.ai/v1", "kimi-k2.5", "moonshot/kimi-k2.5", 0.0006, 0.0001},
+		{"cohere", "https://api.cohere.ai", "command-a-03-2025", "command-a-03-2025", 0.0025, 0},
+		{"cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b", "cerebras/llama-3.3-70b", 0.00085, 0},
+	} {
+		p, ok := Lookup(Model{BaseURL: c.base, Compat: "openai_compat", RealModelID: c.model}, cats)
+		if !ok || p.Key != c.key || !samePrice(p.Input, c.input) || !samePrice(p.CacheRead, c.cacheRead) {
+			t.Fatalf("%s: found=%v %+v", c.name, ok, p)
+		}
+	}
+	if p, ok := Lookup(Model{BaseURL: "https://api.together.xyz/v1", Compat: "openai_compat", RealModelID: "deepseek/deepseek-v3.2"}, cats); ok {
+		t.Fatalf("Together took Novita's price for a model it does not list: %+v", p)
+	}
+	if p, ok := Lookup(Model{BaseURL: "https://api.cerebras.ai/v1", Compat: "openai_compat", RealModelID: "kimi-k2.5"}, cats); ok {
+		t.Fatalf("Cerebras took Moonshot's price by bare name: %+v", p)
+	}
+}
