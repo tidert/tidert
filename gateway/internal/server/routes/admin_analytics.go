@@ -739,55 +739,6 @@ func (h *AdminHandler) UsageServedBy(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"days": days, "served_by": out})
 }
 
-func (h *AdminHandler) UsageTruncationStats(w http.ResponseWriter, r *http.Request) {
-	if !h.requireAdmin(w, r) {
-		return
-	}
-	win, ok := mustWindow(w, r, 7, h.MaxDays)
-	if !ok {
-		return
-	}
-	days := win.Days()
-	start, end := win.From, win.Until()
-	var total, truncated, droppedTotal int64
-	_ = h.DB.QueryRow(r.Context(), `
-		SELECT COUNT(*),
-		       COUNT(*) FILTER (WHERE truncated_dropped > 0),
-		       COALESCE(SUM(truncated_dropped), 0)
-		FROM gateway_usage_events
-		WHERE created_at >= $1 AND created_at < $2
-	`, start, end).Scan(&total, &truncated, &droppedTotal)
-	rate := 0.0
-	if total > 0 {
-		rate = float64(truncated) / float64(total)
-	}
-	bySrvRows, _ := h.DB.Query(r.Context(), `
-		SELECT served_by, COUNT(*) AS truncated, COALESCE(SUM(truncated_dropped), 0) AS dropped
-		FROM gateway_usage_events
-		WHERE created_at >= $1 AND created_at < $2 AND truncated_dropped > 0 AND served_by IS NOT NULL
-		GROUP BY served_by ORDER BY truncated DESC LIMIT 20
-	`, start, end)
-	type sb map[string]any
-	bySrv := []sb{}
-	if bySrvRows != nil {
-		defer bySrvRows.Close()
-		for bySrvRows.Next() {
-			var s string
-			var n, dropped int64
-			if err := bySrvRows.Scan(&s, &n, &dropped); err == nil {
-				bySrv = append(bySrv, sb{"provider": s, "truncated_requests": n, "total_dropped": dropped})
-			}
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"days": days, "total_requests": total,
-		"truncated_requests":   truncated,
-		"truncation_rate":      round4(rate),
-		"total_blocks_dropped": droppedTotal,
-		"by_served_by":         bySrv,
-	})
-}
-
 func (h *AdminHandler) UsageByApp(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return

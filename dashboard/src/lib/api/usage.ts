@@ -140,7 +140,7 @@ export function useUsageHourlyHeatmap(span: Span = 30) {
   });
 }
 
-// ── Observability stats (cache, failover, served-by, truncation) ──
+// ── Observability stats (cache, failover, served-by) ──
 
 export type UsageCacheStats = {
   days: number;
@@ -195,28 +195,6 @@ export function useUsageServedBy(span: Span = 7, limit: number = 20) {
     queryKey: ["usage", "served-by", spanKey(span), limit],
     queryFn: () =>
       api<UsageServedBy>(`/admin/usage/served-by?${spanQuery(span)}&limit=${limit}`),
-    refetchInterval: 60_000,
-  });
-}
-
-export type UsageTruncationStats = {
-  days: number;
-  total_requests: number;
-  truncated_requests: number;
-  truncation_rate: number;
-  total_blocks_dropped: number;
-  by_served_by: {
-    provider: string;
-    truncated_requests: number;
-    total_dropped: number;
-  }[];
-};
-
-export function useUsageTruncationStats(span: Span = 7) {
-  return useQuery({
-    queryKey: ["usage", "truncation-stats", spanKey(span)],
-    queryFn: () =>
-      api<UsageTruncationStats>(`/admin/usage/truncation-stats?${spanQuery(span)}`),
     refetchInterval: 60_000,
   });
 }

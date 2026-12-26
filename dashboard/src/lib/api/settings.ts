@@ -23,10 +23,6 @@ export type RuntimeFlag = {
   max?: number;
   restart_required?: boolean;
   restart_reason?: string;
-  /** When false, the gateway-go runtime currently ignores this flag.
-   *  Toggling persists to the DB but no code path reads it back at
-   *  request time. The dashboard renders a "(not wired)" badge and
-   *  disables the input to spare operators from silent no-ops. */
   implemented?: boolean;
 };
 

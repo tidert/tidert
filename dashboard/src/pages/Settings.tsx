@@ -27,15 +27,12 @@ import {
  * ``live_override_enabled=true``, the toggles persist via PUT and
  * take effect on the next request - no restart.
  *
- * Sensitive values (database URLs, JWKS, Redis URLs) are surfaced
+ * Sensitive values (database URL, JWKS URL) are surfaced
  * with a redacted preview only - never the secret itself.
  */
 const GROUP_LABELS: Record<string, string> = {
   pricing: "Pricing",
   cache: "Response cache",
-  failover: "Cross-provider failover",
-  truncate: "Auto-truncation",
-  quota: "Quota enforcement",
   core: "Core",
 };
 
@@ -43,13 +40,7 @@ const GROUP_BLURBS: Record<string, string> = {
   pricing:
     "What your users pay on top of what the providers charge. Each model can override it on the Models page.",
   cache:
-    "Per-request opt-in via the X-Runtime-Cache: enabled header. Hard 5ms timeout on lookup; broken Redis = silent miss.",
-  failover:
-    "Walks priority-ordered routes for the same alias on retriable upstream errors. Saturation cap spills load to next route.",
-  truncate:
-    "Mode 1 rejects oversized requests with a clean 413 instead of forwarding to the provider. Mode 2 head-drops oldest messages on a fallback whose context is smaller than the request.",
-  quota:
-    "Per-user quota enforcement. Off = no pre-call check, no post-call record, no event row.",
+    "Kept in memory on each instance. A hit answers with X-Runtime-Cache: hit and costs nothing upstream.",
   core:
     "Core wiring. Surfaced for visibility only - changing these requires a gateway restart.",
 };
@@ -146,11 +137,7 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
   const [draft, setDraft] = useState<RuntimeFlag["value"]>(flag.value);
   const dirty = draft !== flag.value;
   const update = useUpdateRuntimeSetting();
-  // Defaults to TRUE for back-compat: flags without explicit
-  // `implemented` are assumed wired. Gateway-go ships the field
-  // explicitly for every flag in the surfaced list.
-  const wired = flag.implemented !== false;
-  const editable = live && wired;
+  const editable = live;
 
   const onSave = async () => {
     try {
@@ -180,15 +167,6 @@ function FlagRow({ flag, live }: { flag: RuntimeFlag; live: boolean }) {
               <Badge variant="secondary" className="gap-1 font-mono text-xs">
                 <RotateCcw className="h-2.5 w-2.5" />
                 restart required
-              </Badge>
-            )}
-            {!wired && (
-              <Badge
-                variant="outline"
-                className="gap-1 border-warning/40 text-warning text-xs"
-                title="The gateway-go runtime does not read this flag yet. Toggling persists to DB but has no effect at request time."
-              >
-                not wired
               </Badge>
             )}
           </div>
