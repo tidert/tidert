@@ -15,6 +15,7 @@ type Config struct {
 	ListenAddr             string
 	Dashboard              string
 	DashboardConfigFile    string
+	InstanceID             string
 	LogLevel               string
 	ShutdownGracePeriod    time.Duration
 	ReadHeaderTimeout      time.Duration
@@ -147,6 +148,7 @@ func Load() Config {
 		ListenAddr:          getString("TIDE_GATEWAY_ADDR", ":8002"),
 		Dashboard:           strings.ToLower(strings.TrimSpace(getString("TIDE_GATEWAY_DASHBOARD", "auto"))),
 		DashboardConfigFile: getString("TIDE_GATEWAY_DASHBOARD_CONFIG", ""),
+		InstanceID:          getString("TIDE_GATEWAY_INSTANCE_ID", ""),
 		LogLevel:            getString("TIDE_GATEWAY_LOG_LEVEL", "info"),
 		ShutdownGracePeriod: getDuration("TIDE_GATEWAY_SHUTDOWN_GRACE_S", 15),
 		ReadHeaderTimeout:   getDuration("TIDE_GATEWAY_READ_HEADER_S", 10),

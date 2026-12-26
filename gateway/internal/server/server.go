@@ -81,7 +81,7 @@ func New(cfg config.Config, deps Deps) *Server {
 	r.Use(mw.CORS(cfg.CORSAllowOrigins))
 	r.Use(mw.MaxBody(cfg.MaxRequestBytes))
 
-	r.Get("/healthz", routes.Healthz)
+	r.Get("/healthz", routes.HealthzOf(cfg.InstanceID))
 	if cfg.ServesDashboard() {
 		ui := dashboardui.Handler(dashboardui.Options{ConfigFile: cfg.DashboardConfigFile})
 		for _, path := range []string{dashboardui.Prefix, dashboardui.Prefix + "/*"} {
