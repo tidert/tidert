@@ -287,20 +287,20 @@ export function duration(ms: number | null | undefined): string {
   return `${Math.round(ms)} ms`;
 }
 
-type SpeedKey = "p50_latency_ms" | "p95_latency_ms" | "first_token_p50_ms" | "output_tokens_per_second" | "error_rate" | "requests";
+type SpeedField = "p50_latency_ms" | "p95_latency_ms" | "first_token_p50_ms" | "output_tokens_per_second" | "error_rate" | "requests";
 
-const speedCols: { key: SpeedKey; label: string; title: string; higherIsBetter: boolean }[] = [
-  { key: "requests", label: "Calls", title: "Calls this provider answered, and its share of the model's calls", higherIsBetter: true },
-  { key: "p50_latency_ms", label: "Median", title: "Half of its successful calls took less than this, from request to last byte", higherIsBetter: false },
-  { key: "p95_latency_ms", label: "p95", title: "95% of its successful calls took less than this: what your slowest users feel", higherIsBetter: false },
-  { key: "first_token_p50_ms", label: "First token", title: "Median time to the first token, on streamed calls", higherIsBetter: false },
-  { key: "output_tokens_per_second", label: "Tokens/s", title: "Output tokens per second once the first token arrived, on streamed calls", higherIsBetter: true },
-  { key: "error_rate", label: "Errors", title: "Calls that failed on this provider", higherIsBetter: false },
+const speedCols: { field: SpeedField; label: string; title: string; higherIsBetter: boolean }[] = [
+  { field: "requests", label: "Calls", title: "Calls this provider answered, and its share of the model's calls", higherIsBetter: true },
+  { field: "p50_latency_ms", label: "Median", title: "Half of its successful calls took less than this, from request to last byte", higherIsBetter: false },
+  { field: "p95_latency_ms", label: "p95", title: "95% of its successful calls took less than this: what your slowest users feel", higherIsBetter: false },
+  { field: "first_token_p50_ms", label: "First token", title: "Median time to the first token, on streamed calls", higherIsBetter: false },
+  { field: "output_tokens_per_second", label: "Tokens/s", title: "Output tokens per second once the first token arrived, on streamed calls", higherIsBetter: true },
+  { field: "error_rate", label: "Errors", title: "Calls that failed on this provider", higherIsBetter: false },
 ];
 
 export function rankProviders(providers: CompareProvider[], minCalls: number) {
   const ranked = providers.filter((p) => p.requests >= minCalls);
-  const pick = (key: SpeedKey, higher: boolean) => {
+  const pick = (key: SpeedField, higher: boolean) => {
     const vals = ranked.filter((p) => p[key] != null);
     if (vals.length < 2) return null;
     const best = vals.reduce((a, b) => ((higher ? (b[key] as number) > (a[key] as number) : (b[key] as number) < (a[key] as number)) ? b : a));
@@ -315,13 +315,13 @@ export function rankProviders(providers: CompareProvider[], minCalls: number) {
 }
 
 function Speed({ providers }: { providers: CompareProvider[] }) {
-  const [sort, setSort] = useState<{ key: SpeedKey; asc: boolean }>({ key: "p50_latency_ms", asc: true });
+  const [sort, setSort] = useState<{ field: SpeedField; asc: boolean }>({ field: "p50_latency_ms", asc: true });
   const [minCalls, setMinCalls] = useState(20);
   const badges = useMemo(() => rankProviders(providers, minCalls), [providers, minCalls]);
   const rows = useMemo(() => {
     const out = [...providers];
     out.sort((a, b) => {
-      const x = a[sort.key], y = b[sort.key];
+      const x = a[sort.field], y = b[sort.field];
       if (x == null && y == null) return 0;
       if (x == null) return 1;
       if (y == null) return -1;
@@ -352,10 +352,10 @@ function Speed({ providers }: { providers: CompareProvider[] }) {
               <tr className="border-b border-border">
                 <th className="px-3 py-2 font-normal">Model / provider</th>
                 {speedCols.map((c) => (
-                  <th key={c.key} className="px-3 py-2 text-right font-normal" title={c.title} aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : "none"}>
-                    <button type="button" className="inline-flex items-center gap-0.5 hover:text-foreground" onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key ? !s.asc : !c.higherIsBetter }))}>
+                  <th key={c.field} className="px-3 py-2 text-right font-normal" title={c.title} aria-sort={sort.field === c.field ? (sort.asc ? "ascending" : "descending") : "none"}>
+                    <button type="button" className="inline-flex items-center gap-0.5 hover:text-foreground" onClick={() => setSort((s) => ({ field: c.field, asc: s.field === c.field ? !s.asc : !c.higherIsBetter }))}>
                       {c.label}
-                      {sort.key === c.key && (sort.asc ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                      {sort.field === c.field && (sort.asc ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
                     </button>
                   </th>
                 ))}

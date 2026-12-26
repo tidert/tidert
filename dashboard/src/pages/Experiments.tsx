@@ -10,7 +10,7 @@ import { Paged } from "@/components/admin/Paged";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
 import { Button } from "@/components/ui/button";
 import { useExperiment, useExperiments, useVersionTrend, type VariantStats } from "@/lib/api/experiments";
-import { dur, tok, usd } from "@/lib/traces/format";
+import { dur, exactMs, tok, usd } from "@/lib/traces/format";
 import { cn } from "@/lib/utils";
 import { PeriodControl } from "@/components/admin/PeriodControl";
 import { usePeriod, type Span } from "@/lib/period";
@@ -35,8 +35,8 @@ const ROWS: { label: string; value: (v: VariantStats) => number; show: (v: Varia
   { label: "Read from cache", value: (v) => v.cache_read_share, show: (v) => pct(v.cache_read_share), lowerIsBetter: false },
   { label: "Written to cache", value: (v) => v.cache_write_tokens, show: (v) => tok(v.cache_write_tokens) },
   { label: "Peak context", value: (v) => v.peak_prompt_tokens, show: (v) => tok(v.peak_prompt_tokens) },
-  { label: "Latency p50", value: (v) => v.latency_p50_ms, show: (v) => dur(v.latency_p50_ms) },
-  { label: "Latency p95", value: (v) => v.latency_p95_ms, show: (v) => dur(v.latency_p95_ms) },
+  { label: "Latency p50", value: (v) => exactMs({ latency_ms: v.latency_p50_ms, latency_ns: v.latency_p50_ns }), show: (v) => dur(exactMs({ latency_ms: v.latency_p50_ms, latency_ns: v.latency_p50_ns })) },
+  { label: "Latency p95", value: (v) => exactMs({ latency_ms: v.latency_p95_ms, latency_ns: v.latency_p95_ns }), show: (v) => dur(exactMs({ latency_ms: v.latency_p95_ms, latency_ns: v.latency_p95_ns })) },
   { label: "Errors", value: (v) => v.errors, show: (v) => String(v.errors) },
   { label: "Model calls", value: (v) => v.calls, show: (v) => v.calls.toLocaleString() },
 ];

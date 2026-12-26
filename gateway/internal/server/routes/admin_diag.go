@@ -136,11 +136,12 @@ func (h *DiagHandler) TestCredential(w http.ResponseWriter, r *http.Request) {
 	}
 	started := time.Now()
 	resp, herr := client.Do(req)
-	latency := time.Since(started).Milliseconds()
+	elapsed := time.Since(started)
+	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
 	if herr != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": false, "credential_id": id.String(), "provider": providerSlug,
-			"latency_ms": latency, "error": "upstream_unreachable: " + scrubSecret(herr.Error(), apiKey),
+			"latency_ms": latency, "latency_ns": latencyNS, "error": "upstream_unreachable: " + scrubSecret(herr.Error(), apiKey),
 		})
 		return
 	}
@@ -149,7 +150,7 @@ func (h *DiagHandler) TestCredential(w http.ResponseWriter, r *http.Request) {
 	if resp.StatusCode == 401 || resp.StatusCode == 403 {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": false, "credential_id": id.String(), "provider": providerSlug,
-			"latency_ms": latency, "error": fmt.Sprintf("upstream rejected the credential (HTTP %d)", resp.StatusCode),
+			"latency_ms": latency, "latency_ns": latencyNS, "error": fmt.Sprintf("upstream rejected the credential (HTTP %d)", resp.StatusCode),
 		})
 		return
 	}
@@ -161,13 +162,13 @@ func (h *DiagHandler) TestCredential(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": false, "credential_id": id.String(), "provider": providerSlug,
-			"latency_ms": latency, "error": fmt.Sprintf("upstream HTTP %d: %s", resp.StatusCode, preview),
+			"latency_ms": latency, "latency_ns": latencyNS, "error": fmt.Sprintf("upstream HTTP %d: %s", resp.StatusCode, preview),
 		})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "credential_id": id.String(), "provider": providerSlug,
-		"latency_ms": latency,
+		"latency_ms": latency, "latency_ns": latencyNS,
 	})
 }
 
@@ -241,17 +242,18 @@ func (h *DiagHandler) quickProbeAlias(ctx context.Context, alias string) map[str
 		}},
 		Params: &schemas.ChatParameters{MaxCompletionTokens: &maxTok},
 	})
-	latency := time.Since(started).Milliseconds()
+	elapsed := time.Since(started)
+	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
 	if bfErr != nil {
 		return map[string]any{
 			"ok": false, "alias": alias, "provider_slug": m.ProviderSlug,
-			"real_model_id": m.RealModelID, "latency_ms": latency,
+			"real_model_id": m.RealModelID, "latency_ms": latency, "latency_ns": latencyNS,
 			"error": errMessage(bfErr),
 		}
 	}
 	out := map[string]any{
 		"ok": true, "alias": alias, "provider_slug": m.ProviderSlug,
-		"real_model_id": m.RealModelID, "latency_ms": latency,
+		"real_model_id": m.RealModelID, "latency_ms": latency, "latency_ns": latencyNS,
 	}
 	if resp != nil && resp.Usage != nil {
 		out["prompt_tokens"] = resp.Usage.PromptTokens
@@ -348,7 +350,8 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 		}},
 		Params: &schemas.ChatParameters{MaxCompletionTokens: &maxTok, Temperature: body.Temperature},
 	})
-	latency := time.Since(started).Milliseconds()
+	elapsed := time.Since(started)
+	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
 	if bfErr != nil {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":              false,
@@ -357,7 +360,7 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 			"error_class":     "upstream_error",
 			"error_hint":      errMessageBf(bfErr),
 			"upstream_status": 0,
-			"latency_ms":      latency,
+			"latency_ms":      latency, "latency_ns": latencyNS,
 		})
 		return
 	}
@@ -385,14 +388,14 @@ func (h *DiagHandler) QuickChat(w http.ResponseWriter, r *http.Request) {
 		raw = bifrostToLiteLLM(resp)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":               true,
-		"model_alias":      modelAlias,
-		"provider":         providerSlug,
-		"real_model":       realModelID,
-		"input_tokens":     inTok,
-		"output_tokens":    outTok,
-		"cost_usd":         round6(cost),
-		"latency_ms":       latency,
+		"ok":            true,
+		"model_alias":   modelAlias,
+		"provider":      providerSlug,
+		"real_model":    realModelID,
+		"input_tokens":  inTok,
+		"output_tokens": outTok,
+		"cost_usd":      round6(cost),
+		"latency_ms":    latency, "latency_ns": latencyNS,
 		"response_preview": text,
 		"served_by":        providerSlug,
 		"attempts":         1,
@@ -472,8 +475,8 @@ func (h *DiagHandler) RefreshCache(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":             true,
-		"latency_ms":     time.Since(t0).Milliseconds(),
+		"ok":         true,
+		"latency_ms": time.Since(t0).Milliseconds(), "latency_ns": time.Since(t0).Nanoseconds(),
 		"plans_reloaded": plansReloaded,
 		"cache":          cache,
 	})
@@ -582,7 +585,8 @@ func (h *DiagHandler) PreviewProviderModel(w http.ResponseWriter, r *http.Reques
 		}},
 		Params: &schemas.ChatParameters{MaxCompletionTokens: &maxTok, Temperature: &temp},
 	})
-	latency := time.Since(started).Milliseconds()
+	elapsed := time.Since(started)
+	latency, latencyNS := elapsed.Milliseconds(), elapsed.Nanoseconds()
 
 	if bfErr != nil {
 		upstreamStatus := 0
@@ -595,12 +599,12 @@ func (h *DiagHandler) PreviewProviderModel(w http.ResponseWriter, r *http.Reques
 			"provider":         slug,
 			"real_model_id":    body.RealModelID,
 			"credential_label": credLabel,
-			"latency_ms":       latency,
-			"error":            errMessageBf(bfErr),
-			"error_class":      errClass,
-			"error_hint":       errMessageBf(bfErr),
-			"upstream_status":  upstreamStatus,
-			"raw_response":     bfErr.ExtraFields.RawResponse,
+			"latency_ms":       latency, "latency_ns": latencyNS,
+			"error":           errMessageBf(bfErr),
+			"error_class":     errClass,
+			"error_hint":      errMessageBf(bfErr),
+			"upstream_status": upstreamStatus,
+			"raw_response":    bfErr.ExtraFields.RawResponse,
 		})
 		return
 	}
@@ -622,7 +626,7 @@ func (h *DiagHandler) PreviewProviderModel(w http.ResponseWriter, r *http.Reques
 		"provider":         slug,
 		"real_model_id":    body.RealModelID,
 		"credential_label": credLabel,
-		"latency_ms":       latency,
+		"latency_ms":       latency, "latency_ns": latencyNS,
 		"response_preview": preview,
 	})
 }

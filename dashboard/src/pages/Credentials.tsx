@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useState } from "react";
 import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
 import { Activity as GsActivity, KeyRound as GsKeyRound, Layers as GsLayers, Lock as GsLock, RotateCw as GsRotateCw } from "lucide-react";
@@ -91,7 +92,7 @@ function CredTestButton({ credId }: { credId: string }) {
     try {
       const r = await test.mutateAsync(credId);
       if (r.ok) {
-        toast.success(`Reached ${r.provider} in ${r.latency_ms}ms`);
+        toast.success(`Reached ${r.provider} in ${dur(exactMs(r))}`);
       } else {
         toast.error(`Test failed: ${r.error || "unknown"}`);
       }
