@@ -47,4 +47,11 @@ describe("ProviderCatalogPicker", () => {
     expect(card.querySelector("[title]")).toHaveAttribute("title", "Proven through the gateway on 2026-12-26 with qwen2.5:7b");
     expect(screen.getByRole("button", { name: /Groq/ })).not.toHaveTextContent("Tools");
   });
+
+  it("still lists a provider whose proof the gateway does not send", () => {
+    rows.push(p({ slug: "older", name: "Older gateway", proven: undefined }));
+    render(<ProviderCatalogPicker onPick={() => {}} onCustom={() => {}} />);
+    expect(screen.getByRole("button", { name: /Older gateway/ })).toBeInTheDocument();
+    rows.pop();
+  });
 });

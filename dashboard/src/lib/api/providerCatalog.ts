@@ -15,7 +15,7 @@ export type CatalogProvider = {
   auth: "api_key" | "none";
   added: boolean;
   params?: string[];
-  proven: { date: string; model: string; features: string[] };
+  proven?: { date: string; model: string; features: string[] };
 };
 
 export const FEATURE_LABELS: Record<string, string> = {

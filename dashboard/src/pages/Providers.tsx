@@ -393,7 +393,7 @@ export default function Providers() {
                 <DialogTitle>{step === "catalog" ? "New provider" : picked ? picked.name : "New provider"}</DialogTitle>
                 <DialogDescription>
                   {step === "catalog"
-                    ? "Pick a provider: its address and format are ready. You only add its key afterwards."
+                    ? "Pick a provider: its address and format are ready, you only paste its key."
                     : picked
                       ? "Ready to create. Change anything you need."
                       : "Register an upstream API the gateway can route credentials through."}

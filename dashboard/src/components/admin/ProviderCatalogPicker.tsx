@@ -72,11 +72,13 @@ export function ProviderCatalogPicker({ onPick, onCustom }: { onPick: (p: Catalo
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{p.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{host(p.base_url)}</span>
+                {p.proven && (
                 <span className="mt-1 flex flex-wrap gap-1" title={`Proven through the gateway on ${p.proven.date} with ${p.proven.model}`}>
-                  {p.proven.features.map((f) => (
+                  {(p.proven.features ?? []).map((f) => (
                     <span key={f} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{FEATURE_LABELS[f] ?? f}</span>
                   ))}
                 </span>
+                )}
               </span>
               {p.added && <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Added</span>}
             </button>
