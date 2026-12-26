@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import {
   ProviderInput,
   ProviderRow,
+  useCreateCredential,
   useCreateProvider,
   useDeleteProvider,
   useProviders,
@@ -334,8 +335,11 @@ export default function Providers() {
   const [openNew, setOpenNewRaw] = useState(false);
   const [step, setStep] = useState<"catalog" | "form">("catalog");
   const [picked, setPicked] = useState<CatalogProvider | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const createCred = useCreateCredential();
   const setOpenNew = (o: boolean) => {
     setOpenNewRaw(o);
+    setApiKey("");
     if (o) {
       setStep("catalog");
       setPicked(null);
@@ -418,6 +422,20 @@ export default function Providers() {
                       : <>See <a className="text-foreground underline underline-offset-2" href={picked.docs_url} target="_blank" rel="noreferrer">its documentation</a> to get a key, then add it on Credentials.</>}
                 </p>
               )}
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-provider-key" className="text-xs">
+                  {picked?.auth === "none" ? "Key (optional: a local server needs none)" : "API key (optional: you can add it later on Credentials)"}
+                </Label>
+                <Input
+                  id="new-provider-key"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={picked?.env_var ? `Your ${picked.name} key` : "Paste the key"}
+                />
+              </div>
               <ProviderForm
                 key={picked?.slug ?? "custom"}
                 initial={picked ? { slug: picked.slug, name: picked.name, base_url: picked.base_url, compat: picked.compat, env_var: picked.env_var, auth_type: "api_key" } : blank}
@@ -429,21 +447,33 @@ export default function Providers() {
                       base_url: f.base_url || null,
                       env_var: f.env_var || null,
                     });
-                    const isOAuthFlow = f.auth_type && f.auth_type !== "api_key";
-                    toast.success(
-                      isOAuthFlow
-                        ? `Provider "${f.slug}" created → go to Credentials to paste tokens`
-                        : `Provider "${f.slug}" created → go to Credentials to add an API key`,
-                      {
-                        action: {
-                          label: "Open Credentials",
-                          onClick: () => {
-                            window.location.href = withBase("credentials");
+                    const key = apiKey.trim();
+                    setApiKey("");
+                    if (key && (!f.auth_type || f.auth_type === "api_key")) {
+                      try {
+                        await createCred.mutateAsync({ provider_slug: f.slug, label: `${f.name} key`, raw_value: key });
+                        toast.success(`${f.name} added with its key. Pick its models below.`);
+                        setExpanded((prev) => new Set(prev).add(f.slug));
+                      } catch (exc) {
+                        toast.error(`${f.name} was added, but its key was not saved: ${(exc as Error).message}. Add it on Credentials.`);
+                      }
+                    } else {
+                      const isOAuthFlow = f.auth_type && f.auth_type !== "api_key";
+                      toast.success(
+                        isOAuthFlow
+                          ? `Provider "${f.slug}" created → go to Credentials to paste tokens`
+                          : `Provider "${f.slug}" created → go to Credentials to add an API key`,
+                        {
+                          action: {
+                            label: "Open Credentials",
+                            onClick: () => {
+                              window.location.href = withBase("credentials");
+                            },
                           },
+                          duration: 8000,
                         },
-                        duration: 8000,
-                      },
-                    );
+                      );
+                    }
                     setOpenNew(false);
                   } catch (exc) {
                     toast.error(`Create failed: ${(exc as Error).message}`);
