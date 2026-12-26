@@ -4654,7 +4654,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_PRICE_CATALOGS` | off | `on` uses the public catalogs (LiteLLM's price list and OpenRouter's model list). Or name them: `litellm,openrouter`, or `name=URL` for your own. |
+| `TIDE_GATEWAY_PRICE_CATALOGS` | on | The public price lists the gateway reads: LiteLLM's price list and OpenRouter's model list. It downloads them and sends nothing. `off` stops it; or name them: `litellm,openrouter`, or `name=URL` for your own. |
 | `TIDE_GATEWAY_PRICE_CHECK_S` | 21600 | How often prices are compared (every 6 hours). |
 | `TIDE_GATEWAY_PRICE_DRIFT_PERCENT` | 5 | A difference above this percentage is flagged. |
 
@@ -5155,6 +5155,23 @@ run `TIDE_CATALOG_LIVE=1 go test -run TestCatalog_EveryProvider ./internal/app/`
 from `gateway/`.
 
 Another provider can still be set up by hand.
+
+### Adding a provider's models
+
+Once a provider has a key, **Models** on its row lists what the provider
+serves. Tick the models you want and **Add**: each one becomes a model under
+its own name, routed through every key of that provider, and takes its price
+from the public price lists when they have it. A model they do not have is
+added without a price, and the result says so; set its price on **Models**.
+A name that is already a model is left alone. The same is
+`POST /admin/providers/{slug}/models` with `{"models": ["id", ...]}`, up to
+200 at a time.
+
+The imported price is what the provider charges. Your margin is applied on
+top of it and is never written into it: a price multiplier per model, or a
+margin in percent per model or for the whole gateway (Enterprise). What a
+user is billed is the price × the multiplier × (1 + the margin), so
+importing the provider's new prices later keeps your margin.
 
 ### Fields
 

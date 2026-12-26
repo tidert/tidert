@@ -38,6 +38,23 @@ from `gateway/`.
 
 Another provider can still be set up by hand.
 
+### Adding a provider's models
+
+Once a provider has a key, **Models** on its row lists what the provider
+serves. Tick the models you want and **Add**: each one becomes a model under
+its own name, routed through every key of that provider, and takes its price
+from the public price lists when they have it. A model they do not have is
+added without a price, and the result says so; set its price on **Models**.
+A name that is already a model is left alone. The same is
+`POST /admin/providers/{slug}/models` with `{"models": ["id", ...]}`, up to
+200 at a time.
+
+The imported price is what the provider charges. Your margin is applied on
+top of it and is never written into it: a price multiplier per model, or a
+margin in percent per model or for the whole gateway (Enterprise). What a
+user is billed is the price × the multiplier × (1 + the margin), so
+importing the provider's new prices later keeps your margin.
+
 ### Fields
 
 A provider has a slug, an auth type and a compat dialect.

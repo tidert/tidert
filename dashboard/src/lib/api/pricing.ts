@@ -95,3 +95,21 @@ export function useImportPrices() {
     },
   });
 }
+
+export type AddProviderModelsResult = {
+  added: { alias: string; routes: number; priced: boolean; reason?: string }[];
+  skipped: { model: string; reason: string }[];
+};
+
+export function useAddProviderModels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slug, models }: { slug: string; models: string[] }) =>
+      api<AddProviderModelsResult>(`/admin/providers/${encodeURIComponent(slug)}/models`, { method: "POST", body: { models } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "models"] });
+      qc.invalidateQueries({ queryKey: ["admin", "routes"] });
+      qc.invalidateQueries({ queryKey: ["pricing"] });
+    },
+  });
+}

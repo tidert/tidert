@@ -594,6 +594,7 @@ export default function Providers() {
                       <UpstreamModelsPanel
                         slug={p.slug}
                         enabled
+                        canAdd
                         onPick={(modelId) =>
                           navigate(
                             `/models?provider=${encodeURIComponent(p.slug)}&real=${encodeURIComponent(modelId)}`,

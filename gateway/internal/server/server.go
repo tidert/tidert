@@ -631,6 +631,7 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Get("/admin/pricing/check", pricingRoutes.Check)
 			pr.Get("/admin/pricing/alerts", pricingRoutes.Alerts)
 			pr.Post("/admin/pricing/import", pricingRoutes.Import)
+			pr.Post("/admin/providers/{slug}/models", pricingRoutes.AddProviderModels)
 			pr.Post("/admin/diag/providers/{slug}/preview-model", diagRoutes.PreviewProviderModel)
 
 			pr.Post("/admin/oauth/copilot/start", oauthRoutes.StartCopilot)
