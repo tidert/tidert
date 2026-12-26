@@ -66,6 +66,12 @@ func TestCatalog_Bench(t *testing.T) {
 	if len(proofs) == 0 {
 		t.Fatal("no provider was benched: no key was set")
 	}
+	for slug, pr := range proofs {
+		if pr.Model == "" {
+			delete(proofs, slug)
+			t.Errorf("%s was not benched: see its line above; its entry is left as it was", slug)
+		}
+	}
 	if os.Getenv("TIDE_CATALOG_BENCH_WRITE") == "" {
 		return
 	}
@@ -118,7 +124,11 @@ func benchProvider(g *gateway, p providercatalog.Provider, key string, user []st
 		model = p.Proven.Model
 	}
 	if model == "" {
-		model = cheapestModel(g, p.Slug)
+		var why string
+		if model, why = cheapestModel(g, p.Slug); model == "" {
+			note("%s", why)
+			return proof, notes
+		}
 	} else {
 		g.do("POST", "/admin/providers/"+p.Slug+"/models", map[string]any{"models": []string{model}}, g.adminAuth...)
 	}
@@ -215,9 +225,14 @@ func benchProvider(g *gateway, p providercatalog.Provider, key string, user []st
 	return proof, notes
 }
 
-func cheapestModel(g *gateway, slug string) string {
-	ups := g.admin("GET", "/admin/providers/"+slug+"/upstream-models", nil)
+func cheapestModel(g *gateway, slug string) (string, string) {
+	code, out := g.do("GET", "/admin/providers/"+slug+"/upstream-models", nil, g.adminAuth...)
+	var ups map[string]any
+	_ = json.Unmarshal(out, &ups)
 	rows, _ := ups["rows"].([]any)
+	if code != 200 || len(rows) == 0 {
+		return "", fmt.Sprintf("could not list its models with this key, check the key: %d %s", code, firstLine(string(out)))
+	}
 	var ids []string
 	for _, r := range rows {
 		id, _ := r.(map[string]any)["id"].(string)
@@ -231,7 +246,7 @@ func cheapestModel(g *gateway, slug string) string {
 		ids = ids[:200]
 	}
 	if len(ids) == 0 {
-		return ""
+		return "", "it lists no chat model"
 	}
 	g.do("POST", "/admin/providers/"+slug+"/models", map[string]any{"models": ids}, g.adminAuth...)
 	best, bestCost := "", 0.0
@@ -251,7 +266,10 @@ func cheapestModel(g *gateway, slug string) string {
 			best, bestCost = m["alias"].(string), c
 		}
 	}
-	return best
+	if best == "" {
+		return "", fmt.Sprintf("none of its %d models is in the public price lists; set TIDE_BENCH_MODEL_%s", len(ids), strings.ToUpper(strings.ReplaceAll(slug, "-", "_")))
+	}
+	return best, ""
 }
 
 func benchCount(g *gateway, model string) int {
