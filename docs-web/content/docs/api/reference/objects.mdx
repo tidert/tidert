@@ -353,6 +353,19 @@ A waiting card was answered. Collapse its controls and show the outcome.
   }}
 />
 
+## ChannelContact [#channelcontact]
+
+A contact card. A channel with no contacts sends it as text.
+
+<TypeTable
+  type={{
+    "name": { description: <>{"The full name."}</>, type: "string", required: true },
+    "phone": { description: <>{"The number, with + and the country code."}</>, type: "string", required: true },
+    "email": { description: <>{"The email address."}</>, type: "string" },
+    "company": { description: <>{"The company."}</>, type: "string" },
+  }}
+/>
+
 ## ChannelLink [#channellink]
 
 <TypeTable
@@ -363,6 +376,19 @@ A waiting card was answered. Collapse its controls and show the outcome.
     "context": { description: <>{"The context set with the link. Absent when none."}</>, type: "object" },
     "paused": { description: <><code>{"true"}</code>{" while a human answers this person and the agent is silent."}</>, type: "boolean", required: true },
     "paused_until": { description: <>{"When the agent answers again. Absent for a pause without an end."}</>, type: "string (date-time)" },
+  }}
+/>
+
+## ChannelLocation [#channellocation]
+
+A place on the map. A channel with no locations sends it as text.
+
+<TypeTable
+  type={{
+    "latitude": { description: <>{"Degrees north of the equator. (min -90, max 90)"}</>, type: "number", required: true },
+    "longitude": { description: <>{"Degrees east of Greenwich. (min -180, max 180)"}</>, type: "number", required: true },
+    "name": { description: <>{"The name of the place."}</>, type: "string" },
+    "address": { description: <>{"The address of the place."}</>, type: "string" },
   }}
 />
 
