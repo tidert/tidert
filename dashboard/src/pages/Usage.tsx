@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { Fragment, useState } from "react";
 import {
   Area,
@@ -60,6 +61,7 @@ import { useUsageTopUsersMonth } from "@/lib/api/dashboard";
 import { Paged } from "@/components/admin/Paged";
 import { formatCostMTD, tokenParts } from "@/lib/spend";
 import { usageCards } from "@/lib/extensions";
+import { PivotPanel } from "@/components/admin/PivotPanel";
 
 /**
  * Usage analytics. Six independent queries:
@@ -73,8 +75,50 @@ import { usageCards } from "@/lib/extensions";
  * All refetch every 60s. Powered by /admin/usage/* on the gateway.
  */
 export default function Usage() {
-  const [metric, setMetric] = useState<UsageMetric>("cost_usd");
   const control = usePeriod("30d");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "pivot" ? "pivot" : "charts";
+  const setTab = (id: string) => {
+    const next = new URLSearchParams();
+    if (id !== "charts") next.set("tab", id);
+    for (const k of ["period", "from", "to", "compare"]) {
+      const v = params.get(k);
+      if (v) next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+  return (
+    <PageContainer>
+      <SectionHeader
+        docs={tab === "pivot" ? "operate#pivot" : "monitor#usage"}
+        title="Usage"
+        description={tab === "pivot" ? "Cross any two dimensions of every call." : "Consumption, refreshed every minute."}
+        action={<PeriodControl control={control} />}
+      />
+      <div role="tablist" aria-label="Usage views" className="mb-4 flex gap-5 border-b border-border">
+        {[
+          { id: "charts", label: "Charts" },
+          { id: "pivot", label: "Pivot" },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={cn("-mb-px border-b-2 pb-2 text-sm transition-colors", tab === t.id ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "pivot" ? <PivotPanel span={control.period.span} periodLabel={control.period.label} /> : <UsageCharts control={control} />}
+    </PageContainer>
+  );
+}
+
+function UsageCharts({ control }: { control: ReturnType<typeof usePeriod> }) {
+  const [metric, setMetric] = useState<UsageMetric>("cost_usd");
   const period = control.period;
   const span = period.span;
   const days = period.days;
@@ -174,26 +218,7 @@ export default function Usage() {
   const fmt = (n: number | undefined) => formatMetric(metric, n ?? 0);
 
   return (
-    <PageContainer>
-      <SectionHeader
-        docs="monitor#usage"
-        title="Usage"
-        description="Consumption, refreshed every minute."
-        action={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <PeriodControl control={control} />
-            <ExportButton
-              rows={timeline.data?.series ?? []}
-              filename={`usage-timeline-${metric}-${days}d`}
-              columns={[
-                { key: "date", label: "date" },
-                { key: "value", label: metric },
-              ]}
-            />
-          </div>
-        }
-      />
-
+    <>
       <div className={cn("grid grid-cols-2 gap-3", totals?.upstream_cost_usd !== undefined ? "md:grid-cols-4" : "md:grid-cols-3")}>
         <StatCard
           label="Active users"
@@ -257,7 +282,14 @@ export default function Usage() {
           subtitle={period.compare ? `${period.label}, dashed: ${period.previousLabel}` : period.label}
           icon={Activity}
           className="lg:col-span-2"
-          action={<Select value={metric} onValueChange={(v) => setMetric(v as UsageMetric)}>
+          action={<div className="flex items-center gap-2"><ExportButton
+              rows={timeline.data?.series ?? []}
+              filename={`usage-timeline-${metric}-${days}d`}
+              columns={[
+                { key: "date", label: "date" },
+                { key: "value", label: metric },
+              ]}
+            /><Select value={metric} onValueChange={(v) => setMetric(v as UsageMetric)}>
           <SelectTrigger aria-label="Metric of the charts" className="h-7 w-36 font-mono text-xs">
             <SelectValue />
           </SelectTrigger>
@@ -269,7 +301,7 @@ export default function Usage() {
             <SelectItem value="tokens_output" className="font-mono text-xs">tokens_output</SelectItem>
             <SelectItem value="messages" className="font-mono text-xs">messages</SelectItem>
           </SelectContent>
-        </Select>}
+        </Select></div>}
         >
           {timeline.isLoading ? <ChartSkeleton /> : timeline.data?.series ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -669,7 +701,7 @@ export default function Usage() {
           </div>
         )}
       </section>
-    </PageContainer>
+    </>
   );
 }
 

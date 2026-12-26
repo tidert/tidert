@@ -62,10 +62,19 @@ in `target`.
 
 ![Pivot table: tokens by provider and model](/img/gateway/pivot.webp)
 
-Cross any two dimensions (user, app, provider, model, day, served-by…) on any
-measure (cost, requests, tokens, errors, cache hits, failovers). The presets
-on top are the questions people ask most: cost per user and app, requests per
-app and day, tokens per provider and model.
+The **Pivot** tab of **Usage** crosses any two dimensions of every call: user,
+app, agent, end user, API key, model, provider, the provider that answered,
+kind of call, error, version, experiment, variant, hour, day, week or month.
+Each cell shows calls, cost, cost per call, tokens, average time, errors, error
+rate, cache hits or calls moved to another key, for the period chosen at the
+top of the page and, if you like, for one user or one app.
+
+The biggest rows and columns come first, days and hours in order, in UTC; past
+30 of them, the rest are gathered in **Other**, so a total always matches its
+cells. A total of a rate or an average is computed over all the calls it
+covers, never added up; average time counts successful calls only. The pivot
+you build is kept in the page address, so you can share it, and it exports to
+CSV or JSON. The presets are the questions people ask most.
 
 ### Compare
 

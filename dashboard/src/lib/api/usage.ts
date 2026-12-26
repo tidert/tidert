@@ -870,11 +870,15 @@ export type UsagePivot = {
   days: number;
   row_keys: string[];
   col_keys: string[];
-  row_totals: Record<string, number>;
-  col_totals: Record<string, number>;
+  row_totals: Record<string, number | null>;
+  col_totals: Record<string, number | null>;
   cells: { row: string; col: string; value: number }[];
-  grand_total: number;
+  grand_total: number | null;
   truncated: boolean;
+  hidden_rows?: number;
+  hidden_cols?: number;
+  unit?: string;
+  ratio?: boolean;
   available_dims: string[];
   available_values: string[];
 };
@@ -933,10 +937,11 @@ export function useUsagePivot(opts: {
   maxCols?: number;
   userId?: string;
   appId?: string;
+  others?: boolean;
 }) {
-  const { row, col, value, days, maxRows = 30, maxCols = 30, userId, appId } = opts;
+  const { row, col, value, days, maxRows = 30, maxCols = 30, userId, appId, others } = opts;
   return useQuery({
-    queryKey: ["usage", "pivot", row, col, value, spanKey(days), maxRows, maxCols, userId ?? null, appId ?? null],
+    queryKey: ["usage", "pivot", row, col, value, spanKey(days), maxRows, maxCols, userId ?? null, appId ?? null, !!others],
     queryFn: () => {
       const qs = new URLSearchParams({
         row, col, value,
@@ -945,6 +950,7 @@ export function useUsagePivot(opts: {
       for (const [key, v] of new URLSearchParams(spanQuery(days))) qs.set(key, v);
       if (userId) qs.set("user_id", userId);
       if (appId) qs.set("app_id", appId);
+      if (others) qs.set("others", "1");
       return api<UsagePivot>(`/admin/usage/pivot?${qs.toString()}`);
     },
     refetchInterval: 60_000,
