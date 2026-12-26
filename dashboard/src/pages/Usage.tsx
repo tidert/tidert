@@ -13,7 +13,7 @@ import {
   Line,
 } from "recharts";
 import { dur } from "@/lib/traces/format";
-import { Activity, AlertTriangle, Boxes, Database, Layers3, Network, Scissors, Server, Timer, Users as UsersIcon, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, Database, Layers3, Network, Server, Timer, Users as UsersIcon, Zap } from "lucide-react";
 import { PageContainer, SectionHeader, StatCard } from "@/components/admin/Primitives";
 import { DeltaLine, PeriodControl } from "@/components/admin/PeriodControl";
 import { delta } from "@/lib/delta";
@@ -49,7 +49,6 @@ import {
   useUsageTopModels,
   useUsageTopProviders,
   useUsageTopUsers,
-  useUsageTruncationStats,
   errorLabel,
   type UsageRequestRowAdmin,
 } from "@/lib/api/usage";
@@ -165,7 +164,6 @@ export default function Usage() {
   const cacheStats = useUsageCacheStats(span);
   const failoverStats = useUsageFailoverStats(span, 8);
   const servedBy = useUsageServedBy(span, 12);
-  const truncationStats = useUsageTruncationStats(span);
 
   const totals = summary.data?.totals;
   const before = period.compare ? summaryBefore.data?.totals : undefined;
@@ -527,7 +525,7 @@ export default function Usage() {
         </ChartCard>
       </div>
 
-      {/* Charts: observability — cache, failover, served-by, truncation */}
+      {/* Charts: observability — cache, failover, served-by */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <ChartCard
           eyebrow="Response cache"
@@ -553,19 +551,10 @@ export default function Usage() {
           eyebrow="Served by"
           subtitle={`who actually answered, including via failover · ${period.label}`}
           icon={Zap}
+          className="lg:col-span-2"
         >
           {servedBy.isLoading ? <ChartSkeleton /> : servedBy.data?.served_by?.length ? (
             <ServedByTable rows={servedBy.data.served_by} />
-          ) : <EmptyChart />}
-        </ChartCard>
-
-        <ChartCard
-          eyebrow="Auto-truncation"
-          subtitle={`Mode 2 head_drop activations · ${period.label}`}
-          icon={Scissors}
-        >
-          {truncationStats.isLoading ? <ChartSkeleton /> : truncationStats.data ? (
-            <TruncationStatsPanel data={truncationStats.data} />
           ) : <EmptyChart />}
         </ChartCard>
       </div>
@@ -1152,7 +1141,6 @@ import type {
   UsageCacheStats,
   UsageFailoverStats,
   UsageServedBy,
-  UsageTruncationStats,
 } from "@/lib/api/usage";
 
 function CacheStatsPanel({ data }: { data: UsageCacheStats }) {
@@ -1397,53 +1385,6 @@ function ServedByTable({ rows }: { rows: UsageServedBy["served_by"] }) {
         </tbody>
       </table>
       )}</Paged>
-    </div>
-  );
-}
-
-function TruncationStatsPanel({ data }: { data: UsageTruncationStats }) {
-  const pct = (data.truncation_rate * 100).toFixed(2);
-  return (
-    <div className="flex h-full w-full flex-col gap-3 p-2">
-      <div className="flex items-baseline gap-3">
-        <span className="font-mono text-3xl font-semibold">
-          {pct}%
-        </span>
-        <span className="text-xs text-muted-foreground">
-          {data.truncated_requests.toLocaleString()} truncated · {data.total_blocks_dropped.toLocaleString()} blocks dropped
-        </span>
-      </div>
-      {data.by_served_by.length > 0 ? (
-        <div>
-          <div className="mb-1 text-xs font-medium text-muted-foreground">
-            most-truncated routes
-          </div>
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
-                <th className="pb-1 font-normal">served by</th>
-                <th className="pb-1 text-right font-normal">trunc reqs</th>
-                <th className="pb-1 text-right font-normal">total blocks</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono text-xs">
-              {data.by_served_by.slice(0, 6).map((r) => (
-                <tr key={r.provider} className="border-b border-border/10">
-                  <td className="py-1 text-foreground">{r.provider}</td>
-                  <td className="py-1 text-right text-muted-foreground">
-                    {r.truncated_requests.toLocaleString()}
-                  </td>
-                  <td className="py-1 text-right text-muted-foreground">
-                    {r.total_dropped.toLocaleString()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="text-sm text-muted-foreground">No truncation in this window.</div>
-      )}
     </div>
   );
 }
