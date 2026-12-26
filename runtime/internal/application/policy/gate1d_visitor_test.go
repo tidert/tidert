@@ -5,6 +5,7 @@ import (
 
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
 	"github.com/tidert/tidert/runtime/internal/application/policy"
+	"github.com/tidert/tidert/runtime/internal/domain/tool"
 )
 
 func TestAVisitorGetsOnlyTheToolsListedForThem(t *testing.T) {
@@ -28,7 +29,7 @@ func TestAVisitorGetsOnlyTheToolsListedForThem(t *testing.T) {
 		{"context_builder", "fn_payout", false, policy.DecisionAllow},
 		{"", "search_tools", true, policy.DecisionAllow},
 	} {
-		got := policy.RunGates(policy.Invocation{Caller: policy.CallerLLM, Module: c.module, Action: c.action}, policy.PolicyContext{AppActive: true, Capabilities: caps, Visitor: c.visitor})
+		got := policy.RunGates(policy.Invocation{Caller: policy.CallerLLM, Module: c.module, Action: c.action}, policy.PolicyContext{AppActive: true, Capabilities: caps, Visitor: c.visitor, ToolSpec: &tool.Spec{RiskLevel: tool.RiskLow}})
 		if got.Kind != c.want {
 			t.Errorf("%+v: %+v", c, got)
 		}
