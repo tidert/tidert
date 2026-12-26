@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { usdTick, AreaFill, Legend, PREVIOUS, SERIES, bandCursor, dayLabel, grid, gridX, labelWidth, lineCursor, makeTip, margin, monthLabel, seriesColors, xAxis, yAxis } from "@/components/charts/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +54,7 @@ import {
   errorLabel,
   type UsageRequestRowAdmin,
 } from "@/lib/api/usage";
-import type { UsageMetric, UsageTimelineStacked } from "@/lib/api/types";
+import type { UsageMetric, UsageMonthRow, UsageTimelineStacked } from "@/lib/api/types";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageTopUsersMonth } from "@/lib/api/dashboard";
 import { Paged } from "@/components/admin/Paged";
@@ -272,44 +273,25 @@ export default function Usage() {
         >
           {timeline.isLoading ? <ChartSkeleton /> : timeline.data?.series ? (
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={timelineRows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                <defs>
-                  <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.05} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(d) => {
-                    const date = new Date(d);
-                    return `${date.getMonth() + 1}/${date.getDate()}`;
-                  }}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => formatTickShort(metric, v)}
-                />
+              <ComposedChart data={timelineRows} margin={margin}>
+                <AreaFill id="colorVal" color={SERIES[0]} />
+                <CartesianGrid {...grid} />
+                <XAxis dataKey="date" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+                <YAxis {...yAxis} tickFormatter={(v) => formatTickShort(metric, v)} />
                 <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v: number, name: string) => [fmt(v), name === "previous" ? `same day, ${period.previousLabel}` : name === "partial" ? "today, so far" : metric]}
+                  cursor={lineCursor}
+                  content={makeTip({
+                    title: (d) => dayLabel(d),
+                    value: (v) => fmt(v),
+                    name: (k) => (k === "previous" ? `Same day, ${period.previousLabel}` : k === "partial" ? "Today, so far" : metric),
+                    dashed: (k) => k !== "value",
+                    hide: (k, row) => k === "partial" && row.value != null,
+                  })}
                 />
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={1.5}
-                  fill="url(#colorVal)"
-                />
-                <Line type="monotone" dataKey="partial" stroke="hsl(var(--primary))" strokeDasharray="2 4" strokeWidth={1.5} dot={false} legendType="none" />
+                <Area type="monotone" dataKey="value" stroke={SERIES[0]} strokeWidth={2} fill="url(#colorVal)" activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="partial" stroke={SERIES[0]} strokeDasharray="3 4" strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} legendType="none" isAnimationActive={false} />
                 {period.compare && (
-                  <Line type="monotone" dataKey="previous" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />
+                  <Line type="monotone" dataKey="previous" stroke={PREVIOUS} strokeOpacity={0.7} strokeDasharray="4 4" strokeWidth={1.5} dot={false} activeDot={false} isAnimationActive={false} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>
@@ -345,26 +327,14 @@ export default function Usage() {
                   value: u.value,
                 }))}
                 layout="vertical"
-                margin={{ left: 20 }}
+                margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
+                barCategoryGap={6}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  type="number"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickFormatter={(v) => formatTickShort(metric, v)}
-                />
-                <YAxis
-                  dataKey="user"
-                  type="category"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  width={90}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v: number) => [fmt(v), metric]}
-                  labelFormatter={(_, payload) => payload?.[0]?.payload?.full ?? ""}
-                />
-                <Bar dataKey="value" fill="hsl(var(--accent))" />
+                <CartesianGrid {...gridX} />
+                <XAxis type="number" {...xAxis} tickFormatter={(v) => formatTickShort(metric, v)} />
+                <YAxis dataKey="user" type="category" {...yAxis} tickCount={undefined} width={labelWidth(topUsersDisplay.users.map((u) => userLabel(u.user_id)), 150)} />
+                <Tooltip cursor={bandCursor} content={makeTip({ title: (_, row) => String(row?.full ?? ""), value: (v) => fmt(v), name: () => metric })} />
+                <Bar dataKey="value" fill={SERIES[0]} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           ) : <EmptyChart />}
@@ -452,36 +422,7 @@ export default function Usage() {
           icon={Layers3}
         >
           {stacked.isLoading ? <ChartSkeleton /> : stacked.data?.series?.length ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={pivotStacked(stacked.data)}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(d) => {
-                    const date = new Date(d);
-                    return `${date.getMonth() + 1}/${date.getDate()}`;
-                  }}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => formatTickShort(stacked.data?.metric ?? "tokens_total", v)}
-                />
-                <Tooltip contentStyle={tooltipStyle} />
-                {(stacked.data.top_dimensions.concat(["other"])).map((dim, i) => (
-                  <Bar
-                    key={dim}
-                    dataKey={dim}
-                    stackId="a"
-                    fill={STACK_COLORS[i % STACK_COLORS.length]}
-                  />
-                ))}
-              </BarChart>
-            </ResponsiveContainer>
+            <StackedTimeline data={stacked.data} />
           ) : <EmptyChart />}
         </ChartCard>
 
@@ -574,51 +515,14 @@ export default function Usage() {
       <div className="mt-4">
         <ChartCard
           eyebrow="Monthly trend"
-          subtitle="last 6 months · all metrics"
+          subtitle="last 6 months · tokens and cost"
           icon={Activity}
         >
           {byMonth.isLoading ? <ChartSkeleton /> : byMonth.data?.series?.length ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={byMonth.data.series}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(d) => {
-                    const date = new Date(d);
-                    return date.toLocaleDateString("en", { month: "short", year: "2-digit" });
-                  }}
-                />
-                <YAxis
-                  yAxisId="tokens"
-                  orientation="left"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={formatBigInt}
-                />
-                <YAxis
-                  yAxisId="cost"
-                  orientation="right"
-                  tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v) => `$${formatCostMTD(v)}`}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  formatter={(v: number, name: string) => {
-                    if (name === "cost_usd") return [`$${formatCostMTD(v)}`, name];
-                    if (name === "tokens_total") return [formatBigInt(v), name];
-                    return [v.toLocaleString(), name];
-                  }}
-                />
-                <Bar yAxisId="tokens" dataKey="tokens_total" fill="hsl(var(--primary))" name="tokens_total" />
-                <Bar yAxisId="cost" dataKey="cost_usd" fill="hsl(var(--accent))" name="cost_usd" />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="grid h-full grid-cols-1 grid-rows-2 gap-3 sm:grid-cols-2 sm:grid-rows-1 sm:gap-6">
+              <MonthBars rows={byMonth.data.series} dataKey="tokens_total" title="Tokens per month" format={formatBigInt} color={SERIES[0]} />
+              <MonthBars rows={byMonth.data.series} dataKey="cost_usd" title="Cost per month" format={usdTick} color={SERIES[1]} />
+            </div>
           ) : <EmptyChart />}
         </ChartCard>
       </div>
@@ -918,20 +822,67 @@ function BreakdownTable({ rows }: { rows: BreakdownRow[] }) {
 
 // ── Stacked timeline helpers ──────────────────────────────────
 
-const STACK_COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--accent))",
-  "hsl(180 70% 50%)",
-  "hsl(280 70% 60%)",
-  "hsl(40 80% 55%)",
-  "hsl(0 70% 60%)",
-  "hsl(120 50% 50%)",
-];
+function StackedTimeline({ data }: { data: UsageTimelineStacked }) {
+  const keys = data.top_dimensions.concat(["other"]);
+  const rows = pivotStacked(data, keys);
+  const present = keys.filter((k) => rows.some((r) => Number(r[k]) > 0));
+  const colors = seriesColors(present);
+  const metric = (data.metric ?? "tokens_total") as UsageMetric;
+  return (
+    <div className="flex h-full flex-col gap-2">
+      <Legend items={present.map((k) => ({ key: k, label: k === "other" ? "Other" : k, color: colors.get(k)! }))} />
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={margin} barCategoryGap="18%">
+            <CartesianGrid {...grid} />
+            <XAxis dataKey="date" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+            <YAxis {...yAxis} tickFormatter={(v) => formatTickShort(metric, v)} />
+            <Tooltip
+              cursor={bandCursor}
+              content={makeTip({
+                title: (d) => dayLabel(d),
+                value: (v) => formatMetric(metric, v),
+                name: (k) => (k === "other" ? "Other" : k),
+                hide: (k, row) => !(Number(row[k]) > 0),
+                total: (v) => formatMetric(metric, v),
+              })}
+            />
+            {present.map((k, i) => (
+              <Bar key={k} dataKey={k} stackId="a" fill={colors.get(k)} stroke="hsl(var(--card))" strokeWidth={1} maxBarSize={28} radius={i === present.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
 
-function pivotStacked(data: UsageTimelineStacked): Array<Record<string, number | string>> {
+function MonthBars({ rows, dataKey, title, format, color }: { rows: UsageMonthRow[]; dataKey: "tokens_total" | "cost_usd"; title: string; format: (v: number) => string; color: string }) {
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="mb-1 text-xs font-medium text-muted-foreground">{title}</div>
+      <div className="min-h-0 flex-1">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={margin} barCategoryGap="28%">
+            <CartesianGrid {...grid} />
+            <XAxis dataKey="month" {...xAxis} tickFormatter={monthLabel} />
+            <YAxis {...yAxis} tickFormatter={format} />
+            <Tooltip cursor={bandCursor} content={makeTip({ title: (m) => monthLabel(m), value: (v) => format(v), name: () => title })} />
+            <Bar dataKey={dataKey} fill={color} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function pivotStacked(data: UsageTimelineStacked, keys: string[] = []): Array<Record<string, number | string>> {
   const byDate: Record<string, Record<string, number | string>> = {};
   for (const r of data.series) {
-    if (!byDate[r.date]) byDate[r.date] = { date: r.date };
+    if (!byDate[r.date]) {
+      byDate[r.date] = { date: r.date };
+      for (const k of keys) byDate[r.date][k] = 0;
+    }
     const cur = (byDate[r.date][r.dimension] as number | undefined) ?? 0;
     byDate[r.date][r.dimension] = cur + r.value;
   }
@@ -1053,46 +1004,46 @@ interface HeatmapCell {
   tokens: number;
 }
 
-const DOW_LABELS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
-function Heatmap({ cells }: { cells: HeatmapCell[] }) {
+export function Heatmap({ cells }: { cells: HeatmapCell[] }) {
   const max = Math.max(...cells.map((c) => c.requests), 1);
-  const grid: HeatmapCell[][] = [];
-  for (let dow = 1; dow <= 7; dow++) {
-    grid.push(cells.filter((c) => c.dow === dow).sort((a, b) => a.hour - b.hour));
-  }
+  const at = new Map(cells.map((c) => [`${c.dow % 7}:${c.hour}`, c]));
   return (
-    <div className="h-full overflow-auto">
-      <div className="inline-grid gap-px font-mono text-xs" style={{ gridTemplateColumns: `auto repeat(24, minmax(14px, 1fr))` }}>
-        {/* hour headers */}
-        <div className="text-muted-foreground px-1" />
+    <div className="flex h-full flex-col justify-center overflow-x-auto">
+      <div className="grid min-w-[360px] gap-[3px] text-[11px]" style={{ gridTemplateColumns: "2.25rem repeat(24, minmax(0, 1fr))" }}>
+        <div />
         {Array.from({ length: 24 }, (_, h) => (
-          <div key={`h${h}`} className="text-center text-muted-foreground" style={{ minWidth: 14 }}>
-            {h % 6 === 0 ? h : ""}
+          <div key={`h${h}`} className="pb-1 text-center tabular-nums text-muted-foreground">
+            {h % 6 === 0 ? `${h}h` : ""}
           </div>
         ))}
-        {/* rows: one per day-of-week */}
-        {grid.map((row, idx) => (
-          <Fragment key={`row-${idx}`}>
-            <div className="text-muted-foreground px-1 py-1">
-              {DOW_LABELS[idx + 1]}
-            </div>
-            {row.map((c) => {
-              const intensity = c.requests / max;
-              const bg = c.requests === 0
-                ? "hsl(var(--secondary))"
-                : `hsla(var(--primary-h, 220) 80% 50% / ${0.15 + intensity * 0.85})`;
+        {WEEK.map((dow) => (
+          <Fragment key={`row-${dow}`}>
+            <div className="flex items-center text-muted-foreground">{DOW_LABELS[dow]}</div>
+            {Array.from({ length: 24 }, (_, hour) => {
+              const c = at.get(`${dow}:${hour}`);
+              const n = c?.requests ?? 0;
+              const share = Math.round(12 + (n / max) * 88);
               return (
                 <div
-                  key={`c-${c.dow}-${c.hour}`}
-                  title={`${DOW_LABELS[c.dow]} ${c.hour}:00 - ${c.requests} req · ${formatBigInt(c.tokens)} tokens`}
-                  className="aspect-square rounded-sm transition-opacity hover:opacity-80"
-                  style={{ background: bg, minHeight: 14 }}
+                  key={`c-${dow}-${hour}`}
+                  title={`${DOW_LABELS[dow]} ${hour}:00 UTC · ${n.toLocaleString()} requests · ${formatBigInt(c?.tokens ?? 0)} tokens`}
+                  className="aspect-square rounded-[3px] ring-foreground/40 hover:ring-1"
+                  style={{ background: n === 0 ? "hsl(var(--muted))" : `color-mix(in oklab, hsl(var(--series-1)) ${share}%, hsl(var(--card)))` }}
                 />
               );
             })}
           </Fragment>
         ))}
+      </div>
+      <div className="mt-3 flex items-center justify-end gap-2 text-[11px] text-muted-foreground">
+        <span>Fewer</span>
+        {[12, 34, 56, 78, 100].map((v) => (
+          <i key={v} aria-hidden className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ background: `color-mix(in oklab, hsl(var(--series-1)) ${v}%, hsl(var(--card)))` }} />
+        ))}
+        <span>More</span>
       </div>
     </div>
   );
@@ -1100,12 +1051,6 @@ function Heatmap({ cells }: { cells: HeatmapCell[] }) {
 
 // ── helpers ────────────────────────────────────────────────────
 
-const tooltipStyle = {
-  background: "hsl(var(--popover))",
-  border: "1px solid hsl(var(--border))",
-  fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif",
-  fontSize: 11,
-};
 
 function ChartSkeleton() {
   return (
@@ -1135,7 +1080,7 @@ function formatMetric(metric: UsageMetric, v: number): string {
 }
 
 function formatTickShort(metric: UsageMetric, v: number): string {
-  if (metric === "cost_usd") return `$${formatCostMTD(v)}`;
+  if (metric === "cost_usd") return usdTick(v);
   return formatBigInt(v);
 }
 
@@ -1169,35 +1114,13 @@ function CacheStatsPanel({ data }: { data: UsageCacheStats }) {
       </div>
       {data.timeline.length > 0 ? (
         <ResponsiveContainer width="100%" height={120}>
-          <AreaChart data={data.timeline}>
-            <defs>
-              <linearGradient id="cacheRate" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis
-              dataKey="day"
-              tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-              tickFormatter={(v: string) => v.slice(5)}
-            />
-            <YAxis
-              tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-              tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`}
-              domain={[0, 1]}
-            />
-            <Tooltip
-              labelFormatter={(v) => `${v}`}
-              formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, "hit rate"]}
-              contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" }}
-            />
-            <Area
-              type="monotone"
-              dataKey="hit_rate"
-              stroke="hsl(var(--primary))"
-              fill="url(#cacheRate)"
-              strokeWidth={2}
-            />
+          <AreaChart data={data.timeline} margin={margin}>
+            <AreaFill id="cacheRate" color={SERIES[1]} />
+            <CartesianGrid {...grid} />
+            <XAxis dataKey="day" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+            <YAxis {...yAxis} width={40} tickFormatter={(v: number) => `${(v * 100).toFixed(0)}%`} domain={[0, 1]} ticks={[0, 0.5, 1]} />
+            <Tooltip cursor={lineCursor} content={makeTip({ title: (d) => dayLabel(d), value: (v) => `${(v * 100).toFixed(1)}%`, name: () => "Hit rate" })} />
+            <Area type="monotone" dataKey="hit_rate" stroke={SERIES[1]} fill="url(#cacheRate)" strokeWidth={2} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       ) : (

@@ -1,4 +1,7 @@
 import { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { BookOpen, ChevronRight } from 'lucide-react';
+import { useHeaderSlots } from './HeaderSlots';
 import { appConfig } from '@/lib/appConfig';
 import { cn } from '@/lib/utils';
 
@@ -23,6 +26,40 @@ export function SectionHeader({
 }) {
   const base = appConfig().brand.docs_url;
   const docsHref = docs && base ? `${base.replace(/\/+$/, '')}/${docs}` : undefined;
+  const slots = useHeaderSlots();
+  if (title && slots?.actions) {
+    return (
+      <>
+        <h1 className="sr-only">{title}</h1>
+        {slots.crumb && title !== slots.section && createPortal(
+          <>
+            {slots.section && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+            <span className="truncate" title={description}>{title}</span>
+          </>,
+          slots.crumb,
+        )}
+        {createPortal(
+          <>
+            {action}
+            {docsHref && (
+              <a
+                href={docsHref}
+                target="_blank"
+                rel="noreferrer"
+                title={description}
+                aria-label="Docs"
+                className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:px-2.5"
+              >
+                <BookOpen className="h-3.5 w-3.5 sm:hidden" />
+                <span className="hidden sm:inline">Docs</span>
+              </a>
+            )}
+          </>,
+          slots.actions,
+        )}
+      </>
+    );
+  }
   if (!title) {
     return (
       <>

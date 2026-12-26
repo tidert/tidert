@@ -80,8 +80,8 @@ describe("Traces list", () => {
   it("tells how to turn traces on when the gateway does not store them", () => {
     state.list = { isLoading: false, error: new GatewayApiError(404, {}), data: undefined, refetch: vi.fn() };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
-    expect(screen.getByText(/not stored on this gateway/i)).toBeInTheDocument();
-    expect(screen.getByText(/TIDE_GATEWAY_TRACES=true/)).toBeInTheDocument();
+    expect(screen.getByText(/traces are off on this gateway/i)).toBeInTheDocument();
+    expect(screen.getByText(/^TIDE_GATEWAY_TRACES=true/, { selector: "pre" })).toBeInTheDocument();
   });
 
   it("lists traces with their cost and links each to its waterfall and session", () => {
@@ -333,6 +333,7 @@ describe("Traces window", () => {
   it("offers windows up to how long the gateway keeps traces", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 30 } };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
     const presets = within(screen.getByRole("group", { name: "Period" })).getAllByRole("button").map((b) => b.textContent);
     expect(presets).toEqual(["1 h", "24 h", "7 days", "30 days", "Custom"]);
   });
@@ -342,6 +343,7 @@ describe("Traces kept forever", () => {
   it("offers every window up to all time when the gateway never deletes traces", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 0 } };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
     const presets = within(screen.getByRole("group", { name: "Period" })).getAllByRole("button").map((b) => b.textContent);
     expect(presets).toEqual(["1 h", "24 h", "7 days", "30 days", "90 days", "1 year", "All time", "Custom"]);
   });

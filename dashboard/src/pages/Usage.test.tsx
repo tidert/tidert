@@ -235,12 +235,15 @@ describe("Usage page", () => {
   it("offers every period up to all time, and no chart stops at 90 days", () => {
     renderUsage();
     expect(screen.getByRole("combobox", { name: "Metric of the charts" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
     const period = screen.getByRole("group", { name: "Period" });
     for (const label of ["24 h", "7 days", "30 days", "90 days", "1 year", "All time"]) {
       expect(within(period).getByRole("button", { name: label })).toBeInTheDocument();
     }
     fireEvent.click(within(period).getByRole("button", { name: "1 year" }));
-    expect(within(period).getByRole("button", { name: "1 year" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Period: last 1 year" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
+    expect(within(screen.getByRole("group", { name: "Period" })).getByRole("button", { name: "1 year" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByText(/last 1 year/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/last 90 days/)).not.toBeInTheDocument();
   });

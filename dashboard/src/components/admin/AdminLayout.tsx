@@ -4,6 +4,7 @@ import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar, groups } from './AppSidebar';
 import { Moon, Search, Sun } from 'lucide-react';
 import { saveTheme, storedTheme, type Theme } from '@/lib/theme';
+import { HeaderSlotsContext } from './HeaderSlots';
 
 function useSection() {
   const { pathname } = useLocation();
@@ -38,31 +39,31 @@ function ThemeToggle() {
 
 export default function AdminLayout() {
   const section = useSection();
+  const [crumb, setCrumb] = useState<HTMLElement | null>(null);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
   return (
+    <HeaderSlotsContext.Provider value={{ section: section?.title, crumb, actions }}>
     <SidebarProvider>
       <div className="flex min-h-screen w-full bg-background">
         <AppSidebar />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b border-border/70 bg-background/85 px-4 backdrop-blur-md">
+          <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-border/70 bg-background/85 px-3 backdrop-blur-md sm:gap-3 sm:px-4">
             <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
-            {section && (
-              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
-                <section.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{section.title}</span>
-              </nav>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <div className="relative hidden md:block">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  placeholder="Search…  ⌘K"
-                  className="h-8 w-64 rounded-md border border-border bg-background pl-8 pr-3 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-              <div className="flex h-8 items-center gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-foreground">
+              {section && (
+                <>
+                  <section.icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{section.title}</span>
+                </>
+              )}
+              <span ref={setCrumb} className="flex min-w-0 items-center gap-2" />
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div ref={setActions} className="flex shrink-0 items-center gap-1.5 sm:gap-2 [&>div]:flex-nowrap [&_button]:shrink-0 [&_a]:shrink-0" />
+              <div title="Operational" aria-label="Operational" className="hidden h-8 shrink-0 items-center sm:flex gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground">
                 <span className="dot-pulse text-success" />
-                <span className="text-foreground">Operational</span>
+                <span className="hidden text-foreground md:inline">Operational</span>
               </div>
               <ThemeToggle />
             </div>
@@ -74,5 +75,6 @@ export default function AdminLayout() {
         </div>
       </div>
     </SidebarProvider>
+    </HeaderSlotsContext.Provider>
   );
 }

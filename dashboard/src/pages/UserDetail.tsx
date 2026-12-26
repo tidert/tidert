@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usdTick, AreaFill, SERIES, dayLabel, grid, lineCursor, makeTip, margin, xAxis, yAxis } from "@/components/charts/kit";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -33,8 +34,9 @@ import { GatewayApiError } from "@/lib/api/client";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { Link } from "react-router-dom";
 import {
-  Area, AreaChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
+  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts";
+import { usd } from "@/lib/spend";
 import { TrendingUp } from "lucide-react";
 import { Paged } from "@/components/admin/Paged";
 
@@ -783,34 +785,13 @@ function ForecastSection({ userId }: { userId: string }) {
           {f.data.series.length > 0 && (
             <div className="mt-4 h-40">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={f.data.series}>
-                  <defs>
-                    <linearGradient id="forecastCost" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="day"
-                    tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                    tickFormatter={(v: string) => v.slice(5)}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" }}
-                    tickFormatter={(v: number) => `$${v.toFixed(4)}`}
-                  />
-                  <RechartsTooltip
-                    labelFormatter={(v) => `${v}`}
-                    formatter={(v: number) => [`$${v.toFixed(6)}`, "cost"]}
-                    contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif" }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="cost_usd"
-                    stroke="hsl(var(--primary))"
-                    fill="url(#forecastCost)"
-                    strokeWidth={2}
-                  />
+                <AreaChart data={f.data.series} margin={margin}>
+                  <AreaFill id="forecastCost" color={SERIES[0]} />
+                  <CartesianGrid {...grid} />
+                  <XAxis dataKey="day" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+                  <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
+                  <RechartsTooltip cursor={lineCursor} content={makeTip({ title: (d) => dayLabel(d), value: (v) => usd(v), name: () => "Cost" })} />
+                  <Area type="monotone" dataKey="cost_usd" stroke={SERIES[0]} fill="url(#forecastCost)" strokeWidth={2} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>

@@ -144,7 +144,7 @@ export function ExportButton<T>({
           title={empty ? "Nothing to export" : `Export ${rows.length} rows`}
         >
           <Download className="h-3.5 w-3.5" />
-          Export
+          <span className="hidden sm:inline">Export</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

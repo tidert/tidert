@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Coins, Layers, Waypoints, Wrench } from "lucide-react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableStates";
@@ -146,14 +148,35 @@ export default function TracesList() {
       {q.isLoading ? (
         <TableLoading rows={8} />
       ) : tracesDisabled(q.error) ? (
-        <TableEmpty
-          title="Traces are not stored on this gateway"
-          description="Set TIDE_GATEWAY_TRACES=true on the gateway and point the runtime's OTEL_EXPORTER_OTLP_ENDPOINT at it. See Deployment › Traces and sessions in the dashboard."
-        />
+        <GetStarted
+          icon={Waypoints}
+          title="Traces are off on this gateway"
+          description="Set TIDE_GATEWAY_TRACES=true and restart the gateway: every call is then recorded as a trace. TIDE_GATEWAY_TRACES_CONTENT=true also keeps the messages and the tool inputs and outputs."
+          docs="monitor#traces"
+          features={[
+            { icon: Waypoints, title: "Every step of a turn", text: "The model calls and tool calls one message caused, on a time axis." },
+            { icon: Coins, title: "What it cost", text: "Split by agent, by model, and between fresh input, cache and output." },
+            { icon: Layers, title: "The context, call by call", text: "Plotted against the model's window, with the share read from cache." },
+            { icon: Wrench, title: "Tools, models, failures", text: "Which tools fail, which models are slow, every failed step." },
+          ]}
+        >
+          <CopyBlock code={"TIDE_GATEWAY_TRACES=true\nTIDE_GATEWAY_TRACES_CONTENT=true"} />
+        </GetStarted>
       ) : q.error ? (
         <TableError title="Could not load traces" onRetry={() => q.refetch()} />
       ) : !q.data?.items.length ? (
-        <TableEmpty title="No trace in this window" description="Traces appear here a few seconds after a message is answered." />
+        <GetStarted
+          icon={Waypoints}
+          title="No trace in this window"
+          description="A trace appears here a few seconds after a call is answered. Widen the period, or send a call through the gateway."
+          docs="monitor#traces"
+          features={[
+            { icon: Waypoints, title: "Every step of a turn", text: "The model calls and tool calls one message caused, on a time axis." },
+            { icon: Coins, title: "What it cost", text: "Split by agent, by model, and between fresh input, cache and output." },
+            { icon: Layers, title: "The context, call by call", text: "Plotted against the model's window, with the share read from cache." },
+            { icon: Wrench, title: "Tools, models, failures", text: "Which tools fail, which models are slow, every failed step." },
+          ]}
+        />
       ) : (
         <>
           <TableScroll maxHeight="640px">

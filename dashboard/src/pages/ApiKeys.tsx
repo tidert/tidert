@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { KeyRound as GsKeyRound, Hash as GsHash, ShieldCheck as GsShieldCheck, CalendarClock as GsCalendarClock, Terminal as GsTerminal } from "lucide-react";
 import {
   Plus,
   Trash2,
@@ -512,17 +514,19 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface flex flex-col items-center gap-3 rounded-xl p-12 text-center">
-      <Key className="h-10 w-10 text-muted-foreground" />
-      <div className="text-base font-medium">No API keys yet</div>
-      <p className="max-w-md text-sm text-muted-foreground">
-        Create your first <span className="font-mono">sk-tide-*</span> token to authenticate
-        programmatic requests without juggling a JWT.
-      </p>
-      <Button onClick={onCreate}>
-        <Plus className="mr-1 h-4 w-4" /> Create your first key
-      </Button>
-    </div>
+    <GetStarted
+      icon={GsKeyRound}
+      title="Create your first API key"
+      description="An sk-tide-… key lets a program call the gateway. It belongs to you, and its token is shown once."
+      docs="access#api-keys"
+      action={<PrimaryButton onClick={onCreate}>New key</PrimaryButton>}
+      features={[
+        { icon: GsHash, title: "Only its hash is kept", text: "The gateway stores the SHA-256 of the token; the list shows its prefix." },
+        { icon: GsShieldCheck, title: "Scopes", text: "chat:write and models:read by default; a call outside them gets 403." },
+        { icon: GsCalendarClock, title: "An expiry", text: "365 days unless you choose otherwise, up to 5 years, or never." },
+        { icon: GsTerminal, title: "Any OpenAI SDK", text: "Point its base URL at the gateway's /v1 and use the key." },
+      ]}
+    />
   );
 }
 

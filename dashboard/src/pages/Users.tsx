@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ArrowRightLeft, Gauge, TrendingUp, Users as UsersIcon } from "lucide-react";
+import { GetStarted, PrimaryLink } from "@/components/admin/GetStarted";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search, UserRound } from "lucide-react";
@@ -155,7 +157,22 @@ export default function Users() {
               </TableRow>
             )}
             {!list.isLoading && !list.error && users.length === 0 && (
-              <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">{q ? "No user matches." : "No user has called the gateway yet."}</TableCell></TableRow>
+              <TableRow className="hover:bg-transparent"><TableCell colSpan={6} className={q ? "py-10 text-center text-sm text-muted-foreground" : "p-0"}>{q ? "No user matches." : (
+                <GetStarted
+                  icon={UsersIcon}
+                  title="No user has called the gateway yet"
+                  description="The gateway always knows who called: the owner of the API key, or the user named in the runtime's token. When one key serves many people, X-Runtime-End-User names the person behind each call."
+                  docs="monitor#users"
+                  className="whitespace-normal"
+                  action={<PrimaryLink to="/api-keys">Create an API key</PrimaryLink>}
+                  features={[
+                    { icon: UsersIcon, title: "Everyone who called", text: "With their plan, their wallet, and when they were first and last seen." },
+                    { icon: Gauge, title: "Their quota counters", text: "For every window, with a reset when you need one." },
+                    { icon: ArrowRightLeft, title: "Another plan in one click", text: "Move a user to another plan from their page." },
+                    { icon: TrendingUp, title: "Where their spend is heading", text: "Projected for the rest of the period." },
+                  ]}
+                />
+              )}</TableCell></TableRow>
             )}
             {users.map((u) => (
               <TableRow key={u.id} className="cursor-pointer" onClick={() => nav(`/users/${encodeURIComponent(u.id)}`)}>

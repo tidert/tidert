@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted } from "@/components/admin/GetStarted";
+import { Layers as GsLayers, Route as GsRoute, ShieldAlert as GsShieldAlert, Timer as GsTimer, Zap as GsZap } from "lucide-react";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { Button } from "@/components/ui/button";
@@ -56,9 +58,18 @@ export default function CategoriesPage() {
           Loading categories…
         </div>
       ) : rows.length === 0 ? (
-        <div className="surface rounded-xl p-12 text-center text-sm text-muted-foreground">
-          No categories yet. Create one to start gating credentials by tier.
-        </div>
+        <GetStarted
+          icon={GsLayers}
+          title="Group your keys by tier"
+          description="A category is a tier of credentials with its own failure policy: how many errors block a key, for how long, and how many routes a call may try."
+          docs="models-and-routing#categories"
+          features={[
+            { icon: GsShieldAlert, title: "Fails before block", text: "1 for free keys, 3 for pro, 5 for enterprise." },
+            { icon: GsTimer, title: "Cooldown", text: "A blocked key comes back on its own once its cooldown ends." },
+            { icon: GsRoute, title: "Max attempts", text: "A rate-limited free key never reaches the caller: up to 10 others are tried." },
+            { icon: GsZap, title: "Deadlines and races", text: "First-token and response timeouts, and racing a slow route." },
+          ]}
+        />
       ) : (
         <div className="mt-4 surface rounded-xl">
           <div className="grid grid-cols-[1.4fr_2fr_repeat(3,_minmax(0,_1fr))_auto] items-center gap-3 border-b border-border px-4 py-3 text-xs font-medium text-muted-foreground">

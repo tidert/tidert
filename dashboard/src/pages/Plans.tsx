@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { LayoutList as GsLayoutList, Gauge as GsGauge, Layers as GsLayers, MessagesSquare as GsMessagesSquare, UserCog as GsUserCog } from "lucide-react";
 import { Plus, Star, Trash2, Edit3 } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { Button } from "@/components/ui/button";
@@ -166,18 +168,19 @@ function Loading() {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface rounded-xl p-12 text-center">
-      <div className="mb-2 text-xs font-medium text-muted-foreground">
-        no plans yet
-      </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Seed default plans by restarting the gateway with{" "}
-        <code className="font-mono">config/plans.yaml</code> in place, or create one now.
-      </p>
-      <Button onClick={onCreate}>
-        <Plus className="mr-1 h-4 w-4" /> Create first plan
-      </Button>
-    </div>
+    <GetStarted
+      icon={GsLayoutList}
+      title="Create your first plan"
+      description="A plan sets what each user may spend and which keys serve them. Until there is one, every user is served without a limit."
+      docs="plans-and-quotas"
+      action={<PrimaryButton onClick={onCreate}>New plan</PrimaryButton>}
+      features={[
+        { icon: GsGauge, title: "Limits per window", text: "Requests, tokens or dollars, per minute, hour, day, week, month or billing cycle." },
+        { icon: GsLayers, title: "Which keys serve it", text: "Keep a free plan on free keys while paying users get the paid ones." },
+        { icon: GsMessagesSquare, title: "Conversations at once", text: "Cap how many conversations a user keeps open." },
+        { icon: GsUserCog, title: "Moved user by user", text: "Reassign a user, or reset their counters, from their page." },
+      ]}
+    />
   );
 }
 

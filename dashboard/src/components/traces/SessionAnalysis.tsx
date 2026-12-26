@@ -13,7 +13,7 @@ const ROLE_LABEL: Record<string, string> = {
   compaction: "Summaries kept for compaction",
   session_title: "Session title",
 };
-const ROLE_COLOR: Record<string, string> = { worker: "hsl(var(--chart-1))", coordinator: "hsl(var(--chart-1))", specialist: "hsl(var(--chart-4))", compaction: "hsl(var(--chart-3))", session_title: "#5aa9ff" };
+const ROLE_COLOR: Record<string, string> = { worker: "hsl(var(--chart-1))", coordinator: "hsl(var(--chart-1))", specialist: "hsl(var(--chart-4))", compaction: "hsl(var(--chart-3))", session_title: "hsl(var(--chart-2))" };
 const roleLabel = (r: string) => ROLE_LABEL[r] ?? r;
 const roleColor = (r: string) => ROLE_COLOR[r] ?? "hsl(var(--chart-5))";
 const pct = (v: number) => `${Math.round(v * 100)}%`;

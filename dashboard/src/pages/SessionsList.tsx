@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link, useSearchParams } from "react-router-dom";
+import { PieChart, Gauge, ListOrdered } from "lucide-react";
 import { MessagesSquare, AlertTriangle, Database, Network, Search, X, Users } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { UserCell } from "@/components/admin/UserCell";
@@ -192,9 +194,20 @@ export default function SessionsList() {
           ))}
         </div>
       ) : (groupBy === "user" ? byUserSorted.length : sessions.length) === 0 ? (
-        <div className="mt-4 rounded-md border border-border/30 bg-card/20 p-6 text-center text-xs text-muted-foreground">
-          No sessions in {period.id === "custom" ? period.label : `the ${period.label}`}.
-        </div>
+        <GetStarted
+          icon={MessagesSquare}
+          title={`No conversation in ${period.id === "custom" ? period.label : `the ${period.label}`}`}
+          description="Each X-Runtime-Session-Id is one conversation, with its turns, agents, tokens and cost. The TideRT runtime sends it for you; any other client can add it."
+          docs="monitor#sessions"
+          features={[
+            { icon: MessagesSquare, title: "A whole conversation", text: "Every turn sent with the same session id, with its user, app and agents." },
+            { icon: PieChart, title: "Why it cost what it cost", text: "The answers the user saw against the calls the agent made for itself." },
+            { icon: Gauge, title: "Whether the cache worked", text: "And what could have been saved." },
+            { icon: ListOrdered, title: "Every model call in order", text: "With the context sent on each one and the cost of each message." },
+          ]}
+        >
+          <CopyBlock code={'-H "X-Runtime-Session-Id: demo-1"'} />
+        </GetStarted>
       ) : groupBy === "user" ? (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {((pageRows) => (

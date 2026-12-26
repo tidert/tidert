@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { Activity as GsActivity, KeyRound as GsKeyRound, Layers as GsLayers, Lock as GsLock, RotateCw as GsRotateCw } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, ChevronDown, ChevronRight, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
@@ -919,11 +921,23 @@ export default function Credentials() {
               />
             ))}
             {filteredCreds.length === 0 && (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                {allCreds.length === 0
-                  ? "No credentials yet. Click \"Add credential\" to onboard a provider."
-                  : `No credentials match “${search}”.`}
-              </div>
+              allCreds.length === 0 ? (
+                <GetStarted
+                  icon={GsKeyRound}
+                  title="Add a provider key"
+                  description="A credential is the key the gateway sends to a provider. It is encrypted before it is stored, and only ever shown masked."
+                  docs="models-and-routing#credentials"
+                  action={<PrimaryButton onClick={() => setOpenNew(true)}>Add credential</PrimaryButton>}
+                  features={[
+                    { icon: GsLock, title: "Encrypted, never read back", text: "Each key has its own data key, sealed with the gateway's master key." },
+                    { icon: GsLayers, title: "A tier for your plans", text: "free, pro, enterprise or your own: plans choose which tiers they may use." },
+                    { icon: GsActivity, title: "Idle or serving", text: "Each key shows the calls it handled and the plans that reach it." },
+                    { icon: GsRotateCw, title: "Test, rotate, disable", text: "Check a key against its provider, rotate it, or turn it off." },
+                  ]}
+                />
+              ) : (
+                <div className="p-8 text-center text-sm text-muted-foreground">{`No credentials match “${search}”.`}</div>
+              )
             )}
           </div>
           </div>
