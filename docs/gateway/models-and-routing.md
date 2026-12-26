@@ -15,6 +15,31 @@ Every change takes effect on the next request, without a restart.
 
 ![Providers](/img/gateway/providers.webp)
 
+### Ready providers
+
+**New provider** opens a catalogue of 49 providers whose address, dialect and
+key variable are already set. Pick one, create it, then add its key on
+**Credentials**. Nothing is added until you pick it, and you can change any
+field before creating it.
+
+- **Model makers**: OpenAI, Anthropic, Google Gemini, Mistral AI, Cohere, DeepSeek, xAI (Grok), Moonshot AI (Kimi), Z.ai (GLM), Alibaba Cloud Model Studio (Qwen), MiniMax, AI21 Labs, Perplexity, Upstage (Solar), StepFun, Inception Labs (Mercury), Reka, Writer (Palmyra).
+- **Fast inference**: Groq, Cerebras, Together AI, Fireworks AI, DeepInfra, SambaNova, NVIDIA NIM, Novita AI, Nebius Token Factory, Featherless, Parasail, Baseten, FriendliAI, Inference.net, Chutes, SiliconFlow, Nscale, Venice.ai, Morph.
+- **Routers**: Hugging Face Inference Providers, OpenRouter, Vercel AI Gateway, Requesty, AI/ML API, Poe.
+- **Clouds**: Scaleway Generative APIs, OVHcloud AI Endpoints.
+- **On your machine**: Ollama, LM Studio, vLLM, llama.cpp server.
+
+`GET /admin/providers/catalog` returns the same list, each entry with
+`added: true` once a provider with its slug exists. Every online entry is
+checked by calling it through the gateway with a fake key: the provider must
+refuse the key, or answer about the model, never "not found". To add one,
+open a pull request on `gateway/internal/providercatalog/providers.json` and
+run `TIDE_CATALOG_LIVE=1 go test -run TestCatalog_EveryProvider ./internal/app/`
+from `gateway/`.
+
+Another provider can still be set up by hand.
+
+### Fields
+
 A provider has a slug, an auth type and a compat dialect.
 
 | Auth type | Credential fields |
@@ -29,7 +54,7 @@ A provider has a slug, an auth type and a compat dialect.
 | `custom` | Free-form fields. |
 
 The **compat dialect** is the API the provider speaks: `openai`, `anthropic`,
-`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
+`gemini`, `openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
 `openai_compat` is the dialect for any OpenAI-compatible endpoint, such as
 Mistral, Groq, OpenRouter, vLLM or Ollama.
 

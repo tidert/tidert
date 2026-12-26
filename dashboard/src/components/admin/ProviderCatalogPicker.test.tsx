@@ -1,0 +1,42 @@
+import { describe, it, expect, vi, beforeAll } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { ProviderCatalogPicker, filterCatalog, host } from "./ProviderCatalogPicker";
+import type { CatalogProvider } from "@/lib/api/providerCatalog";
+
+const p = (o: Partial<CatalogProvider>): CatalogProvider => ({
+  slug: "x", name: "X", group: "lab", compat: "openai_compat", base_url: "https://api.x.test/v1", env_var: "X_API_KEY", keys_url: "", docs_url: "", auth: "api_key", added: false, ...o,
+});
+const rows = [
+  p({ slug: "groq", name: "Groq", group: "inference", base_url: "https://api.groq.com/openai/v1" }),
+  p({ slug: "openai", name: "OpenAI", added: true, base_url: "https://api.openai.com/v1" }),
+  p({ slug: "ollama", name: "Ollama", group: "local", base_url: "http://localhost:11434/v1", auth: "none", env_var: "" }),
+];
+vi.mock("@/lib/api/providerCatalog", () => ({ useProviderCatalog: () => ({ isLoading: false, error: null, data: { providers: rows } }) }));
+
+beforeAll(() => {
+  globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} } as unknown as typeof ResizeObserver;
+});
+
+describe("ProviderCatalogPicker", () => {
+  it("finds a provider by name, kind or address", () => {
+    expect(filterCatalog(rows, "groq", "all").map((r) => r.slug)).toEqual(["groq"]);
+    expect(filterCatalog(rows, "localhost", "all").map((r) => r.slug)).toEqual(["ollama"]);
+    expect(filterCatalog(rows, "", "local").map((r) => r.slug)).toEqual(["ollama"]);
+    expect(host("https://api.groq.com/openai/v1")).toBe("api.groq.com");
+  });
+
+  it("hands over the picked provider and keeps an added one out of reach", () => {
+    const picked: CatalogProvider[] = [];
+    let custom = 0;
+    render(<ProviderCatalogPicker onPick={(x) => picked.push(x)} onCustom={() => custom++} />);
+    expect(screen.getByPlaceholderText("Search 3 ready providers…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /OpenAI/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /OpenAI/ })).toHaveTextContent("Added");
+    fireEvent.click(screen.getByRole("button", { name: /Groq/ }));
+    expect(picked.map((x) => x.slug)).toEqual(["groq"]);
+    fireEvent.change(screen.getByLabelText("Search providers"), { target: { value: "nothing-like-this" } });
+    expect(screen.getByText(/No ready provider matches/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /set up by hand/ }));
+    expect(custom).toBe(1);
+  });
+});

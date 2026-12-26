@@ -464,6 +464,7 @@ func New(cfg config.Config, deps Deps) *Server {
 			// (the 30 s periodic refresh remains as the safety net).
 			pr.Use(mw.NotifyOnWrite(deps.DB))
 			pr.Get("/admin/providers", adminRoutes.ListProviders)
+			pr.Get("/admin/providers/catalog", adminRoutes.ProviderCatalog)
 			pr.Get("/admin/credentials", adminRoutes.ListCredentials)
 			pr.Get("/admin/models", adminRoutes.ListModels)
 			pr.Get("/admin/quota/plans", adminRoutes.ListPlans)

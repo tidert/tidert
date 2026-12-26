@@ -145,6 +145,23 @@ itself.
 - A change that helps every Bifrost user is also proposed to
   [maximhq/bifrost](https://github.com/maximhq/bifrost).
 
+## Adding a provider to the catalogue
+
+The ready providers of the dashboard's **New provider** come from
+`gateway/internal/providercatalog/providers.json`. An entry gives the slug,
+name, group, dialect, base URL, key variable, and the links to get a key and
+read the docs, all taken from the provider's own documentation. Then, from
+`gateway/`:
+
+```sh
+go test ./internal/providercatalog/
+TIDE_CATALOG_LIVE=1 go test -run TestCatalog_EveryProvider ./internal/app/
+```
+
+The second test calls every provider through the gateway with a fake key and
+fails unless each one refuses the key or answers about the model. Say in the
+pull request that both passed.
+
 ## Reporting bugs
 
 A vulnerability is reported privately: see [SECURITY.md](SECURITY.md).

@@ -31,6 +31,8 @@ import {
 } from "@/lib/api/config";
 import { UpstreamModelsPanel } from "@/components/admin/UpstreamModelsPanel";
 import { withBase } from "@/lib/base";
+import { ProviderCatalogPicker, host } from "@/components/admin/ProviderCatalogPicker";
+import type { CatalogProvider } from "@/lib/api/providerCatalog";
 
 const blank: ProviderInput = {
   slug: "",
@@ -261,6 +263,7 @@ function ProviderForm({
             <SelectContent>
               <SelectItem value="openai">openai</SelectItem>
               <SelectItem value="anthropic">anthropic</SelectItem>
+              <SelectItem value="gemini">gemini</SelectItem>
               <SelectItem value="openai_compat">openai_compat</SelectItem>
               <SelectItem value="bedrock">bedrock</SelectItem>
               <SelectItem value="vertex_ai">vertex_ai</SelectItem>
@@ -328,7 +331,16 @@ export default function Providers() {
   const { data, isLoading, error } = useProviders();
   const createMut = useCreateProvider();
   const deleteMut = useDeleteProvider();
-  const [openNew, setOpenNew] = useState(false);
+  const [openNew, setOpenNewRaw] = useState(false);
+  const [step, setStep] = useState<"catalog" | "form">("catalog");
+  const [picked, setPicked] = useState<CatalogProvider | null>(null);
+  const setOpenNew = (o: boolean) => {
+    setOpenNewRaw(o);
+    if (o) {
+      setStep("catalog");
+      setPicked(null);
+    }
+  };
   const [editing, setEditing] = useState<ProviderRow | null>(null);
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -370,16 +382,45 @@ export default function Providers() {
                 <Plus className="mr-1 h-4 w-4" /> New provider
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle>New provider</DialogTitle>
+                <DialogTitle>{step === "catalog" ? "New provider" : picked ? picked.name : "New provider"}</DialogTitle>
                 <DialogDescription>
-                  Register an upstream API the gateway can route credentials
-                  through.
+                  {step === "catalog"
+                    ? "Pick a provider: its address and format are ready. You only add its key afterwards."
+                    : picked
+                      ? "Ready to create. Change anything you need."
+                      : "Register an upstream API the gateway can route credentials through."}
                 </DialogDescription>
               </DialogHeader>
+              {step === "catalog" ? (
+                <ProviderCatalogPicker
+                  onPick={(p) => {
+                    setPicked(p);
+                    setStep("form");
+                  }}
+                  onCustom={() => {
+                    setPicked(null);
+                    setStep("form");
+                  }}
+                />
+              ) : (
+              <>
+              <button type="button" onClick={() => setStep("catalog")} className="-mt-2 justify-self-start text-xs text-muted-foreground hover:text-foreground">
+                ← All providers
+              </button>
+              {picked && (picked.keys_url || picked.docs_url || picked.auth === "none") && (
+                <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                  {picked.auth === "none"
+                    ? `Runs on your machine at ${host(picked.base_url)}: start it first. It needs no key; give the credential any value.`
+                    : picked.keys_url
+                      ? <>Get a key at <a className="text-foreground underline underline-offset-2" href={picked.keys_url} target="_blank" rel="noreferrer">{host(picked.keys_url)}</a>, then add it on Credentials.</>
+                      : <>See <a className="text-foreground underline underline-offset-2" href={picked.docs_url} target="_blank" rel="noreferrer">its documentation</a> to get a key, then add it on Credentials.</>}
+                </p>
+              )}
               <ProviderForm
-                initial={blank}
+                key={picked?.slug ?? "custom"}
+                initial={picked ? { slug: picked.slug, name: picked.name, base_url: picked.base_url, compat: picked.compat, env_var: picked.env_var, auth_type: "api_key" } : blank}
                 submitLabel="Create"
                 onSubmit={async (f) => {
                   try {
@@ -409,6 +450,8 @@ export default function Providers() {
                   }
                 }}
               />
+              </>
+              )}
             </DialogContent>
           </Dialog>
         }
