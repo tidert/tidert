@@ -176,10 +176,25 @@ field AttachmentRef.hash
 field AttachmentRef.mime
 field AttachmentRef.name
 field AttachmentRef.size
+field ChannelAccount.error
+field ChannelAccount.id
+field ChannelAccount.key
+field ChannelAccount.status
+field ChannelAccount.user
+field ChannelContact.company
+field ChannelContact.email
+field ChannelContact.name
+field ChannelContact.phone
 field ChannelLink.context
 field ChannelLink.conversation
+field ChannelLink.paused
+field ChannelLink.paused_until
 field ChannelLink.sender
 field ChannelLink.user
+field ChannelLocation.address
+field ChannelLocation.latitude
+field ChannelLocation.longitude
+field ChannelLocation.name
 field ChannelMessage.error
 field ChannelMessage.id
 field ChannelMessage.sender
@@ -935,7 +950,10 @@ object ApprovalRequestedEvent
 object ApprovalResolvedEvent
 object Attachment
 object AttachmentRef
+object ChannelAccount
+object ChannelContact
 object ChannelLink
+object ChannelLocation
 object ChannelMessage
 object ChannelTemplate
 object ChildApproval
@@ -1020,7 +1038,9 @@ object WorkspaceGitInit
 route DELETE /v1/agents/{agent}/connectors/{connector}
 route DELETE /v1/agents/{agent}/skills/{skill}
 route DELETE /v1/agents/{agent}/snippets/{snippet}
+route DELETE /v1/channels/{channel}/accounts/{account}
 route DELETE /v1/channels/{channel}/links/{sender}
+route DELETE /v1/channels/{channel}/links/{sender}/pause
 route DELETE /v1/conversations/{conversation}
 route DELETE /v1/conversations/{conversation}/queue/{entry}
 route DELETE /v1/conversations/{conversation}/replay
@@ -1038,6 +1058,8 @@ route GET /v1/agents/{agent}/llms.txt
 route GET /v1/agents/{agent}/skills
 route GET /v1/agents/{agent}/skills/{skill}
 route GET /v1/agents/{agent}/snippets
+route GET /v1/channels/{channel}/accounts
+route GET /v1/channels/{channel}/accounts/{account}
 route GET /v1/channels/{channel}/links
 route GET /v1/channels/{channel}/links/{sender}
 route GET /v1/channels/{channel}/messages/{message}
@@ -1078,6 +1100,7 @@ route POST /v1/agents/{agent}/connectors/{connector}/connect
 route POST /v1/agents/{agent}/functions/{function}
 route POST /v1/agents/{agent}/invoke
 route POST /v1/audio/transcriptions
+route POST /v1/channels/{channel}/connect-links
 route POST /v1/channels/{channel}/link-codes
 route POST /v1/channels/{channel}/messages
 route POST /v1/channels/{channel}/turns
@@ -1106,7 +1129,9 @@ route POST /v1/users/{user}/token
 route POST /v1/workspace/git-init
 route PUT /v1/agents/{agent}/skills/{skill}
 route PUT /v1/agents/{agent}/snippets/{snippet}
+route PUT /v1/channels/{channel}/accounts/{account}
 route PUT /v1/channels/{channel}/links/{sender}
+route PUT /v1/channels/{channel}/links/{sender}/pause
 route PUT /v1/conversations/{conversation}/files/content
 route PUT /v1/plans/{plan}
 route PUT /v1/users/{user}

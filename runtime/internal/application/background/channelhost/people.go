@@ -106,6 +106,7 @@ func codeIn(ev channel.Event) (code string, asked bool) {
 }
 
 func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.Event, link *cq.Link) (Verdict, error) {
+	link = spec.known(link)
 	users := spec.Users.withDefaults()
 	code, asked := codeIn(ev)
 	if code != "" && (asked || link == nil) {
@@ -135,6 +136,9 @@ func (d *Directory) Identify(ctx context.Context, spec InstanceSpec, ev channel.
 		return Verdict{Replies: []string{users.LinkedText}}, nil
 	}
 	person := Person{UserID: link.UserID, Conversation: link.Conversation}
+	if link.UserID == guestID(spec.ID, ev.Sender.ID) {
+		person.BilledTo = spec.Owner
+	}
 	if len(link.Context) > 0 {
 		if err := json.Unmarshal(link.Context, &person.Context); err != nil {
 			return Verdict{}, errors.New("the context of the link is not a JSON object")

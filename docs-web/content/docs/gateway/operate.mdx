@@ -139,9 +139,17 @@ call to any alias or route.
 
 ![Settings, applied on the next request](/img/gateway/settings.webp)
 
-Settings apply on the next request, without a restart, except the ones marked
-**restart required**. Some are marked **not wired**: they are shown but have no
-effect yet. Today that is the response cache, the cross-provider failover
-tuning, the auto-truncation settings and the quota flush interval. Failover itself works; only its
-tuning knobs are not wired. **Default margin** (enterprise) is the margin
-added to models that have none of their own.
+Settings apply on the next request on every instance, without a restart.
+
+- **Response cache**, on by default: an identical call from the same caller,
+  at temperature 0, without tools and not streamed, is answered again from
+  memory, with `X-Runtime-Cache: hit` and no call to the provider. Turning it
+  off also forgets what was cached.
+- **Cache lifetime**, 300 s by default, from 10 s to one day. A shorter
+  lifetime also applies to answers already cached.
+- **Default margin** (enterprise): the margin added to models that have none
+  of their own.
+
+How routes hand over to each other (timeouts, retries, races) is set per
+[category](/docs/gateway/models-and-routing#categories). The database and sign-in key
+addresses are shown, redacted, but are set by environment variables.

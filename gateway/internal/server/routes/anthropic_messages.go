@@ -222,7 +222,7 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	requestedModel := areq.Model
-	if h.ResponseCache != nil && !chatReq.Stream {
+	if h.ResponseCache.On() && !chatReq.Stream {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := chatJSON.Unmarshal(body, &bodyMap); jerr == nil {
@@ -340,7 +340,7 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 		Params:   params,
 	}
 
-	bfCtx := schemas.NewBifrostContext(ctxOut, time.Now().Add(10*time.Minute))
+	bfCtx := schemas.NewBifrostContext(ctxOut, callDeadline())
 	defer bfCtx.Cancel()
 	applyOAuthHeaders(bfCtx, ctxOut)
 	if needsRawResponse(string(provider)) {
@@ -916,7 +916,7 @@ func (h *ChatHandler) handleAnthropicUnary(
 	emitFailoverHeaders(w, resp, attempts, trail)
 
 	out := bifrostToAnthropicMessage(resp, requestedModel)
-	if h.ResponseCache != nil && len(rawBody) > 0 {
+	if h.ResponseCache.On() && len(rawBody) > 0 {
 		if scopedUID := h.responseCacheScope(r); scopedUID != "" {
 			var bodyMap map[string]any
 			if jerr := chatJSON.Unmarshal(rawBody, &bodyMap); jerr == nil {

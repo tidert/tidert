@@ -34,6 +34,8 @@ type Person struct {
 	Token string
 	// Sender is the id a new token is asked with.
 	Sender string
+	// BilledTo is the user of the app whose usage this person's messages count as. Empty: the person's own.
+	BilledTo string
 }
 
 // Verdict is what to do with a message: run a turn as Person, or only send Replies.
@@ -68,7 +70,9 @@ type Turn struct {
 	// MessageID is the same each time one message is tried again, so that the runtime runs it once.
 	MessageID string
 	Text      string
-	Files     []Attachment
+	// Said is Text without the messages that it answers.
+	Said  string
+	Files []Attachment
 	// Texts are the words of an approval.
 	Texts Texts
 	// LastOnly leaves out what the agent says between its tool calls.
@@ -107,7 +111,11 @@ type InstanceSpec struct {
 	LastOnly bool
 	// StopWords are the messages that stop the agent, besides /stop.
 	StopWords []string
-	Instance  channel.Instance
+	// HumanPause is how long the agent leaves a chat to the human who wrote in it. 0: it goes on answering.
+	HumanPause time.Duration
+	// Owner is the user of the app whose account the instance is. Empty when the instance is the app's.
+	Owner    string
+	Instance channel.Instance
 }
 
 // Answer is what a turn says to the person, and the files it gives them.
@@ -223,7 +231,9 @@ func (s Settings) withDefaults() Settings {
 // Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
 type Host struct {
 	// wanted says that an instance that is not open should be: it is opening, or cannot open for now.
-	wanted  func(instance string) bool
+	wanted func(instance string) bool
+	// removed says that an account which is not open here no longer exists.
+	removed func(ctx context.Context, instance string) bool
 	queue   cq.Store
 	catalog channel.Catalog
 	people  People
@@ -262,16 +272,17 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 	}
 	spec.Channel = installed.Name + "@" + installed.Version
 	spec.Instance.ID = spec.ID
-	if spec.Instance.Config, spec.Instance.Secrets, err = installed.SplitConfig(values); err != nil {
+	split := installed.SplitConfig
+	if spec.Instance.Shared {
+		split = installed.SplitShared
+	}
+	if spec.Instance.Config, spec.Instance.Secrets, err = split(values); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	plugin := h.plugins[spec.Channel]
-	if plugin == nil {
-		plugin = NewSupervisor(installed.Manifest, h.answerPlugin(spec.Channel), h.set.Plugin)
-		h.plugins[spec.Channel] = plugin
+	if spec.Instance.Shared && !installed.Accounts.SharedWebhook {
+		return nil
 	}
-	h.mu.Unlock()
+	plugin := h.plugin(installed.Manifest)
 	if len(spec.Users.Allow) > 0 {
 		caps, err := plugin.Capabilities(ctx)
 		if err != nil {
@@ -298,6 +309,19 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 		return fmt.Errorf("channel instance %s: %w", spec.ID, err)
 	}
 	return nil
+}
+
+// plugin is the process of a channel, which starts at its first call.
+func (h *Host) plugin(m channel.Manifest) *Supervisor {
+	name := m.Name + "@" + m.Version
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	plugin := h.plugins[name]
+	if plugin == nil {
+		plugin = NewSupervisor(m, h.answerPlugin(name), h.set.Plugin)
+		h.plugins[name] = plugin
+	}
+	return plugin
 }
 
 func (h *Host) CloseInstance(ctx context.Context, id string) error {
@@ -614,6 +638,12 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if _, _, ok := h.instance(it.Instance); !ok {
+		if h.removed != nil && h.removed(ctx, it.Instance) {
+			if err := h.queue.Fail(ctx, it, "the account was removed"); err != nil {
+				h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
+			}
+			return
+		}
 		if err := h.queue.Release(ctx, it, notOpenDelay); err != nil {
 			h.set.Plugin.Log.Warn("channel: message not given back", "item", it.ID, "err", err.Error())
 		}
@@ -644,7 +674,7 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 		if it.Direction == cq.Inbound {
 			spec, _, _ := h.instance(it.Instance)
 			// The person did not ask for an asked turn: only the app hears that it failed.
-			if asked == nil {
+			if asked == nil && !strings.HasSuffix(it.Chat, humanLane) && !strings.HasSuffix(it.Chat, reactionLane) {
 				apology = h.replies(it, 0, spec.Texts.withDefaults().Failed)
 			}
 			apology = append(apology, h.turnFailed(spec, it, err)...)
@@ -704,10 +734,19 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if ev.Type == channel.EventStatus {
 		return h.undelivered(ctx, it, ev.Status)
 	}
+	if ev.Type == channel.EventHuman {
+		return h.humanWrote(ctx, spec, it, ev)
+	}
+	if ev.Type == channel.EventReaction {
+		return h.reacted(ctx, spec, it, ev)
+	}
 	texts := spec.Texts.withDefaults()
 	// Groups need their own rules on whose rights a tool runs with (RFC 0004, open questions).
 	if ev.Chat.Kind == channel.ChatGroup {
 		return h.replies(it, 0, texts.Group), nil
+	}
+	if it.Link != nil && it.Link.PausedUntil.After(time.Now()) {
+		return nil, h.keepForLater(ctx, it, ev)
 	}
 	caps, err := plugin.Capabilities(ctx)
 	if err != nil {
@@ -717,6 +756,9 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 	if resolver {
 		// The app's server decides on a whole batch, not on each of its messages.
 		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
+			return nil, err
+		}
+		if ev, err = h.withQuotes(ctx, it, ev); err != nil {
 			return nil, err
 		}
 	}
@@ -761,23 +803,27 @@ func (h *Host) answer(ctx context.Context, it cq.Item) ([]cq.NewItem, error) {
 		if ev, err = h.gather(ctx, spec, it, ev); err != nil {
 			return nil, err
 		}
+		if ev, err = h.withQuotes(ctx, it, ev); err != nil {
+			return nil, err
+		}
 	}
 	var limit int64
 	if caps.Files != nil {
 		limit = caps.Files.MaxBytes
 	}
-	text, files, err := h.read(ctx, spec, plugin, limit, person, person.reads(ev))
+	text, said, files, err := h.read(ctx, spec, plugin, limit, person, person.reads(ev))
 	if err != nil {
 		return nil, err
 	}
 	if person.Append != "" {
 		text = strings.TrimLeft(text+"\n"+person.Append, "\n")
+		said = strings.TrimLeft(said+"\n"+person.Append, "\n")
 	}
 	if text == "" && len(files) == 0 && ev.Type != channel.EventChoice {
 		return nil, nil
 	}
 	open := openAskOf(it.Link)
-	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Files: files, Texts: texts, LastOnly: spec.LastOnly, Asked: asked != nil}
+	turn := Turn{Instance: spec.ID, App: spec.App, Person: person, MessageID: fmt.Sprintf("channel-%d", it.ID), Text: text, Said: said, Files: files, Texts: texts, LastOnly: spec.LastOnly, Asked: asked != nil}
 	reply, err := Answer{}, errNoDecision
 	apart, placed := "", placeOf(it)
 	if placed == "" && open != nil {
@@ -892,9 +938,9 @@ func (p Person) reads(ev channel.Event) channel.Event {
 				if part.Text == "" || p.Text != "" {
 					continue
 				}
-				part = channel.Part{Type: channel.PartText, Text: part.Text}
+				part = channel.Part{Type: channel.PartText, Text: part.Text, Quote: part.Quote}
 			} else if p.Text != "" {
-				part.Text = ""
+				part.Text, part.Quote = "", nil
 			}
 		}
 		parts = append(parts, part)
@@ -921,7 +967,7 @@ func (h *Host) decide(ctx context.Context, ev channel.Event, open *openAsk, turn
 	case button:
 		d = open.pressed(ev.Choice)
 	case len(turn.Files) == 0:
-		d = open.typed(turn.Text)
+		d = open.typed(turn.Said)
 	}
 	if d == nil && !button {
 		return Answer{}, errNoDecision
@@ -1045,5 +1091,5 @@ func (h *Host) deliver(ctx context.Context, it *cq.Item) error {
 	if out.File == nil {
 		return send(out.Message, it.Key)
 	}
-	return h.deliverFile(ctx, *it, plugin, *out.File, send)
+	return h.deliverFile(ctx, *it, plugin, out.Message.Type, *out.File, send)
 }

@@ -45,7 +45,7 @@ type Item struct {
 	Link *Link
 	// MessageID is the platform's id of what was sent for an outbound item, recorded when it ends.
 	MessageID string
-	// Held is set on what Undelivered returns: the item still waits for the person to write.
+	// Held is set on what Undelivered and Message return: the item still waits for the person to write.
 	Held bool
 }
 
@@ -89,6 +89,11 @@ type Store interface {
 	Absorb(ctx context.Context, it Item, followers []Item, payload []byte) error
 	// Drop ends the unfinished inbound items of a chat stored before an item, and returns them. Their workers lose them.
 	Drop(ctx context.Context, chat string, before Item) ([]Item, error)
+	// Note adds what was said to what a sender's link was told, within the same limit.
+	Note(ctx context.Context, instance, sender string, limit int, said ...ToldEntry) error
+	// TakeOver silences the agent for a sender and gives up their unfinished messages, all together or not at all. Their
+	// workers lose them. It returns a nil link when the sender has none and Guest is empty.
+	TakeOver(ctx context.Context, t Takeover) (link *Link, dropped []Item, err error)
 	// Finish ends an item and stores what it produced in the same transaction: an answer is never recorded twice,
 	// and a message is never marked handled without its answer.
 	Finish(ctx context.Context, it Item, produced ...NewItem) error
@@ -106,6 +111,8 @@ type Store interface {
 	// Undelivered marks as failed the outbound item sent under a platform's message id, and returns it, or nil when there
 	// is none. An item whose invitation was lost is not failed: it is returned as held, and still waits for its person.
 	Undelivered(ctx context.Context, instance, messageID, reason string) (*Item, error)
+	// Message returns what was sent to a sender, or received from them, under a platform's message id. nil: it is not stored.
+	Message(ctx context.Context, instance, sender, messageID string) (*Item, error)
 	// Outcomes reads what became of outbound items, by key.
 	Outcomes(ctx context.Context, instance string, keys []string) ([]Outcome, error)
 	// Purge deletes up to limit items that ended before a time, or are held since before it, and returns how many.
@@ -113,4 +120,37 @@ type Store interface {
 
 	PluginState(ctx context.Context, instance, key string) (json.RawMessage, error)
 	SetPluginState(ctx context.Context, instance, key string, value json.RawMessage) error
+}
+
+// ErrAccountTaken means that another account already has this key.
+var ErrAccountTaken = errors.New("this account is already connected")
+
+// Account is one account of a provider that has many of them.
+type Account struct {
+	// Instance is "provider/name".
+	Instance string
+	// Owner is the user of the app whose account it is.
+	Owner string
+	// Key names the account on its platform. One provider has it once.
+	Key string
+	// Sealed holds its settings, encrypted.
+	Sealed string
+	// Revision changes each time the account is saved.
+	Revision  string
+	Removed   bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Accounts interface {
+	// SaveAccount creates or replaces an account. ErrAccountTaken: another one has its key.
+	SaveAccount(ctx context.Context, a Account) error
+	// RemoveAccount forgets an account, its secrets, its links and its unsent messages. It returns false when there is none.
+	RemoveAccount(ctx context.Context, instance string) (bool, error)
+	// Account returns nil when there is none, or when it was removed.
+	Account(ctx context.Context, instance string) (*Account, error)
+	// AccountsAfter lists the accounts of a provider saved or removed since a time, in the order of their instances.
+	AccountsAfter(ctx context.Context, provider string, since time.Time, after string, limit int) ([]Account, error)
+	// Accounts lists the accounts of a provider, or those of one owner.
+	Accounts(ctx context.Context, provider, owner, after string, limit int) ([]Account, error)
 }
