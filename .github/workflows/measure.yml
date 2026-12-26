@@ -1,0 +1,18 @@
+name: measure
+on: {push: {branches: [test/video-note]}}
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: {run: {working-directory: runtime}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: runtime/go.mod, cache-dependency-path: runtime/go.sum}
+      - name: green
+        run: go test ./internal/application/adapter/
+      - name: red
+        run: |
+          git checkout origin/main -- internal/application/adapter/messages.go
+          ! go test ./internal/application/adapter/ -run TestAVideoIsNamedAndNotRead
