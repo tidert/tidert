@@ -12,8 +12,18 @@ type HealthHandler struct {
 }
 
 func Healthz(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	HealthzOf("")(w, r)
+}
+
+func HealthzOf(instance string) http.HandlerFunc {
+	body := map[string]string{"status": "ok"}
+	if instance != "" {
+		body["instance"] = instance
+	}
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(body)
+	}
 }
 
 func (h *HealthHandler) Readyz(w http.ResponseWriter, r *http.Request) {

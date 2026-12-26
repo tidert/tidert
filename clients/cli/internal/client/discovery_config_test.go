@@ -76,3 +76,27 @@ func TestDiscover_FindsTheRunningDaemonByTheFileItWrites(t *testing.T) {
 		t.Fatalf("TIDE_URL still wins: %s", got)
 	}
 }
+
+func TestDiscover_FindsTheRuntimeOfTideDev(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv(EnvDaemonURL, "")
+	t.Setenv("TIDE_SERVER__PORT", "")
+	t.Setenv("TIDE_SERVER__HOST", "")
+	dir := filepath.Join(home, ".tide", "dev", "runtime")
+	_ = os.MkdirAll(dir, 0o700)
+	body := `{"host":"127.0.0.1","port":43235,"pid":` + strconv.Itoa(os.Getpid()) + `}`
+	if err := os.WriteFile(filepath.Join(dir, "daemon.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Discover(); got != "http://127.0.0.1:43235" {
+		t.Fatalf("tide dev's runtime: %s", got)
+	}
+	main := filepath.Join(home, ".tide", "daemon.json")
+	if err := os.WriteFile(main, []byte(`{"host":"127.0.0.1","port":8000,"pid":`+strconv.Itoa(os.Getpid())+`}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Discover(); got != "http://127.0.0.1:8000" {
+		t.Fatalf("the installed runtime comes first: %s", got)
+	}
+}

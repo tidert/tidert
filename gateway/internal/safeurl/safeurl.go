@@ -9,7 +9,9 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,16 +31,31 @@ var (
 	docV6Prefix     = netip.MustParsePrefix("2001:db8::/32")
 )
 
+var servesLocally atomic.Bool
+
+func SetServesLocally(v bool) { servesLocally.Store(v) }
+
+func isLoopbackHost(host string) bool {
+	h := strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	a, err := netip.ParseAddr(h)
+	return err == nil && a.Unmap().IsLoopback()
+}
+
 type allowSpec struct {
-	hosts    map[string]bool
-	addrs    map[netip.Addr]bool
-	prefixes []netip.Prefix
+	hosts     map[string]bool
+	hostPorts map[string]bool
+	addrs     map[netip.Addr]bool
+	prefixes  []netip.Prefix
 }
 
 func loadAllowSpec() allowSpec {
 	spec := allowSpec{
-		hosts: make(map[string]bool),
-		addrs: make(map[netip.Addr]bool),
+		hosts:     make(map[string]bool),
+		hostPorts: make(map[string]bool),
+		addrs:     make(map[netip.Addr]bool),
 	}
 	raw := strings.TrimSpace(os.Getenv(AllowedPrivateHostsEnv))
 	if raw == "" {
@@ -47,6 +64,12 @@ func loadAllowSpec() allowSpec {
 	for _, entry := range strings.Split(raw, ",") {
 		e := strings.ToLower(strings.TrimSpace(entry))
 		if e == "" {
+			continue
+		}
+		if h, port, err := net.SplitHostPort(e); err == nil && h != "" && validPort(port) {
+			if !isLoopbackHost(h) || servesLocally.Load() {
+				spec.hostPorts[hostPortKey(h, port)] = true
+			}
 			continue
 		}
 		if p, err := netip.ParsePrefix(e); err == nil {
@@ -76,6 +99,23 @@ func (s allowSpec) allowsHost(host string) bool {
 	return false
 }
 
+func validPort(p string) bool {
+	n, err := strconv.Atoi(p)
+	return err == nil && n > 0 && n < 65536
+}
+
+func hostPortKey(host, port string) string {
+	h := strings.ToLower(strings.TrimSuffix(strings.Trim(strings.TrimSpace(host), "[]"), "."))
+	if a, err := netip.ParseAddr(h); err == nil {
+		h = a.Unmap().String()
+	}
+	return net.JoinHostPort(h, port)
+}
+
+func (s allowSpec) allowsHostPort(host, port string) bool {
+	return len(s.hostPorts) > 0 && s.hostPorts[hostPortKey(host, port)]
+}
+
 func (s allowSpec) allowsAddr(a netip.Addr) bool {
 	u := a.Unmap()
 	if s.addrs[u] {
@@ -89,13 +129,15 @@ func (s allowSpec) allowsAddr(a netip.Addr) bool {
 	return false
 }
 
-func loopbackAllowed() bool {
+func LoopbackRequested() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(AllowLoopbackEnv))) {
 	case "1", "true", "yes", "on":
 		return true
 	}
 	return false
 }
+
+func loopbackAllowed() bool { return servesLocally.Load() && LoopbackRequested() }
 
 func isBlockedHostname(host string, allowLoop bool, spec allowSpec) bool {
 	h := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
@@ -172,6 +214,9 @@ func ValidateEndpoint(rawURL string, requireHTTPS bool) error {
 	}
 	spec := loadAllowSpec()
 	allowLoop := loopbackAllowed()
+	if spec.allowsHostPort(host, effectivePort(u)) {
+		return nil
+	}
 	if requireHTTPS && scheme != "https" {
 		isLoopHost := strings.EqualFold(host, "localhost")
 		if a, perr := netip.ParseAddr(host); perr == nil && a.Unmap().IsLoopback() {
@@ -206,10 +251,11 @@ func NewTransport() *http.Transport {
 			}
 			spec := loadAllowSpec()
 			allowLoop := loopbackAllowed()
-			if isBlockedHostname(host, allowLoop, spec) {
+			pinned := spec.allowsHostPort(host, port)
+			if !pinned && isBlockedHostname(host, allowLoop, spec) {
 				return nil, fmt.Errorf("safeurl: blocked host %q", host)
 			}
-			explicitHostAllowed := spec.allowsHost(host)
+			explicitHostAllowed := pinned || spec.allowsHost(host)
 			ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 			if err != nil {
 				return nil, err

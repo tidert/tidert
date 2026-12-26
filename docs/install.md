@@ -38,6 +38,52 @@ config keeps its database in `tide.db`, relative to the directory `tided` runs
 from (`~/.tide` for the service): run every `tided` command from there, or set
 `database.dsn` to an absolute path. Then follow [Getting started](language/01-getting-started.md).
 
+## Runtime, gateway and dashboard in one command
+
+Once installed:
+
+```bash
+tide dev
+```
+
+```
+  ✓ runtime    http://127.0.0.1:8000
+  ✓ gateway    http://127.0.0.1:8013   (8002 is taken by another program)
+  ✓ dashboard  http://127.0.0.1:8013/dashboard/
+  ✓ dashboard opened in your browser, signed in
+```
+
+- `tide dev` starts `tided` and `tide-gateway` on this machine alone
+  (`127.0.0.1`). The runtime's `workers.llm.gateway_url` points at that
+  gateway, and the gateway accepts the runtime's own signed tokens, so no
+  key is copied from one to the other.
+- **Its keys** (the gateway's admin and master keys, an instance id) are drawn
+  at random on the first run and kept in `~/.tide/dev/secrets`, readable by
+  you alone. They are never shown. `tide dev` refuses to start when these
+  files or folders can be read by other users of the machine.
+- **Its data** lives in `~/.tide/dev`, apart from a runtime installed as a
+  service: both can run side by side. Logs go to `~/.tide/dev/logs`.
+- **Ports:** it takes 8000 and 8002 when they are free, and else a free port
+  that it names. It never stops the program that holds a port.
+- **A model on your machine:** the gateway may call the usual ports of
+  Ollama (11434), LM Studio (1234) and llama.cpp (8080) on this machine, and
+  nothing else on it. vLLM's usual port, 8000, is also TideRT's, so it stays
+  closed: start vLLM on another port and add `--local-model 127.0.0.1:PORT`
+  (repeat it for several). `--no-local-models` opens none. The gateway honours
+  these ports only while it listens on `127.0.0.1`; a gateway open to the
+  network never calls its own machine through them.
+- **The browser** opens the dashboard with a
+  [one-time sign-in link](./gateway/access.md#a-one-time-sign-in-link-on-this-machine).
+  `--no-open` skips the browser; `--print-link` prints that link instead
+  (it works once, for 2 minutes).
+- **Before it talks to either service, it checks that the service is its
+  own:** the gateway must give the instance id it was started with, and the
+  runtime must publish the key `tide dev` holds. Anything else on those ports
+  stops it.
+- **Run it again** while it runs: it opens the dashboard once more. Ctrl+C
+  stops both. `tide status` and `tide chat` find its runtime without any
+  setting.
+
 ## With Docker: runtime, gateway and dashboard
 
 ```bash

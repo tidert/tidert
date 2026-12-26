@@ -38,6 +38,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_H2_MAX_CONCURRENT_STREAMS` | 4096 | Requests in flight on one HTTP/2 connection (the runtime sends many over one). |
 | `TIDE_GATEWAY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `TIDE_INSTANCE_ID` | host name | Name of this instance in the admin API, to tell instances apart. |
+| `TIDE_GATEWAY_INSTANCE_ID` | unset | Given back by `/healthz` as `instance`, so a program that started this gateway can check that the one answering on its port is its own. `tide dev` draws one at random. |
 
 ## Behind a reverse proxy
 
@@ -155,8 +156,8 @@ so that a provider URL cannot be used to reach your internal network.
 
 | Variable | |
 | --- | --- |
-| `TIDE_GATEWAY_ALLOW_LOOPBACK` | `1` allows `127.0.0.1` and `localhost`, for a model on the same machine. |
-| `TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS` | Hosts, IPs or CIDR ranges on your private network that providers may use, separated by commas. |
+| `TIDE_GATEWAY_ALLOW_LOOPBACK` | `1` allows every port of `127.0.0.1` and `localhost`, for a model on the same machine. Ignored, with a warning at start, unless `TIDE_GATEWAY_ADDR` listens on loopback. |
+| `TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS` | Hosts, IPs or CIDR ranges on your private network that providers may use, separated by commas. An entry with a port, such as `10.0.0.7:8000` or `127.0.0.1:11434`, opens that port alone, not the rest of the address. An entry on the gateway's own machine (`127.0.0.1`, `::1`, `localhost`) counts only while `TIDE_GATEWAY_ADDR` listens on loopback. |
 
 Metadata hosts and the `.internal` and `.local` domains stay blocked whatever
 you set.
