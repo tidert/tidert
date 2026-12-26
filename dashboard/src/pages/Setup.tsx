@@ -10,7 +10,9 @@ import { ProviderCatalogPicker, host } from "@/components/admin/ProviderCatalogP
 import { UpstreamModelsPanel } from "@/components/admin/UpstreamModelsPanel";
 import { appConfig } from "@/lib/appConfig";
 import { useCreateCredential, useCreateProvider, useModels, usePatchCredential, useProviders, useRotateCredential, type UpstreamModelsResponse } from "@/lib/api/config";
-import { api } from "@/lib/api/client";
+import { api, getApiBaseUrl } from "@/lib/api/client";
+import { useCreateApiKey } from "@/lib/api/apiKeys";
+import { CopyBlock } from "@/components/admin/GetStarted";
 import type { CatalogProvider } from "@/lib/api/providerCatalog";
 import { MIN_PASSWORD, useChooseDatabase, useCreateAccount, useFinishSetup, useSetupState, waitForGateway } from "@/lib/api/setup";
 import { fillParams, paramLabel } from "@/pages/Providers";
@@ -134,7 +136,7 @@ function DatabaseStep({ driver, onNext }: { driver: string; onNext: () => void }
 
 function AccountStep({ hasAccount, onNext }: { hasAccount: boolean; onNext: (created: boolean) => void }) {
   const create = useCreateAccount();
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -360,9 +362,49 @@ function ModelsStep({ slug, name, onNext }: { slug: string; name: string; onNext
   );
 }
 
+function FirstCall({ model }: { model: string }) {
+  const create = useCreateApiKey();
+  const [token, setToken] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const make = async () => {
+    setError(null);
+    try {
+      setToken((await create.mutateAsync({ name: "first app" })).token);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  if (!token) {
+    return (
+      <div className="mt-6 grid gap-3 border-t border-border pt-5">
+        <div className="text-sm font-medium">Make your first call</div>
+        <p className="text-sm text-muted-foreground">It needs an API key. Create one here: it goes into a command ready to paste in a terminal.</p>
+        {error && <Problem>{error}</Problem>}
+        <div>
+          <Button variant="outline" onClick={() => void make()} disabled={create.isPending} className="gap-1.5">
+            {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Create an API key
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  const code = `curl ${getApiBaseUrl()}/v1/chat/completions \\
+  -H "Authorization: Bearer ${token}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "${model}", "messages": [{"role": "user", "content": "Hello"}]}'`;
+  return (
+    <div className="mt-6 grid gap-1 border-t border-border pt-5">
+      <div className="text-sm font-medium">Make your first call</div>
+      <p className="text-sm text-muted-foreground">Paste this in a terminal. The key in it is shown only here: keep it somewhere safe, it is listed on API Keys.</p>
+      <CopyBlock code={code} />
+    </div>
+  );
+}
+
 function DoneStep({ account, provider, onOpen, busy }: { account: boolean; provider: string | null; onOpen: () => void; busy: boolean }) {
   const models = useModels();
-  const count = (models.data?.rows ?? []).length;
+  const rows = models.data?.rows ?? [];
+  const count = rows.length;
   const lines = [
     { ok: account, text: account ? "Password sign-in is on" : "No account yet: sign in with the admin key" },
     { ok: Boolean(provider), text: provider ? `${provider} is connected` : "No provider yet: add one on Providers" },
@@ -370,7 +412,7 @@ function DoneStep({ account, provider, onOpen, busy }: { account: boolean; provi
   ];
   return (
     <>
-      <StepHeader title="TideRT is ready">Create an API key for your app, then make a call: it shows up in Traces and Usage.</StepHeader>
+      <StepHeader title="TideRT is ready">Each call your apps make shows up in Traces and Usage.</StepHeader>
       <ul className="grid gap-2.5">
         {lines.map((l) => (
           <li key={l.text} className="flex items-center gap-2.5 text-sm">
@@ -381,6 +423,7 @@ function DoneStep({ account, provider, onOpen, busy }: { account: boolean; provi
           </li>
         ))}
       </ul>
+      {count > 0 && <FirstCall model={rows[0].alias} />}
       <Footer>
         <Button onClick={onOpen} disabled={busy} className="gap-1.5">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />} Open the dashboard <ArrowRight className="h-4 w-4" />

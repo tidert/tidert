@@ -161,7 +161,7 @@ jobs:
             # ONNX Runtime beside the worker, which loads it from its own folder.
             runtime/scripts/fetch-onnxruntime.sh "${GOOS}" "${GOARCH}" "${out}"
           fi
-          CGO_ENABLED=1 go build -C gateway -trimpath -ldflags "-s -w" -o "${out}/tide-gateway${EXT}" ./cmd/gateway
+          CGO_ENABLED=1 go build -C gateway -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "${out}/tide-gateway${EXT}" ./cmd/gateway
           CGO_ENABLED=0 go build -C clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "${out}/tide${EXT}" ./cmd/tide
           cp runtime/config.example.yaml LICENSE LICENSE_EE.md LICENSING.md NOTICE "${out}/"
           targets=(runtime/cmd/tided:.:treesitter runtime:./cmd/tide-worker:treesitter runtime:./cmd/tide-worker-llm:treesitter
@@ -172,15 +172,20 @@ jobs:
       - name: Smoke test
         if: matrix.os != 'windows' && !matrix.cross_cc
         shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.tag }}
         run: |
           set -euo pipefail
           ./bin/tide version
+          within20() { perl -e 'alarm 20; exec @ARGV or exit 127' "$@"; }
+          expect() { local want=$1; shift; local said; said=$("$@" 2>&1 </dev/null || true); grep -qF -- "$want" <<<"$said" || { echo "::error::$* said: $said"; exit 1; }; }
+          expect "tide ${VERSION} " within20 ./bin/tide version
+          expect "${VERSION}" within20 ./bin/tide --version
+          expect "tide-gateway ${VERSION} " within20 ./bin/tide-gateway --version
           grep -aq '/dashboard/assets/index-' ./bin/tide-gateway
           for b in tided tide-gateway tide-worker tide-worker-llm; do
             ./bin/$b -h >/dev/null 2>&1 || test $? -le 2
           done
-          within20() { perl -e 'alarm 20; exec @ARGV or exit 127' "$@"; }
-          expect() { local want=$1; shift; local said; said=$("$@" 2>&1 </dev/null || true); grep -qF -- "$want" <<<"$said" || { echo "::error::$* said: $said"; exit 1; }; }
           expect 'worker-llm: bad handshake' within20 ./bin/tide-worker-llm
           expect 'tide-worker: worker: handshake' within20 ./bin/tide-worker
           expect 'status|run)' within20 ./bin/tide-background bogus
@@ -304,6 +309,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           platforms: linux/amd64
+          build-args: VERSION=${{ needs.version.outputs.tag }}
           push: ${{ needs.version.outputs.publish == 'true' }}
           tags: |
             ${{ env.IMAGE_PREFIX }}/${{ matrix.name }}:${{ needs.version.outputs.tag }}

@@ -97,7 +97,7 @@ export function useImportPrices() {
 }
 
 export type AddProviderModelsResult = {
-  added: { alias: string; routes: number; priced: boolean; reason?: string }[];
+  added: { alias: string; routes: number; priced: boolean; reason?: string; local?: boolean }[];
   skipped: { model: string; reason: string }[];
 };
 

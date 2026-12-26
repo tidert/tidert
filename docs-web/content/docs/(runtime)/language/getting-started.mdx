@@ -5,6 +5,13 @@ description: "From a fresh install to a first reply in a few minutes: you start 
 
 ## Before you start
 
+Already running [`tide dev`](/docs/install#runtime-gateway-and-dashboard-in-one-command)?
+Its runtime answers and its gateway serves the models you added during the
+setup: skip to [Your first app](#your-first-app), and in the YAML keep only
+`model` under `brain`, with the name of one of those models, as in
+[Your first agent](/docs/install#your-first-agent). The steps below run the
+runtime on its own, calling Ollama directly.
+
 1. [Install TideRT](/docs/install). The installer puts `tided` (the
    runtime) and `tide` (the command line) in `~/.local/bin` and writes a
    starting config to `~/.tide/config.yaml`.
