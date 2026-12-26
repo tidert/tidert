@@ -876,105 +876,13 @@ func (h *AdminHandler) GetUserPlan(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Mirrors the Python gateway's runtime_settings_routes._SURFACED_FLAGS.
-//
-// `implemented` = "the gateway-go runtime actually reads this value
-// before deciding behaviour". If false, the flag is currently a
-// display-only field: toggling it persists to gateway_runtime_settings
-// but no code path consults the row at request time. The dashboard
-// uses this flag to render a "(not wired)" badge and disable the
-// toggle so operators are not surprised by silent no-ops.
-//
-// Wire the flag → flip implemented to true → ship. The hot path
-// already has plumbing for these features (responsecache, failover,
-// truncation, quota); only the live-config read is missing.
-var surfacedRuntimeFlags = []map[string]any{
-	{"key": "cache_enabled", "group": "cache", "kind": "bool",
-		"label":       "Response cache",
-		"description": "Master switch. Off = zero overhead, no Redis call.",
-		"implemented": false},
-	{"key": "cache_default_ttl_seconds", "group": "cache", "kind": "int",
-		"label": "Cache TTL (s)", "min": 10, "max": 86400,
-		"description": "How long every cached response stays fresh.",
-		"implemented": false},
-	{"key": "cache_lookup_timeout_ms", "group": "cache", "kind": "int",
-		"label": "Lookup timeout (ms)", "min": 1, "max": 200,
-		"description": "Hard cap on the cache GET. Slow Redis = silent miss.",
-		"implemented": false},
-
-	{"key": "failover_enabled", "group": "failover", "kind": "bool",
-		"label":       "Cross-provider failover",
-		"description": "Master switch. Off = single attempt, upstream error bubbles up.",
-		"implemented": false},
-	{"key": "failover_max_attempts", "group": "failover", "kind": "int",
-		"label": "Max failover attempts", "min": 1, "max": 16,
-		"description": "Cap on routes the dispatch loop will try per request.",
-		"implemented": false},
-	{"key": "failover_max_inflight_per_credential", "group": "failover", "kind": "int",
-		"label": "Inflight cap per credential", "min": 0, "max": 1000,
-		"description": "0 = unlimited. >0 enables load-aware spill to next route.",
-		"implemented": false},
-	{"key": "balance_failover_enabled", "group": "failover", "kind": "bool",
-		"label":       "Balance-aware failover",
-		"description": "Cascade to next route on insufficient-balance / out-of-credit errors. Requires master failover ON.",
-		"implemented": false},
-	{"key": "balance_failover_cooldown_seconds", "group": "failover", "kind": "int",
-		"label": "Balance cooldown (s)", "min": 0, "max": 86400,
-		"description": "How long an out-of-credit route stays blocked.",
-		"implemented": false},
-
-	{"key": "truncate_enabled", "group": "truncate", "kind": "bool",
-		"label":       "Auto-truncation safety net",
-		"description": "Master switch for Mode 1 (reject) + Mode 2 (head_drop on fallback).",
-		"implemented": false},
-	{"key": "truncate_default_max_output_tokens", "group": "truncate", "kind": "int",
-		"label": "Default output reservation", "min": 1, "max": 131072,
-		"description": "Reserved output budget when the request omits max_tokens.",
-		"implemented": false},
-
-	{"key": "quota_enabled", "group": "quota", "kind": "bool",
-		"label":            "Quota enforcement",
-		"description":      "Master switch. Off = no pre-call check, no post-call record.",
-		"restart_required": true,
-		"restart_reason":   "engine init happens at boot; toggling OFF->ON live without restart leaves the engine missing",
-		"implemented":      false},
-	{"key": "quota_flush_interval_seconds", "group": "quota", "kind": "int",
-		"label": "Quota flush interval (s)", "min": 1, "max": 600,
-		"description": "How often the in-memory counters are flushed to Postgres.",
-		"implemented": false},
-}
-
 var sensitiveRuntimeFlags = []map[string]any{
-	{"key": "cache_redis_url", "group": "cache",
-		"label":       "Cache Redis URL",
-		"description": "Distinct DB from quota_redis_url. Empty = in-process LRU."},
-	{"key": "quota_redis_url", "group": "quota",
-		"label":       "Quota Redis URL",
-		"description": "Cross-worker quota coordination. Empty = single-process mode."},
 	{"key": "database_url", "group": "core",
 		"label":       "Database URL",
-		"description": "Async SQLAlchemy URL. Same Postgres as tide-auth."},
+		"description": "TIDE_GATEWAY_DATABASE_URL: the Postgres or SQLite database of this gateway."},
 	{"key": "auth_jwks_url", "group": "core",
 		"label":       "Auth JWKS URL",
-		"description": "Where the gateway pulls public keys for JWT verification."},
-}
-
-// Default values for surfaced flags. Gateway-go doesn't actually implement
-// most of these yet (response cache + failover are not ported); we expose
-// them with defaults so the dashboard can still display + edit the rows.
-var runtimeFlagDefaults = map[string]any{
-	"cache_enabled":                        false,
-	"cache_default_ttl_seconds":            300,
-	"cache_lookup_timeout_ms":              50,
-	"failover_enabled":                     true,
-	"failover_max_attempts":                3,
-	"failover_max_inflight_per_credential": 0,
-	"balance_failover_enabled":             true,
-	"balance_failover_cooldown_seconds":    600,
-	"truncate_enabled":                     true,
-	"truncate_default_max_output_tokens":   4096,
-	"quota_enabled":                        true,
-	"quota_flush_interval_seconds":         5,
+		"description": "TIDE_GATEWAY_AUTH_JWKS_URL: where the gateway reads the public keys that verify sign-in tokens."},
 }
 
 func safePreview(key, raw string) string {
@@ -1027,21 +935,18 @@ func (h *AdminHandler) RuntimeSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	added := runtimesettings.All()
-	specs := make([]map[string]any, 0, len(added)+len(surfacedRuntimeFlags))
+	specs := make([]map[string]any, 0, len(added))
 	defaults := make(map[string]any, len(added))
 	for _, e := range added {
 		specs = append(specs, e.Spec)
 		defaults[e.Key] = e.Default
 	}
-	specs = append(specs, surfacedRuntimeFlags...)
 	flags := make([]map[string]any, 0, len(specs))
 	for _, spec := range specs {
 		key := spec["key"].(string)
 		value, ok := overrides[key]
 		if !ok {
-			if value, ok = defaults[key]; !ok {
-				value = runtimeFlagDefaults[key]
-			}
+			value = defaults[key]
 		}
 		row := make(map[string]any, len(spec)+2)
 		for k, v := range spec {
@@ -1061,10 +966,6 @@ func (h *AdminHandler) RuntimeSettings(w http.ResponseWriter, r *http.Request) {
 			raw = os.Getenv("TIDE_GATEWAY_DATABASE_URL")
 		case "auth_jwks_url":
 			raw = os.Getenv("TIDE_GATEWAY_AUTH_JWKS_URL")
-		case "cache_redis_url":
-			raw = os.Getenv("TIDE_GATEWAY_CACHE_REDIS_URL")
-		case "quota_redis_url":
-			raw = os.Getenv("TIDE_GATEWAY_QUOTA_REDIS_URL")
 		}
 		row := make(map[string]any, len(spec)+2)
 		for k, v := range spec {
@@ -1180,7 +1081,7 @@ func checkRuntimeSetting(key string, value []byte) string {
 	if e, ok := runtimesettings.Find(key); ok {
 		return e.Check(value)
 	}
-	return ""
+	return fmt.Sprintf("unknown setting %q", key)
 }
 
 // applyRuntimeSetting makes a saved setting take effect on this instance at
