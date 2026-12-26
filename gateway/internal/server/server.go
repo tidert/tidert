@@ -18,6 +18,7 @@ import (
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
+	"github.com/tidert/tidert/gateway/internal/audit"
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/categories"
 	"github.com/tidert/tidert/gateway/internal/config"
@@ -65,6 +66,7 @@ type Deps struct {
 	Alerts        *alerts.Engine
 	Datasets      *datasets.Store
 	Live          *live.Hub
+	Audit         *audit.Recorder
 }
 
 type Server struct {
@@ -82,6 +84,7 @@ func New(cfg config.Config, deps Deps) *Server {
 	r.Use(metrics.HTTPMiddleware)
 	r.Use(mw.CORS(cfg.CORSAllowOrigins))
 	r.Use(mw.MaxBody(cfg.MaxRequestBytes))
+	r.Use(mw.Audit(deps.Audit, cfg.AuditPrefixes, cfg.TrustProxyHeaders))
 
 	r.Get("/healthz", routes.Healthz)
 	if cfg.ServesDashboard() {
@@ -169,6 +172,7 @@ func New(cfg config.Config, deps Deps) *Server {
 		Live:          deps.Live,
 		MaxDays:       cfg.AnalyticsMaxDays,
 		DB:            deps.DB,
+		Models:        deps.Models,
 		Plans:         deps.Plans,
 		Engine:        deps.Quota,
 		Cipher:        deps.CredCipher,
@@ -520,6 +524,8 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Get("/admin/usage/compare-aliases", adminRoutes.UsageCompareAliases)
 			pr.Get("/admin/usage/top-users-month", adminRoutes.UsageTopUsersMonth)
 			pr.Get("/admin/audit/timeline", adminRoutes.AuditTimeline)
+			pr.Get("/admin/audit/log", adminRoutes.AuditLog)
+			pr.Get("/admin/audit/summary", adminRoutes.AuditSummary)
 			pr.Get("/admin/usage/live/sessions", adminRoutes.UsageLiveSessions)
 			// Live dispatch state, straight from memory. No database, nothing
 			// added to the hot path - see admin_live.go.
