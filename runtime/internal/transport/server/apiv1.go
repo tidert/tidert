@@ -290,6 +290,8 @@ func (d *Daemon) mountAPIv1(r chi.Router) {
 		r.Get("/users/{user}", d.v1GetUser)
 		r.Delete("/users/{user}", d.v1DeleteUser)
 		r.Post("/users/{user}/sign-out", d.v1SignOutUser)
+		r.Put("/users/{user}/account-session", d.v1PutAccountSession)
+		r.Delete("/users/{user}/account-session", d.v1DeleteAccountSession)
 		r.Post("/users/{user}/launch", d.v1LaunchUser)
 		r.Post("/users/{user}/token", d.v1MintUserToken)
 		r.Put("/users/{user}/plan", d.v1SetUserPlan)

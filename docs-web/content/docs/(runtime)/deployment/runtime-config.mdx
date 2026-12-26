@@ -268,6 +268,8 @@ up end to end.
 | `auth.jwks_failure_backoff` | `30s` | Wait before trying again after the keys could not be read. The runtime starts without the keys of a provider that is away, and refuses its tokens until they are read. |
 | `auth.jwt_leeway` | `1m` | Clock difference tolerated on a token's times. |
 | `auth.service_url` | | A TideRT auth service. Set, the runtime forwards `/auth/*` to it. |
+| `auth.refresh_url` | | Full refresh endpoint URL overriding `auth.service_url + "/auth/refresh"` when renewing end-user account tokens. |
+| `auth.account_gateway_tokens` | `false` | Forward each end user's own account token or gateway API key (stored via `PUT /v1/users/{user}/account-session`) to the LLM gateway so their own account is billed. |
 | `auth.dev_mode` | `false` | Lets requests with no token through, as an anonymous user. For tests on your machine only, never on a server. |
 
 ### `auth.issuers`

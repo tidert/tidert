@@ -9356,6 +9356,81 @@ paths:
           x-error-codes: [plan_not_found]
         default:
           $ref: '#/components/responses/Error'
+  /v1/users/{user}/account-session:
+    put:
+      operationId: putUserAccountSession
+      tags: [Users]
+      summary: Store a user's account session for the LLM gateway
+      description: |
+        Keeps the end user's `refresh_token` from your identity provider, or their own `api_key` of the
+        LLM gateway, so model calls are billed to their own account when `auth.account_gateway_tokens`
+        is enabled. One replaces the other.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+                  description: Refresh token from your identity provider, renewed at `auth.refresh_url`.
+                api_key:
+                  type: string
+                  description: The user's own API key for the LLM gateway, instead of `refresh_token`.
+            example:
+              refresh_token: rt-1
+      responses:
+        '200':
+          description: Account session stored.
+          content:
+            application/json:
+              example:
+                account_session: true
+                id: alice
+              schema:
+                type: object
+                required: [id, account_session]
+                properties:
+                  id:
+                    description: Your id for the user.
+                    type: string
+                  account_session:
+                    description: Always `true`.
+                    type: boolean
+                    enum: [true]
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteUserAccountSession
+      tags: [Users]
+      summary: Forget a user's account session
+      description: Removes any stored `refresh_token` or `api_key` and drops the cached gateway token for this user.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Account session forgotten.
+          content:
+            application/json:
+              example:
+                account_session: false
+                id: alice
+              schema:
+                type: object
+                required: [id, account_session]
+                properties:
+                  id:
+                    description: Your id for the user.
+                    type: string
+                  account_session:
+                    description: Always `false`.
+                    type: boolean
+                    enum: [false]
+        default:
+          $ref: '#/components/responses/Error'
   /v1/users/{user}/sign-out:
     post:
       operationId: signOutUser
