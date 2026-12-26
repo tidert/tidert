@@ -33,6 +33,39 @@ func TestPromptLedger_TheProvidersCountIsUsedOnlyWhileItsPiecesAreAllThere(t *te
 	}
 }
 
+// The provider counts a little less than the sum of the pieces. Condensing one tool result takes its count away: the
+// request, smaller than the one that fitted, must not measure larger.
+func TestPromptLedger_ACondensedViewIsNoLargerThanTheOneItCameFrom(t *testing.T) {
+	l := &promptLedger{prior: DefaultMessageFramePrior}
+	text := func(seq, words int) sessionstore.Message {
+		return sessionstore.Message{Seq: uint64(seq), Role: "user", Parts: []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: strings.Repeat("word ", words)}}}
+	}
+	var msgs []sessionstore.Message
+	for i := 1; i <= 40; i++ {
+		msgs = append(msgs, text(i, 400))
+	}
+	fixed := []promptPiece{textPiece("system prompt")}
+	sent := l.measure(fixed, msgs)
+	l.learn(sent, sent.pieces()*9/10)
+	before := l.measure(fixed, msgs)
+	condensed := append([]sessionstore.Message(nil), msgs...)
+	condensed[3] = text(4, 380)
+	after := l.measure(fixed, condensed)
+	if after.total() <= before.total() {
+		t.Fatalf("the sum of the pieces must be above the count for this test: %d, %d", after.total(), before.total())
+	}
+	if got := after.noLargerThan(before).total(); got != before.total() {
+		t.Fatalf("a condensed view measures %d, the larger one it came from %d", got, before.total())
+	}
+	grown := l.measure(fixed, append(condensed, text(41, 4000)))
+	if got := grown.noLargerThan(before).total(); got != grown.pieces() {
+		t.Fatalf("a view that grew keeps its own size %d, got %d", grown.pieces(), got)
+	}
+	if left := l.measure(fixed, msgs[34:]); left.noLargerThan(before).total() != left.pieces() {
+		t.Fatalf("what is left after a compaction keeps its own, smaller size: %d", left.noLargerThan(before).total())
+	}
+}
+
 func TestPromptLedger_ACountFarBelowTheTextIsNotTheSizeOfTheRequest(t *testing.T) {
 	l := &promptLedger{prior: DefaultMessageFramePrior}
 	var msgs []sessionstore.Message
