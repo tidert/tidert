@@ -117,7 +117,16 @@ No agent with this id or name is reachable with this key.
 
 A human answers this person. End the pause first.
 
+- `409` [DELETE /v1/channels/&#123;channel&#125;/links/&#123;sender&#125;](/docs/api/reference/channels#deletechannellink)
+- `409` [DELETE /v1/channels/&#123;channel&#125;/links/&#123;sender&#125;/pause](/docs/api/reference/channels#resumechannellink)
+- `409` [GET /v1/channels/&#123;channel&#125;/links](/docs/api/reference/channels#listchannellinks)
+- `409` [GET /v1/channels/&#123;channel&#125;/links/&#123;sender&#125;](/docs/api/reference/channels#getchannellink)
+- `409` [GET /v1/channels/&#123;channel&#125;/messages/&#123;message&#125;](/docs/api/reference/channels#getchannelmessage)
+- `409` [POST /v1/channels/&#123;channel&#125;/link-codes](/docs/api/reference/channels#createchannellinkcode)
+- `409` [POST /v1/channels/&#123;channel&#125;/messages](/docs/api/reference/channels#sendchannelmessage)
 - `409` [POST /v1/channels/&#123;channel&#125;/turns](/docs/api/reference/channels#askonchannel)
+- `409` [PUT /v1/channels/&#123;channel&#125;/links/&#123;sender&#125;](/docs/api/reference/channels#putchannellink)
+- `409` [PUT /v1/channels/&#123;channel&#125;/links/&#123;sender&#125;/pause](/docs/api/reference/channels#pausechannellink)
 
 ### `answer_pending` [#answer-pending]
 
