@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -258,6 +259,35 @@ func TestEveryKindOfMessageIsRead(t *testing.T) {
 	// Outside a topic, the thread is only the message replied to.
 	if ev := post(t, p, `{"update_id":1,"message":{"message_id":5,"message_thread_id":9,"from":{"id":42},"chat":{"id":-100,"type":"supergroup"},"text":"hi"}}`).Events[0]; ev.Chat.ID != "-100" {
 		t.Errorf("a reply in a group: %+v", ev)
+	}
+}
+
+func TestRepliesAndReactions(t *testing.T) {
+	t.Parallel()
+	p := open(t, fakeTelegram(t, nil))
+	const start = `{"update_id":1,"message":{"message_id":5,"from":{"id":42},"chat":{"id":42,"type":"private"},"text":"this one",`
+	for about, want := range map[string]*channel.Quote{
+		`"reply_to_message":{"message_id":4,"from":{"id":1001,"is_bot":true},"text":"Tuesday or Friday?"}`:                            {MessageID: "4", Text: "Tuesday or Friday?", From: channel.AuthorAccount},
+		`"reply_to_message":{"message_id":4,"from":{"id":1001,"is_bot":true},"text":"Tuesday or Friday?"},"quote":{"text":"Friday"}`:  {MessageID: "4", Text: "Friday", From: channel.AuthorAccount},
+		`"reply_to_message":{"message_id":3,"from":{"id":42},"caption":"the plan","document":{"file_id":"d","file_name":"plan.pdf"}}`: {MessageID: "3", Text: "the plan\n[File] plan.pdf", From: channel.AuthorPerson},
+		`"external_reply":{},"quote":{"text":"from another chat"}`:                                                                    {Text: "from another chat"},
+		`"reply_to_message":{"message_id":2,"forum_topic_created":{"name":"Shows"}}`:                                                  nil,
+		`"date":1`: nil,
+	} {
+		ev := post(t, p, start+about+`}}`).Events[0]
+		if len(ev.Parts) != 1 || ev.Parts[0].Text != "this one" || !reflect.DeepEqual(ev.Parts[0].Quote, want) {
+			t.Errorf("%s gave %+v %+v", about, ev.Parts, ev.Parts[0].Quote)
+		}
+	}
+	for now, emoji := range map[string]string{
+		`[{"type":"emoji","emoji":"👍"}]`: "👍",
+		`[]`:                             "",
+		`[{"type":"custom_emoji","custom_emoji_id":"1"}]`: "with an emoji that cannot be read here",
+	} {
+		ev := post(t, p, `{"update_id":9,"message_reaction":{"chat":{"id":42,"type":"private"},"message_id":4,"user":{"id":42,"first_name":"Sam"},"date":1798000000,"old_reaction":[],"new_reaction":`+now+`}}`).Events[0]
+		if ev.Type != channel.EventReaction || ev.ID == "" || ev.Sender != (channel.Party{ID: "42", Name: "Sam"}) || ev.Chat != (channel.Chat{ID: "42", Kind: channel.ChatPrivate}) || *ev.Reaction != (channel.Reaction{MessageID: "4", Emoji: emoji}) {
+			t.Errorf("%s gave %+v %+v", now, ev, ev.Reaction)
+		}
 	}
 }
 

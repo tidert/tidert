@@ -119,7 +119,8 @@ When a person changes their number, WhatsApp gives them a new identity. They lin
 | Image, sticker, document, video | A file, with its caption |
 | Location, contact card | A line of text that describes it |
 | A press on a button or a list | The choice |
-| Reaction | Nothing |
+| A reply to a precise message | The message, and [which one it replies to](connect-a-channel.md#in-the-conversation) |
+| Reaction | A line that it reads with the next message |
 
 | From the agent | On WhatsApp |
 | --- | --- |
