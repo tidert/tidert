@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { Database as GsDatabase, Play as GsPlay, ShieldAlert as GsShieldAlert, ThumbsDown as GsThumbsDown, Waypoints as GsWaypoints } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Database, Plus, Trash2, Wrench } from "lucide-react";
 import { toast } from "sonner";
@@ -82,9 +84,18 @@ export default function Datasets() {
         action={<Button size="sm" onClick={() => setCreating(true)}><Plus className="mr-1 h-4 w-4" /> New dataset</Button>}
       />
       {q.isLoading ? <TableLoading rows={4} /> : q.error ? <TableError title="Could not load the datasets" onRetry={() => q.refetch()} /> : !rows.length ? (
-        <TableEmpty
-          title="No dataset yet"
-          description="Create one, then add conversations from a trace, a session, a failure or a bad rating with “Add to a dataset”."
+        <GetStarted
+          icon={GsDatabase}
+          title="Keep conversations as test cases"
+          description="A dataset is a set of past conversations kept as test cases. Create one, then add conversations with “Add to a dataset”."
+          docs="operate#datasets-and-replays"
+          action={<PrimaryButton onClick={() => setCreating(true)}>New dataset</PrimaryButton>}
+          features={[
+            { icon: GsWaypoints, title: "From a trace or a session", text: "Keep the turn or the whole conversation." },
+            { icon: GsShieldAlert, title: "From a failure", text: "Keep what went wrong, to check it is fixed." },
+            { icon: GsThumbsDown, title: "From a bad rating", text: "Keep the answers your users rated -1." },
+            { icon: GsPlay, title: "Replayed on a new version", text: "Enterprise: each message beside what it cost and did the first time." },
+          ]}
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">

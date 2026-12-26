@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, XCircle } from "lucide-react";
+import { TipCard, grid, lineCursor, margin, xAxis, yAxis } from "@/components/charts/kit";
 import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { TabbedCard, TabCount } from "@/components/admin/TabbedCard";
 import { useTraceFeedback } from "@/lib/api/feedback";
@@ -131,23 +132,19 @@ function ContextPanel({ trace, windows, onFocus }: { trace: Trace; windows: Wind
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis type="number" dataKey="at" domain={[0, trace.duration]} tickFormatter={(v: number) => dur(v)} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-            <YAxis type="number" dataKey="tokens" domain={[0, w && w < peak * 4 ? w : "auto"]} tickFormatter={(v: number) => tok(v)} width={48} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-            <ZAxis range={[46, 46]} />
-            <Tooltip
-              cursor={{ strokeDasharray: "3 3" }}
-              contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 12 }}
-              formatter={(v: number, name: string) => (name === "tokens" ? [tok(v), "context"] : [dur(v), "at"])}
-            />
+          <ScatterChart margin={margin}>
+            <CartesianGrid {...grid} />
+            <XAxis type="number" dataKey="at" domain={[0, trace.duration]} {...xAxis} tickFormatter={(v: number) => dur(v)} />
+            <YAxis type="number" dataKey="tokens" domain={[0, w && w < peak * 4 ? w : "auto"]} {...yAxis} tickFormatter={(v: number) => tok(v)} />
+            <ZAxis range={[64, 64]} />
+            <Tooltip cursor={lineCursor} content={<ContextTip />} />
             {w && <ReferenceLine y={w} stroke="hsl(var(--destructive))" strokeDasharray="4 4" />}
             {compactions.map((c, i) => (
               <ReferenceLine key={`c${i}`} x={c.at} stroke={(eventValue(c.attributes, "compact.tokens_freed") ?? 1) === 0 ? "hsl(var(--destructive))" : "hsl(var(--chart-3))"} strokeWidth={2} />
             ))}
             {measured.length > 0 && <Scatter name="runtime" data={measured} fill="hsl(var(--foreground))" line={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.7, strokeWidth: 1.5 }} shape={() => null} legendType="none" isAnimationActive={false} />}
             {agents.map((a) => (
-              <Scatter key={a} name={a} data={pts.filter((p) => p.agent === a)} fill={(trace.colors?.get(a) ?? agentColor(a))} onClick={(d: { stepId?: string }) => d.stepId && onFocus(d.stepId)} className="cursor-pointer" />
+              <Scatter key={a} name={a} data={pts.filter((p) => p.agent === a)} fill={(trace.colors?.get(a) ?? agentColor(a))} stroke="hsl(var(--card))" strokeWidth={2} isAnimationActive={false} onClick={(d: { stepId?: string }) => d.stepId && onFocus(d.stepId)} className="cursor-pointer" />
             ))}
           </ScatterChart>
         </ResponsiveContainer>
@@ -198,6 +195,20 @@ export function TraceTabs({ trace, prices, windows, onFocus, tab, onTab, steps, 
         { value: "context", label: "Context", content: <ContextPanel trace={trace} windows={windows} onFocus={onFocus} /> },
         { value: "errors", label: "Errors", badge: <TabCount value={errs} tone={errs ? "destructive" : "muted"} />, content: <ErrorsPanel trace={trace} onFocus={onFocus} /> },
         { value: "feedback", label: "Feedback", badge: <TabCount value={said.length} tone={bad ? "destructive" : "muted"} />, content: <TraceFeedback trace={trace} selected={selected} onFocus={onFocus} /> },
+      ]}
+    />
+  );
+}
+
+function ContextTip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: { at?: number; tokens?: number; agent?: string }; color?: string; fill?: string }> }) {
+  const p = payload?.[0];
+  if (!active || !p?.payload || p.payload.tokens == null) return null;
+  return (
+    <TipCard
+      title={p.payload.agent ?? "Runtime"}
+      rows={[
+        { key: "ctx", label: "Context", value: tok(p.payload.tokens), color: p.fill ?? p.color },
+        { key: "at", label: "At", value: dur(p.payload.at ?? 0) },
       ]}
     />
   );

@@ -1,5 +1,7 @@
 import { dur, exactMs } from "@/lib/traces/format";
 import { useMemo, useState } from "react";
+import { GetStarted, PrimaryLink } from "@/components/admin/GetStarted";
+import { ListOrdered as GsListOrdered, Radar as GsRadar, Route as GsRoute, ShieldAlert as GsShieldAlert, Shuffle as GsShuffle } from "lucide-react";
 import {
   Activity, AlertTriangle, CheckCircle2, Crown, FlaskConical, Pencil, Plus,
   Route as RouteIcon, RotateCcw, Search, Trash2, X, XCircle,
@@ -691,17 +693,26 @@ export default function Routing() {
                 <X className="h-4 w-4" />
               </button>
             )}
-            <span className="absolute right-10 top-1/2 -translate-y-1/2 text-xs tabular-nums text-muted-foreground">
-              {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
-            </span>
           </div>
 
           {filteredModels.length === 0 ? (
-            <div className="surface mt-4 rounded-xl p-6 text-sm text-muted-foreground">
-              {allModels.length === 0
-                ? "No models configured yet. Add one on the Models page."
-                : `No model or route matches "${search}".`}
-            </div>
+            allModels.length === 0 ? (
+              <GetStarted
+                icon={GsRoute}
+                title="Routes start with a model"
+                description="Without any route, an alias is served by a credential of its own provider. Add a model first, then choose who serves it and in which order."
+                docs="models-and-routing#routing"
+                action={<PrimaryLink to="/models">Add a model</PrimaryLink>}
+                features={[
+                  { icon: GsListOrdered, title: "Which key, in which order", text: "Priority 0 is the primary, then 1, 2 and so on." },
+                  { icon: GsShuffle, title: "Another provider as fallback", text: "A route carries its own provider and real model id." },
+                  { icon: GsShieldAlert, title: "Failing routes step aside", text: "A route that fails too often is blocked, then comes back on its own." },
+                  { icon: GsRadar, title: "Probe, test, unblock", text: "Check a route now, send a real message, or put it back in rotation." },
+                ]}
+              />
+            ) : (
+              <div className="surface mt-4 rounded-xl p-6 text-sm text-muted-foreground">{`No model or route matches "${search}".`}</div>
+            )
           ) : (
             <div className="mt-4 grid gap-3">
               {filteredModels.map((m) => {

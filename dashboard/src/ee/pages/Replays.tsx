@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { usdTick, Legend as ChartLegend, PREVIOUS, SERIES, bandCursor, grid, makeTip, margin, xAxis, yAxis } from "@/components/charts/kit";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ChevronRight, CircleStop, Play } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -289,22 +290,20 @@ function CaseComparison({ run, r, live }: { run: number; r: EvalResult; live: bo
         <StatCard label="Cache reads" value={tok(c.replay.cache_read_tokens)} hint={`then ${tok(c.original.cache_read_tokens)}`} />
         <StatCard label="Model calls" value={c.replay.calls} hint={`then ${c.original.measured ? c.original.calls : "not measured"}`} />
       </div>
-      <div className="h-64 rounded-xl border border-border bg-card p-3" aria-label="Cost per message, then and now">
+      <div className="flex h-64 flex-col rounded-xl border border-border bg-card p-3" aria-label="Cost per message, then and now">
+        <ChartLegend items={[{ key: "then", label: "Original", color: PREVIOUS }, { key: "now", label: "Replay", color: SERIES[0] }]} className="mb-2" />
+        <div className="min-h-0 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chart}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="n" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-            <YAxis tickFormatter={(v: number) => usd(v)} width={64} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
-            <Tooltip
-              contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", fontSize: 12 }}
-              labelFormatter={(n) => `Message ${n}`}
-              formatter={(v: number, name: string) => [usd(v), name === "then" ? "Original" : "Replay"]}
-            />
-            <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === "then" ? "Original" : "Replay")} />
-            <Bar dataKey="then" fill="hsl(var(--muted-foreground))" radius={[2, 2, 0, 0]} />
-            <Bar dataKey="now" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} />
+          <BarChart data={chart} margin={margin} barCategoryGap="24%" barGap={2}>
+            <CartesianGrid {...grid} />
+            <XAxis dataKey="n" {...xAxis} />
+            <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
+            <Tooltip cursor={bandCursor} content={makeTip({ title: (n) => `Message ${n}`, value: (v) => usd(v), name: (k) => (k === "then" ? "Original" : "Replay") })} />
+            <Bar dataKey="then" fill={PREVIOUS} fillOpacity={0.55} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
+            <Bar dataKey="now" fill={SERIES[0]} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
+        </div>
       </div>
       <div className="rounded-xl border border-border bg-card">
         <table className="w-full text-sm">

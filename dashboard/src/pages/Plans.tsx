@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { LayoutList as GsLayoutList, Gauge as GsGauge, Layers as GsLayers, MessagesSquare as GsMessagesSquare, UserCog as GsUserCog } from "lucide-react";
 import { Plus, Star, Trash2, Edit3 } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { Button } from "@/components/ui/button";
@@ -166,18 +168,19 @@ function Loading() {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface rounded-xl p-12 text-center">
-      <div className="mb-2 text-xs font-medium text-muted-foreground">
-        no plans yet
-      </div>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Seed default plans by restarting the gateway with{" "}
-        <code className="font-mono">config/plans.yaml</code> in place, or create one now.
-      </p>
-      <Button onClick={onCreate}>
-        <Plus className="mr-1 h-4 w-4" /> Create first plan
-      </Button>
-    </div>
+    <GetStarted
+      icon={GsLayoutList}
+      title="Create your first plan"
+      description="A plan sets what each user may spend and which keys serve them. Until there is one, every user is served without a limit."
+      docs="plans-and-quotas"
+      action={<PrimaryButton onClick={onCreate}>New plan</PrimaryButton>}
+      features={[
+        { icon: GsGauge, title: "Limits per window", text: "Requests, tokens or dollars, per minute, hour, day, week, month or billing cycle." },
+        { icon: GsLayers, title: "Which keys serve it", text: "Keep a free plan on free keys while paying users get the paid ones." },
+        { icon: GsMessagesSquare, title: "Conversations at once", text: "Cap how many conversations a user keeps open." },
+        { icon: GsUserCog, title: "Moved user by user", text: "Reassign a user, or reset their counters, from their page." },
+      ]}
+    />
   );
 }
 
@@ -381,21 +384,19 @@ function PlanDialog({
                 onChange={(e) => setAllowedCategoriesRestricted(e.target.checked)}
                 className="h-4 w-4 rounded-md border-border"
               />
-              <span className="font-medium">Restrict to specific credential tiers</span>
+              <span className="font-medium">Use only the keys of some tiers</span>
             </label>
             {!allowedCategoriesRestricted && (
               <p className="text-xs text-warning dark:text-warning font-medium">
-                ⚠ This plan currently accepts ANY active credential. If you created
-                a dedicated key for this plan, the router will NOT necessarily pick
-                it — it scores all keys by health and picks the "best" one. Tick
-                the box above and select the tier(s) of keys this plan should use.
+                This plan can use any active key. A key made for this plan is not
+                picked first: the gateway takes the healthiest key. To keep this
+                plan on some keys, tick the box and pick their tiers.
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              When OFF, every active credential is reachable (catch-all).
-              When ON, only credentials tagged with the categories below are
-              dispatchable by users on this plan. Same model alias visible
-              everywhere; the routing layer filters per-plan.
+              Off: every active key can serve this plan's users. On: only the
+              keys in the tiers you tick. Users see the same model names either
+              way; only the key behind them changes.
             </p>
             {allowedCategoriesRestricted && (
               <div className="flex flex-wrap gap-2 pt-1">
@@ -429,12 +430,12 @@ function PlanDialog({
                 })}
                 {(cats.data?.rows ?? []).length === 0 && (
                   <span className="text-xs text-muted-foreground italic">
-                    No categories defined yet. Create some on the Categories page.
+                    No tier yet. Create one in Credentials, Tiers tab.
                   </span>
                 )}
                 {allowedCategoriesRestricted && allowedCategories.length === 0 && (
                   <div className="text-xs text-warning">
-                    ⚠ Empty selection = no credential reachable. Users on this plan will get a 403.
+                    No tier ticked: no key can serve this plan, and its users get a 403.
                   </div>
                 )}
               </div>

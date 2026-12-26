@@ -184,7 +184,8 @@ Both are set per [category](#categories).
 
 ![Credential categories: how each tier handles failures](/img/gateway/categories.webp)
 
-A category is a tier of credentials, with its own failure policy:
+A category is a tier of credentials, with its own failure policy. In the
+dashboard, categories are the **Tiers** tab of **Credentials**:
 
 | Category | Fails before block | Cooldown | Max attempts |
 | --- | --- | --- | --- |

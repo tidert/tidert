@@ -9,6 +9,7 @@ import { TabbedCard, TabCount, TabLink } from "@/components/admin/TabbedCard";
 import { UserCell } from "@/components/admin/UserCell";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { cn } from "@/lib/utils";
+import { usdTick, AreaFill, PREVIOUS, SERIES, Swatch, bandCursor, dayLabel, grid, gridX, labelWidth, lineCursor, makeTip, margin, xAxis, yAxis } from "@/components/charts/kit";
 import { useUserDirectory } from "@/lib/api/auth";
 import { useUsageByApp, useUsageRequestsAdmin, useUsageSessionsList, useUsageSummary, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
 import { delta } from "@/lib/delta";
@@ -19,13 +20,14 @@ const REQUESTS_PER_PAGE = 8;
 const CONVERSATIONS_PER_PAGE = 8;
 const APPS_PER_PAGE = 6;
 
-const axisTick = { fontSize: 11, fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif", fill: "hsl(var(--muted-foreground))" };
-const tooltipStyle = {
-  background: "hsl(var(--popover))",
-  border: "1px solid hsl(var(--border))",
-  fontFamily: "'Geist Variable', ui-sans-serif, system-ui, sans-serif",
-  fontSize: 11,
-};
+const SpendTip = makeTip({
+  title: (d) => dayLabel(d),
+  value: (v) => usd(v),
+  name: (k) => (k === "current" ? "Spend" : k === "partial" ? "Today, so far" : "Previous period"),
+  dashed: (k) => k !== "current",
+  hide: (k, row) => k === "partial" && row.current != null,
+});
+const TopUserTip = makeTip({ title: (_, row) => String(row?.label ?? ""), value: (v) => usd(v), name: () => "Spend" });
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -113,29 +115,21 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <div className="text-sm font-medium">Spend per day</div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm bg-primary" />{period.label}</span>
-            {period.compare && <span className="flex items-center gap-1"><span className="inline-block h-0 w-3 border-t border-dashed border-muted-foreground" />{period.previousLabel}</span>}
+            <span className="flex items-center gap-1.5"><Swatch color={SERIES[0]} />{period.label}</span>
+            {period.compare && <span className="flex items-center gap-1.5"><Swatch color={PREVIOUS} dashed />{period.previousLabel}</span>}
           </div>
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} margin={{ top: 8, right: 20, bottom: 0, left: 0 }}>
-              <defs>
-                <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0.03} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-              <XAxis dataKey="date" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`} interval={rows.length <= 14 ? 0 : "equidistantPreserveStart"} minTickGap={12} tickMargin={6} />
-              <YAxis tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => (v === 0 ? "$0" : usd(v))} width={56} />
-              <Tooltip
-                contentStyle={tooltipStyle}
-                formatter={(v: number, name: string) => [usd(v), name === "current" ? "this day" : name === "partial" ? "today, so far" : `same day, ${period.previousLabel}`]}
-              />
-              <Area type="monotone" dataKey="current" stroke="hsl(var(--primary))" strokeWidth={1.75} fill="url(#spendFill)" />
-              <Line type="monotone" dataKey="partial" stroke="hsl(var(--primary))" strokeDasharray="2 4" strokeWidth={1.75} dot={false} legendType="none" />
-              {period.compare && <Line type="monotone" dataKey="previous" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />}
+            <ComposedChart data={rows} margin={margin}>
+              <AreaFill id="spendFill" color={SERIES[0]} />
+              <CartesianGrid {...grid} />
+              <XAxis dataKey="date" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+              <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
+              <Tooltip cursor={lineCursor} content={<SpendTip />} />
+              <Area type="monotone" dataKey="current" stroke={SERIES[0]} strokeWidth={2} fill="url(#spendFill)" activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
+              <Line type="monotone" dataKey="partial" stroke={SERIES[0]} strokeDasharray="3 4" strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} legendType="none" isAnimationActive={false} />
+              {period.compare && <Line type="monotone" dataKey="previous" stroke={PREVIOUS} strokeOpacity={0.7} strokeDasharray="4 4" strokeWidth={1.5} dot={false} activeDot={false} isAnimationActive={false} />}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
@@ -147,13 +141,14 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
           {users.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No spend in this period.</p>
           ) : (
-            <div style={{ height: Math.max(160, users.length * 30) }}>
+            <div style={{ height: Math.max(160, users.length * 32) }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={users} layout="vertical" margin={{ left: 8, right: 16 }}>
-                  <XAxis type="number" tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(v: number) => usd(v)} />
-                  <YAxis type="category" dataKey="label" tick={axisTick} tickLine={false} axisLine={false} width={190} tickFormatter={(u: string) => (u.length > 28 ? `${u.slice(0, 27)}…` : u)} />
-                  <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => [usd(v), "spend"]} cursor={{ fill: "hsl(var(--muted))" }} />
-                  <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 3, 3, 0]} />
+                <BarChart data={users} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap={6}>
+                  <CartesianGrid {...gridX} />
+                  <XAxis type="number" {...xAxis} tickFormatter={usdTick} />
+                  <YAxis type="category" dataKey="label" {...yAxis} tickCount={undefined} width={labelWidth(users.map((u) => u.label), 170)} tickFormatter={(u: string) => (u.length > 26 ? `${u.slice(0, 25)}…` : u)} />
+                  <Tooltip cursor={bandCursor} content={<TopUserTip />} />
+                  <Bar dataKey="value" fill={SERIES[0]} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -173,7 +168,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
                     <span className="tabular-nums">{usd(a.cost_usd)}</span>
                   </div>
                   <div className="mt-1 h-1.5 rounded-full bg-muted">
-                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${maxApp > 0 ? (a.cost_usd / maxApp) * 100 : 0}%` }} />
+                    <div className="h-1.5 rounded-full" style={{ background: SERIES[0], width: `${maxApp > 0 ? (a.cost_usd / maxApp) * 100 : 0}%` }} />
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {count(a.requests)} requests · {a.users} users · {a.sessions} conversations
@@ -222,7 +217,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
                 {pageRows.map((c) => (
                   <tr key={c.session_id} className="border-t border-border">
                     <td className="py-2 pr-3 font-mono text-xs text-muted-foreground">{c.last_seen_at ? when(c.last_seen_at) : "—"}</td>
-                    <td className="py-2 pr-3">{c.user_id ? <Link to={`/users/${encodeURIComponent(c.user_id)}`}><UserCell user_id={c.user_id} /></Link> : "—"}</td>
+                    <td className="py-2 pr-3">{c.user_id ? <UserCell user_id={c.user_id} /> : "—"}</td>
                     <td className="py-2 pr-3 font-mono text-xs">{c.app_id ?? "—"}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{c.events}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{count(c.prompt_tokens + c.completion_tokens)}</td>
@@ -264,7 +259,7 @@ export function SpendOverview({ period, afterStats }: { period: Period; afterSta
               {(recent.data?.items ?? []).map((r) => (
                 <tr key={r.id} className="border-t border-border">
                   <td className="py-2 pr-3 text-xs text-muted-foreground">{when(r.created_at)}</td>
-                  <td className="py-2 pr-3"><Link to={`/users/${encodeURIComponent(r.user_id)}`}><UserCell user_id={r.user_id} /></Link></td>
+                  <td className="py-2 pr-3"><UserCell user_id={r.user_id} /></td>
                   <td className="py-2 pr-3 font-mono text-xs">{r.app_id ?? "—"}</td>
                   <td className="py-2 pr-3 font-mono text-xs">
                     {r.session_id ? <Link to={`/sessions/${encodeURIComponent(r.session_id)}`} className="text-primary hover:underline">{r.session_id.slice(0, 8)}</Link> : "—"}

@@ -9,6 +9,8 @@
  * narrower ``kinds=`` allowlist — keeps the SQL footprint small.
  */
 import { useState } from "react";
+import { GetStarted } from "@/components/admin/GetStarted";
+import { Download as GsDownload, Filter as GsFilter, History as GsHistory } from "lucide-react";
 import {
   History,
   Boxes,
@@ -167,10 +169,22 @@ export default function Audit() {
           {(q.error as Error).message}
         </div>
       ) : !q.data || q.data.events.length === 0 ? (
-        <div className="surface mt-4 rounded-xl p-12 text-center text-xs text-muted-foreground">
-          No audit events in the last {days} day{days === 1 ? "" : "s"}
-          {userFilter ? ` for user ${userFilter.slice(0, 12)}…` : ""}.
-        </div>
+        userFilter ? (
+          <div className="surface mt-4 rounded-xl p-12 text-center text-xs text-muted-foreground">
+            No audit events in the last {days} day{days === 1 ? "" : "s"} for user {userFilter.slice(0, 12)}….
+          </div>
+        ) : (
+          <GetStarted
+            icon={GsHistory}
+            title={`Nothing changed in the last ${days} day${days === 1 ? "" : "s"}`}
+            description="The timeline of plan, model and provider changes: what was created, modified or removed, and when."
+            docs="operate#audit"
+            features={[
+              { icon: GsFilter, title: "Filtered by kind", text: "Plans, models or providers." },
+              { icon: GsDownload, title: "Exported", text: "Take the timeline with you." },
+            ]}
+          />
+        )
       ) : (
         <ol className="mt-4 space-y-2">
           {q.data.events.map((evt, i) => {

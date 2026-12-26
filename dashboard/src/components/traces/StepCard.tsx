@@ -80,7 +80,7 @@ function status(s: Step, running: boolean): [string, string] {
   return ["Done", "hsl(var(--success))"];
 }
 
-export function StepCard({ step: s, trace, color, running, onClose, onOpen, toolContext, modelContext }: Props) {
+export function StepCard({ step: s, trace, color, running, onClose, onOpen, toolContext, modelContext, stacked }: Props & { stacked?: boolean }) {
   const bad = s.error || s.endedOnError;
   const [label, pc] = status(s, running);
   const C = s.kind === "agent" ? Bot : s.kind === "model" ? Sparkles : s.kind === "handoff" ? GitFork : s.kind === "span" && s.label === "Compaction" ? Shrink : Wrench;
@@ -147,7 +147,7 @@ export function StepCard({ step: s, trace, color, running, onClose, onOpen, tool
   };
 
   return (
-    <aside role="dialog" aria-label={`Step ${s.label}`} className="flex max-h-[calc(min(640px,70vh)+30px)] w-[min(420px,40%)] flex-none flex-col border-l border-border bg-card">
+    <aside role="dialog" aria-label={`Step ${s.label}`} className={cn("flex flex-none flex-col bg-card", stacked ? "max-h-[70vh] w-full border-t border-border" : "max-h-[calc(min(640px,70vh)+30px)] w-[min(420px,40%)] border-l border-border")}>
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         <span className="grid h-8 w-8 flex-none place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${bad ? "hsl(var(--destructive))" : color} 18%, transparent)`, color: bad ? "hsl(var(--destructive))" : color }}>
           <C className="h-4 w-4" aria-hidden />

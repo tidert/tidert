@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted } from "@/components/admin/GetStarted";
+import { BellRing as GsBellRing, Coins as GsCoins, MessageSquareWarning as GsMessageSquareWarning, ShieldAlert as GsShieldAlert, ThumbsDown as GsThumbsDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { BellRing, Check, Pencil, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -316,6 +318,29 @@ export default function Alerts() {
           {!d.traces_enabled && <p className="rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">Traces are off on this gateway (TIDE_GATEWAY_TRACES), so only spend rules have something to watch.</p>}
           {!d.dashboard_linked && <p className="text-xs text-muted-foreground">Set TIDE_GATEWAY_DASHBOARD_URL on the gateway so each alert links to the trace behind it.</p>}
 
+          {!rules.length && !channels.length ? (
+            <GetStarted
+              icon={GsBellRing}
+              title="Tell your team when something goes wrong"
+              description={d.can_add_channels
+                ? "An alert is a rule the gateway checks in the background, and a channel it tells when the rule crosses its threshold, and again when it is back under. New rule asks first for the channel to tell: Slack, Telegram or any URL that takes a JSON POST."
+                : "An alert is a rule the gateway checks in the background, and a channel it tells. Channels keep their URL or token encrypted: set TIDE_GATEWAY_MASTER_KEY on the gateway to add one."}
+              docs="operate#alerts"
+              action={
+                <>
+                  <Button size="sm" disabled={!d.can_add_channels} title={d.can_add_channels ? undefined : "Set TIDE_GATEWAY_MASTER_KEY on the gateway to add a channel"} onClick={newRule}><Plus className="mr-1 h-4 w-4" />New rule</Button>
+                  <Button size="sm" variant="outline" disabled={!d.can_add_channels} title={d.can_add_channels ? undefined : "Set TIDE_GATEWAY_MASTER_KEY on the gateway"} onClick={() => setAddingChannel("plain")}><BellRing className="mr-1 h-4 w-4" />Add channel</Button>
+                </>
+              }
+              features={[
+                { icon: GsShieldAlert, title: "Failed steps", text: "Tool calls, model calls and turns that ended on an error reach the threshold." },
+                { icon: GsCoins, title: "Spend", text: "What model calls cost reaches the threshold, in dollars." },
+                { icon: GsMessageSquareWarning, title: "Problems agents report", text: "An agent reports a problem with its report_problem tool." },
+                { icon: GsThumbsDown, title: "Bad ratings", text: "Your application sends a rating of -1 to /v1/feedback." },
+              ]}
+            />
+          ) : (
+            <>
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <h3 className="text-sm font-medium">Rules {firing > 0 && <span className="ml-2 rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">{firing} firing</span>}</h3>
@@ -354,6 +379,8 @@ export default function Alerts() {
 
           <History rules={rules} />
           <p className="text-xs text-muted-foreground">Failures and reports open in <Link to="/traces?view=failures" className="text-primary hover:underline">Traces › Failures</Link>, bad ratings in <Link to="/traces?view=feedback" className="text-primary hover:underline">Traces › Feedback</Link>.</p>
+            </>
+          )}
         </div>
       )}
       {editing && <RuleDialog key={editing === "new" ? "new" : editing.id} open onOpenChange={(o) => !o && setEditing(null)} rule={editing === "new" ? undefined : editing} channels={channels} apps={apps} />}

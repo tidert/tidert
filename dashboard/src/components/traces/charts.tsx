@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from "recharts";
 import type { TrendPoint } from "@/lib/api/traces";
 import { cn } from "@/lib/utils";
+import { SERIES, TipCard, bandCursor, grid, xAxis, yAxis } from "@/components/charts/kit";
 
 function bucketLabel(ns: number, bucket: "hour" | "day") {
   const d = new Date(ns / 1e6);
@@ -12,11 +13,13 @@ function TrendTip({ active, payload, label }: TooltipProps<number, string>) {
   const ok = Number(payload.find((p) => p.dataKey === "ok")?.value ?? 0);
   const failed = Number(payload.find((p) => p.dataKey === "failed")?.value ?? 0);
   return (
-    <div className="rounded-xl border border-border bg-popover px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 font-medium">{label}</div>
-      <div className="flex justify-between gap-6"><span className="text-muted-foreground">Calls</span><span className="tabular-nums">{(ok + failed).toLocaleString()}</span></div>
-      {failed > 0 && <div className="flex justify-between gap-6"><span className="text-destructive">Failed</span><span className="tabular-nums text-destructive">{failed.toLocaleString()}</span></div>}
-    </div>
+    <TipCard
+      title={label}
+      rows={[
+        { key: "calls", label: "Calls", value: (ok + failed).toLocaleString(), color: SERIES[0] },
+        ...(failed > 0 ? [{ key: "failed", label: "Failed", value: failed.toLocaleString(), color: "hsl(var(--destructive))" }] : []),
+      ]}
+    />
   );
 }
 
@@ -30,12 +33,12 @@ export function TrendChart({ points, bucket, className }: { points: TrendPoint[]
     <div className={cn("min-h-[120px] w-full", className)}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
-          <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 4" />
-          <XAxis dataKey="at" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} minTickGap={28} interval="preserveStartEnd" tickMargin={6} />
-          <YAxis width={34} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} tickCount={4} domain={[0, "auto"]} />
-          <Tooltip cursor={{ fill: "hsl(var(--muted))", opacity: 0.35 }} content={<TrendTip />} />
+          <CartesianGrid {...grid} />
+          <XAxis dataKey="at" {...xAxis} minTickGap={28} interval="preserveStartEnd" />
+          <YAxis {...yAxis} width={34} allowDecimals={false} domain={[0, "auto"]} />
+          <Tooltip cursor={bandCursor} content={<TrendTip />} />
           <Bar dataKey="failed" stackId="c" fill="hsl(var(--destructive))" maxBarSize={22} isAnimationActive={false} />
-          <Bar dataKey="ok" stackId="c" fill="hsl(var(--primary))" maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="ok" stackId="c" fill={SERIES[0]} maxBarSize={22} radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

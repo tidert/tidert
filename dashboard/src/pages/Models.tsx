@@ -1,5 +1,7 @@
 import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useMemo, useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { AudioLines as GsAudioLines, Boxes as GsBoxes, Coins as GsCoins, FlaskConical as GsFlaskConical, ListTree as GsListTree } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, ChevronDown, ChevronRight, Group, Layers, List, Pencil, Plus, Search, Trash2, X, FileText } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
@@ -644,8 +646,8 @@ export default function Models() {
   const hardDelete = useHardDeleteModel();
   const [openNew, setOpenNew] = useState(false);
   const [editing, setEditing] = useState<ModelRow | null>(null);
-  const [search, setSearch] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const queryProvider = searchParams.get("provider") ?? "";
   const queryReal = searchParams.get("real") ?? "";
 
@@ -823,9 +825,6 @@ export default function Models() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
-          </span>
           <Button
             size="sm"
             variant={groupByProvider ? "secondary" : "outline"}
@@ -1089,11 +1088,23 @@ export default function Models() {
             };
             if (filteredModels.length === 0) {
               return (
-                <div className="p-8 text-center text-sm text-muted-foreground">
-                  {allModels.length === 0
-                    ? "Catalogue is empty. Click \"New model\" to add one."
-                    : `No models match “${search}”.`}
-                </div>
+                allModels.length === 0 ? (
+                  <GetStarted
+                    icon={GsBoxes}
+                    title="Add your first model"
+                    description="A model is an alias your clients send in the model field, bound to a provider and the real model id it receives."
+                    docs="models-and-routing#models"
+                    action={<PrimaryButton onClick={() => setOpenNew(true)}>New model</PrimaryButton>}
+                    features={[
+                      { icon: GsListTree, title: "Listed for your apps", text: "GET /v1/models returns each alias with its description, context window and prices." },
+                      { icon: GsCoins, title: "Your prices, per 1,000 tokens", text: "Input, output and cache prices compute the cost of every call." },
+                      { icon: GsFlaskConical, title: "Tested before it is saved", text: "The Test button sends a short message through the model." },
+                      { icon: GsAudioLines, title: "Not only chat", text: "Audio, image and video models answer their own endpoints." },
+                    ]}
+                  />
+                ) : (
+                  <div className="p-8 text-center text-sm text-muted-foreground">{`No models match “${search}”.`}</div>
+                )
               );
             }
             if (!groupByProvider) {

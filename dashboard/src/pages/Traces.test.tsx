@@ -80,8 +80,8 @@ describe("Traces list", () => {
   it("tells how to turn traces on when the gateway does not store them", () => {
     state.list = { isLoading: false, error: new GatewayApiError(404, {}), data: undefined, refetch: vi.fn() };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
-    expect(screen.getByText(/not stored on this gateway/i)).toBeInTheDocument();
-    expect(screen.getByText(/TIDE_GATEWAY_TRACES=true/)).toBeInTheDocument();
+    expect(screen.getByText(/traces are off on this gateway/i)).toBeInTheDocument();
+    expect(screen.getByText(/^TIDE_GATEWAY_TRACES=true/, { selector: "pre" })).toBeInTheDocument();
   });
 
   it("lists traces with their cost and links each to its waterfall and session", () => {
@@ -95,6 +95,49 @@ describe("Traces list", () => {
     expect(screen.getByText("$0.13")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /next/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: /previous/i })).toBeDisabled();
+  });
+});
+
+describe("Trace preview", () => {
+  const T2 = "5bf92f3577b34da6a3ce929d0e0e4737";
+  const item = (id: string, name: string) => ({ trace_id: id, name, service: "tide", app_id: "support", session_id: "s1", start_ns: ms(0), end_ns: ms(9000), spans: 5, errors: 1, cost_usd: 0.131 });
+  function Where() {
+    const l = useLocation();
+    return <output data-testid="where">{l.pathname + l.search}</output>;
+  }
+
+  it("opens a trace beside the list, moves with J and K, and closes with Escape", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [item(T, "first turn"), item(T2, "second turn")] } };
+    state.detail = { isLoading: false, error: null, data: { trace_id: T, spans, truncated: false }, refetch: vi.fn() };
+    render(<MemoryRouter initialEntries={["/traces"]}><TracesList /><Where /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole("link", { name: "first turn" }));
+    const panel = () => screen.getByText(/^\d of 2$/).closest("[role=dialog]") as HTMLElement;
+    const peek = panel();
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T}`);
+    expect(within(peek).getByText("1 of 2")).toBeInTheDocument();
+    expect(within(peek).getByRole("link", { name: /open/i })).toHaveAttribute("href", `/traces/${T}`);
+    expect(within(peek).getByRole("tree", { name: "Trace steps" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "first turn" }).closest("tr")).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T2}`);
+    expect(within(panel()).getByText("2 of 2")).toBeInTheDocument();
+    expect(within(panel()).getByRole("button", { name: "Next trace" })).toBeDisabled();
+
+    fireEvent.keyDown(window, { key: "k" });
+    expect(screen.getByTestId("where").textContent).toContain(`peek=${T}`);
+
+    fireEvent.keyDown(panel(), { key: "Escape" });
+    expect(screen.queryByText(/^\d of 2$/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("where").textContent).not.toContain("peek=");
+  });
+
+  it("keeps the full page one Ctrl click away", () => {
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [item(T, "first turn")] } };
+    render(<MemoryRouter initialEntries={["/traces"]}><TracesList /><Where /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "first turn" }), { ctrlKey: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -333,6 +376,7 @@ describe("Traces window", () => {
   it("offers windows up to how long the gateway keeps traces", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 30 } };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
     const presets = within(screen.getByRole("group", { name: "Period" })).getAllByRole("button").map((b) => b.textContent);
     expect(presets).toEqual(["1 h", "24 h", "7 days", "30 days", "Custom"]);
   });
@@ -342,6 +386,7 @@ describe("Traces kept forever", () => {
   it("offers every window up to all time when the gateway never deletes traces", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [], retention_days: 0 } };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /^Period:/ }));
     const presets = within(screen.getByRole("group", { name: "Period" })).getAllByRole("button").map((b) => b.textContent);
     expect(presets).toEqual(["1 h", "24 h", "7 days", "30 days", "90 days", "1 year", "All time", "Custom"]);
   });

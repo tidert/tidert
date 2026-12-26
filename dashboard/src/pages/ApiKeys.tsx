@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { KeyRound as GsKeyRound, Hash as GsHash, ShieldCheck as GsShieldCheck, CalendarClock as GsCalendarClock, Terminal as GsTerminal } from "lucide-react";
 import {
   Plus,
   Trash2,
@@ -69,7 +71,14 @@ export default function ApiKeys() {
   ) : isLoading ? (
     <Loading />
   ) : !keys || keys.length === 0 ? (
-    <Empty onCreate={() => setCreateOpen(true)} />
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+      <p className="max-w-md text-sm text-muted-foreground">
+        No key belongs to you yet. The keys in All keys belong to other users; a key you create shows here.
+      </p>
+      <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
+        <Plus className="mr-1 h-4 w-4" /> New key
+      </Button>
+    </div>
   ) : (
     <Paged rows={keys}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
@@ -126,6 +135,9 @@ export default function ApiKeys() {
         }
       />
 
+      {keys && keys.length === 0 && all.data && all.data.length === 0 ? (
+        <Empty onCreate={() => setCreateOpen(true)} />
+      ) : (
       <TabbedCard
         label="API keys"
         value={tab}
@@ -147,6 +159,7 @@ export default function ApiKeys() {
           },
         ]}
       />
+      )}
 
       {createOpen && (
         <CreateKeyDialog
@@ -512,17 +525,19 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Empty({ onCreate }: { onCreate: () => void }) {
   return (
-    <div className="surface flex flex-col items-center gap-3 rounded-xl p-12 text-center">
-      <Key className="h-10 w-10 text-muted-foreground" />
-      <div className="text-base font-medium">No API keys yet</div>
-      <p className="max-w-md text-sm text-muted-foreground">
-        Create your first <span className="font-mono">sk-tide-*</span> token to authenticate
-        programmatic requests without juggling a JWT.
-      </p>
-      <Button onClick={onCreate}>
-        <Plus className="mr-1 h-4 w-4" /> Create your first key
-      </Button>
-    </div>
+    <GetStarted
+      icon={GsKeyRound}
+      title="Create your first API key"
+      description="An sk-tide-… key lets a program call the gateway. It belongs to you, and its token is shown once."
+      docs="access#api-keys"
+      action={<PrimaryButton onClick={onCreate}>New key</PrimaryButton>}
+      features={[
+        { icon: GsHash, title: "Only its hash is kept", text: "The gateway stores the SHA-256 of the token; the list shows its prefix." },
+        { icon: GsShieldCheck, title: "Scopes", text: "chat:write and models:read by default; a call outside them gets 403." },
+        { icon: GsCalendarClock, title: "An expiry", text: "365 days unless you choose otherwise, up to 5 years, or never." },
+        { icon: GsTerminal, title: "Any OpenAI SDK", text: "Point its base URL at the gateway's /v1 and use the key." },
+      ]}
+    />
   );
 }
 

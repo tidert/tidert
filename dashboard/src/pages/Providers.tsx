@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
+import { KeyRound as GsKeyRound, Plug as GsPlug, Receipt as GsReceipt, Server as GsServer, ShieldCheck as GsShieldCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown,
@@ -444,11 +446,6 @@ export default function Providers() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {search
-              ? `${filteredRows.length}/${allRows.length}`
-              : `${allRows.length}`}
-          </span>
         </div>
 
         <TableScroll maxHeight="70vh" className="mt-4">
@@ -566,11 +563,23 @@ export default function Providers() {
               );
             })}
             {filteredRows.length === 0 && (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                {allRows.length === 0
-                  ? "No providers yet. Click \"New provider\" to add one."
-                  : `No providers match “${search}”.`}
-              </div>
+              allRows.length === 0 ? (
+                <GetStarted
+                  icon={GsServer}
+                  title="Connect your first provider"
+                  description="A provider is an API your models come from: OpenAI, Anthropic, Mistral, a local Ollama, an aggregator. Its key goes on Credentials."
+                  docs="models-and-routing#providers"
+                  action={<PrimaryButton onClick={() => setOpenNew(true)}>New provider</PrimaryButton>}
+                  features={[
+                    { icon: GsPlug, title: "Any OpenAI-compatible API", text: "Mistral, Groq, OpenRouter, vLLM or Ollama, with the openai_compat dialect." },
+                    { icon: GsKeyRound, title: "Every way to sign in", text: "An API key, a header, basic auth, OAuth, or a cloud account: Bedrock, Vertex AI, Azure." },
+                    { icon: GsReceipt, title: "The cost it charged", text: "Aggregators that return each call's cost are billed at what they charged." },
+                    { icon: GsShieldCheck, title: "Keys stay on their host", text: "A provider cannot move to another host while it has active credentials." },
+                  ]}
+                />
+              ) : (
+                <div className="p-8 text-center text-sm text-muted-foreground">{`No providers match “${search}”.`}</div>
+              )
             )}
           </div>
           </div>

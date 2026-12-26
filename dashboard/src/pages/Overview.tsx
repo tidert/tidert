@@ -4,7 +4,8 @@ import { UserCell } from '@/components/admin/UserCell';
 import { SpendOverview } from '@/components/admin/SpendOverview';
 import { PeriodControl } from '@/components/admin/PeriodControl';
 import { usePeriod } from '@/lib/period';
-import { useUsageAnomalies } from '@/lib/api/usage';
+import { useUsageAnomalies, useUsageRequestsAdmin } from '@/lib/api/usage';
+import { FirstCall } from '@/components/admin/FirstCall';
 import { useHealthz, useReadyz } from '@/lib/api/health';
 import { useCostCap, useUpdateCostCap, useDisableCostCap } from '@/lib/api/costcap';
 import { useState } from 'react';
@@ -22,11 +23,16 @@ import { useLiveDispatch } from "@/lib/api/live";
 
 export default function Overview() {
   const control = usePeriod("30d");
+  const firstCall = useUsageRequestsAdmin({ limit: 1, days: 3650 });
   return (
     <PageContainer>
       <SectionHeader docs="monitor#overview"
         title="Overview" description="Spend, users and trend." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
-      <SpendOverview period={control.period} afterStats={<OperationsCard />} />
+      {firstCall.isSuccess && firstCall.data.items.length === 0 ? (
+        <FirstCall />
+      ) : (
+        <SpendOverview period={control.period} afterStats={<OperationsCard />} />
+      )}
     </PageContainer>
   );
 }

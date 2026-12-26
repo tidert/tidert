@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
+import { AppWindow, MessagesSquare, Timer, UsersRound } from "lucide-react";
+import { GetStarted, CopyBlock } from "@/components/admin/GetStarted";
 import { Link } from "react-router-dom";
-import { Layers3, Search, X } from "lucide-react";
+import { Layers3 } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { TableScroll } from "@/components/ui/table-scroll";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -20,16 +20,13 @@ type SortDir = "asc" | "desc";
  */
 export default function AppsList() {
   const [days, setDays] = useState<number>(30);
-  const [filter, setFilter] = useState<string>("");
   const [sortKey, setSortKey] = useState<SortKey>("tokens_total");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const q = useUsageByApp(days, 200);
 
   const apps = useMemo(() => {
     const all = q.data?.apps ?? [];
-    const f = filter.trim().toLowerCase();
-    const filtered = f ? all.filter((a) => a.app_id.toLowerCase().includes(f)) : all;
-    const sorted = [...filtered].sort((a, b) => {
+    const sorted = [...all].sort((a, b) => {
       const av = (a as any)[sortKey];
       const bv = (b as any)[sortKey];
       if (av == null && bv == null) return 0;
@@ -39,7 +36,7 @@ export default function AppsList() {
       return sortDir === "desc" ? -cmp : cmp;
     });
     return sorted;
-  }, [q.data, filter, sortKey, sortDir]);
+  }, [q.data, sortKey, sortDir]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir(sortDir === "desc" ? "asc" : "desc");
@@ -67,32 +64,6 @@ export default function AppsList() {
         }
       />
 
-      <div className="mb-4 flex items-center gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="filter by app id..."
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className="pl-8 pr-8 font-mono text-sm"
-          />
-          {filter && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilter("")}
-              className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          )}
-        </div>
-        {filter && (
-          <span className="text-xs text-muted-foreground">
-            {apps.length} match{apps.length !== 1 ? "es" : ""}
-          </span>
-        )}
-      </div>
 
       {q.isLoading ? (
         <div className="mt-4 space-y-2">
@@ -101,9 +72,20 @@ export default function AppsList() {
           ))}
         </div>
       ) : apps.length === 0 ? (
-        <div className="surface mt-4 rounded-xl p-8 text-center text-sm text-muted-foreground">
-          {filter ? `No apps match "${filter}"` : `No apps recorded in the last ${days} day${days !== 1 ? "s" : ""}.`}
-        </div>
+          <GetStarted
+            icon={AppWindow}
+            title={`No app in the last ${days} day${days !== 1 ? "s" : ""}`}
+            description="Calls are grouped by app with the X-Runtime-App-Id header. The TideRT runtime sends it for you; any other client can add it."
+            docs="monitor#apps"
+            features={[
+              { icon: AppWindow, title: "One row per app", text: "Its requests, tokens, cost, users, agents and sessions." },
+              { icon: Timer, title: "How fast it is served", text: "The average latency of its calls." },
+              { icon: UsersRound, title: "Who uses it", text: "Open an app to see its own users and agents." },
+              { icon: MessagesSquare, title: "How deep conversations go", text: "Turns per conversation, app by app." },
+            ]}
+          >
+            <CopyBlock code={'-H "X-Runtime-App-Id: support-assistant"'} />
+          </GetStarted>
       ) : (
         <TableScroll
           maxHeight="70vh"

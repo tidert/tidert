@@ -22,3 +22,15 @@ export function saveTheme(theme: Theme): void {
     return;
   }
 }
+
+const listeners = new Set<() => void>();
+
+export function setTheme(theme: Theme): void {
+  saveTheme(theme);
+  for (const l of listeners) l();
+}
+
+export function subscribeTheme(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
