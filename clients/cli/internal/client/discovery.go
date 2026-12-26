@@ -24,7 +24,10 @@ func Discover() string {
 	if u := strings.TrimSpace(os.Getenv(EnvDaemonURL)); u != "" {
 		return u
 	}
-	if u := fromPortFile(); u != "" {
+	if u := fromPortFile(".tide", "daemon.json"); u != "" {
+		return u
+	}
+	if u := fromPortFile(".tide", "dev", "runtime", "daemon.json"); u != "" {
 		return u
 	}
 	if u := fromDaemonConfig(); u != "" {
@@ -33,12 +36,12 @@ func Discover() string {
 	return DefaultDaemonURL
 }
 
-func fromPortFile() string {
+func fromPortFile(path ...string) string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
 	}
-	raw, err := os.ReadFile(filepath.Join(home, ".tide", "daemon.json"))
+	raw, err := os.ReadFile(filepath.Join(append([]string{home}, path...)...))
 	if err != nil {
 		return ""
 	}
