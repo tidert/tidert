@@ -85,8 +85,8 @@ runtime:
   # variable set in the environment wins. An unknown name stops the daemon.
   # Full list: docs, Context management > Daemon settings.
   # context:
-  #   recall: true          # quote earlier passages of the log, word for word
-  #   tree: true            # compaction from a background summary tree, no model call
+  #   recall: false         # on by default: quotes earlier passages of the log, word for word
+  #   tree: false           # on by default: compaction from a background summary tree, no model call
   #   summary_max_tokens: 2048
 
 workers:

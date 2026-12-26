@@ -45,22 +45,15 @@ this machine serves the dashboard only with `TIDE_GATEWAY_DASHBOARD=on`
 ([configuration](./configuration.md#server)). To show your own name, logo
 and colour, see [The dashboard](./dashboard.md#put-your-brand-on-it).
 
-Two features are off by default. Turn them on before you go further, or
-the Traces page stays empty and the API Keys page says that keys are off.
-Create `deploy/quickstart/compose.override.yaml`:
+Traces and API keys are on. Traces are kept 7 days
+(`TIDE_GATEWAY_TRACES_RETENTION_DAYS`). Up to v0.6.3 both were off: set
+`TIDE_GATEWAY_TRACES: "true"` and `TIDE_GATEWAY_API_KEYS_ENABLED: "1"` in
+`deploy/quickstart/compose.override.yaml` under `services.gateway.environment`,
+then run `docker compose up -d gateway` again.
 
-```yaml
-services:
-  gateway:
-    environment:
-      TIDE_GATEWAY_TRACES: "true"
-      TIDE_GATEWAY_TRACES_CONTENT: "true"
-      TIDE_GATEWAY_API_KEYS_ENABLED: "1"
-```
-
-then run `docker compose up -d gateway` again. `TIDE_GATEWAY_TRACES_CONTENT`
-also records the messages themselves; leave it out if your prompts must not be
-stored. Traces are kept 7 days (`TIDE_GATEWAY_TRACES_RETENTION_DAYS`).
+The messages themselves are not stored unless you add
+`TIDE_GATEWAY_TRACES_CONTENT: "true"` there; leave it out if your prompts must
+not be stored.
 
 Open the dashboard and sign in with the admin key.
 

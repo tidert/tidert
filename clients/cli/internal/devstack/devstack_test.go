@@ -107,6 +107,9 @@ func TestChildEnv_DropsInheritedTideSettings(t *testing.T) {
 	if strings.Contains(env, "0.0.0.0") || strings.Contains(env, "leaked") || strings.Contains(env, "10.0.0.0/8") || !strings.Contains(env, "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=127.0.0.1:11434") || !strings.Contains(env, "TIDE_GATEWAY_ADDR=127.0.0.1:8013") || !strings.Contains(env, "PATH=/bin") {
 		t.Fatal(env)
 	}
+	if !strings.Contains(env, "TIDE_GATEWAY_TRACES_CONTENT=true") {
+		t.Fatalf("tide dev keeps the messages of its traces, on this machine: %s", env)
+	}
 	renv := strings.Join(RuntimeEnv([]string{"TIDE_SERVER__HOST=0.0.0.0", "HOME=/h"}, p), "\n")
 	if strings.Contains(renv, "0.0.0.0") || strings.Contains(renv, "TIDE_GATEWAY_ADMIN_KEY") || !strings.Contains(renv, "TIDE_DATA_DIR=/d/runtime") {
 		t.Fatal(renv)

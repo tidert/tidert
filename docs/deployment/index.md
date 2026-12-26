@@ -150,7 +150,8 @@ runtime:
 
 `recall` quotes earlier passages of the conversation word for word when
 they are relevant. `tree` lets a compaction take a summary written in
-the background, with no model call. Both are off by default. Every
+the background, with no model call. From the release after v0.6.3 both
+are on unless set to `false`; up to v0.6.3 they were off. Every
 setting, its environment variable and its default are listed in
 [Daemon settings](../language/06-context-management.md#daemon-settings-config-file-or-environment).
 An app's own `runtime.context`, in its `app.yaml`, sets its budget,
@@ -284,12 +285,13 @@ same with no runtime and no collector.
 
 The gateway can keep the traces itself and show them in its dashboard:
 every turn as a waterfall of its sub-agents, tools and model calls,
-and every session with where its money went. Turn it on on the
-gateway, then point the runtime's OTLP exporter at the gateway:
+and every session with where its money went. The gateway keeps traces
+unless `TIDE_GATEWAY_TRACES=off` (up to v0.6.3, only with
+`TIDE_GATEWAY_TRACES=true`); point the runtime's OTLP exporter at it:
 
 | Where | Variable | Value |
 |-------|----------|-------|
-| Gateway | `TIDE_GATEWAY_TRACES` | `true` |
+| Gateway | `TIDE_GATEWAY_TRACES` | on unless `off` |
 | Gateway | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | Days kept (default `7`) |
 | Runtime | `OTEL_EXPORTER_OTLP_ENDPOINT` | The gateway's base URL |
 | Runtime | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer <gateway API key>` |
@@ -446,7 +448,7 @@ channel, and the page lists every alert sent with what the channel answered.
 Rules are checked in the background, never on a model call. Gateways
 that share a database claim each change of state, so a team is told once
 however many gateways run. Spend rules work without traces; the other
-kinds need `TIDE_GATEWAY_TRACES=true`.
+kinds need traces, which are on unless `TIDE_GATEWAY_TRACES=off`.
 
 For administrators:
 

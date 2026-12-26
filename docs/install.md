@@ -63,6 +63,8 @@ tide dev
   files or folders can be read by other users of the machine.
 - **Its data** lives in `~/.tide/dev`, apart from a runtime installed as a
   service: both can run side by side. Logs go to `~/.tide/dev/logs`.
+- **Traces** keep every call with its messages, tool inputs and outputs,
+  for 7 days: the data stays on this machine.
 - **Ports:** it takes 8000 and 8002 when they are free, and else a free port
   that it names. It never stops the program that holds a port.
 - **A model on your machine:** the gateway may call the usual ports of

@@ -1042,7 +1042,7 @@ func (d *Daemon) buildEngine() {
 			ReadChars:   envPositiveInt("TIDE_CONTEXT_HISTORY_READ_CHARS", 12000),
 		}
 	}
-	if envOn("TIDE_CONTEXT_TREE") {
+	if envOnUnlessOff("TIDE_CONTEXT_TREE") {
 		d.treeBuilder = newTreeBuilder(d.sessionStore, d.treeSummarize, d.logger, treeSettingsFromEnv(), envPositiveInt("TIDE_CONTEXT_TREE_WORKERS", 2))
 		compactor.tree = d.treeBuilder
 		compactor.treeShare = envFloat("TIDE_CONTEXT_TREE_SHARE", 0.3)
@@ -1056,7 +1056,7 @@ func (d *Daemon) buildEngine() {
 			}
 		}
 	}
-	if envOn("TIDE_CONTEXT_RECALL") {
+	if envOnUnlessOff("TIDE_CONTEXT_RECALL") {
 		d.recall = newRecallService(d.sessionStore, d.sessionPaths, d.logger)
 		compactor.recalled = true
 		d.recall.scope.memory = func(app, sid string) schema.ContextMemory {

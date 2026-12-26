@@ -66,7 +66,6 @@ docker run -d --name tide-gateway --restart unless-stopped -p 127.0.0.1:8002:800
   -e TIDE_GATEWAY_MASTER_KEY="$TIDE_GATEWAY_MASTER_KEY" \
   -e TIDE_GATEWAY_ADMIN_KEY="$TIDE_GATEWAY_ADMIN_KEY" \
   -e TIDE_GATEWAY_SERVICE_SECRET="$TIDE_GATEWAY_SERVICE_SECRET" \
-  -e TIDE_GATEWAY_TRACES=true \
   -e TIDE_GATEWAY_AUTH_ISSUERS='[{"issuer":"https://agents.example.com","jwks_url":"https://agents.example.com/.well-known/jwks.json","audience":"runtime-gateway"}]' \
   ghcr.io/tidert/gateway:latest
 ```

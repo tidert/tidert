@@ -16,8 +16,9 @@ Three kinds of callers reach the gateway, each with its own credential.
 
 ## API keys
 
-API keys are off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. Without it the
-API Keys page says that keys are off.
+API keys are on unless `TIDE_GATEWAY_API_KEYS_ENABLED=off`; up to v0.6.3
+they were off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. When they are off, the
+API Keys page says so.
 
 ![API keys: every key, its owner, prefix, scopes and status](/img/gateway/api-keys.webp)
 

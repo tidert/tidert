@@ -76,3 +76,21 @@ func TestContextSettings_EveryNameReadByTheCodeIsAKnownSetting(t *testing.T) {
 		}
 	}
 }
+
+func TestContextSettings_RecallAndTreeAreOnUntilTurnedOff(t *testing.T) {
+	t.Setenv("TIDE_CONTEXT_RECALL", "")
+	t.Setenv("TIDE_CONTEXT_TREE", "")
+	t.Setenv("TIDE_LLM_CACHE_LAST_MESSAGE", "")
+	if !envOnUnlessOff("TIDE_CONTEXT_RECALL") || !envOnUnlessOff("TIDE_CONTEXT_TREE") || !cacheLastMessage() {
+		t.Fatal("recall, the summary tree and the cache marker on the last message are on when nothing is set")
+	}
+	cfg := &config.Config{Runtime: config.Runtime{Context: map[string]string{"recall": "false", "tree": "off"}}}
+	applyContextSettings(cfg)
+	if envOnUnlessOff("TIDE_CONTEXT_RECALL") || envOnUnlessOff("TIDE_CONTEXT_TREE") || cacheLastMessage() {
+		t.Fatal("recall: false and tree: off in the config file must turn them off")
+	}
+	t.Setenv("TIDE_CONTEXT_RECALL", "0")
+	if envOnUnlessOff("TIDE_CONTEXT_RECALL") {
+		t.Fatal("TIDE_CONTEXT_RECALL=0 must turn recall off")
+	}
+}

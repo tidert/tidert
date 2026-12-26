@@ -3424,7 +3424,8 @@ runtime:
 
 `recall` quotes earlier passages of the conversation word for word when
 they are relevant. `tree` lets a compaction take a summary written in
-the background, with no model call. Both are off by default. Every
+the background, with no model call. From the release after v0.6.3 both
+are on unless set to `false`; up to v0.6.3 they were off. Every
 setting, its environment variable and its default are listed in
 [Daemon settings](/docs/language/context-management#daemon-settings-config-file-or-environment).
 An app's own `runtime.context`, in its `app.yaml`, sets its budget,
@@ -3558,12 +3559,13 @@ same with no runtime and no collector.
 
 The gateway can keep the traces itself and show them in its dashboard:
 every turn as a waterfall of its sub-agents, tools and model calls,
-and every session with where its money went. Turn it on on the
-gateway, then point the runtime's OTLP exporter at the gateway:
+and every session with where its money went. The gateway keeps traces
+unless `TIDE_GATEWAY_TRACES=off` (up to v0.6.3, only with
+`TIDE_GATEWAY_TRACES=true`); point the runtime's OTLP exporter at it:
 
 | Where | Variable | Value |
 |-------|----------|-------|
-| Gateway | `TIDE_GATEWAY_TRACES` | `true` |
+| Gateway | `TIDE_GATEWAY_TRACES` | on unless `off` |
 | Gateway | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | Days kept (default `7`) |
 | Runtime | `OTEL_EXPORTER_OTLP_ENDPOINT` | The gateway's base URL |
 | Runtime | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer <gateway API key>` |
@@ -3722,7 +3724,7 @@ channel, and the page lists every alert sent with what the channel answered.
 Rules are checked in the background, never on a model call. Gateways
 that share a database claim each change of state, so a team is told once
 however many gateways run. Spend rules work without traces; the other
-kinds need `TIDE_GATEWAY_TRACES=true`.
+kinds need traces, which are on unless `TIDE_GATEWAY_TRACES=off`.
 
 For administrators:
 
@@ -4411,8 +4413,9 @@ Source: https://tidert.dev/docs/gateway/access
 
 ## API keys
 
-API keys are off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. Without it the
-API Keys page says that keys are off.
+API keys are on unless `TIDE_GATEWAY_API_KEYS_ENABLED=off`; up to v0.6.3
+they were off until `TIDE_GATEWAY_API_KEYS_ENABLED=1`. When they are off, the
+API Keys page says so.
 
 ![API keys: every key, its owner, prefix, scopes and status](/img/gateway/api-keys.webp)
 
@@ -4616,10 +4619,10 @@ The quickstart's `up.sh` generates the two keys at random;
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_TRACES` | off | `true` records every call as a trace. |
-| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. |
+| `TIDE_GATEWAY_TRACES` | on | Records every call as a trace. `off`, `0` or `false` turns it off. Off by default up to v0.6.3. |
+| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. `tide dev` turns it on, on your own machine. |
 | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | 7 | How long traces are kept. |
-| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | `1` turns on gateway API keys (`sk-tide-…`). |
+| `TIDE_GATEWAY_API_KEYS_ENABLED` | on | Gateway API keys (`sk-tide-…`). `off`, `0` or `false` turns them off. Off by default up to v0.6.3. |
 | `TIDE_GATEWAY_MODELS_PUBLIC` | off | `1` or `true` serves `GET /v1/models` without a key. |
 | `TIDE_GATEWAY_DASHBOARD_URL` | | The dashboard's address, for links in alerts. |
 | `TIDE_GATEWAY_ALERTS_INTERVAL_S` | 60 | How often alert rules are checked. |
@@ -4630,7 +4633,7 @@ The quickstart's `up.sh` generates the two keys at random;
 
 ## Traces: sizing
 
-With `TIDE_GATEWAY_TRACES=true`, traces are written in the background.
+Traces are written in the background, so they add no time to a call.
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -5010,22 +5013,15 @@ this machine serves the dashboard only with `TIDE_GATEWAY_DASHBOARD=on`
 ([configuration](/docs/gateway/configuration#server)). To show your own name, logo
 and colour, see [The dashboard](/docs/gateway/dashboard#put-your-brand-on-it).
 
-Two features are off by default. Turn them on before you go further, or
-the Traces page stays empty and the API Keys page says that keys are off.
-Create `deploy/quickstart/compose.override.yaml`:
+Traces and API keys are on. Traces are kept 7 days
+(`TIDE_GATEWAY_TRACES_RETENTION_DAYS`). Up to v0.6.3 both were off: set
+`TIDE_GATEWAY_TRACES: "true"` and `TIDE_GATEWAY_API_KEYS_ENABLED: "1"` in
+`deploy/quickstart/compose.override.yaml` under `services.gateway.environment`,
+then run `docker compose up -d gateway` again.
 
-```yaml
-services:
-  gateway:
-    environment:
-      TIDE_GATEWAY_TRACES: "true"
-      TIDE_GATEWAY_TRACES_CONTENT: "true"
-      TIDE_GATEWAY_API_KEYS_ENABLED: "1"
-```
-
-then run `docker compose up -d gateway` again. `TIDE_GATEWAY_TRACES_CONTENT`
-also records the messages themselves; leave it out if your prompts must not be
-stored. Traces are kept 7 days (`TIDE_GATEWAY_TRACES_RETENTION_DAYS`).
+The messages themselves are not stored unless you add
+`TIDE_GATEWAY_TRACES_CONTENT: "true"` there; leave it out if your prompts must
+not be stored.
 
 Open the dashboard and sign in with the admin key.
 
@@ -5649,8 +5645,8 @@ links to the traces behind it. Rules are checked every 60 seconds
 (`TIDE_GATEWAY_ALERTS_INTERVAL_S`). **What was sent** keeps every alert with
 the channel's answer.
 
-Failed steps, reports and ratings come from traces, so these rules need
-`TIDE_GATEWAY_TRACES=true`.
+Failed steps, reports and ratings come from traces, so these rules do not
+work with `TIDE_GATEWAY_TRACES=off`.
 
 Through the API:
 
@@ -7758,7 +7754,6 @@ docker run -d --name tide-gateway --restart unless-stopped -p 127.0.0.1:8002:800
   -e TIDE_GATEWAY_MASTER_KEY="$TIDE_GATEWAY_MASTER_KEY" \
   -e TIDE_GATEWAY_ADMIN_KEY="$TIDE_GATEWAY_ADMIN_KEY" \
   -e TIDE_GATEWAY_SERVICE_SECRET="$TIDE_GATEWAY_SERVICE_SECRET" \
-  -e TIDE_GATEWAY_TRACES=true \
   -e TIDE_GATEWAY_AUTH_ISSUERS='[{"issuer":"https://agents.example.com","jwks_url":"https://agents.example.com/.well-known/jwks.json","audience":"runtime-gateway"}]' \
   ghcr.io/tidert/gateway:latest
 ```
@@ -9979,6 +9974,8 @@ tide dev
   files or folders can be read by other users of the machine.
 - **Its data** lives in `~/.tide/dev`, apart from a runtime installed as a
   service: both can run side by side. Logs go to `~/.tide/dev/logs`.
+- **Traces** keep every call with its messages, tool inputs and outputs,
+  for 7 days: the data stays on this machine.
 - **Ports:** it takes 8000 and 8002 when they are free, and else a free port
   that it names. It never stops the program that holds a port.
 - **A model on your machine:** the gateway may call the usual ports of
@@ -13074,7 +13071,7 @@ environment: see [Daemon settings](#daemon-settings-config-file-or-environment).
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `TIDE_CONTEXT_TREE` | off | Turns the summary tree on. |
+| `TIDE_CONTEXT_TREE` | on | The summary tree. `false` turns it off. Off up to v0.6.3. |
 | `TIDE_CONTEXT_TREE_SHARE` | 0.3 | Share of the post-compaction context the recap may take. |
 | `TIDE_CONTEXT_TREE_BLOCK_MESSAGES` | 20 | Messages in a block. |
 | `TIDE_CONTEXT_TREE_BLOCK_BYTES` | 24000 | A block also closes once it holds this many bytes. |
@@ -13209,7 +13206,7 @@ Passages from earlier in this conversation, or from this user's earlier conversa
 </recalled>
 ```
 
-Recall is a daemon setting, off by default (see
+Recall is a daemon setting, on unless set to `false`, off up to v0.6.3 (see
 [Daemon settings for recall](#daemon-settings-for-recall)).
 
 ### Memory shared across a user's conversations
@@ -13256,14 +13253,14 @@ remember them from one conversation to the next, and say so to them.
 
 ### Daemon settings for recall
 
-Recall is turned on for the whole daemon, in its config file under
+Recall is set for the whole daemon, in its config file under
 `runtime.context` (`TIDE_CONTEXT_RECALL` is `recall`) or in the
 environment: see [Daemon settings](#daemon-settings-config-file-or-environment).
-Settings that change behaviour are off unless set.
+Recall is on unless set to `false`; the other settings that change behaviour are off unless set.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `TIDE_CONTEXT_RECALL` | off | Turns recall on. |
+| `TIDE_CONTEXT_RECALL` | on | Recall. `false` turns it off. Off up to v0.6.3. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS` | off | `memory` for apps that do not set it: on means `shared`. An app's own `memory` always wins. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS_MAX` | 200 | Most recent conversations of a user loaded into a shared memory. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS_INDEX` | 65536 | Conversations whose shared memory the daemon keeps track of. |
@@ -13304,7 +13301,8 @@ environment wins**, so one machine can override a shared file. The
 daemon reads them at start: restart it after a change.
 
 The daemon **refuses to start on a name it does not know**, with the
-name in the error, so a misspelt setting never goes unnoticed. Settings
+name in the error, so a misspelt setting never goes unnoticed. Recall
+and the summary tree are on unless set to `false`; the other settings
 that change behaviour are off unless set.
 
 This block is not the same as an app's `runtime.context`, in its
@@ -13312,18 +13310,21 @@ This block is not the same as an app's `runtime.context`, in its
 `memory`) and is described [above](#configure-under-runtimecontext-or-braincontext).
 When both give `summary_max_tokens`, the app's value wins for that app.
 
-### Turn on memory beyond the visible context
+### Memory beyond the visible context
 
-The usual production setup for long conversations:
+Recall and the summary tree are on: a long conversation keeps what it
+said earlier, and a compaction needs no model call. The tree writes its
+summaries in the background, from half of the compaction point, like the
+background summary. To turn them off:
 
 ```yaml
 runtime:
   context:
-    recall: true
-    tree: true
+    recall: false
+    tree: false
 ```
 
-Then give the agents a cheap `summary_brain` in their apps, since
+Give the agents a cheap `summary_brain` in their apps, since
 the summary tree writes one summary per block of messages in the
 background. See [Keeping long conversations cheap](#keeping-long-conversations-cheap).
 To let an app remember a user from one conversation to the next, set

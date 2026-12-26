@@ -68,10 +68,10 @@ The quickstart's `up.sh` generates the two keys at random;
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_TRACES` | off | `true` records every call as a trace. |
-| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. |
+| `TIDE_GATEWAY_TRACES` | on | Records every call as a trace. `off`, `0` or `false` turns it off. Off by default up to v0.6.3. |
+| `TIDE_GATEWAY_TRACES_CONTENT` | off | `true` also records the messages and tool inputs and outputs. `tide dev` turns it on, on your own machine. |
 | `TIDE_GATEWAY_TRACES_RETENTION_DAYS` | 7 | How long traces are kept. |
-| `TIDE_GATEWAY_API_KEYS_ENABLED` | off | `1` turns on gateway API keys (`sk-tide-…`). |
+| `TIDE_GATEWAY_API_KEYS_ENABLED` | on | Gateway API keys (`sk-tide-…`). `off`, `0` or `false` turns them off. Off by default up to v0.6.3. |
 | `TIDE_GATEWAY_MODELS_PUBLIC` | off | `1` or `true` serves `GET /v1/models` without a key. |
 | `TIDE_GATEWAY_DASHBOARD_URL` | | The dashboard's address, for links in alerts. |
 | `TIDE_GATEWAY_ALERTS_INTERVAL_S` | 60 | How often alert rules are checked. |
@@ -82,7 +82,7 @@ The quickstart's `up.sh` generates the two keys at random;
 
 ## Traces: sizing
 
-With `TIDE_GATEWAY_TRACES=true`, traces are written in the background.
+Traces are written in the background, so they add no time to a call.
 
 | Variable | Default | |
 | --- | --- | --- |
