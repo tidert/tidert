@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/rs/zerolog/log"
 	"net/http"
 	"sort"
 	"strconv"
@@ -161,6 +162,7 @@ func (h *UserHandler) UsageMeSummary(w http.ResponseWriter, r *http.Request) {
 		FROM gateway_usage_events
 		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3
 	`, uid, win.From, win.Until()).Scan(&requests, &tokens, &cacheRead, &cacheWrite, &promptTotal, &completionTotal, &audioSecs, &transcriptions, &audioCost, &billed, &estimated, &cacheable); err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load usage summary")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load usage summary"))
 		return
 	}
@@ -224,6 +226,7 @@ func (h *UserHandler) UsageMeTimeline(w http.ResponseWriter, r *http.Request) {
 		GROUP BY 1 ORDER BY 1
 	`, uid, start, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load usage timeline")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load usage timeline"))
 		return
 	}
@@ -287,6 +290,7 @@ func (h *UserHandler) UsageMeTimelineStacked(w http.ResponseWriter, r *http.Requ
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, uid, start, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load stacked timeline")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load stacked timeline"))
 		return
 	}
@@ -341,6 +345,7 @@ func (h *UserHandler) UsageMeTopModels(w http.ResponseWriter, r *http.Request) {
 		LIMIT $4
 	`, uid, win.From, win.Until(), limit)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load top models")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load top models"))
 		return
 	}
@@ -402,6 +407,7 @@ func (h *UserHandler) UsageMeByMonth(w http.ResponseWriter, r *http.Request) {
 		GROUP BY m ORDER BY m
 	`, uid, start)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load monthly usage")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load monthly usage"))
 		return
 	}
@@ -439,6 +445,7 @@ func (h *UserHandler) UsageMeLatencyStats(w http.ResponseWriter, r *http.Request
 	}
 	rows, err := h.DB.Query(r.Context(), latencyStatsSQL("model", "user_id = $1 AND created_at >= $2 AND created_at < $3"), uid, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load latency stats")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load latency stats"))
 		return
 	}
@@ -464,6 +471,7 @@ func (h *UserHandler) UsageMeErrorBreakdown(w http.ResponseWriter, r *http.Reque
 		GROUP BY model, error_class ORDER BY errors DESC LIMIT 100
 	`, uid, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load error breakdown")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load error breakdown"))
 		return
 	}
@@ -505,6 +513,7 @@ func (h *UserHandler) UsageMeHourlyHeatmap(w http.ResponseWriter, r *http.Reques
 		GROUP BY 1, 2 ORDER BY 1, 2
 	`, uid, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load heatmap")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load heatmap"))
 		return
 	}
@@ -599,6 +608,7 @@ func (h *UserHandler) UsageMeByApp(w http.ResponseWriter, r *http.Request) {
 		GROUP BY app_id ORDER BY tokens_total DESC LIMIT $4
 	`, uid, win.From, win.Until(), limit)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load apps")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load apps"))
 		return
 	}
@@ -665,6 +675,7 @@ func (h *UserHandler) UsageMeByAppAgents(w http.ResponseWriter, r *http.Request)
 		GROUP BY agent_id ORDER BY requests DESC LIMIT $5
 	`, uid, win.From, win.To, appID, limit)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load app agents")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load app agents"))
 		return
 	}
@@ -757,6 +768,7 @@ func (h *UserHandler) UsageMeSessionsPage(w http.ResponseWriter, r *http.Request
 		LIMIT $` + strconv.Itoa(len(args)-1) + ` OFFSET $` + strconv.Itoa(len(args))
 	rows, err := h.DB.Query(r.Context(), sql, args...)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load sessions")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load sessions"))
 		return
 	}
@@ -819,6 +831,7 @@ func (h *UserHandler) UsageMeSessionByID(w http.ResponseWriter, r *http.Request)
 		LIMIT $3
 	`, uid, sid, limit+1, subSessionPattern(sid))
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load session")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load session"))
 		return
 	}
@@ -865,6 +878,7 @@ func (h *UserHandler) UsageMeRunByID(w http.ResponseWriter, r *http.Request) {
 		LIMIT $3
 	`, uid, rid, limit)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not load run")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not load run"))
 		return
 	}
@@ -987,6 +1001,7 @@ func (h *UserHandler) UsageMeRequestsPage(w http.ResponseWriter, r *http.Request
 		ORDER BY created_at DESC, id DESC
 		LIMIT $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not load usage events"))
 		return
 	}
@@ -1107,6 +1122,7 @@ func (h *UserHandler) UsageMePivot(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := runPivot(r.Context(), h.DB, rowDim, colDim, value, where, args, maxRows, maxCols, withOther)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not compute pivot")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not compute pivot"))
 		return
 	}
@@ -1147,6 +1163,7 @@ func (h *UserHandler) UsageMeCompareAliases(w http.ResponseWriter, r *http.Reque
 	}
 	res, err := compareAliases(r.Context(), h.DB, h.Models, compareScope{UserID: uid, AppID: strings.TrimSpace(r.URL.Query().Get("app_id"))}, source, candidates, win)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not aggregate source traffic")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not aggregate source traffic"))
 		return
 	}

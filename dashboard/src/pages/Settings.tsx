@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useRuntimeSettings, useUpdateRuntimeSetting, type RuntimeFlag, type SensitiveFlag } from "@/lib/api/settings";
 import { useDiagQuickChat, useDiagRefreshCache, useDiagSystem, type DiagQuickChatResult, type DiagRefreshResult } from "@/lib/api/diag";
 import { useModels, useRoutes } from "@/lib/api/config";
+import { dur, exactMs } from "@/lib/traces/format";
 
 const GROUPS: Record<string, { title: string; blurb: string }> = {
   pricing: { title: "Pricing", blurb: "What your users pay on top of what the providers charge. A model can set its own on the Models page." },
@@ -291,7 +292,7 @@ function ReloadPanel() {
       {r && (
         <div className="space-y-2 text-sm" role="status">
           <p className={r.ok ? "text-success" : "text-destructive"}>
-            {r.ok ? `Reloaded in ${r.latency_ms} ms` : "Reloaded with errors"}
+            {r.ok ? `Reloaded in ${dur(exactMs(r))}` : "Reloaded with errors"}
             {r.instance && <span className="text-muted-foreground"> on instance {r.instance}</span>}
           </p>
           <p className="text-muted-foreground">
@@ -419,7 +420,7 @@ function CallResult({ r }: { r: DiagQuickChatResult }) {
     <div className="space-y-3 text-sm" role="status">
       <p className={cn("flex items-center gap-2 font-medium", r.ok ? "text-success" : "text-destructive")}>
         {r.ok ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-        {r.ok ? `Answered in ${r.latency_ms} ms` : r.error_class === "connection" ? "Could not reach the provider" : r.upstream_status ? `The provider answered HTTP ${r.upstream_status}` : "Failed"}
+        {r.ok ? `Answered in ${dur(exactMs(r))}` : r.error_class === "connection" ? "Could not reach the provider" : r.upstream_status ? `The provider answered HTTP ${r.upstream_status}` : "Failed"}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-muted-foreground">
         <dt>Provider</dt><dd className="min-w-0 break-words text-foreground">{r.provider || "—"}</dd>

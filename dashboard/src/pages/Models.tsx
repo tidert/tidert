@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useMemo, useState } from "react";
 import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
 import { AudioLines as GsAudioLines, Boxes as GsBoxes, Coins as GsCoins, FlaskConical as GsFlaskConical, ListTree as GsListTree } from "lucide-react";
@@ -526,7 +527,7 @@ function ModelForm({
                 <Badge variant="secondary" className="font-mono text-xs">
                   OK
                 </Badge>
-                <span className="text-muted-foreground">{previewResult.latency_ms}ms</span>
+                <span className="text-muted-foreground">{dur(exactMs(previewResult))}</span>
                 {previewResult.credential_label && (
                   <>
                     <span className="text-muted-foreground">·</span>

@@ -38,6 +38,7 @@ export function useDiagSystem(refetchMs = 10_000) {
 export type DiagRefreshResult = {
   ok: boolean;
   latency_ms: number;
+  latency_ns?: number;
   plans_reloaded: number;
   cache: Partial<Record<"providers" | "credentials" | "models" | "routes" | "plans", number>>;
   failed?: Record<string, string>;
@@ -59,6 +60,7 @@ export type DiagCredTestResult = {
   credential_id: string;
   provider?: string;
   latency_ms: number;
+  latency_ns?: number;
   error?: string;
 };
 
@@ -79,6 +81,7 @@ export type DiagRouteProbeResult = {
   model_alias?: string;
   provider?: string;
   latency_ms: number;
+  latency_ns?: number;
   error?: string;
 };
 
@@ -102,6 +105,7 @@ export type DiagRouteTestResult = {
   real_model?: string;
   compat?: string;
   latency_ms: number;
+  latency_ns?: number;
   http_status?: number;
   error_class?: string;
   error?: string;
@@ -144,6 +148,7 @@ export type DiagQuickChatResult = {
   output_tokens?: number;
   cost_usd?: number;
   latency_ms: number;
+  latency_ns?: number;
   response_preview?: string;
   error?: string;
   error_class?: string;
@@ -168,6 +173,7 @@ export type DiagPreviewModelResult = {
   real_model_id?: string;
   credential_label?: string;
   latency_ms: number;
+  latency_ns?: number;
   response_preview?: string;
   error?: string;
   error_class?: string;

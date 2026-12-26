@@ -140,6 +140,7 @@ var postgresOnly = map[string]string{
 	"ee/billingdb/accounts.go":          "reads the identity service's users table, only when its database is shared",
 	"internal/db/pool.go":               "probes a Postgres catalog while opening a Postgres pool",
 	"internal/traces/keeper.go":         "daily trace partitions exist only on Postgres; on SQLite the keeper only deletes expired rows",
+	"internal/live/shared.go":           "shares the live view between gateways on one Postgres; a SQLite gateway runs alone and never starts it",
 }
 
 func TestSQLite_EveryGatewayQueryCompilesOnTheSQLiteSchema(t *testing.T) {

@@ -59,7 +59,8 @@ func TestReceivedFilesReachTheTurn(t *testing.T) {
 	defer func() { _ = h.CloseInstance(context.Background(), "one") }()
 	_, plugin, _ := h.instance("one")
 	read := func(limit int64, parts ...channel.Part) (string, []Attachment, error) {
-		return h.read(ctx, spec, plugin, limit, Person{UserID: "u1"}, channel.Event{Parts: parts})
+		text, _, files, err := h.read(ctx, spec, plugin, limit, Person{UserID: "u1"}, channel.Event{Parts: parts})
+		return text, files, err
 	}
 	photo := channel.Part{Type: channel.PartImage, Ref: "photo", MIME: "image/png", Name: "stage.png", Size: 20}
 

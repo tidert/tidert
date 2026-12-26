@@ -187,6 +187,11 @@ The gateway tries the routes in priority order and returns the first answer.
 The `X-Runtime-Attempts` response header says how many routes it tried and
 `X-Runtime-Provider` which one answered.
 
+A route that fails is left for the next one at once when its provider is
+unreachable, too slow, overloaded (429, 5xx), or refuses its key (401, 403) or
+asks for payment (402). A request the provider finds invalid (400, 413, 422)
+would fail on any route, so it goes back to the caller.
+
 A route that fails too many times in a row is marked **blocked** and skipped.
 How many failures that takes depends on its credential's
 [category](#categories): 3 for `pro` keys, 1 for `free` keys, 5 for
@@ -196,7 +201,9 @@ cooldown ends; the gateway looks at blocked routes every 5 seconds.
 
 Every minute the gateway also asks each provider for its model list with each
 active key. A key the provider refuses (401 or 403) or reports out of credit
-(402) is blocked for 15 minutes, before a user's call reaches it. You can also
+(402) is blocked for 15 minutes, before a user's call reaches it. A call
+that meets such a key goes on to the model's next route, like a 429 or a 5xx;
+a model with a single route returns the provider's own status. You can also
 act by hand:
 
 | Action | Effect |

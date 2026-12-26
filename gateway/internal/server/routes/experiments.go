@@ -2,6 +2,7 @@ package routes
 
 import (
 	"encoding/json"
+	"github.com/rs/zerolog/log"
 	"net/http"
 	"sort"
 	"strings"
@@ -27,6 +28,8 @@ type variantStats struct {
 	PeakPromptToken int64    `json:"peak_prompt_tokens"`
 	LatencyP50MS    int64    `json:"latency_p50_ms"`
 	LatencyP95MS    int64    `json:"latency_p95_ms"`
+	LatencyP50NS    int64    `json:"latency_p50_ns"`
+	LatencyP95NS    int64    `json:"latency_p95_ns"`
 	latencies       []int64
 	messages        map[string]bool
 	sessions        map[string]bool
@@ -72,6 +75,7 @@ func (h *AdminHandler) ListExperiments(w http.ResponseWriter, r *http.Request) {
 		ORDER BY MAX(created_at) DESC
 	`, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -82,7 +86,8 @@ func (h *AdminHandler) ListExperiments(w http.ResponseWriter, r *http.Request) {
 		var variants, calls, sessions int64
 		var cost float64
 		var first, last time.Time
-		if rows.Scan(&name, &variants, &calls, &sessions, &cost, &first, &last) != nil {
+		if err := rows.Scan(&name, &variants, &calls, &sessions, &cost, &first, &last); err != nil {
+			log.Error().Err(err).Msg("an experiment could not be read")
 			continue
 		}
 		out = append(out, map[string]any{"experiment": name, "variants": variants, "calls": calls, "sessions": sessions, "cost_usd": round6(cost), "first_at": first, "last_at": last})
@@ -100,21 +105,22 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), `+rootSessionSQL+`, '', COALESCE(trace_id, ''),
+		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), COALESCE(`+rootSessionSQL+`, ''), '', COALESCE(trace_id, ''),
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
-		       total_cost_usd, latency_ms, (error_class IS NOT NULL AND error_class <> '')
+		       total_cost_usd, COALESCE(latency_ns, latency_ms * 1000000), (error_class IS NOT NULL AND error_class <> '')
 		FROM gateway_usage_events
 		WHERE experiment = $1
 		UNION ALL
 		SELECT m.variant, COALESCE(u.client_version, ''), m.session_id, COALESCE(m.source_session_id, ''), COALESCE(u.trace_id, ''),
 		       u.prompt_tokens, u.completion_tokens, u.cache_read_tokens, u.cache_write_tokens,
-		       u.total_cost_usd, u.latency_ms, (u.error_class IS NOT NULL AND u.error_class <> '')
+		       u.total_cost_usd, COALESCE(u.latency_ns, u.latency_ms * 1000000), (u.error_class IS NOT NULL AND u.error_class <> '')
 		FROM gateway_experiment_sessions m
 		JOIN gateway_usage_events u ON u.external_sid = m.session_id
 		  OR (u.external_sid >= m.session_id || '::' AND u.external_sid < m.session_id || ':;')
 		WHERE m.experiment = $1 AND (u.experiment IS NULL OR u.experiment <> $1)
 	`, name)
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -126,7 +132,8 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		var in, out, cr, cw, latency int64
 		var cost float64
 		var failed bool
-		if rows.Scan(&variant, &version, &session, &source, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed) != nil {
+		if err := rows.Scan(&variant, &version, &session, &source, &trace, &in, &out, &cr, &cw, &cost, &latency, &failed); err != nil {
+			log.Error().Err(err).Str("experiment", name).Msg("an experiment call could not be read")
 			continue
 		}
 		v := byVariant[variant]
@@ -150,10 +157,13 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 		if trace != "" {
 			v.messages[trace] = true
 		}
-		v.sessions[session] = true
 		if version != "" {
 			v.versions[version] = true
 		}
+		if session == "" {
+			continue
+		}
+		v.sessions[session] = true
 		k := [2]string{session, variant}
 		sv := bySession[k]
 		if sv == nil {
@@ -187,8 +197,10 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 			v.CacheReadShare = float64(v.CacheRead) / float64(v.PromptTokens)
 		}
 		sort.Slice(v.latencies, func(i, j int) bool { return v.latencies[i] < v.latencies[j] })
-		v.LatencyP50MS = v.latencies[len(v.latencies)/2]
-		v.LatencyP95MS = v.latencies[(len(v.latencies)*95)/100]
+		v.LatencyP50NS = v.latencies[len(v.latencies)/2]
+		v.LatencyP95NS = v.latencies[(len(v.latencies)*95)/100]
+		v.LatencyP50MS = v.LatencyP50NS / int64(time.Millisecond)
+		v.LatencyP95MS = v.LatencyP95NS / int64(time.Millisecond)
 		for ver := range v.versions {
 			v.Versions = append(v.Versions, ver)
 		}
@@ -232,6 +244,7 @@ func (h *AdminHandler) UsageByVersion(w http.ResponseWriter, r *http.Request) {
 		ORDER BY day ASC
 	`, win.From, win.Until())
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not read the experiments"))
 		return
 	}
@@ -295,6 +308,7 @@ func (h *AdminHandler) AddExperimentSession(w http.ResponseWriter, r *http.Reque
 		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (experiment, session_id) DO UPDATE SET variant = excluded.variant, source_session_id = excluded.source_session_id
 	`, name, req.SessionID, req.Variant, source); err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not add the conversation to the experiment"))
 		return
 	}
@@ -307,6 +321,7 @@ func (h *AdminHandler) RemoveExperimentSession(w http.ResponseWriter, r *http.Re
 	}
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_experiment_sessions WHERE experiment = $1 AND session_id = $2`, pathParam(r, "experiment"), pathParam(r, "session"))
 	if err != nil {
+		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not remove the conversation from the experiment"))
 		return
 	}

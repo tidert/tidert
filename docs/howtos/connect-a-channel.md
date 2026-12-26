@@ -182,6 +182,22 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 
 A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
 
+The other things you can send, each in place of the text or with it:
+
+| Field | Example | On a channel that has none |
+| --- | --- | --- |
+| `location` | `{ "latitude": 48.85, "longitude": 2.35, "name": "Le Club", "address": "1 rue X" }` | Text |
+| `contact` | `{ "name": "Ana Silva", "phone": "+44 7700 900123", "email": "ana@example.com" }` | Text |
+| `sticker` | `{ "hash": "<the hash you received>", "mime": "image/webp" }` | A file |
+| `reaction` | `"👍"`, with `reply_to`. It is sent alone. `""` takes it back | Refused with `422` |
+
+`reply_to` shows the person which of their messages you answer. Give the `message.id` you received in
+[`message.received`](#7-hear-what-happens). A channel that cannot show it sends the message without it.
+
+```json
+{ "user": "u_123", "text": "Yes, that one.", "reply_to": "wamid.HBgLMzM2..." }
+```
+
 ### When the platform refuses free messages
 
 Some platforms take a free message only for a time after the person last wrote: 24 hours on WhatsApp. After that, they
@@ -264,14 +280,16 @@ conversation:
 
 | `type` | When |
 | --- | --- |
-| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.received` | A person wrote. `message` has its `id`, the `text` and the `attachments`. |
+| `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
+| `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
 | `message.failed` | A message could not be sent. `error` says why. It can follow `message.sent`, if the platform took the message and could not deliver it. |
 | `link.created` | A person linked their account with a code. |
 | `turn.completed` | The agent ended its answer. `turn` has the whole exchange. Sent only if `types` names it. |
 | `turn.failed` | A message was given up, after all its attempts. `error` says why. Sent only if `types` names it. |
 
-`types` chooses the events. Without it, you get every event except the two `turn` ones.
+`types` chooses the events. Without it, you get every event except `message.reaction` and the two `turn` ones.
 
 ```json
 { "id": "channel-event-81", "type": "message.sent", "at": "2026-12-22T21:04:53Z",
@@ -367,7 +385,8 @@ With `run`, these fields are optional:
 | `app` | Another app that must answer. It must be in `resolver.apps`. |
 | `token` | A [client token](../api/api-index.md#2-client-bearer-token-eut_) of this user, or an [exchanged one](../api/api-index.md#3-identity-provider-token-exchange-rfc-8693). With it, `conversation.key` is not needed. |
 
-Each attachment of the message has a `url` that serves the file for 15 minutes.
+When the person replies to an earlier message, `message.quote` has its `text`, and `from`: `account`, `person`, or `human`
+for a human of the business. Each attachment of the message has a `url` that serves the file for 15 minutes.
 
 If your server does not answer, the message is kept and tried again, 8 attempts in all. The agent is not called in the
 meantime.
@@ -457,6 +476,69 @@ curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
 - To write first, or to link a sender, name the account in the channel's id: `support.phone/ana`, written
   `support.phone%2Fana` in the address.
 
+### Choose what the people who write may use
+
+The agent is told whose account it answers on: "They write to: Ana Silva (id on the app's own site: u_123)". This comes from
+the runtime, never from the message. Without more, the people who write have no access to your customer's data. List the
+tools that the agent may use for them:
+
+```yaml
+tools:
+  capabilities:
+    grant:
+      - module: mcp
+    visitors:
+      allow:
+        - module: mcp
+          tools: [free_slots, book]
+      functions: [quote]
+```
+
+- As soon as `visitors` is there, the runtime hides and refuses every other tool and function when it answers these
+  people. An empty `visitors: {}` leaves none. Your customer keeps all of them in your own app.
+- A listed tool of an MCP server with `auth: host_token` or `oauth2` is called with the token of the customer who owns the
+  account, so `free_slots` reads Ana's calendar. The call says for whom in `_meta.visitor`, an id that stays the same
+  for each person. List only tools that are safe in the hands of anyone.
+- With `host_token`, the runtime needs a token of that customer that has not expired, even when they are away:
+  [send it from your server](connect-your-saas.md).
+- A function reads whose account it is in `ctx.user.visitor_of`: `{"external_id": "u_123", "name": "Ana Silva"}`.
+- `approve` still applies: the question goes to the person who writes. Do not count on it to protect your customer.
+- These rules are for channels whose users have their own accounts, not for `users.mode: resolver`.
+
+## Let a human take over
+
+The owner of an account can answer someone themselves. Say how long the agent then leaves the chat to them:
+
+```yaml
+conversation:
+  key: "{{secret.PROJECT_KEY}}"
+  human_pause: 4h
+```
+
+When they write to a person on the platform, in the WhatsApp Business app for example, the agent stops the answer it was
+writing and stays silent in that chat for 4 hours after their last message. The other chats go on. Without `human_pause`,
+the agent goes on answering.
+
+To take over from your own app, or to end a pause:
+
+```bash
+curl -X PUT https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY" -H "Content-Type: application/json" -d '{"seconds": 3600}'
+
+curl -X DELETE https://agents.example.com/v1/channels/support.phone/links/33612345678/pause \
+  -H "Authorization: Bearer $PROJECT_KEY"
+```
+
+- Send `{}` for a pause that lasts until you end it.
+- Send your team's answers with [a message](#6-write-first): it is sent during a pause too.
+- The agent does not answer what the person wrote during the pause. It reads it, and what the human wrote, with their next
+  message. It gets the text, and the names of the files and voice messages, but not what is in them.
+- A turn that you [ask the agent for](#have-the-agent-work-first) is refused with `409 agent_paused`.
+- `GET` on the link says whether it is `paused`, and until when.
+
+WhatsApp reports what the owner writes only for a number that is also used in the WhatsApp Business app. In your Meta app,
+subscribe to the `smb_message_echoes` field, beside `messages`. A Telegram bot has no owner's app: use the two requests.
+
 ## In the conversation
 
 - **Several messages in a row.** By default each one gets an answer. With `conversation.batch: { idle: 2s, max: 10s }`, the
@@ -464,6 +546,9 @@ curl -X PUT https://agents.example.com/v1/channels/support.phone/accounts/ana \
 - **Stopping.** `/stop` stops the answer being written and drops the messages that wait behind it. Add your own words with
   `conversation.stop_words: [stop, arrête]`. A message stops the agent only if it is one of them and nothing else;
   capitals and a final `.` or `!` do not matter.
+- **Replies.** When a person replies to a precise message, the agent reads which one, with its words: `[They reply to your
+  message: "Tuesday or Friday?"]`. The runtime finds the words of the messages it still has, those of the last 7 days.
+- **Reactions.** An emoji on a message starts no turn. The agent reads it with the person's next message.
 - **Approvals and questions.** They are asked in the chat, with buttons when the platform has them, else by number.
 - **Files.** A file that a tool gives for the user is sent in the chat, if the channel can send files.
 - **Groups.** The agent does not answer messages from groups. `texts.group` is sent instead, if you set it.
