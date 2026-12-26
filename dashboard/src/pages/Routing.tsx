@@ -1,3 +1,4 @@
+import { dur, exactMs } from "@/lib/traces/format";
 import { useMemo, useState } from "react";
 import { GetStarted, PrimaryLink } from "@/components/admin/GetStarted";
 import { ListOrdered as GsListOrdered, Radar as GsRadar, Route as GsRoute, ShieldAlert as GsShieldAlert, Shuffle as GsShuffle } from "lucide-react";
@@ -21,7 +22,7 @@ function RouteProbeButton({ routeId }: { routeId: string }) {
         try {
           const r = await probe.mutateAsync(routeId);
           if (r.ok) {
-            toast.success(`Probe OK ${r.provider}/${r.model_alias} ${r.latency_ms}ms`);
+            toast.success(`Probe OK ${r.provider}/${r.model_alias} ${dur(exactMs(r))}`);
           } else {
             toast.error(`Probe failed: ${r.error || "unknown"}`);
           }
@@ -102,7 +103,7 @@ function RouteTestButton({ routeId }: { routeId: string }) {
                 <RouteTestStat label="provider" value={result.provider} />
                 <RouteTestStat label="real model" value={result.real_model} />
                 <RouteTestStat label="compat" value={result.compat} />
-                <RouteTestStat label="latency" value={`${result.latency_ms}ms`} />
+                <RouteTestStat label="latency" value={dur(exactMs(result))} />
               </div>
               {result.ok ? (
                 <>
