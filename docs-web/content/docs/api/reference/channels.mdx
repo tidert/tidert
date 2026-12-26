@@ -369,6 +369,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -449,6 +450,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -507,6 +509,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -575,6 +578,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -632,6 +636,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -697,6 +702,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -755,6 +761,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
@@ -827,6 +834,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 | `503` | `files_unavailable` | File storage is not available on this runtime. |
@@ -885,6 +893,7 @@ What this route can send, besides [the errors every route can send](/docs/api/re
 | `404` | `channel_not_found` | No channel with this id acts for this project, or channel plugins are off on this runtime. A channel id is `<agent>.<provider>`. |
 | `404` | `link_not_found` | This sender is not linked to a user. |
 | `404` | `message_not_found` | No message with this id was sent on this channel, or it is too old. |
+| `409` | `agent_paused` | A human answers this person. End the pause first. |
 | `409` | `answer_pending` | A turn waits for a person's decision or answer. Send again once it is given, or once the turn has ended. |
 | `409` | `several_senders` | The user has several senders on this channel. Name one with `sender`. |
 
