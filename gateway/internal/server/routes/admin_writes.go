@@ -70,7 +70,7 @@ func validateProviderEndpointAndEnv(baseURL, envVar string) error {
 }
 
 func canonicalProviderBase(slug, compat string) string {
-	if u, ok := canonicalBaseURLsByProvider[slug]; ok && u != "" {
+	if u := canonicalBaseURLFor(slug); u != "" {
 		return u
 	}
 	switch compat {

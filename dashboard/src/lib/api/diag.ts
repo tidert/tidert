@@ -1,28 +1,29 @@
-/**
- * TanStack hooks for the gateway's diagnostic surface
- * (``/admin/diag/*``).
- *
- * These tools probe the gateway WITHOUT touching the hot path of real
- * user requests: probes use the existing httpx pool with a 5s timeout,
- * quick-chat bypasses ``record()`` so it doesn't pollute usage stats.
- */
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, getApiBaseUrl, getApiToken, GatewayApiError } from "./client";
+import { api } from "./client";
 
-// ── System info ────────────────────────────────────────────────────
+
+export type DiagCheck = { name: string; ok: boolean; detail: string };
 
 export type DiagSystem = {
   now_utc: string;
   uptime_s: number;
   worker_pid: number;
+  instance?: string;
   rss_mb: number | null;
   cpu_percent: number | null;
+  goroutines?: number;
+  go_version?: string;
+  revision?: string;
+  modified?: boolean;
+  database?: string;
+  db_ok?: boolean;
+  db_latency_ms?: number;
   providers_count: number;
   models_count: number;
   credentials_count: number;
   routes_count: number;
   plans_count: number;
+  checks?: DiagCheck[];
 };
 
 export function useDiagSystem(refetchMs = 10_000) {
@@ -33,24 +34,26 @@ export function useDiagSystem(refetchMs = 10_000) {
   });
 }
 
-// ── Refresh cache ──────────────────────────────────────────────────
 
 export type DiagRefreshResult = {
   ok: boolean;
   latency_ms: number;
   latency_ns?: number;
   plans_reloaded: number;
-  cache: { providers: number; credentials: number; models: number; routes: number };
+  cache: Partial<Record<"providers" | "credentials" | "models" | "routes" | "plans", number>>;
+  failed?: Record<string, string>;
+  instance?: string;
 };
 
 export function useDiagRefreshCache() {
+  const qc = useQueryClient();
   return useMutation({
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["diag", "system"] }),
     mutationFn: () =>
       api<DiagRefreshResult>("/admin/diag/refresh-cache", { method: "POST" }),
   });
 }
 
-// ── Credential test ────────────────────────────────────────────────
 
 export type DiagCredTestResult = {
   ok: boolean;
@@ -71,7 +74,6 @@ export function useDiagTestCredential() {
   });
 }
 
-// ── Route probe ────────────────────────────────────────────────────
 
 export type DiagRouteProbeResult = {
   ok: boolean;
@@ -93,7 +95,6 @@ export function useDiagProbeRoute() {
   });
 }
 
-// ── Per-route end-to-end test (rich diagnostic) ────────────────────
 
 export type DiagRouteTestResult = {
   ok: boolean;
@@ -125,18 +126,14 @@ export function useDiagTestRoute() {
   });
 }
 
-// ── Quick chat ─────────────────────────────────────────────────────
 
 export type DiagQuickChatRequest = {
-  model: string;
-  message?: string;
-  max_tokens?: number;
-  // New optional fields (backward-compat with existing callers)
-  messages?: Array<{ role: string; content: string }>;
-  temperature?: number;
-  tools?: unknown[];
-  // Pin to a specific route_id: skips priority resolution + disables failover
+  model?: string;
   route_id?: string;
+  message: string;
+  system?: string;
+  max_tokens: number;
+  temperature?: number;
 };
 
 export type DiagQuickChatResult = {
@@ -144,6 +141,9 @@ export type DiagQuickChatResult = {
   model_alias: string;
   provider?: string;
   real_model?: string;
+  credential_id?: string | null;
+  credential_label?: string | null;
+  route_id?: string | null;
   input_tokens?: number;
   output_tokens?: number;
   cost_usd?: number;
@@ -151,15 +151,9 @@ export type DiagQuickChatResult = {
   latency_ns?: number;
   response_preview?: string;
   error?: string;
-  // Trace + raw response (new in v2)
-  served_by?: string;
-  attempts?: number;
-  route_id?: string | null;
-  failover_trail?: string[];
-  raw_response?: unknown;
   error_class?: string;
-  error_hint?: string;
   upstream_status?: number;
+  raw_response?: unknown;
 };
 
 export function useDiagQuickChat() {
@@ -172,69 +166,6 @@ export function useDiagQuickChat() {
   });
 }
 
-// ── Quick transcribe (bypass quota + circuit breaker) ──────────────
-
-export type DiagQuickTranscribeResult = {
-  ok: boolean;
-  model_alias: string;
-  latency_ms: number;
-  latency_ns?: number;
-  text?: string;
-  duration_seconds?: number;
-  served_by?: string;
-  attempts?: number;
-  route_id?: string | null;
-  failover_trail?: string[];
-  raw_response?: unknown;
-  error?: string;
-  error_class?: string;
-  error_hint?: string;
-  upstream_status?: number;
-};
-
-/** One-shot audio transcription against the gateway's dispatch path.
- *  Bypasses quota recording and the route/credential circuit breaker
- *  (record_health=False), so an operator's probe never pollutes prod
- *  health stats. multipart/form-data body. */
-export function useDiagQuickTranscribe() {
-  return useMutation({
-    mutationFn: async (args: {
-      file: File;
-      model: string;
-      language?: string;
-      prompt?: string;
-      route_id?: string;
-    }): Promise<DiagQuickTranscribeResult> => {
-      const fd = new FormData();
-      fd.append("file", args.file);
-      fd.append("model", args.model);
-      if (args.language) fd.append("language", args.language);
-      if (args.prompt) fd.append("prompt", args.prompt);
-      if (args.route_id) fd.append("route_id", args.route_id);
-      const token = getApiToken();
-      const res = await fetch(`${getApiBaseUrl()}/admin/diag/quick-transcribe`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: fd,
-      });
-      let json: unknown = null;
-      try {
-        json = await res.json();
-      } catch {
-        // non-JSON body (rare for our admin endpoints)
-      }
-      if (!res.ok) {
-        throw new GatewayApiError(
-          res.status,
-          (json as { detail?: unknown } | null)?.detail ?? res.statusText,
-        );
-      }
-      return json as DiagQuickTranscribeResult;
-    },
-  });
-}
-
-// ── Preview model (dry-run before add to catalog) ──────────────────
 
 export type DiagPreviewModelResult = {
   ok: boolean;

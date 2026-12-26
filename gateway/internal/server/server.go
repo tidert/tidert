@@ -195,6 +195,8 @@ func New(cfg config.Config, deps Deps) *Server {
 		Credentials:  deps.Credentials,
 		Models:       deps.Models,
 		Client:       deps.Client,
+		Recorder:     deps.Recorder,
+		GlobalCost:   deps.GlobalCost,
 	}
 
 	oauthRoutes := &routes.OAuthHandler{
@@ -462,6 +464,7 @@ func New(cfg config.Config, deps Deps) *Server {
 			// (the 30 s periodic refresh remains as the safety net).
 			pr.Use(mw.NotifyOnWrite(deps.DB))
 			pr.Get("/admin/providers", adminRoutes.ListProviders)
+			pr.Get("/admin/providers/catalog", adminRoutes.ProviderCatalog)
 			pr.Get("/admin/credentials", adminRoutes.ListCredentials)
 			pr.Get("/admin/models", adminRoutes.ListModels)
 			pr.Get("/admin/quota/plans", adminRoutes.ListPlans)
@@ -623,12 +626,12 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Post("/admin/diag/routes/{route_id}/test", diagRoutes.TestRoute)
 			pr.Post("/admin/diag/routes/{route_id}/probe", diagRoutes.ProbeRoute)
 			pr.Post("/admin/diag/quick-chat", diagRoutes.QuickChat)
-			pr.Post("/admin/diag/quick-transcribe", diagRoutes.QuickTranscribe)
 			pr.Post("/admin/diag/refresh-cache", diagRoutes.RefreshCache)
 			pricingRoutes := &routes.PricingHandler{AdminHandler: adminRoutes, Checker: deps.Prices}
 			pr.Get("/admin/pricing/check", pricingRoutes.Check)
 			pr.Get("/admin/pricing/alerts", pricingRoutes.Alerts)
 			pr.Post("/admin/pricing/import", pricingRoutes.Import)
+			pr.Post("/admin/providers/{slug}/models", pricingRoutes.AddProviderModels)
 			pr.Post("/admin/diag/providers/{slug}/preview-model", diagRoutes.PreviewProviderModel)
 
 			pr.Post("/admin/oauth/copilot/start", oauthRoutes.StartCopilot)

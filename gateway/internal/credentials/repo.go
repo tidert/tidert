@@ -770,3 +770,54 @@ func parseCredentialPayload(plaintext string) (apiKey string, extras map[string]
 }
 
 var ErrCredentialNotFound = errors.New("credentials: credential not found")
+
+func (r *Repo) ResolveRoute(ctx context.Context, routeID uuid.UUID) (string, Resolved, error) {
+	var (
+		alias        string
+		credID       uuid.UUID
+		routeProv    *string
+		realModelID  *string
+		baseURL      *string
+		dispatchRaw  []byte
+		status       *string
+		credProvider *string
+		label        *string
+		encrypted    []byte
+		category     *string
+		authType     *string
+		compat       *string
+		providerMeta []byte
+	)
+	err := r.db().QueryRow(ctx, `
+		SELECT r.model_alias, r.credential_id, r.provider_slug, r.real_model_id, r.base_url, r.dispatch_headers,
+		       c.status, c.provider_slug, c.label, c.encrypted_value, c.category,
+		       p.auth_type, p.compat, COALESCE(p.metadata, '{}'::jsonb)
+		FROM gateway_routes r
+		LEFT JOIN gateway_credentials c ON c.id = r.credential_id
+		LEFT JOIN gateway_providers   p ON p.slug = c.provider_slug
+		WHERE r.id = $1
+	`, routeID).Scan(&alias, &credID, &routeProv, &realModelID, &baseURL, &dispatchRaw,
+		&status, &credProvider, &label, &encrypted, &category, &authType, &compat, &providerMeta)
+	if err != nil {
+		return "", Resolved{}, fmt.Errorf("credentials: route %s: %w", routeID, db.LookupError(err))
+	}
+	if status == nil || credProvider == nil {
+		return alias, Resolved{}, fmt.Errorf("the key of this route no longer exists")
+	}
+	if *status != "active" {
+		return alias, Resolved{}, fmt.Errorf("the key of this route is %s", *status)
+	}
+	lbl := ""
+	if label != nil {
+		lbl = *label
+	}
+	resolved, aerr := r.assembleResolved(credID, routeProv, realModelID, baseURL, dispatchRaw,
+		*credProvider, lbl, encrypted, authType, compat, providerMeta)
+	if aerr != nil {
+		return alias, resolved, aerr
+	}
+	if category != nil {
+		resolved.Category = *category
+	}
+	return alias, resolved, nil
+}

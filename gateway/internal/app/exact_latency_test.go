@@ -63,7 +63,7 @@ func TestDiagnostics_ATestCallSaysItsDurationInNanoseconds(t *testing.T) {
 	g := newGateway(t, nil)
 	g.route(up, "m1", "m1-upstream")
 	up.reply = jsonReplyUsage("ok", 1, 1)
-	code, out := g.do("POST", "/admin/diag/quick-chat", map[string]any{"model": "m1", "prompt": "hi"}, g.adminAuth...)
+	code, out := g.do("POST", "/admin/diag/quick-chat", map[string]any{"model": "m1", "message": "hi", "max_tokens": 16}, g.adminAuth...)
 	var body struct {
 		MS int64 `json:"latency_ms"`
 		NS int64 `json:"latency_ns"`

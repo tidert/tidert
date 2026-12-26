@@ -4658,7 +4658,7 @@ those that drifted.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `TIDE_GATEWAY_PRICE_CATALOGS` | off | `on` uses the public catalogs (LiteLLM's price list and OpenRouter's model list). Or name them: `litellm,openrouter`, or `name=URL` for your own. |
+| `TIDE_GATEWAY_PRICE_CATALOGS` | on | The public price lists the gateway reads: LiteLLM's price list and OpenRouter's model list. It downloads them and sends nothing. `off` stops it; or name them: `litellm,openrouter`, or `name=URL` for your own. |
 | `TIDE_GATEWAY_PRICE_CHECK_S` | 21600 | How often prices are compared (every 6 hours). |
 | `TIDE_GATEWAY_PRICE_DRIFT_PERCENT` | 5 | A difference above this percentage is flagged. |
 
@@ -5137,6 +5137,56 @@ Every change takes effect on the next request, without a restart.
 
 ![Providers](/img/gateway/providers.webp)
 
+### Proven providers
+
+**New provider** opens a catalogue of providers whose address, dialect and
+key variable are already set. Pick one, paste its key if it needs one, and
+create it: its models are listed right away. A provider whose address holds
+your account, such as Cloudflare Workers AI, also asks for that account ID. Nothing is added until you pick
+it, and you can change any field before creating it.
+
+The catalogue only lists a provider once it has been proven through the
+gateway with a real key and a real model. Each card shows what was proven:
+
+| Tag | What was checked |
+| --- | --- |
+| Chat | a call answers and its tokens are recorded in Usage |
+| Streaming | a streamed call answers and its tokens are recorded |
+| Tools | the model calls a tool it is given |
+| Images | the model reads an image and names its colour |
+| Cache read | a repeated long prompt is reported as read from the provider's cache |
+| Cache write | the provider reports what it wrote to its cache |
+
+A tag that is missing was not proven: the provider, or the model it was
+tested with, did not do it through the gateway. The proof keeps the date and
+the model. `gateway/internal/providercatalog/providers.json` also holds
+providers that are set up but not proven yet; they stay out of the list until
+someone proves them.
+
+`GET /admin/providers/catalog` returns the proven providers, each with its
+`proven` record and `added: true` once a provider with its slug exists.
+
+Another provider can still be set up by hand.
+
+### Adding a provider's models
+
+Once a provider has a key, **Models** on its row lists what the provider
+serves. Tick the models you want and **Add**: each one becomes a model under
+its own name, routed through every key of that provider, and takes its price
+from the public price lists when they have it. A model they do not have is
+added without a price, and the result says so; set its price on **Models**.
+A name that is already a model is left alone. The same is
+`POST /admin/providers/{slug}/models` with `{"models": ["id", ...]}`, up to
+200 at a time.
+
+The imported price is what the provider charges. Your margin is applied on
+top of it and is never written into it: a price multiplier per model, or a
+margin in percent per model or for the whole gateway (Enterprise). What a
+user is billed is the price × the multiplier × (1 + the margin), so
+importing the provider's new prices later keeps your margin.
+
+### Fields
+
 A provider has a slug, an auth type and a compat dialect.
 
 | Auth type | Credential fields |
@@ -5151,7 +5201,7 @@ A provider has a slug, an auth type and a compat dialect.
 | `custom` | Free-form fields. |
 
 The **compat dialect** is the API the provider speaks: `openai`, `anthropic`,
-`openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
+`gemini`, `openai_compat`, `bedrock`, `vertex_ai`, `azure`, `soniox` or `custom`.
 `openai_compat` is the dialect for any OpenAI-compatible endpoint, such as
 Mistral, Groq, OpenRouter, vLLM or Ollama.
 
@@ -5656,20 +5706,12 @@ text or refused changes, open an entry for its details, and export it.
 Changes made before the log existed are not in it. The **Plan changes** tab
 keeps the full history of every user's plan.
 
-## Diagnostics
-
-![Diagnostics: system info, cache reload and one-shot tests](/img/gateway/diagnostics.webp)
-
-Probes that never touch live traffic: the process's memory and CPU, counts of
-providers, models, credentials, routes and plans, a **reload** that applies a
-change made directly in the database without a restart, and a one-shot test
-call to any alias or route.
-
 ## Settings
 
 ![Settings, applied on the next request](/img/gateway/settings.webp)
 
-Settings apply on the next request on every instance, without a restart.
+**Settings > General** holds the settings saved in the database. A change
+applies on the next request, on every instance, without a restart.
 
 - **Response cache**, on by default: an identical call from the same caller,
   at temperature 0, without tools and not streamed, is answered again from
@@ -5680,9 +5722,40 @@ Settings apply on the next request on every instance, without a restart.
 - **Default margin** (enterprise): the margin added to models that have none
   of their own.
 
+A value outside its bounds is refused, in the page and by the gateway.
+
 How routes hand over to each other (timeouts, retries, races) is set per
 [category](/docs/gateway/models-and-routing#categories). The database and sign-in key
 addresses are shown, redacted, but are set by environment variables.
+
+### Diagnostics
+
+![Diagnostics: health, reload and a test call](/img/gateway/diagnostics.webp)
+
+**Settings > Diagnostics** (`/settings?tab=diagnostics`) answers two
+questions without touching live traffic.
+
+- **Is this gateway healthy?** It checks that the database answers (and how
+  fast), that there is at least one active provider key and one model, and
+  that stored keys can be decrypted. It also shows uptime, memory, CPU, the
+  build and the instance that answered. Refreshed every 10 seconds.
+- **Reload configuration** reads providers, keys, models, routes, plans and
+  settings again from the database on this instance, for a change made
+  directly in the database. Every instance also does it on its own every 30
+  seconds. What could not be read is listed.
+- **Test a call** sends one chat call to a model, through its first route by
+  priority or through the route you pick, with an optional system prompt,
+  max tokens and temperature. It skips quotas, failover and the response
+  cache, so the answer is exactly the provider's. You see the provider, its
+  model, the key used, the time, the tokens and the list price, or the
+  provider's error and HTTP status. A provider that cannot be reached is
+  reported as such, without a status. The provider bills the call, so it is
+  recorded in Usage under your account with the kind `diagnostic`, and counts
+  toward the gateway's spending cap, but not toward any plan quota.
+
+**Routing** has the same test on each route, recorded the same way.
+**Credentials** tests a key by listing the provider's models, which costs
+nothing.
 
 
 ========================================================================

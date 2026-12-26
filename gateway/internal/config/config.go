@@ -212,7 +212,7 @@ func Load() Config {
 		GlobalCostCapUSD: getFloat("TIDE_GATEWAY_GLOBAL_COST_CAP_USD", 0),
 		GlobalCostPeriod: getString("TIDE_GATEWAY_GLOBAL_COST_PERIOD", "monthly"),
 
-		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", ""),
+		PriceCatalogs:      getString("TIDE_GATEWAY_PRICE_CATALOGS", "on"),
 		PriceCheckInterval: getDuration("TIDE_GATEWAY_PRICE_CHECK_S", 6*3600),
 		PriceDriftPercent:  getFloat("TIDE_GATEWAY_PRICE_DRIFT_PERCENT", 5),
 

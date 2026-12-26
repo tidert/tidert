@@ -23,6 +23,7 @@ import { toast } from "sonner";
 import {
   ProviderInput,
   ProviderRow,
+  useCreateCredential,
   useCreateProvider,
   useDeleteProvider,
   useProviders,
@@ -31,6 +32,8 @@ import {
 } from "@/lib/api/config";
 import { UpstreamModelsPanel } from "@/components/admin/UpstreamModelsPanel";
 import { withBase } from "@/lib/base";
+import { ProviderCatalogPicker, host } from "@/components/admin/ProviderCatalogPicker";
+import type { CatalogProvider } from "@/lib/api/providerCatalog";
 
 const blank: ProviderInput = {
   slug: "",
@@ -261,6 +264,7 @@ function ProviderForm({
             <SelectContent>
               <SelectItem value="openai">openai</SelectItem>
               <SelectItem value="anthropic">anthropic</SelectItem>
+              <SelectItem value="gemini">gemini</SelectItem>
               <SelectItem value="openai_compat">openai_compat</SelectItem>
               <SelectItem value="bedrock">bedrock</SelectItem>
               <SelectItem value="vertex_ai">vertex_ai</SelectItem>
@@ -328,7 +332,21 @@ export default function Providers() {
   const { data, isLoading, error } = useProviders();
   const createMut = useCreateProvider();
   const deleteMut = useDeleteProvider();
-  const [openNew, setOpenNew] = useState(false);
+  const [openNew, setOpenNewRaw] = useState(false);
+  const [step, setStep] = useState<"catalog" | "form">("catalog");
+  const [picked, setPicked] = useState<CatalogProvider | null>(null);
+  const [apiKey, setApiKey] = useState("");
+  const [params, setParams] = useState<Record<string, string>>({});
+  const createCred = useCreateCredential();
+  const setOpenNew = (o: boolean) => {
+    setOpenNewRaw(o);
+    setApiKey("");
+    setParams({});
+    if (o) {
+      setStep("catalog");
+      setPicked(null);
+    }
+  };
   const [editing, setEditing] = useState<ProviderRow | null>(null);
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -370,45 +388,122 @@ export default function Providers() {
                 <Plus className="mr-1 h-4 w-4" /> New provider
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle>New provider</DialogTitle>
+                <DialogTitle>{step === "catalog" ? "New provider" : picked ? picked.name : "New provider"}</DialogTitle>
                 <DialogDescription>
-                  Register an upstream API the gateway can route credentials
-                  through.
+                  {step === "catalog"
+                    ? "Pick a provider: its address and format are ready, you only paste its key."
+                    : picked
+                      ? "Ready to create. Change anything you need."
+                      : "Register an upstream API the gateway can route credentials through."}
                 </DialogDescription>
               </DialogHeader>
+              {step === "catalog" ? (
+                <ProviderCatalogPicker
+                  onPick={(p) => {
+                    setPicked(p);
+                    setStep("form");
+                  }}
+                  onCustom={() => {
+                    setPicked(null);
+                    setStep("form");
+                  }}
+                />
+              ) : (
+              <>
+              <button type="button" onClick={() => setStep("catalog")} className="-mt-2 justify-self-start text-xs text-muted-foreground hover:text-foreground">
+                ← All providers
+              </button>
+              {picked && (picked.keys_url || picked.docs_url || picked.auth === "none") && (
+                <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                  {picked.auth === "none"
+                    ? `Runs on your machine at ${host(picked.base_url)}: start it first. It needs no key; give the credential any value.`
+                    : picked.keys_url
+                      ? <>Get a key at <a className="text-foreground underline underline-offset-2" href={picked.keys_url} target="_blank" rel="noreferrer">{host(picked.keys_url)}</a>, then add it on Credentials.</>
+                      : <>See <a className="text-foreground underline underline-offset-2" href={picked.docs_url} target="_blank" rel="noreferrer">its documentation</a> to get a key, then add it on Credentials.</>}
+                </p>
+              )}
+              {(picked?.params ?? []).map((name) => (
+                <div key={name} className="grid gap-1.5">
+                  <Label htmlFor={`new-provider-param-${name}`} className="text-xs">
+                    {paramLabel(name)} (part of its address)
+                  </Label>
+                  <Input
+                    id={`new-provider-param-${name}`}
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={params[name] ?? ""}
+                    onChange={(e) => setParams((prev) => ({ ...prev, [name]: e.target.value.trim() }))}
+                  />
+                </div>
+              ))}
+              <div className="grid gap-1.5">
+                <Label htmlFor="new-provider-key" className="text-xs">
+                  {picked?.auth === "none" ? "Key (optional: a local server needs none)" : "API key (optional: you can add it later on Credentials)"}
+                </Label>
+                <Input
+                  id="new-provider-key"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={picked?.env_var ? `Your ${picked.name} key` : "Paste the key"}
+                />
+              </div>
               <ProviderForm
-                initial={blank}
+                key={picked?.slug ?? "custom"}
+                initial={picked ? { slug: picked.slug, name: picked.name, base_url: picked.base_url, compat: picked.compat, env_var: picked.env_var, auth_type: "api_key" } : blank}
                 submitLabel="Create"
                 onSubmit={async (f) => {
+                  const base = fillParams(f.base_url, params);
+                  const missing = base.match(/\{([a-z_]+)\}/)?.[1];
+                  if (missing) {
+                    toast.error(`Fill in ${paramLabel(missing)} first`);
+                    return;
+                  }
                   try {
                     await createMut.mutateAsync({
                       ...f,
-                      base_url: f.base_url || null,
+                      base_url: base || null,
                       env_var: f.env_var || null,
                     });
-                    const isOAuthFlow = f.auth_type && f.auth_type !== "api_key";
-                    toast.success(
-                      isOAuthFlow
-                        ? `Provider "${f.slug}" created → go to Credentials to paste tokens`
-                        : `Provider "${f.slug}" created → go to Credentials to add an API key`,
-                      {
-                        action: {
-                          label: "Open Credentials",
-                          onClick: () => {
-                            window.location.href = withBase("credentials");
+                    const key = apiKey.trim();
+                    setApiKey("");
+                    if (key && (!f.auth_type || f.auth_type === "api_key")) {
+                      try {
+                        await createCred.mutateAsync({ provider_slug: f.slug, label: `${f.name} key`, raw_value: key });
+                        toast.success(`${f.name} added with its key. Pick its models below.`);
+                        setExpanded((prev) => new Set(prev).add(f.slug));
+                      } catch (exc) {
+                        toast.error(`${f.name} was added, but its key was not saved: ${(exc as Error).message}. Add it on Credentials.`);
+                      }
+                    } else {
+                      const isOAuthFlow = f.auth_type && f.auth_type !== "api_key";
+                      toast.success(
+                        isOAuthFlow
+                          ? `Provider "${f.slug}" created → go to Credentials to paste tokens`
+                          : `Provider "${f.slug}" created → go to Credentials to add an API key`,
+                        {
+                          action: {
+                            label: "Open Credentials",
+                            onClick: () => {
+                              window.location.href = withBase("credentials");
+                            },
                           },
+                          duration: 8000,
                         },
-                        duration: 8000,
-                      },
-                    );
+                      );
+                    }
                     setOpenNew(false);
                   } catch (exc) {
                     toast.error(`Create failed: ${(exc as Error).message}`);
                   }
                 }}
               />
+              </>
+              )}
             </DialogContent>
           </Dialog>
         }
@@ -551,6 +646,7 @@ export default function Providers() {
                       <UpstreamModelsPanel
                         slug={p.slug}
                         enabled
+                        canAdd
                         onPick={(modelId) =>
                           navigate(
                             `/models?provider=${encodeURIComponent(p.slug)}&real=${encodeURIComponent(modelId)}`,
@@ -635,4 +731,13 @@ function EditForm({ row, onClose }: { row: ProviderRow; onClose: () => void }) {
       }}
     />
   );
+}
+
+export function paramLabel(name: string): string {
+  const words = name.split("_").map((w) => (w === "id" ? "ID" : w));
+  return words.map((w, i) => (i === 0 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ");
+}
+
+export function fillParams(base: string, values: Record<string, string>): string {
+  return base.replace(/\{([a-z_]+)\}/g, (m, k: string) => (values[k] ? encodeURIComponent(values[k]) : m));
 }

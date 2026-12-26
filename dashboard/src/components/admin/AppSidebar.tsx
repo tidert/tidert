@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from '@/components/admin/BrandMark';
 import { appConfig } from '@/lib/appConfig';
-import { BellRing, Database, FlaskConical, Activity, ArrowLeftRight, Boxes, GanttChart, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Search, Network, Server, Settings as SettingsIcon, Stethoscope, Users as UsersIcon } from 'lucide-react';
+import { BellRing, Database, FlaskConical, Activity, ArrowLeftRight, Boxes, GanttChart, History, Key, KeyRound, Layers3, LayoutDashboard, Layers, LogOut, MessagesSquare, Search, Network, Server, Settings as SettingsIcon, Users as UsersIcon } from 'lucide-react';
 import { extensionNav } from '@/lib/extensions';
 import { openCommandPalette } from '@/components/admin/CommandPalette';
 import { Kbd, modKey } from '@/components/ui/kbd';
@@ -58,7 +58,6 @@ const baseGroups = [
     items: [
       { title: 'Alerts', url: '/alerts', icon: BellRing },
       { title: 'Audit', url: '/audit', icon: History },
-      { title: 'Diagnostics', url: '/diagnostics', icon: Stethoscope },
       { title: 'Settings', url: '/settings', icon: SettingsIcon },
     ],
   },
