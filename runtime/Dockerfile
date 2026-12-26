@@ -10,10 +10,8 @@ ENV CGO_ENABLED=1
 ARG BUILD_JOBS=4
 # The embeddings worker loads ONNX Runtime from its own folder: tool search ranks by meaning with it.
 RUN scripts/fetch-onnxruntime.sh linux "$(go env GOARCH)" /out
-RUN set -e; for c in tided tide-worker tide-worker-llm tide-background; do \
-      if [ -f cmd/$c/go.mod ]; then go build -C cmd/$c -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/$c .; \
-      else go build -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/$c ./cmd/$c; fi; \
-    done; \
+RUN set -e; go build -C cmd/tided -p "$BUILD_JOBS" -trimpath -tags treesitter -ldflags "-s -w" -o /out/tided .; \
+    for c in tide-worker tide-worker-llm tide-background; do ln -s tided /out/$c; done; \
     go build -p "$BUILD_JOBS" -trimpath -tags "treesitter onnx" -ldflags "-s -w" -o /out/tide-worker-embeddings ./cmd/tide-worker-embeddings
 RUN scripts/build-channels.sh /out/channels -p "$BUILD_JOBS"
 COPY LICENSE LICENSE_EE.md LICENSING.md NOTICE /out/

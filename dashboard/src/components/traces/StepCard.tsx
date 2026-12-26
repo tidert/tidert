@@ -8,6 +8,7 @@ import { failedUnder, reportOf, reportsUnder } from "@/lib/traces/failures";
 import { ProblemReportDetails, ReportedProblems } from "./ProblemReport";
 import { FailedSteps, FailureDetails } from "./FailureDetails";
 import { CallContent } from "./CallContent";
+import { earnings } from "@/lib/extensions";
 import type { ContextPoint, ToolContext } from "@/lib/traces/context";
 import { AgentExchange, ContextDiff, ToolExchange } from "./WhatTheAgentSaw";
 
@@ -117,6 +118,7 @@ export function StepCard({ step: s, trace, color, running, onClose, onOpen, tool
       ["Provider", s.provider || "—"],
       ["Attempts", attempts > 1 ? `${attempts} (failover)` : "1"],
       ["Provider cost", Number.isFinite(upstream) ? usd(upstream) : "—"],
+      ...(earnings?.callCells(s.attributes) ?? []),
     );
     const a = s.attributes;
     const finish = String(a["gen_ai.response.finish_reasons"] ?? "");

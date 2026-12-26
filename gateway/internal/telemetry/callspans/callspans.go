@@ -75,6 +75,9 @@ func (s *Spans) Observe(e db.UsageEvent) {
 		attribute.String("gateway.kind", e.Kind),
 		attribute.String("gateway.user_id", e.UserID),
 	}
+	if pr := e.Pricing(); pr.Source != "" {
+		attrs = append(attrs, attribute.Float64("gateway.cost.margin_usd", pr.MarginUSD), attribute.Float64("gateway.cost.markup_percent", pr.MarkupPercent), attribute.String("gateway.cost.source", pr.Source))
+	}
 	if e.ServedBy != "" {
 		attrs = append(attrs, attribute.String("gateway.served_by", e.ServedBy))
 	}

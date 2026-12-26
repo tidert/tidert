@@ -4,6 +4,7 @@ import Replays, { ReplayDetail } from "./pages/Replays";
 import { ReplayDatasetAction } from "./pages/ReplayDatasetAction";
 import { MarginCard } from "./components/MarginCard";
 import { MarginField } from "./components/MarginField";
+import { earnings } from "./components/earnings";
 
 const enterprise: DashboardExtension = {
   routes: [
@@ -21,6 +22,7 @@ const enterprise: DashboardExtension = {
     exportColumns: [{ key: "markup_percent", label: "markup_percent" }],
   },
   usageCards: [MarginCard],
+  earnings,
 };
 
 export default enterprise;

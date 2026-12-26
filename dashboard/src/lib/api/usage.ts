@@ -732,6 +732,8 @@ export type UsageRequestRow = {
   cache_write_tokens: number;
   latency_ms: number;
   cost_usd: number;
+  upstream_cost_usd?: number;
+  margin_usd?: number;
   served_by: string;
   error_class: string;
   error_code?: string | null;
@@ -780,6 +782,8 @@ export type UsageRequestsSummary = {
   cache_read_tokens: number;
   cache_write_tokens: number;
   cost_usd: number;
+  upstream_cost_usd?: number;
+  margin_usd?: number;
   avg_latency_ms: number;
   errors: number;
   distinct_users: number;

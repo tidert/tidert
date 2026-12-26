@@ -1,7 +1,8 @@
 const PALETTE = [1, 2, 3, 4, 5, 6].map((n) => `hsl(var(--series-${n}))`);
 const OTHER_AGENT = "hsl(var(--series-other))";
 
-export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : `$${v.toFixed(4)}`);
+const cents = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, maximumFractionDigits: 12 });
+export const usd = (v: number) => (v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.01 ? `$${v.toFixed(3)}` : v === 0 ? "$0" : `$${cents.format(v)}`);
 export const dur = (ms: number) =>
   ms >= 10000 ? `${(ms / 1000).toFixed(0)}s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : ms >= 9.95 ? `${Math.round(ms)}ms` : ms >= 1 ? `${ms.toFixed(1)}ms` : ms > 0 ? `${Math.round(ms * 1000)}µs` : "0ms";
 export const exactMs = (r: { latency_ms?: number | null; latency_ns?: number | null }) =>

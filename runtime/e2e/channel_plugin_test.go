@@ -765,9 +765,9 @@ func (g *channelRig) killBackground() {
 	g.t.Helper()
 	dirs, _ := filepath.Glob("/proc/[0-9]*")
 	for _, dir := range dirs {
-		exe, _ := os.Readlink(filepath.Join(dir, "exe"))
+		cmdline, _ := os.ReadFile(filepath.Join(dir, "cmdline"))
 		env, _ := os.ReadFile(filepath.Join(dir, "environ"))
-		if filepath.Base(exe) != "tide-background" || !bytes.Contains(env, []byte("HOME="+g.home+"\x00")) {
+		if !runsBackground(cmdline) || !bytes.Contains(env, []byte("HOME="+g.home+"\x00")) {
 			continue
 		}
 		if err := exec.Command("kill", "-9", filepath.Base(dir)).Run(); err != nil {
@@ -776,6 +776,20 @@ func (g *channelRig) killBackground() {
 		return
 	}
 	g.t.Fatal("the background service of this runtime was not found")
+}
+
+func runsBackground(cmdline []byte) bool {
+	args := strings.Split(strings.TrimRight(string(cmdline), "\x00"), "\x00")
+	if len(args) == 0 {
+		return false
+	}
+	switch filepath.Base(args[0]) {
+	case "tide-background":
+		return true
+	case "tided":
+		return len(args) > 1 && args[1] == "background"
+	}
+	return false
 }
 
 func waitForLong(t *testing.T, what string, limit time.Duration, cond func() bool) {
