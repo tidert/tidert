@@ -461,6 +461,13 @@ func (m *summaryMaintainer) recoverFromLog(sid string, snap sessionstore.Session
 	}
 }
 
+func envOnUnlessOff(key string) bool {
+	if strings.TrimSpace(os.Getenv(key)) == "" {
+		return true
+	}
+	return envOn(key)
+}
+
 func envOn(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
 	case "1", "true", "yes", "on":

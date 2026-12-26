@@ -36,14 +36,8 @@ type Config struct {
 	AuthIssuers            string
 	// AdminKey is a secret of the operator that signs in as an
 	// administrator: the dashboard\'s first sign-in, scripts. 32+ characters.
-	AdminKey     string
-	AuthDisabled bool
-	// APIKeysEnabled toggles the personal-API-key auth path. When false
-	// (default), Authorization: Bearer is JWT-only — exactly like the
-	// gateway has always behaved. When true, tokens with the
-	// "sk-tide-" prefix are dispatched to the APIKeyVerifier
-	// instead of the JWT verifier; everything else (JWT path) is
-	// unchanged. Designed as a strict additive feature flag.
+	AdminKey             string
+	AuthDisabled         bool
 	APIKeysEnabled       bool
 	DatabaseURL          string
 	MasterKey            string
@@ -180,12 +174,10 @@ func Load() Config {
 		AuthIssuers:            getString("TIDE_GATEWAY_AUTH_ISSUERS", ""),
 		AdminKey:               getString("TIDE_GATEWAY_ADMIN_KEY", ""),
 		AuthDisabled:           getString("TIDE_GATEWAY_AUTH_DISABLED", "") == "1",
-		// Off by default — additive feature flag, opt-in. Set to "1" to
-		// turn on personal API keys (sk-tide-* tokens).
-		APIKeysEnabled:       getString("TIDE_GATEWAY_API_KEYS_ENABLED", "") == "1",
-		DatabaseURL:          getString("TIDE_GATEWAY_DATABASE_URL", ""),
-		MasterKey:            getString("TIDE_GATEWAY_MASTER_KEY", ""),
-		CredentialTTLSeconds: getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
+		APIKeysEnabled:         onUnlessOff("TIDE_GATEWAY_API_KEYS_ENABLED"),
+		DatabaseURL:            getString("TIDE_GATEWAY_DATABASE_URL", ""),
+		MasterKey:              getString("TIDE_GATEWAY_MASTER_KEY", ""),
+		CredentialTTLSeconds:   getInt("TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S", 60),
 		CORSAllowOrigins: parseJSONStringList(getString(
 			"TIDE_GATEWAY_CORS_ALLOW_ORIGINS",
 			"http://localhost:5173,http://localhost:3000,http://localhost:8080,"+
@@ -227,7 +219,7 @@ func Load() Config {
 		GatewayServiceSecret: getString("TIDE_GATEWAY_SERVICE_SECRET", ""),
 		AnalyticsMaxDays:     getInt("TIDE_GATEWAY_ANALYTICS_MAX_DAYS", 0),
 		Traces: TracesConfig{
-			Enabled:           strings.EqualFold(getString("TIDE_GATEWAY_TRACES", ""), "true"),
+			Enabled:           onUnlessOff("TIDE_GATEWAY_TRACES"),
 			RetentionDays:     getInt("TIDE_GATEWAY_TRACES_RETENTION_DAYS", 7),
 			QueueSize:         getInt("TIDE_GATEWAY_TRACES_QUEUE", 4096),
 			Workers:           getInt("TIDE_GATEWAY_TRACES_WORKERS", 2),
@@ -307,6 +299,14 @@ func parseJSONStringList(raw string) []string {
 		}
 	}
 	return cleaned
+}
+
+func onUnlessOff(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(getString(key, ""))) {
+	case "0", "false", "off", "no":
+		return false
+	}
+	return true
 }
 
 func getString(key, fallback string) string {

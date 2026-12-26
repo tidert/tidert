@@ -338,7 +338,7 @@ environment: see [Daemon settings](#daemon-settings-config-file-or-environment).
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `TIDE_CONTEXT_TREE` | off | Turns the summary tree on. |
+| `TIDE_CONTEXT_TREE` | on | The summary tree. `false` turns it off. Off up to v0.6.3. |
 | `TIDE_CONTEXT_TREE_SHARE` | 0.3 | Share of the post-compaction context the recap may take. |
 | `TIDE_CONTEXT_TREE_BLOCK_MESSAGES` | 20 | Messages in a block. |
 | `TIDE_CONTEXT_TREE_BLOCK_BYTES` | 24000 | A block also closes once it holds this many bytes. |
@@ -473,7 +473,7 @@ Passages from earlier in this conversation, or from this user's earlier conversa
 </recalled>
 ```
 
-Recall is a daemon setting, off by default (see
+Recall is a daemon setting, on unless set to `false`, off up to v0.6.3 (see
 [Daemon settings for recall](#daemon-settings-for-recall)).
 
 ### Memory shared across a user's conversations
@@ -520,14 +520,14 @@ remember them from one conversation to the next, and say so to them.
 
 ### Daemon settings for recall
 
-Recall is turned on for the whole daemon, in its config file under
+Recall is set for the whole daemon, in its config file under
 `runtime.context` (`TIDE_CONTEXT_RECALL` is `recall`) or in the
 environment: see [Daemon settings](#daemon-settings-config-file-or-environment).
-Settings that change behaviour are off unless set.
+Recall is on unless set to `false`; the other settings that change behaviour are off unless set.
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `TIDE_CONTEXT_RECALL` | off | Turns recall on. |
+| `TIDE_CONTEXT_RECALL` | on | Recall. `false` turns it off. Off up to v0.6.3. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS` | off | `memory` for apps that do not set it: on means `shared`. An app's own `memory` always wins. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS_MAX` | 200 | Most recent conversations of a user loaded into a shared memory. |
 | `TIDE_CONTEXT_RECALL_ACROSS_SESSIONS_INDEX` | 65536 | Conversations whose shared memory the daemon keeps track of. |
@@ -568,7 +568,8 @@ environment wins**, so one machine can override a shared file. The
 daemon reads them at start: restart it after a change.
 
 The daemon **refuses to start on a name it does not know**, with the
-name in the error, so a misspelt setting never goes unnoticed. Settings
+name in the error, so a misspelt setting never goes unnoticed. Recall
+and the summary tree are on unless set to `false`; the other settings
 that change behaviour are off unless set.
 
 This block is not the same as an app's `runtime.context`, in its
@@ -576,18 +577,21 @@ This block is not the same as an app's `runtime.context`, in its
 `memory`) and is described [above](#configure-under-runtimecontext-or-braincontext).
 When both give `summary_max_tokens`, the app's value wins for that app.
 
-### Turn on memory beyond the visible context
+### Memory beyond the visible context
 
-The usual production setup for long conversations:
+Recall and the summary tree are on: a long conversation keeps what it
+said earlier, and a compaction needs no model call. The tree writes its
+summaries in the background, from half of the compaction point, like the
+background summary. To turn them off:
 
 ```yaml
 runtime:
   context:
-    recall: true
-    tree: true
+    recall: false
+    tree: false
 ```
 
-Then give the agents a cheap `summary_brain` in their apps, since
+Give the agents a cheap `summary_brain` in their apps, since
 the summary tree writes one summary per block of messages in the
 background. See [Keeping long conversations cheap](#keeping-long-conversations-cheap).
 To let an app remember a user from one conversation to the next, set

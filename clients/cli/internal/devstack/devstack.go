@@ -330,6 +330,7 @@ func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int,
 		"TIDE_GATEWAY_AUTH_ISSUERS":          string(issuers),
 		"TIDE_GATEWAY_MODAL_PROXY_URL":       "",
 		"TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS": strings.Join(localModels, ","),
+		"TIDE_GATEWAY_TRACES_CONTENT":        "true",
 	})
 }
 

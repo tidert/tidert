@@ -157,9 +157,18 @@ func TestTraceStore_ATurnAndItsModelCallsAreOneStoredTraceForTheDashboard(t *tes
 	}
 }
 
-func TestTraceStore_OffByDefaultTheRoutesDoNotExist(t *testing.T) {
+func TestTraceStore_OnByDefault(t *testing.T) {
 	id := newIssuer(t)
 	g := newGateway(t, func(c *config.Config) { id.trust(c) })
+	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
+	if code, out := g.do("GET", "/admin/traces", nil, g.adminAuth...); code != http.StatusOK {
+		t.Fatalf("the trace store is on unless turned off: %d %s", code, out)
+	}
+}
+
+func TestTraceStore_TurnedOffTheRoutesDoNotExist(t *testing.T) {
+	id := newIssuer(t)
+	g := newGateway(t, func(c *config.Config) { id.trust(c); c.Traces.Enabled = false })
 	g.adminAuth = bearer(id.token(t, "admin-1", "roles", []string{"admin"}))
 	if code := g.export(runtimeExport(t), bearer(id.token(t, "c1"))...); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
 		t.Fatalf("export without the store: %d", code)

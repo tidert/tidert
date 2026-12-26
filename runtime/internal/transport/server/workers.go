@@ -1165,7 +1165,7 @@ func cacheLastMessage() bool {
 	if v := strings.TrimSpace(os.Getenv("TIDE_LLM_CACHE_LAST_MESSAGE")); v != "" {
 		return envOn("TIDE_LLM_CACHE_LAST_MESSAGE")
 	}
-	return envOn("TIDE_CONTEXT_RECALL")
+	return envOnUnlessOff("TIDE_CONTEXT_RECALL")
 }
 
 func breakdownOf(p harness.ContextParts) *contextsvc.Breakdown {

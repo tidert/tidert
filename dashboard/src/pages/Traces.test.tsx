@@ -81,7 +81,8 @@ describe("Traces list", () => {
     state.list = { isLoading: false, error: new GatewayApiError(404, {}), data: undefined, refetch: vi.fn() };
     render(<MemoryRouter><TracesList /></MemoryRouter>);
     expect(screen.getByText(/traces are off on this gateway/i)).toBeInTheDocument();
-    expect(screen.getByText(/^TIDE_GATEWAY_TRACES=true/, { selector: "pre" })).toBeInTheDocument();
+    expect(screen.getByText(/started with TIDE_GATEWAY_TRACES=off/)).toBeInTheDocument();
+    expect(screen.getByText(/^TIDE_GATEWAY_TRACES_CONTENT=true/, { selector: "pre" })).toBeInTheDocument();
   });
 
   it("lists traces with their cost and links each to its waterfall and session", () => {
