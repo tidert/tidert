@@ -785,7 +785,9 @@ const data = await res.json();
 A reminder, a result. Name a linked `user` or a `sender`, not both. When the platform takes no
 free message (outside its window), give a `template`: it goes out first and the message is
 `waiting` until the person writes. `409 several_senders` when the user has more than one sender
-on the channel: name one with `sender`.
+on the channel: name one with `sender`. A `sticker` is a
+WebP picture. Where the channel has none, a `sticker` goes as a file, a `location` and a `contact`
+as text, and a `reaction` is refused.
 
 ### Path parameters
 
@@ -807,7 +809,7 @@ on the channel: name one with `sender`.
     "template.name": { description: <>{"The template's name, as approved on the platform. (max length 512)"}</>, type: "string", required: true },
     "template.language": { description: <>{"The template's language code, as approved on the platform, such as "}<code>{"en_US"}</code>{"."}</>, type: "string" },
     "template.params": { description: <>{"The values for the template's placeholders, in order."}</>, type: "string[]" },
-    "sticker": { description: '', type: "AttachmentRef", typeDescriptionLink: "/docs/api/reference/objects#attachmentref" },
+    "sticker": { description: <>{"A file uploaded with "}<code>{"POST /v1/files"}</code>{"."}</>, type: "AttachmentRef", typeDescriptionLink: "/docs/api/reference/objects#attachmentref" },
     "sticker.hash": { description: <>{"The "}<code>{"hash"}</code>{" "}<code>{"POST /v1/files"}</code>{" returned."}</>, type: "string", required: true },
     "sticker.name": { description: <>{"The name to give the file, 200 bytes at most. Slashes, backslashes and control characters are removed."}</>, type: "string" },
     "sticker.mime": { description: <>{"Read from the file's content when absent."}</>, type: "string" },

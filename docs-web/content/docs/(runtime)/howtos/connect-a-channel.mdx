@@ -275,7 +275,7 @@ conversation:
 
 | `type` | When |
 | --- | --- |
-| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.received` | A person wrote. `message` has its `id`, the `text` and the `attachments`. |
 | `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
 | `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
