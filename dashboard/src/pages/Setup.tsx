@@ -9,7 +9,8 @@ import { BrandMark } from "@/components/admin/BrandMark";
 import { ProviderCatalogPicker, host } from "@/components/admin/ProviderCatalogPicker";
 import { UpstreamModelsPanel } from "@/components/admin/UpstreamModelsPanel";
 import { appConfig } from "@/lib/appConfig";
-import { useCreateCredential, useCreateProvider, useModels, useProviders } from "@/lib/api/config";
+import { useCreateCredential, useCreateProvider, useModels, usePatchCredential, useProviders, useRotateCredential, type UpstreamModelsResponse } from "@/lib/api/config";
+import { api } from "@/lib/api/client";
 import type { CatalogProvider } from "@/lib/api/providerCatalog";
 import { MIN_PASSWORD, useChooseDatabase, useCreateAccount, useFinishSetup, useSetupState, waitForGateway } from "@/lib/api/setup";
 import { fillParams, paramLabel } from "@/pages/Providers";
@@ -209,7 +210,12 @@ function ProviderStep({ onNext, onSkip }: { onNext: (slug: string, name: string)
   const [key, setKey] = useState("");
   const [params, setParams] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const busy = createProvider.isPending || createCredential.isPending;
+  const rotateCredential = useRotateCredential();
+  const patchCredential = usePatchCredential();
+  const qc = useQueryClient();
+  const [made, setMade] = useState<{ slug: string; credential: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const busy = createProvider.isPending || createCredential.isPending || rotateCredential.isPending || checking;
   const providers = useProviders();
   const connected = (providers.data?.rows ?? []).filter((p) => !p.archived_at && p.credential_count > 0);
 
@@ -264,14 +270,32 @@ function ProviderStep({ onNext, onSkip }: { onNext: (slug: string, name: string)
     const value = key.trim();
     if (!local && !value) return setError(`Paste your ${picked.name} key: the gateway needs it to call ${picked.name}.`);
     try {
-      if (!picked.added) {
-        await createProvider.mutateAsync({ slug: picked.slug, name: picked.name, base_url: base || null, compat: picked.compat, env_var: picked.env_var || null, auth_type: "api_key" });
+      let credential = made?.slug === picked.slug ? made.credential : null;
+      if (credential) {
+        await rotateCredential.mutateAsync({ id: credential, raw_value: value || "no-key-needed" });
+        await patchCredential.mutateAsync({ id: credential, status: "active" });
+      } else {
+        if (!picked.added) {
+          await createProvider.mutateAsync({ slug: picked.slug, name: picked.name, base_url: base || null, compat: picked.compat, env_var: picked.env_var || null, auth_type: "api_key" });
+        }
+        credential = (await createCredential.mutateAsync({ provider_slug: picked.slug, label: `${picked.name} key`, raw_value: value || "no-key-needed" })).id;
+        setMade({ slug: picked.slug, credential });
       }
-      await createCredential.mutateAsync({ provider_slug: picked.slug, label: `${picked.name} key`, raw_value: value || "no-key-needed" });
+      setChecking(true);
+      const listed = await api<UpstreamModelsResponse>(`/admin/providers/${encodeURIComponent(picked.slug)}/upstream-models`);
+      const refused = /^upstream_auth_failed_(\d+)$/.exec(listed.reason ?? "");
+      if (refused) {
+        await patchCredential.mutateAsync({ id: credential, status: "disabled" });
+        setError(`${picked.name} refused this key (${refused[1]}). Check it and paste it again.`);
+        return;
+      }
+      qc.setQueryData(["admin", "upstream-models", picked.slug], listed);
       setKey("");
       onNext(picked.slug, picked.name);
     } catch (exc) {
       setError((exc as Error).message);
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -310,7 +334,7 @@ function ProviderStep({ onNext, onSkip }: { onNext: (slug: string, name: string)
       <Footer onSkip={onSkip}>
         <Button type="button" variant="outline" onClick={() => setPicked(null)}>All providers</Button>
         <Button type="submit" disabled={busy} className="gap-1.5">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Add {picked.name}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} {checking ? "Checking the key…" : `Add ${picked.name}`}
         </Button>
       </Footer>
     </form>

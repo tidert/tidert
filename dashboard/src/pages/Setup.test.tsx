@@ -14,6 +14,8 @@ let setupState:
     }
   | undefined;
 const chosen: unknown[] = [];
+const keys: unknown[][] = [];
+let currentKey = "";
 let waited = 0;
 const created: unknown[] = [];
 const finished: boolean[] = [];
@@ -69,11 +71,52 @@ vi.mock("@/lib/api/config", () => ({
   }),
   useCreateCredential: () => ({
     isPending: false,
-    mutateAsync: async () => ({}),
+    mutateAsync: async (b: { raw_value: string }) => {
+      keys.push(["create", b.raw_value]);
+      return { id: "cred-1" };
+    },
+  }),
+  useRotateCredential: () => ({
+    isPending: false,
+    mutateAsync: async (b: { id: string; raw_value: string }) => {
+      keys.push(["rotate", b.id, b.raw_value]);
+    },
+  }),
+  usePatchCredential: () => ({
+    isPending: false,
+    mutateAsync: async (b: { id: string; status: string }) => {
+      keys.push([b.status, b.id]);
+    },
+  }),
+}));
+vi.mock("@/lib/api/client", () => ({
+  api: async () => ({
+    provider_slug: "openai",
+    rows: [],
+    reason: currentKey === "good" ? undefined : "upstream_auth_failed_401",
   }),
 }));
 vi.mock("@/components/admin/ProviderCatalogPicker", () => ({
-  ProviderCatalogPicker: () => <div>catalogue</div>,
+  ProviderCatalogPicker: ({ onPick }: { onPick: (p: unknown) => void }) => (
+    <button
+      onClick={() =>
+        onPick({
+          slug: "openai",
+          name: "OpenAI",
+          group: "lab",
+          compat: "openai",
+          base_url: "https://api.openai.com/v1",
+          env_var: "OPENAI_API_KEY",
+          keys_url: "",
+          docs_url: "",
+          auth: "api_key",
+          added: false,
+        })
+      }
+    >
+      catalogue
+    </button>
+  ),
   host: (u: string) => u,
 }));
 vi.mock("@/components/admin/UpstreamModelsPanel", () => ({
@@ -114,6 +157,7 @@ describe("setup", () => {
     finished.length = 0;
     createError = null;
     chosen.length = 0;
+    keys.length = 0;
     waited = 0;
   });
 
@@ -246,5 +290,34 @@ describe("setup", () => {
     fireEvent.click(screen.getByText("Skip this step"));
     fireEvent.click(await screen.findByText("Open the dashboard"));
     await waitFor(() => expect(finished).toEqual([false]));
+  });
+
+  it("keeps you on the key when the provider refuses it, and replaces it when pasted again", async () => {
+    setupState = { ...setupState!, has_account: true };
+    at("/setup");
+    fireEvent.click(screen.getByText("Continue"));
+    fireEvent.click(screen.getByText("catalogue"));
+    currentKey = "bad";
+    fireEvent.change(screen.getByLabelText("API key"), {
+      target: { value: "bad" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Add OpenAI/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "OpenAI refused this key (401)",
+    );
+    expect(keys).toEqual([
+      ["create", "bad"],
+      ["disabled", "cred-1"],
+    ]);
+    currentKey = "good";
+    fireEvent.change(screen.getByLabelText("API key"), {
+      target: { value: "good" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Add OpenAI/ }));
+    expect(await screen.findByText("models of openai")).toBeTruthy();
+    expect(keys.slice(2)).toEqual([
+      ["rotate", "cred-1", "good"],
+      ["active", "cred-1"],
+    ]);
   });
 });
