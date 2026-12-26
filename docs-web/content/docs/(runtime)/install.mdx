@@ -59,6 +59,10 @@ tide dev
   service: both can run side by side. Logs go to `~/.tide/dev/logs`.
 - **Ports:** it takes 8000 and 8002 when they are free, and else a free port
   that it names. It never stops the program that holds a port.
+- **A model on your machine:** the gateway refuses providers on your own
+  machine or network, except `127.0.0.1:11434`, where Ollama listens. Only that
+  port is opened, not the rest of `127.0.0.1`. `--local-model host:port` names
+  another one (repeat it for several), and `--local-model ""` opens none.
 - **The browser** opens the dashboard with a
   [one-time sign-in link](/docs/gateway/access#a-one-time-sign-in-link-on-this-machine).
   `--no-open` skips the browser; `--print-link` prints that link instead

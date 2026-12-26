@@ -24,9 +24,10 @@ import (
 )
 
 const (
-	RuntimePort = 8000
-	GatewayPort = 8002
-	loopback    = "127.0.0.1"
+	DefaultLocalModel = "127.0.0.1:11434"
+	RuntimePort       = 8000
+	GatewayPort       = 8002
+	loopback          = "127.0.0.1"
 )
 
 type Paths struct {
@@ -203,7 +204,24 @@ func RuntimeEnv(base []string, p Paths) []string {
 	return childEnv(base, map[string]string{"TIDE_DATA_DIR": p.Runtime})
 }
 
-func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int) []string {
+func LocalModels(raw []string) ([]string, error) {
+	out := make([]string, 0, len(raw))
+	for _, e := range raw {
+		e = strings.TrimSpace(e)
+		if e == "" {
+			continue
+		}
+		host, port, err := net.SplitHostPort(e)
+		n, perr := strconv.Atoi(port)
+		if err != nil || host == "" || perr != nil || n <= 0 || n > 65535 {
+			return nil, fmt.Errorf("--local-model %q: give a host and its port, like %s", e, DefaultLocalModel)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int, localModels []string) []string {
 	issuer := URL(runtimePort)
 	issuers, _ := json.Marshal([]map[string]string{{
 		"issuer":   issuer,
@@ -211,13 +229,14 @@ func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int)
 		"audience": "runtime-gateway",
 	}})
 	return childEnv(base, map[string]string{
-		"TIDE_GATEWAY_ADDR":            net.JoinHostPort(loopback, strconv.Itoa(gatewayPort)),
-		"TIDE_GATEWAY_DATABASE_URL":    "sqlite:" + filepath.Join(p.Gateway, "gateway.db"),
-		"TIDE_GATEWAY_ADMIN_KEY":       s.AdminKey,
-		"TIDE_GATEWAY_MASTER_KEY":      s.MasterKey,
-		"TIDE_GATEWAY_INSTANCE_ID":     s.InstanceID,
-		"TIDE_GATEWAY_AUTH_ISSUERS":    string(issuers),
-		"TIDE_GATEWAY_MODAL_PROXY_URL": "",
+		"TIDE_GATEWAY_ADDR":                  net.JoinHostPort(loopback, strconv.Itoa(gatewayPort)),
+		"TIDE_GATEWAY_DATABASE_URL":          "sqlite:" + filepath.Join(p.Gateway, "gateway.db"),
+		"TIDE_GATEWAY_ADMIN_KEY":             s.AdminKey,
+		"TIDE_GATEWAY_MASTER_KEY":            s.MasterKey,
+		"TIDE_GATEWAY_INSTANCE_ID":           s.InstanceID,
+		"TIDE_GATEWAY_AUTH_ISSUERS":          string(issuers),
+		"TIDE_GATEWAY_MODAL_PROXY_URL":       "",
+		"TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS": strings.Join(localModels, ","),
 	})
 }
 

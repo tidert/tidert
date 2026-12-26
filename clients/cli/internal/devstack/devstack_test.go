@@ -103,8 +103,8 @@ func TestRuntimeConfig_ListensOnThisMachineOnly(t *testing.T) {
 func TestChildEnv_DropsInheritedTideSettings(t *testing.T) {
 	p := PathsAt("/d")
 	s := Secrets{AdminKey: "a", MasterKey: "m", InstanceID: "i"}
-	env := strings.Join(GatewayEnv([]string{"PATH=/bin", "TIDE_GATEWAY_ADDR=0.0.0.0:80", "TIDE_GATEWAY_ADMIN_KEY=leaked"}, p, s, 8000, 8013), "\n")
-	if strings.Contains(env, "0.0.0.0") || strings.Contains(env, "leaked") || !strings.Contains(env, "TIDE_GATEWAY_ADDR=127.0.0.1:8013") || !strings.Contains(env, "PATH=/bin") {
+	env := strings.Join(GatewayEnv([]string{"PATH=/bin", "TIDE_GATEWAY_ADDR=0.0.0.0:80", "TIDE_GATEWAY_ADMIN_KEY=leaked", "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=10.0.0.0/8"}, p, s, 8000, 8013, []string{DefaultLocalModel}), "\n")
+	if strings.Contains(env, "0.0.0.0") || strings.Contains(env, "leaked") || strings.Contains(env, "10.0.0.0/8") || !strings.Contains(env, "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=127.0.0.1:11434") || !strings.Contains(env, "TIDE_GATEWAY_ADDR=127.0.0.1:8013") || !strings.Contains(env, "PATH=/bin") {
 		t.Fatal(env)
 	}
 	renv := strings.Join(RuntimeEnv([]string{"TIDE_SERVER__HOST=0.0.0.0", "HOME=/h"}, p), "\n")
@@ -192,5 +192,17 @@ func TestRunning_ForgetsAStackThatIsNotOursAnymore(t *testing.T) {
 	defer cancel()
 	if _, ok := Running(ctx, p, s); ok {
 		t.Fatal("tide dev would reuse a stack that is not its own")
+	}
+}
+
+func TestLocalModels_OpensAPortNeverAWholeAddress(t *testing.T) {
+	got, err := LocalModels([]string{" 127.0.0.1:11434 ", "", "[::1]:8080"})
+	if err != nil || len(got) != 2 || got[0] != "127.0.0.1:11434" {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, bad := range []string{"127.0.0.1", "10.0.0.0/8", "localhost", ":11434", "127.0.0.1:0", "127.0.0.1:x"} {
+		if _, err := LocalModels([]string{bad}); err == nil {
+			t.Fatalf("%q accepted", bad)
+		}
 	}
 }

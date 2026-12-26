@@ -162,7 +162,7 @@ so that a provider URL cannot be used to reach your internal network.
 | Variable | |
 | --- | --- |
 | `TIDE_GATEWAY_ALLOW_LOOPBACK` | `1` allows `127.0.0.1` and `localhost`, for a model on the same machine. |
-| `TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS` | Hosts, IPs or CIDR ranges on your private network that providers may use, separated by commas. |
+| `TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS` | Hosts, IPs or CIDR ranges on your private network that providers may use, separated by commas. An entry with a port, such as `127.0.0.1:11434` or `[::1]:11434`, opens that port alone, not the rest of the address. |
 
 Metadata hosts and the `.internal` and `.local` domains stay blocked whatever
 you set.

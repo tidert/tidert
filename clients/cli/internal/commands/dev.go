@@ -19,6 +19,7 @@ import (
 
 func NewDev() *cobra.Command {
 	var noOpen, printLink bool
+	var localModels []string
 	cmd := &cobra.Command{
 		Use:   "dev",
 		Short: "Start the runtime, the gateway and its dashboard on this machine",
@@ -27,17 +28,23 @@ func NewDev() *cobra.Command {
 			"Run it again while it runs to open the dashboard once more. Ctrl+C stops both.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runDev(cmd.Context(), cmd.OutOrStdout(), devOptions{open: !noOpen, printLink: printLink})
+			models, err := devstack.LocalModels(localModels)
+			if err != nil {
+				return err
+			}
+			return runDev(cmd.Context(), cmd.OutOrStdout(), devOptions{open: !noOpen, printLink: printLink, localModels: models})
 		},
 	}
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "do not open the browser")
+	cmd.Flags().StringSliceVar(&localModels, "local-model", []string{devstack.DefaultLocalModel}, "host:port of a model server on your machine the gateway may call, such as Ollama; repeat it for several, empty for none")
 	cmd.Flags().BoolVar(&printLink, "print-link", false, "print the one-time sign-in link (valid 2 minutes, once)")
 	return cmd
 }
 
 type devOptions struct {
-	open      bool
-	printLink bool
+	open        bool
+	printLink   bool
+	localModels []string
 }
 
 func runDev(ctx context.Context, out io.Writer, o devOptions) error {
@@ -89,7 +96,7 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 		return fmt.Errorf("start tided: %w", err)
 	}
 	defer rt.stop()
-	gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port), filepath.Join(paths.Logs, "gateway.log"))
+	gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port, o.localModels), filepath.Join(paths.Logs, "gateway.log"))
 	if err != nil {
 		return fmt.Errorf("start tide-gateway: %w", err)
 	}

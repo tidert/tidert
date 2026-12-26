@@ -1,6 +1,8 @@
 package safeurl
 
 import (
+	"context"
+	"net"
 	"net/netip"
 	"testing"
 )
@@ -55,6 +57,47 @@ func TestValidateEndpoint_HonoursExplicitPrivateAllowlist(t *testing.T) {
 	}
 	if !IsBlockedAddr(netip.MustParseAddr("64:ff9b::a63:109")) {
 		t.Fatal("expected NAT64 non-allowlisted RFC1918 to be blocked")
+	}
+}
+
+func TestValidateEndpoint_AHostAndPortOpensThatPortOnly(t *testing.T) {
+	t.Setenv(AllowLoopbackEnv, "")
+	t.Setenv(AllowedPrivateHostsEnv, "127.0.0.1:11434,[::1]:11434,localhost:8080")
+
+	for _, ok := range []string{"http://127.0.0.1:11434/v1", "http://[::1]:11434/v1", "http://LOCALHOST:8080/v1"} {
+		if err := ValidateEndpoint(ok, false); err != nil {
+			t.Fatalf("%s: %v", ok, err)
+		}
+	}
+	for _, refused := range []string{"http://127.0.0.1:8000/v1", "http://127.0.0.1/v1", "http://127.0.0.2:11434/v1", "http://localhost:11434/v1", "http://10.0.0.1:11434/v1"} {
+		if err := ValidateEndpoint(refused, false); err == nil {
+			t.Fatalf("%s passed", refused)
+		}
+	}
+}
+
+func TestTransport_DialsOnlyThePinnedPort(t *testing.T) {
+	t.Setenv(AllowLoopbackEnv, "")
+	open := func() (*net.TCPListener, string) {
+		l, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		return l, l.Addr().String()
+	}
+	_, pinned := open()
+	_, other := open()
+	t.Setenv(AllowedPrivateHostsEnv, pinned)
+	dial := NewTransport().DialContext
+	c, err := dial(context.Background(), "tcp", pinned)
+	if err != nil {
+		t.Fatalf("pinned port refused: %v", err)
+	}
+	_ = c.Close()
+	if c, err := dial(context.Background(), "tcp", other); err == nil {
+		_ = c.Close()
+		t.Fatal("another port on the same address was dialled")
 	}
 }
 
