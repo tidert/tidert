@@ -1417,6 +1417,7 @@ components:
           enum: [all]
     AttachmentRef:
       type: object
+      description: A file uploaded with `POST /v1/files`.
       required: [hash]
       properties:
         hash:
@@ -5192,7 +5193,9 @@ paths:
         A reminder, a result. Name a linked `user` or a `sender`, not both. When the platform takes no
         free message (outside its window), give a `template`: it goes out first and the message is
         `waiting` until the person writes. `409 several_senders` when the user has more than one sender
-        on the channel: name one with `sender`.
+        on the channel: name one with `sender`. A `sticker` is a
+        WebP picture. Where the channel has none, a `sticker` goes as a file, a `location` and a `contact`
+        as text, and a `reaction` is refused.
       parameters:
         - $ref: '#/components/parameters/Channel'
       requestBody:
