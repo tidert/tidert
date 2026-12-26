@@ -61,10 +61,22 @@ type Verifier struct {
 	apiKey *APIKeyVerifier
 
 	local *LocalSignIn
+
+	accounts AccountSessions
 }
 
 func (v *Verifier) SetLocalSignIn(l *LocalSignIn) {
 	v.local = l
+}
+
+const AccountSessionPrefix = "tide-session-"
+
+type AccountSessions interface {
+	Session(token string) (username string, expires time.Time, ok bool)
+}
+
+func (v *Verifier) SetAccountSessions(a AccountSessions) {
+	v.accounts = a
 }
 
 // SetAPIKey enables personal-API-key auth. Pass nil to disable.
@@ -196,6 +208,13 @@ func (v *Verifier) Verify(token string) (*Principal, error) {
 			return nil, errors.New("invalid_token: this local session has expired or does not exist")
 		}
 		return &Principal{UserID: "admin", Roles: []string{"admin"}, TokenType: "local_session", ExpiresAt: exp.Unix()}, nil
+	}
+	if v.accounts != nil && strings.HasPrefix(token, AccountSessionPrefix) {
+		username, exp, ok := v.accounts.Session(token)
+		if !ok {
+			return nil, errors.New("invalid_token: this session has expired or was signed out")
+		}
+		return &Principal{UserID: "account:" + username, Email: username, Roles: []string{"admin"}, TokenType: "password_session", ExpiresAt: exp.Unix()}, nil
 	}
 	if v.apiKey != nil && strings.HasPrefix(token, APIKeyPrefix) {
 		return v.apiKey.Verify(token)

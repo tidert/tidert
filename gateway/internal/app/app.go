@@ -21,6 +21,7 @@ import (
 	"github.com/rs/zerolog/log"
 
 	"github.com/tidert/tidert/gateway/internal/account"
+	"github.com/tidert/tidert/gateway/internal/accounts"
 	"github.com/tidert/tidert/gateway/internal/audit"
 	"github.com/tidert/tidert/gateway/internal/auth"
 	"github.com/tidert/tidert/gateway/internal/background"
@@ -204,6 +205,11 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		}
 	} else if !config.ListensLocally(cfg.ListenAddr) {
 		return nil, fmt.Errorf("authentication is off but the gateway listens on %q, reachable from the network: anyone could use the provider keys and the admin; listen on 127.0.0.1 or configure authentication", cfg.ListenAddr)
+	}
+	var dashboardAccounts *accounts.Store
+	if verifier != nil && pool != nil {
+		dashboardAccounts = accounts.New(pool)
+		verifier.SetAccountSessions(dashboardAccounts)
 	}
 	var localSignIn *auth.LocalSignIn
 	if verifier != nil && config.ListensLocally(cfg.ListenAddr) {
@@ -491,6 +497,7 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		Client:        account.NewClient(client, acc),
 		Verifier:      verifier,
 		LocalSignIn:   localSignIn,
+		Accounts:      dashboardAccounts,
 		Limiter:       limiter,
 		IPLimiter:     ipLimiter,
 		Recorder:      recorder,
