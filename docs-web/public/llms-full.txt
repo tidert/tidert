@@ -4663,6 +4663,8 @@ those that drifted.
 | `TIDE_GATEWAY_PROVIDER_CONCURRENCY` | 10000 | The most calls in flight per provider, on one instance. The calls above it wait. A provider starts with room for 500 and grows on its own, so memory is used only under load. |
 | `TIDE_GATEWAY_PROVIDER_BUFFER_SIZE` | 5000 | Calls waiting per provider. |
 | `TIDE_GATEWAY_PROVIDER_MAX_CONNS_PER_HOST` | 10000 | Open connections per provider host. 10000 is also the maximum. |
+| `TIDE_GATEWAY_PROVIDER_TIMEOUT_S` | 300 | The longest one call to a provider may last, in seconds, and the highest `response_timeout_ms` a [category](/docs/gateway/models-and-routing#categories) may set. |
+| `TIDE_GATEWAY_PROVIDER_CONNECT_TIMEOUT_MS` | 5000 | The longest the gateway waits to reach a provider host, DNS lookup included. A host that does not accept by then counts as a failure and the call goes to the next route. |
 | `TIDE_GATEWAY_BIFROST_POOL_SIZE` | 5000 | Request objects prepared in advance, to avoid allocating under load. |
 | `TIDE_GATEWAY_CREDENTIAL_CACHE_TTL_S` | 60 | How long a decrypted provider key stays cached. A rotated key is used after at most this long. |
 | `TIDE_GATEWAY_APP_URL` | | Sent to OpenRouter as `HTTP-Referer`, so your app shows in its rankings. |
@@ -5124,8 +5126,21 @@ they answer again. You can also act by hand:
 | Make primary | Moves it to priority 0. |
 
 With a `pro` primary route pointing at an unreachable host and a working route
-behind it, the first three calls answer with `X-Runtime-Attempts: 3`; from the
+behind it, the first three calls answer with `X-Runtime-Attempts: 2`; from the
 fourth, the dead route is blocked and calls answer in one attempt.
+
+A provider that accepts the connection and then sends nothing is cut off too,
+so a call never waits on a dead route:
+
+- **Streamed calls** wait at most `first_token_timeout_ms` (30 s by default) for
+  the provider's first token, then go to the next route. The last route is
+  never cut off: with nowhere left to go, its answer is still worth waiting for.
+- **Calls that are not streamed** get their whole answer at once, so the time a
+  long answer takes cannot be told from a dead provider. They are bounded by
+  `response_timeout_ms` (300 s by default). For a fast hand-over on these
+  calls, turn on the race below.
+
+Both are set per [category](#categories).
 
 ## Categories
 
@@ -5143,6 +5158,24 @@ Free keys are blocked on their first error and the gateway moves on, trying up
 to 10 alternatives, so that a rate-limited free key never reaches the caller.
 Paid keys are given more chances before they are set aside. You can edit these
 values and add your own categories.
+
+A category also sets how long its keys may keep a caller waiting:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `first_token_timeout_ms` | 30000 | A streamed call with no first token by then goes to the next route. 0 means no limit. |
+| `response_timeout_ms` | 300000 | The longest a call that is not streamed may take. It cannot exceed `TIDE_GATEWAY_PROVIDER_TIMEOUT_S`. |
+| `auto_race` | off, on for `free` | Races the routes of a call that is not streamed, see below. |
+| `race_after_ms` | 0 | With `auto_race`, how long the first route runs alone before the next one starts. |
+| `max_inflight` | 0 | The most calls a key serves at once; above it, calls go to the next route. 0 means no limit. |
+
+With `auto_race`, the first route starts alone; if it has not answered after
+`race_after_ms`, the next route starts beside it, the first answer is returned
+and the other call is cancelled. A route that fails hands over at once. With
+`race_after_ms` at 0, both start together. A cancelled call may still be
+charged by its provider for what it had already generated, so a race costs
+more than a plain call; it is on by default only for `free` keys. A call can
+also ask for a race of up to 4 routes with the `X-Runtime-Race-Count` header.
 
 Plans use categories to decide which keys their users may consume: see
 [Plans and quotas](/docs/gateway/plans-and-quotas).
@@ -5498,7 +5531,33 @@ A plan can also set:
 | `messages_per_session` | How many messages one conversation may have. See [Limits on one conversation](#limits-on-one-conversation). |
 | `session_duration_seconds` | How long one conversation may last from its first call. |
 | `prepaid_only` | Calls are only served while the user's prepaid wallet has money. |
-| `models` | Different limits per model alias, for example a tighter cap on an expensive model. |
+| `models` | Limits for one model alias. See [Limits per model](#limits-per-model). |
+
+## Limits per model
+
+`models` gives a model alias its own limits, with the same metrics, windows
+and short form as the plan:
+
+```json
+{
+  "requests": {"per_day": 1000},
+  "models": {
+    "big": {"requests": {"per_day": 50}, "cost_usd": {"per_month": 20}}
+  }
+}
+```
+
+Here a user makes up to 1000 calls a day, of which at most 50 to `big`. A
+model's limits count only the calls served by that alias, through every
+route: `/v1/chat/completions`, `/v1/messages`, `/v1/responses` and
+`/v1/embeddings`. They hold even when the user's wallet pays past the plan.
+Calls still running count against them, so a burst of parallel calls cannot
+pass them.
+
+A call to a model over its limit tries the fallbacks the call lists in
+`models`, as a call to an unknown model does. With none left it gets `429`
+with `"reason": "model_quota_exceeded"` and the alias in `detail.model`.
+Answers served from the response cache cost nothing and are not counted.
 
 ## Conversations open at once
 
@@ -6765,8 +6824,19 @@ of your terminal.
 | Optional setting | Default | |
 | --- | --- | --- |
 | `list_button` | `Choose` | The label of the button that opens a list of choices |
-| `api_version` | `v27.0` | The version of Meta's Graph API |
+| `api_version` | `v27.0` | The version of Meta's Graph API: see [Versions of Meta's API](#versions-of-metas-api) |
 | `api_base` | `https://graph.facebook.com` | Another address, for tests |
+
+### Versions of Meta's API
+
+Each release of TideRT is written for one version of Meta's Graph API, and uses it unless you set `api_version`. Leave it out
+to move to a newer version with TideRT. Set it to keep a version while you test, or to try a newer one on one number first:
+each provider has its own.
+
+Meta keeps a version for about two years. A version that has expired still answers, with a newer one in its place, and the
+answers may change. The channel compares the version that Meta says it used with the one you asked for, and writes one line
+in the runtime's log when they differ. The dates are in
+[Meta's changelog](https://developers.facebook.com/docs/graph-api/changelog/).
 
 ## 3. Give Meta the address
 

@@ -138,6 +138,7 @@ type BlockInfo struct {
 	Reason       string
 	Metric       string
 	Window       string
+	Model        string
 	Limit        float64
 	Actual       float64
 }

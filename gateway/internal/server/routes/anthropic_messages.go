@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -268,6 +269,11 @@ func (h *ChatHandler) Messages(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("model %q is unknown", chatReq.Model))
 		return
 	}
+	releaseModel, admitted := h.admitModel(w, r, ctxOut, requestedModel, resolvedModel)
+	if !admitted {
+		return
+	}
+	defer releaseModel()
 	if blocked, ok := ctxOut.Value(routeBlockedByPlanKey).(planBlockInfo); ok {
 		writeAnthropicError(w, http.StatusForbidden, "permission_error",
 			fmt.Sprintf("plan '%s' does not allow access to provider '%s' for model '%s'", blocked.PlanID, blocked.Provider, blocked.Alias))
@@ -1076,12 +1082,15 @@ func (h *ChatHandler) handleAnthropicStream(
 	requestedModel string,
 	attr chatAttr,
 ) {
-	stream, bfErr, servingCredID := h.openStreamWithFailover(r, ctx, req, resolved)
+	opened, bfErr := h.openStreamWithFailover(r, ctx, req, resolved)
 	if bfErr != nil {
 		h.recordError(r, req, started, bfErr, resolved, attr)
 		writeAnthropicBifrostError(w, bfErr)
 		return
 	}
+	defer opened.release()
+	stream, servingCredID := opened.stream, opened.credID
+	src := opened.source()
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -1108,10 +1117,10 @@ func (h *ChatHandler) handleAnthropicStream(
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.Header().Set("Connection", "keep-alive")
 	if servingCredID != "" {
-		if req.Provider != "" {
-			w.Header().Set("X-Runtime-Provider", string(req.Provider))
+		if opened.provider != "" {
+			w.Header().Set("X-Runtime-Provider", opened.provider)
 		}
-		w.Header().Set("X-Runtime-Attempts", "1")
+		w.Header().Set("X-Runtime-Attempts", strconv.Itoa(opened.attempts))
 	}
 	w.WriteHeader(http.StatusOK)
 
@@ -1170,7 +1179,8 @@ func (h *ChatHandler) handleAnthropicStream(
 			log.Debug().Msg("client disconnected mid-stream")
 			h.recordStreamEnd(r, req, started, acc, &generated, "client_disconnect", resolved, attr, nil)
 			return
-		case chunk, ok := <-stream:
+		case chunk, ok := <-src:
+			src = stream
 			if !ok {
 				if !finishReasonSeen {
 					_ = writeAnthropicSSEError(w, "api_error", "upstream connection closed before completion")
