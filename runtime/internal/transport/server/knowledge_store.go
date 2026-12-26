@@ -23,7 +23,7 @@ func knowledgeBackend(cfg *config.Config) map[string]any {
 		dsn = cfg.Database.DSN
 	}
 	out := map[string]any{"type": kind}
-	for k, val := range map[string]string{"url": v.URL, "api_key": v.APIKey, "dsn": dsn, "index_name": v.IndexName} {
+	for k, val := range map[string]string{"url": v.URL, "api_key": v.APIKey, "dsn": dsn, "index_name": v.IndexName, "tenant": v.Tenant, "database": v.Database} {
 		if strings.TrimSpace(val) != "" {
 			out[k] = val
 		}

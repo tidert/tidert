@@ -135,10 +135,12 @@ mcp:
 # it also starts the embeddings worker.
 # knowledge:
 #   vector:
-#     type: postgres            # qdrant, postgres (pgvector) or elasticsearch
+#     type: postgres            # qdrant, postgres (pgvector), elasticsearch or chroma
 #     # dsn: postgres://...     # empty with postgres = the database above
 #     # url: http://127.0.0.1:6334
 #     # api_key: ...
+#     # tenant: default_tenant      # chroma only
+#     # database: default_database # chroma only
 
 # Tool search: an optional decision model reorders the best candidates of each search (docs: Tool search).
 # Off by default. When on, every search sends its text and the candidates' names and descriptions to url.

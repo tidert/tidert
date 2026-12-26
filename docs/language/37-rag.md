@@ -37,7 +37,7 @@ module config). Important groups from `Config` in Go:
 | Area | Notes |
 |------|-------|
 | `embedding_model` | String shortcut or `{id, dimensions, pooling}` |
-| `backend` | Vector store settings (Qdrant / pgvector / Elasticsearch appear in code) |
+| `backend` | Vector store settings (Qdrant, pgvector, Elasticsearch or Chroma) |
 | `pipeline` / `chunking` / `citations` / `cache` / `acl` | Retrieval and safety knobs |
 | `sources` | File, DB, web, kafka-style source entries for the indexer |
 | `auto_index` | `on_start`, `schedule` (cron string for indexer triggers) |

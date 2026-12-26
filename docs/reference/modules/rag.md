@@ -61,6 +61,46 @@ tools:
         tools: [query, create_knowledge_base, ingest, ingest_file, list_knowledge_bases]
 ```
 
+## Chroma vector backend
+
+Use a Chroma server with the v2 HTTP API and array metadata support (the
+integration fixture uses `chromadb/chroma:1.5.9`). TideRT computes embeddings;
+Chroma stores the vectors and performs cosine retrieval. Hybrid retrieval uses
+TideRT's local BM25 index, rebuilt from stored documents when necessary.
+
+```yaml
+tools:
+  modules:
+    rag:
+      config:
+        backend:
+          type: chroma
+          url: http://localhost:8000
+          tenant: default_tenant
+          database: default_database
+          # Optional, for authenticated deployments:
+          # api_key: "{{secret.CHROMA_API_KEY}}"
+```
+
+The tenant and database must exist; use a dedicated database for TideRT.
+The backend honors the runtime egress guard; in managed environments configure
+a reachable HTTPS endpoint rather than a loopback/private address.
+For a local disposable integration environment:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8000 chromadb/chroma:1.5.9
+# In another terminal, from runtime/:
+CHROMA_URL=http://localhost:8000 go test ./internal/infrastructure/modules/rag -run '^TestChroma_' -count=1
+# Optional daemon scenario with scripted model and deterministic embeddings:
+make build
+CHROMA_URL=http://localhost:8000 TIDE_E2E_BIN=$PWD/bin go test -tags e2e ./e2e -run '^TestKnowledge_ChromaIndexAFolderThenAnswerFromIt$' -count=1
+```
+
+The same settings (`type`, `url`, `tenant`, `database`, optional `api_key`)
+can instead be set under `knowledge.vector` in the runtime configuration,
+so apps without a backend override use Chroma automatically.
+
 ## Related
 
 - Longer YAML / concepts: [Knowledge bases](../../language/37-rag.md)
+- Shared vector store: [Runtime configuration](../../deployment/runtime-config.md)

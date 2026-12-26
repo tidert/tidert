@@ -79,7 +79,7 @@ func (d *Daemon) kbBackendReady(w http.ResponseWriter) bool {
 	}
 	writeError(w, http.StatusServiceUnavailable, "embeddings_unavailable",
 		"Knowledge bases need a vector database: set knowledge.vector in the runtime config "+
-			"(type qdrant, postgres or elasticsearch, and its url or dsn), then restart the runtime.")
+			"(type qdrant, postgres, elasticsearch or chroma, and its url or dsn), then restart the runtime.")
 	return false
 }
 

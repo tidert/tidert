@@ -5,7 +5,7 @@ sidebar_label: "Advanced 21: Knowledge base"
 
 The `rag` module ships a complete retrieval-augmented
 generation pipeline: pluggable vector backend (Qdrant,
-pgvector, Elasticsearch),
+pgvector, Elasticsearch, Chroma),
 embeddings worker embeddings, hybrid search (semantic + BM25),
 chunking, cache, and citations. This tutorial walks the
 agent through the **bootstrap → ingest → query → answer
@@ -94,7 +94,7 @@ tools:
   port is mapped to `6334`). There is no in-memory mode: with no
   server running, every rag tool fails with `connection refused`.
   For a local try, `docker run -p 6334:6334 qdrant/qdrant`.
-  `pgvector` and `elasticsearch` are the other backends.
+  `pgvector`, `elasticsearch` and `chroma` are the other backends.
 - **The embeddings worker.** `tide-worker-embeddings` turns text
   into vectors. The Linux release ships it next to `tided`;
   without it, ingesting fails with `embed: embeddings unavailable`

@@ -16,7 +16,20 @@ func TestKnowledge_IndexAFolderThenAnswerFromIt(t *testing.T) {
 	if dsn == "" {
 		t.Skip("TIDE_E2E_PGVECTOR_DSN is not set: a Postgres with the vector extension")
 	}
-	rt := startRuntimeWith(t, "knowledge:\n  vector:\n    type: postgres\n    dsn: \""+dsn+"\"\n")
+	knowledgeIndexFolder(t, "knowledge:\n  vector:\n    type: postgres\n    dsn: \""+dsn+"\"\n")
+}
+
+func TestKnowledge_ChromaIndexAFolderThenAnswerFromIt(t *testing.T) {
+	address := os.Getenv("CHROMA_URL")
+	if address == "" {
+		t.Skip("set CHROMA_URL to a Chroma 1.5.9 server")
+	}
+	knowledgeIndexFolder(t, "knowledge:\n  vector:\n    type: chroma\n    url: \""+address+"\"\nworkers:\n  embeddings:\n    backend: deterministic\n")
+}
+
+func knowledgeIndexFolder(t *testing.T, extra string) {
+	t.Helper()
+	rt := startRuntimeWith(t, extra)
 	files := map[string]string{
 		"pricing.md":    "# Pricing notes\n\nStarter: $29/month, 1 user. Team: $99/month, 5 users. Annual plans get 20% off. We do not offer free trials.\n",
 		"onboarding.md": "# Onboarding flow\n\nSignup, email verification (the link expires in 24h), workspace creation, then invite teammates.\n",

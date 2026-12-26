@@ -925,7 +925,7 @@ type Knowledge struct {
 }
 
 // VectorStore is a vector database the runtime connects to. Type is qdrant,
-// postgres (pgvector) or elasticsearch. A postgres store with no DSN uses the
+// postgres (pgvector), elasticsearch or chroma. A postgres store with no DSN uses the
 // runtime's own database.
 func (v VectorStore) validate(dbDriver string) error {
 	kind := strings.ToLower(strings.TrimSpace(v.Type))
@@ -937,12 +937,12 @@ func (v VectorStore) validate(dbDriver string) error {
 			switch strings.ToLower(strings.TrimSpace(dbDriver)) {
 			case "postgres", "postgresql", "pg", "pgvector":
 			default:
-				return fmt.Errorf("config: knowledge.vector.type is postgres with no dsn, so it would use the runtime's own database, which is %q, not Postgres: set knowledge.vector.dsn to a Postgres database with pgvector, or use qdrant or elasticsearch", dbDriver)
+				return fmt.Errorf("config: knowledge.vector.type is postgres with no dsn, so it would use the runtime's own database, which is %q, not Postgres: set knowledge.vector.dsn to a Postgres database with pgvector, or use qdrant, elasticsearch or chroma", dbDriver)
 			}
 		}
-	case "qdrant", "elasticsearch", "elastic", "es":
+	case "qdrant", "elasticsearch", "elastic", "es", "chroma":
 	default:
-		return fmt.Errorf("config: knowledge.vector.type %q is not one of postgres, qdrant, elasticsearch", v.Type)
+		return fmt.Errorf("config: knowledge.vector.type %q is not one of postgres, qdrant, elasticsearch, chroma", v.Type)
 	}
 	return nil
 }
@@ -953,6 +953,8 @@ type VectorStore struct {
 	APIKey    string `koanf:"api_key"`
 	DSN       string `koanf:"dsn"`
 	IndexName string `koanf:"index_name"`
+	Tenant    string `koanf:"tenant"`
+	Database  string `koanf:"database"`
 }
 
 // Guard configures the decision model that judges the calls of the apps that declare security.guard. Nothing is sent to
