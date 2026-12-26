@@ -16,8 +16,10 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +61,42 @@ func PathsAt(root string) Paths {
 func (p Paths) StateFile() string     { return filepath.Join(p.Root, "dev.json") }
 func (p Paths) RuntimeConfig() string { return filepath.Join(p.Runtime, "config.yaml") }
 func (p Paths) SigningKey() string    { return filepath.Join(p.Runtime, "gateway-signing-key.pem") }
+func (p Paths) DatabaseFile() string  { return p.secret("gateway-database-url") }
+
+func GatewayDatabase(p Paths) (string, error) {
+	file := p.DatabaseFile()
+	st, err := os.Stat(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "sqlite:" + filepath.Join(p.Gateway, "gateway.db"), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if st.Mode().Perm()&0o077 != 0 && runtime.GOOS != "windows" {
+		return "", fmt.Errorf("%s can be read by other users of this machine (mode %o): run chmod 600 %s", file, st.Mode().Perm(), file)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return "", err
+	}
+	dsn := strings.TrimSpace(string(raw))
+	if !strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://") {
+		return "", fmt.Errorf("%s holds no Postgres address: delete it to go back to SQLite", file)
+	}
+	return dsn, nil
+}
+
+func DescribeDatabase(dsn string) string {
+	if strings.HasPrefix(dsn, "sqlite:") {
+		return "SQLite"
+	}
+	u, err := url.Parse(dsn)
+	if err != nil || u.Host == "" {
+		return "Postgres"
+	}
+	return "Postgres on " + u.Host + u.Path
+}
+
 func (p Paths) secret(name string) string {
 	return filepath.Join(p.Secrets, name)
 }
@@ -275,7 +313,7 @@ func LocalModels(raw []string) ([]string, error) {
 	return out, nil
 }
 
-func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int, localModels []string) []string {
+func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int, localModels []string, database string) []string {
 	issuer := URL(runtimePort)
 	issuers, _ := json.Marshal([]map[string]string{{
 		"issuer":   issuer,
@@ -284,7 +322,8 @@ func GatewayEnv(base []string, p Paths, s Secrets, runtimePort, gatewayPort int,
 	}})
 	return childEnv(base, map[string]string{
 		"TIDE_GATEWAY_ADDR":                  net.JoinHostPort(loopback, strconv.Itoa(gatewayPort)),
-		"TIDE_GATEWAY_DATABASE_URL":          "sqlite:" + filepath.Join(p.Gateway, "gateway.db"),
+		"TIDE_GATEWAY_DATABASE_URL":          database,
+		"TIDE_GATEWAY_SETUP_DATABASE_FILE":   p.DatabaseFile(),
 		"TIDE_GATEWAY_ADMIN_KEY":             s.AdminKey,
 		"TIDE_GATEWAY_MASTER_KEY":            s.MasterKey,
 		"TIDE_GATEWAY_INSTANCE_ID":           s.InstanceID,

@@ -29,13 +29,13 @@ describe("ProviderCatalogPicker", () => {
     const picked: CatalogProvider[] = [];
     let custom = 0;
     render(<ProviderCatalogPicker onPick={(x) => picked.push(x)} onCustom={() => custom++} />);
-    expect(screen.getByPlaceholderText("Search 3 proven providers…")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search 3 providers…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /OpenAI/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /OpenAI/ })).toHaveTextContent("Added");
     fireEvent.click(screen.getByRole("button", { name: /Groq/ }));
     expect(picked.map((x) => x.slug)).toEqual(["groq"]);
     fireEvent.change(screen.getByLabelText("Search providers"), { target: { value: "nothing-like-this" } });
-    expect(screen.getByText(/No proven provider matches/)).toBeInTheDocument();
+    expect(screen.getByText(/No provider matches/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /set up by hand/ }));
     expect(custom).toBe(1);
   });
@@ -48,10 +48,12 @@ describe("ProviderCatalogPicker", () => {
     expect(screen.getByRole("button", { name: /Groq/ })).not.toHaveTextContent("Tools");
   });
 
-  it("still lists a provider whose proof the gateway does not send", () => {
-    rows.push(p({ slug: "older", name: "Older gateway", proven: undefined }));
+  it("lists an untested provider and says it is not tested", () => {
+    rows.push(p({ slug: "fresh", name: "Fresh", proven: undefined }));
     render(<ProviderCatalogPicker onPick={() => {}} onCustom={() => {}} />);
-    expect(screen.getByRole("button", { name: /Older gateway/ })).toBeInTheDocument();
+    const card = screen.getByRole("button", { name: /Fresh/ });
+    expect(card).toHaveTextContent("Not tested yet");
+    expect(screen.getByRole("button", { name: /Ollama/ })).not.toHaveTextContent("Not tested yet");
     rows.pop();
   });
 });

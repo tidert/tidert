@@ -1,3 +1,4 @@
+import { unitPrice } from "@/lib/spend";
 import { dur, exactMs } from "@/lib/traces/format";
 import { useEffect, useMemo, useState } from "react";
 import { GetStarted, PrimaryButton } from "@/components/admin/GetStarted";
@@ -103,7 +104,7 @@ const KIND_BADGE_CLASS: Record<ModelKind, string> = {
   embedding: "bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30",
 };
 
-const fmtCost = (perK: number) => (perK === 0 ? "—" : `$${perK.toFixed(4)}/1k`);
+const fmtCost = unitPrice;
 const fmtAudioCost = (perMin: number) =>
   perMin === 0 ? "—" : `$${perMin.toFixed(5)}/min`;
 const fmtMult = (mult: number) =>

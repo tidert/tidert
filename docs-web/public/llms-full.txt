@@ -4552,9 +4552,71 @@ removes the code from the address at once and trades it for a session.
   (`Forwarded` or `X-Forwarded-*`). A website that points its own name at
   `127.0.0.1` therefore gets `403`.
 - The session lasts 8 hours and has the admin's rights. It lives in the
-  gateway's memory: a restart ends it. At most 16 codes can wait at once.
+  gateway's memory: a restart ends it, except the restart `tide dev` makes
+  when the setup changes the database, across which it keeps the sessions'
+  SHA-256 in a file only you can read, deleted as soon as it is read. At most
+  16 codes can wait at once.
 
 A gateway that listens on the network has neither route.
+
+## A username and a password
+
+The dashboard can have one account, created during the
+[setup](#the-first-launch-setup). Once it exists, the sign-in screen asks for
+its username and password first; the admin key and the identity provider stay
+below.
+
+- The password takes 12 to 256 characters. The gateway keeps only its
+  argon2id hash (19 MiB, 2 passes, a random salt).
+- After 5 failures in 15 minutes for one username, or from one address,
+  sign-in answers `429` with `Retry-After: 900`. An unknown username takes as
+  long to refuse as a wrong password.
+- A session lasts 12 hours and has the admin's rights. The gateway keeps only
+  its SHA-256; signing out ends it at once.
+- A second account cannot be created: the first one wins, even when two
+  requests race.
+
+```bash
+curl -s -X POST http://127.0.0.1:8002/auth/password/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"…"}'
+```
+
+```json
+{"token": "tide-session-…", "expires_at": "2026-12-27T06:00:00Z", "expires_in": 43200}
+```
+
+## The first-launch setup
+
+Until it is finished, every page of the dashboard opens `/setup` once you are
+signed in. With `tide dev` that is the one-time link, so the first launch
+lands on it. On a server, sign in with the admin key first: no visitor can
+reach the setup before the administrator.
+
+1. **Its database**, only under `tide dev`: SQLite in `~/.tide/dev`, or a
+   Postgres address. The address is tested before it is saved, in
+   `~/.tide/dev/secrets/gateway-database-url`, readable by you alone; the
+   gateway then restarts on it, empty, and the dashboard stays signed in.
+   Elsewhere the database is `TIDE_GATEWAY_DATABASE_URL`, set where the
+   gateway starts, and the step is not shown.
+2. **Your account**: a username and a password.
+3. **A provider** from the catalogue, with its key. A server on this machine
+   such as Ollama needs none.
+4. **Its models**: the ones the provider lists, added with their price.
+
+Every step can be skipped, and **Skip setup** skips all of them. Settings →
+**Run setup again** opens it once more; what is set stays.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /setup/status` | anyone | `{"finished", "password_sign_in"}`, nothing more |
+| `GET /admin/setup` | admin | finished or skipped, whether an account exists, the database driver |
+| `POST /admin/setup/account` | admin | `{"username", "password"}`; `409` once an account exists |
+| `POST /admin/setup/database` | admin | `{"driver": "sqlite" \| "postgres", "url"}`, under `tide dev` and before the setup ends; `409` otherwise |
+| `POST /admin/setup/finish` | admin | `{"skipped": false}` |
+| `POST /admin/setup/reopen` | admin | opens the setup again |
+| `POST /auth/password/login` | anyone | `{"username", "password"}` |
+| `POST /auth/password/logout` | the session | ends it |
 
 
 ========================================================================
@@ -4597,6 +4659,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `TIDE_INSTANCE_ID` | host name | Name of this instance in the admin API, to tell instances apart. |
 | `TIDE_GATEWAY_INSTANCE_ID` | unset | Given back by `/healthz` as `instance`, so a program that started this gateway can check that the one answering on its port is its own. `tide dev` draws one at random. |
+| `TIDE_GATEWAY_SETUP_DATABASE_FILE` | unset | Set by `tide dev` alone: the file where the [setup](/docs/gateway/access#the-first-launch-setup) saves the database it picks, after which the gateway exits with code 3 for `tide dev` to start it again. Unset, the setup cannot change the database. |
 
 ## Behind a reverse proxy
 
@@ -5145,7 +5208,7 @@ Every change takes effect on the next request, without a restart.
 
 ![Providers](/img/gateway/providers.webp)
 
-### Proven providers
+### The provider catalogue
 
 **New provider** opens a catalogue of providers whose address, dialect and
 key variable are already set. Pick one, paste its key if it needs one, and
@@ -5153,8 +5216,8 @@ create it: its models are listed right away. A provider whose address holds
 your account, such as Cloudflare Workers AI, also asks for that account ID. Nothing is added until you pick
 it, and you can change any field before creating it.
 
-The catalogue only lists a provider once it has been proven through the
-gateway with a real key and a real model. Each card shows what was proven:
+Providers proven through the gateway with a real key and a real model come
+first, and each card shows what was proven:
 
 | Tag | What was checked |
 | --- | --- |
@@ -5167,12 +5230,17 @@ gateway with a real key and a real model. Each card shows what was proven:
 
 A tag that is missing was not proven: the provider, or the model it was
 tested with, did not do it through the gateway. The proof keeps the date and
-the model. `gateway/internal/providercatalog/providers.json` also holds
-providers that are set up but not proven yet; they stay out of the list until
-someone proves them.
+the model.
 
-`GET /admin/providers/catalog` returns the proven providers, each with its
-`proven` record and `added: true` once a provider with its slug exists.
+The others are marked **Not tested yet**: their address and dialect come from
+their own documentation, and every address answered a call without a key by
+asking for one, but no call has gone through the gateway with a key yet. Test
+one with your key in Settings → Diagnostics.
+
+`GET /admin/providers/catalog` returns every provider of
+`gateway/internal/providercatalog/providers.json`, the proven ones first, each
+with its `proven` record when it has one and `added: true` once a provider
+with its slug exists.
 
 Another provider can still be set up by hand.
 
@@ -9993,6 +10061,9 @@ tide dev
   own:** the gateway must give the instance id it was started with, and the
   runtime must publish the key `tide dev` holds. Anything else on those ports
   stops it.
+- **The first launch** opens the [setup](/docs/gateway/access#the-first-launch-setup):
+  the gateway's database (SQLite by default, or your Postgres), your account,
+  a first provider with its key, then its models. Every step can be skipped.
 - **Run it again** while it runs: it opens the dashboard once more. Ctrl+C
   stops both. `tide status` and `tide chat` find its runtime without any
   setting.

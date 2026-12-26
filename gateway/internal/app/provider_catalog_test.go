@@ -24,13 +24,25 @@ func TestProviderCatalog_ListsOnlyProvenProvidersAndWhichAreAdded(t *testing.T) 
 		return m
 	}
 	before := read()
-	offered := providercatalog.Offered()
-	if len(before) != len(offered) {
-		t.Fatalf("the catalogue must list exactly the proven providers: %d listed, %d proven", len(before), len(offered))
+	offered := providercatalog.Listed()
+	if len(before) != len(providercatalog.All()) {
+		t.Fatalf("the catalogue must list every provider: %d listed, %d in it", len(before), len(providercatalog.All()))
 	}
 	for _, p := range providercatalog.All() {
-		if _, listed := before[p.Slug]; listed != p.Offered() {
-			t.Fatalf("%s: listed %v, proven %v", p.Slug, listed, p.Offered())
+		got, listed := before[p.Slug]
+		if !listed {
+			t.Fatalf("%s is not listed", p.Slug)
+		}
+		if (got["proven"] != nil) != (p.Proven != nil) {
+			t.Fatalf("%s: proof shown %v, proof held %v", p.Slug, got["proven"] != nil, p.Proven != nil)
+		}
+	}
+	seenUntested := false
+	for _, p := range offered {
+		if !p.Tested() {
+			seenUntested = true
+		} else if seenUntested {
+			t.Fatalf("%s is tested but listed after an untested provider", p.Slug)
 		}
 	}
 	if len(offered) == 0 {

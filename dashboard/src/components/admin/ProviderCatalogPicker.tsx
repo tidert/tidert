@@ -40,7 +40,7 @@ export function ProviderCatalogPicker({ onPick, onCustom }: { onPick: (p: Catalo
     <div className="grid gap-3">
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog.data ? `Search ${catalog.data.providers.length} proven provider${catalog.data.providers.length === 1 ? "" : "s"}…` : "Search providers…"} aria-label="Search providers" className="pl-8" />
+        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog.data ? `Search ${catalog.data.providers.length} provider${catalog.data.providers.length === 1 ? "" : "s"}…` : "Search providers…"} aria-label="Search providers" className="pl-8" />
       </div>
       <div role="tablist" aria-label="Kind of provider" className="flex flex-wrap gap-1.5">
         {GROUPS.map((g) => (
@@ -59,7 +59,7 @@ export function ProviderCatalogPicker({ onPick, onCustom }: { onPick: (p: Catalo
       {catalog.error ? (
         <p role="alert" className="text-sm text-destructive">{(catalog.error as Error).message}</p>
       ) : (
-        <div className="grid max-h-[50vh] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+        <div className="grid max-h-[max(12rem,calc(100dvh-33rem))] grid-cols-1 content-start gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
           {catalog.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
           {rows.map((p) => (
             <button
@@ -67,26 +67,29 @@ export function ProviderCatalogPicker({ onPick, onCustom }: { onPick: (p: Catalo
               type="button"
               disabled={p.added}
               onClick={() => onPick(p)}
-              className="flex items-start justify-between gap-2 rounded-lg border border-border px-3 py-2.5 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
+              className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{p.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{host(p.base_url)}</span>
-                {p.proven && (
-                <span className="mt-1 flex flex-wrap gap-1" title={`Proven through the gateway on ${p.proven.date} with ${p.proven.model}`}>
+              </span>
+              {p.added ? (
+                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Added</span>
+              ) : p.proven ? (
+                <span className="flex shrink-0 flex-wrap justify-end gap-1" title={`Proven through the gateway on ${p.proven.date} with ${p.proven.model}`}>
                   {(p.proven.features ?? []).map((f) => (
                     <span key={f} className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{FEATURE_LABELS[f] ?? f}</span>
                   ))}
                 </span>
-                )}
-              </span>
-              {p.added && <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Check className="h-3 w-3" />Added</span>}
+              ) : (
+                <span className="shrink-0 rounded border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground" title="Set up from its documentation; no call has gone through the gateway yet">Not tested yet</span>
+              )}
             </button>
           ))}
-          {!catalog.isLoading && !rows.length && <p className="text-sm text-muted-foreground">No proven provider matches. Add it yourself below.</p>}
+          {!catalog.isLoading && !rows.length && <p className="text-sm text-muted-foreground">No provider matches. Add it yourself below.</p>}
         </div>
       )}
-      <p className="text-xs text-muted-foreground">Only providers proven through the gateway are listed: each tag was checked by a real call. Any other OpenAI-compatible provider can still be set up by hand.</p>
+      <p className="text-xs text-muted-foreground">Tags were checked by a real call through the gateway. Not tested yet: set up from its documentation, test it in Settings → Diagnostics.</p>
       <button type="button" onClick={onCustom} className="flex items-center gap-1.5 justify-self-start text-sm text-muted-foreground hover:text-foreground">
         <Plus className="h-4 w-4" />
         Another provider, set up by hand

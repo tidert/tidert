@@ -64,7 +64,8 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 	}
 	if st, ok := devstack.Running(ctx, paths, secrets); ok {
 		fmt.Fprintln(out, "tide dev is already running:")
-		printSummary(out, paths, st, devstack.Port{Port: st.RuntimePort, Preferred: st.RuntimePort}, devstack.Port{Port: st.GatewayPort, Preferred: st.GatewayPort})
+		database, _ := devstack.GatewayDatabase(paths)
+		printSummary(out, paths, st, devstack.Port{Port: st.RuntimePort, Preferred: st.RuntimePort}, devstack.Port{Port: st.GatewayPort, Preferred: st.GatewayPort}, devstack.DescribeDatabase(database))
 		return openDashboard(ctx, out, st.GatewayPort, secrets, o)
 	}
 	tided, err := devstack.FindBinary("tided")
@@ -110,11 +111,22 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 		return fmt.Errorf("start tided: %w", err)
 	}
 	defer rt.stop()
-	gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port, models), filepath.Join(paths.Logs, "gateway.log"))
-	if err != nil {
-		return fmt.Errorf("start tide-gateway: %w", err)
+	startGateway := func() (*child, string, error) {
+		database, err := devstack.GatewayDatabase(paths)
+		if err != nil {
+			return nil, "", err
+		}
+		gw, err := startChild(gateway, nil, paths.Gateway, devstack.GatewayEnv(os.Environ(), paths, secrets, rport.Port, gport.Port, models, database), filepath.Join(paths.Logs, "gateway.log"))
+		if err != nil {
+			return nil, "", fmt.Errorf("start tide-gateway: %w", err)
+		}
+		return gw, devstack.DescribeDatabase(database), nil
 	}
-	defer gw.stop()
+	gw, database, err := startGateway()
+	if err != nil {
+		return err
+	}
+	defer func() { gw.stop() }()
 
 	readyCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
@@ -130,25 +142,45 @@ func runDev(ctx context.Context, out io.Writer, o devOptions) error {
 	}
 	defer devstack.RemoveState(paths)
 
-	printSummary(out, paths, st, rport, gport)
+	printSummary(out, paths, st, rport, gport, database)
 	printLocalModels(out, o, skipped, dropped)
 	if err := openDashboard(ctx, out, gport.Port, secrets, o); err != nil {
 		fmt.Fprintf(out, "  ! %v\n", err)
 	}
 	fmt.Fprintf(out, "\nLogs in %s · Ctrl+C stops everything\n", paths.Logs)
 
-	select {
-	case <-ctx.Done():
-		fmt.Fprintln(out, "\nstopping…")
-		return nil
-	case <-rt.done:
-		return fmt.Errorf("the runtime stopped: see %s", filepath.Join(paths.Logs, "runtime.log"))
-	case <-gw.done:
-		return fmt.Errorf("the gateway stopped: see %s", filepath.Join(paths.Logs, "gateway.log"))
+	for {
+		select {
+		case <-ctx.Done():
+			fmt.Fprintln(out, "\nstopping…")
+			return nil
+		case <-rt.done:
+			return fmt.Errorf("the runtime stopped: see %s", filepath.Join(paths.Logs, "runtime.log"))
+		case <-gw.done:
+			if gw.cmd.ProcessState == nil || gw.cmd.ProcessState.ExitCode() != gatewayRestartExitCode {
+				return fmt.Errorf("the gateway stopped: see %s", filepath.Join(paths.Logs, "gateway.log"))
+			}
+			if gw, database, err = startGateway(); err != nil {
+				return err
+			}
+			restartCtx, cancelRestart := context.WithTimeout(ctx, 90*time.Second)
+			err := waitChild(restartCtx, gw, "the gateway", func(c context.Context) error { return devstack.GatewayIsOurs(c, gport.Port, secrets) })
+			cancelRestart()
+			if err != nil {
+				return err
+			}
+			st.GatewayPID = gw.cmd.Process.Pid
+			if err := devstack.WriteState(paths, st); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "  ✓ gateway restarted on %s\n", database)
+		}
 	}
 }
 
-func printSummary(out io.Writer, paths devstack.Paths, st devstack.State, rport, gport devstack.Port) {
+const gatewayRestartExitCode = 3
+
+func printSummary(out io.Writer, paths devstack.Paths, st devstack.State, rport, gport devstack.Port, database string) {
 	moved := func(p devstack.Port) string {
 		if p.Moved() {
 			return fmt.Sprintf("   (%d is taken by another program)", p.Preferred)
@@ -158,7 +190,7 @@ func printSummary(out io.Writer, paths devstack.Paths, st devstack.State, rport,
 	fmt.Fprintf(out, "  ✓ runtime    %s%s\n", devstack.URL(st.RuntimePort), moved(rport))
 	fmt.Fprintf(out, "  ✓ gateway    %s%s\n", devstack.URL(st.GatewayPort), moved(gport))
 	fmt.Fprintf(out, "  ✓ dashboard  %s/dashboard/\n", devstack.URL(st.GatewayPort))
-	fmt.Fprintf(out, "  data in %s\n", paths.Root)
+	fmt.Fprintf(out, "  data in %s · gateway database: %s\n", paths.Root, database)
 }
 
 func printLocalModels(out io.Writer, o devOptions, skipped []devstack.Skipped, dropped []string) {

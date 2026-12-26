@@ -15,7 +15,7 @@ Every change takes effect on the next request, without a restart.
 
 ![Providers](/img/gateway/providers.webp)
 
-### Proven providers
+### The provider catalogue
 
 **New provider** opens a catalogue of providers whose address, dialect and
 key variable are already set. Pick one, paste its key if it needs one, and
@@ -23,8 +23,8 @@ create it: its models are listed right away. A provider whose address holds
 your account, such as Cloudflare Workers AI, also asks for that account ID. Nothing is added until you pick
 it, and you can change any field before creating it.
 
-The catalogue only lists a provider once it has been proven through the
-gateway with a real key and a real model. Each card shows what was proven:
+Providers proven through the gateway with a real key and a real model come
+first, and each card shows what was proven:
 
 | Tag | What was checked |
 | --- | --- |
@@ -37,12 +37,17 @@ gateway with a real key and a real model. Each card shows what was proven:
 
 A tag that is missing was not proven: the provider, or the model it was
 tested with, did not do it through the gateway. The proof keeps the date and
-the model. `gateway/internal/providercatalog/providers.json` also holds
-providers that are set up but not proven yet; they stay out of the list until
-someone proves them.
+the model.
 
-`GET /admin/providers/catalog` returns the proven providers, each with its
-`proven` record and `added: true` once a provider with its slug exists.
+The others are marked **Not tested yet**: their address and dialect come from
+their own documentation, and every address answered a call without a key by
+asking for one, but no call has gone through the gateway with a key yet. Test
+one with your key in Settings → Diagnostics.
+
+`GET /admin/providers/catalog` returns every provider of
+`gateway/internal/providercatalog/providers.json`, the proven ones first, each
+with its `proven` record when it has one and `added: true` once a provider
+with its slug exists.
 
 Another provider can still be set up by hand.
 

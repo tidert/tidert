@@ -54,6 +54,10 @@ export function setApiToken(token: string | null): void {
 
 /** Forgets the credential and tells the app to show the sign-in. */
 export function signOut(): void {
+  const token = getApiToken();
+  if (token?.startsWith("tide-session-") && typeof fetch === "function") {
+    void fetch(`${getApiBaseUrl()}/auth/password/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => undefined);
+  }
   setApiToken(null);
   if (typeof window !== "undefined") window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
 }
