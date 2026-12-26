@@ -31,6 +31,8 @@ import ApiKeys from "./pages/ApiKeys";
 import Compare from "./pages/Compare";
 import Audit from "./pages/Audit";
 import NotFound from "./pages/NotFound.tsx";
+import Setup from "./pages/Setup";
+import { SetupGate } from "./components/admin/SetupGate";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,7 +65,8 @@ const App = () => (
           }}
         >
           <Routes>
-            <Route element={<AdminLayout />}>
+            <Route path="/setup" element={<Setup />} />
+            <Route element={<SetupGate><AdminLayout /></SetupGate>}>
               <Route path="/" element={<Overview />} />
               <Route path="/providers" element={<Providers />} />
               <Route path="/credentials" element={<Credentials />} />

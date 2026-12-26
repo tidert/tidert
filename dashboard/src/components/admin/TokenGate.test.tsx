@@ -85,4 +85,35 @@ describe("sign-in", () => {
     signInWith("wrong");
     await waitFor(() => expect(screen.getByText(/refused or has expired/)).toBeTruthy());
   });
+
+  it("signs in with a username and a password once the gateway has an account", async () => {
+    apiMock.mockImplementation(async (path: string, opts?: { body?: { username: string; password: string } }) => {
+      if (path === "/setup/status") return { finished: true, password_sign_in: true };
+      if (path === "/auth/password/login") {
+        if (opts?.body?.password !== "a long enough password") throw new GatewayApiError(401, null, "this username and password do not match");
+        return { token: "tide-session-abc" };
+      }
+      return {};
+    });
+    render(<TokenGate><div>the admin</div></TokenGate>);
+    const user = await screen.findByLabelText("Username");
+    fireEvent.change(user, { target: { value: "paul" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong password" } });
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    await waitFor(() => expect(screen.getByText(/do not match/)).toBeTruthy());
+    expect(sessionStorage.getItem("gateway_token")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough password" } });
+    fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+    await waitFor(() => expect(screen.getByText("the admin")).toBeTruthy());
+    expect(sessionStorage.getItem("gateway_token")).toBe("tide-session-abc");
+    expect(screen.getByText("the admin")).toBeTruthy();
+  });
+
+  it("shows no password form while the gateway has no account", async () => {
+    apiMock.mockImplementation(async (path: string) => (path === "/setup/status" ? { finished: false, password_sign_in: false } : {}));
+    render(<TokenGate><div>the admin</div></TokenGate>);
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith("/setup/status", { unauthenticated: true }));
+    expect(screen.queryByLabelText("Username")).toBeNull();
+    expect(screen.getByLabelText("Admin key")).toBeTruthy();
+  });
 });
