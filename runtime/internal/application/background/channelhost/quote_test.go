@@ -25,7 +25,7 @@ func (w *world) postAll(t *testing.T, fields map[string]any) {
 // The echo platform gives every message sent the id "m".
 func TestTheAgentKnowsWhichMessageIsAnswered(t *testing.T) {
 	t.Parallel()
-	w := newApartWorld(t)
+	w := newAnsweredWorld(t)
 	for i, c := range []struct{ to, want string }{
 		{"m", "[They reply to your message: \"answer of room-1\"]\nyes, that one"},
 		{"e0", "[They reply to their own message: \"hello\"]\nyes, that one"},
@@ -42,7 +42,7 @@ func TestTheAgentKnowsWhichMessageIsAnswered(t *testing.T) {
 
 func TestSomeoneElsesMessageIsNotQuoted(t *testing.T) {
 	t.Parallel()
-	w := newApartWorld(t)
+	w := newAnsweredWorld(t)
 	w.postAll(t, map[string]any{"id": "q1", "from": "eve", "text": "this one", "reply_to": "e0"})
 	w.receive(t)
 	if got := w.rooms.heard(); strings.Contains(got[len(got)-1], "hello") {
@@ -68,9 +68,20 @@ func TestAReplyToAQuestionStillDecides(t *testing.T) {
 	}
 }
 
+// newAnsweredWorld has a first answer, sent and recorded: the echo platform hands it over just before the host records its id.
+func newAnsweredWorld(t *testing.T) apartWorld {
+	t.Helper()
+	w := newApartWorld(t)
+	until(t, "the first answer was not recorded", func() bool {
+		it, err := w.host.queue.Message(t.Context(), "support", "sam", "m")
+		return err == nil && it != nil
+	})
+	return w
+}
+
 func TestAReactionWaitsForTheNextMessage(t *testing.T) {
 	t.Parallel()
-	w := newApartWorld(t)
+	w := newAnsweredWorld(t)
 	w.postAll(t, map[string]any{"id": "r1", "from": "sam", "reaction": channel.Reaction{MessageID: "m", Emoji: "👍"}})
 	until(t, "the reaction was not kept", func() bool { return strings.Contains(w.told(t), "👍") })
 	w.silent(t)
@@ -103,7 +114,7 @@ func TestAReactionIsToldToAnAppThatAsksForIt(t *testing.T) {
 			_ = json.Unmarshal(raw, &e)
 			heard <- e
 		}))
-		w := newApartWorld(t)
+		w := newAnsweredWorld(t)
 		sink := EventSink{URL: app.URL, Secret: "s"}
 		if asks {
 			sink.Types = []string{"message.reaction"}

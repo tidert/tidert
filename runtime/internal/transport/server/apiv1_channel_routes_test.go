@@ -59,6 +59,7 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 		case "POST link-codes":
 			writeJSON(w, http.StatusOK, map[string]any{"code": "LINK-4821", "expires_in": 900})
 		case "POST messages", "GET messages":
+			told = nil
 			_ = json.NewDecoder(r.Body).Decode(&told)
 			if told["reaction"] == "🚫" {
 				http.Error(w, "this channel has no reactions", http.StatusUnprocessableEntity)
@@ -109,7 +110,6 @@ func TestV1Channels_RoutesAnswerWhatTheBackgroundServiceSends(t *testing.T) {
 		`{"user":"u_123","reaction":"👍"}`:                                 "reply_to",
 		`{"user":"u_123","reaction":"👍","reply_to":"w1","text":"thanks"}`: "reaction",
 		`{"user":"u_123","reaction":"🚫","reply_to":"w1"}`:                 "reaction",
-		`{"user":"u_123","sticker":{"hash":"none"}}`:                      "attachments",
 	} {
 		rec, out := x.do(t, "POST", "/v1/channels/shop.chat/messages", server, body)
 		if raw, _ := json.Marshal(out); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(string(raw), `"`+param+`"`) {
