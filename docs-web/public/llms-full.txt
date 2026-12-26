@@ -4580,6 +4580,7 @@ The quickstart's `up.sh` generates the two keys at random;
 | `TIDE_GATEWAY_DASHBOARD` | `auto` | `on` serves the dashboard at `/dashboard/`, from the gateway itself. `off` never serves it. `auto` serves it only when the gateway listens on this machine alone (`127.0.0.1`, `::1` or `localhost`), so a gateway open to the network does not show it unless you ask. Any other value stops the start. |
 | `TIDE_GATEWAY_DASHBOARD_CONFIG` | | A JSON file served as the dashboard's `config.json` (brand, sign-in methods). Without it, the dashboard signs in with the admin key and calls this gateway. |
 | `TIDE_GATEWAY_CORS_ALLOW_ORIGINS` | local dashboard ports | Origins allowed to call the gateway from a browser, separated by commas. Add your dashboard's. |
+| `TIDE_GATEWAY_AUDIT_PREFIXES` | `/admin/,/v1/internal/,/v1/api-keys,/v1/projects/,/v1/billing/` | Paths whose changes (POST, PUT, PATCH, DELETE) are written to the audit log, separated by commas. `off` turns the log off. |
 | `TIDE_GATEWAY_MAX_REQUEST_BYTES` | 20 MB | Largest request body, in bytes. |
 | `TIDE_GATEWAY_READ_HEADER_S` | 10 | Longest time to read a request's headers. |
 | `TIDE_GATEWAY_READ_S` | 60 | Longest time to read a whole request. |
@@ -5578,9 +5579,26 @@ app and day, tokens per provider and model.
 
 ![Compare: re-price past traffic on other models](/img/gateway/compare.webp)
 
-Pick an alias and up to 12 other models: the gateway re-prices the alias's
-real traffic over the window at each candidate's prices, so you see what the
-same work would have cost elsewhere.
+Pick the model you use today and up to 20 others: the gateway reprices every
+call that model really served in the period with each candidate's prices, the
+way it bills: fresh input, cache reads and writes, output, audio, the price
+tier that applies to the size of each call, and the token multiplier. You see
+what the same work would have cost elsewhere, the difference with the model you
+use today, the cost per call, and the latency and error rate each candidate had
+on your own traffic.
+
+**Speed and reliability, by provider** puts every provider that answered these
+models side by side: calls and share, median and p95 time, time to the first
+token, output tokens per second, errors, and calls it handed to another
+provider. It marks the fastest, the quickest first token, the most tokens per
+second and the fewest errors among the providers with enough calls (20 by
+default, set on the page). Times count successful calls only.
+
+Narrow it to one app or one user. A model with no price set, or missing from the
+catalogue, is shown as such and never as free. Calls answered from the response
+cache cost nothing on any model; web searches and images are not repriced. No
+traffic is rerouted: a cheaper model can answer differently, so check its
+answers, with a replay for instance, before you switch.
 
 ### Experiments
 
@@ -5602,8 +5620,19 @@ agent, and shows each message beside what it cost and did the first time.
 
 ![Audit: the timeline of plan, model and provider changes](/img/gateway/audit.webp)
 
-The timeline of plan, model and provider changes: what was created, modified
-or removed, and when. It can be filtered by kind and exported.
+Every change made through the console or the admin API is written to the
+audit log: who made it (the account or the key), what it touched (the object
+and its id), the names of the fields sent, whether it went through, the
+address it came from, the client, and the instance that served it. Attempts
+that were refused, for a missing key or role, are kept too. Values are never
+stored, so no key or secret reaches the log. Entries are only ever added.
+
+The log covers the paths in `TIDE_GATEWAY_AUDIT_PREFIXES`: by default the admin
+API, the internal API, API keys, projects and billing. It is written in the
+background and adds nothing to model calls. Filter it by account, object,
+text or refused changes, open an entry for its details, and export it.
+Changes made before the log existed are not in it. The **Plan changes** tab
+keeps the full history of every user's plan.
 
 ## Diagnostics
 

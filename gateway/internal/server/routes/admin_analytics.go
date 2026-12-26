@@ -1989,69 +1989,21 @@ func (h *AdminHandler) UsageCompareAliases(w http.ResponseWriter, r *http.Reques
 	if !h.requireAdmin(w, r) {
 		return
 	}
-	if r.URL.Query().Get("source") == "" {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"detail": []map[string]any{{
-				"type": "missing", "loc": []any{"query", "source"},
-				"msg": "Field required", "input": nil,
-			}},
-		})
-		return
-	}
-	if r.URL.Query().Get("candidates") == "" {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"detail": []map[string]any{{
-				"type": "missing", "loc": []any{"query", "candidates"},
-				"msg": "Field required", "input": nil,
-			}},
-		})
-		return
-	}
-	win, ok := mustWindow(w, r, 7, h.MaxDays)
+	source, candidates, ok := compareParams(w, r)
 	if !ok {
 		return
 	}
-	days := win.Days()
-	start, end := win.From, win.Until()
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT model,
-		       COUNT(*) AS requests,
-		       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8 AS avg_lat,
-		       COALESCE(AVG(total_cost_usd), 0)::float8 AS avg_cost,
-		       COALESCE(AVG(prompt_tokens), 0)::float8 AS avg_in,
-		       COALESCE(AVG(completion_tokens), 0)::float8 AS avg_out,
-		       COUNT(*) FILTER (WHERE error_class IS NOT NULL) AS errors
-		FROM gateway_usage_events
-		WHERE created_at >= $1 AND created_at < $2
-		GROUP BY model ORDER BY requests DESC LIMIT 100
-	`, start, end)
+	win, ok := mustWindow(w, r, 30, h.MaxDays)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	res, err := compareAliases(r.Context(), h.DB, h.Models, compareScope{UserID: strings.TrimSpace(q.Get("user_id")), AppID: strings.TrimSpace(q.Get("app_id"))}, source, candidates, win)
 	if err != nil {
 		writeDBError(w, r, err)
 		return
 	}
-	defer rows.Close()
-	type alias map[string]any
-	out := []alias{}
-	for rows.Next() {
-		var modelN *string
-		var req, errs int64
-		var lat, cost, ai, ao float64
-		if err := rows.Scan(&modelN, &req, &lat, &cost, &ai, &ao, &errs); err == nil {
-			m := ""
-			if modelN != nil {
-				m = *modelN
-			}
-			out = append(out, alias{
-				"model": m, "requests": req,
-				"avg_latency_ms":        round2(lat),
-				"avg_cost_usd":          round6(cost),
-				"avg_prompt_tokens":     round2(ai),
-				"avg_completion_tokens": round2(ao),
-				"errors":                errs,
-			})
-		}
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"days": days, "aliases": out})
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (h *AdminHandler) AuditTimeline(w http.ResponseWriter, r *http.Request) {

@@ -902,65 +902,6 @@ export function useAuditTimeline(opts: {
 }
 
 
-// ── Re-cost compare matrix ───────────────────────────────────────
-
-
-export type UsageCompareCandidate = {
-  alias: string;
-  provider: string | null;
-  found: boolean;
-  cost_usd: number | null;
-  chat_cost_usd?: number;
-  audio_cost_usd?: number;
-  delta_usd: number | null;
-  delta_pct: number | null;
-};
-
-export type UsageCompareAliases = {
-  source: string;
-  days: number;
-  volume: {
-    requests: number;
-    transcriptions: number;
-    prompt_tokens: number;
-    completion_tokens: number;
-    non_cached_input_tokens: number;
-    cache_read_tokens: number;
-    cache_write_tokens: number;
-    audio_seconds: number;
-    audio_minutes: number;
-  };
-  actual_cost_usd: number;
-  candidates: UsageCompareCandidate[];
-};
-
-export function useUsageCompareAliases(opts: {
-  source: string;
-  candidates: string[];
-  days: number;
-  enabled?: boolean;
-}) {
-  const { source, candidates, days, enabled = true } = opts;
-  return useQuery({
-    queryKey: ["usage", "compare-aliases", source, candidates.join(","), days],
-    queryFn: () => {
-      const qs = new URLSearchParams({
-        source,
-        candidates: candidates.join(","),
-        days: String(days),
-      });
-      return api<UsageCompareAliases>(
-        `/admin/usage/compare-aliases?${qs.toString()}`,
-      );
-    },
-    enabled: enabled && !!source && candidates.length > 0,
-    // The page is parameterised, so a stale result on tab return is
-    // fine — no auto refetch.
-    staleTime: 60_000,
-  });
-}
-
-
 export function useUsagePivot(opts: {
   row: string;
   col: string;

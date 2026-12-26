@@ -54,16 +54,34 @@ func (m Model) rates(inputTokens int) (in, out, cacheRead, cacheWrite float64) {
 // searches included. The token multiplier weighs the tokens only; audio
 // minutes and web searches are billed as priced.
 func (m Model) ListPrice(u Usage) float64 {
-	mult := m.TokenMultiplier
-	if mult <= 0 {
-		mult = 1
-	}
 	prompt := max(u.PromptTokens, 0)
 	completion := max(u.CompletionTokens, 0)
 	cacheRead := max(u.CacheReadTokens, 0)
 	cacheWrite := max(u.CacheWriteTokens, 0)
 	fresh := max(prompt-cacheRead-cacheWrite, 0)
-	in, out, cr, cw := m.rates(max(prompt, fresh+cacheRead+cacheWrite))
+	return m.price(int64(fresh), int64(completion), int64(cacheRead), int64(cacheWrite), u, max(prompt, fresh+cacheRead+cacheWrite))
+}
+
+func (m Model) TierInputs() []int {
+	out := make([]int, 0, len(m.PriceTiers))
+	for _, t := range m.PriceTiers {
+		if t.AboveInputTokens > 0 {
+			out = append(out, t.AboveInputTokens)
+		}
+	}
+	return out
+}
+
+func (m Model) PriceTotals(fresh, completion, cacheRead, cacheWrite int64, audioSeconds float64, webSearches, images int64, inputTokens int) float64 {
+	return m.price(max(fresh, 0), max(completion, 0), max(cacheRead, 0), max(cacheWrite, 0), Usage{AudioSeconds: audioSeconds, WebSearches: int(webSearches), Images: int(images)}, inputTokens)
+}
+
+func (m Model) price(fresh, completion, cacheRead, cacheWrite int64, u Usage, inputTokens int) float64 {
+	mult := m.TokenMultiplier
+	if mult <= 0 {
+		mult = 1
+	}
+	in, out, cr, cw := m.rates(inputTokens)
 	tokens := float64(fresh)*mult/1000*in +
 		float64(completion)*mult/1000*out +
 		float64(cacheRead)*mult/1000*cr +

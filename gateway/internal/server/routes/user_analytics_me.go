@@ -1226,111 +1226,19 @@ func (h *UserHandler) UsageMeCompareAliases(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	source := strings.TrimSpace(r.URL.Query().Get("source"))
-	candidatesRaw := strings.TrimSpace(r.URL.Query().Get("candidates"))
-	if source == "" || candidatesRaw == "" {
-		writeJSON(w, http.StatusBadRequest, errPayload("bad_request", "source and candidates are required"))
+	source, candidates, ok := compareParams(w, r)
+	if !ok {
 		return
 	}
-	candidates := splitCSV(candidatesRaw)
-	if len(candidates) > 20 {
-		candidates = candidates[:20]
-	}
-	win, okW := mustWindow(w, r, 30, h.MaxDays)
-	if !okW {
+	win, ok := mustWindow(w, r, 30, h.MaxDays)
+	if !ok {
 		return
 	}
-	var reqs, trans, promptTok, complTok, cacheRead, cacheWrite int64
-	var audioSecs, actualCost float64
-	err := h.DB.QueryRow(r.Context(), `
-		SELECT COUNT(*),
-		       COUNT(*) FILTER (WHERE kind='transcription'),
-		       COALESCE(SUM(prompt_tokens), 0),
-		       COALESCE(SUM(completion_tokens), 0),
-		       COALESCE(SUM(cache_read_tokens), 0),
-		       COALESCE(SUM(cache_write_tokens), 0),
-		       COALESCE(SUM(audio_seconds), 0)::float8,
-		       COALESCE(SUM(total_cost_usd), 0)::float8
-		FROM gateway_usage_events
-		WHERE user_id = $1 AND model = $2 AND created_at >= $3 AND created_at < $4
-	`, uid, source, win.From, win.Until()).Scan(&reqs, &trans, &promptTok, &complTok, &cacheRead, &cacheWrite, &audioSecs, &actualCost)
+	res, err := compareAliases(r.Context(), h.DB, h.Models, compareScope{UserID: uid, AppID: strings.TrimSpace(r.URL.Query().Get("app_id"))}, source, candidates, win)
 	if err != nil {
 		log.Error().Err(err).Str("path", r.URL.Path).Msg("could not aggregate source traffic")
 		writeJSON(w, http.StatusInternalServerError, errPayload("db", "could not aggregate source traffic"))
 		return
 	}
-	nonCached := promptTok - cacheRead - cacheWrite
-	if nonCached < 0 {
-		nonCached = 0
-	}
-	audioMinutes := audioSecs / 60.0
-
-	catalog := map[string]struct {
-		in, out, cr, cw, audio float64
-	}{}
-	if h.Models != nil {
-		if list, _, err := h.Models.ListAvailableWithGen(r.Context()); err == nil {
-			for _, m := range list {
-				catalog[m.Alias] = struct {
-					in, out, cr, cw, audio float64
-				}{
-					in:    m.CostPer1KInput,
-					out:   m.CostPer1KOutput,
-					cr:    m.CostPer1KCacheRead,
-					cw:    m.CostPer1KCacheWrite,
-					audio: m.CostPerMinuteAudio,
-				}
-			}
-		}
-	}
-
-	out := make([]map[string]any, 0, len(candidates))
-	for _, alias := range candidates {
-		p, found := catalog[alias]
-		if !found {
-			out = append(out, map[string]any{
-				"alias": alias, "provider": nil, "found": false,
-				"cost_usd": nil, "delta_usd": nil, "delta_pct": nil,
-			})
-			continue
-		}
-		chatCost := (float64(nonCached)/1000.0)*p.in +
-			(float64(complTok)/1000.0)*p.out +
-			(float64(cacheRead)/1000.0)*p.cr +
-			(float64(cacheWrite)/1000.0)*p.cw
-		audioCost := audioMinutes * p.audio
-		total := chatCost + audioCost
-		delta := total - actualCost
-		var deltaPct any
-		if actualCost > 0 {
-			deltaPct = round2((delta / actualCost) * 100.0)
-		}
-		out = append(out, map[string]any{
-			"alias":          alias,
-			"provider":       nil,
-			"found":          true,
-			"cost_usd":       round6(total),
-			"chat_cost_usd":  round6(chatCost),
-			"audio_cost_usd": round6(audioCost),
-			"delta_usd":      round6(delta),
-			"delta_pct":      deltaPct,
-		})
-	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"source": source,
-		"days":   win.Days(),
-		"volume": map[string]any{
-			"requests":                reqs,
-			"transcriptions":          trans,
-			"prompt_tokens":           promptTok,
-			"completion_tokens":       complTok,
-			"non_cached_input_tokens": nonCached,
-			"cache_read_tokens":       cacheRead,
-			"cache_write_tokens":      cacheWrite,
-			"audio_seconds":           round2(audioSecs),
-			"audio_minutes":           round4(audioMinutes),
-		},
-		"actual_cost_usd": round6(actualCost),
-		"candidates":      out,
-	})
+	writeJSON(w, http.StatusOK, res)
 }
