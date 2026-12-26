@@ -71,7 +71,14 @@ export default function ApiKeys() {
   ) : isLoading ? (
     <Loading />
   ) : !keys || keys.length === 0 ? (
-    <Empty onCreate={() => setCreateOpen(true)} />
+    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+      <p className="max-w-md text-sm text-muted-foreground">
+        No key belongs to you yet. The keys in All keys belong to other users; a key you create shows here.
+      </p>
+      <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
+        <Plus className="mr-1 h-4 w-4" /> New key
+      </Button>
+    </div>
   ) : (
     <Paged rows={keys}>{(pageRows) => (
         <TableScroll maxHeight="70vh">
@@ -128,6 +135,9 @@ export default function ApiKeys() {
         }
       />
 
+      {keys && keys.length === 0 && all.data && all.data.length === 0 ? (
+        <Empty onCreate={() => setCreateOpen(true)} />
+      ) : (
       <TabbedCard
         label="API keys"
         value={tab}
@@ -149,6 +159,7 @@ export default function ApiKeys() {
           },
         ]}
       />
+      )}
 
       {createOpen && (
         <CreateKeyDialog
