@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/rs/zerolog/log"
@@ -11,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 func parseDays(r *http.Request, def, max int) int {
@@ -1775,34 +1778,10 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
 	}
-	rowDim := r.URL.Query().Get("row")
-	if rowDim == "" {
-		rowDim = r.URL.Query().Get("rows")
-	}
-	colDim := r.URL.Query().Get("col")
-	if colDim == "" {
-		colDim = r.URL.Query().Get("cols")
-	}
-	if rowDim == "" {
-		rowDim = "provider"
-	}
-	if colDim == "" {
-		colDim = "model"
-	}
-	allowed := map[string]string{
-		"user_id":   "user_id",
-		"app_id":    "app_id",
-		"agent_id":  "agent_id",
-		"model":     "model",
-		"provider":  "provider",
-		"served_by": "served_by",
-		"day":       "date_trunc('day', created_at)::text",
-		"hour":      "date_trunc('hour', created_at)::text",
-		"week":      "date_trunc('week', created_at)::text",
-		"month":     "date_trunc('month', created_at)::text",
-	}
-	rowExpr, ok1 := allowed[rowDim]
-	colExpr, ok2 := allowed[colDim]
+	q := r.URL.Query()
+	rowDim, colDim := firstNonEmpty(q.Get("row"), q.Get("rows"), "provider"), firstNonEmpty(q.Get("col"), q.Get("cols"), "model")
+	_, ok1 := pivotDims[rowDim]
+	_, ok2 := pivotDims[colDim]
 	if !ok1 || !ok2 {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_dim", "row/col not valid"))
 		return
@@ -1811,23 +1790,8 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_dim", "row and col must differ"))
 		return
 	}
-	values := map[string]string{
-		"requests":       "COUNT(*)",
-		"tokens_total":   "COALESCE(SUM(prompt_tokens+completion_tokens), 0)",
-		"tokens_input":   "COALESCE(SUM(prompt_tokens), 0)",
-		"tokens_output":  "COALESCE(SUM(completion_tokens), 0)",
-		"cost_usd":       "COALESCE(SUM(total_cost_usd), 0)",
-		"avg_latency_ms": "COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)",
-		"errors":         "COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit')",
-		"cache_hits":     "COUNT(*) FILTER (WHERE cache_hit)",
-		"failovers":      "COUNT(*) FILTER (WHERE attempts > 1)",
-	}
-	value := r.URL.Query().Get("value")
-	if value == "" {
-		value = "requests"
-	}
-	valExpr, ok3 := values[value]
-	if !ok3 {
+	value := firstNonEmpty(q.Get("value"), "requests")
+	if _, ok := pivotValues[value]; !ok {
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_value", "value not valid"))
 		return
 	}
@@ -1835,113 +1799,299 @@ func (h *AdminHandler) UsagePivot(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	days := win.Days()
 	maxRows := parseCap(r, "max_rows", 30, 200)
 	maxCols := parseCap(r, "max_cols", 30, 200)
-	start, end := win.From, win.Until()
+	withOther := q.Get("others") == "1" || q.Get("others") == "true"
 
 	where := []string{"created_at >= $1", "created_at < $2"}
-	args := []any{start, end}
-	if uid := strings.TrimSpace(r.URL.Query().Get("user_id")); uid != "" {
+	args := []any{win.From, win.Until()}
+	if uid := strings.TrimSpace(q.Get("user_id")); uid != "" {
 		args = append(args, uid)
 		where = append(where, fmt.Sprintf("user_id = $%d", len(args)))
 	}
-	if aid := strings.TrimSpace(r.URL.Query().Get("app_id")); aid != "" {
+	if aid := strings.TrimSpace(q.Get("app_id")); aid != "" {
 		args = append(args, aid)
 		where = append(where, fmt.Sprintf("app_id = $%d", len(args)))
 	}
-
-	rows, err := h.DB.Query(r.Context(), `
-		SELECT COALESCE(`+rowExpr+`::text, 'unknown') AS r,
-		       COALESCE(`+colExpr+`::text, 'unknown') AS c,
-		       `+valExpr+`::float8 AS v
-		FROM gateway_usage_events
-		WHERE `+strings.Join(where, " AND ")+`
-		GROUP BY 1, 2
-		ORDER BY 1, 2
-	`, args...)
+	res, err := runPivot(r.Context(), h.DB, rowDim, colDim, value, where, args, maxRows, maxCols, withOther)
 	if err != nil {
 		writeDBError(w, r, err)
 		return
 	}
+	res["days"] = win.Days()
+	res["available_dims"], res["available_values"] = pivotDimOrder, pivotValueOrder
+	writeJSON(w, http.StatusOK, res)
+}
+
+func runPivot(ctx context.Context, pool *db.Pool, rowDim, colDim, value string, where []string, args []any, maxRows, maxCols int, withOther bool) (map[string]any, error) {
+	val := pivotValues[value]
+	rows, err := pool.Query(ctx, `
+		SELECT COALESCE(`+pivotDims[rowDim]+`, 'unknown'), COALESCE(`+pivotDims[colDim]+`, 'unknown'),
+		       (`+val.num+`)::float8, (`+val.den+`)::float8
+		FROM gateway_usage_events
+		WHERE `+strings.Join(where, " AND ")+`
+		GROUP BY 1, 2
+	`, args...)
+	if err != nil {
+		return nil, err
+	}
+	cells, err := scanPivotCells(rows, pivotTimeDims[rowDim], pivotTimeDims[colDim])
+	if err != nil {
+		return nil, err
+	}
+	res := buildPivot(cells, val, pivotTimeDims[rowDim], pivotTimeDims[colDim], maxRows, maxCols, withOther)
+	res["row"], res["col"], res["value"] = rowDim, colDim, value
+	res["unit"], res["ratio"] = val.unit, val.ratio
+	return res, nil
+}
+
+const pivotOther = "__other__"
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v = strings.TrimSpace(v); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+var pivotDimOrder = []string{"user_id", "app_id", "agent_id", "end_user", "api_key_id", "model", "provider", "served_by", "kind", "error_code", "client_version", "experiment", "variant", "day", "hour", "week", "month"}
+
+var pivotDims = map[string]string{
+	"user_id":        "NULLIF(user_id, '')",
+	"app_id":         "NULLIF(app_id, '')",
+	"agent_id":       "NULLIF(agent_id, '')",
+	"end_user":       "NULLIF(end_user, '')",
+	"api_key_id":     "NULLIF(api_key_id, '')",
+	"model":          "NULLIF(model, '')",
+	"provider":       "NULLIF(provider, '')",
+	"served_by":      "NULLIF(served_by, '')",
+	"kind":           "NULLIF(kind, '')",
+	"error_code":     "CASE WHEN error_class IS NULL OR error_class = 'cache_hit' THEN 'none' ELSE COALESCE(NULLIF(error_code, ''), error_class) END",
+	"client_version": "NULLIF(client_version, '')",
+	"experiment":     "NULLIF(experiment, '')",
+	"variant":        "NULLIF(variant, '')",
+	"day":            "date_trunc('day', created_at AT TIME ZONE 'UTC')::text",
+	"hour":           "date_trunc('hour', created_at AT TIME ZONE 'UTC')::text",
+	"week":           "date_trunc('week', created_at AT TIME ZONE 'UTC')::text",
+	"month":          "date_trunc('month', created_at AT TIME ZONE 'UTC')::text",
+}
+
+var pivotTimeDims = map[string]bool{"day": true, "hour": true, "week": true, "month": true}
+
+type pivotValue struct {
+	num, den, unit string
+	ratio          bool
+}
+
+const pivotFailed = "(error_class IS NOT NULL AND error_class <> 'cache_hit')"
+
+var pivotValueOrder = []string{"requests", "cost_usd", "cost_per_request", "tokens_total", "tokens_input", "tokens_output", "avg_latency_ms", "errors", "error_rate", "cache_hits", "failovers"}
+
+var pivotValues = map[string]pivotValue{
+	"requests":         {num: "COUNT(*)", den: "1", unit: "count"},
+	"tokens_total":     {num: "COALESCE(SUM(prompt_tokens + completion_tokens), 0)", den: "1", unit: "tokens"},
+	"tokens_input":     {num: "COALESCE(SUM(prompt_tokens), 0)", den: "1", unit: "tokens"},
+	"tokens_output":    {num: "COALESCE(SUM(completion_tokens), 0)", den: "1", unit: "tokens"},
+	"cost_usd":         {num: "COALESCE(SUM(total_cost_usd), 0)", den: "1", unit: "usd"},
+	"cost_per_request": {num: "COALESCE(SUM(total_cost_usd), 0)", den: "COUNT(*)", unit: "usd", ratio: true},
+	"avg_latency_ms": {
+		num:  "COALESCE(SUM(CASE WHEN " + pivotFailed + " OR COALESCE(cache_hit, FALSE) THEN NULL ELSE " + exactLatencyMS + " END), 0)",
+		den:  "COUNT(CASE WHEN " + pivotFailed + " OR COALESCE(cache_hit, FALSE) OR (latency_ns IS NULL AND latency_ms IS NULL) THEN NULL ELSE 1 END)",
+		unit: "ms", ratio: true,
+	},
+	"errors":     {num: "COUNT(*) FILTER (WHERE " + pivotFailed + ")", den: "1", unit: "count"},
+	"error_rate": {num: "COUNT(*) FILTER (WHERE " + pivotFailed + ")", den: "COUNT(*)", unit: "ratio", ratio: true},
+	"cache_hits": {num: "COUNT(*) FILTER (WHERE cache_hit)", den: "1", unit: "count"},
+	"failovers":  {num: "COUNT(*) FILTER (WHERE attempts > 1)", den: "1", unit: "count"},
+}
+
+type pivotCell struct {
+	row, col string
+	num, den float64
+}
+
+func scanPivotCells(rows pgx.Rows, rowTime, colTime bool) ([]pivotCell, error) {
 	defer rows.Close()
-	type cellRaw struct {
-		row, col string
-		value    float64
-	}
-	raw := []cellRaw{}
-	rowKeys := map[string]float64{}
-	colKeys := map[string]float64{}
-	grand := 0.0
+	merged := map[[2]string]*pivotCell{}
+	order := [][2]string{}
 	for rows.Next() {
-		var rv, cv string
-		var v float64
-		if err := rows.Scan(&rv, &cv, &v); err == nil {
-			rounded := round6(v)
-			raw = append(raw, cellRaw{row: rv, col: cv, value: rounded})
-			rowKeys[rv] += rounded
-			colKeys[cv] += rounded
-			grand += rounded
+		var c pivotCell
+		if err := rows.Scan(&c.row, &c.col, &c.num, &c.den); err != nil {
+			return nil, err
 		}
-	}
-
-	// Cap to the top-N rows/cols by aggregate value so a high-cardinality
-	// dimension (user_id over a year, day over a year, ...) can't blow up
-	// the payload - matches what the dashboard's "truncated to N × N"
-	// badge has always claimed, but which this endpoint never actually
-	// enforced (every row/col was always returned, `truncated` was a
-	// hardcoded `false`).
-	truncatedRows := len(rowKeys) > maxRows
-	truncatedCols := len(colKeys) > maxCols
-	topRowKeys := topNKeys(rowKeys, maxRows)
-	topColKeys := topNKeys(colKeys, maxCols)
-
-	out := []map[string]any{}
-	for _, c := range raw {
-		if _, ok := topRowKeys[c.row]; !ok {
+		if rowTime {
+			c.row = pivotTimeKey(c.row)
+		}
+		if colTime {
+			c.col = pivotTimeKey(c.col)
+		}
+		k := [2]string{c.row, c.col}
+		if m, ok := merged[k]; ok {
+			m.num += c.num
+			m.den += c.den
 			continue
 		}
-		if _, ok := topColKeys[c.col]; !ok {
+		cc := c
+		merged[k] = &cc
+		order = append(order, k)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]pivotCell, 0, len(order))
+	for _, k := range order {
+		out = append(out, *merged[k])
+	}
+	return out, nil
+}
+
+func pivotTimeKey(s string) string {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05Z07", "2006-01-02 15:04:05Z07:00", "2006-01-02 15:04:05", "2006-01-02T15:04:05.000Z", "2006-01-02"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UTC().Format(time.RFC3339)
+		}
+	}
+	return s
+}
+
+func buildPivot(cells []pivotCell, val pivotValue, rowTime, colTime bool, maxRows, maxCols int, withOther bool) map[string]any {
+	type agg struct{ num, den float64 }
+	rowAgg, colAgg := map[string]*agg{}, map[string]*agg{}
+	var grand agg
+	add := func(m map[string]*agg, k string, c pivotCell) {
+		a := m[k]
+		if a == nil {
+			a = &agg{}
+			m[k] = a
+		}
+		a.num += c.num
+		a.den += c.den
+	}
+	for _, c := range cells {
+		add(rowAgg, c.row, c)
+		add(colAgg, c.col, c)
+		grand.num += c.num
+		grand.den += c.den
+	}
+	weight := func(a *agg) float64 {
+		if val.ratio {
+			return a.den
+		}
+		return a.num
+	}
+	pick := func(m map[string]*agg, isTime bool, n int) ([]string, int) {
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		if isTime {
+			sort.Strings(keys)
+			if len(keys) > n {
+				return keys[len(keys)-n:], len(keys) - n
+			}
+			return keys, 0
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			wi, wj := weight(m[keys[i]]), weight(m[keys[j]])
+			if wi != wj {
+				return wi > wj
+			}
+			return keys[i] < keys[j]
+		})
+		if len(keys) > n {
+			return keys[:n], len(keys) - n
+		}
+		return keys, 0
+	}
+	rowKeys, hiddenRows := pick(rowAgg, rowTime, maxRows)
+	colKeys, hiddenCols := pick(colAgg, colTime, maxCols)
+	showRow, showCol := map[string]bool{}, map[string]bool{}
+	for _, k := range rowKeys {
+		showRow[k] = true
+	}
+	for _, k := range colKeys {
+		showCol[k] = true
+	}
+	finish := func(a agg) any {
+		if val.ratio {
+			if a.den == 0 {
+				return nil
+			}
+			return round6(a.num / a.den)
+		}
+		return round6(a.num)
+	}
+	shown := map[[2]string]*agg{}
+	for _, c := range cells {
+		rk, ck := c.row, c.col
+		if !showRow[rk] {
+			if !withOther {
+				continue
+			}
+			rk = pivotOther
+		}
+		if !showCol[ck] {
+			if !withOther {
+				continue
+			}
+			ck = pivotOther
+		}
+		k := [2]string{rk, ck}
+		a := shown[k]
+		if a == nil {
+			a = &agg{}
+			shown[k] = a
+		}
+		a.num += c.num
+		a.den += c.den
+	}
+	outCells := make([]map[string]any, 0, len(shown))
+	for k, a := range shown {
+		v := finish(*a)
+		if v == nil {
 			continue
 		}
-		out = append(out, map[string]any{"row": c.row, "col": c.col, "value": c.value})
+		outCells = append(outCells, map[string]any{"row": k[0], "col": k[1], "value": v})
 	}
-	rowOut := map[string]float64{}
-	for k := range topRowKeys {
-		rowOut[k] = round6(rowKeys[k])
-	}
-	colOut := map[string]float64{}
-	for k := range topColKeys {
-		colOut[k] = round6(colKeys[k])
-	}
-	rkeysList := make([]string, 0, len(topRowKeys))
-	for k := range topRowKeys {
-		rkeysList = append(rkeysList, k)
-	}
-	ckeysList := make([]string, 0, len(topColKeys))
-	for k := range topColKeys {
-		ckeysList = append(ckeysList, k)
-	}
-	sort.Strings(rkeysList)
-	sort.Strings(ckeysList)
-
-	availableDims := []string{"user_id", "app_id", "agent_id", "model", "provider", "served_by", "day", "hour", "week", "month"}
-	availableValues := []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "avg_latency_ms", "errors", "cache_hits", "failovers"}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"days":             days,
-		"row":              rowDim,
-		"col":              colDim,
-		"value":            value,
-		"cells":            out,
-		"row_totals":       rowOut,
-		"col_totals":       colOut,
-		"row_keys":         rkeysList,
-		"col_keys":         ckeysList,
-		"grand_total":      round6(grand),
-		"truncated":        truncatedRows || truncatedCols,
-		"available_dims":   availableDims,
-		"available_values": availableValues,
+	sort.Slice(outCells, func(i, j int) bool {
+		if outCells[i]["row"].(string) != outCells[j]["row"].(string) {
+			return outCells[i]["row"].(string) < outCells[j]["row"].(string)
+		}
+		return outCells[i]["col"].(string) < outCells[j]["col"].(string)
 	})
+	totals := func(m map[string]*agg, keys []string, hidden int) map[string]any {
+		out := map[string]any{}
+		rest := grand
+		for _, k := range keys {
+			out[k] = finish(*m[k])
+			rest.num -= m[k].num
+			rest.den -= m[k].den
+		}
+		if withOther && hidden > 0 {
+			out[pivotOther] = finish(rest)
+		}
+		return out
+	}
+	rowOut, colOut := totals(rowAgg, rowKeys, hiddenRows), totals(colAgg, colKeys, hiddenCols)
+	if withOther && hiddenRows > 0 {
+		rowKeys = append(rowKeys, pivotOther)
+	}
+	if withOther && hiddenCols > 0 {
+		colKeys = append(colKeys, pivotOther)
+	}
+	return map[string]any{
+		"cells":       outCells,
+		"row_keys":    rowKeys,
+		"col_keys":    colKeys,
+		"row_totals":  rowOut,
+		"col_totals":  colOut,
+		"grand_total": finish(grand),
+		"truncated":   hiddenRows > 0 || hiddenCols > 0,
+		"hidden_rows": hiddenRows,
+		"hidden_cols": hiddenCols,
+	}
 }
 
 // parseCap parses a positive-int query param (max_rows/max_cols), falling

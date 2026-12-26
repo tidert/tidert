@@ -134,6 +134,17 @@ them as `p50_ns`, `p95_ns`, `p99_ns`, `max_ns` and `first_token_p50_ns`,
 recorded before this version kept only whole milliseconds, cut rather than
 rounded, and are counted as such.
 
+`GET /admin/usage/pivot` and `GET /v1/usage/me/pivot` (the caller's own calls,
+by app, agent, model and time only) cross two dimensions with `row`, `col` and
+`value`. Days, hours, weeks and months are cut in UTC and written in RFC 3339,
+like `2026-12-26T00:00:00Z`. A rate or an average (`avg_latency_ms`,
+`cost_per_request`, `error_rate`) is computed over all the calls of a cell or a
+total, and the answer says so with `ratio` and gives the `unit`; average time
+counts successful calls only. Rows and columns come biggest first, time in
+order. Past `max_rows` or `max_cols` (30 by default, up to 200), `hidden_rows`
+and `hidden_cols` say how many were left out; with `others=1` they are gathered
+in a row and a column named `__other__`, so every total matches its cells.
+
 ![Tokens by provider and by model, cost timeline and latency per provider](/img/gateway/usage-2.webp)
 
 ## Users
