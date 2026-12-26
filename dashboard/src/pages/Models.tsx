@@ -824,9 +824,6 @@ export default function Models() {
               </button>
             )}
           </div>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {search ? `${filteredModels.length}/${allModels.length}` : `${allModels.length}`}
-          </span>
           <Button
             size="sm"
             variant={groupByProvider ? "secondary" : "outline"}
