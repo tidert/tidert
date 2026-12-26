@@ -43,32 +43,33 @@ import (
 )
 
 type Deps struct {
-	Client        *account.Client
-	Verifier      *auth.Verifier
-	LocalSignIn   *auth.LocalSignIn
-	Accounts      *accounts.Store
-	Limiter       *ratelimit.Limiter
-	IPLimiter     *ratelimit.Limiter
-	Recorder      *usage.Recorder
-	Credentials   *credentials.Repo
-	Models        *models.Repo
-	DB            *db.Pool
-	Quota         *quota.Engine
-	Plans         *quota.Registry
-	CredCipher    *credentials.Cipher
-	OAuthStore    *oauthflow.Store
-	ResponseCache *responsecache.Cache
-	Health        *routehealth.Store
-	GlobalCost    *globalcost.Tracker
-	Categories    *categories.Store
-	Extensions    *extension.Set
-	Directory     *directory.Directory
-	Prices        *pricecatalog.Checker
-	Traces        *traces.Store
-	Alerts        *alerts.Engine
-	Datasets      *datasets.Store
-	Live          *live.Hub
-	Audit         *audit.Recorder
+	Client         *account.Client
+	Verifier       *auth.Verifier
+	LocalSignIn    *auth.LocalSignIn
+	Accounts       *accounts.Store
+	RequestRestart func()
+	Limiter        *ratelimit.Limiter
+	IPLimiter      *ratelimit.Limiter
+	Recorder       *usage.Recorder
+	Credentials    *credentials.Repo
+	Models         *models.Repo
+	DB             *db.Pool
+	Quota          *quota.Engine
+	Plans          *quota.Registry
+	CredCipher     *credentials.Cipher
+	OAuthStore     *oauthflow.Store
+	ResponseCache  *responsecache.Cache
+	Health         *routehealth.Store
+	GlobalCost     *globalcost.Tracker
+	Categories     *categories.Store
+	Extensions     *extension.Set
+	Directory      *directory.Directory
+	Prices         *pricecatalog.Checker
+	Traces         *traces.Store
+	Alerts         *alerts.Engine
+	Datasets       *datasets.Store
+	Live           *live.Hub
+	Audit          *audit.Recorder
 }
 
 type Server struct {
@@ -295,7 +296,7 @@ func New(cfg config.Config, deps Deps) *Server {
 		if deps.DB != nil && deps.DB.Dialect() == db.SQLite {
 			driver = "sqlite"
 		}
-		setup = &routes.SetupHandler{Accounts: deps.Accounts, RequireAdmin: adminRoutes.RequireAdmin, DatabaseDriver: driver, TrustProxyHeaders: cfg.TrustProxyHeaders}
+		setup = &routes.SetupHandler{Accounts: deps.Accounts, RequireAdmin: adminRoutes.RequireAdmin, DatabaseDriver: driver, TrustProxyHeaders: cfg.TrustProxyHeaders, DatabaseFile: cfg.SetupDatabaseFile, RequestRestart: deps.RequestRestart}
 		r.Group(func(pr chi.Router) {
 			if deps.IPLimiter != nil {
 				pr.Use(mw.RateLimitByIPWithServiceProof(deps.IPLimiter, cfg.TrustProxyHeaders, cfg.ServiceSecret()))
@@ -488,6 +489,7 @@ func New(cfg config.Config, deps Deps) *Server {
 				pr.Post("/admin/setup/account", setup.CreateAccount)
 				pr.Post("/admin/setup/finish", setup.Finish)
 				pr.Post("/admin/setup/reopen", setup.Reopen)
+				pr.Post("/admin/setup/database", setup.ChooseDatabase)
 			}
 			pr.Get("/admin/providers/catalog", adminRoutes.ProviderCatalog)
 			pr.Get("/admin/credentials", adminRoutes.ListCredentials)

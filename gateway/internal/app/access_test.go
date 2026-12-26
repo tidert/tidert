@@ -41,6 +41,7 @@ var publicRoutes = map[string]bool{
 	"GET /healthz": true, "GET /readyz": true, "GET /v1/billing/plans": true,
 	"GET /v1/billing/products/{product}/plans": true, "POST /webhooks/stripe": true,
 	"GET /dashboard": true, "HEAD /dashboard": true, "GET /dashboard/*": true, "HEAD /dashboard/*": true,
+	"GET /setup/status": true, "POST /auth/password/login": true,
 }
 
 func TestAccess_OnlyTheKnownPublicRoutesAnswerWithoutAToken(t *testing.T) {

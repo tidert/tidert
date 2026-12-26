@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/tidert/tidert/gateway/internal/server/routes"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -50,8 +51,11 @@ import (
 
 // App is the gateway wired exactly as it runs in production: the binary and
 // the end-to-end tests build it the same way.
+const RestartExitCode = 3
+
 type App struct {
 	Server  *server.Server
+	Restart <-chan struct{}
 	cancel  context.CancelFunc
 	closers []func()
 }
@@ -215,6 +219,11 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 	if verifier != nil && config.ListensLocally(cfg.ListenAddr) {
 		localSignIn = auth.NewLocalSignIn()
 		verifier.SetLocalSignIn(localSignIn)
+		if cfg.SetupDatabaseFile != "" {
+			if err := localSignIn.LoadSessions(localSessionsFile(cfg)); err != nil {
+				log.Warn().Err(err).Msg("the dashboard sessions kept across the last restart could not be read")
+			}
+		}
 	}
 	if verifier != nil {
 		log.Info().
@@ -493,7 +502,20 @@ func Build(parent context.Context, cfg config.Config) (*App, error) {
 		prices.Run(ctx, cfg.PriceCheckInterval)
 	}
 
+	restart := make(chan struct{})
+	var restartOnce sync.Once
+	a.Restart = restart
 	a.Server = server.New(cfg, server.Deps{
+		RequestRestart: func() {
+			restartOnce.Do(func() {
+				if localSignIn != nil && cfg.SetupDatabaseFile != "" {
+					if err := localSignIn.SaveSessions(localSessionsFile(cfg)); err != nil {
+						log.Warn().Err(err).Msg("the dashboard sessions could not be kept across the restart: sign in again with tide dev")
+					}
+				}
+				close(restart)
+			})
+		},
 		Client:        account.NewClient(client, acc),
 		Verifier:      verifier,
 		LocalSignIn:   localSignIn,
@@ -641,4 +663,8 @@ func liveDone(e db.UsageEvent) live.Done {
 		d.LatencyMS = float64(e.LatencyMS)
 	}
 	return d
+}
+
+func localSessionsFile(cfg config.Config) string {
+	return filepath.Join(filepath.Dir(cfg.SetupDatabaseFile), "local-sessions")
 }

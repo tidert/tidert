@@ -103,7 +103,7 @@ func TestRuntimeConfig_ListensOnThisMachineOnly(t *testing.T) {
 func TestChildEnv_DropsInheritedTideSettings(t *testing.T) {
 	p := PathsAt("/d")
 	s := Secrets{AdminKey: "a", MasterKey: "m", InstanceID: "i"}
-	env := strings.Join(GatewayEnv([]string{"PATH=/bin", "TIDE_GATEWAY_ADDR=0.0.0.0:80", "TIDE_GATEWAY_ADMIN_KEY=leaked", "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=10.0.0.0/8"}, p, s, 8000, 8013, []string{DefaultLocalModel}), "\n")
+	env := strings.Join(GatewayEnv([]string{"PATH=/bin", "TIDE_GATEWAY_ADDR=0.0.0.0:80", "TIDE_GATEWAY_ADMIN_KEY=leaked", "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=10.0.0.0/8"}, p, s, 8000, 8013, []string{DefaultLocalModel}, "sqlite:/d/gateway/gateway.db"), "\n")
 	if strings.Contains(env, "0.0.0.0") || strings.Contains(env, "leaked") || strings.Contains(env, "10.0.0.0/8") || !strings.Contains(env, "TIDE_GATEWAY_ALLOWED_PRIVATE_HOSTS=127.0.0.1:11434") || !strings.Contains(env, "TIDE_GATEWAY_ADDR=127.0.0.1:8013") || !strings.Contains(env, "PATH=/bin") {
 		t.Fatal(env)
 	}
@@ -224,5 +224,37 @@ func TestDefaultLocalModels_NeverOpensTheRuntimeOrTheGateway(t *testing.T) {
 	keep, dropped := WithoutOwnPorts([]string{"127.0.0.1:9000", "localhost:8002"}, 8000, 8002)
 	if len(keep) != 1 || keep[0] != "127.0.0.1:9000" || len(dropped) != 1 {
 		t.Fatalf("%v %v", keep, dropped)
+	}
+}
+
+func TestGatewayDatabase_SQLiteUntilSetupSavesAPrivatePostgresAddress(t *testing.T) {
+	p := PathsAt(filepath.Join(t.TempDir(), "dev"))
+	if _, err := Prepare(p); err != nil {
+		t.Fatal(err)
+	}
+	dsn, err := GatewayDatabase(p)
+	if err != nil || !strings.HasPrefix(dsn, "sqlite:") || DescribeDatabase(dsn) != "SQLite" {
+		t.Fatalf("%q %v", dsn, err)
+	}
+	_ = os.WriteFile(p.DatabaseFile(), []byte("postgres://tide:pw@db.example:5432/tide\n"), 0o600)
+	dsn, err = GatewayDatabase(p)
+	if err != nil || dsn != "postgres://tide:pw@db.example:5432/tide" {
+		t.Fatalf("%q %v", dsn, err)
+	}
+	if d := DescribeDatabase(dsn); d != "Postgres on db.example:5432/tide" {
+		t.Fatal(d)
+	}
+	_ = os.Chmod(p.DatabaseFile(), 0o644)
+	if _, err := GatewayDatabase(p); err == nil || !strings.Contains(err.Error(), "chmod 600") {
+		t.Fatalf("an address others can read was used: %v", err)
+	}
+	_ = os.WriteFile(p.DatabaseFile(), []byte("mysql://x"), 0o600)
+	_ = os.Chmod(p.DatabaseFile(), 0o600)
+	if _, err := GatewayDatabase(p); err == nil {
+		t.Fatal("a file without a Postgres address was used")
+	}
+	env := strings.Join(GatewayEnv(nil, p, Secrets{}, 8000, 8002, nil, "sqlite:/x"), "\n")
+	if !strings.Contains(env, "TIDE_GATEWAY_SETUP_DATABASE_FILE="+p.DatabaseFile()) || !strings.Contains(env, "TIDE_GATEWAY_DATABASE_URL=sqlite:/x") {
+		t.Fatal(env)
 	}
 }

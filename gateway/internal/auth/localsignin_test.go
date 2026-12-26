@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -79,5 +81,53 @@ func TestLocalSignIn_AVerifierWithoutItRefusesLocalSessions(t *testing.T) {
 	}
 	if _, err := v.Verify(token); err == nil {
 		t.Fatal("a gateway without local sign-in accepted a local session")
+	}
+}
+
+func TestLocalSessions_SurviveARestartAsHashesOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "local-sessions")
+	before := NewLocalSignIn()
+	code, _, err := before.NewCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, ok := before.Exchange(code)
+	if !ok {
+		t.Fatal("exchange")
+	}
+	if err := before.SaveSessions(path); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(string(raw), strings.TrimPrefix(token, LocalSessionPrefix)) {
+		t.Fatal("the saved file holds the token itself")
+	}
+	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
+		t.Fatalf("mode %o", st.Mode().Perm())
+	}
+
+	after := NewLocalSignIn()
+	if _, ok := after.session(token); ok {
+		t.Fatal("a fresh gateway knew the session")
+	}
+	if err := after.LoadSessions(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := after.session(token); !ok {
+		t.Fatal("the session did not survive the restart")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("the saved sessions were left on disk")
+	}
+	if err := after.LoadSessions(path); err != nil {
+		t.Fatal(err)
+	}
+
+	later := NewLocalSignIn()
+	later.now = func() time.Time { return time.Now().Add(LocalSessionTTL + time.Minute) }
+	_ = after.SaveSessions(path)
+	_ = later.LoadSessions(path)
+	if _, ok := later.session(token); ok {
+		t.Fatal("an expired session came back")
 	}
 }
