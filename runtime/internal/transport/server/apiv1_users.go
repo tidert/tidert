@@ -196,7 +196,50 @@ func (d *Daemon) v1SignOutUser(w http.ResponseWriter, r *http.Request) {
 		v1Fail(w, r, v1Problem{Status: http.StatusInternalServerError})
 		return
 	}
+	d.forgetAccountSession(publicapi.EndUserPrincipal(u))
 	v1OK(w, http.StatusOK, map[string]any{"id": u.ExternalID, "signed_out": true})
+}
+
+func (d *Daemon) v1PutAccountSession(w http.ResponseWriter, r *http.Request) {
+	_, u, ok := d.v1PathUser(w, r, false)
+	if !ok {
+		return
+	}
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+		APIKey       string `json:"api_key"`
+	}
+	if !v1Decode(w, r, &body) {
+		return
+	}
+	refresh, key := strings.TrimSpace(body.RefreshToken), strings.TrimSpace(body.APIKey)
+	if (refresh == "") == (key == "") {
+		v1Invalid(w, r, "refresh_token", "send either the refresh token of the user's account or an api_key of the gateway")
+		return
+	}
+	uid := publicapi.EndUserPrincipal(u)
+	d.forgetAccountSession(uid)
+	if key != "" {
+		d.ensureSecretStore().set(uid, bgAuthApp, bgAuthGatewayKey, key)
+	} else {
+		d.ensureSecretStore().set(uid, bgAuthApp, bgAuthKey, refresh)
+	}
+	v1OK(w, http.StatusOK, map[string]any{"id": u.ExternalID, "account_session": true})
+}
+
+func (d *Daemon) v1DeleteAccountSession(w http.ResponseWriter, r *http.Request) {
+	_, u, ok := d.v1PathUser(w, r, false)
+	if !ok {
+		return
+	}
+	d.forgetAccountSession(publicapi.EndUserPrincipal(u))
+	v1OK(w, http.StatusOK, map[string]any{"id": u.ExternalID, "account_session": false})
+}
+
+func (d *Daemon) forgetAccountSession(uid string) {
+	d.ensureSecretStore().delete(uid, bgAuthApp, bgAuthKey)
+	d.ensureSecretStore().delete(uid, bgAuthApp, bgAuthGatewayKey)
+	gatewayAccessCache.Delete(uid)
 }
 
 // v1DeleteUser removes the user with its sign-ins, plan and counters; its
@@ -241,6 +284,7 @@ func (d *Daemon) v1DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	forgetEndUserAccounts([]string{u.ID})
+	d.forgetAccountSession(publicapi.EndUserPrincipal(u))
 	v1OK(w, http.StatusOK, map[string]any{"id": u.ExternalID, "deleted": true})
 }
 

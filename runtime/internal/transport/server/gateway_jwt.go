@@ -95,6 +95,21 @@ func (d *Daemon) resolveGatewayJWT(r *http.Request) string {
 	}
 	bearer := extractBearer(r)
 	actor := actorOf(r.Context())
+	if actor == "" && d.accountGatewayTokens() {
+		uid := userIDOf(r.Context())
+		if uid == "" || uid == "anonymous" {
+			if p := v1PrincipalOf(r.Context()); p != nil {
+				uid = v1Caller(p)
+			}
+		}
+		if uid != "" && uid != "anonymous" {
+			if tok, err := d.accessTokenForUser(r.Context(), uid); err == nil && tok != "" {
+				return tok
+			} else if err != nil {
+				d.gwJWTWarn("gateway JWT: account token refresh failed; using request bearer", "user_id", uid, "err", err.Error())
+			}
+		}
+	}
 	if actor == "" {
 		// Not impersonating — caller Bearer is already the end-user (or empty in
 		// auth-disabled local).
@@ -117,6 +132,19 @@ func (d *Daemon) resolveGatewayJWT(r *http.Request) string {
 	}
 	return tok
 }
+
+func (d *Daemon) accountGatewayTokens() bool {
+	return d != nil && d.cfg != nil && d.cfg.Auth.AccountGatewayTokens
+}
+
+func (d *Daemon) refreshURL() string {
+	if d == nil || d.cfg == nil {
+		return ""
+	}
+	return strings.TrimSpace(d.cfg.Auth.RefreshURL)
+}
+
+var gatewaySubOwner sync.Map
 
 func (d *Daemon) gwJWTWarn(msg string, args ...any) {
 	if d != nil && d.logger != nil {
@@ -173,9 +201,13 @@ func (d *Daemon) freshGatewayJWT(tok string) string {
 	if sub == "" || exp.IsZero() || time.Until(exp) > gatewayAccessMargin {
 		return tok
 	}
+	owner := sub
+	if v, ok := gatewaySubOwner.Load(sub); ok {
+		owner = v.(string)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if fresh, err := d.accessTokenForUser(ctx, sub); err == nil && fresh != "" {
+	if fresh, err := d.accessTokenForUser(ctx, owner); err == nil && fresh != "" {
 		return fresh
 	}
 	return tok
@@ -204,6 +236,11 @@ func (d *Daemon) accessTokenForUser(ctx context.Context, userID string) (string,
 	if d.gatewayTokens != nil && !strings.HasPrefix(userID, embedUserPrefix) {
 		return d.gatewayTokens.For(userID, "")
 	}
+	if d.accountGatewayTokens() {
+		if key, ok := d.ensureSecretStore().get(userID, bgAuthApp, bgAuthGatewayKey); ok && key != "" {
+			return key, nil
+		}
+	}
 	if tok := cachedAccessToken(userID); tok != "" {
 		return tok, nil
 	}
@@ -221,10 +258,10 @@ func (d *Daemon) accessTokenForUser(ctx context.Context, userID string) (string,
 		return "", nil
 	}
 	base := d.authBaseURL()
-	if base == "" {
+	if base == "" && d.refreshURL() == "" {
 		return "", nil
 	}
-	cli := userauth.NewClient(base)
+	cli := userauth.NewClient(base).WithRefreshURL(d.refreshURL())
 	res, err := cli.Refresh(ctx, refresh)
 	if err != nil {
 		if errors.Is(err, userauth.ErrRefreshRefused) {
@@ -240,6 +277,9 @@ func (d *Daemon) accessTokenForUser(ctx context.Context, userID string) (string,
 		exp = time.Now().Add(55 * time.Minute)
 	}
 	gatewayAccessCache.Store(userID, gatewayAccessEntry{token: res.AccessToken, exp: exp})
+	if _, sub := unverifiedExpSub(res.AccessToken); sub != "" && sub != userID {
+		gatewaySubOwner.Store(sub, userID)
+	}
 	sweepGatewayAccessCache(time.Now())
 	// Persist rotated refresh when the auth service returns a new one.
 	if rt := strings.TrimSpace(res.RefreshToken); rt != "" && rt != refresh {
