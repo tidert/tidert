@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { BASE } from "@/lib/base";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,7 +13,6 @@ import Credentials from "./pages/Credentials";
 import Models from "./pages/Models";
 import Routing from "./pages/Routing";
 import Plans from "./pages/Plans";
-import Categories from "./pages/Categories";
 import Users from "./pages/Users";
 import UserDetail from "./pages/UserDetail";
 import Diagnostics from "./pages/Diagnostics";
@@ -73,7 +72,7 @@ const App = () => (
               <Route path="/models" element={<Models />} />
               <Route path="/routing" element={<Routing />} />
               <Route path="/plans" element={<Plans />} />
-              <Route path="/categories" element={<Categories />} />
+              <Route path="/categories" element={<Navigate to="/credentials?tab=tiers" replace />} />
               <Route path="/users" element={<Users />} />
               <Route path="/users/:userId" element={<UserDetail />} />
               <Route path="/usage" element={<Usage />} />

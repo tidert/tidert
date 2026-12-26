@@ -19,8 +19,10 @@ import {
 } from "@/components/ui/popover";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { DynamicCredentialForm } from "@/components/admin/DynamicCredentialForm";
 import { useCredentialCategories } from "@/lib/api/categories";
+import { NewTierButton, TiersPanel } from "@/components/admin/TiersPanel";
 import { usePlans } from "@/lib/api/plans";
 import type { Plan } from "@/lib/api/types";
 import {
@@ -166,19 +168,21 @@ function NewCredentialForm({
         </div>
       </div>
       <div>
-        <Label className="text-xs">Tier — controls which plans will use this key</Label>
+        <Label className="text-xs">Tier: decides which plans may use this key and what happens when it fails</Label>
         <Select value={category || "__none__"} onValueChange={(v) => setCategory(v === "__none__" ? "" : v)}>
           <SelectTrigger>
-            <SelectValue placeholder="Uncategorised" />
+            <SelectValue placeholder="No tier" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__none__">
               <div className="flex flex-col">
-                <span className="italic text-muted-foreground">uncategorised</span>
+                <span className="italic text-muted-foreground">No tier</span>
                 <span className="text-xs text-muted-foreground">
-                  reachable only by {catchAllPlans.length} catch-all plan
-                  {catchAllPlans.length !== 1 && "s"}
-                  {catchAllPlans.length > 0 && `: ${catchAllPlans.map((p) => p.name).join(", ")}`}
+                  {plansList.length === 0
+                    ? "no plan yet: every user can be served by this key"
+                    : catchAllPlans.length > 0
+                    ? `used by plans without a tier restriction: ${catchAllPlans.map((p) => p.name).join(", ")}`
+                    : "no plan can use it: every plan picks its tiers"}
                 </span>
               </div>
             </SelectItem>
@@ -192,9 +196,11 @@ function NewCredentialForm({
                       <code className="font-mono text-xs mr-1">{c.slug}</code> {c.name}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {allPlansThatReach.length === 0 ? (
+                      {plansList.length === 0 ? (
+                        <>no plan yet: every user can be served by this key</>
+                      ) : allPlansThatReach.length === 0 ? (
                         <span className="text-warning dark:text-warning">
-                          ⚠ no plan whitelists this tier yet — key will be unreachable
+                          no plan can use this tier yet
                         </span>
                       ) : (
                         <>used by: {allPlansThatReach.map((p) => p.name).join(", ")}</>
@@ -206,18 +212,16 @@ function NewCredentialForm({
             })}
           </SelectContent>
         </Select>
-        {category === "" && catchAllPlans.length === 0 && (
+        {plansList.length > 0 && category === "" && catchAllPlans.length === 0 && (
           <p className="mt-1 text-xs text-warning dark:text-warning font-medium">
-            ⚠ No plan currently accepts uncategorised keys. This credential will
-            not be picked by the router until you tag it OR set a plan's
-            allowed_categories to null.
+            No plan can use a key without a tier: every plan picks its tiers.
+            Put this key in a tier that a plan uses.
           </p>
         )}
-        {category !== "" && plansForCat(category).length === 0 && (
+        {plansList.length > 0 && category !== "" && plansForCat(category).length === 0 && catchAllPlans.length === 0 && (
           <p className="mt-1 text-xs text-warning dark:text-warning font-medium">
-            ⚠ Tier "{category}" is not in any plan's allowed_categories. Edit
-            the target plan on the Plans page and tick "{category}" so users
-            on that plan can dispatch through this key.
+            No plan uses the tier "{category}" yet. Tick it on a plan, on the
+            Plans page, so its users can be served by this key.
           </p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">
@@ -338,7 +342,7 @@ function CategoryPicker({
           disabled={saving}
           className="inline-flex items-center gap-1 cursor-pointer focus:outline-none"
           title="Click to change tier"
-          aria-label={current ? `Change tier (currently ${current})` : "Set credential tier (currently uncategorized)"}
+          aria-label={current ? `Change tier (currently ${current})` : "Set a tier (currently none)"}
         >
           {current ? (
             <Badge
@@ -353,7 +357,7 @@ function CategoryPicker({
               variant="outline"
               className="border-muted-foreground/30 text-muted-foreground text-xs hover:border-foreground hover:text-foreground transition"
             >
-              uncategorized
+              no tier
               <Pencil className="ml-1 h-2.5 w-2.5 opacity-60" />
             </Badge>
           )}
@@ -371,7 +375,7 @@ function CategoryPicker({
             !current ? "bg-accent/60 font-medium" : ""
           }`}
         >
-          <span className="italic text-muted-foreground">uncategorized</span>
+          <span className="italic text-muted-foreground">No tier</span>
           {!current && <span className="text-xs">✓</span>}
         </button>
         {rows.length === 0 && (
@@ -406,6 +410,7 @@ function CredentialRowItem({
   healthByCred,
   routesForCred,
   reachablePlans,
+  noPlans,
   isExpanded,
   onToggleExpand,
   onPatch,
@@ -416,6 +421,7 @@ function CredentialRowItem({
   healthByCred: Map<string, CredentialHealth>;
   routesForCred: RouteRow[];
   reachablePlans: Plan[];
+  noPlans: boolean;
   isExpanded: boolean;
   onToggleExpand: () => void;
   onPatch: (body: { status?: "active" | "disabled"; category?: string }) => Promise<unknown>;
@@ -453,7 +459,7 @@ function CredentialRowItem({
               }
             }}
           />
-          {reachablePlans.length > 0 ? (
+          {noPlans ? null : reachablePlans.length > 0 ? (
             <span
               className="whitespace-nowrap text-xs text-muted-foreground"
               title={`Plans that can dispatch through this key:\n${reachablePlans.map((p) => p.name).join(", ")}`}
@@ -468,7 +474,7 @@ function CredentialRowItem({
           ) : (
             <span
               className="whitespace-nowrap text-xs font-medium text-warning"
-              title="No plan accepts this category. Add this category to a plan's allowed_categories on the Plans page."
+              title="No plan can use this tier. Tick it on a plan, on the Plans page."
             >
               · not reachable by any plan
             </span>
@@ -737,6 +743,14 @@ export default function Credentials() {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const queryProvider = searchParams.get("provider") ?? "";
+  const tab = searchParams.get("tab") === "tiers" ? "tiers" : "keys";
+  const setTab = (t: "keys" | "tiers") => {
+    const next = new URLSearchParams(searchParams);
+    if (t === "tiers") next.set("tab", "tiers");
+    else next.delete("tab");
+    setSearchParams(next, { replace: true });
+  };
+  const tiersCount = (useCredentialCategories().data?.rows ?? []).length;
 
   const healthByCred = new Map<string, CredentialHealth>(
     (credsHealth.data?.rows ?? []).map((h) => [h.cred_id, h]),
@@ -804,7 +818,7 @@ export default function Credentials() {
         title="Credentials"
         description="Provider keys and tokens, encrypted at rest."
         docs="models-and-routing#credentials"
-        action={
+        action={tab === "tiers" ? <NewTierButton /> : (
           <Dialog
             open={openNew}
             onOpenChange={(o) => {
@@ -840,10 +854,31 @@ export default function Credentials() {
               />
             </DialogContent>
           </Dialog>
-        }
+        )}
       />
 
-      {error ? (
+      <div role="tablist" aria-label="Credentials" className="mb-4 flex items-center gap-1 border-b border-border">
+        {([["keys", "Keys", allCreds.length], ["tiers", "Tiers", tiersCount]] as const).map(([value, label, n]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={cn(
+              "-mb-px inline-flex items-center gap-2 border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors",
+              tab === value ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {label}
+            <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground">{n}</span>
+          </button>
+        ))}
+      </div>
+
+      {tab === "tiers" ? (
+        <TiersPanel creds={allCreds} plans={plansList} />
+      ) : error ? (
         <div className="surface rounded-xl p-6 text-sm text-destructive">
           Failed to load: {String((error as Error).message)}
         </div>
@@ -898,6 +933,7 @@ export default function Credentials() {
                 healthByCred={healthByCred}
                 routesForCred={routesByCred.get(c.id) ?? []}
                 reachablePlans={plansForCategory(c.category)}
+                noPlans={plansList.length === 0}
                 isExpanded={expanded.has(c.id)}
                 onToggleExpand={() => toggleExpand(c.id)}
                 onPatch={async (body) => {
