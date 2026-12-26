@@ -37,3 +37,11 @@ done <<<"$SCENARIOS"
 
 python3 "$ROOT/bench/report.py" "$ALL" >"$OUT/REPORT.md"
 echo "report: $OUT/REPORT.md"
+
+# An error of the runtime is a defect to fix, never a line to publish.
+errors=$(jq -s '[.[] | select(.target == "tide") | .errors] | add // 0' "$ALL")
+if [ "$errors" -gt 0 ]; then
+  echo "TideRT failed $errors turns; the first error of each level:" >&2
+  jq -r 'select(.target == "tide" and .errors > 0) | "\(.scenario) / \(.backend) / \(.concurrency): \(.errors) errors, \(.first_error)"' "$ALL" >&2
+  exit 1
+fi
