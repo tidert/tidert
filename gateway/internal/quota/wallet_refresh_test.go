@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
@@ -44,5 +45,17 @@ func TestAReloadNeverGivesBackWhatWasSpent(t *testing.T) {
 		}
 		cancel()
 		wg.Wait()
+		// The debits still being written would use the database after the test has removed it.
+		for sh, end := e.shard(name), time.Now().Add(10*time.Second); ; time.Sleep(time.Millisecond) {
+			sh.mu.Lock()
+			writing := sh.debits[name].writing
+			sh.mu.Unlock()
+			if writing == 0 {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatalf("%s: %d debits are still being written", name, writing)
+			}
+		}
 	}
 }
