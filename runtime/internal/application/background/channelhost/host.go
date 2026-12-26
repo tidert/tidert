@@ -34,6 +34,8 @@ type Person struct {
 	Token string
 	// Sender is the id a new token is asked with.
 	Sender string
+	// BilledTo is the user of the app whose usage this person's messages count as. Empty: the person's own.
+	BilledTo string
 }
 
 // Verdict is what to do with a message: run a turn as Person, or only send Replies.
@@ -107,7 +109,9 @@ type InstanceSpec struct {
 	LastOnly bool
 	// StopWords are the messages that stop the agent, besides /stop.
 	StopWords []string
-	Instance  channel.Instance
+	// Owner is the user of the app whose account the instance is. Empty when the instance is the app's.
+	Owner    string
+	Instance channel.Instance
 }
 
 // Answer is what a turn says to the person, and the files it gives them.
@@ -223,7 +227,9 @@ func (s Settings) withDefaults() Settings {
 // Host runs the channels of the apps: it stores what comes in, has it answered, and delivers the answers.
 type Host struct {
 	// wanted says that an instance that is not open should be: it is opening, or cannot open for now.
-	wanted  func(instance string) bool
+	wanted func(instance string) bool
+	// removed says that an account which is not open here no longer exists.
+	removed func(ctx context.Context, instance string) bool
 	queue   cq.Store
 	catalog channel.Catalog
 	people  People
@@ -262,16 +268,17 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 	}
 	spec.Channel = installed.Name + "@" + installed.Version
 	spec.Instance.ID = spec.ID
-	if spec.Instance.Config, spec.Instance.Secrets, err = installed.SplitConfig(values); err != nil {
+	split := installed.SplitConfig
+	if spec.Instance.Shared {
+		split = installed.SplitShared
+	}
+	if spec.Instance.Config, spec.Instance.Secrets, err = split(values); err != nil {
 		return err
 	}
-	h.mu.Lock()
-	plugin := h.plugins[spec.Channel]
-	if plugin == nil {
-		plugin = NewSupervisor(installed.Manifest, h.answerPlugin(spec.Channel), h.set.Plugin)
-		h.plugins[spec.Channel] = plugin
+	if spec.Instance.Shared && !installed.Accounts.SharedWebhook {
+		return nil
 	}
-	h.mu.Unlock()
+	plugin := h.plugin(installed.Manifest)
 	if len(spec.Users.Allow) > 0 {
 		caps, err := plugin.Capabilities(ctx)
 		if err != nil {
@@ -298,6 +305,19 @@ func (h *Host) Open(ctx context.Context, spec InstanceSpec, values map[string]an
 		return fmt.Errorf("channel instance %s: %w", spec.ID, err)
 	}
 	return nil
+}
+
+// plugin is the process of a channel, which starts at its first call.
+func (h *Host) plugin(m channel.Manifest) *Supervisor {
+	name := m.Name + "@" + m.Version
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	plugin := h.plugins[name]
+	if plugin == nil {
+		plugin = NewSupervisor(m, h.answerPlugin(name), h.set.Plugin)
+		h.plugins[name] = plugin
+	}
+	return plugin
 }
 
 func (h *Host) CloseInstance(ctx context.Context, id string) error {
@@ -614,6 +634,12 @@ func (h *Host) handle(ctx context.Context, it cq.Item) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if _, _, ok := h.instance(it.Instance); !ok {
+		if h.removed != nil && h.removed(ctx, it.Instance) {
+			if err := h.queue.Fail(ctx, it, "the account was removed"); err != nil {
+				h.set.Plugin.Log.Warn("channel: message not recorded", "item", it.ID, "err", err.Error())
+			}
+			return
+		}
 		if err := h.queue.Release(ctx, it, notOpenDelay); err != nil {
 			h.set.Plugin.Log.Warn("channel: message not given back", "item", it.ID, "err", err.Error())
 		}
