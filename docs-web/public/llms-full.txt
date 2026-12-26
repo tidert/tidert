@@ -6554,6 +6554,22 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 
 A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
 
+The other things you can send, each in place of the text or with it:
+
+| Field | Example | On a channel that has none |
+| --- | --- | --- |
+| `location` | `{ "latitude": 48.85, "longitude": 2.35, "name": "Le Club", "address": "1 rue X" }` | Text |
+| `contact` | `{ "name": "Ana Silva", "phone": "+44 7700 900123", "email": "ana@example.com" }` | Text |
+| `sticker` | `{ "hash": "<the hash you received>", "mime": "image/webp" }` | A file |
+| `reaction` | `"👍"`, with `reply_to`. It is sent alone. `""` takes it back | Refused with `422` |
+
+`reply_to` shows the person which of their messages you answer. Give the `message.id` you received in
+[`message.received`](#7-hear-what-happens). A channel that cannot show it sends the message without it.
+
+```json
+{ "user": "u_123", "text": "Yes, that one.", "reply_to": "wamid.HBgLMzM2..." }
+```
+
 ### When the platform refuses free messages
 
 Some platforms take a free message only for a time after the person last wrote: 24 hours on WhatsApp. After that, they
@@ -6636,7 +6652,7 @@ conversation:
 
 | `type` | When |
 | --- | --- |
-| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.received` | A person wrote. `message` has its `id`, the `text` and the `attachments`. |
 | `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
 | `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |
@@ -7045,6 +7061,14 @@ stays.
 | OGG audio | A voice note |
 | Other files up to 50 MB | A document |
 
+| [From your server](/docs/howtos/connect-a-channel#6-write-first) | On Telegram |
+| --- | --- |
+| `location` | A place on the map, with its name and address if you give them |
+| `contact` | A contact card |
+| `sticker` | A sticker, for a WebP. What Telegram refuses is sent as a document |
+| `reaction` | An emoji on a message. Telegram takes only [those of its list](https://core.telegram.org/bots/api#reactiontypeemoji) |
+| `reply_to` | The message, quoted above yours |
+
 The person sees "typing…" while the agent works. In a private chat with topics, the answer goes to the topic where the
 person wrote.
 
@@ -7198,6 +7222,14 @@ When a person changes their number, WhatsApp gives them a new identity. They lin
 | 4 to 10 choices, or long labels | A list |
 | JPEG and PNG up to 5 MB, MP4 up to 16 MB, audio up to 16 MB | An image, a video, an audio message |
 | Other files up to 100 MB | A document |
+
+| [From your server](/docs/howtos/connect-a-channel#6-write-first) | On WhatsApp |
+| --- | --- |
+| `location` | A place on the map |
+| `contact` | A contact card. The person can write to a number given with `+` and the country code |
+| `sticker` | A sticker, for a WebP under 100 KB, or 500 KB if it is animated. Other files are sent as documents |
+| `reaction` | An emoji on a message of the last 30 days |
+| `reply_to` | The message, quoted above yours |
 
 The person sees "typing…" and the read mark while the agent works.
 
@@ -9473,6 +9505,13 @@ Both are optional, since protocol 1.3. A channel that reports neither works as b
 | `file` | `file`: `path`, `name`, `mime`, `caption` | `files` |
 | `choices` | `text`, `choices`: a list of `id` and `label` | `choices` |
 | `template` | `template`: `name`, `language`, `params` | `templates` |
+| `location` | `location`: `latitude`, `longitude`, `name`, `address` | `sends: [location]` |
+| `contact` | `contact`: `name`, `phone`, `email`, `company` | `sends: [contact]` |
+| `sticker` | `file`, as above | `sends: [sticker]` |
+| `reaction` | `emoji`, for the message `target.reply_to`. No emoji: the reaction is taken back | `sends: [reaction]` |
+
+The last four exist since protocol 1.3. A channel that does not announce them receives none: the runtime sends a location
+and a contact as text, a sticker as a file, and refuses a reaction.
 
 ### When a message is not delivered
 
@@ -9489,6 +9528,8 @@ If the platform reports later that it could not deliver a message, give an event
 | `files.max_bytes` | You can send files. The largest size, for the files you send and those you fetch. |
 | `choices.max` | You can send buttons, up to this number. Without it, the runtime asks by number. |
 | `templates` | You can send messages that the platform approved before |
+| `sends` | The other types you can send: `location`, `contact`, `sticker`, `reaction` |
+| `quotes` | You can show which message is answered. `send` then has `target.reply_to`: an id you returned, or the `id` of an event you gave |
 | `reply_window_seconds` | How long the platform takes free messages after the person last wrote. After it, the runtime sends the app's template and keeps the message until the person writes |
 | `typing` | You can show that an answer is being written. `target.reply_to` is the message being answered |
 | `typing_seconds` | How long the platform shows it after one call. The host calls again before the end. By default, every 5 seconds |

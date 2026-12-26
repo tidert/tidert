@@ -1091,5 +1091,5 @@ func (h *Host) deliver(ctx context.Context, it *cq.Item) error {
 	if out.File == nil {
 		return send(out.Message, it.Key)
 	}
-	return h.deliverFile(ctx, *it, plugin, *out.File, send)
+	return h.deliverFile(ctx, *it, plugin, out.Message.Type, *out.File, send)
 }

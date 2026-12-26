@@ -58,6 +58,8 @@ func (p *plugin) Info() channel.Info {
 		Choices:       &channel.ChoiceCapability{Max: maxButtons},
 		Typing:        true,
 		TypingSeconds: 5,
+		Sends:         []channel.MessageType{channel.MessageLocation, channel.MessageContact, channel.MessageSticker, channel.MessageReaction},
+		Quotes:        true,
 	}}
 }
 

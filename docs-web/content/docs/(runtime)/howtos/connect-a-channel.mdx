@@ -177,6 +177,22 @@ curl "https://agents.example.com/v1/files?name=rider.pdf" \
 
 A channel that cannot send this file refuses the request with `422`. The agent knows the name of the file, not what is in it.
 
+The other things you can send, each in place of the text or with it:
+
+| Field | Example | On a channel that has none |
+| --- | --- | --- |
+| `location` | `{ "latitude": 48.85, "longitude": 2.35, "name": "Le Club", "address": "1 rue X" }` | Text |
+| `contact` | `{ "name": "Ana Silva", "phone": "+44 7700 900123", "email": "ana@example.com" }` | Text |
+| `sticker` | `{ "hash": "<the hash you received>", "mime": "image/webp" }` | A file |
+| `reaction` | `"👍"`, with `reply_to`. It is sent alone. `""` takes it back | Refused with `422` |
+
+`reply_to` shows the person which of their messages you answer. Give the `message.id` you received in
+[`message.received`](#7-hear-what-happens). A channel that cannot show it sends the message without it.
+
+```json
+{ "user": "u_123", "text": "Yes, that one.", "reply_to": "wamid.HBgLMzM2..." }
+```
+
 ### When the platform refuses free messages
 
 Some platforms take a free message only for a time after the person last wrote: 24 hours on WhatsApp. After that, they
@@ -259,7 +275,7 @@ conversation:
 
 | `type` | When |
 | --- | --- |
-| `message.received` | A person wrote. `message` has the `text` and the `attachments`. |
+| `message.received` | A person wrote. `message` has its `id`, the `text` and the `attachments`. |
 | `message.human` | A human of the business wrote to the person on the platform itself. `message` is as in `message.received`, and `sender` is the person. |
 | `message.reaction` | A person put an emoji on a message, or took it back. `message.reaction` has the `emoji`, empty when it is taken back, and `to`, the message. Sent only if `types` names it. |
 | `message.sent` | The platform took a message: an answer of the agent, a text of the runtime, or yours. |

@@ -344,6 +344,53 @@ func TestSending(t *testing.T) {
 	}
 }
 
+func TestSendingTheOtherKinds(t *testing.T) {
+	t.Parallel()
+	m := newMeta(t)
+	p := open(t, m.URL, nil)
+	dir := t.TempDir()
+	small, big := filepath.Join(dir, "small"), filepath.Join(dir, "big")
+	for path, size := range map[string]int{small: 9, big: maxSticker + 1} {
+		if err := os.WriteFile(path, make([]byte, size), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sticker := func(path, mime string) channel.Message {
+		return channel.Message{Type: channel.MessageSticker, File: &channel.OutboundFile{Path: path, Name: "ok", MIME: mime}}
+	}
+	for _, c := range []struct {
+		m    channel.Message
+		want string
+	}{
+		{channel.Message{Type: channel.MessageLocation, Location: &channel.Location{Latitude: 48.85, Longitude: -2.5, Name: "Club"}},
+			`{"context":{"message_id":"w0"},"location":{"latitude":"48.85","longitude":"-2.5","name":"Club"},"type":"location"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana Silva", Phone: "+44 7700 900123", Email: "a@x.com", Company: "Club"}},
+			`{"contacts":[{"emails":[{"email":"a@x.com"}],"name":{"first_name":"Ana","formatted_name":"Ana Silva","last_name":"Silva"},"org":{"company":"Club"},"phones":[{"phone":"+44 7700 900123","wa_id":"447700900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageContact, Contact: &channel.Contact{Name: "Ana", Phone: "07700 900123"}},
+			`{"contacts":[{"name":{"first_name":"Ana","formatted_name":"Ana"},"phones":[{"phone":"07700 900123"}]}],"context":{"message_id":"w0"},"type":"contacts"}`},
+		{channel.Message{Type: channel.MessageReaction, Emoji: "👍"}, `{"reaction":{"emoji":"👍","message_id":"w0"},"type":"reaction"}`},
+		{channel.Message{Type: channel.MessageReaction}, `{"reaction":{"emoji":"","message_id":"w0"},"type":"reaction"}`},
+		{sticker(small, "image/webp"), `{"context":{"message_id":"w0"},"sticker":{"id":"media-1"},"type":"sticker"}`},
+		{sticker(big, "image/webp"), `{"context":{"message_id":"w0"},"document":{"filename":"ok","id":"media-1"},"type":"document"}`},
+		{sticker(small, "image/png"), `{"context":{"message_id":"w0"},"image":{"id":"media-1"},"type":"image"}`},
+	} {
+		if _, err := p.Send(t.Context(), channel.SendParams{Instance: "one", Target: channel.Target{ChatID: "336", ReplyTo: "w0"}, Message: c.m}); err != nil {
+			t.Errorf("%+v: %v", c.m, err)
+			continue
+		}
+		body := m.last().body
+		for _, same := range []string{"messaging_product", "recipient_type", "to"} {
+			delete(body, same)
+		}
+		if got, _ := json.Marshal(body); string(got) != c.want {
+			t.Errorf("sent\n%s\nwant\n%s", got, c.want)
+		}
+	}
+	if err := send(t, p, "336", channel.Message{Type: channel.MessageReaction, Emoji: "👍"}); err == nil || channel.IsRetryable(err) {
+		t.Errorf("a reaction to nothing: %v", err)
+	}
+}
+
 func TestSendingAFile(t *testing.T) {
 	t.Parallel()
 	m := newMeta(t)
