@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import Compare, { Results, money } from "./Compare";
-import type { CompareResult, CompareRow } from "@/lib/api/compare";
+import Compare, { Results, money, duration, rankProviders } from "./Compare";
+import type { CompareProvider, CompareResult, CompareRow } from "@/lib/api/compare";
 
 const calls: { source: string; candidates: string[] }[] = [];
 
@@ -11,6 +11,17 @@ const row = (o: Partial<CompareRow>): CompareRow => ({
   cost_usd: 1, chat_cost_usd: 1, audio_cost_usd: 0, delta_usd: 0, delta_pct: 0, cost_per_request_usd: 0.01,
   token_multiplier: 1, has_price_tiers: false, observed: null, ...o,
 });
+
+const prov = (o: Partial<CompareProvider>): CompareProvider => ({
+  model: "big", provider: "p", requests: 50, share: 0.5, errors: 0, error_rate: 0, handed_off: 0,
+  p50_latency_ms: 1000, p95_latency_ms: 2000, first_token_calls: 50, first_token_p50_ms: 300, first_token_p95_ms: 600, output_tokens_per_second: 80, ...o,
+});
+
+const providers = [
+  prov({ provider: "slowco", p50_latency_ms: 2400, p95_latency_ms: 9000, first_token_p50_ms: 900, output_tokens_per_second: 40, errors: 5, error_rate: 0.1, handed_off: 3 }),
+  prov({ provider: "quickco", p50_latency_ms: 800, p95_latency_ms: 1500, first_token_p50_ms: 200, output_tokens_per_second: 120 }),
+  prov({ model: "small", provider: "tiny", requests: 2, share: 1, p50_latency_ms: 50, first_token_p50_ms: null, first_token_p95_ms: null, output_tokens_per_second: null }),
+];
 
 const result: CompareResult = {
   source: "big", days: 30, from: "", until: "", user_id: null, app_id: null,
@@ -24,6 +35,7 @@ const result: CompareResult = {
     row({ alias: "unpriced", priced: false, cost_usd: null, delta_usd: null, delta_pct: null, cost_per_request_usd: null }),
     row({ alias: "typo", found: false, priced: false, provider: null, real_model_id: null, cost_usd: null, delta_usd: null, delta_pct: null, cost_per_request_usd: null }),
   ],
+  providers,
 };
 
 vi.mock("@/lib/api/config", () => ({
@@ -64,7 +76,7 @@ describe("Compare", () => {
 
   it("ranks by cost, names the saving, and never shows a model without a price as free", () => {
     render(<Results data={result} />);
-    const rows = screen.getAllByRole("row").slice(1);
+    const rows = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1);
     expect(rows.map((r) => r.querySelector("td span")?.textContent)).toEqual(["small", "big", "dear", "unpriced", "typo"]);
     expect(within(rows[0]).getByText("cheapest")).toBeInTheDocument();
     expect(within(rows[0]).getByText("−$7.50")).toBeInTheDocument();
@@ -79,7 +91,7 @@ describe("Compare", () => {
     expect(screen.getByText(/would have cost/).parentElement).toHaveTextContent("small would have cost $7.50 less (75.0%) on this traffic. It served none of your calls yet");
     expect(screen.getByText("Billed").parentElement).toHaveTextContent("$12.00");
     expect(screen.getByText("At today's prices").parentElement).toHaveTextContent("$10.00");
-    expect(screen.getByText("Calls").parentElement).toHaveTextContent("1 from cache · 2 errors · 4 above a price tier");
+    expect(screen.getAllByText("Calls")[0].parentElement).toHaveTextContent("1 from cache · 2 errors · 4 above a price tier");
   });
 
   it("says so when the current model is already the cheapest", () => {
@@ -95,5 +107,33 @@ describe("Compare", () => {
     expect(money(0.0423)).toBe("$0.0423");
     expect(money(-7.5)).toBe("−$7.50");
     expect(money(12345)).toBe(`$${(12345).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
+  });
+
+  it("shows which provider is fastest and most reliable, and never ranks one on a couple of calls", () => {
+    render(<Results data={result} />);
+    const speed = screen.getByRole("region", { name: "Speed and reliability" });
+    const rows = within(speed).getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.querySelectorAll("td span")[2]?.textContent)).toEqual(["tiny", "quickco", "slowco"]);
+    expect(rows[0]).toHaveTextContent("few calls");
+    expect(within(rows[0]).queryByText("fastest")).toBeNull();
+    for (const t of ["fastest", "quickest first token", "most tokens/s"]) expect(within(rows[1]).getByText(t)).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("3 calls handed to another provider");
+    expect(rows[2]).toHaveTextContent("10.0%");
+    fireEvent.click(within(speed).getByRole("button", { name: /Tokens\/s/ }));
+    const sorted = within(speed).getAllByRole("row").slice(1);
+    expect(sorted[0]).toHaveTextContent("quickco");
+    expect(sorted[2]).toHaveTextContent("tiny");
+    fireEvent.change(within(speed).getByLabelText("Minimum calls to rank"), { target: { value: "1" } });
+    expect(within(speed).getAllByText("fastest")[0].closest("tr")).toHaveTextContent("tiny");
+  });
+
+  it("ranks only with something to compare", () => {
+    expect(rankProviders([prov({})], 1).fastest).toBeNull();
+    expect(rankProviders([prov({ provider: "a", error_rate: 0.2 }), prov({ provider: "b", error_rate: 0 })], 1).reliable).toBe("big/b");
+    expect(duration(null)).toBe("—");
+    expect(duration(850)).toBe("850 ms");
+    expect(duration(0)).toBe("<1 ms");
+    expect(duration(2400)).toBe("2.4 s");
+    expect(duration(42000)).toBe("42 s");
   });
 });

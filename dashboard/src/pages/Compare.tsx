@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, Check, Coins, Gauge, Layers, Search, Sparkles, TrendingDown, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Check, Coins, Gauge, Layers, Search, Sparkles, TrendingDown, X, Zap } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { ExportButton } from "@/components/admin/ExportButton";
 import { GetStarted } from "@/components/admin/GetStarted";
@@ -13,7 +13,7 @@ import { Paged } from "@/components/admin/Paged";
 import { useModels, type ModelRow } from "@/lib/api/config";
 import { useUsageByApp, useUsageTopModels } from "@/lib/api/usage";
 import { useUserDirectory } from "@/lib/api/auth";
-import { useCompare, type CompareResult, type CompareRow } from "@/lib/api/compare";
+import { useCompare, type CompareProvider, type CompareResult, type CompareRow } from "@/lib/api/compare";
 import { usePeriod } from "@/lib/period";
 import { cn } from "@/lib/utils";
 
@@ -269,11 +269,147 @@ export function Results({ data, busy }: { data: CompareResult; busy?: boolean })
         )}</Paged>
       </div>
 
+      <Speed providers={data.providers ?? []} />
+
       <p className="text-xs leading-relaxed text-muted-foreground">
         Every call {data.source} served is repriced with each model's list: fresh input, cache reads and writes, output, audio, price tiers by call size and token multiplier.
         Calls answered from the response cache cost nothing on any model. Web searches and images are not repriced. No traffic was rerouted; a cheaper model can answer differently.
       </p>
     </div>
+  );
+}
+
+export function duration(ms: number | null | undefined): string {
+  if (ms == null) return "—";
+  if (ms >= 10_000) return `${(ms / 1000).toFixed(0)} s`;
+  if (ms >= 1000) return `${(ms / 1000).toFixed(1)} s`;
+  if (ms < 1) return "<1 ms";
+  return `${Math.round(ms)} ms`;
+}
+
+type SpeedKey = "p50_latency_ms" | "p95_latency_ms" | "first_token_p50_ms" | "output_tokens_per_second" | "error_rate" | "requests";
+
+const speedCols: { key: SpeedKey; label: string; title: string; higherIsBetter: boolean }[] = [
+  { key: "requests", label: "Calls", title: "Calls this provider answered, and its share of the model's calls", higherIsBetter: true },
+  { key: "p50_latency_ms", label: "Median", title: "Half of its successful calls took less than this, from request to last byte", higherIsBetter: false },
+  { key: "p95_latency_ms", label: "p95", title: "95% of its successful calls took less than this: what your slowest users feel", higherIsBetter: false },
+  { key: "first_token_p50_ms", label: "First token", title: "Median time to the first token, on streamed calls", higherIsBetter: false },
+  { key: "output_tokens_per_second", label: "Tokens/s", title: "Output tokens per second once the first token arrived, on streamed calls", higherIsBetter: true },
+  { key: "error_rate", label: "Errors", title: "Calls that failed on this provider", higherIsBetter: false },
+];
+
+export function rankProviders(providers: CompareProvider[], minCalls: number) {
+  const ranked = providers.filter((p) => p.requests >= minCalls);
+  const pick = (key: SpeedKey, higher: boolean) => {
+    const vals = ranked.filter((p) => p[key] != null);
+    if (vals.length < 2) return null;
+    const best = vals.reduce((a, b) => ((higher ? (b[key] as number) > (a[key] as number) : (b[key] as number) < (a[key] as number)) ? b : a));
+    return `${best.model}/${best.provider}`;
+  };
+  return {
+    fastest: pick("p50_latency_ms", false),
+    firstToken: pick("first_token_p50_ms", false),
+    throughput: pick("output_tokens_per_second", true),
+    reliable: pick("error_rate", false),
+  };
+}
+
+function Speed({ providers }: { providers: CompareProvider[] }) {
+  const [sort, setSort] = useState<{ key: SpeedKey; asc: boolean }>({ key: "p50_latency_ms", asc: true });
+  const [minCalls, setMinCalls] = useState(20);
+  const badges = useMemo(() => rankProviders(providers, minCalls), [providers, minCalls]);
+  const rows = useMemo(() => {
+    const out = [...providers];
+    out.sort((a, b) => {
+      const x = a[sort.key], y = b[sort.key];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return sort.asc ? (x as number) - (y as number) : (y as number) - (x as number);
+    });
+    return out;
+  }, [providers, sort]);
+  if (providers.length === 0) return null;
+  const id = (p: CompareProvider) => `${p.model}/${p.provider}`;
+  return (
+    <section aria-label="Speed and reliability" className="space-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-medium"><Zap className="h-4 w-4 text-muted-foreground" />Speed and reliability, by provider</h3>
+          <p className="text-xs text-muted-foreground">Measured on the calls each provider really answered for these models in the period.</p>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Rank providers with at least
+          <Input aria-label="Minimum calls to rank" type="number" min={1} value={minCalls} onChange={(e) => setMinCalls(Math.max(1, Number(e.target.value) || 1))} className="h-7 w-16 text-xs" />
+          calls
+        </label>
+      </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <Paged rows={rows}>{(pageRows) => (
+        <TableScroll surface={false}>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr className="border-b border-border">
+                <th className="px-3 py-2 font-normal">Model / provider</th>
+                {speedCols.map((c) => (
+                  <th key={c.key} className="px-3 py-2 text-right font-normal" title={c.title} aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : "none"}>
+                    <button type="button" className="inline-flex items-center gap-0.5 hover:text-foreground" onClick={() => setSort((s) => ({ key: c.key, asc: s.key === c.key ? !s.asc : !c.higherIsBetter }))}>
+                      {c.label}
+                      {sort.key === c.key && (sort.asc ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.map((p) => {
+                const few = p.requests < minCalls;
+                const tags = [
+                  badges.fastest === id(p) && "fastest",
+                  badges.firstToken === id(p) && "quickest first token",
+                  badges.throughput === id(p) && "most tokens/s",
+                  badges.reliable === id(p) && "fewest errors",
+                ].filter(Boolean) as string[];
+                return (
+                  <tr key={id(p)} className="border-b border-border/60 last:border-0">
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="whitespace-nowrap font-mono text-xs">{p.model}</span>
+                        <span className="text-xs text-muted-foreground">via</span>
+                        <span className="whitespace-nowrap text-xs font-medium">{p.provider}</span>
+                        {tags.map((t) => <Badge key={t} className="h-5 bg-success/15 px-1.5 text-[10px] text-success hover:bg-success/15">{t}</Badge>)}
+                        {few && <span className="text-[10px] text-muted-foreground" title="Too few calls to rank it">few calls</span>}
+                      </div>
+                      {p.handed_off > 0 && <div className="mt-0.5 text-[11px] text-warning">{count(p.handed_off)} call{p.handed_off === 1 ? "" : "s"} handed to another provider</div>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {count(p.requests)}
+                      <div className="text-[11px] text-muted-foreground">{p.share > 0 && p.share < 0.001 ? "<0.1" : (p.share * 100).toFixed(p.share < 0.1 && p.share > 0 ? 1 : 0)}%</div>
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{duration(p.p50_latency_ms)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{duration(p.p95_latency_ms)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      {p.first_token_p50_ms != null ? duration(p.first_token_p50_ms) : <span className="text-muted-foreground" title="No streamed call in the period">—</span>}
+                      {p.first_token_p95_ms != null && <div className="text-[11px] text-muted-foreground">p95 {duration(p.first_token_p95_ms)}</div>}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{p.output_tokens_per_second != null ? Math.round(p.output_tokens_per_second).toLocaleString() : <span className="text-muted-foreground" title="No streamed call in the period">—</span>}</td>
+                    <td className={cn("px-3 py-2.5 text-right tabular-nums", p.error_rate > 0.05 ? "text-destructive" : "text-muted-foreground")}>
+                      {(p.error_rate * 100).toFixed(1)}%
+                      {p.errors > 0 && <div className="text-[11px]">{count(p.errors)}</div>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableScroll>
+        )}</Paged>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Times count successful calls only, from the request to the last byte, cache hits left out. Total time grows with the length of the answer, so first token and tokens per second compare providers of different models more fairly.
+        A call handed to another provider (refused key, timeout, error) counts for the provider that answered it.
+      </p>
+    </section>
   );
 }
 

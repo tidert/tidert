@@ -5557,6 +5557,13 @@ what the same work would have cost elsewhere, the difference with the model you
 use today, the cost per call, and the latency and error rate each candidate had
 on your own traffic.
 
+**Speed and reliability, by provider** puts every provider that answered these
+models side by side: calls and share, median and p95 time, time to the first
+token, output tokens per second, errors, and calls it handed to another
+provider. It marks the fastest, the quickest first token, the most tokens per
+second and the fewest errors among the providers with enough calls (20 by
+default, set on the page). Times count successful calls only.
+
 Narrow it to one app or one user. A model with no price set, or missing from the
 catalogue, is shown as such and never as free. Calls answered from the response
 cache cost nothing on any model; web searches and images are not repriced. No

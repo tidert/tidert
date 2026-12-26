@@ -126,3 +126,61 @@ func TestCompare_RepricesEveryCallWithTheGatewaysOwnPrices(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestCompare_ShowsHowFastAndReliableEachProviderWas(t *testing.T) {
+	pool, ctx := dbtest.Open(t)
+	repo := db.NewUsageRepo(pool)
+	now := time.Now().UTC()
+	ms := func(v int64) int64 { return v * int64(time.Millisecond) }
+	for _, e := range []db.UsageEvent{
+		{Provider: "a", ServedBy: "a", LatencyMS: 100, LatencyNS: ms(100), FirstTokenNS: ms(50), CompletionTokens: 100},
+		{Provider: "a", ServedBy: "a", LatencyMS: 200, LatencyNS: ms(200), FirstTokenNS: ms(60), CompletionTokens: 100},
+		{Provider: "a", ServedBy: "a", LatencyMS: 300, LatencyNS: ms(300), FirstTokenNS: ms(70), CompletionTokens: 100},
+		{Provider: "a", ServedBy: "a", LatencyMS: 9000, LatencyNS: ms(9000), ErrorClass: ptr("upstream")},
+		{Provider: "a", ServedBy: "b", LatencyMS: 1000, LatencyNS: ms(1000), CompletionTokens: 10},
+		{Provider: "a", ServedBy: "a", LatencyMS: 1, LatencyNS: ms(1), CacheHit: true},
+		{Provider: "c", ServedBy: "c", Model: "other", LatencyMS: 50, LatencyNS: ms(50)},
+	} {
+		if e.Model == "" {
+			e.Model = "m"
+		}
+		e.UserID, e.Kind, e.At = "u1", "chat", now.Add(-time.Hour)
+		if err := repo.Insert(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := &AdminHandler{DB: pool, MaxDays: 365}
+	rec := httptest.NewRecorder()
+	h.UsageCompareAliases(rec, httptest.NewRequest("GET", "/admin/usage/compare-aliases?source=m&candidates=nothing&days=7", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	var res compareResult
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]compareProvider{}
+	for _, p := range res.Providers {
+		if p.Model != "m" {
+			t.Fatalf("a model that was not compared is listed: %+v", p)
+		}
+		by[p.Provider] = p
+	}
+	a, b := by["a"], by["b"]
+	eq := func(v *float64, want float64) bool { return v != nil && math.Abs(*v-want) < 0.01 }
+	if a.Requests != 4 || a.Errors != 1 || a.ErrorRate != 0.25 || a.Share != 0.8 || a.HandedOff != 1 {
+		t.Fatalf("a = %+v", a)
+	}
+	if !eq(a.P50MS, 200) || !eq(a.P95MS, 290) {
+		t.Fatalf("a latency p50 %v p95 %v: a failed call must not count as fast or slow", a.P50MS, a.P95MS)
+	}
+	if a.FirstTokenCalls != 3 || !eq(a.FirstTokenP50MS, 60) || !eq(a.OutputTokPerSec, 300/0.42) {
+		t.Fatalf("a first token %d %v, output %v", a.FirstTokenCalls, a.FirstTokenP50MS, a.OutputTokPerSec)
+	}
+	if b.Requests != 1 || b.HandedOff != 0 || !eq(b.P50MS, 1000) || b.FirstTokenP50MS != nil || b.OutputTokPerSec != nil {
+		t.Fatalf("b = %+v", b)
+	}
+	if len(res.Providers) != 2 || res.Providers[0].Provider != "a" {
+		t.Fatalf("order = %+v", res.Providers)
+	}
+}

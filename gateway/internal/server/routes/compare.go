@@ -53,6 +53,22 @@ type compareObserved struct {
 	ErrorRate    *float64 `json:"error_rate"`
 }
 
+type compareProvider struct {
+	Model           string   `json:"model"`
+	Provider        string   `json:"provider"`
+	Requests        int64    `json:"requests"`
+	Share           float64  `json:"share"`
+	Errors          int64    `json:"errors"`
+	ErrorRate       float64  `json:"error_rate"`
+	HandedOff       int64    `json:"handed_off"`
+	P50MS           *float64 `json:"p50_latency_ms"`
+	P95MS           *float64 `json:"p95_latency_ms"`
+	FirstTokenCalls int64    `json:"first_token_calls"`
+	FirstTokenP50MS *float64 `json:"first_token_p50_ms"`
+	FirstTokenP95MS *float64 `json:"first_token_p95_ms"`
+	OutputTokPerSec *float64 `json:"output_tokens_per_second"`
+}
+
 type compareRow struct {
 	Alias        string           `json:"alias"`
 	Provider     *string          `json:"provider"`
@@ -72,16 +88,17 @@ type compareRow struct {
 }
 
 type compareResult struct {
-	Source        string        `json:"source"`
-	Days          int           `json:"days"`
-	From          string        `json:"from"`
-	Until         string        `json:"until"`
-	UserID        *string       `json:"user_id"`
-	AppID         *string       `json:"app_id"`
-	Volume        compareVolume `json:"volume"`
-	ActualCostUSD float64       `json:"actual_cost_usd"`
-	SourceListUSD *float64      `json:"source_list_cost_usd"`
-	Candidates    []compareRow  `json:"candidates"`
+	Source        string            `json:"source"`
+	Days          int               `json:"days"`
+	From          string            `json:"from"`
+	Until         string            `json:"until"`
+	UserID        *string           `json:"user_id"`
+	AppID         *string           `json:"app_id"`
+	Volume        compareVolume     `json:"volume"`
+	ActualCostUSD float64           `json:"actual_cost_usd"`
+	SourceListUSD *float64          `json:"source_list_cost_usd"`
+	Candidates    []compareRow      `json:"candidates"`
+	Providers     []compareProvider `json:"providers"`
 }
 
 func compareAliases(ctx context.Context, pool *db.Pool, repo *models.Repo, scope compareScope, source string, candidates []string, win window) (compareResult, error) {
@@ -221,6 +238,10 @@ func compareAliases(ctx context.Context, pool *db.Pool, repo *models.Repo, scope
 	if err != nil {
 		return compareResult{}, err
 	}
+	providers, err := compareProviderStats(ctx, pool, scope, candidates, source, win)
+	if err != nil {
+		return compareResult{}, err
+	}
 
 	seen := map[string]bool{}
 	list := append([]string{source}, candidates...)
@@ -278,6 +299,7 @@ func compareAliases(ctx context.Context, pool *db.Pool, repo *models.Repo, scope
 		ActualCostUSD: vol.BilledCostUSD,
 		SourceListUSD: sourceList,
 		Candidates:    out,
+		Providers:     providers,
 	}
 	if scope.UserID != "" {
 		res.UserID = &scope.UserID
@@ -298,6 +320,131 @@ func priced(m models.Model) bool {
 		}
 	}
 	return false
+}
+
+func compareFilter(scope compareScope, aliases []string, win window) (string, []any) {
+	args := []any{win.From, win.Until()}
+	ph := make([]string, 0, len(aliases))
+	for _, a := range aliases {
+		args = append(args, a)
+		ph = append(ph, "$"+strconv.Itoa(len(args)))
+	}
+	where := "created_at >= $1 AND created_at < $2 AND model IN (" + strings.Join(ph, ", ") + ") AND NOT COALESCE(cache_hit, FALSE)"
+	if scope.UserID != "" {
+		args = append(args, scope.UserID)
+		where += " AND user_id = $" + strconv.Itoa(len(args))
+	}
+	if scope.AppID != "" {
+		args = append(args, scope.AppID)
+		where += " AND app_id = $" + strconv.Itoa(len(args))
+	}
+	return where, args
+}
+
+const compareFailed = "(error_class IS NOT NULL AND error_class <> 'cache_hit')"
+
+func compareProviderStats(ctx context.Context, pool *db.Pool, scope compareScope, candidates []string, source string, win window) ([]compareProvider, error) {
+	where, args := compareFilter(scope, append([]string{source}, candidates...), win)
+	okLatency := "CASE WHEN " + compareFailed + " THEN NULL ELSE " + exactLatencyMS + " END"
+	firstToken := "CASE WHEN " + compareFailed + " THEN NULL ELSE " + exactFirstTokenMS + " END"
+	streamed := "NOT " + compareFailed + " AND first_token_ns IS NOT NULL AND latency_ns > first_token_ns AND completion_tokens > 0"
+	rows, err := pool.Query(ctx, `
+		SELECT model, COALESCE(NULLIF(served_by, ''), NULLIF(provider, ''), 'unknown'),
+		       COUNT(*),
+		       COUNT(*) FILTER (WHERE `+compareFailed+`),
+		       percentile_cont(0.5) WITHIN GROUP (ORDER BY `+okLatency+`),
+		       percentile_cont(0.95) WITHIN GROUP (ORDER BY `+okLatency+`),
+		       COUNT(*) FILTER (WHERE first_token_ns IS NOT NULL AND NOT `+compareFailed+`),
+		       percentile_cont(0.5) WITHIN GROUP (ORDER BY `+firstToken+`),
+		       percentile_cont(0.95) WITHIN GROUP (ORDER BY `+firstToken+`),
+		       COALESCE(SUM(CASE WHEN `+streamed+` THEN completion_tokens ELSE 0 END), 0),
+		       COALESCE(SUM(CASE WHEN `+streamed+` THEN CAST(latency_ns - first_token_ns AS DOUBLE PRECISION) ELSE 0 END), 0)::float8
+		FROM gateway_usage_events
+		WHERE `+where+`
+		GROUP BY 1, 2
+	`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []compareProvider{}
+	totals := map[string]int64{}
+	for rows.Next() {
+		var p compareProvider
+		var p50, p95, f50, f95 *float64
+		var outTok int64
+		var genNS float64
+		if err := rows.Scan(&p.Model, &p.Provider, &p.Requests, &p.Errors, &p50, &p95, &p.FirstTokenCalls, &f50, &f95, &outTok, &genNS); err != nil {
+			return nil, err
+		}
+		p.P50MS, p.P95MS, p.FirstTokenP50MS, p.FirstTokenP95MS = round2p(p50), round2p(p95), round2p(f50), round2p(f95)
+		if outTok > 0 && genNS > 0 {
+			v := round2(float64(outTok) / (genNS / 1e9))
+			p.OutputTokPerSec = &v
+		}
+		if p.Requests > 0 {
+			p.ErrorRate = round4(float64(p.Errors) / float64(p.Requests))
+		}
+		totals[p.Model] += p.Requests
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	hand, err := pool.Query(ctx, `
+		SELECT model, provider, COUNT(*)
+		FROM gateway_usage_events
+		WHERE `+where+` AND provider <> '' AND served_by <> '' AND served_by <> provider
+		GROUP BY 1, 2
+	`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer hand.Close()
+	handed := map[[2]string]int64{}
+	for hand.Next() {
+		var m, p string
+		var n int64
+		if err := hand.Scan(&m, &p, &n); err != nil {
+			return nil, err
+		}
+		handed[[2]string{m, p}] = n
+	}
+	if err := hand.Err(); err != nil {
+		return nil, err
+	}
+	seen := map[[2]string]bool{}
+	for i := range out {
+		k := [2]string{out[i].Model, out[i].Provider}
+		seen[k] = true
+		out[i].HandedOff = handed[k]
+		if t := totals[out[i].Model]; t > 0 {
+			out[i].Share = round4(float64(out[i].Requests) / float64(t))
+		}
+	}
+	for k, n := range handed {
+		if !seen[k] {
+			out = append(out, compareProvider{Model: k[0], Provider: k[1], HandedOff: n})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Model != out[j].Model {
+			return out[i].Model < out[j].Model
+		}
+		if out[i].Requests != out[j].Requests {
+			return out[i].Requests > out[j].Requests
+		}
+		return out[i].Provider < out[j].Provider
+	})
+	return out, nil
+}
+
+func round2p(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	r := round2(*v)
+	return &r
 }
 
 func compareObservedStats(ctx context.Context, pool *db.Pool, scope compareScope, candidates []string, source string, win window) (map[string]*compareObserved, error) {

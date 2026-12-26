@@ -20,6 +20,22 @@ export type CompareRow = {
   observed: { requests: number; avg_latency_ms: number | null; error_rate: number | null } | null;
 };
 
+export type CompareProvider = {
+  model: string;
+  provider: string;
+  requests: number;
+  share: number;
+  errors: number;
+  error_rate: number;
+  handed_off: number;
+  p50_latency_ms: number | null;
+  p95_latency_ms: number | null;
+  first_token_calls: number;
+  first_token_p50_ms: number | null;
+  first_token_p95_ms: number | null;
+  output_tokens_per_second: number | null;
+};
+
 export type CompareResult = {
   source: string;
   days: number;
@@ -49,6 +65,7 @@ export type CompareResult = {
   actual_cost_usd: number;
   source_list_cost_usd: number | null;
   candidates: CompareRow[];
+  providers: CompareProvider[];
 };
 
 export function useCompare(opts: { source: string; candidates: string[]; span: Span; userId?: string; appId?: string }) {
