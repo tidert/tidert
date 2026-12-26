@@ -915,21 +915,28 @@ func (h *AdminHandler) RuntimeSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Load DB overrides.
 	overrides := map[string]any{}
-	if rows, err := h.DB.Query(r.Context(),
-		`SELECT key, value::text FROM gateway_runtime_settings`,
-	); err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var k, v string
-			if err := rows.Scan(&k, &v); err == nil {
-				var parsed any
-				if jerr := json.Unmarshal([]byte(v), &parsed); jerr == nil {
-					overrides[k] = parsed
-				}
-			}
+	rows, err := h.DB.Query(r.Context(), `SELECT key, value::text FROM gateway_runtime_settings`)
+	if err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			rows.Close()
+			writeDBError(w, r, err)
+			return
 		}
+		var parsed any
+		if json.Unmarshal([]byte(v), &parsed) == nil {
+			overrides[k] = parsed
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		writeDBError(w, r, err)
+		return
 	}
 
 	added := runtimesettings.All()

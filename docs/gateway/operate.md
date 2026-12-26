@@ -138,20 +138,12 @@ text or refused changes, open an entry for its details, and export it.
 Changes made before the log existed are not in it. The **Plan changes** tab
 keeps the full history of every user's plan.
 
-## Diagnostics
-
-![Diagnostics: system info, cache reload and one-shot tests](/img/gateway/diagnostics.webp)
-
-Probes that never touch live traffic: the process's memory and CPU, counts of
-providers, models, credentials, routes and plans, a **reload** that applies a
-change made directly in the database without a restart, and a one-shot test
-call to any alias or route.
-
 ## Settings
 
 ![Settings, applied on the next request](/img/gateway/settings.webp)
 
-Settings apply on the next request on every instance, without a restart.
+**Settings > General** holds the settings saved in the database. A change
+applies on the next request, on every instance, without a restart.
 
 - **Response cache**, on by default: an identical call from the same caller,
   at temperature 0, without tools and not streamed, is answered again from
@@ -162,6 +154,34 @@ Settings apply on the next request on every instance, without a restart.
 - **Default margin** (enterprise): the margin added to models that have none
   of their own.
 
+A value outside its bounds is refused, in the page and by the gateway.
+
 How routes hand over to each other (timeouts, retries, races) is set per
 [category](./models-and-routing.md#categories). The database and sign-in key
 addresses are shown, redacted, but are set by environment variables.
+
+### Diagnostics
+
+![Diagnostics: health, reload and a test call](/img/gateway/diagnostics.webp)
+
+**Settings > Diagnostics** (`/settings?tab=diagnostics`) answers two
+questions without touching live traffic.
+
+- **Is this gateway healthy?** It checks that the database answers (and how
+  fast), that there is at least one active provider key and one model, and
+  that stored keys can be decrypted. It also shows uptime, memory, CPU, the
+  build and the instance that answered. Refreshed every 10 seconds.
+- **Reload configuration** reads providers, keys, models, routes, plans and
+  settings again from the database on this instance, for a change made
+  directly in the database. Every instance also does it on its own every 30
+  seconds. What could not be read is listed.
+- **Test a call** sends one chat call to a model, through its first route by
+  priority or through the route you pick, with an optional system prompt,
+  max tokens and temperature. It skips quotas, failover and the response
+  cache, so the answer is exactly the provider's. You see the provider, its
+  model, the key used, the time, the tokens and the list price, or the
+  provider's error and HTTP status. A provider that cannot be reached is
+  reported as such, without a status. The provider bills the call; it is not
+  recorded in Usage.
+
+**Routing** has the same test on each route, and **Credentials** on each key.

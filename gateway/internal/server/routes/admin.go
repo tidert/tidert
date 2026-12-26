@@ -3,8 +3,11 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
+	"runtime"
+	"runtime/debug"
 	"time"
 
 	"github.com/tidert/tidert/gateway/internal/auth"
@@ -316,24 +319,80 @@ func (h *AdminHandler) DiagSystem(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
 	}
-	var providerCount, modelCount, credCount, planCount, routesCount int64
-	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_providers WHERE archived_at IS NULL`).Scan(&providerCount)
-	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_models WHERE archived_at IS NULL`).Scan(&modelCount)
-	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_credentials WHERE status='active'`).Scan(&credCount)
-	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_plans WHERE archived_at IS NULL`).Scan(&planCount)
-	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_routes`).Scan(&routesCount)
-	uptime := int64(time.Since(bootTime).Seconds())
+	ctx := r.Context()
+	dbOK, dbMS, dbErr := false, 0.0, ""
+	t0 := time.Now()
+	if err := h.DB.Ping(ctx); err != nil {
+		dbErr = err.Error()
+	} else {
+		dbOK = true
+	}
+	dbMS = round2(float64(time.Since(t0).Microseconds()) / 1000)
+	counts := map[string]int64{}
+	countErr := map[string]string{}
+	for _, q := range []struct{ key, sql string }{
+		{"providers", `SELECT COUNT(*) FROM gateway_providers WHERE archived_at IS NULL`},
+		{"models", `SELECT COUNT(*) FROM gateway_models WHERE archived_at IS NULL`},
+		{"credentials", `SELECT COUNT(*) FROM gateway_credentials WHERE status='active'`},
+		{"plans", `SELECT COUNT(*) FROM gateway_plans WHERE archived_at IS NULL`},
+		{"routes", `SELECT COUNT(*) FROM gateway_routes`},
+	} {
+		var n int64
+		if err := h.DB.QueryRow(ctx, q.sql).Scan(&n); err != nil {
+			countErr[q.key] = err.Error()
+			continue
+		}
+		counts[q.key] = n
+	}
+	dialect := "postgres"
+	if h.DB.Dialect() == db.SQLite {
+		dialect = "sqlite"
+	}
+	revision, modified := "", false
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				revision = s.Value
+			case "vcs.modified":
+				modified = s.Value == "true"
+			}
+		}
+	}
+	type check struct {
+		Name   string `json:"name"`
+		OK     bool   `json:"ok"`
+		Detail string `json:"detail"`
+	}
+	checks := []check{
+		{"database", dbOK, map[bool]string{true: fmt.Sprintf("%s answered in %.1f ms", dialect, dbMS), false: dbErr}[dbOK]},
+		{"keys", counts["credentials"] > 0, fmt.Sprintf("%d active provider keys", counts["credentials"])},
+		{"models", counts["models"] > 0, fmt.Sprintf("%d models in the catalogue", counts["models"])},
+		{"encryption", h.cipherForUpstream() != nil, map[bool]string{true: "provider keys can be decrypted", false: "no encryption key: stored provider keys cannot be read"}[h.cipherForUpstream() != nil]},
+	}
+	for k, e := range countErr {
+		checks = append(checks, check{"count of " + k, false, e})
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"now_utc":           time.Now().UTC().Format(time.RFC3339),
-		"uptime_s":          uptime,
+		"uptime_s":          int64(time.Since(bootTime).Seconds()),
 		"worker_pid":        processPID(),
+		"instance":          instanceID(),
 		"rss_mb":            rssMB(),
 		"cpu_percent":       cpuPercent(),
-		"providers_count":   providerCount,
-		"models_count":      modelCount,
-		"credentials_count": credCount,
-		"routes_count":      routesCount,
-		"plans_count":       planCount,
+		"goroutines":        runtime.NumGoroutine(),
+		"go_version":        runtime.Version(),
+		"revision":          revision,
+		"modified":          modified,
+		"database":          dialect,
+		"db_ok":             dbOK,
+		"db_latency_ms":     dbMS,
+		"providers_count":   counts["providers"],
+		"models_count":      counts["models"],
+		"credentials_count": counts["credentials"],
+		"routes_count":      counts["routes"],
+		"plans_count":       counts["plans"],
+		"checks":            checks,
 	})
 }
 

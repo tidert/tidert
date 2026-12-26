@@ -623,7 +623,6 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Post("/admin/diag/routes/{route_id}/test", diagRoutes.TestRoute)
 			pr.Post("/admin/diag/routes/{route_id}/probe", diagRoutes.ProbeRoute)
 			pr.Post("/admin/diag/quick-chat", diagRoutes.QuickChat)
-			pr.Post("/admin/diag/quick-transcribe", diagRoutes.QuickTranscribe)
 			pr.Post("/admin/diag/refresh-cache", diagRoutes.RefreshCache)
 			pricingRoutes := &routes.PricingHandler{AdminHandler: adminRoutes, Checker: deps.Prices}
 			pr.Get("/admin/pricing/check", pricingRoutes.Check)
