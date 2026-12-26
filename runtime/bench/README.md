@@ -79,7 +79,7 @@ Needs Go, Python 3.10+, `curl` and `jq`. The LangGraph side installs its package
 ## Results
 
 - [2026-12-26, GitHub-hosted runner](results/2026-12-26-github-runner.md): 4 cores, 16 GB, 500 to 5,000 conversations
-  on a model that takes 1 s per call, SQLite and Postgres, one run per level.
+  on a model that takes 1 s per call, SQLite and Postgres, median of 3 runs.
 - [2026-12-14, GitHub-hosted runner](results/2026-12-14-github-runner.md): 4 cores, 16 GB, the published series on
   SQLite and Postgres, median of 3 runs. A shared runner, not a dedicated machine: take the ratios more than the
   absolute figures, and run the series yourself to compare on your hardware.
@@ -121,7 +121,7 @@ The full series starts tens of thousands of sub-agents: run it on a machine you 
 ### Results
 
 - [2026-12-26, GitHub-hosted runner](results/2026-12-26-github-runner.md): 4 cores, 16 GB, 500 to 5,000 conversations
-  on a model that takes 1 s per call, SQLite and Postgres, one run per level.
+  on a model that takes 1 s per call, SQLite and Postgres, median of 3 runs.
 To be filled from a run on a dedicated machine. Write down the CPU, the RAM, the disk, the OS and the commit.
 
 ## Making it fairer
