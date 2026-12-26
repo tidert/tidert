@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"os"
 	"strconv"
 	"strings"
@@ -49,10 +50,10 @@ func Main() {
 	defer func() {
 		cancel()
 		done := make(chan struct{})
-		go func() {
+		safego.Go("worker-llm.shutdown", func() {
+			defer close(done)
 			svc.Shutdown()
-			close(done)
-		}()
+		})
 		select {
 		case <-done:
 		case <-time.After(3 * time.Second):

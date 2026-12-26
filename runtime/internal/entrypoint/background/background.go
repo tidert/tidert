@@ -29,6 +29,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/background/service"
 	"github.com/tidert/tidert/runtime/internal/application/background/store"
 	"github.com/tidert/tidert/runtime/internal/application/background/userauth"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"github.com/tidert/tidert/runtime/internal/platform/servicelog"
 	"github.com/tidert/tidert/runtime/internal/platform/singleton"
 )
@@ -589,7 +590,7 @@ func runBackground(ctx context.Context) error {
 		}
 		umgr := userauth.NewManager(ustore, userauth.NewClient(cfg.AuthURL))
 		client.SetUserTokenProvider(umgr.Token)
-		go func() {
+		safego.Go("background.separate-sessions", func() {
 			sctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			if n, serr := umgr.SeparateSessions(sctx, "tide-background"); serr != nil {
@@ -597,7 +598,7 @@ func runBackground(ctx context.Context) error {
 			} else if n > 0 {
 				log.Info("background: sessions of its own opened", "count", n)
 			}
-		}()
+		})
 
 		reg := discovery.NewBaseRegistry(ca)
 
@@ -723,7 +724,7 @@ func runBackground(ctx context.Context) error {
 			log.Warn("background: trigger paused after repeated failures", "trigger", t.ID, "app", t.AppID, "failures", failures)
 		})
 		if cfg.TestTriggerTTL > 0 {
-			go expireTestTriggers(ctx, st, cfg.TestTriggerTTL, stopTrigger, log)
+			safego.Go("background.expire-test-triggers", func() { expireTestTriggers(ctx, st, cfg.TestTriggerTTL, stopTrigger, log) })
 		}
 		plugins, perr := channelPlugins(cfg, st.DB(), client, log)
 		if perr != nil {
@@ -755,12 +756,12 @@ func (p *program) Start(kservice.Service) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
 	p.done = make(chan struct{})
-	go func() {
+	safego.Go("background.run", func() {
 		defer close(p.done)
 		if err := runBackground(ctx); err != nil && ctx.Err() == nil {
 			_ = p.logger.Errorf("background stopped with error: %v", err)
 		}
-	}()
+	})
 	return nil
 }
 
