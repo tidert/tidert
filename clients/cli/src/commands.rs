@@ -249,6 +249,25 @@ pub enum CliCommand {
     /// Resolve a public agent by custom domain or slug (`GET /v1/agents/lookup`)
     Lookup { host_or_slug: String },
 
+    /// Browse or search official TideRT documentation compiled into `tide` (offline, section-targeted)
+    Docs {
+        /// Optional doc slug (e.g. `howtos/connect-your-saas`, `reference/modules/rag`, `api/reference/objects#approval`) or `search <keywords>` / `list [category]`
+        #[arg(trailing_var_arg = true)]
+        query: Vec<String>,
+        /// Search across doc titles, section headings, and content
+        #[arg(short = 's', long = "search")]
+        search: Option<String>,
+        /// Show only the section outline (`#anchor` and line counts) of a page
+        #[arg(long = "outline")]
+        outline: bool,
+        /// Print the entire page without summarizing long reference pages
+        #[arg(long = "full")]
+        full: bool,
+        /// Maximum search results to return
+        #[arg(short = 'n', long = "limit", default_value_t = 10)]
+        limit: usize,
+    },
+
     /// Print an agent's machine-readable `llms.txt` (`GET /v1/agents/{agent}/llms.txt`)
     Llms { agent: String },
 
@@ -1600,6 +1619,14 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             Ok(())
         }
 
+        CliCommand::Docs {
+            query,
+            search,
+            outline,
+            full,
+            limit,
+        } => execute_docs_subcommand(&query, search.as_deref(), outline, full, limit),
+
         CliCommand::Llms { agent } => {
             let txt = client.get_agent_llms_txt(&agent).await?;
             print!("{txt}");
@@ -1624,6 +1651,78 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                 .map_err(|e| format!("Failed writing {}: {e}", output.display()))?;
             println!("Saved {} bytes to {}", bytes.len(), output.display());
             Ok(())
+        }
+    }
+}
+
+pub fn execute_docs_subcommand(
+    query: &[String],
+    explicit_search: Option<&str>,
+    outline: bool,
+    full: bool,
+    limit: usize,
+) -> Result<(), String> {
+    if let Some(q) = explicit_search.map(str::trim).filter(|s| !s.is_empty()) {
+        print!("{}", crate::docs::search_embedded_docs(q, limit));
+        return Ok(());
+    }
+
+    if query.is_empty() {
+        print!("{}", crate::docs::format_catalog_index(None));
+        return Ok(());
+    }
+
+    let first = query[0].trim();
+    if first.eq_ignore_ascii_case("list") {
+        let cat = query.get(1).map(|s| s.as_str());
+        print!("{}", crate::docs::format_catalog_index(cat));
+        return Ok(());
+    }
+
+    if first.eq_ignore_ascii_case("search") {
+        let q = query[1..].join(" ");
+        print!("{}", crate::docs::search_embedded_docs(q.trim(), limit));
+        return Ok(());
+    }
+
+    // Multiple words without `#` or `/` -> treat as a search query
+    if query.len() > 1 && !first.contains('/') && !first.contains('#') {
+        let q = query.join(" ");
+        print!("{}", crate::docs::search_embedded_docs(q.trim(), limit));
+        return Ok(());
+    }
+
+    let joined = query.join(" ");
+    let (target_slug, section_part) = match joined.trim().split_once('#') {
+        Some((s, sec)) => (s.trim(), Some(sec.trim())),
+        None => (joined.trim(), None),
+    };
+
+    match crate::docs::resolve_doc(target_slug) {
+        Ok(doc) => {
+            let rendered = crate::docs::format_doc_view(doc, section_part, outline, full)?;
+            print!("{rendered}");
+            Ok(())
+        }
+        Err(candidates) if !candidates.is_empty() => {
+            println!("Pages under `{target_slug}` ({}):\n", candidates.len());
+            for d in candidates {
+                if d.description.is_empty() {
+                    println!("  - `tide docs {}` : {}", d.slug, d.title);
+                } else {
+                    println!(
+                        "  - `tide docs {}` : {} ({})",
+                        d.slug, d.title, d.description
+                    );
+                }
+            }
+            Ok(())
+        }
+        Err(_) => {
+            let fallback = crate::docs::search_embedded_docs(target_slug, limit.min(8));
+            Err(format!(
+                "No exact TideRT doc page `{target_slug}`.\n\n{fallback}"
+            ))
         }
     }
 }

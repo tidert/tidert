@@ -5,6 +5,7 @@ mod config;
 mod crypto;
 mod daemon;
 mod devstack;
+mod docs;
 mod input;
 mod markdown;
 mod mcp_catalog;
@@ -165,6 +166,21 @@ async fn main() {
             args.app_path = Some(path.clone());
             dev_mode_source = Some(path);
         }
+        Some(CliCommand::Docs {
+            query,
+            search,
+            outline,
+            full,
+            limit,
+        }) => {
+            if let Err(err) =
+                commands::execute_docs_subcommand(&query, search.as_deref(), outline, full, limit)
+            {
+                eprintln!("error: {err}");
+                std::process::exit(1);
+            }
+            return;
+        }
         Some(other_subcmd) => {
             let cfg = resolve_runtime_config(&args, None).await;
             if let Err(err) = execute_cli_subcommand(other_subcmd, &cfg).await {
@@ -219,7 +235,7 @@ async fn main() {
             }
         }
         if full_prompt.trim().is_empty() && args.attachments.is_empty() {
-            eprintln!("error: provide a prompt (e.g. `tidecode -p \"explain Cargo.toml\"`)");
+            eprintln!("error: provide a prompt (e.g. `tide -p \"explain Cargo.toml\"`)");
             std::process::exit(2);
         }
         if let Err(err) = run_print_mode(
