@@ -132,6 +132,13 @@ slowest call. The waterfall shows each step on a time axis, with its cost and
 how much context it added. Click a step to see its input and output (when
 `TIDE_GATEWAY_TRACES_CONTENT=true`).
 
+The play button replays the turn, at 2× by default: the steps appear in the
+order they ran, the totals above count up with them, and the **Context** lanes
+show what each agent's next model call receives. Pause, restart, or pick a
+speed from 0.5× to 8×. **Errors only** keeps the steps that failed.
+
+![Replaying a trace: steps appear in the order they ran, with the context of each agent](/video/gateway/clip-replay.mp4)
+
 The **Context** tab plots the context sent on each model call against the
 model's window:
 

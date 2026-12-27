@@ -16,6 +16,15 @@ export const clips = [
     ],
   },
   {
+    name: "clip-replay",
+    path: "/traces/{trace}",
+    steps: [
+      { wait: 1000 },
+      { to: ['button[aria-label="Replay"]', /^$/], click: true },
+      { wait: 9000 },
+    ],
+  },
+  {
     name: "clip-search",
     path: "/",
     steps: [
@@ -62,8 +71,10 @@ export const clips = [
       { wait: 3500 },
       nav("Traces"),
       { wait: 1800 },
-      { to: ['a[href*="/traces/"]', /./, 0], click: true },
-      { wait: 2600 },
+      { go: "/traces/{trace}" },
+      { wait: 800 },
+      { to: ['button[aria-label="Replay"]', /^$/], click: true },
+      { wait: 7500 },
       tab("Cost"),
       { wait: 2200 },
       nav("Sessions"),

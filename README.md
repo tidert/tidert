@@ -131,7 +131,7 @@ Then open the dashboard at http://127.0.0.1:8080, add a model provider, and talk
 **See every step.** The gateway's dashboard shows each conversation as a trace: every model call and tool call, its duration and cost, and the tokens each tool's result added to the context. Failures are grouped by cause, and alerts reach Telegram, Slack or a webhook.
 
 <p align="center">
-  <a href="https://tidert.dev/video/tidert-gateway.mp4"><img alt="Watch the gateway dashboard in 30 seconds: spend, traces, every model and tool call, cost per user, model and provider" src="docs/assets/gateway-demo.gif" width="800"></a>
+  <a href="https://tidert.dev/video/tidert-gateway.mp4"><img alt="The gateway dashboard: the Overview, a trace replayed step by step, what it cost, sessions, usage and Compare. Click for the 30-second video" src="docs/assets/gateway-demo.gif" width="800"></a>
 </p>
 
 **Prove each change on your real conversations.** Freeze past conversations into a dataset, then replay them on a new runtime version, model or prompt. Tools answer from the recording, or run for real on a test environment, where each call is marked fixed, broken or still failing. Replaying one conversation is open source; replaying a whole dataset and comparing it in the dashboard, message by message, is an [enterprise feature](LICENSING.md#what-is-in-the-enterprise-features). See [Replay a conversation](docs/howtos/replay-a-conversation.md).
