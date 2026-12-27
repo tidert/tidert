@@ -1,0 +1,26 @@
+name: measure
+on:
+  push:
+    branches: ["test/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: ["without", "with"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+          cache-dependency-path: |
+            runtime/go.sum
+            harness/go.sum
+      - if: matrix.fix == 'without'
+        run: git checkout 5f126575673cc508e30d9fb479921aaeecb02123 -- runtime/internal/transport/server || (git fetch --depth=1 origin 5f126575673cc508e30d9fb479921aaeecb02123 && git checkout FETCH_HEAD -- runtime/internal/transport/server)
+      - run: go test -C harness -count=5 -run 'TestToolFocus_ToolsThatChange' -v ./integration/
