@@ -60,14 +60,16 @@ vi.mock("@/lib/api/usage", () => ({
     data: {
       has_more: !opts.cursor,
       next_cursor: opts.cursor ? undefined : "page-2",
-      summary: { requests: 40, prompt_tokens: 100000, cache_read_tokens: 90000, completion_tokens: 2000, cost_usd: 30, distinct_users: 1 },
+      summary: { requests: 40, prompt_tokens: 100000, cache_read_tokens: 90000, completion_tokens: 2000, cost_usd: 30, distinct_users: 1, errors: 2, avg_latency_ms: 1500 },
       items: [{ id: "1", created_at: new Date().toISOString(), user_id: "acme:fred", app_id: "support-assistant", session_id: "cfd50750-aaaa", prompt_tokens: 49760, cache_read_tokens: 49580, completion_tokens: 300, cost_usd: 0.0075 }],
     },
     };
   },
 }));
 
+const traced = { tools: [{ name: "crm.lookup", calls: 9, errors: 3, cost_usd: 0, avg_ms: 0, p50_ms: 0, p95_ms: 0, max_ms: 0, top_errors: [] }, { name: "web.search", calls: 3, errors: 0, cost_usd: 0, avg_ms: 0, p50_ms: 0, p95_ms: 0, max_ms: 0, top_errors: [] }] };
 vi.mock("@/lib/api/traces", () => ({
+  useTraceStats: () => ({ data: { hours: 720, models: [], spans: 12, complete: true, tools: traced.tools } }),
   useTraceFailures: () => ({
     data: {
       causes: [
@@ -93,9 +95,10 @@ describe("overview", () => {
     const card = (label: string) => screen.getByRole("group", { name: label });
     const spend = card("Spend");
     expect(spend).toHaveTextContent("$30.00");
-    expect(spend).toHaveTextContent("+50%vs the 30 days before");
-    expect(card("Read from cache")).toHaveTextContent("90%");
-    expect(card("Read from cache")).toHaveTextContent("+40 pts");
+    expect(spend).toHaveTextContent("+50%");
+    expect(spend.querySelector("[title]")?.getAttribute("title")).toContain("the 30 days before");
+    expect(card("From cache")).toHaveTextContent("90%");
+    expect(card("From cache")).toHaveTextContent("+40 pts");
     expect(card("Active users")).toHaveTextContent("−50%");
     expect(card("Tokens")).toHaveTextContent("12k");
     expect(card("Tokens")).toHaveTextContent("10k in (9.0k from cache) · 2.0k out · includes 2 requests not measured: the provider sent no usage and the model has no public tokenizer");
@@ -148,5 +151,26 @@ describe("overview", () => {
     const row = within(live).getByRole("link", { name: /fred@agency.test/ });
     expect(row.getAttribute("href")).toBe("/sessions/conv-42");
     expect(within(row).getByText("$0.2100")).toBeTruthy();
+  });
+
+  it("puts eight figures on one line, the failed calls, the latency and the tool calls among them", () => {
+    show();
+    const card = (label: string) => screen.getByRole("group", { name: label });
+    expect(["Spend", "Requests", "Failed calls", "Avg latency", "Tokens", "From cache", "Active users", "Tool calls"].every((l) => card(l))).toBe(true);
+    expect(card("Failed calls")).toHaveTextContent("2");
+    expect(card("Failed calls")).toHaveTextContent("5.0% of calls");
+    expect(card("Avg latency")).toHaveTextContent("1.5 s");
+    expect(card("Tool calls")).toHaveTextContent("12");
+    expect(card("Tool calls")).toHaveTextContent("3 failed (25.0%)");
+  });
+
+  it("never shows 0 tool calls when no app sends traces: it says how they would come", () => {
+    const saved = traced.tools;
+    traced.tools = [];
+    show();
+    const tools = screen.getByRole("group", { name: "Tool calls" });
+    expect(tools).toHaveTextContent("—");
+    expect(tools).toHaveTextContent(/no traces yet/);
+    traced.tools = saved;
   });
 });

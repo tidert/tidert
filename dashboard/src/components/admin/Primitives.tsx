@@ -98,10 +98,16 @@ export function StatCard({
   hint,
   accent,
   delta,
+  compact = false,
+  title,
 }: {
   label: string;
   value: string | number;
   hint?: string;
+  /** Narrower: smaller number, one line of hint cut with an ellipsis (its full text on hover). */
+  compact?: boolean;
+  /** Shown on hover over the whole card, to say more than its short hint. */
+  title?: string;
   accent?: 'primary' | 'accent' | 'warning' | 'destructive';
   /** How the number moved since the previous period (a DeltaLine). */
   delta?: ReactNode;
@@ -118,11 +124,11 @@ export function StatCard({
             : 'text-foreground';
 
   return (
-    <div role="group" aria-label={label} className="surface rounded-xl p-4">
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className={cn('mt-2 text-2xl font-semibold tabular-nums', accentClass)}>{value}</div>
+    <div role="group" aria-label={label} title={title} className={cn('surface min-w-0 rounded-xl', compact ? 'p-3.5' : 'p-4')}>
+      <div className="truncate text-xs font-medium text-muted-foreground">{label}</div>
+      <div className={cn('mt-2 font-semibold tabular-nums', compact ? 'truncate text-lg' : 'text-2xl', accentClass)}>{value}</div>
       {delta}
-      {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}
+      {hint && <div title={compact && !title ? hint : undefined} className={cn('mt-1 text-xs text-muted-foreground', compact && 'truncate')}>{hint}</div>}
     </div>
   );
 }

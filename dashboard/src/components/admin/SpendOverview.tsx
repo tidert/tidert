@@ -7,12 +7,15 @@ import { TabLink } from "@/components/admin/TabbedCard";
 import { cn } from "@/lib/utils";
 import { usdTick, AreaFill, PREVIOUS, SERIES, Swatch, bandCursor, dayLabel, grid, gridX, labelWidth, lineCursor, makeTip, margin, xAxis, yAxis } from "@/components/charts/kit";
 import { useUserDirectory } from "@/lib/api/auth";
-import { useUsageByApp, useUsageSummary, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
+import { useUsageByApp, useUsageRequestsAdmin, useUsageSummary, useUsageTimeline, useUsageTopUsers } from "@/lib/api/usage";
+import { useTraceStats } from "@/lib/api/traces";
 import { delta } from "@/lib/delta";
 import { withOngoingLast, type Period } from "@/lib/period";
 import { count, tokenParts, usd } from "@/lib/spend";
 
 const TOP = 5;
+
+const seconds = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
 
 const SpendTip = makeTip({
   title: (d) => dayLabel(d),
@@ -43,6 +46,9 @@ export function SpendOverview({ period, attention, live }: { period: Period; att
   const spendBefore = useUsageTimeline("cost_usd", period.previous.span);
   const topUsers = useUsageTopUsers("cost_usd", span, TOP);
   const apps = useUsageByApp(span, 20);
+  const calls = useUsageRequestsAdmin({ limit: 1, days: span });
+  const callsBefore = useUsageRequestsAdmin({ limit: 1, days: period.previous.span });
+  const traceStats = useTraceStats(span);
 
   const rows = useMemo(() => {
     const prev = spendBefore.data?.series ?? [];
@@ -57,43 +63,84 @@ export function SpendOverview({ period, attention, live }: { period: Period; att
     const known = directory.data?.get(u.user_id);
     return { ...u, label: known?.email || known?.display_name || u.user_id };
   });
+  const cs = calls.data?.summary;
+  const csb = period.compare ? callsBefore.data?.summary : undefined;
+  const failRate = (x?: typeof cs) => (x && x.requests > 0 ? (x.errors ?? 0) / x.requests : undefined);
+  const latency = (x?: typeof cs) => (x && x.requests > 0 ? x.avg_latency_ms : undefined);
+  const tools = traceStats.data?.tools ?? [];
+  const toolCalls = tools.reduce((n, t) => n + t.calls, 0);
+  const toolErrors = tools.reduce((n, t) => n + t.errors, 0);
+  const keptFrom = traceStats.data?.kept_from_ns && traceStats.data.from_ns && traceStats.data.kept_from_ns > traceStats.data.from_ns ? new Date(traceStats.data.kept_from_ns / 1e6) : undefined;
   const appRows = [...(apps.data?.apps ?? [])].sort((a, b) => b.cost_usd - a.cost_usd);
   const maxApp = appRows[0]?.cost_usd ?? 0;
 
   return (
     <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
-      <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
         <StatCard
+          compact
           label="Spend"
           value={t ? usd(billed(t)!) : "—"}
           hint={period.label}
           accent="primary"
-          delta={<DeltaLine period={period} {...delta(billed(t), billed(b), { better: "neutral", format: usd })} />}
+          delta={<DeltaLine compact period={period} {...delta(billed(t), billed(b), { better: "neutral", format: usd })} />}
         />
         <StatCard
+          compact
           label="Requests"
           value={t ? count(t.requests) : "—"}
           hint={period.label}
-          delta={<DeltaLine period={period} {...delta(t?.requests, b?.requests, { better: "neutral", format: count })} />}
+          delta={<DeltaLine compact period={period} {...delta(t?.requests, b?.requests, { better: "neutral", format: count })} />}
         />
         <StatCard
+          compact
+          label="Failed calls"
+          value={cs ? count(cs.errors ?? 0) : "—"}
+          hint={failRate(cs) !== undefined ? `${(failRate(cs)! * 100).toFixed(1)}% of calls` : period.label}
+          accent={cs && (cs.errors ?? 0) > 0 ? "destructive" : undefined}
+          delta={<DeltaLine compact period={period} {...delta(failRate(cs), failRate(csb), { better: "down", rate: true, sample: Math.min(cs?.requests ?? 0, csb?.requests ?? 0), minSample: 20, format: (v) => `${(v * 100).toFixed(1)}%` })} />}
+        />
+        <StatCard
+          compact
+          label="Avg latency"
+          value={latency(cs) !== undefined ? seconds(latency(cs)!) : "—"}
+          hint="per call"
+          title="Average time of a call, the provider's answer included"
+          delta={<DeltaLine compact period={period} {...delta(latency(cs), latency(csb), { better: "down", format: seconds })} />}
+        />
+        <StatCard
+          compact
           label="Tokens"
           value={t ? count(t.tokens_total) : "—"}
           hint={(t && tokenParts(t)) ?? period.label}
-          delta={<DeltaLine period={period} {...delta(t?.tokens_total, b?.tokens_total, { better: "neutral", format: count })} />}
+          delta={<DeltaLine compact period={period} {...delta(t?.tokens_total, b?.tokens_total, { better: "neutral", format: count })} />}
         />
         <StatCard
-          label="Active users"
-          value={now.data ? now.data.active_users : "—"}
-          hint={period.label}
-          delta={<DeltaLine period={period} {...delta(now.data?.active_users, period.compare ? before.data?.active_users : undefined, { better: "up" })} />}
-        />
-        <StatCard
-          label="Read from cache"
+          compact
+          label="From cache"
           value={t?.cache_hit_rate !== undefined ? `${Math.round(t.cache_hit_rate * 100)}%` : "—"}
           hint={t?.cache_read_tokens !== undefined ? `${count(t.cache_read_tokens)} input tokens` : period.label}
           accent={t?.cache_hit_rate === undefined ? undefined : t.cache_hit_rate >= 0.5 ? "accent" : t.cache_hit_rate > 0 ? "warning" : undefined}
-          delta={<DeltaLine period={period} {...delta(t?.cache_hit_rate, b?.cache_hit_rate, { better: "up", rate: true, sample, minSample: 20, format: (v) => `${Math.round(v * 100)}%` })} />}
+          delta={<DeltaLine compact period={period} {...delta(t?.cache_hit_rate, b?.cache_hit_rate, { better: "up", rate: true, sample, minSample: 20, format: (v) => `${Math.round(v * 100)}%` })} />}
+        />
+        <StatCard
+          compact
+          label="Active users"
+          value={now.data ? now.data.active_users : "—"}
+          hint={period.label}
+          delta={<DeltaLine compact period={period} {...delta(now.data?.active_users, period.compare ? before.data?.active_users : undefined, { better: "up" })} />}
+        />
+        <StatCard
+          compact
+          label="Tool calls"
+          value={toolCalls > 0 ? `${traceStats.data?.complete === false ? "≈ " : ""}${count(toolCalls)}` : "—"}
+          hint={
+            toolCalls > 0
+              ? `${count(toolErrors)} failed (${((toolErrors / toolCalls) * 100).toFixed(1)}%)${keptFrom ? `, since ${keptFrom.toLocaleDateString([], { day: "numeric", month: "short" })}` : ""}`
+              : "no traces yet"
+          }
+          title="Counted from traces: the TideRT runtime sends them, and so can any app with OpenTelemetry"
+          accent={toolErrors > 0 ? "destructive" : undefined}
         />
       </div>
 
