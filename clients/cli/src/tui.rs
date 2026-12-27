@@ -8970,7 +8970,7 @@ fn edit_content_in_external_editor(
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("md");
-    let tmp_path = std::env::temp_dir().join(format!("tidecode-edit-{}.{ext}", std::process::id()));
+    let tmp_path = std::env::temp_dir().join(format!("tide-edit-{}.{ext}", std::process::id()));
     std::fs::write(&tmp_path, content).ok()?;
 
     let _ = terminal.clear();
@@ -12365,6 +12365,9 @@ pub(crate) fn filtered_model_list(state: &AppState, query: &str) -> Vec<(String,
         .map(|i| &i.models)
     {
         for m in models {
+            if m.id.trim().is_empty() || m.id.contains("{{") {
+                continue;
+            }
             let allowed_on_gateway = state.gateway_models.is_empty()
                 || state.gateway_models.iter().any(|gm| gm == &m.id);
             if !allowed_on_gateway {

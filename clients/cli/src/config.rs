@@ -73,12 +73,7 @@ pub fn config_dir() -> PathBuf {
                 .map(|h| PathBuf::from(h).join(".config"))
         });
     if let Some(cfg_root) = base {
-        let tide_dir = cfg_root.join("tide");
-        let legacy_dir = cfg_root.join("tidecode");
-        if tide_dir.exists() || !legacy_dir.exists() {
-            return tide_dir;
-        }
-        return legacy_dir;
+        return cfg_root.join("tide");
     }
     PathBuf::from(".tide")
 }
@@ -780,36 +775,13 @@ pub fn discover_local_dev_project_keys_for_url(base_url: &str, workdir: &Path) -
     for _ in 0..4 {
         if let Some(dir) = cur {
             candidates.push(dir.join(".tide-data").join("dev-project-key"));
-            candidates.push(
-                dir.join("tidecode")
-                    .join(".tide-data")
-                    .join("dev-project-key"),
-            );
             cur = dir.parent().map(Path::to_path_buf);
         } else {
             break;
         }
     }
-    if let Ok(root) = std::env::var("TIDECODE_ROOT") {
-        candidates.push(
-            PathBuf::from(root)
-                .join(".tide-data")
-                .join("dev-project-key"),
-        );
-    }
     candidates.push(config_dir().join("dev-project-key"));
     candidates.push(tide_home_dir().join("dev-project-key"));
-    if !is_port_8000 {
-        if let Ok(home) = std::env::var("HOME") {
-            let h = PathBuf::from(home);
-            candidates.push(
-                h.join("sandbox")
-                    .join("tidecode")
-                    .join(".tide-data")
-                    .join("dev-project-key"),
-            );
-        }
-    }
 
     let mut keys = Vec::new();
     for path in candidates {

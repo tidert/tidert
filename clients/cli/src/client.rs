@@ -192,8 +192,11 @@ impl TideHttpClient {
         self.headers_with_bearer(bearer, false)
     }
 
-    /// Headers for `/api/apps*`, `/api/apps/{id}/secrets/*`, and `/api/daemon/stats`,
-    /// matching Go `clients/cli/internal/client/client.go` (`X-User-ID` + optional OIDC Bearer token).
+    /// Headers for `/api/apps*`, `/api/apps/{id}/secrets/*`, and `/api/daemon/stats`.
+    /// Only forward `x-user-id` when an authenticated OIDC JWT is present; on local
+    /// `auth.enabled: false` runtimes (`tide dev`), omitting `x-user-id` keeps installed
+    /// apps unowned (`OwnerUserID == ""`) so operator project keys (`tided key create`)
+    /// and `config.yaml` apps share the exact same access scope.
     fn daemon_api_headers(&self) -> HeaderMap {
         let oidc_token = self
             .token
@@ -201,17 +204,10 @@ impl TideHttpClient {
             .map(str::trim)
             .filter(|t| !t.is_empty() && !t.starts_with("eut_") && !t.starts_with("sk_"));
         let mut headers = self.headers_with_bearer(oidc_token, false);
-        let user_id = oidc_token
-            .and_then(extract_jwt_user_id)
-            .or_else(|| std::env::var("USER").ok().filter(|s| !s.trim().is_empty()))
-            .or_else(|| {
-                std::env::var("USERNAME")
-                    .ok()
-                    .filter(|s| !s.trim().is_empty())
-            })
-            .unwrap_or_else(|| "anonymous".to_string());
-        if let Ok(val) = HeaderValue::from_str(&user_id) {
-            headers.insert("x-user-id", val);
+        if let Some(user_id) = oidc_token.and_then(extract_jwt_user_id) {
+            if let Ok(val) = HeaderValue::from_str(&user_id) {
+                headers.insert("x-user-id", val);
+            }
         }
         headers
     }
@@ -3166,5 +3162,20 @@ mod tests {
         .to_json(true);
         assert_eq!(sec["secret"], json!("sk_test_123"));
         assert!(sec.get("answer").is_none());
+    }
+
+    #[test]
+    fn daemon_api_headers_omit_x_user_id_without_oidc_jwt() {
+        let local_eut = TideHttpClient::new_with_secret(
+            "http://127.0.0.1:8000/v1".into(),
+            Some("eut_local_token".into()),
+            Some("sk_local_secret".into()),
+        )
+        .expect("client");
+        assert!(local_eut.daemon_api_headers().get("x-user-id").is_none());
+
+        let no_tok =
+            TideHttpClient::new("http://127.0.0.1:8000/v1".into(), None).expect("no token client");
+        assert!(no_tok.daemon_api_headers().get("x-user-id").is_none());
     }
 }

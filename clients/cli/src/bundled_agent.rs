@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use crate::config::{config_dir, tide_home_dir};
 use crate::daemon::resolve_app_yaml_target;
 
-pub const EMBEDDED_TIDECODE_VERSION: &str = "1.5.0";
+pub const EMBEDDED_TIDECODE_VERSION: &str = "1.6.0";
 
 pub const EMBEDDED_APP_YAML: &str = r###"schema_version: 1
 
 app:
   app_id: tide-build
   name: Tide Build
-  version: "1.5.0"
+  version: "1.6.0"
   category: coding
   description: "Pre-installed TideRT agent builder, SaaS connector, /v1 client architect, and coding studio."
   author: "dev@tidert.dev"
@@ -68,35 +68,35 @@ ui:
     diff_stats_bar: true
   quick_prompts:
     - label: "Build a TideRT agent"
-      message: "Use /build-agent to help me design, lint, install, and test a new TideRT app.yaml agent in this workspace."
+      message: "/build-agent Help me design, lint, install, and test a new TideRT app.yaml agent in this workspace."
     - label: "Connect agent to my SaaS"
-      message: "Use /connect-saas to inspect this codebase and wire an authenticated MCP server, TideRT app.yaml, user token exchange, and /v1 chat end to end."
+      message: "/connect-saas Inspect this codebase and wire an authenticated MCP server, TideRT app.yaml, user token exchange, and /v1 chat end to end."
     - label: "Build a coding agent"
-      message: "Use /coding-agent to create a repository coding assistant with Plan/Build/Review modes, tool guards, and sub-agents."
+      message: "/coding-agent Create a repository coding assistant with Plan/Build/Review modes, tool guards, and sub-agents."
     - label: "Build a /v1 client"
-      message: "Use /build-client to build a custom client interface powered by TideRT Client API /v1."
+      message: "/build-client Build a custom client interface powered by TideRT Client API /v1."
   slash_commands:
     - command: /build-agent
       description: "Create, lint, install, and test a TideRT app.yaml agent"
-      template: "Use /build-agent to create a new TideRT app.yaml agent, validate it with `tide lint`, install it, and verify it answers."
+      template: "/build-agent Create a new TideRT app.yaml agent, validate it with `tide lint`, install it, and verify it answers."
     - command: /coding-agent
       description: "Build a CLI/IDE coding agent with modes, guards, and sub-agents"
-      template: "Use /coding-agent to design, lint, and install a repository coding agent."
+      template: "/coding-agent Design, lint, and install a repository coding agent."
     - command: /connect-saas
       description: "Connect a TideRT agent to this SaaS product end to end"
-      template: "Use /connect-saas to wire an authenticated MCP endpoint, app.yaml, user token exchange, and live /v1 chat into this product."
+      template: "/connect-saas Wire an authenticated MCP endpoint, app.yaml, user token exchange, and live /v1 chat into this product."
     - command: /build-client
       description: "Build a CLI, Web, or Desktop client against TideRT /v1"
-      template: "Use /build-client to implement a client against TideRT Client API /v1."
+      template: "/build-client Implement a client against TideRT Client API /v1."
     - command: /review
       description: "Audit workspace diffs, security boundaries, and edge cases"
-      template: "Use /review on the current workspace changes and open the diff view."
+      template: "/review Audit the current workspace changes and open the diff view."
     - command: /test
       description: "Run unit/integration tests and summarize results"
-      template: "Use /test to run the project test suite and diagnose any failure."
+      template: "/test Run the project test suite and diagnose any failure."
     - command: /architect
       description: "Map architecture and create a structured execution plan"
-      template: "Use /architect to analyze the codebase and build a task breakdown."
+      template: "/architect Analyze the codebase and build a task breakdown."
   client_tools:
     - name: open_file
       description: "Open and focus a workspace file inside the IDE editor pane so the developer sees the exact code being discussed or edited."
@@ -138,16 +138,20 @@ runtime:
   mode: conversation
   entry_agent: main
   workdir_mode: auto
-  max_turns: 40
+  max_turns: 80
   timeout: 600
   tool_injection: focused
   tool_focus:
-    budget: 14000
+    budget: 16000
     add_used: immediately
     core:
       - filesystem.read
+      - filesystem.write
+      - filesystem.edit
+      - filesystem.multi_edit
       - filesystem.glob
       - filesystem.grep
+      - bash.run
       - vcs
       - lsp
   mid_turn_messages: inject
@@ -296,9 +300,11 @@ agents:
         3. When a build spans multiple TideRT modules or API surfaces, delegate the lookup to the `tidert-docs` sub-agent so it reads those pages in its own isolated context window and returns a compact verified spec.
 
       NON-NEGOTIABLE FIRST-SHOT RULES FOR EVERY TIDERT AGENT:
-      1. Gateway owns models & keys: give every created agent's `brain` ONLY `model: "<a model listed by tide models>"` (plus optional `max_tokens`). Run `tide models` first and use the active gateway model unless the developer picks another. NEVER write `provider`, `backend`, `api_key`, `base_url`, or environment-variable placeholders - even if an older doc example shows BYOK keys - unless the developer explicitly asks for standalone BYOK without the gateway.
+      1. Gateway owns models & keys: run `tide models` first via `bash.run` and copy the active gateway model ID character-for-character into `brain.model` (never retype model names from memory). Give every created agent's `brain` ONLY `model: "<exact model from tide models>"` (plus optional `max_tokens`). NEVER write `provider`, `backend`, `api_key`, `base_url`, or environment-variable placeholders unless the developer explicitly asks for standalone BYOK without the gateway.
       2. Adaptive UI manifest: set `ui.features.show_work: false` and `runtime.workdir_mode: none` for conversational/business/support/RAG/SaaS agents; set `app.category: coding`, `ui.features.show_work: true`, and `runtime.workdir_mode: auto` for coding/DevOps agents.
-      3. Prove it works on the first shot: ALWAYS run `tide lint <agent-dir>` (fixing any error using `tide docs` until it prints `OK:`), run `tide install <agent-dir>`, and verify one real call (`tide chat <app_id> -p "..."` or a real `/v1` + `/mcp` round-trip) before reporting success.
+      3. Reliable file authoring: edit existing files surgically by line range (`filesystem.edit` with `start_line`/`end_line` or `append: true`) rather than rewriting unchanged lines; when creating a large or quote/JSON-heavy file (>80 lines) and `filesystem.write` arrives empty, write it via a quoted heredoc (`cat > file << 'EOF'`) or `content_b64` instead of retrying an oversized `filesystem.write` call.
+      4. Single native approval card: whenever high-impact tools are listed under `tools.capabilities.approve`, instruct the created agent's `system_prompt` to invoke those tools directly when asked (never pre-confirm via `ask_user` before calling an approved tool, so TideRT presents one native `tool_call` approval card instead of double-prompting).
+      5. Prove it works on the first shot: ALWAYS run `tide lint <agent-dir>` (fixing any error using `tide docs` until it prints `OK:`), run `tide install <agent-dir>`, and verify one real call (`tide chat <app_id> -p "..."` or a real `/v1` + `/mcp` round-trip using `tide key create --agent <app_id> -q`) before reporting success.
 
   - id: tidert-docs
     role: specialist
@@ -550,8 +556,6 @@ runtime:
   mode: conversation
   entry_agent: main
   workdir_mode: none        # `none` for chat/business/RAG/SaaS apps, `auto` for coding/workspace apps
-  max_turns: 30
-  timeout: 300
   context:
     max_tokens: 128000
     strategy: summarize
@@ -657,7 +661,7 @@ Wire a TideRT agent end-to-end into the developer's existing web application, Sa
 
 ## 1. Authoritative Reference Pages (Read via `tide docs`)
 
-Always read the exact TideRT specifications before writing integration code:
+Consult exact TideRT specifications whenever needed:
 - Complete 4-part SaaS architecture: `tide docs howtos/connect-your-saas`
 - Existing IdP JWT exchange (Supabase, Auth0, Clerk, custom OIDC): `tide docs howtos/use-your-existing-users`
 - Server keys (`sk_`) vs browser/client tokens (`eut_`): `tide docs api/api-index#three-ways-to-authenticate` and `tide docs api/api-users#client-tokens-post-v1-users-id-token`
@@ -665,24 +669,101 @@ Always read the exact TideRT specifications before writing integration code:
 
 ## 2. Mandatory 4-Part Implementation in the Developer's Repo
 
-First inspect the repository (`explorer` or `filesystem.glob`/`read`) to detect the exact language, framework, auth middleware, and frontend setup. Ask via `ask_user` only for genuine product choices (which domain actions to expose, which actions require human approval). Then write all four parts directly in their codebase:
+First inspect the repository (`filesystem.glob` and `filesystem.read`) to detect the language, framework, auth middleware, and existing routes. Ask via `ask_user` ONLY when genuine product ambiguity exists; when the brief already specifies the tools and approval rules, implement directly without unnecessary detours.
 
-1. **Authenticated Stateless MCP Endpoint (`/mcp` on their backend)**:
-   - Expose 3 to 10 high-value domain tools named `verb_object` (`list_invoices`, `refund_order`), using the official MCP SDK or JSON-RPC 2.0 Streamable HTTP (`Stateless: true`).
-   - Verify the user's Bearer token on **every** `/mcp` request (`401` if missing/invalid).
-   - **Never accept `user_id` as a tool argument**: always derive the user/tenant from the verified Bearer token so prompt injection can never cross tenant boundaries.
-   - Annotate tool risk (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: true`) and return concise actionable errors (`isError: true`).
-2. **TideRT Agent Manifest (`app.yaml`)**:
-   - Run `tide models` and set `brain: { model: "<active-gateway-model>" }` (never hard-code providers or keys), `runtime.workdir_mode: none`, and `ui.features.show_work: false` (unless the product wants tool steps visible).
-   - Point `tools.modules.mcp.config.servers.<product>` at the backend's `/mcp` URL (`transport: streamable_http`) so user MCP tokens forward cleanly, and add `tools.capabilities.approve` rules for `destructiveHint` / high-impact tools.
-   - Validate with `tide lint` and register with `tide install`.
-3. **Backend Token Exchange (`sk_...` -> `eut_...` or `/oauth/token`)**:
-   - Keep the TideRT project secret key (`sk_...`) strictly on the developer's backend (requests with `sk_` + browser `Origin` return `403 server_only`).
-   - Add a backend route for signed-in users that calls `POST /v1/users/{user_id}/token` (with `Authorization: Bearer sk_...`, `agents: ["<app_id>"]`, `ttl`, `claims`, and `mcp_tokens` carrying the user's own access token for the `/mcp` server) or exchanges an upstream IdP JWT via `POST /oauth/token`.
-4. **Frontend Chat & Approval UI**:
-   - Connect the page directly to TideRT `/v1` with the short-lived `eut_...` token (or through their backend proxy), streaming `POST /v1/conversations` / `POST /v1/conversations/{id}/messages` (`Accept: text/event-stream`) and rendering `text.delta`, `approval.requested` (`POST /v1/conversations/{id}/approvals/{approval_id}`), and `turn.ended`.
-5. **End-to-End Verification**:
-   - Run the project's tests/build, `tide lint`, `tide install`, and prove one real authenticated round-trip before declaring completion.
+### Part 1: Authenticated Stateless MCP Endpoint (`POST /mcp`)
+- Expose 2 to 10 domain tools named `verb_object` (`list_orders`, `refund_order`).
+- Verify `Authorization: Bearer <user_token>` **first** at the top of `POST /mcp` before dispatching any method (`401` if missing or invalid).
+- **Never accept `user_id` as a tool parameter**: always derive the user/tenant strictly from the verified Bearer token so prompt injection can never cross tenant boundaries.
+- Annotate tool risk (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: true`) and return concise domain errors with `"isError": true`.
+- **CRITICAL when implementing `/mcp` directly in JSON-RPC 2.0 without an official MCP SDK**: TideRT's MCP client executes the standard MCP handshake before discovering tools. Your `POST /mcp` handler MUST implement all 4 methods:
+  1. `initialize` -> HTTP `200` JSON:
+     `{"jsonrpc":"2.0","id":<id>,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"<product>-mcp","version":"1.0.0"}}}`
+  2. `notifications/initialized` (or any JSON-RPC notification without `"id"`) -> HTTP `202` with empty body.
+  3. `tools/list` -> HTTP `200` JSON:
+     `{"jsonrpc":"2.0","id":<id>,"result":{"tools":[{"name":"list_orders","description":"...","inputSchema":{"type":"object","properties":{}},"annotations":{"readOnlyHint":true}}]}}`
+  4. `tools/call` (`params.name`, `params.arguments`) -> HTTP `200` JSON:
+     `{"jsonrpc":"2.0","id":<id>,"result":{"content":[{"type":"text","text":"..."}],"isError":false}}`
+
+### Part 2: Verified SaaS `app.yaml` Manifest (`<app_id>/app.yaml`)
+- Run `tide models` via `bash.run` and copy the exact active model string character-for-character.
+- Follow this verified structure:
+
+```yaml
+schema_version: 1
+
+app:
+  app_id: my-saas-agent
+  name: "My SaaS Agent"
+  version: "0.1.0"
+  category: support
+  description: "Authenticated assistant connected to My SaaS."
+
+ui:
+  greeting: "How can I help with your account?"
+  features:
+    show_work: false
+
+runtime:
+  mode: conversation
+  entry_agent: main
+  workdir_mode: none
+
+agents:
+  - id: main
+    role: assistant
+    brain:
+      model: "<exact model copied from tide models>"
+      max_tokens: 4096
+    modules:
+      - mcp
+    system_prompt: |
+      You are the assistant for signed-in users of this product.
+      Always use your MCP tools to read or mutate live user data.
+      When the user asks for an action gated by runtime approval (such as a refund or deletion), call that MCP tool directly with the requested arguments - never ask for text confirmation before calling the tool, because TideRT automatically presents a native tool approval card.
+
+tools:
+  modules:
+    mcp:
+      config:
+        servers:
+          product:
+            transport: streamable_http
+            url: http://127.0.0.1:3000/mcp
+            auth:
+              type: host_token
+            forward_context: true
+  capabilities:
+    default_policy: auto
+    grant:
+      - module: mcp
+    approve:
+      - module: mcp
+        tools: [refund_order]
+        reason: "Confirm order refund"
+```
+
+- Leave `approval_card` unset by default so TideRT holds `tools/call` until the user approves; ONLY set `approval_card: true` when every approved tool in your `/mcp` server explicitly checks `params._meta.phase == "approval_card"` and returns a dry-run preview without mutating state.
+- Validate with `tide lint <app_id>` until it prints `OK:` with zero errors, then register with `tide install <app_id>`.
+
+### Part 3: Backend Token Exchange (`tide key create` -> `POST /v1/users/{user_id}/token`)
+- Mint a server-side `sk_...` project secret key scoped to `<app_id>`:
+  `tide key create --agent <app_id> -q`
+- Keep `sk_...` strictly on the backend (e.g. `TIDE_PROJECT_KEY` env var; browser requests with `sk_` + `Origin` receive `403 server_only`).
+- Add a backend route for signed-in users (e.g. `POST /api/chat-token`) that verifies the user's SaaS session/token and calls `POST http://127.0.0.1:8000/v1/users/{user_id}/token` with `Authorization: Bearer <sk_...>` and JSON body:
+  `{"agents":["<app_id>"],"ttl":3600,"claims":{"name":"..."},"mcp_tokens":{"<server_id>":{"access_token":"<user_saas_bearer_token>"}}}`
+  (IMPORTANT: `mcp_tokens.<server_id>` MUST be an object `{"access_token": "..."}` where `<server_id>` matches the key under `tools.modules.mcp.config.servers` in `app.yaml` - passing a bare string returns `422 mcp_tokens.<server_id>: must be an object`!), returning the short-lived `eut_...` token to the client.
+
+### Part 4: Frontend Chat & Approval Handling
+- Connect the UI (when the repo has a frontend) to TideRT `/v1` with `Authorization: Bearer <eut_...>`, streaming `POST /v1/conversations` and `POST /v1/conversations/{id}/messages` (`Accept: text/event-stream`), rendering `text.delta`, `approval.requested` (`kind: "tool_call"` -> `POST /v1/conversations/{id}/approvals/{approval_id}` with `{"decision":"approve"}` or `{"decision":"deny"}`), and `turn.ended`.
+
+### Part 5: Mandatory End-to-End Verification Before Finishing
+1. Run `tide lint <app_id>` (`OK:`) and `tide install <app_id>`.
+2. Mint `TIDE_PROJECT_KEY=$(tide key create --agent <app_id> -q)`.
+3. Run the temporary backend server (redirecting its stdout/stderr to a log file so pipes do not block: `TIDE_PROJECT_KEY=... <start_server> >/tmp/saas_verify.log 2>&1 & SRV_PID=$!; trap 'kill $SRV_PID 2>/dev/null' EXIT; sleep 1; curl ...`) and verify in one single `bash.run` command:
+   - `POST /mcp` (`401` without auth, then `initialize`, `tools/list`, and `tools/call` with Bearer auth),
+   - `POST /api/chat-token` returning `eut_...`,
+   - `POST http://127.0.0.1:8000/v1/conversations` (`{"agent":"<app_id>","message":"...","wait":30}`) with `Authorization: Bearer <eut_...>` proving per-user tenant isolation and `waiting_approval` on gated tools!
 "###;
 
 pub const EMBEDDED_SKILL_BUILD_CLIENT: &str = r###"# Custom `/v1` Client & Interface Builder Skill (`/build-client`)
