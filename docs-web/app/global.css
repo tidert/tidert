@@ -53,6 +53,8 @@
   --color-fd-muted-foreground: hsl(0, 0%, 63%);
 }
 
+#nd-nav,
+#nd-nav > nav,
 #nd-subnav,
 #nd-subnav > div,
 #nd-sidebar,

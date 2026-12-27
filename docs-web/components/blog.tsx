@@ -9,7 +9,7 @@ export function TagList({ tags }: { tags: string[] }) {
         <li key={t}>
           <Link
             href={`/blog/tags/${t}`}
-            className="rounded-full border px-2.5 py-0.5 text-xs text-fd-muted-foreground transition-colors hover:border-fd-primary/40 hover:text-fd-foreground"
+            className="rounded-full bg-fd-secondary px-2.5 py-0.5 text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             {t}
           </Link>
@@ -32,7 +32,7 @@ export async function PostMeta({ post }: { post: Post }) {
 
 export function BlogHeader({ title, description }: { title: string; description?: string }) {
   return (
-    <header className="mb-10 border-b pb-8">
+    <header className="mb-10 pb-2">
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {description && <p className="mt-3 text-fd-muted-foreground">{description}</p>}
       <nav className="mt-5 flex gap-4 text-sm text-fd-muted-foreground">
@@ -48,7 +48,7 @@ export function BlogHeader({ title, description }: { title: string; description?
 
 export async function PostCard({ post }: { post: Post }) {
   return (
-    <article className="group relative rounded-xl border bg-fd-card p-6 transition-colors hover:border-fd-primary/40">
+    <article className="group relative rounded-xl bg-(--tide-soft) p-6 transition-colors hover:bg-(--tide-soft-hover)">
       <PostMeta post={post} />
       <h2 className="mt-2 text-xl font-semibold tracking-tight">
         <Link href={`/blog/${slugOf(post)}`} className="after:absolute after:inset-0">
