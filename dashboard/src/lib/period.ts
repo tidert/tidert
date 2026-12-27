@@ -9,6 +9,17 @@ import { useSearchParams } from "react-router-dom";
 export type Span = number | { hours: number } | { from: string; to: string };
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const utcDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** Every day of the period, so one day of data sits at its place on the axis instead of alone in the middle. A period longer than a year, such as all time, starts at the first day with data. */
+export function periodDays(from: Date, to: Date, first?: string): string[] {
+  const start = to.getTime() - from.getTime() > 366 * DAY && first ? Math.max(from.getTime(), Date.parse(`${first}T00:00:00Z`)) : from.getTime();
+  const days: string[] = [];
+  for (let t = Date.parse(`${utcDay(start)}T00:00:00Z`); t <= to.getTime() && days.length < 400; t += DAY) days.push(utcDay(t));
+  return days;
+}
+
 
 /** The query string a span asks the gateway with. */
 export function spanQuery(span: Span): string {
