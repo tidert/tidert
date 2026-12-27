@@ -8,8 +8,9 @@ sidebar_label: Monitor
 
 The **Monitor** pages answer three questions: what is happening right now,
 where did the money go, and what exactly did this agent do. The screenshots
-on this page come from a gateway in production; names, emails and messages
-were replaced before they were taken.
+show a gateway filled with invented demo data: six apps, fourteen users and
+two months of calls. The script that makes it is in the repository, in
+`docs-web/screenshots`.
 
 The pages that sum a period have a period picker with a custom range, and
 most have a **vs previous** switch that compares each figure with the period
@@ -39,6 +40,8 @@ session, run, agent and end user, as chat is. A decision that gets no answer is
 recorded too, at no cost, with the reason.
 
 ## Overview
+
+![The Overview: eight figures, spend per day, what needs attention, live calls, top users and apps](/img/gateway/overview.webp)
 
 On a screen of 1280 × 720 or larger, the Overview fits without scrolling.
 
@@ -92,7 +95,7 @@ and turns into the full page by itself when the call arrives.
 
 ## Traces
 
-![The Traces list, filtered on one model](/img/gateway/traces.webp)
+![The Traces list: one row per turn, with its user, app, session, duration, steps, errors and cost](/img/gateway/traces.webp)
 
 A trace is one turn: the user's message and every model call and tool call it
 caused. The list shows who, which app, how long, how many steps, how many
@@ -102,6 +105,20 @@ or search inside the recorded content.
 The **Tools**, **Models**, **Failures** and **Feedback** tabs above the list
 regroup the same calls: which tools fail or flood the context, which models are
 slow, every failed step, and the ratings users gave.
+
+**Tools** lists every tool the agents called, with how often, how often it
+failed, how much context its result added to the next model call and how long
+it took. **What to look at first** names a tool that fails often, loops,
+floods the context or does not exist.
+
+![The Tools tab: every tool, its failures, the context it adds and its latency](/img/gateway/traces-tools.webp)
+
+**Failures** groups the failed steps by cause: what failed, why, how many
+times, in how many conversations and for how many users, and since when. Each
+cause can be marked resolved; if it fails again after that, it shows as
+**Regressed**. **Latest** opens the last trace where it happened.
+
+![The Failures tab: failed steps grouped by cause](/img/gateway/traces-failures.webp)
 
 ### One trace
 
@@ -227,3 +244,5 @@ spend for the rest of the period.
 One row per `X-Runtime-App-Id`, with its requests, tokens, cost, users, agents,
 sessions and average latency. Open an app to see its own users, agents and
 conversation depth.
+
+![One app: its totals, how long its conversations are, its users and agents](/img/gateway/app.webp)
