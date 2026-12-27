@@ -36,7 +36,7 @@ import { Link } from "react-router-dom";
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts";
-import { usd } from "@/lib/spend";
+import { counterValue, usd } from "@/lib/spend";
 import { TrendingUp } from "lucide-react";
 import { Paged } from "@/components/admin/Paged";
 
@@ -225,7 +225,7 @@ function QuotaSection({
                 {quota.usage.counters.map((c, i) => (
                   <li key={i} className="flex justify-between px-2.5 py-1 font-mono text-xs">
                     <span>{c.metric} · {c.window}</span>
-                    <span className="tabular-nums">{c.value}</span>
+                    <span className="tabular-nums">{counterValue(c.metric, c.value)}</span>
                   </li>
                 ))}
               </ul>
