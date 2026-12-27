@@ -605,7 +605,6 @@ impl TideHttpClient {
         let res = self
             .http
             .get(format!("{}/llms.txt", self.base_url))
-            .headers(self.auth_headers(false))
             .send()
             .await
             .map_err(|e| format!("GET /llms.txt failed: {e}"))?;
