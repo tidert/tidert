@@ -172,19 +172,11 @@ impl TideHttpClient {
         &self.daemon_root_url
     }
 
-    pub fn token(&self) -> Option<&str> {
-        self.token.as_deref()
-    }
-
     pub fn set_auth(&mut self, base_url: String, token: Option<String>) {
         let clean = base_url.trim_end_matches('/').to_string();
         self.daemon_root_url = strip_v1_suffix(&clean);
         self.base_url = clean;
         self.token = token;
-    }
-
-    pub fn set_project_secret_key(&mut self, secret: Option<String>) {
-        self.project_secret_key = secret;
     }
 
     fn auth_headers(&self, sse: bool) -> HeaderMap {
@@ -225,7 +217,7 @@ impl TideHttpClient {
     }
 
     /// Resolves the `eu_<user>` internal identity used by `tided`'s `/api/mcp/*` & tool catalog endpoints
-    /// so user-scoped MCP servers match `/v1` conversations and Nzela Code Desktop 1-for-1.
+    /// so user-scoped MCP servers match `/v1` conversations and the desktop client 1-for-1.
     pub fn resolved_mcp_user_id(&self) -> String {
         if let Some(tok) = self.token.as_deref() {
             if let Some(eu) = decode_eut_internal_user_id(tok) {
@@ -426,41 +418,6 @@ impl TideHttpClient {
         })
     }
 
-    pub async fn put_account_session(
-        &self,
-        user_id: &str,
-        refresh_token: Option<&str>,
-        api_key: Option<&str>,
-        access_token: Option<&str>,
-        _expires_in: Option<u64>,
-    ) -> Result<Value, String> {
-        let mut payload = serde_json::Map::new();
-        if let Some(rt) = refresh_token.filter(|s| !s.trim().is_empty()) {
-            payload.insert("refresh_token".into(), Value::String(rt.trim().to_string()));
-        } else if let Some(ak) = api_key
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| access_token.filter(|s| !s.trim().is_empty()))
-        {
-            payload.insert("api_key".into(), Value::String(ak.trim().to_string()));
-        } else {
-            return Err("Missing refresh_token or api_key for account-session".into());
-        }
-        let res = self
-            .http
-            .put(format!(
-                "{}/users/{}/account-session",
-                self.base_url,
-                url_encode(user_id)
-            ))
-            .headers(self.admin_or_auth_headers())
-            .header(CONTENT_TYPE, "application/json")
-            .json(&Value::Object(payload))
-            .send()
-            .await
-            .map_err(|e| format!("PUT /account-session failed: {e}"))?;
-        Self::decode_json(res).await
-    }
-
     /// Fetches available chat/coding models from an OpenAI-compatible gateway `/v1/models` endpoint
     /// (the `tide dev` gateway in local development) so `/model` (`Alt+M`) presents its models.
     pub async fn fetch_gateway_models(&self, gateway_url: &str) -> Vec<String> {
@@ -500,7 +457,7 @@ impl TideHttpClient {
         let Ok(parsed) = res.json::<ModelsResp>().await else {
             return Vec::new();
         };
-        let mut models: Vec<String> = parsed
+        let models: Vec<String> = parsed
             .data
             .into_iter()
             .filter(|m| {
@@ -509,16 +466,6 @@ impl TideHttpClient {
             })
             .map(|m| m.id)
             .collect();
-
-        if clean.contains("gateway.digitorn.ai") {
-            let preferred = ["kimi-k2.7-code", "glm-5.3", "glm-5.3-flash", "qwen3.8-27b"];
-            models.sort_by_key(|id| {
-                preferred
-                    .iter()
-                    .position(|p| p == id)
-                    .unwrap_or(preferred.len() + 1)
-            });
-        }
         models
     }
 
@@ -3207,7 +3154,7 @@ mod tests {
         assert_eq!(multi["stream"], json!(true));
 
         let form = ApprovalDecisionPayload::Answer {
-            answer: json!({"project": "nzela", "port": 8080, "tls": true}),
+            answer: json!({"project": "shop", "port": 8080, "tls": true}),
             mode: None,
         }
         .to_json(false);

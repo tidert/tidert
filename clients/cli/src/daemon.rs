@@ -10,7 +10,7 @@ use crate::config::{
     config_dir, discover_local_dev_project_key, is_loopback_url, local_http_json, strip_v1_suffix,
     tcp_reachable,
 };
-use crate::crypto::{generate_pkce_pair, mcp_oauth_cookie_name, random_token_url_safe};
+use crate::crypto::mcp_oauth_cookie_name;
 
 /// Checks if a CLI argument points to a local `app.yaml` / `.yml` file or a directory containing `app.yaml`.
 pub fn resolve_app_yaml_target(candidate: &Path) -> Option<(PathBuf, PathBuf)> {
@@ -84,7 +84,7 @@ fn unquote_yaml_scalar(raw: &str) -> String {
         .to_string()
 }
 
-/// Locates an installed `tided` or `nzela-tided` binary on the machine.
+/// Locates an installed `tided` binary on the machine.
 pub fn find_tided_binary(workdir: &Path) -> Option<PathBuf> {
     if let Ok(explicit) = std::env::var("TIDED_BIN") {
         let p = PathBuf::from(explicit.trim());
@@ -97,7 +97,6 @@ pub fn find_tided_binary(workdir: &Path) -> Option<PathBuf> {
     candidates.push(workdir.join(".tide-bin").join("tided"));
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("nzela-tided"));
             candidates.push(dir.join("tided"));
         }
     }
@@ -105,7 +104,6 @@ pub fn find_tided_binary(workdir: &Path) -> Option<PathBuf> {
         let h = PathBuf::from(home);
         candidates.push(h.join(".local").join("tide").join("current").join("tided"));
         candidates.push(h.join(".local").join("bin").join("tided"));
-        candidates.push(h.join(".local").join("bin").join("nzela-tided"));
         candidates.push(h.join(".tide").join("bin").join("tided"));
         candidates.push(
             h.join("sandbox")
@@ -115,15 +113,11 @@ pub fn find_tided_binary(workdir: &Path) -> Option<PathBuf> {
         );
     }
     candidates.push(PathBuf::from("/usr/local/bin/tided"));
-    candidates.push(PathBuf::from("/usr/local/bin/nzela-tided"));
     candidates.push(PathBuf::from("/usr/bin/tided"));
-    candidates.push(PathBuf::from("/usr/bin/nzela-tided"));
-    candidates.push(PathBuf::from("/usr/lib/Nzela Code/nzela-tided"));
 
     if let Ok(path_env) = std::env::var("PATH") {
         for entry in std::env::split_paths(&path_env) {
             candidates.push(entry.join("tided"));
-            candidates.push(entry.join("nzela-tided"));
         }
     }
 
@@ -159,35 +153,6 @@ pub fn ensure_local_daemon(base_url: &str, workdir: &Path) -> Result<Option<Stri
         "TideRT is not running at {}. Start it with `tide dev` in another terminal, finish its setup in the browser (a provider and a model), then run this again.",
         strip_v1_suffix(base_url)
     ))
-}
-
-pub fn restart_managed_local_daemon(
-    base_url: &str,
-    workdir: &Path,
-) -> Result<Option<String>, String> {
-    if !is_loopback_url(base_url) {
-        return Ok(None);
-    }
-    let pid_path = managed_daemon_pid_path();
-    if let Ok(raw_pid) = std::fs::read_to_string(&pid_path) {
-        if let Ok(pid) = raw_pid.trim().parse::<u32>() {
-            let verified = if cfg!(target_os = "linux") {
-                std::fs::read(format!("/proc/{pid}/cmdline"))
-                    .ok()
-                    .map(|b| String::from_utf8_lossy(&b).to_string())
-                    .is_some_and(|cmd| cmd.contains("tided") && cmd.contains("tidecode/daemon"))
-            } else {
-                true
-            };
-            if verified {
-                let _ = Command::new("kill")
-                    .args(["-TERM", &pid.to_string()])
-                    .status();
-                wait_for_pid_exit(pid, base_url, Duration::from_secs(6));
-            }
-        }
-    }
-    ensure_local_daemon(base_url, workdir)
 }
 
 /// Ensures the managed local daemon's `sk_...` project secret key grants `/v1` access
@@ -580,9 +545,7 @@ pub fn wait_for_oauth_callback(
                 let raw = String::from_utf8_lossy(&buf[..n]);
                 let first_line = raw.lines().next().unwrap_or("");
                 let path_q = first_line.split_whitespace().nth(1).unwrap_or("");
-                if !path_q.starts_with("/callback")
-                    && !path_q.starts_with("/api/auth/nzela/callback")
-                {
+                if !path_q.starts_with("/callback") {
                     let _ = stream.write_all(
                         b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     );
@@ -632,108 +595,6 @@ pub fn wait_for_oauth_callback(
             Err(e) => return Err(format!("OAuth callback accept error: {e}")),
         }
     }
-}
-
-pub struct NzelaBrowserTokens {
-    pub access_token: String,
-    pub refresh_token: Option<String>,
-    pub expires_in: Option<u64>,
-}
-
-pub fn bind_nzela_registered_callback_listener() -> Result<(String, TcpListener), String> {
-    for port in [5173u16, 4173u16] {
-        if let Ok(listener) = TcpListener::bind(("127.0.0.1", port)) {
-            return Ok((
-                format!("http://localhost:{port}/api/auth/nzela/callback"),
-                listener,
-            ));
-        }
-    }
-    bind_loopback_oauth_callback_listener()
-}
-
-/// Runs OAuth 2.0 Authorization Code + PKCE (`S256`) against Nzela ID (`https://id.nzela.dev`)
-/// so `tidecode login --browser` signs the developer into Nzela in 1 click.
-pub async fn run_nzela_pkce_browser_login(
-    issuer_url: &str,
-    client_id: &str,
-) -> Result<NzelaBrowserTokens, String> {
-    let issuer = issuer_url.trim_end_matches('/');
-    let (return_url, listener) = bind_nzela_registered_callback_listener()?;
-    let (verifier, challenge) = generate_pkce_pair();
-    let expected_state = random_token_url_safe();
-
-    let auth_url = format!(
-        "{issuer}/oauth/authorize?response_type=code&client_id={}&redirect_uri={}&scope={}&state={}&code_challenge={}&code_challenge_method=S256",
-        crate::client::url_encode(client_id),
-        crate::client::url_encode(&return_url),
-        crate::client::url_encode("openid profile email offline_access"),
-        crate::client::url_encode(&expected_state),
-        crate::client::url_encode(&challenge),
-    );
-
-    open_url_in_browser(&auth_url)?;
-
-    let (got_state, code) = tokio::task::spawn_blocking(move || {
-        wait_for_oauth_callback(listener, Duration::from_secs(180))
-    })
-    .await
-    .map_err(|e| format!("OAuth task join error: {e}"))??;
-
-    if !got_state.is_empty() && got_state != expected_state {
-        return Err("OAuth state mismatch in callback".into());
-    }
-
-    let form_body = format!(
-        "grant_type=authorization_code&client_id={}&code={}&redirect_uri={}&code_verifier={}",
-        crate::client::url_encode(client_id),
-        crate::client::url_encode(&code),
-        crate::client::url_encode(&return_url),
-        crate::client::url_encode(&verifier),
-    );
-
-    let http = reqwest::Client::new();
-    let res = http
-        .post(format!("{issuer}/oauth/token"))
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .header("Accept", "application/json")
-        .body(form_body)
-        .send()
-        .await
-        .map_err(|e| format!("Token exchange failed: {e}"))?;
-
-    let status = res.status();
-    let body: Value = res
-        .json()
-        .await
-        .map_err(|e| format!("Token response decode error: {e}"))?;
-    if !status.is_success() {
-        let msg = body
-            .get("error_description")
-            .or_else(|| body.get("error"))
-            .and_then(Value::as_str)
-            .unwrap_or("OAuth token exchange rejected");
-        return Err(format!("HTTP {}: {msg}", status.as_u16()));
-    }
-
-    let access_token = body
-        .get("access_token")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| "Missing access_token in OAuth response".to_string())?
-        .to_string();
-    let refresh_token = body
-        .get("refresh_token")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string);
-    let expires_in = body.get("expires_in").and_then(Value::as_u64);
-
-    Ok(NzelaBrowserTokens {
-        access_token,
-        refresh_token,
-        expires_in,
-    })
 }
 
 /// Scaffolds a clean, ready-to-run TideRT `app.yaml` in `target_dir`.

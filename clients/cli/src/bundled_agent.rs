@@ -160,10 +160,6 @@ runtime:
       description: "Read-only exploration, architecture mapping, and structured planning"
       icon: "map"
       accent: "cyan"
-      i18n:
-        fr:
-          label: "Plan"
-          description: "Exploration en lecture seule, cartographie d'architecture et planification"
       tool_grants:
         - module: filesystem
           tools: [read, glob, grep]
@@ -187,10 +183,6 @@ runtime:
       description: "Full coding, TideRT agent authoring, shell execution, and specialist sub-agents"
       icon: "wrench"
       accent: "primary"
-      i18n:
-        fr:
-          label: "Build"
-          description: "Edition de code, creation d'agents TideRT, execution shell et sous-agents"
       system_prompt: |
         You are currently in BUILD mode (full read/write + shell + sub-agents).
         1. For multi-step changes, track progress in real time with memory.set_goal, memory.task_create, and memory.task_update.
@@ -202,10 +194,6 @@ runtime:
       description: "Read-only diff inspection, security audit, and test verification"
       icon: "shield"
       accent: "orange"
-      i18n:
-        fr:
-          label: "Revue"
-          description: "Audit securite, revue des diffs et execution des tests sans modifier le code"
       tool_grants:
         - module: filesystem
           tools: [read, glob, grep]
