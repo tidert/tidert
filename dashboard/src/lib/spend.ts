@@ -4,6 +4,13 @@ export function usd(v: number): string {
   return `$${v.toFixed(4)}`;
 }
 
+const counterUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 6 });
+const counterCount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+export function counterValue(metric: string, value: number): string {
+  return metric === "cost_usd" ? counterUsd.format(value) : counterCount.format(value);
+}
+
 export function unitPrice(perK: number): string {
   if (!perK) return "—";
   const digits = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, maximumFractionDigits: 12 }).format(perK);

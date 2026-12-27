@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unitPrice } from "./spend";
+import { counterValue, unitPrice } from "./spend";
 
 describe("unitPrice", () => {
   it("never shows a price as zero, nor rounds it away", () => {
@@ -13,5 +13,17 @@ describe("unitPrice", () => {
 
   it("shows no price as a dash", () => {
     expect(unitPrice(0)).toBe("—");
+  });
+});
+
+describe("counterValue", () => {
+  it("shows a dollar counter as an amount, not as the float the gateway sums", () => {
+    expect(counterValue("cost_usd", 3.8788768150000017)).toBe("$3.878877");
+    expect(counterValue("cost_usd", 12)).toBe("$12.00");
+  });
+
+  it("shows a count as a whole number with separators", () => {
+    expect(counterValue("tokens_total", 1234567)).toBe("1,234,567");
+    expect(counterValue("requests", 1238)).toBe("1,238");
   });
 });
