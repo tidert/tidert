@@ -7,10 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use crate::config::{
-    active_gateway_api_key, active_gateway_url, config_dir, discover_local_dev_project_key,
-    is_loopback_url, load_stored_provider, local_developer_identity, local_http_json,
-    strip_v1_suffix, tcp_reachable, tide_home_dir, DEFAULT_DIGITORN_MODEL_ID, DEFAULT_MODEL_ID,
-    DEFAULT_NZELA_GATEWAY_URL, DEFAULT_NZELA_ISSUER_URL,
+    config_dir, discover_local_dev_project_key, is_loopback_url, local_http_json, strip_v1_suffix,
+    tcp_reachable,
 };
 use crate::crypto::{generate_pkce_pair, mcp_oauth_cookie_name, random_token_url_safe};
 
@@ -157,202 +155,12 @@ pub fn ensure_local_daemon(base_url: &str, workdir: &Path) -> Result<Option<Stri
     if tcp_reachable(base_url) {
         return Ok(discover_local_dev_project_key(workdir));
     }
-
-    let Some(tided_bin) = find_tided_binary(workdir) else {
-        return Err(format!(
-            "Local TideRT daemon is not running at {} and no `tided` / `nzela-tided` binary was found on PATH.",
-            strip_v1_suffix(base_url)
-        ));
-    };
-
-    let daemon_dir = managed_daemon_dir();
-    let apps_dir = daemon_dir.join("apps");
-    let data_dir = daemon_dir.join("data");
-    let sessions_dir = daemon_dir.join("sessions");
-    std::fs::create_dir_all(&apps_dir)
-        .map_err(|e| format!("Cannot create daemon apps dir: {e}"))?;
-    std::fs::create_dir_all(&data_dir)
-        .map_err(|e| format!("Cannot create daemon data dir: {e}"))?;
-    std::fs::create_dir_all(&sessions_dir)
-        .map_err(|e| format!("Cannot create daemon sessions dir: {e}"))?;
-
-    let port: u16 = strip_v1_suffix(base_url)
-        .rsplit(':')
-        .next()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(18920);
-
-    let mut install_block = String::new();
-    let mut default_bundled_app: Vec<PathBuf> = vec![workdir.join("agents").join("tide-build")];
-    if let Ok(emb) = crate::bundled_agent::ensure_embedded_default_agent_bundle() {
-        default_bundled_app.push(emb);
-    }
-    default_bundled_app.push(tide_home_dir().join("apps").join("tide-build"));
-    for candidate in default_bundled_app {
-        if candidate.join("app.yaml").is_file() {
-            install_block = format!("  install:\n    - \"{}\"\n", candidate.display());
-            break;
-        }
-    }
-
-    let stored_provider = load_stored_provider();
-    let env_llm_key = std::env::var("TIDE_LLM_API_KEY")
-        .or_else(|_| std::env::var("NZELA_API_KEY"))
-        .or_else(|_| std::env::var("OPENAI_API_KEY"))
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-
-    let is_byok_mode =
-        env_llm_key.is_some() || stored_provider.as_ref().is_some_and(|p| p.byok_mode);
-
-    let gateway_url = active_gateway_url();
-    let gateway_root = gateway_url
-        .trim()
-        .trim_end_matches('/')
-        .trim_end_matches("/v1")
-        .to_string();
-    let resolved_key = env_llm_key.or_else(active_gateway_api_key);
-
-    let llm_base = if is_byok_mode {
-        std::env::var("TIDE_LLM_BASE_URL")
-            .ok()
-            .filter(|s| !s.trim().is_empty())
-            .or_else(|| {
-                stored_provider.as_ref().map(|p| {
-                    let g = p.gateway_url.trim().trim_end_matches('/');
-                    if g.ends_with("/v1") {
-                        g.to_string()
-                    } else {
-                        format!("{g}/v1")
-                    }
-                })
-            })
-            .unwrap_or_else(|| format!("{DEFAULT_NZELA_GATEWAY_URL}/v1"))
-    } else {
-        String::new()
-    };
-
-    let default_provider_model = stored_provider
-        .as_ref()
-        .and_then(|p| p.default_model.clone())
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| {
-            if stored_provider
-                .as_ref()
-                .is_some_and(|p| p.provider.eq_ignore_ascii_case("digitorn"))
-            {
-                DEFAULT_DIGITORN_MODEL_ID.to_string()
-            } else {
-                DEFAULT_MODEL_ID.to_string()
-            }
-        });
-
-    let llm_model = std::env::var("TIDE_LLM_MODEL")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or(default_provider_model);
-    let llm_key = if is_byok_mode {
-        resolved_key.clone().unwrap_or_default()
-    } else {
-        String::new()
-    };
-
-    let auth_block = if !is_byok_mode {
-        format!(
-            "auth:\n  enabled: false\n  account_gateway_tokens: true\n  refresh_url: \"{DEFAULT_NZELA_ISSUER_URL}/auth/v1/refresh\"\n"
-        )
-    } else {
-        "auth:\n  enabled: false\n".to_string()
-    };
-
-    let db_dsn = data_dir.join("tide.db");
-    let db_existed = db_dsn.is_file();
-    let cfg_path = daemon_dir.join("runtime.yaml");
-    let yaml = format!(
-        "server:\n  host: 127.0.0.1\n  port: {port}\n  public_base_url: http://127.0.0.1:{port}\npublic_api:\n  enabled: true\nsessions:\n  root: \"{}\"\n  fsync: false\ndatabase:\n  driver: sqlite\n  dsn: \"{}\"\napps:\n  root: \"{}\"\n  env:\n    all: true\n{install_block}background:\n  manage: false\nvoice:\n  manage: false\nworkers:\n  embeddings:\n    disabled: true\n  llm:\n    gateway_url: \"{gateway_root}\"\n{auth_block}logging:\n  level: info\n  format: text\n",
-        sessions_dir.display(),
-        db_dsn.display(),
-        apps_dir.display()
-    );
-    std::fs::write(&cfg_path, yaml).map_err(|e| format!("Failed writing runtime.yaml: {e}"))?;
-
-    let project_key = refresh_managed_project_key(workdir, &[], !db_existed)?;
-
-    let log_file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(managed_daemon_log_path())
-        .map_err(|e| format!("Cannot open daemon log: {e}"))?;
-    let log_err = log_file
-        .try_clone()
-        .map_err(|e| format!("Cannot clone daemon log handle: {e}"))?;
-
-    let mut cmd = Command::new(&tided_bin);
-    cmd.args(["-config", &cfg_path.to_string_lossy(), "run"])
-        .env(
-            "TIDE_SANDBOX",
-            std::env::var("TIDE_SANDBOX").unwrap_or_else(|_| "off".into()),
-        )
-        .env(
-            "TIDE_EGRESS_GUARD",
-            std::env::var("TIDE_EGRESS_GUARD").unwrap_or_else(|_| "0".into()),
-        )
-        .env("TIDE_LLM_BASE_URL", llm_base)
-        .env("TIDE_LLM_MODEL", llm_model)
-        .env("TIDE_LLM_API_KEY", llm_key)
-        .stdin(Stdio::null())
-        .stdout(Stdio::from(log_file))
-        .stderr(Stdio::from(log_err));
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        cmd.process_group(0);
-    }
-    let child = cmd
-        .spawn()
-        .map_err(|e| format!("Failed spawning {}: {e}", tided_bin.display()))?;
-
-    let _ = std::fs::write(managed_daemon_pid_path(), format!("{}\n", child.id()));
-
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if tcp_reachable(base_url) {
-            let addr = format!("127.0.0.1:{port}");
-            let byok_body = if is_byok_mode {
-                r#"{"enabled":true}"#
-            } else {
-                r#"{"enabled":false}"#
-            };
-            let _ = local_http_json(&addr, "PUT", "/api/apps/tide-build/byok", "", byok_body);
-            let _ = local_http_json(&addr, "PUT", "/api/apps/tidecode/byok", "", byok_body);
-            if !is_byok_mode && stored_provider.is_none() {
-                if let Some(ref gw_api_key) = resolved_key {
-                    let (user_id, _, _) = local_developer_identity();
-                    let body = serde_json::json!({ "api_key": gw_api_key }).to_string();
-                    let _ = local_http_json(
-                        &addr,
-                        "PUT",
-                        &format!("/v1/users/{user_id}/account-session"),
-                        &project_key,
-                        &body,
-                    );
-                }
-            }
-            return Ok(Some(project_key));
-        }
-        std::thread::sleep(Duration::from_millis(80));
-    }
-
     Err(format!(
-        "Timed out waiting for local TideRT daemon on {}. Inspect logs: {}",
-        strip_v1_suffix(base_url),
-        managed_daemon_log_path().display()
+        "TideRT is not running at {}. Start it with `tide dev` in another terminal, finish its setup in the browser (a provider and a model), then run this again.",
+        strip_v1_suffix(base_url)
     ))
 }
 
-/// Safely restarts ONLY the `tidecode`-managed local `tided` daemon (recorded in `~/.config/tidecode/daemon/tided.pid`)
-/// so a newly chosen LLM gateway/provider takes effect immediately. Never touches unmanaged daemons (e.g. port 8000).
 pub fn restart_managed_local_daemon(
     base_url: &str,
     workdir: &Path,

@@ -11,7 +11,6 @@ pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:18920/v1";
 pub const DEFAULT_AGENT_ID: &str = "tide-build";
 pub const DEFAULT_MODEL_ID: &str = "deepseek/deepseek-v4.1-flash";
 pub const DEFAULT_NZELA_ISSUER_URL: &str = "https://id.nzela.dev";
-pub const DEFAULT_NZELA_GATEWAY_URL: &str = "https://api.nzela.dev";
 pub const DEFAULT_DIGITORN_GATEWAY_URL: &str = "https://gateway.digitorn.ai";
 pub const DEFAULT_DIGITORN_MODEL_ID: &str = "kimi-k2.7-code";
 pub const DEFAULT_VERCEL_AI_GATEWAY_URL: &str = "https://ai-gateway.vercel.sh/v1";
@@ -366,7 +365,7 @@ pub fn active_gateway_url() -> String {
             return s.to_string();
         }
     }
-    DEFAULT_NZELA_GATEWAY_URL.to_string()
+    String::new()
 }
 
 pub fn active_gateway_url_for_runtime(base_url: &str) -> String {
@@ -404,6 +403,26 @@ pub fn discover_tide_dev_gateway_url_for_runtime(base_url: &str) -> Option<Strin
         }
     }
     None
+}
+
+pub fn tide_dev_admin_key() -> Option<String> {
+    std::fs::read_to_string(
+        tide_home_dir()
+            .join("dev")
+            .join("secrets")
+            .join("admin.key"),
+    )
+    .ok()
+    .map(|s| s.trim().to_string())
+    .filter(|s| !s.is_empty())
+}
+
+pub fn pick_gateway_model(listed: &[String], wanted: Option<&str>) -> Option<String> {
+    let wanted = wanted.map(str::trim).filter(|w| !w.is_empty());
+    match wanted {
+        Some(w) if listed.iter().any(|m| m == w) => Some(w.to_string()),
+        _ => listed.first().cloned(),
+    }
 }
 
 pub fn active_gateway_api_key() -> Option<String> {
@@ -1075,4 +1094,30 @@ pub fn abbreviate_workdir(workdir: &str) -> String {
         }
     }
     workdir.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_model_comes_from_the_gateway_never_from_a_built_in_default() {
+        let listed = vec!["qwen2.5:7b".to_string(), "llama3.2".to_string()];
+        assert_eq!(
+            pick_gateway_model(&listed, None).as_deref(),
+            Some("qwen2.5:7b")
+        );
+        assert_eq!(
+            pick_gateway_model(&listed, Some("llama3.2")).as_deref(),
+            Some("llama3.2")
+        );
+        assert_eq!(
+            pick_gateway_model(&listed, Some("deepseek/deepseek-v4.1-flash")).as_deref(),
+            Some("qwen2.5:7b")
+        );
+        assert_eq!(
+            pick_gateway_model(&[], Some("deepseek/deepseek-v4.1-flash")),
+            None
+        );
+    }
 }

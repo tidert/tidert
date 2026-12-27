@@ -73,6 +73,7 @@ pub struct DevSecrets {
     pub admin_key: String,
     pub master_key: String,
     pub instance_id: String,
+    pub service_secret: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,10 +161,12 @@ pub fn prepare_dev_paths_and_secrets(paths: &DevPaths) -> Result<DevSecrets, Str
     let admin_key = read_or_create_secret_file(&paths.secret("admin.key"))?;
     let master_key = read_or_create_secret_file(&paths.secret("master.key"))?;
     let instance_id = read_or_create_secret_file(&paths.secret("instance.id"))?;
+    let service_secret = read_or_create_secret_file(&paths.secret("service.secret"))?;
     Ok(DevSecrets {
         admin_key,
         master_key,
         instance_id,
+        service_secret,
     })
 }
 
@@ -438,7 +441,11 @@ where
     out
 }
 
-pub fn runtime_env<I, K, V>(base: I, paths: &DevPaths) -> Vec<(String, String)>
+pub fn runtime_env<I, K, V>(
+    base: I,
+    paths: &DevPaths,
+    secrets: &DevSecrets,
+) -> Vec<(String, String)>
 where
     I: IntoIterator<Item = (K, V)>,
     K: Into<String>,
@@ -448,6 +455,10 @@ where
     extra.insert(
         "TIDE_DATA_DIR".to_string(),
         paths.runtime.to_string_lossy().to_string(),
+    );
+    extra.insert(
+        "TIDE_GATEWAY_SERVICE_SECRET".to_string(),
+        secrets.service_secret.clone(),
     );
     child_env(base, &extra)
 }
@@ -498,6 +509,10 @@ where
     extra.insert(
         "TIDE_GATEWAY_INSTANCE_ID".to_string(),
         secrets.instance_id.clone(),
+    );
+    extra.insert(
+        "TIDE_GATEWAY_SERVICE_SECRET".to_string(),
+        secrets.service_secret.clone(),
     );
     extra.insert("TIDE_GATEWAY_AUTH_ISSUERS".to_string(), issuers);
     extra.insert("TIDE_GATEWAY_MODAL_PROXY_URL".to_string(), String::new());
@@ -960,7 +975,7 @@ pub async fn run_dev_command(opts: DevOptions) -> Result<(), String> {
     }
 
     let rt_cfg_str = paths.runtime_config().to_string_lossy().to_string();
-    let rt_env = runtime_env(std::env::vars(), &paths);
+    let rt_env = runtime_env(std::env::vars(), &paths, &secrets);
     let mut rt = ManagedChild::spawn(
         &tided_bin,
         &["-config", &rt_cfg_str, "run"],
@@ -1269,6 +1284,7 @@ mod tests {
             admin_key: "a".into(),
             master_key: "m".into(),
             instance_id: "i".into(),
+            service_secret: "s".into(),
         };
         let base = vec![
             ("PATH", "/bin"),
@@ -1303,6 +1319,40 @@ mod tests {
         assert_eq!(
             map.get("TIDE_GATEWAY_TRACES_CONTENT").map(String::as_str),
             Some("true")
+        );
+    }
+
+    #[test]
+    fn runtime_and_gateway_share_the_service_secret_so_end_user_calls_pass() {
+        let paths = DevPaths::at(PathBuf::from("/d"));
+        let secrets = DevSecrets {
+            admin_key: "a".into(),
+            master_key: "m".into(),
+            instance_id: "i".into(),
+            service_secret: "proof".into(),
+        };
+        let inherited = vec![("TIDE_GATEWAY_SERVICE_SECRET", "leaked")];
+        let rt: BTreeMap<String, String> = runtime_env(inherited.clone(), &paths, &secrets)
+            .into_iter()
+            .collect();
+        let gw: BTreeMap<String, String> = gateway_env(
+            inherited,
+            &paths,
+            &secrets,
+            8000,
+            8013,
+            &[],
+            "sqlite:/d/gateway/gateway.db",
+        )
+        .into_iter()
+        .collect();
+        assert_eq!(
+            rt.get("TIDE_GATEWAY_SERVICE_SECRET").map(String::as_str),
+            Some("proof")
+        );
+        assert_eq!(
+            gw.get("TIDE_GATEWAY_SERVICE_SECRET").map(String::as_str),
+            Some("proof")
         );
     }
 

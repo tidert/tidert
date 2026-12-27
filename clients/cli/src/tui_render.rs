@@ -3944,7 +3944,7 @@ pub(crate) fn build_drawer_card_content(
                         rows.push(build_inline_input_line(
                             "Runtime Base URL",
                             base_url,
-                            "http://127.0.0.1:18920 or https://api.nzela.dev",
+                            "http://127.0.0.1:8000",
                             false,
                             *focused_field == 0,
                             width,

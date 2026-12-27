@@ -307,7 +307,7 @@ pub async fn run_interactive_tui(
                 m
             }
         })
-        .unwrap_or_else(|| crate::config::DEFAULT_MODEL_ID.to_string());
+        .unwrap_or_default();
     let initial_mode = cfg.mode.clone().unwrap_or_else(|| "build".to_string());
 
     let mut state = AppState::new(
@@ -8843,7 +8843,12 @@ fn dispatch_user_prompt(
     let cid = make_client_message_id();
     let attachments = std::mem::take(&mut state.pending_attachments);
     let client_tools = state.advertised_client_tools();
-    let mode = if state.mode.trim().is_empty() {
+    let mode = if state.mode.trim().is_empty()
+        || !state
+            .available_modes()
+            .iter()
+            .any(|m| m.id.eq_ignore_ascii_case(&state.mode))
+    {
         None
     } else {
         Some(state.mode.clone())
@@ -8918,7 +8923,7 @@ fn dispatch_user_prompt(
         }));
     } else {
         let agent = state.agent.clone();
-        let model = Some(state.model.clone());
+        let model = Some(state.model.clone()).filter(|m| !m.trim().is_empty());
         let workdir = if state.is_coding_app() {
             Some(state.workdir.clone())
         } else {

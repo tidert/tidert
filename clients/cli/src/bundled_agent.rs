@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use crate::config::{config_dir, tide_home_dir};
 use crate::daemon::resolve_app_yaml_target;
 
-pub const EMBEDDED_TIDECODE_VERSION: &str = "1.3.0";
+pub const EMBEDDED_TIDECODE_VERSION: &str = "1.4.0";
 
 pub const EMBEDDED_APP_YAML: &str = r###"schema_version: 1
 
 app:
   app_id: tide-build
   name: Tide Build
-  version: "1.3.0"
+  version: "1.4.0"
   category: coding
   description: "Pre-installed TideRT agent builder and coding studio."
   author: "dev@tidert.dev"
@@ -231,11 +231,6 @@ agents:
       backend: openai_compat
       model: "{{env.TIDE_LLM_MODEL}}"
       max_tokens: 8192
-      models:
-        - z-ai/glm-5.3-flash
-        - qwen/qwen3.8-27b
-        - z-ai/glm-5.3
-        - moonshotai/kimi-k2.7-code
       config:
         api_key: "{{env.TIDE_LLM_API_KEY}}"
         base_url: "{{env.TIDE_LLM_BASE_URL}}"
@@ -279,10 +274,11 @@ agents:
       - Use ask_user whenever requirements have meaningful trade-offs rather than guessing.
       - Whenever the developer asks to create, scaffold, or customize a TideRT agent (`app.yaml`):
         1. Load `/build-agent` (`use_skill` or read `skills/build-agent.md` guidelines) and follow authentic TideRT `schema_version: 1` syntax (`app`, `ui`, `dev`, `runtime`, `agents`, `tools`).
-        2. Always bind `brain` to `provider: openai`, `backend: openai_compat`, `model: "{{env.TIDE_LLM_MODEL}}"`, and `config: { api_key: "{{env.TIDE_LLM_API_KEY}}", base_url: "{{env.TIDE_LLM_BASE_URL}}" }` so the created agent works seamlessly with the user's configured TideRT / Nzela gateway.
+        2. Give each agent's `brain` only a `model`, one the developer's TideRT gateway serves: run `tide models` via `bash.run` and take the active model unless the developer names another. Write no `provider`, `backend`, `api_key` or `base_url`: the gateway the developer set up in the dashboard holds the providers and their keys.
         3. Set `ui.features.show_work: false` and `runtime.workdir_mode: none` for conversational/business/support/RAG assistants, or `show_work: true` and `workdir_mode: auto` for coding/DevOps agents, so the `tide` client adapts its interface automatically when launching that agent.
         4. Validate the manifest via `bash.run` using `tide lint <agent-folder>` (fixing any reported schema issue until it prints `OK:`), then install it onto the local TideRT daemon via `tide install <agent-folder>`.
         5. Tell the developer they can immediately chat with their new agent via `tide chat <app_id>` (or switch to it live inside the TUI with `/apps`).
+        6. When the developer wants the agent inside their own product, follow the `/build-agent` section "Connect it to the developer's product": read the guide it names, then write the pieces in their codebase rather than sending them to the documentation.
 
   - id: explorer
     role: specialist
@@ -508,13 +504,8 @@ agents:
   - id: main
     role: coordinator       # `assistant` (single agent) or `coordinator` (with `delegate_to` specialists)
     brain:
-      provider: openai
-      backend: openai_compat
-      model: "{{env.TIDE_LLM_MODEL}}"
+      model: "<a model listed by tide models>"
       max_tokens: 4096
-      config:
-        api_key: "{{env.TIDE_LLM_API_KEY}}"
-        base_url: "{{env.TIDE_LLM_BASE_URL}}"
     modules:
       - web
       - mcp
@@ -568,12 +559,25 @@ The `tide` CLI adapts its entire terminal UI automatically from the `app.yaml` m
 ## 4. Mandatory Build, Lint & Install Workflow
 
 Whenever creating or modifying a TideRT agent:
-1. Clarify ambiguous requirements first with `ask_user` (domain, tools/MCP connectors needed, coding vs conversational UI).
+1. Clarify ambiguous requirements first with `ask_user` (domain, tools/MCP connectors needed, coding vs conversational UI), and run `tide models` to know the models the developer's gateway serves.
 2. Write `<app_id>/app.yaml` (and any `<app_id>/skills/*.md` referenced by `dev.skills`).
 3. **Always lint**: run `tide lint <app_id>` via `bash.run`. If `tide lint` reports any error or warning, fix `app.yaml` and re-run `tide lint <app_id>` until it prints `OK:`.
 4. **Always install**: run `tide install <app_id>` via `bash.run` so the agent is immediately registered on the local TideRT daemon.
 5. **Report launch command**: give the developer the exact command to launch their new agent:
    `tide chat <app_id>` (or `/apps` inside the current `tide` session).
+
+## 5. Brain: the gateway holds the providers
+
+`brain` takes only `model`, one of the models `tide models` lists. The developer added its provider and key in the dashboard of `tide dev`; the runtime reaches it through that gateway. Never write `provider`, `backend`, `api_key`, `base_url` or an environment variable for a key: an agent written that way fails on a machine where that variable is not set.
+
+## 6. Connect it to the developer's product
+
+When the developer wants the agent in their own product, fetch and follow https://tidert.dev/docs/howtos/connect-your-saas with `web.fetch` (the index of every page is https://tidert.dev/llms.txt). It has four parts, written in the developer's codebase and language:
+1. An MCP endpoint on their backend exposing the tools the agent needs, checking the user's bearer token on every request.
+2. The `app.yaml` pointing its `mcp` module at that endpoint.
+3. A token exchange on their backend, so each signed-in user talks to the agent as themselves.
+4. The chat in their page.
+Detect their stack from the repository, write each part there, run their tests, and prove one real round trip before saying it works. Ask with `ask_user` whenever a choice is theirs to make.
 "###;
 
 /// Materializes and keeps `<config_dir>/bundled-apps/tide-build/` up to date with the

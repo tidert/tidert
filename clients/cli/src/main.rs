@@ -29,10 +29,11 @@ use crate::client::{
 };
 use crate::commands::{execute_cli_subcommand, CliCommand};
 use crate::config::{
-    cli_version, discover_daemon_base_url, discover_local_dev_project_key_for_url,
-    explicit_url_configured, is_loopback_url, is_tide_dev_runtime_url, load_stored_auth,
-    normalize_base_url, save_stored_auth, strip_v1_suffix, tcp_reachable, try_mint_local_dev_token,
-    ResolvedConfig, StoredAuthConfig, DEFAULT_AGENT_ID, DEFAULT_BASE_URL, DEFAULT_MODEL_ID,
+    active_gateway_url_for_runtime, cli_version, discover_daemon_base_url,
+    discover_local_dev_project_key_for_url, explicit_url_configured, is_loopback_url,
+    is_tide_dev_runtime_url, load_stored_auth, normalize_base_url, pick_gateway_model,
+    save_stored_auth, strip_v1_suffix, tcp_reachable, try_mint_local_dev_token, ResolvedConfig,
+    StoredAuthConfig, DEFAULT_AGENT_ID, DEFAULT_BASE_URL,
 };
 use crate::daemon::{
     ensure_local_daemon, find_tided_binary, parse_app_id_from_yaml, refresh_managed_project_key,
@@ -587,11 +588,20 @@ async fn resolve_runtime_config(
         .or(inferred_yaml_agent)
         .unwrap_or_else(|| DEFAULT_AGENT_ID.to_string());
 
-    let model = args
-        .model
-        .clone()
-        .or(stored.model)
-        .or_else(|| Some(DEFAULT_MODEL_ID.to_string()));
+    let model = match args.model.clone().filter(|m| !m.trim().is_empty()) {
+        Some(m) => Some(m),
+        None if is_tide_dev_runtime_url(&base_url) => {
+            let listed = match TideHttpClient::new(base_url.clone(), None) {
+                Ok(c) => {
+                    c.fetch_gateway_models(&active_gateway_url_for_runtime(&base_url))
+                        .await
+                }
+                Err(_) => Vec::new(),
+            };
+            pick_gateway_model(&listed, stored.model.as_deref())
+        }
+        None => stored.model,
+    };
 
     ResolvedConfig {
         base_url,
@@ -672,19 +682,28 @@ async fn run_print_mode(
 
     let (tx, mut rx) = mpsc::unbounded_channel::<TideSseEnvelope>();
     let c_stream = client.clone();
-    let mode = cfg.mode.clone().or_else(|| {
-        agent_manifest
-            .as_ref()
-            .and_then(|a| a.interface.as_ref())
-            .and_then(|i| i.default_mode.clone())
-            .or_else(|| {
-                if is_coding {
-                    Some("build".to_string())
-                } else {
-                    None
-                }
-            })
-    });
+    let declared_modes: Vec<String> = agent_manifest
+        .as_ref()
+        .and_then(|a| a.interface.as_ref())
+        .map(|i| i.modes.iter().map(|m| m.id.clone()).collect())
+        .unwrap_or_default();
+    let mode = cfg
+        .mode
+        .clone()
+        .or_else(|| {
+            agent_manifest
+                .as_ref()
+                .and_then(|a| a.interface.as_ref())
+                .and_then(|i| i.default_mode.clone())
+                .or_else(|| {
+                    if is_coding {
+                        Some("build".to_string())
+                    } else {
+                        None
+                    }
+                })
+        })
+        .filter(|m| agent_manifest.is_none() || declared_modes.iter().any(|d| d == m));
     let model = cfg.model.clone();
     let agent = cfg.agent.clone();
     let workdir = if is_coding {

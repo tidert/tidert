@@ -462,7 +462,7 @@ impl TideHttpClient {
     }
 
     /// Fetches available chat/coding models from an OpenAI-compatible gateway `/v1/models` endpoint
-    /// (such as `https://api.nzela.dev/v1/models`) so `/model` (`Alt+M`) presents the live catalog.
+    /// (the `tide dev` gateway in local development) so `/model` (`Alt+M`) presents its models.
     pub async fn fetch_gateway_models(&self, gateway_url: &str) -> Vec<String> {
         #[derive(serde::Deserialize)]
         struct ModelItem {
@@ -476,13 +476,22 @@ impl TideHttpClient {
             data: Vec<ModelItem>,
         }
         let clean = gateway_url.trim().trim_end_matches('/');
+        if clean.is_empty() {
+            return Vec::new();
+        }
         let url = if clean.ends_with("/v1") {
             format!("{clean}/models")
         } else {
             format!("{clean}/v1/models")
         };
         let mut req = self.http.get(&url).timeout(Duration::from_secs(4));
-        if let Some(gw_key) = crate::config::active_gateway_api_key() {
+        let on_tide_dev = crate::config::is_tide_dev_runtime_url(&self.base_url);
+        let key = if on_tide_dev {
+            crate::config::tide_dev_admin_key()
+        } else {
+            crate::config::active_gateway_api_key()
+        };
+        if let Some(gw_key) = key {
             req = req.bearer_auth(gw_key);
         }
         let Ok(res) = req.send().await else {

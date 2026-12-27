@@ -1651,12 +1651,14 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             let active = cfg
                 .model
                 .as_deref()
-                .unwrap_or("deepseek/deepseek-v4.1-flash");
+                .unwrap_or("none: add a model in the dashboard of `tide dev`");
             let mut app_models = Vec::new();
             if let Ok(info) = client.get_agent(&cfg.agent).await {
                 if let Some(iface) = info.interface {
                     for m in iface.models {
-                        app_models.push((m.id, m.default));
+                        if !m.id.contains("{{") {
+                            app_models.push((m.id, m.default));
+                        }
                     }
                 }
             }
