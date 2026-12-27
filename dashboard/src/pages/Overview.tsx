@@ -1,95 +1,177 @@
-import { Activity, Heart } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Heart } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { PageContainer, SectionHeader } from '@/components/admin/Primitives';
 import { UserCell } from '@/components/admin/UserCell';
-import { SpendOverview } from '@/components/admin/SpendOverview';
+import { Panel, SpendOverview } from '@/components/admin/SpendOverview';
 import { PeriodControl } from '@/components/admin/PeriodControl';
-import { usePeriod } from '@/lib/period';
+import { usePeriod, type Period } from '@/lib/period';
 import { useUsageAnomalies, useUsageRequestsAdmin } from '@/lib/api/usage';
+import { useTraceFailures } from '@/lib/api/traces';
 import { FirstCall } from '@/components/admin/FirstCall';
 import { useHealthz, useReadyz } from '@/lib/api/health';
 import { useCostCap, useUpdateCostCap, useDisableCostCap } from '@/lib/api/costcap';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TableScroll } from '@/components/ui/table-scroll';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Paged } from "@/components/admin/Paged";
-import { TabbedCard, TabCount } from "@/components/admin/TabbedCard";
-import { LiveNow, LiveStatus, ProviderKeys } from "@/components/admin/LiveNow";
+import { TabLink } from "@/components/admin/TabbedCard";
+import { LiveCompact, LiveStatus, ProviderKeys } from "@/components/admin/LiveNow";
 import { useLiveDispatch } from "@/lib/api/live";
+import { cn } from "@/lib/utils";
 
 export default function Overview() {
   const control = usePeriod("30d");
   const firstCall = useUsageRequestsAdmin({ limit: 1, days: 3650 });
+  const empty = firstCall.isSuccess && firstCall.data.items.length === 0;
   return (
-    <PageContainer>
+    <PageContainer className={empty ? undefined : "pb-6 lg:flex lg:h-[calc(100svh-3rem)] lg:min-h-[640px] lg:flex-col"}>
       <SectionHeader docs="monitor#overview"
         title="Overview" description="Spend, users and trend." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
-      {firstCall.isSuccess && firstCall.data.items.length === 0 ? (
+      {empty ? (
         <FirstCall />
       ) : (
-        <SpendOverview period={control.period} afterStats={<OperationsCard />} />
+        <SpendOverview
+          period={control.period}
+          attention={<AttentionCard period={control.period} />}
+          live={
+            <Panel title="Live" label="Live" action={<LiveStatus />} className="lg:h-auto">
+              <LiveCompact />
+            </Panel>
+          }
+        />
       )}
     </PageContainer>
   );
 }
 
-function OperationsCard() {
+type Sheet = "health" | "cap" | "anomalies";
+
+const SHEETS: Record<Sheet, { title: string; description: string }> = {
+  health: { title: "Health", description: "The gateway's probes, and each provider key as the gateway sees it right now." },
+  cap: { title: "Spend cap", description: "A ceiling on what the whole gateway spends per day or per month. Past it, calls are refused with 402." },
+  anomalies: { title: "Anomalies", description: "Users whose spend yesterday was far from their usual, measured against the 14 days before." },
+};
+
+function AttentionRow({ tone, title, detail, to, onClick }: { tone: "bad" | "warn"; title: ReactNode; detail?: ReactNode; to?: string; onClick?: () => void }) {
+  const inner = (
+    <>
+      <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", tone === "bad" ? "text-destructive" : "text-warning")} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">{title}</span>
+        {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+      </span>
+    </>
+  );
+  const cls = "flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-muted/40";
+  return (
+    <li>
+      {to ? <Link to={to} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>}
+    </li>
+  );
+}
+
+function AttentionCard({ period }: { period: Period }) {
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const anomalies = useUsageAnomalies(14, 2.0, 20);
   const cap = useCostCap();
   const healthz = useHealthz();
   const readyz = useReadyz();
   const dispatch = useLiveDispatch();
-  const healthy = !!healthz.data?.ok && !!readyz.data?.ok && (dispatch.data?.blocked_count ?? 0) === 0;
+  const failures = useTraceFailures(period.span);
+
+  const probesKnown = !!healthz.data && !!readyz.data;
+  const probesOk = !!healthz.data?.ok && !!readyz.data?.ok;
+  const blocked = dispatch.data?.blocked_count ?? 0;
+  const healthy = probesOk && blocked === 0;
   const anomalyCount = anomalies.data?.anomalies.length ?? 0;
   const c = cap.data;
-  const capState = !c ? undefined
-    : !c.enforcement_on ? { text: "off", tone: "muted" as const }
-      : c.would_block_next ? { text: "blocking", tone: "destructive" as const }
-        : c.used_percent >= 80 ? { text: `${c.used_percent.toFixed(0)}%`, tone: "warning" as const }
-          : { text: `${c.used_percent.toFixed(0)}%`, tone: "success" as const };
+  const capHot = !!c?.enforcement_on && (c.would_block_next || c.used_percent >= 80);
+  const open = (failures.data?.causes ?? [])
+    .filter((f) => f.status === "open" || f.status === "regressed")
+    .sort((a, b) => b.count - a.count);
+
+  const rows: ReactNode[] = [];
+  if (probesKnown && !probesOk) rows.push(<AttentionRow key="probes" tone="bad" title="The gateway reports it is not ready" detail="/healthz or /readyz is failing" onClick={() => setSheet("health")} />);
+  if (blocked > 0) rows.push(<AttentionRow key="keys" tone="bad" title={`${blocked} provider key${blocked === 1 ? " is" : "s are"} blocked`} detail="calls go to the other keys, or fail without one" onClick={() => setSheet("health")} />);
+  if (capHot && c) rows.push(<AttentionRow key="cap" tone={c.would_block_next ? "bad" : "warn"} title={c.would_block_next ? "The spend cap is reached: calls are refused" : `The spend cap is ${c.used_percent.toFixed(0)}% used`} detail={`${usd4(c.spent_usd)} of $${c.cap_usd.toFixed(2)} this ${c.period === "daily" ? "day" : "month"}`} onClick={() => setSheet("cap")} />);
+  if (anomalyCount > 0) rows.push(<AttentionRow key="anomalies" tone="warn" title={`${anomalyCount} user${anomalyCount === 1 ? "" : "s"} spent unusually yesterday`} detail="compared with their 14 days before" onClick={() => setSheet("anomalies")} />);
+  let shownFailures = 0;
+  for (const f of open) {
+    if (rows.length >= 5) break;
+    shownFailures++;
+    rows.push(
+      <AttentionRow
+        key={`${f.kind}|${f.step}|${f.code}|${f.message}`}
+        tone={f.status === "regressed" ? "bad" : "warn"}
+        title={<><span className="font-mono text-xs">{f.step || f.kind}</span> failed {f.count.toLocaleString()} time{f.count === 1 ? "" : "s"}{f.status === "regressed" ? ", again after a fix" : ""}</>}
+        detail={f.code || f.message}
+        to="/traces?view=failures"
+      />,
+    );
+  }
+  const more = open.length - shownFailures;
+
   return (
-    <TabbedCard
-      label="Operations"
-      tabs={[
-        {
-          value: "live",
-          label: "Live",
-          badge: dispatch.data && dispatch.data.inflight > 0 ? <TabCount value={dispatch.data.inflight} tone="success" /> : undefined,
-          action: <LiveStatus />,
-          content: <LiveNow />,
-        },
-        {
-          value: "anomalies",
-          label: "Anomalies",
-          badge: anomalies.data ? <TabCount value={anomalyCount} tone={anomalyCount > 0 ? "warning" : "muted"} /> : undefined,
-          action: <span className="text-xs text-muted-foreground">yesterday vs 14 days</span>,
-          content: <AnomaliesPanel />,
-        },
-        {
-          value: "cap",
-          label: "Spend cap",
-          badge: capState ? <TabCount value={capState.text} tone={capState.tone} /> : undefined,
-          content: <CostCapPanel />,
-        },
-        {
-          value: "health",
-          label: "Health",
-          badge: <span className={`inline-flex h-2 w-2 rounded-full ${healthy ? "bg-success" : "bg-destructive"}`} aria-label={healthy ? "healthy" : "degraded"} />,
-          content: (
-            <div className="space-y-4">
-              <InfraHealthPanel />
-              <ProviderKeys />
-            </div>
-          ),
-        },
-      ]}
-    />
+    <>
+      <Panel title="Needs attention" label="Needs attention" action={open.length > 0 ? <TabLink to="/traces?view=failures">All failures →</TabLink> : undefined} className="h-72 lg:h-auto">
+        {rows.length === 0 ? (
+          <div className="m-auto flex flex-col items-center gap-2 text-center">
+            <CheckCircle2 className="h-6 w-6 text-success" />
+            <p className="text-sm">Nothing needs attention</p>
+            <p className="text-xs text-muted-foreground">No open failure, no anomaly, the gateway and its keys are healthy.</p>
+          </div>
+        ) : (
+          <ul className="-mx-3 min-h-0 flex-1 divide-y divide-border overflow-hidden">{rows}</ul>
+        )}
+        <div className="mt-3 flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+          <button type="button" onClick={() => setSheet("health")} className="inline-flex items-center gap-1.5 hover:text-foreground">
+            <span className={cn("inline-flex h-2 w-2 rounded-full", !probesKnown ? "bg-muted-foreground" : healthy ? "bg-success" : "bg-destructive")} />
+            Health
+          </button>
+          <button type="button" onClick={() => setSheet("cap")} className="hover:text-foreground">
+            Spend cap: {!c ? "—" : !c.enforcement_on ? "off" : c.would_block_next ? "reached" : `${c.used_percent.toFixed(0)}%`}
+          </button>
+          <button type="button" onClick={() => setSheet("anomalies")} className="hover:text-foreground">
+            Anomalies: {anomalies.data ? anomalyCount : "—"}
+          </button>
+          {more > 0 && <Link to="/traces?view=failures" className="ml-auto hover:text-foreground">{more} more failure{more === 1 ? "" : "s"}</Link>}
+        </div>
+      </Panel>
+      <Dialog open={sheet !== null} onOpenChange={(o) => !o && setSheet(null)}>
+        <DialogContent className="max-w-3xl">
+          {sheet && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{SHEETS[sheet].title}</DialogTitle>
+                <DialogDescription>{SHEETS[sheet].description}</DialogDescription>
+              </DialogHeader>
+              <div className="max-h-[70vh] overflow-auto">
+                {sheet === "health" ? (
+                  <div className="space-y-4">
+                    <InfraHealthPanel />
+                    <ProviderKeys />
+                  </div>
+                ) : sheet === "cap" ? (
+                  <CostCapPanel />
+                ) : (
+                  <AnomaliesPanel />
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
+
+const usd4 = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
 
 
 // ── Infra health panel (polls /healthz + /readyz every 5s) ─────────

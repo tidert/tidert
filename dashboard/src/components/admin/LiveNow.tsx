@@ -180,3 +180,58 @@ export function ProviderKeys() {
     </div>
   );
 }
+
+export function LiveCompact({ shown = 3 }: { shown?: number }) {
+  const { stats: d, rows, total, exact, running, loading } = useLive();
+  const dir = useUserDirectory();
+  const now = useNow();
+  const who = (id: string) => {
+    const u = dir.data?.get(id);
+    return u?.email || u?.display_name || (id ? (id.length > 14 ? `${id.slice(0, 12)}…` : id) : "unknown user");
+  };
+  const figures: { label: string; title: string; value: string; tone?: string }[] = [
+    { label: "running", title: "Calls in progress", value: running !== undefined ? String(running) : "—", tone: running ? "text-primary" : undefined },
+    { label: "calls / min", title: "Calls answered in the last 60 s", value: d ? String(d.requests) : "—" },
+    { label: "errors", title: "Calls that failed in the last 60 s", value: d ? String(d.errors) : "—", tone: d && d.errors > 0 ? "text-destructive" : undefined },
+  ];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="grid shrink-0 grid-cols-3 gap-2">
+        {figures.map((f) => (
+          <div key={f.label} role="group" aria-label={f.label} title={f.title} className="rounded-md border border-border/40 bg-background/40 px-3 py-2">
+            <div className={cn("text-lg font-semibold tabular-nums", f.tone)}>{f.value}</div>
+            <div className="truncate text-xs text-muted-foreground">{f.label}</div>
+          </div>
+        ))}
+      </div>
+      {loading ? null : rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Nobody is working right now.{d?.last_event_at ? ` Last call ${ago(now, d.last_event_at)}.` : ""}
+        </p>
+      ) : (
+        <ul aria-label="Working now" className="min-h-0 divide-y divide-border overflow-hidden rounded-md border border-border">
+          {rows.slice(0, shown).map((s) => {
+            const busy = s.running > 0;
+            return (
+              <li key={s.session_id} data-running={busy || undefined}>
+                <Link to={`/sessions/${encodeURIComponent(s.session_id)}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 hover:bg-muted/40">
+                  <span className={cn("inline-flex h-2 w-2 rounded-full", busy ? "bg-success" : "bg-primary")} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm">{who(s.user_id)}</span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">{s.app_id || "—"} · {busy ? `running ${dur(secs(now, s.running_since))}` : ago(now, s.last_call_at)}</span>
+                  </span>
+                  <span className="text-sm tabular-nums">{usd(s.cost_usd)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(total ?? rows.length) > shown && (
+        <Link to="/sessions" className="text-xs text-muted-foreground hover:text-foreground hover:underline">
+          {exact ? "" : "about "}{total} working · see all
+        </Link>
+      )}
+    </div>
+  );
+}
