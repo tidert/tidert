@@ -27,7 +27,7 @@ export default function Page() {
         {latest && (
           <Link
             href={`/blog/${slugOf(latest)}`}
-            className="group inline-flex items-center gap-2 rounded-full border bg-fd-card px-3 py-1 text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            className="group inline-flex items-center gap-2 rounded-full bg-(--tide-soft) px-3 py-1 text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span className="font-medium text-fd-primary">Blog</span>
             <span className="max-w-[16rem] truncate sm:max-w-md">{latest.title}</span>
@@ -48,7 +48,7 @@ export default function Page() {
           </Link>
           <a
             href="https://tidert.com"
-            className="inline-flex items-center rounded-lg border bg-fd-card px-4 py-2 text-sm font-medium transition-colors hover:bg-fd-accent"
+            className="inline-flex items-center rounded-lg bg-(--tide-soft) px-4 py-2 text-sm font-medium transition-colors hover:bg-(--tide-soft-hover)"
           >
             What TideRT is
           </a>
@@ -61,9 +61,9 @@ export default function Page() {
           <Link
             key={title}
             href={href}
-            className="group flex flex-col gap-3 rounded-xl border bg-fd-card p-6 transition-colors hover:border-fd-primary/40 hover:bg-fd-accent/40"
+            className="group flex flex-col gap-3 rounded-xl bg-(--tide-soft) p-6 transition-colors hover:bg-(--tide-soft-hover)"
           >
-            <span className="flex size-9 items-center justify-center rounded-lg border bg-fd-background text-fd-primary">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-fd-background text-fd-primary">
               <Icon className="size-4.5" />
             </span>
             <span className="font-semibold">{title}</span>
@@ -76,14 +76,14 @@ export default function Page() {
       </section>
 
       {latest && (
-        <section className="mt-20 border-t pt-10">
+        <section className="mt-20">
           <div className="mb-6 flex items-baseline justify-between">
             <h2 className="text-lg font-semibold">From the blog</h2>
             <Link href="/blog" className="text-sm text-fd-muted-foreground hover:text-fd-foreground">
               All posts →
             </Link>
           </div>
-          <Link href={`/blog/${slugOf(latest)}`} className="group block rounded-xl border bg-fd-card p-6 transition-colors hover:border-fd-primary/40">
+          <Link href={`/blog/${slugOf(latest)}`} className="group block rounded-xl bg-(--tide-soft) p-6 transition-colors hover:bg-(--tide-soft-hover)">
             <p className="text-sm text-fd-muted-foreground">{formatDate(latest.date)}</p>
             <p className="mt-2 text-xl font-semibold tracking-tight">{latest.title}</p>
             {latest.description && <p className="mt-2 text-fd-muted-foreground">{latest.description}</p>}

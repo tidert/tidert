@@ -12,7 +12,7 @@ export default function Page() {
         {Object.entries(authors).map(([id, a]) => {
           const n = posts.filter((p) => p.authors.includes(id)).length;
           return (
-            <li key={id} className="rounded-xl border bg-fd-card p-5">
+            <li key={id} className="rounded-xl bg-(--tide-soft) p-5">
               <a href={a.url} className="font-medium hover:text-fd-primary">{a.name}</a>
               <p className="text-sm text-fd-muted-foreground">{a.title}</p>
               <p className="mt-3 text-sm text-fd-muted-foreground">{n} post{n > 1 ? 's' : ''}</p>

@@ -21,15 +21,23 @@ export default async function Page(props: PageProps<'/docs/[[...slug]]'>) {
   const { body: MDX, toc } = await page.data.load();
   const markdownUrl = `/llms.mdx${page.url}.md`;
 
+  const actions = (
+    <>
+      <MarkdownCopyButton markdownUrl={markdownUrl} />
+      <ViewOptionsPopover
+        markdownUrl={markdownUrl}
+        githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/docs-web/content/docs/${encodeURI(page.path)}`}
+      />
+    </>
+  );
+
   return (
-    <DocsPage toc={toc} full={page.data.full}>
-      <div className="flex items-center justify-end gap-1.5 -mb-4 opacity-70 transition-opacity hover:opacity-100">
-        <MarkdownCopyButton markdownUrl={markdownUrl} />
-        <ViewOptionsPopover
-          markdownUrl={markdownUrl}
-          githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/docs-web/content/docs/${encodeURI(page.path)}`}
-        />
-      </div>
+    <DocsPage
+      toc={toc}
+      full={page.data.full}
+      tableOfContent={{ header: <div className="tide-page-actions mb-4 flex flex-col items-start gap-0.5">{actions}</div> }}
+    >
+      <div className={`tide-page-actions flex items-center justify-end gap-1.5 -mb-4 ${toc.length ? 'xl:hidden' : ''}`}>{actions}</div>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
