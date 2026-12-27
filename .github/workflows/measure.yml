@@ -1,0 +1,27 @@
+name: measure
+on:
+  push:
+    branches: ["test/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: ["without", "with"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+          cache-dependency-path: |
+            runtime/go.sum
+            harness/go.sum
+      - if: matrix.fix == 'without'
+        run: sed -i '/unprefixDiscoveryTools(resp.ToolCalls/d' harness/internal/runtime/engine.go && ! grep -n unprefixDiscoveryTools harness/internal/runtime/engine.go
+      - run: go test -C harness -count=1 -run 'TestUnprefix_|TestCanonicalize_' -v ./internal/runtime/
+      - run: go test -C harness -count=5 -run 'TestToolFocus_ASearchUnder' -v ./integration/
