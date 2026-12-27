@@ -36,8 +36,7 @@ type mcpCatalog struct {
 	sets      map[string]*mcpToolset
 	lastSweep time.Time
 
-	now      func() time.Time
-	onChange func(appID string)
+	now func() time.Time
 }
 
 // mcpToolset is read-only once shared. Its specs are its own app's: another app's server of the same name never
@@ -146,21 +145,10 @@ func (mc *mcpCatalog) forApp(appID, userID string) []policy.AvailableAction {
 	return mc.store(cacheKey, mc.fetch(appID, userID)).actions
 }
 
+// refresh reads one user's tools again. Nothing else is to be told: a built context is kept per toolset, so a turn under
+// way keeps the one it runs with, and the user's next search or turn builds the new one.
 func (mc *mcpCatalog) refresh(appID, userID, cacheKey string) {
-	actions := mc.fetch(appID, userID)
-	mc.mu.RLock()
-	before := ""
-	if u := mc.users[cacheKey]; u != nil {
-		before = u.set.key
-	}
-	mc.mu.RUnlock()
-	set := mc.store(cacheKey, actions)
-	mc.mu.RLock()
-	onChange := mc.onChange
-	mc.mu.RUnlock()
-	if onChange != nil && set.key != before {
-		onChange(appID)
-	}
+	mc.store(cacheKey, mc.fetch(appID, userID))
 }
 
 // store keeps the tools a listing returned for one user, and returns the toolset they now share.

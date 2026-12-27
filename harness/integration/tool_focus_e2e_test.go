@@ -261,3 +261,51 @@ func TestToolFocus_SearchesThatLeadNowhereAreStopped(t *testing.T) {
 		t.Fatalf("a tool searched by its name is always given: %d stopped", n)
 	}
 }
+
+// Production: an MCP server listed other tools while a turn ran, and the agent's search answered "tool index unavailable"
+// until its next turn.
+func TestToolFocus_ToolsThatChangeDuringATurnAreFound(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a daemon")
+	}
+	srv := mcpsdk.NewServer(&mcpsdk.Implementation{Name: "library", Version: "1"}, nil)
+	add := func(name, desc string, run func()) {
+		mcpsdk.AddTool(srv, &mcpsdk.Tool{Name: name, Description: desc}, func(context.Context, *mcpsdk.CallToolRequest, struct{}) (*mcpsdk.CallToolResult, any, error) {
+			run()
+			return &mcpsdk.CallToolResult{Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: "done"}}}, nil, nil
+		})
+	}
+	add("find_item", "Finds an item.", func() {})
+	add("plug_scanner", "Plugs the scanner in.", func() {
+		add("scan_barcode", "Scans the barcode of a book.", func() {})
+		time.Sleep(time.Second) // the runtime reads the announced list in the background
+	})
+	answer := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return srv }, &mcpsdk.StreamableHTTPOptions{Stateless: true})
+	listening := make(chan struct{}, 8)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Method") == "subscriptions/listen" {
+			time.AfterFunc(200*time.Millisecond, func() { listening <- struct{}{} })
+		}
+		answer.ServeHTTP(w, r)
+	}))
+	t.Cleanup(func() { ts.CloseClientConnections(); ts.Close() })
+	model := startScriptedModel(t)
+	x := startDesk(t, t.TempDir(), model, map[string]string{"app.yaml": fmt.Sprintf(libraryApp, model.url, ts.URL)})
+	x.turn(map[string]any{"content": "hello"})
+	select {
+	case <-listening:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server's changes are not followed")
+	}
+
+	model.play("context_builder__execute_tool", map[string]any{"name": "mcp_library.plug_scanner", "params": map[string]any{}})
+	model.play("context_builder__search_tools", map[string]any{"query": "scan a barcode"})
+	x.turn(map[string]any{"content": "plug the scanner in, then scan"})
+	raw, _ := json.Marshal(model.last(t)["messages"])
+	if bytes.Contains(raw, []byte("tool index unavailable")) {
+		t.Fatal("the agent lost its tool search because the tools changed during the turn")
+	}
+	if !bytes.Contains(raw, []byte("mcp_library.scan_barcode")) {
+		t.Fatalf("the tool that appeared during the turn is not found: %s", raw)
+	}
+}
