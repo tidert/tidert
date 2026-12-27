@@ -261,3 +261,27 @@ func TestToolFocus_SearchesThatLeadNowhereAreStopped(t *testing.T) {
 		t.Fatalf("a tool searched by its name is always given: %d stopped", n)
 	}
 }
+
+// Production: an agent wrote the name of its server before search_tools, and its search was refused.
+func TestToolFocus_ASearchUnderTheServersPrefixFindsTheTool(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts a daemon")
+	}
+	library, model := startLibrary(t), startScriptedModel(t)
+	x := startDesk(t, t.TempDir(), model, map[string]string{"app.yaml": fmt.Sprintf(libraryApp, model.url, library.url)})
+
+	model.play("mcp_library_search_tools", map[string]any{"query": "lend an item to a member"})
+	model.play("mcp_library__lend_item", map[string]any{"item": "Dune"})
+	x.turn(map[string]any{"content": "lend Dune"})
+
+	raw, _ := json.Marshal(model.last(t)["messages"])
+	if bytes.Contains(raw, []byte("denied by security policy")) {
+		t.Fatalf("the search was refused: %s", raw)
+	}
+	if !slices.Contains(toolNames(model.last(t)), "mcp_library__lend_item") {
+		t.Fatalf("the tool it found is offered from the next step on: %v", toolNames(model.last(t)))
+	}
+	if n := library.lent.Load(); n != 1 {
+		t.Fatalf("the found tool ran %d times", n)
+	}
+}
