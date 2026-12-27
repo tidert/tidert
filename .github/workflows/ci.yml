@@ -90,17 +90,15 @@ jobs:
         working-directory: clients/cli
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          go-version-file: clients/cli/go.mod
-          cache-dependency-path: clients/cli/go.sum
-      - name: Formatting
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test -short ./...
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "clients/cli -> target"
+      - run: cargo fmt --check
+      - run: RUSTFLAGS="-D warnings" cargo check --all-targets
+      - run: cargo test
 
   dashboard:
     runs-on: ubuntu-latest
@@ -220,6 +218,10 @@ jobs:
             runtime/go.sum
             harness/go.sum
             runtime/cmd/tided/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "clients/cli -> target"
       - run: make build
       - name: The runtime end to end, through the API and the CLI, with a scripted model
         run: TIDE_E2E_BIN=$PWD/bin go test -tags e2e -count=1 -v ./e2e/
@@ -241,6 +243,10 @@ jobs:
             runtime/go.sum
             harness/go.sum
             runtime/cmd/tided/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "clients/cli -> target"
       - run: make build
       - name: The example of the README, end to end, with a mock model
         run: ./examples/connect-your-product/e2e.sh

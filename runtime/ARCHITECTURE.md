@@ -12,7 +12,7 @@ TideRT runs as a daemon and a few worker processes it starts and supervises itse
 | `tide-worker-llm` | `internal/entrypoint/llmworker` | Calls the model providers, over a local socket from the daemon, when `workers.llm.separate` is on |
 | `tide-worker` | `internal/entrypoint/toolworker` | Runs tool modules out of the daemon process (configured in `workers.pools`) |
 | `tide-worker-embeddings`, `-tokenizer`, `tide-voice`, `tide-background` | `cmd/...` | Embeddings and reranking, token counting, voice, background jobs and channels |
-| `tide` | `cmd/tide`, `clients/cli` | The command-line client |
+| `tide` | `clients/cli` (Rust) | The command-line client, `tide dev` stack launcher, and agent builder |
 
 On Linux and macOS a release ships one `tided` program: `tide-worker`, `tide-worker-llm` and `tide-background` are links to it, and `tided` takes the role its name gives it. `cmd/tide-worker`, `cmd/tide-worker-llm` and `cmd/tide-background` still build each role on its own, as the Windows release does.
 

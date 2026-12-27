@@ -59,8 +59,9 @@ done
 
 for role in tide-worker tide-worker-llm tide-background; do ln -sfn tided "bin/$role"; done
 
-echo -e "\033[36mbuilding bin/tide (the CLI, from clients/cli)\033[0m"
-go build -C ../clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "$PWD/bin/tide" ./cmd/tide
+echo -e "\033[36mbuilding bin/tide (the Rust CLI, from clients/cli)\033[0m"
+TIDE_VERSION="${VERSION}" cargo build --manifest-path ../clients/cli/Cargo.toml --release
+cp ../clients/cli/target/release/tide "$PWD/bin/tide"
 
 echo -e "\033[32mOK - daemon + CLI + workers built (embeddings: +onnx, version: ${VERSION})\033[0m"
 

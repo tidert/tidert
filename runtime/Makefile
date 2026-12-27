@@ -57,7 +57,8 @@ build-daemon:
 
 .PHONY: build-cli
 build-cli:
-	$(GO) build -C ../clients/cli $(GOFLAGS) -ldflags "-s -w -X main.version=$(VERSION)" -o $(CURDIR)/bin/$(BINARY_CLI)$(EXT) ./cmd/tide
+	TIDE_VERSION="$(VERSION)" cargo build --manifest-path ../clients/cli/Cargo.toml --release
+	cp ../clients/cli/target/release/$(BINARY_CLI)$(EXT) $(CURDIR)/bin/$(BINARY_CLI)$(EXT)
 
 .PHONY: build-workers
 build-workers:

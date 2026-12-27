@@ -34,6 +34,40 @@ missing=""
     done
     [ -n "$licence" ] || missing="$missing $path"
   done <<<"$list"
+
+  if [ -n "${CARGO_MANIFEST:-}" ] && [ -f "${CARGO_MANIFEST}" ] && command -v cargo >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    printf '\n================================================================\nRust crates linked into tide (%s)\n' "${CARGO_MANIFEST}"
+    cargo metadata --manifest-path "${CARGO_MANIFEST}" --format-version 1 | python3 -c '
+import glob, json, os, sys
+meta = json.load(sys.stdin)
+root_ids = set(meta.get("workspace_members", []))
+pkgs = sorted(meta.get("packages", []), key=lambda p: (p["name"], p["version"]))
+for p in pkgs:
+    if p["id"] in root_ids or p.get("source") is None:
+        continue
+    d = os.path.dirname(p["manifest_path"])
+    name, ver = p["name"], p["version"]
+    print(f"\n================================================================\n{name} {ver}")
+    files = []
+    for pat in ("LICENSE*", "LICENCE*", "COPYING*", "UNLICENSE*", "NOTICE*", "license*", "licence*", "copying*"):
+        files.extend(sorted(glob.glob(os.path.join(d, pat))))
+    seen = set()
+    wrote = False
+    for f in files:
+        real = os.path.realpath(f)
+        if real in seen or not os.path.isfile(f):
+            continue
+        seen.add(real)
+        print("----------------------------------------------------------------")
+        with open(f, "r", encoding="utf-8", errors="replace") as fh:
+            print(fh.read().rstrip())
+        wrote = True
+    lic = p.get("license")
+    if not wrote and lic:
+        print("----------------------------------------------------------------")
+        print(f"SPDX-License-Identifier: {lic}")
+'
+  fi
 } >"$out"
 
 if [ -n "$missing" ]; then

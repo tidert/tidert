@@ -16,6 +16,7 @@ on:
       - runtime/Dockerfile
       - gateway/Dockerfile
       - dashboard/Dockerfile
+      - clients/cli/**
       - deploy/quickstart/**
 
 permissions:
@@ -114,7 +115,12 @@ jobs:
           cache-dependency-path: |
             runtime/go.sum
             gateway/go.sum
-            clients/cli/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "clients/cli -> target"
 
       - uses: actions/download-artifact@v4
         with:
@@ -162,12 +168,32 @@ jobs:
             runtime/scripts/fetch-onnxruntime.sh "${GOOS}" "${GOARCH}" "${out}"
           fi
           CGO_ENABLED=1 go build -C gateway -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "${out}/tide-gateway${EXT}" ./cmd/gateway
-          CGO_ENABLED=0 go build -C clients/cli -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o "${out}/tide${EXT}" ./cmd/tide
+          case "${GOOS}/${GOARCH}" in
+            linux/amd64)   rust_target="x86_64-unknown-linux-gnu" ;;
+            linux/arm64)   rust_target="aarch64-unknown-linux-gnu" ;;
+            darwin/arm64)  rust_target="aarch64-apple-darwin" ;;
+            darwin/amd64)  rust_target="x86_64-apple-darwin" ;;
+            windows/amd64) rust_target="x86_64-pc-windows-gnu" ;;
+            *) echo "::error::unsupported Rust target for ${GOOS}/${GOARCH}"; exit 1 ;;
+          esac
+          rustup target add "${rust_target}"
+          env \
+            CC=cc \
+            CXX=c++ \
+            HOST_CC=cc \
+            HOST_CXX=c++ \
+            TIDE_VERSION="${VERSION}" \
+            CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
+            CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+            CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc \
+            CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+            cargo build --manifest-path clients/cli/Cargo.toml --release --locked --target "${rust_target}"
+          cp "clients/cli/target/${rust_target}/release/tide${EXT}" "${out}/tide${EXT}"
           cp runtime/config.example.yaml LICENSE LICENSE_EE.md LICENSING.md NOTICE "${out}/"
           targets=(runtime/cmd/tided:.:treesitter runtime:./cmd/tide-worker:treesitter runtime:./cmd/tide-worker-llm:treesitter
-            runtime:./cmd/tide-background:treesitter gateway:./cmd/gateway clients/cli:./cmd/tide)
+            runtime:./cmd/tide-background:treesitter gateway:./cmd/gateway)
           if [[ "${GOOS}" == "linux" ]]; then targets+=(runtime:./cmd/tide-worker-embeddings:treesitter,onnx); fi
-          CGO_ENABLED=1 bash gateway/scripts/third-party-licenses.sh "${out}/THIRD_PARTY_LICENSES.txt" "${targets[@]}"
+          CGO_ENABLED=1 CARGO_MANIFEST=clients/cli/Cargo.toml bash gateway/scripts/third-party-licenses.sh "${out}/THIRD_PARTY_LICENSES.txt" "${targets[@]}"
 
       - name: Smoke test
         if: matrix.os != 'windows' && !matrix.cross_cc

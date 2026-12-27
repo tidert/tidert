@@ -1,0 +1,27 @@
+[package]
+name = "tide-cli"
+version = "0.7.3"
+edition = "2021"
+description = "Official TideRT CLI, tide dev stack launcher, and Tide Build interactive agent studio"
+license = "Apache-2.0"
+
+[[bin]]
+name = "tide"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive", "env"] }
+crossterm = { version = "0.28", features = ["event-stream", "bracketed-paste"] }
+futures-util = "0.3"
+ratatui = { version = "0.29", default-features = false, features = ["crossterm"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "fs", "io-util", "process"] }
+unicode-width = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

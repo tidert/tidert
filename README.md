@@ -203,21 +203,23 @@ TIDE_DATABASE__URL=postgres://user:pass@localhost/tide
 
 ## The CLI
 
-`tide` is the terminal client: it installs apps, manages their secrets and chats with them over the daemon's HTTP API. It lives in [`clients/cli`](clients/cli), its own Go module; `make build` in `runtime/` does not build it.
-
-> `runtime/bin/tide` is a different binary with the same name: the app developer tool (`lint`, `compile`, `inspect`).
+`tide` is the terminal client, `tide dev` local stack supervisor, and pre-installed coding & `app.yaml` agent builder: it installs apps, manages their secrets, builds new agents, and chats with them over the daemon's HTTP API. It lives in [`clients/cli`](clients/cli) as a standalone Rust crate (`cargo`).
 
 ```bash
-cd clients/cli && go build -o bin/tide ./cmd/tide
-export PATH="$PWD/bin:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
+cd clients/cli && cargo build --release
+export PATH="$PWD/target/release:$PATH"     # add to ~/.zshrc or ~/.bashrc to keep it
 ```
 
 | Command | What it does |
 |---|---|
-| `tide status`, `tide doctor` | Is the daemon reachable; are the prerequisites there |
+| `tide dev` | Start `tided`, `tide-gateway` and the signed-in dashboard on `127.0.0.1` |
+| `tide build [dir] [prompt]` | Open **Tide Build**, the interactive studio to create, code, lint and install TideRT agents |
+| `tide chat <app>` | Chat with any installed or local TideRT agent in the terminal |
+| `tide watch [path]` | Watch an `app.yaml` folder, hot-reload on save, and test interactively |
+| `tide init [dir]` | Scaffold a new TideRT `app.yaml` agent project |
+| `tide status`, `tide doctor` | Check if the daemon is reachable and verify local prerequisites |
 | `tide install <path>` | Install an app from its folder (or one `app.yaml`), or upgrade it after raising its `version` |
 | `tide secret set <app> <KEY>` | Store a secret, read in the manifest as `{{secret.KEY}}` |
-| `tide chat <app>` | Chat with an app in the terminal |
 | `tide list`, `app-info`, `app-reload`, `sessions` | Inspect apps and their sessions |
 | `tide enable`, `disable`, `uninstall [--purge]` | Manage an app's lifecycle |
 
