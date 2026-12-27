@@ -10,7 +10,7 @@ import { useTraceFailures } from '@/lib/api/traces';
 import { FirstCall } from '@/components/admin/FirstCall';
 import { useHealthz, useReadyz } from '@/lib/api/health';
 import { useCostCap, useUpdateCostCap, useDisableCostCap } from '@/lib/api/costcap';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TableScroll } from '@/components/ui/table-scroll';
@@ -29,10 +29,16 @@ export default function Overview() {
   const control = usePeriod("30d");
   const firstCall = useUsageRequestsAdmin({ limit: 1, days: 3650 });
   const empty = firstCall.isSuccess && firstCall.data.items.length === 0;
+  const { refetch } = firstCall;
+  useEffect(() => {
+    if (!empty) return;
+    const t = setInterval(() => void refetch(), 5_000);
+    return () => clearInterval(t);
+  }, [empty, refetch]);
   return (
     <PageContainer className={empty ? undefined : "pb-6 lg:flex lg:h-[calc(100svh-3rem)] lg:min-h-[640px] lg:flex-col"}>
       <SectionHeader docs="monitor#overview"
-        title="Overview" description="Spend, users and trend." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
+        title="Overview" description="Spend, users and trend." action={empty ? undefined : <PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
       {empty ? (
         <FirstCall />
       ) : (
