@@ -280,10 +280,23 @@ func TestToolFocus_ToolsThatChangeDuringATurnAreFound(t *testing.T) {
 		add("scan_barcode", "Scans the barcode of a book.", func() {})
 		time.Sleep(time.Second) // the runtime reads the announced list in the background
 	})
-	ts := httptest.NewServer(mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return srv }, nil))
-	t.Cleanup(ts.CloseClientConnections)
+	answer := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return srv }, &mcpsdk.StreamableHTTPOptions{Stateless: true})
+	listening := make(chan struct{}, 8)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Mcp-Method") == "subscriptions/listen" {
+			time.AfterFunc(200*time.Millisecond, func() { listening <- struct{}{} })
+		}
+		answer.ServeHTTP(w, r)
+	}))
+	t.Cleanup(func() { ts.CloseClientConnections(); ts.Close() })
 	model := startScriptedModel(t)
 	x := startDesk(t, t.TempDir(), model, map[string]string{"app.yaml": fmt.Sprintf(libraryApp, model.url, ts.URL)})
+	x.turn(map[string]any{"content": "hello"})
+	select {
+	case <-listening:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server's changes are not followed")
+	}
 
 	model.play("context_builder__execute_tool", map[string]any{"name": "mcp_library.plug_scanner", "params": map[string]any{}})
 	model.play("context_builder__search_tools", map[string]any{"query": "scan a barcode"})
