@@ -240,6 +240,21 @@ jobs:
           set -euo pipefail
           (cd dist && shasum -a 256 *.tar.gz > "checksums-${TIDE_VERSION#v}.txt")
           bash runtime/scripts/install.sh
+          shells=(bash)
+          [[ "$RUNNER_OS" != macOS ]] || shells+=(zsh)
+          for sh in "${shells[@]}"; do
+            for _ in 1 2; do
+              env PATH=/usr/bin:/bin:/usr/sbin:/sbin SHELL="/bin/$sh" bash runtime/scripts/install.sh > "$RUNNER_TEMP/install-$sh.log"
+            done
+            grep "already in your PATH from" "$RUNNER_TEMP/install-$sh.log"
+            flags=-ic
+            [[ "$sh" != bash || "$RUNNER_OS" != macOS ]] || flags=-lic
+            found=$(env -i HOME="$HOME" TERM=xterm PATH=/usr/bin:/bin "/bin/$sh" $flags 'command -v tide' 2>/dev/null | tail -n1)
+            [[ "$found" == "$HOME/.local/bin/tide" ]] || { echo "a new $sh terminal does not find tide: '$found'"; exit 1; }
+          done
+          for f in "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.zshrc"; do
+            [[ ! -f "$f" ]] || [[ $(grep -c 'local/bin:$PATH' "$f") -le 1 ]] || { echo "$f has the PATH line twice"; exit 1; }
+          done
           export PATH="$HOME/.local/bin:$PATH"
           tide version
           test -f "$HOME/.tide/config.yaml"
@@ -266,6 +281,12 @@ jobs:
           Get-ChildItem dist -Filter *.tar.gz | ForEach-Object { "$((Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content "dist\checksums-$dir.txt"
           ./runtime/scripts/install.ps1
           $bin = Join-Path $env:LOCALAPPDATA "tide\bin"
+          if (-not (([Environment]::GetEnvironmentVariable("Path", "User") -split ";") -contains $bin)) { throw "$bin is not in the user PATH" }
+          $found = (Get-Command tide -ErrorAction SilentlyContinue).Source
+          if ($found -ne (Join-Path $bin "tide.exe")) { throw "tide is not found in the terminal that installed it: '$found'" }
+          ./runtime/scripts/install.ps1 | Out-Null
+          $times = @(([Environment]::GetEnvironmentVariable("Path", "User") -split ";") | Where-Object { $_ -eq $bin }).Count
+          if ($times -ne 1) { throw "$bin is $times times in the user PATH" }
           & "$bin\tide.exe" version
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $config = Join-Path $env:APPDATA "tide\config.yaml"

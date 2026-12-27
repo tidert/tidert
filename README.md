@@ -50,9 +50,9 @@ curl -fsSL https://get.tidert.dev | bash
 tide dev
 ```
 
-Windows, in PowerShell: `iex "& { $(irm https://get.tidert.dev/install.ps1) }"`, then `tide dev` in a new terminal.
+Windows, in PowerShell: `iex "& { $(irm https://get.tidert.dev/install.ps1) }"`, then `tide dev`.
 
-When `~/.local/bin` is not in your `PATH` yet, the installer says so and prints the full command to run in the same terminal (`~/.local/bin/tide dev`).
+The installer adds `tide` to your `PATH`: `tide dev` works in any new terminal, and the installer prints the full command for the one you are in (`~/.local/bin/tide dev`). On Windows, `tide dev` works at once.
 
 `tide dev` starts the runtime, the gateway and its dashboard on this machine, and opens the dashboard already signed in:
 

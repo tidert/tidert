@@ -10020,20 +10020,33 @@ iex "& { $(irm https://get.tidert.dev/install.ps1) }"
 
 The installer checks each archive against the release's checksums, installs
 `tide`, `tided` and `tide-gateway` in `~/.local/bin` (`%LOCALAPPDATA%\tide\bin`
-on Windows, which it adds to your `PATH`) and ends with the command to run
+on Windows), adds that folder to your `PATH` and ends with the command to run
 next:
 
 ```text
-✓ TideRT v0.7.1 is ready
+✓ TideRT v0.7.2 is ready
+✓ /home/you/.local/bin added to your PATH in /home/you/.bashrc
 
-  Start it:   tide dev
+  Start it:   /home/you/.local/bin/tide dev
+              (or tide dev in a new terminal)
 ```
 
-When `~/.local/bin` is not in your `PATH` yet, it says so, prints the line to
-add to your shell profile (`export PATH="$HOME/.local/bin:$PATH"`) and gives
-the full command for the terminal you are in, `~/.local/bin/tide dev`. On
-Windows, `tide dev` works in a new terminal. Set `TIDE_VERSION=v0.7.1` to
-install a given version.
+On Linux and macOS it writes one line to the startup file of your shell:
+`~/.bashrc` for bash (`~/.bash_profile` on macOS), `~/.zshrc` for zsh,
+`~/.config/fish/conf.d/tide.fish` for fish, `~/.profile` for any other. A new
+terminal finds `tide`; the one you installed from cannot, as the installer runs
+in a process of its own, so it gives the full command for it. On Windows it adds
+the folder to your user `PATH` and to the terminal you are in, where `tide dev`
+works at once. Running the installer again adds nothing twice.
+
+| Variable | Effect |
+| --- | --- |
+| `TIDE_VERSION=v0.7.2` | installs that version instead of the latest |
+| `TIDE_NO_MODIFY_PATH=1` | leaves your `PATH` and your shell files alone: the installer prints the line to add |
+| `TIDE_SKIP_SERVICE=1` | does not register `tided` as a service |
+
+They go before `bash`: `curl -fsSL https://get.tidert.dev | TIDE_NO_MODIFY_PATH=1 bash`.
+On Windows, set them first: `$env:TIDE_NO_MODIFY_PATH = "1"`.
 
 ## Runtime, gateway and dashboard in one command
 
