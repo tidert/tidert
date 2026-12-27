@@ -271,14 +271,14 @@ func TestToolFocus_ASearchUnderTheServersPrefixFindsTheTool(t *testing.T) {
 	x := startDesk(t, t.TempDir(), model, map[string]string{"app.yaml": fmt.Sprintf(libraryApp, model.url, library.url)})
 
 	model.play("mcp_library_search_tools", map[string]any{"query": "lend an item to a member"})
-	model.play("mcp_library__lend_item", map[string]any{"item": "Dune"})
+	model.play("lend_item", map[string]any{"item": "Dune"})
 	x.turn(map[string]any{"content": "lend Dune"})
 
 	raw, _ := json.Marshal(model.last(t)["messages"])
 	if bytes.Contains(raw, []byte("denied by security policy")) {
 		t.Fatalf("the search was refused: %s", raw)
 	}
-	if !slices.Contains(toolNames(model.last(t)), "mcp_library__lend_item") {
+	if !slices.Contains(toolNames(model.last(t)), "lend_item") {
 		t.Fatalf("the tool it found is offered from the next step on: %v", toolNames(model.last(t)))
 	}
 	if n := library.lent.Load(); n != 1 {
