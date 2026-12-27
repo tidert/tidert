@@ -10,6 +10,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { CopyBlock, GetStarted } from "@/components/admin/GetStarted";
+import { PeriodControl } from "@/components/admin/PeriodControl";
 import { Paged } from "@/components/admin/Paged";
 import { PageContainer, SectionHeader, StatCard } from "@/components/admin/Primitives";
 import { Button } from "@/components/ui/button";
@@ -21,17 +22,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getApiBaseUrl } from "@/lib/api/client";
+import { useModels } from "@/lib/api/config";
 import { useUsageByApp, type UsageAppRow } from "@/lib/api/usage";
+import { usePeriod } from "@/lib/period";
 import { count, usd } from "@/lib/spend";
 
 type SortKey =
@@ -44,8 +40,9 @@ type SortKey =
   | "last_seen_at";
 type SortDir = "asc" | "desc";
 
-export function buildAppTagSnippets(baseUrl: string, appName: string) {
-  const v1 = `${(baseUrl || "http://localhost:8002").replace(/\/+$/, "")}/v1`;
+export function buildAppTagSnippets(baseUrl: string, appName: string, model: string) {
+  const v1 = `${baseUrl.replace(/\/+$/, "")}/v1`;
+  const quotedModel = JSON.stringify(model);
   const quotedApp = JSON.stringify(appName);
   const quotedHeader = JSON.stringify(`X-App-Id: ${appName}`);
   return {
@@ -54,7 +51,7 @@ export function buildAppTagSnippets(baseUrl: string, appName: string) {
   -H "Content-Type: application/json" \\
   -H ${quotedHeader} \\
   -d '{
-    "model": "gpt-4o-mini",
+    "model": ${quotedModel},
     "messages": [{"role": "user", "content": "Hello"}]
   }'`,
     ts: `import OpenAI from "openai";
@@ -68,7 +65,7 @@ const client = new OpenAI({
 });
 
 const completion = await client.chat.completions.create({
-  model: "gpt-4o-mini",
+  model: ${quotedModel},
   messages: [{ role: "user", content: "Hello" }],
 });`,
     py: `import os
@@ -83,7 +80,7 @@ client = OpenAI(
 )
 
 completion = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model=${quotedModel},
     messages=[{"role": "user", "content": "Hello"}],
 )`,
   };
@@ -96,9 +93,11 @@ export function AppTagDialog({
   appName: string;
   triggerLabel: string;
 }) {
+  const models = useModels();
+  const model = models.data?.rows[0]?.alias ?? "your-model";
   const snippets = useMemo(
-    () => buildAppTagSnippets(getApiBaseUrl(), appName),
-    [appName],
+    () => buildAppTagSnippets(getApiBaseUrl(), appName, model),
+    [appName, model],
   );
 
   return (
@@ -137,15 +136,12 @@ export function AppTagDialog({
   );
 }
 
-/**
- * Top-level applications index. Lists every app seen in the selected
- * window with headline KPIs, spend share, average cost per call, and drilldowns.
- */
 export default function AppsList() {
-  const [days, setDays] = useState<number>(30);
+  const control = usePeriod("30d");
+  const period = control.period;
   const [sortKey, setSortKey] = useState<SortKey>("cost_usd");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const q = useUsageByApp(days, 200);
+  const q = useUsageByApp(period.span, 200);
 
   const apps = useMemo(() => {
     const all = q.data?.apps ?? [];
@@ -192,18 +188,8 @@ export default function AppsList() {
         description="Spend, throughput, users, and latency isolated per application."
         action={
           <div className="flex items-center gap-2">
-            <AppTagDialog appName="support-assistant" triggerLabel="Tag an app" />
-            <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-              <SelectTrigger className="h-8 w-32 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">1 day</SelectItem>
-                <SelectItem value="7">7 days</SelectItem>
-                <SelectItem value="30">30 days</SelectItem>
-                <SelectItem value="90">90 days</SelectItem>
-              </SelectContent>
-            </Select>
+            <AppTagDialog appName="my-app" triggerLabel="Tag an app" />
+            <PeriodControl control={control} />
           </div>
         }
       />
@@ -217,7 +203,7 @@ export default function AppsList() {
       ) : apps.length === 0 ? (
         <GetStarted
           icon={AppWindow}
-          title={`No app in the last ${days} day${days !== 1 ? "s" : ""}`}
+          title={`No app in ${period.id === "custom" ? period.label : `the ${period.label}`}`}
           description="Calls are grouped by app with X-Runtime-App-Id, X-App-Id, or X-Title. The TideRT runtime sends X-Runtime-App-Id for you; any other client can add X-App-Id or X-Title."
           docs="monitor#apps"
           features={[
@@ -228,8 +214,8 @@ export default function AppsList() {
             },
             {
               icon: Timer,
-              title: "Latency and throughput",
-              text: "Average response time and tokens/sec across each application's calls.",
+              title: "Latency",
+              text: "The average time of each application's calls.",
             },
             {
               icon: UsersRound,
@@ -252,7 +238,7 @@ export default function AppsList() {
               compact
               label="Active apps"
               value={apps.length}
-              hint={`Last ${days} day${days !== 1 ? "s" : ""}`}
+              hint={period.label}
             />
             <StatCard
               compact
@@ -269,7 +255,7 @@ export default function AppsList() {
               compact
               label="Requests"
               value={totals.requests.toLocaleString()}
-              hint="Tagged via X-Runtime-App-Id, X-App-Id, or X-Title"
+              hint="Calls tagged with an app"
             />
             <StatCard
               compact
@@ -283,7 +269,7 @@ export default function AppsList() {
             <Paged rows={apps}>
               {(pageRows) => (
                 <TableScroll surface={false} maxHeight="68vh">
-                  <table className="w-full min-w-[880px] text-sm">
+                  <table className="w-full min-w-[880px] text-sm [&_th]:whitespace-nowrap">
                     <thead className="sticky top-0 z-10 bg-card">
                       <tr className="border-b border-border/40 text-left text-xs font-medium text-muted-foreground">
                         <th className="min-w-[210px] px-3 pb-2.5 font-medium">Application</th>
@@ -298,7 +284,7 @@ export default function AppsList() {
                           Avg latency
                         </th>
                         <SortHead label="Last call" k="last_seen_at" cur={sortKey} dir={sortDir} onClick={toggleSort} />
-                        <th className="px-3 pb-2.5 text-right font-medium">Pivot</th>
+                        <th className="px-3 pb-2.5"><span className="sr-only">Pivot</span></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/20 text-[13px]">
@@ -362,7 +348,7 @@ export default function AppsList() {
                               {a.sessions > 0 ? a.sessions.toLocaleString() : "-"}
                             </td>
 
-                            <td className="px-3 py-3 text-right font-mono text-xs tabular-nums text-muted-foreground">
+                            <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-xs tabular-nums text-muted-foreground">
                               {formatLatency(a.avg_latency_ms)}
                             </td>
 
@@ -373,10 +359,11 @@ export default function AppsList() {
                             <td className="px-3 py-3 text-right">
                               <Link
                                 to={`/usage?tab=pivot&app=${encodeURIComponent(a.app_id)}`}
-                                className="inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                aria-label={`Open ${a.app_id} in Pivot`}
+                                title="Open in Pivot"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border/60 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                               >
-                                <Table2 className="h-3 w-3" />
-                                <span>Pivot</span>
+                                <Table2 className="h-3.5 w-3.5" />
                               </Link>
                             </td>
                           </tr>

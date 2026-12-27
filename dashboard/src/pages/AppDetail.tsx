@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PeriodControl } from "@/components/admin/PeriodControl";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Area,
@@ -12,7 +13,6 @@ import {
 import {
   ArrowLeft,
   Bot,
-  Gauge,
   MessagesSquare,
   Table2,
   X,
@@ -34,13 +34,6 @@ import {
 } from "@/components/charts/kit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { TableScroll } from "@/components/ui/table-scroll";
 import {
   errorLabel,
@@ -55,184 +48,58 @@ import {
   type UsageAppUserRow,
 } from "@/lib/api/usage";
 import { count, usd } from "@/lib/spend";
+import { usePeriod } from "@/lib/period";
 import { cn } from "@/lib/utils";
 import { AppTagDialog } from "./AppsList";
 
 type AppChartMetric = "cost_usd" | "requests" | "tokens_total";
 
-const AGGREGATOR_PREFIXES = new Set([
-  "openrouter",
-  "together",
-  "fireworks",
-  "groq",
-  "cerebras",
-  "cloudflare",
-  "deepinfra",
-]);
+const METRIC_NAME: Record<AppChartMetric, string> = { cost_usd: "Spend", requests: "Requests", tokens_total: "Tokens" };
 
-export function resolveModelCreator(
-  rawModel: string | null | undefined,
-  fallbackProvider?: string | null,
-): { vendor: string; slug: string } {
-  const raw = (rawModel ?? "").trim();
-  if (!raw) {
-    return { vendor: fallbackProvider?.trim() || "Custom", slug: "-" };
-  }
-
-  let cleaned = raw;
-  const firstSlash = cleaned.indexOf("/");
-  if (firstSlash > 0) {
-    const lead = cleaned.slice(0, firstSlash).toLowerCase();
-    if (AGGREGATOR_PREFIXES.has(lead)) {
-      cleaned = cleaned.slice(firstSlash + 1);
-    }
-  }
-
-  const lower = cleaned.toLowerCase();
-  const slash = cleaned.indexOf("/");
-  const slug = slash > 0 ? cleaned.slice(slash + 1) : cleaned;
-  const org = slash > 0 ? cleaned.slice(0, slash).toLowerCase() : "";
-
-  if (lower.includes("claude") || org === "anthropic") return { vendor: "Anthropic", slug };
-  if (
-    org === "openai" ||
-    lower.includes("gpt-") ||
-    /^o[134](-|$)/.test(slug.toLowerCase()) ||
-    lower.includes("text-embedding") ||
-    lower.includes("whisper")
-  ) {
-    return { vendor: "OpenAI", slug };
-  }
-  if (lower.includes("gemini") || lower.includes("gemma") || org === "google" || org === "vertexai") {
-    return { vendor: "Google", slug };
-  }
-  if (lower.includes("deepseek")) return { vendor: "DeepSeek", slug };
-  if (lower.includes("qwen") || lower.includes("qwq") || org === "alibaba") {
-    return { vendor: "Qwen", slug };
-  }
-  if (lower.includes("llama") || org === "meta" || org === "meta-llama") {
-    return { vendor: "Meta", slug };
-  }
-  if (
-    lower.includes("mistral") ||
-    lower.includes("codestral") ||
-    lower.includes("pixtral") ||
-    lower.includes("ministral")
-  ) {
-    return { vendor: "Mistral", slug };
-  }
-  if (lower.includes("grok") || org === "xai" || org === "x-ai") return { vendor: "xAI", slug };
-  if (lower.includes("glm") || lower.includes("zhipu") || org === "z-ai") {
-    return { vendor: "Z.ai", slug };
-  }
-  if (lower.includes("kimi") || lower.includes("moonshot") || org === "moonshotai") {
-    return { vendor: "Moonshot", slug };
-  }
-  if (lower.includes("minimax")) return { vendor: "MiniMax", slug };
-  if (lower.includes("command-") || lower.includes("cohere") || lower.includes("aya-")) {
-    return { vendor: "Cohere", slug };
-  }
-  if (lower.includes("sonar") || lower.includes("perplexity")) return { vendor: "Perplexity", slug };
-  if (lower.includes("nemotron") || lower.includes("nvidia")) return { vendor: "Nvidia", slug };
-  if (org === "amazon" || lower.includes("nova-") || org === "bedrock") {
-    return { vendor: "Amazon", slug };
-  }
-  if (org === "microsoft" || org === "azure") return { vendor: "Microsoft", slug };
-
-  if (org && !AGGREGATOR_PREFIXES.has(org)) {
-    const formatted = org
-      .split(/[-_]+/)
-      .filter(Boolean)
-      .map((p) => (p.length <= 2 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
-      .join(" ");
-    return { vendor: formatted, slug };
-  }
-
-  if (fallbackProvider && !AGGREGATOR_PREFIXES.has(fallbackProvider.toLowerCase())) {
-    const p = fallbackProvider.trim();
-    return { vendor: p[0].toUpperCase() + p.slice(1), slug };
-  }
-
-  return { vendor: "Custom", slug };
+function formatMetric(metric: AppChartMetric, v: number): string {
+  if (metric === "cost_usd") return usd(v);
+  if (metric === "tokens_total") return count(v);
+  return Math.round(v).toLocaleString();
 }
 
-export function computeTokensPerSecond(
-  completionTokens: number | null | undefined,
-  latencyMs: number | null | undefined,
-): number | null {
-  if (!completionTokens || completionTokens <= 0 || !latencyMs || latencyMs <= 0) {
-    return null;
-  }
-  const tps = completionTokens / (latencyMs / 1000);
-  return Number.isFinite(tps) && tps > 0 ? tps : null;
-}
-
-export function formatTokensPerSecond(
-  completionTokens: number | null | undefined,
-  latencyMs: number | null | undefined,
-): string {
-  const tps = computeTokensPerSecond(completionTokens, latencyMs);
-  if (tps === null) return "-";
-  return tps >= 100 ? `${Math.round(tps)} tok/s` : `${tps.toFixed(1)} tok/s`;
-}
-
-/**
- * Application detail cockpit. Combines:
- *   - 6 headline KPIs (spend, requests, tokens, cache share, latency + tok/s, success rate)
- *   - daily activity chart (spend / requests / tokens) + ranked models used
- *   - top users and (when present) TideRT agents & multi-turn session depth
- *   - recent request stream for this application
- */
 export default function AppDetail() {
   const { appId = "" } = useParams<{ appId: string }>();
   const [search, setSearch] = useSearchParams();
   const filterUserId = search.get("user_id") || undefined;
-  const [days, setDays] = useState<number>(30);
+  const control = usePeriod("30d");
+  const period = control.period;
+  const span = period.span;
   const [chartMetric, setChartMetric] = useState<AppChartMetric>("cost_usd");
 
-  const allApps = useUsageByApp(days, 200, filterUserId);
+  const allApps = useUsageByApp(span, 200, filterUserId);
   const thisApp = useMemo<UsageAppRow | undefined>(
     () => allApps.data?.apps.find((a) => a.app_id === appId),
     [allApps.data, appId],
   );
 
-  // Single indexed pivot call feeds BOTH the daily chart and the models breakdown.
   const pivotQ = useUsagePivot({
     row: "model",
     col: "day",
     value: chartMetric,
-    days,
+    days: span,
     maxRows: 12,
-    maxCols: Math.min(days + 2, 92),
+    maxCols: Math.min(period.days + 2, 92),
     userId: filterUserId,
     appId,
   });
 
   const requestsQ = useUsageRequestsAdmin({
     limit: 25,
-    days,
+    days: span,
     userId: filterUserId,
     appId,
   });
 
-  const usersQ = useUsageAppUsers(appId, days, 50);
-  const agentsQ = useUsageAppAgents(appId, days, 50, filterUserId);
-  const convQ = useUsageConversations(days, appId, filterUserId);
+  const usersQ = useUsageAppUsers(appId, span, 50);
+  const agentsQ = useUsageAppAgents(appId, span, 50, filterUserId);
+  const convQ = useUsageConversations(span, appId, filterUserId);
 
   const recentItems = useMemo(() => requestsQ.data?.items ?? [], [requestsQ.data?.items]);
-
-  const avgRecentTps = useMemo(() => {
-    let sum = 0;
-    let n = 0;
-    for (const ev of recentItems) {
-      const tps = computeTokensPerSecond(ev.completion_tokens, ev.latency_ms);
-      if (tps !== null) {
-        sum += tps;
-        n += 1;
-      }
-    }
-    return n > 0 ? sum / n : null;
-  }, [recentItems]);
 
   const dailySeries = useMemo(() => {
     const p = pivotQ.data;
@@ -251,16 +118,7 @@ export default function AppDetail() {
     if (!p) return [];
     const rows = p.row_keys
       .filter((k) => k !== "__other__")
-      .map((modelId) => {
-        const val = Number(p.row_totals[modelId] ?? 0);
-        const info = resolveModelCreator(modelId);
-        return {
-          modelId,
-          vendor: info.vendor,
-          slug: info.slug,
-          value: val,
-        };
-      })
+      .map((modelId) => ({ modelId, value: Number(p.row_totals[modelId] ?? 0) }))
       .filter((r) => r.value > 0)
       .sort((a, b) => b.value - a.value);
     const maxVal = rows[0]?.value ?? 0;
@@ -278,43 +136,25 @@ export default function AppDetail() {
   const promptTokens = sum?.prompt_tokens ?? thisApp?.tokens_input ?? 0;
   const completionTokens = sum?.completion_tokens ?? thisApp?.tokens_output ?? 0;
   const cacheReadTokens = sum?.cache_read_tokens ?? 0;
-  const totalTokens =
-    thisApp?.tokens_total ?? promptTokens + completionTokens + cacheReadTokens;
+  const totalTokens = thisApp?.tokens_total ?? promptTokens + completionTokens;
   const avgLatencyMs = sum?.avg_latency_ms ?? thisApp?.avg_latency_ms ?? 0;
   const errorsCount = sum?.errors ?? 0;
   const distinctModels = sum?.distinct_models ?? modelBreakdown.length;
   const distinctUsers = thisApp?.users ?? sum?.distinct_users ?? 0;
   const successRatePct =
     totalRequests > 0 ? ((totalRequests - errorsCount) / totalRequests) * 100 : 100;
-  const cacheSharePct =
-    promptTokens + cacheReadTokens > 0
-      ? (cacheReadTokens / (promptTokens + cacheReadTokens)) * 100
-      : 0;
+  const cacheSharePct = promptTokens > 0 ? (cacheReadTokens / promptTokens) * 100 : 0;
 
-  const formatMetricValue = (v: number) => {
-    if (chartMetric === "cost_usd") return usd(v);
-    if (chartMetric === "tokens_total") return count(v);
-    return Math.round(v).toLocaleString();
-  };
-
-  const formatAxisValue = (v: number) => {
-    if (chartMetric === "cost_usd") return usdTick(v);
-    return count(v);
-  };
+  const formatMetricValue = (v: number) => formatMetric(chartMetric, v);
+  const formatAxisValue = (v: number) => (chartMetric === "cost_usd" ? usdTick(v) : count(v));
 
   const ChartTooltip = useMemo(
     () =>
       makeTip({
         title: (d) => dayLabel(d),
-        value: (v) => formatMetricValue(v),
-        name: () =>
-          chartMetric === "cost_usd"
-            ? "Spend"
-            : chartMetric === "requests"
-              ? "Requests"
-              : "Tokens",
+        value: (v) => formatMetric(chartMetric, v),
+        name: () => METRIC_NAME[chartMetric],
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [chartMetric],
   );
 
@@ -373,22 +213,11 @@ export default function AppDetail() {
                 <span>Open in Pivot</span>
               </Link>
             </Button>
-            <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-              <SelectTrigger className="h-8 w-32 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">1 day</SelectItem>
-                <SelectItem value="7">7 days</SelectItem>
-                <SelectItem value="30">30 days</SelectItem>
-                <SelectItem value="90">90 days</SelectItem>
-              </SelectContent>
-            </Select>
+            <PeriodControl control={control} />
           </div>
         }
       />
 
-      {/* 6 uniform KPI cards */}
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard
           compact
@@ -397,7 +226,7 @@ export default function AppDetail() {
           hint={
             totalRequests > 0
               ? `${usd(totalCostUsd / totalRequests)} / call`
-              : `Last ${days} days`
+              : period.label
           }
           accent="primary"
         />
@@ -408,7 +237,7 @@ export default function AppDetail() {
           hint={
             distinctModels > 0
               ? `${distinctModels} model${distinctModels > 1 ? "s" : ""} used`
-              : `Last ${days} days`
+              : period.label
           }
         />
         <StatCard
@@ -428,11 +257,7 @@ export default function AppDetail() {
           compact
           label="Avg latency"
           value={formatLatency(avgLatencyMs)}
-          hint={
-            avgRecentTps !== null
-              ? `${avgRecentTps >= 100 ? Math.round(avgRecentTps) : avgRecentTps.toFixed(1)} tok/s avg`
-              : "per call"
-          }
+          hint="per call"
         />
         <StatCard
           compact
@@ -447,15 +272,12 @@ export default function AppDetail() {
         />
       </div>
 
-      {/* Daily activity chart + Model mix */}
       <div className="mb-5 grid gap-4 lg:grid-cols-3">
         <section className="surface flex flex-col rounded-xl border border-border/60 bg-card p-4 lg:col-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-foreground">Daily activity</h2>
-              <p className="text-xs text-muted-foreground">
-                Last {days} day{days !== 1 ? "s" : ""} for {appId}
-              </p>
+              <p className="text-xs text-muted-foreground">{METRIC_NAME[chartMetric]} per day, {period.label}</p>
             </div>
             <div
               role="group"
@@ -546,11 +368,8 @@ export default function AppDetail() {
                 {modelBreakdown.slice(0, 6).map((m) => (
                   <li key={m.modelId}>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="min-w-0">
-                        <div className="truncate font-mono text-xs font-medium text-foreground" title={m.modelId}>
-                          {m.slug}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">{m.vendor}</div>
+                      <div className="min-w-0 truncate font-mono text-xs font-medium text-foreground" title={m.modelId}>
+                        {m.modelId}
                       </div>
                       <div className="shrink-0 text-right font-mono tabular-nums">
                         <div className="font-medium text-foreground">
@@ -582,9 +401,8 @@ export default function AppDetail() {
         </section>
       </div>
 
-      {/* Top users and (when active) Top agents */}
       {(hasUsers || hasAgents) && (
-        <div className={cn("mb-5 grid gap-4", hasUsers && hasAgents ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
+        <div className={cn("mb-5 grid items-start gap-4", hasUsers && hasAgents ? "lg:grid-cols-2" : "lg:grid-cols-1")}>
           {hasUsers && (
             <section className="surface rounded-xl border border-border/60 bg-card p-4">
               <header className="mb-3">
@@ -626,7 +444,6 @@ export default function AppDetail() {
         </div>
       )}
 
-      {/* Multi-turn conversation depth - shown only when sessions actually exist */}
       {hasConversations && convQ.data && (
         <section className="surface mb-5 rounded-xl border border-border/60 bg-card p-4">
           <header className="mb-3">
@@ -656,13 +473,12 @@ export default function AppDetail() {
         </section>
       )}
 
-      {/* Recent requests for this application */}
       <section className="surface overflow-hidden rounded-xl border border-border/60 bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-medium text-foreground">Recent requests</h2>
             <p className="text-xs text-muted-foreground">
-              Latest calls attributed to {appId} with model creator, throughput, latency, and cost.
+              The latest calls of {appId}: who made them, which provider served which model, and what they cost.
             </p>
           </div>
         </div>
@@ -677,7 +493,7 @@ export default function AppDetail() {
           <Paged rows={recentItems} size={10}>
             {(pageRows) => (
               <TableScroll surface={false}>
-                <table className="w-full min-w-[940px] text-sm">
+                <table className="w-full min-w-[860px] text-sm">
                   <thead>
                     <tr className="border-b border-border/40 text-left text-xs font-medium text-muted-foreground">
                       <th className="px-3 pb-2.5 font-medium">Time</th>
@@ -686,7 +502,6 @@ export default function AppDetail() {
                       <th className="px-3 pb-2.5 font-medium">Model</th>
                       <th className="px-3 pb-2.5 font-medium">Session / Agent</th>
                       <th className="px-3 pb-2.5 text-right font-medium">Tokens in / out</th>
-                      <th className="px-3 pb-2.5 text-right font-medium">Speed</th>
                       <th className="px-3 pb-2.5 text-right font-medium">Latency</th>
                       <th className="px-3 pb-2.5 text-right font-medium">Cost</th>
                       <th className="px-3 pb-2.5 text-right font-medium">Status</th>
@@ -694,11 +509,6 @@ export default function AppDetail() {
                   </thead>
                   <tbody className="divide-y divide-border/20 text-[13px]">
                     {pageRows.map((ev) => {
-                      const info = resolveModelCreator(ev.model, ev.provider);
-                      const speedLabel = formatTokensPerSecond(
-                        ev.completion_tokens,
-                        ev.latency_ms,
-                      );
                       const err = errorLabel(ev);
 
                       return (
@@ -712,11 +522,11 @@ export default function AppDetail() {
                           </td>
 
                           <td className="whitespace-nowrap px-3 py-2.5 text-xs font-medium text-foreground">
-                            {info.vendor}
+                            {ev.provider || "-"}
                           </td>
 
                           <td className="max-w-[200px] truncate px-3 py-2.5 font-mono text-xs text-foreground" title={ev.model}>
-                            {info.slug}
+                            {ev.model}
                           </td>
 
                           <td className="max-w-[170px] truncate px-3 py-2.5 font-mono text-xs text-muted-foreground">
@@ -745,17 +555,6 @@ export default function AppDetail() {
                             ) : null}
                           </td>
 
-                          <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums">
-                            {speedLabel !== "-" ? (
-                              <span className="inline-flex items-center justify-end gap-1 text-foreground">
-                                <Gauge className="h-3 w-3 text-muted-foreground/70" />
-                                <span>{speedLabel}</span>
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </td>
-
                           <td className="whitespace-nowrap px-3 py-2.5 text-right font-mono text-xs tabular-nums text-muted-foreground">
                             {formatLatency(ev.latency_ms)}
                           </td>
@@ -774,12 +573,7 @@ export default function AppDetail() {
                                 {err.label}
                               </Badge>
                             ) : (
-                              <Badge
-                                variant="outline"
-                                className="border-emerald-500/30 bg-emerald-500/10 font-mono text-[11px] text-emerald-600 dark:text-emerald-400"
-                              >
-                                200
-                              </Badge>
+                              <span className="text-xs text-muted-foreground">OK</span>
                             )}
                           </td>
                         </tr>

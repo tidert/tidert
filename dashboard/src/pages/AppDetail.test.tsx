@@ -2,10 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import AppDetail, {
-  formatTokensPerSecond,
-  resolveModelCreator,
-} from "./AppDetail";
+import AppDetail from "./AppDetail";
 import AppsList, { buildAppTagSnippets } from "./AppsList";
 
 globalThis.ResizeObserver ??= class ResizeObserver {
@@ -17,6 +14,11 @@ globalThis.ResizeObserver ??= class ResizeObserver {
 vi.mock("@/components/admin/UserCell", () => ({
   UserCell: ({ user_id }: { user_id: string }) => <span>{user_id}</span>,
 }));
+
+vi.mock("@/lib/api/config", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api/config")>("@/lib/api/config");
+  return { ...actual, useModels: () => ({ isLoading: false, data: { rows: [{ alias: "house-model" }] } }) };
+});
 
 vi.mock("@/lib/api/usage", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api/usage")>("@/lib/api/usage");
@@ -168,23 +170,13 @@ vi.mock("@/lib/api/usage", async () => {
 });
 
 describe("Open-source AppsList and AppDetail", () => {
-  it("resolves model creators cleanly without exposing upstream aggregators", () => {
-    expect(resolveModelCreator("anthropic/claude-sonnet-4.5", "openrouter")).toEqual({
-      vendor: "Anthropic",
-      slug: "claude-sonnet-4.5",
-    });
-    expect(resolveModelCreator("deepseek/deepseek-r1", "together")).toEqual({
-      vendor: "DeepSeek",
-      slug: "deepseek-r1",
-    });
-    expect(formatTokensPerSecond(300, 1500)).toBe("200 tok/s");
-  });
-
-  it("generates vendor-neutral X-App-Id snippets", () => {
-    const snippets = buildAppTagSnippets("http://localhost:8002", "support-assistant");
+  it("generates X-App-Id snippets for a model the gateway serves", () => {
+    const snippets = buildAppTagSnippets("http://gw.example", "support-assistant", "house-model");
     expect(snippets.curl).toContain('-H "X-App-Id: support-assistant"');
+    expect(snippets.curl).toContain('"model": "house-model"');
     expect(snippets.ts).toContain('"X-App-Id": "support-assistant"');
-    expect(snippets.py).toContain('"X-App-Id": "support-assistant"');
+    expect(snippets.py).toContain('model="house-model"');
+    expect(snippets.curl).not.toContain("gpt-4o-mini");
   });
 
   it("renders AppsList KPIs, spend share, and Pivot drilldown", () => {
@@ -199,10 +191,10 @@ describe("Open-source AppsList and AppDetail", () => {
 
     expect(screen.getByText("support-assistant")).toBeTruthy();
     expect(screen.getByText("100%")).toBeTruthy();
-    expect(screen.getAllByText("Pivot").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Open support-assistant in Pivot" }).getAttribute("href")).toBe("/usage?tab=pivot&app=support-assistant");
   });
 
-  it("renders AppDetail cockpit with model mix, users, agents, and tok/s request stream while hiding empty conversation depth", () => {
+  it("renders AppDetail with the provider that served each call, the cache share of input, and no invented status", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -215,11 +207,15 @@ describe("Open-source AppsList and AppDetail", () => {
     );
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("support-assistant");
-    expect(screen.getAllByText("Anthropic").length).toBeGreaterThan(0);
-    expect(screen.getByText("DeepSeek")).toBeTruthy();
+    expect(screen.getByText("openrouter")).toBeTruthy();
+    expect(screen.queryByText("Anthropic")).toBeNull();
+    expect(screen.getAllByText("anthropic/claude-sonnet-4.5").length).toBeGreaterThan(0);
+    expect(screen.getByText("50%")).toBeTruthy();
+    expect(screen.getByText("OK")).toBeTruthy();
+    expect(screen.queryByText("200")).toBeNull();
+    expect(screen.queryByText(/tok\/s/)).toBeNull();
     expect(screen.getAllByText("triage-router").length).toBeGreaterThan(0);
     expect(screen.getAllByText("alice@acme.example").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/200 tok\/s/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Conversation depth/i)).toBeNull();
   });
 });
