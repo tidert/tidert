@@ -25,6 +25,19 @@ export const clips = [
     ],
   },
   {
+    name: "clip-app",
+    path: "/apps",
+    steps: [
+      { wait: 1200 },
+      { to: ["a", /^support-assistant$/], click: true },
+      { wait: 1800 },
+      { to: ["button", /^Requests$/], click: true },
+      { wait: 1500 },
+      { to: ["button", /^Scope$/, 0], click: true },
+      { wait: 2500 },
+    ],
+  },
+  {
     name: "clip-search",
     path: "/",
     steps: [

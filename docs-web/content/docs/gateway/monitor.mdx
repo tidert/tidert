@@ -245,10 +245,74 @@ spend for the rest of the period.
 
 ## Apps
 
-![Apps: requests, tokens, cost, users, agents and sessions per app](/img/gateway/apps.webp)
+An app is the product a call comes from: a support assistant, a sales agent, an
+internal copilot. The gateway reads it from the request headers, in this order:
 
-One row per `X-Runtime-App-Id`, with its requests, tokens, cost, users, agents,
-sessions and average latency. Open an app to see its own users, agents and
-conversation depth.
+| Header | Who sends it |
+| --- | --- |
+| `X-Runtime-App-Id` | The TideRT runtime, for every call its agents make. |
+| `X-App-Id` | Any other client: an OpenAI SDK, a script, `curl`. |
+| `X-Title` | Clients that already send it for OpenRouter. |
 
-![One app: its totals, how long its conversations are, its users and agents](/img/gateway/app.webp)
+Chat, Messages, Responses and embeddings calls read the three headers; audio
+calls read `X-Runtime-App-Id` only. A call with none of them counts in every
+total, but in no app.
+
+**Tag an app** gives the header ready to paste for TypeScript, Python and
+`curl`, pointed at this gateway and at one of its models:
+
+![Tag an app: the X-App-Id header in TypeScript, Python and curl](/img/gateway/dialog-tag-app.webp)
+
+### Every app
+
+![Apps: spend, requests, tokens, cost per call, users, agents, sessions and latency per app](/img/gateway/apps.webp)
+
+The cards sum the period: how many apps were active, what their calls were
+billed and the cost of a call on average, how many calls carried an app, and
+their input and output tokens.
+
+The table has one row per app, sorted by spend: its share of the spend, its
+requests, its tokens with the input and output, the cost of a call, its users,
+agents and sessions, its average latency and its last call. Click a column to
+sort by it. The icon at the end of a row opens the app in the Pivot table.
+
+### One app
+
+![One app: opened from the list, then the chart switched to requests and the view narrowed to one user](/video/gateway/clip-app.mp4)
+
+| Card | What it counts |
+| --- | --- |
+| Spend | What the app's calls were billed, and the cost of a call. |
+| Requests | Its calls, and how many models served them. |
+| Tokens | Input and output tokens. |
+| From cache | The share of input tokens read from the provider's cache. |
+| Avg latency | The average time of a call. |
+| Success rate | The calls that ended without an error, with the failed ones and the users. |
+
+**Daily activity** draws the spend, the requests or the tokens of each day.
+**Models used** ranks the models on the same measure, with their share.
+
+**Top users** lists who uses the app. **Scope** narrows the whole page to one
+person: the cards, the chart, the models, the agents and the requests. The
+filter stays in the address, so a link keeps it; the cross next to it removes
+it.
+
+**Top agents** shows the agents the calls came from, with their requests,
+tokens, spend and latency. It appears once the app has agent calls.
+
+**Conversation depth** counts the calls of each conversation: how many
+conversations, how many ended after one call, the average, the median, the
+95th percentile and the longest. A longest conversation above 50 calls is
+highlighted: an agent may be looping. It appears once the app has
+conversations, that is calls sent with a session id.
+
+![Recent requests: time, user, provider, model, session, tokens, latency, cost and status](/img/gateway/app-requests.webp)
+
+**Recent requests** lists the app's last 25 calls: who made it, the provider
+that served it and the model as it was called, the conversation it belongs to,
+its tokens with the part read from cache, its latency, its cost, and **OK** or
+the error. A session opens on the Sessions page.
+
+**Open in Pivot** takes the app to the Pivot table, to cross it with any other
+dimension. The period is the one picked at the top right, the same as on the
+other pages.
