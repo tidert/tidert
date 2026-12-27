@@ -102,8 +102,8 @@ const mock = http.createServer((req, res) => {
   req.on("end", async () => {
     const body = JSON.parse(raw || "{}");
     const plan = body.demo_plan ?? {};
-    const delay = Math.min(Math.max(Number(plan.delay) || 0, 0), 10000);
-    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const timing = plan.live ? MODELS.find((m) => m.alias === body.model) : null;
+    if (timing) await new Promise((r) => setTimeout(r, Math.round(between(...timing.ms))));
     if (plan.fail) return send(plan.fail, { error: { type: plan.fail === 429 ? "rate_limit_error" : "server_error", message: plan.fail === 429 ? "Rate limit reached for requests per minute" : "The server had an error while processing your request" } });
     const prompt = plan.prompt ?? 1200, cached = plan.cached ?? 0, out = plan.out ?? 180;
     const message = plan.tool
@@ -377,7 +377,7 @@ const live = async () => {
   const user = pickUser(), app = pickApp();
   const alias = pick(app.models);
   const model = MODELS.find((m) => m.alias === alias);
-  const steps = [{ kind: "model", start: t.at, ms: 0, plan: { prompt: Math.round(between(2000, 6000)), cached: 1500, out: 200, tool: null, fail: 0, delay: Math.round(between(...model.ms)) } }];
+  const steps = [{ kind: "model", start: t.at, ms: 0, plan: { prompt: Math.round(between(2000, 6000)), cached: 1500, out: 200, tool: null, fail: 0, live: true } }];
   await sendTurn({ ...t, user, app, session: sessionFor(user, app, t.at), version: "1.5.0", model, steps, end: t.at + 1500, trace: hex(16), root: hex(8), run: `run_${hex(6)}`, talk: pick(TALK) }).catch(() => {});
 };
 setInterval(live, Number(args.live || 3000));
