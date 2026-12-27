@@ -51,8 +51,8 @@ The top row sums the period, each figure compared with the period before when
 | Requests | Calls that went through the gateway. |
 | Failed calls | Calls that ended in an error, and their share of all calls. |
 | Avg latency | The average time of a call, the provider's answer included. |
-| Tokens | Input and output tokens, and how many input tokens the provider read from its cache. |
-| From cache | The share of input tokens read from the provider's cache. |
+| Tokens | All the tokens, with the output under them. Hover the card for the input, the output and what was read from cache. |
+| From cache | The share of input tokens read from the provider's cache, and how many tokens that is. |
 | Active users | People who made at least one call. |
 | Tool calls | Tool calls and how many failed, counted from traces. |
 

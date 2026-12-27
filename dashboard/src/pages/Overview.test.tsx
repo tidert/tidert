@@ -101,7 +101,9 @@ describe("overview", () => {
     expect(card("From cache")).toHaveTextContent("+40 pts");
     expect(card("Active users")).toHaveTextContent("−50%");
     expect(card("Tokens")).toHaveTextContent("12k");
-    expect(card("Tokens")).toHaveTextContent("10k in (9.0k from cache) · 2.0k out · includes 2 requests not measured: the provider sent no usage and the model has no public tokenizer");
+    expect(card("Tokens")).toHaveTextContent("2.0k output");
+    expect(card("Tokens")).not.toHaveTextContent("from cache");
+    expect(card("Tokens").getAttribute("title")).toBe("10k in (9.0k from cache) · 2.0k out · includes 2 requests not measured: the provider sent no usage and the model has no public tokenizer");
     expect(screen.getByText("Spend per day")).toBeTruthy();
     expect(screen.getByText("Top users by spend")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Spend by application" })).getByRole("link", { name: /support-assistant/ }).getAttribute("href")).toBe("/apps/support-assistant");
