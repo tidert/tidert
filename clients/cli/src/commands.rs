@@ -225,7 +225,7 @@ pub enum CliCommand {
 
     /// List available LLM models or set your default model
     Models {
-        /// Optional model ID to set as your saved default (e.g. `z-ai/glm-5.3`)
+        /// Optional model ID to set as your saved default (e.g. `qwen2.5:7b`)
         set_model: Option<String>,
     },
 

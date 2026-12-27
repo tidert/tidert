@@ -1405,16 +1405,10 @@ impl AppState {
     }
 
     pub fn available_modes(&self) -> Vec<TideAgentMode> {
-        if let Some(modes) = self
-            .agent_info
-            .as_ref()
-            .and_then(|i| i.interface.as_ref())
-            .map(|iface| &iface.modes)
-            .filter(|m| !m.is_empty())
-        {
-            return modes.clone();
+        if let Some(iface) = self.agent_info.as_ref().and_then(|i| i.interface.as_ref()) {
+            return iface.modes.clone();
         }
-        if !self.is_coding_app() {
+        if self.agent != "tide-build" && self.agent != "tidecode" {
             return Vec::new();
         }
         vec![
@@ -1478,9 +1472,7 @@ impl AppState {
             return;
         };
         if iface.modes.is_empty() {
-            if !self.is_coding_app() {
-                self.mode.clear();
-            }
+            self.mode.clear();
         } else if self.mode.is_empty()
             || !iface
                 .modes
@@ -4509,24 +4501,24 @@ pub fn distill_thought_into_focus_goal(raw: &str, is_streaming: bool) -> Option<
                 let verb = words.next().unwrap_or("").to_lowercase();
                 let rest = words.next().unwrap_or("").trim();
                 let nominal = match verb.as_str() {
-                    "lire" | "parcourir" => Some("Lecture de"),
-                    "verifier" | "vérifier" => Some("Verification de"),
-                    "analyser" | "etudier" | "étudier" => Some("Analyse de"),
-                    "chercher" | "rechercher" => Some("Recherche de"),
-                    "explorer" => Some("Exploration de"),
-                    "regarder" | "inspecter" | "voir" => Some("Inspection de"),
-                    "modifier" | "editer" | "éditer" | "mettre" => Some("Mise a jour de"),
-                    "corriger" => Some("Correction de"),
-                    "executer" | "exécuter" | "lancer" => Some("Execution de"),
-                    "tester" => Some("Verification des tests"),
+                    "lire" | "parcourir" => Some("Reading"),
+                    "verifier" | "vérifier" => Some("Checking"),
+                    "analyser" | "etudier" | "étudier" => Some("Analyzing"),
+                    "chercher" | "rechercher" => Some("Searching"),
+                    "explorer" => Some("Exploring"),
+                    "regarder" | "inspecter" | "voir" => Some("Inspecting"),
+                    "modifier" | "editer" | "éditer" | "mettre" => Some("Updating"),
+                    "corriger" => Some("Fixing"),
+                    "executer" | "exécuter" | "lancer" => Some("Running"),
+                    "tester" => Some("Running tests"),
                     "rediger" | "rédiger" | "repondre" | "répondre" => {
-                        return Some("Synthese de la reponse".to_string());
+                        return Some("Synthesizing response".to_string());
                     }
                     _ => None,
                 };
                 if let Some(nom) = nominal {
                     if rest.is_empty() {
-                        return Some(nom.trim_end_matches(" de").to_string());
+                        return Some(nom.to_string());
                     }
                     return Some(truncate_word_boundary(&format!("{nom} {rest}"), 68));
                 }
@@ -4950,7 +4942,7 @@ mod tests {
             "support-bot".into(),
             "/tmp".into(),
             Some("main".into()),
-            "glm-5.3-flash".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -4976,10 +4968,10 @@ mod tests {
         assert!(st.available_modes().is_empty());
         assert_eq!(st.mode, "");
 
-        // Switch to a coding manifest -> full coding capabilities enabled!
+        // Coding manifest WITHOUT declared runtime.modes -> coding chrome enabled, but NO mode sent (avoids 422)!
         st.agent_info = Some(TideAgentInfo {
-            id: "tidecode".into(),
-            name: "Tide Build".into(),
+            id: "my-coder".into(),
+            name: "My Coder".into(),
             category: Some("coding".into()),
             interface: Some(TideAgentInterface {
                 workdir_mode: Some("auto".into()),
@@ -4992,19 +4984,67 @@ mod tests {
             }),
             ..Default::default()
         });
+        st.sync_mode_and_model_from_manifest();
+        assert!(st.is_coding_app());
+        assert!(st.show_work_enabled());
+        assert!(st.available_modes().is_empty());
+        assert_eq!(st.mode, "");
+
+        // Coding manifest WITH declared runtime.modes (like Tide Build) -> all declared modes active!
+        st.agent_info = Some(TideAgentInfo {
+            id: "tide-build".into(),
+            name: "Tide Build".into(),
+            category: Some("coding".into()),
+            interface: Some(TideAgentInterface {
+                workdir_mode: Some("auto".into()),
+                default_mode: Some("build".into()),
+                modes: vec![
+                    TideAgentMode {
+                        id: "plan".into(),
+                        label: Some("Plan".into()),
+                        description: None,
+                        accent: Some("cyan".into()),
+                        default: false,
+                    },
+                    TideAgentMode {
+                        id: "build".into(),
+                        label: Some("Build".into()),
+                        description: None,
+                        accent: Some("blue".into()),
+                        default: true,
+                    },
+                    TideAgentMode {
+                        id: "review".into(),
+                        label: Some("Review".into()),
+                        description: None,
+                        accent: Some("amber".into()),
+                        default: false,
+                    },
+                ],
+                features: Some(TideAgentFeatures {
+                    workspace: Some(true),
+                    show_work: Some(true),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        st.sync_mode_and_model_from_manifest();
         assert!(st.is_coding_app());
         assert!(st.show_work_enabled());
         assert_eq!(st.available_modes().len(), 3);
+        assert_eq!(st.mode, "build");
     }
 
     #[test]
     fn handles_typed_forms_secrets_connectors_and_child_approvals() {
         let mut st = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
+            "tide-build".into(),
             "/tmp/repo".into(),
             Some("main".into()),
-            "glm-5.3-flash".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -5076,14 +5116,14 @@ mod tests {
     fn sanitizes_upstream_402_and_halts_retry_loop_immediately() {
         let mut st = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
+            "tide-build".into(),
             "/tmp/repo".into(),
             Some("main".into()),
-            "deepseek/deepseek-v4.1-flash".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
-        st.turns.push(TurnRecord::new(Some("bonjour".into())));
+        st.turns.push(TurnRecord::new(Some("hello".into())));
 
         st.reduce_sse_envelope(TideSseEnvelope {
             sse_id: None,
@@ -5142,7 +5182,7 @@ mod tests {
                 false
             )
             .as_deref(),
-            Some("Verification de l'architecture du runtime")
+            Some("Checking l'architecture du runtime")
         );
         // Streaming mid-word does not flicker partial words
         assert_eq!(

@@ -288,17 +288,7 @@ pub async fn run_interactive_tui(
     let local_git = detect_local_git_branch(Path::new(&cfg.workdir));
     let unread = load_persisted_unread(&cfg.agent);
 
-    let initial_model = cfg
-        .model
-        .clone()
-        .map(|m| {
-            if m == "glm-5.3-flash" {
-                "z-ai/glm-5.3-flash".to_string()
-            } else {
-                m
-            }
-        })
-        .unwrap_or_default();
+    let initial_model = cfg.model.clone().unwrap_or_default();
     let initial_mode = cfg.mode.clone().unwrap_or_else(|| "build".to_string());
 
     let mut state = AppState::new(
@@ -323,7 +313,7 @@ pub async fn run_interactive_tui(
 
     drain_pending_stdin(Duration::from_millis(20));
 
-    let mut banner_printed = true;
+    let mut banner_printed = false;
 
     let mut editor = ComposerEditor::new();
     editor.load_history(load_prompt_history());
@@ -383,16 +373,18 @@ pub async fn run_interactive_tui(
     let mut should_quit = false;
 
     while !should_quit {
-        if let Some(first_prompt) = pending_initial_prompt.take() {
-            dispatch_user_prompt(
-                &mut state,
-                &client,
-                first_prompt,
-                &mut active_stream_task,
-                &turn_tx,
-                &bg_tx,
-            );
-            dirty = true;
+        if banner_printed {
+            if let Some(first_prompt) = pending_initial_prompt.take() {
+                dispatch_user_prompt(
+                    &mut state,
+                    &client,
+                    first_prompt,
+                    &mut active_stream_task,
+                    &turn_tx,
+                    &bg_tx,
+                );
+                dirty = true;
+            }
         }
 
         // Execute any client tools requested by the agent (`open_file`, `open_diff`, `open_preview`, custom `ui.client_tools`)
@@ -9477,7 +9469,9 @@ fn handle_bg_event(
         BgEvent::GatewayModelsLoaded(models) => {
             if !models.is_empty() {
                 let on_tide_dev = is_tide_dev_runtime_url(client.base_url());
-                if on_tide_dev && !models.iter().any(|m| m == &state.model) {
+                if state.model.trim().is_empty()
+                    || (on_tide_dev && !models.iter().any(|m| m == &state.model))
+                {
                     let chosen = models[0].clone();
                     state.model = chosen.clone();
                     if let Some(ref conv_id) = state.conversation_id {
@@ -10219,8 +10213,8 @@ pub(crate) fn all_slash_commands(state: &AppState) -> Vec<SlashCommandSpec> {
     push(
         "/model",
         "Model",
-        "Select LLM model by provider family & thinking effort",
-        Some(state.model.clone()),
+        "Select gateway or agent model & thinking effort",
+        Some(state.model.clone()).filter(|m| !m.trim().is_empty()),
         "Alt+M",
         false,
         false,
@@ -12329,15 +12323,7 @@ pub(crate) fn filtered_files_for_purpose(
     base
 }
 
-pub(crate) const MODEL_PROVIDER_TABS: &[&str] = &[
-    "All",
-    "Recommended",
-    "Anthropic",
-    "OpenAI",
-    "Google",
-    "DeepSeek",
-    "Qwen/GLM/Kimi",
-];
+pub(crate) const MODEL_PROVIDER_TABS: &[&str] = &["All", "Agent", "Gateway"];
 
 pub(crate) fn filtered_model_list_by_tab(
     state: &AppState,
@@ -12346,29 +12332,10 @@ pub(crate) fn filtered_model_list_by_tab(
 ) -> Vec<(String, &'static str)> {
     filtered_model_list(state, query)
         .into_iter()
-        .filter(|(id, tag)| {
-            let low = id.to_lowercase();
-            match provider_tab {
-                1 => *tag == "app default" || *tag == "app" || *tag == "builtin",
-                2 => low.contains("claude") || low.contains("anthropic"),
-                3 => {
-                    low.contains("gpt")
-                        || low.contains("openai")
-                        || low.starts_with("o1")
-                        || low.starts_with("o3")
-                        || low.starts_with("o4")
-                }
-                4 => low.contains("gemini") || low.contains("google"),
-                5 => low.contains("deepseek"),
-                6 => {
-                    low.contains("qwen")
-                        || low.contains("glm")
-                        || low.contains("z-ai")
-                        || low.contains("kimi")
-                        || low.contains("moonshot")
-                }
-                _ => true,
-            }
+        .filter(|(_, tag)| match provider_tab {
+            1 => *tag == "app default" || *tag == "app",
+            2 => *tag == "gateway",
+            _ => true,
         })
         .collect()
 }
@@ -12412,17 +12379,6 @@ pub(crate) fn filtered_model_list(state: &AppState, query: &str) -> Vec<(String,
     for gm in &state.gateway_models {
         if !items.iter().any(|(x, _)| x == gm) {
             items.push((gm.clone(), "gateway"));
-        }
-    }
-    if items.is_empty() {
-        for fallback in [
-            "deepseek/deepseek-v4.1-flash",
-            "z-ai/glm-5.3-flash",
-            "z-ai/glm-5.3",
-            "qwen/qwen3.8-27b",
-            "moonshotai/kimi-k2.7-code",
-        ] {
-            items.push((fallback.to_string(), "builtin"));
         }
     }
     if !items.iter().any(|(x, _)| x == &state.model) && !state.model.trim().is_empty() {
@@ -12721,7 +12677,11 @@ pub(crate) fn build_doctor_rows(
         ok: signed_in,
         warn: !signed_in,
         label: "Account".into(),
-        detail: format!("{who} · model `{}`", state.model),
+        detail: if state.model.trim().is_empty() {
+            format!("{who} · no model configured")
+        } else {
+            format!("{who} · model `{}`", state.model)
+        },
     });
 
     rows.push(DoctorCheckRow {

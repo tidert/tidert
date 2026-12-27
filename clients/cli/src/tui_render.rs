@@ -3626,7 +3626,11 @@ pub(crate) fn build_drawer_card_content(
                         ),
                         (
                             "Active LLM Model (Enter to browse)",
-                            format!("{} ->", state.model),
+                            if state.model.trim().is_empty() {
+                                "none ->".to_string()
+                            } else {
+                                format!("{} ->", state.model)
+                            },
                             TIDE_CYAN,
                         ),
                     ];
@@ -4209,8 +4213,13 @@ pub(crate) fn build_drawer_card_content(
             let list_h = body_h.saturating_sub(2).max(1);
             let skip = selected.saturating_sub(list_h.saturating_sub(2));
             if filtered.is_empty() {
+                let empty_msg = if state.gateway_models.is_empty() && query.is_empty() {
+                    "  No models configured on the gateway yet. Add one in the tide dev dashboard."
+                } else {
+                    "  No matching models in this tab. Press Tab or Backspace."
+                };
                 rows.push(Line::from(Span::styled(
-                    "  No matching models in this family. Press Tab or Backspace.",
+                    empty_msg,
                     Style::default().fg(TIDE_MUTED),
                 )));
             } else {
@@ -7181,9 +7190,14 @@ fn render_status_bar(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
         left_items.push((Span::styled(" ", Style::default().bg(STATUS_BAR_BG)), None));
     }
 
+    let model_badge = if state.model.trim().is_empty() {
+        " ◆ no model ".to_string()
+    } else {
+        format!(" ◆ {} ", state.model)
+    };
     left_items.push((
         Span::styled(
-            format!(" ◆ {} ", state.model),
+            model_badge,
             Style::default()
                 .fg(Color::Rgb(226, 232, 240))
                 .bg(PILL_INACTIVE_BG)
@@ -7667,16 +7681,16 @@ mod tests {
     fn welcome_user_bubble_rollup_and_error_cards_align_exact_columns() {
         let _ = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
+            "tide-build".into(),
             "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "deepseek/deepseek-v4.1-flash".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
 
         let mut turn = TurnRecord::new(Some(
-            "Refactorise l'interface du terminal pour avoir le meme rendu propre que the desktop client.".into(),
+            "Refactor the terminal interface so it matches the desktop layout cleanly.".into(),
         ));
         turn.steps.push(AgentStepItem::Tool(ToolStepRecord {
             id: "call_1".into(),
@@ -7758,10 +7772,10 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "anthropic/claude-sonnet-4.6".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -7930,23 +7944,23 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "kimi-k2.7-code".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
 
         // 1. First completed turn with reasoning ONLY (zero tools) -> NO `+ 1 step` / `action` pill!
-        let mut t1 = TurnRecord::new(Some("Bonjour".into()));
+        let mut t1 = TurnRecord::new(Some("Hello".into()));
         t1.steps.push(AgentStepItem::Reasoning(ReasoningStepRecord {
             text: "User greeted me, respond politely.".into(),
             streaming: false,
             started_at: Instant::now(),
             duration_ms: Some(420),
         }));
-        t1.lead_in_text = "Bonjour Paul ! Comment puis-je t'aider ?".into();
+        t1.lead_in_text = "Hello Paul! How can I help you today?".into();
         t1.status = TurnLifecycle::Completed;
         state.turns.push(t1);
 
@@ -7956,7 +7970,7 @@ mod tests {
             .map(line_text)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(t1_joined.contains("Bonjour Paul !"));
+        assert!(t1_joined.contains("Hello Paul!"));
         assert!(
             !t1_joined.contains("Ctrl+O"),
             "Pure reasoning chat turn must not show a step rollup pill: {t1_joined}"
@@ -7965,7 +7979,7 @@ mod tests {
         // 2. Dispatching a second turn (`start_optimistic_turn_with_attachments`) anchors Turn 2 at row 1
         // of the chat stage, pushing Turn 1 & the Welcome Banner above the viewport and leaving open space below!
         state.start_optimistic_turn_with_attachments(
-            "Explique l'architecture du module streaming".into(),
+            "Explain the streaming module architecture".into(),
             Vec::new(),
         );
         assert!(state.anchor_latest_turn);
@@ -7979,13 +7993,13 @@ mod tests {
             .map(|x| term.backend().buffer()[(x, 1)].symbol())
             .collect();
         assert!(
-            row1.contains("Explique l'architecture du module streaming"),
+            row1.contains("Explain the streaming module architecture"),
             "Expected latest user prompt anchored right at top row 1, got: {row1:?}"
         );
 
         // 3. Stream several lines of assistant response -> user prompt stays pinned at the EXACT same top row 1!
         if let Some(last) = state.turns.last_mut() {
-            last.lead_in_text = "Voici l'architecture en trois couches :\n\n1. Stage plein ecran\n2. Ancre en haut\n3. Caret live".into();
+            last.lead_in_text = "Here is the three-layer architecture:\n\n1. Fullscreen stage\n2. Top anchor\n3. Live streaming".into();
         }
         term.draw(|f| render_inline_ui(f, &state, &ed, &PromptInterceptMode::Normal))
             .unwrap();
@@ -7993,7 +8007,7 @@ mod tests {
             .map(|x| term.backend().buffer()[(x, 1)].symbol())
             .collect();
         assert!(
-            row1_after.contains("Explique l'architecture du module streaming"),
+            row1_after.contains("Explain the streaming module architecture"),
             "User prompt must not jump vertically while streaming into open space: {row1_after:?}"
         );
 
@@ -8019,10 +8033,10 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "kimi-k2.7-code".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -8117,9 +8131,7 @@ mod tests {
         let status_row: String = (0..100)
             .map(|x| term.backend().buffer()[(x, status_y)].symbol())
             .collect();
-        let model_x = status_row
-            .find("kimi-k2.7-code")
-            .expect("model in status bar") as u16;
+        let model_x = status_row.find("qwen2.5:7b").expect("model in status bar") as u16;
         assert!(matches!(
             hit_test_click(model_x + 1, status_y),
             Some(ClickAction::OpenModelsDrawer)
@@ -8194,7 +8206,7 @@ mod tests {
 
         // Stream intermediate narration while turn is STILL running -> text MUST stay INSIDE the live working card
         // (between `╭` and `╰`) and NEVER spill outside / collapse the card between tool calls!
-        live_turn.trailing_text = "Je vais maintenant verifier clippy.".into();
+        live_turn.trailing_text = "Now checking clippy warnings.".into();
         let mid_lines: Vec<String> =
             render_turn_lines(&live_turn, 1, 100, true, false, "◐", 4, true)
                 .into_iter()
@@ -8210,7 +8222,7 @@ mod tests {
             .expect("bottom border");
         let note_pos = mid_lines
             .iter()
-            .position(|l| l.contains("Je vais maintenant verifier clippy."))
+            .position(|l| l.contains("Now checking clippy warnings."))
             .expect("intermediate note inside card");
         assert!(
             note_pos > top_border_pos && note_pos < bot_border_pos,
@@ -8218,8 +8230,8 @@ mod tests {
             mid_lines.join("\n")
         );
 
-        // Turn finishes (`TurnLifecycle::Completed`) -> card auto-folds (`se replie`) and final prose settles cleanly below!
-        live_turn.trailing_text = "Tous les tests passent.".into();
+        // Turn finishes (`TurnLifecycle::Completed`) -> card auto-folds and final prose settles cleanly below!
+        live_turn.trailing_text = "All tests passed.".into();
         live_turn.status = TurnLifecycle::Completed;
         let settled_lines: Vec<String> =
             render_turn_lines(&live_turn, 1, 100, true, false, "◐", 5, true)
@@ -8233,7 +8245,7 @@ mod tests {
             .expect("folded bottom border");
         let final_pos = settled_lines
             .iter()
-            .position(|l| l.contains("Tous les tests passent."))
+            .position(|l| l.contains("All tests passed."))
             .expect("final response below folded card");
         assert!(
             !settled_joined.contains("live output")
@@ -8255,6 +8267,69 @@ mod tests {
                 && reopened_joined.contains("Click / Ctrl+O")
                 && !reopened_joined.contains("BASH"),
             "Completed or reopened tool-only turn must default to folded summary card: {reopened_joined}"
+        );
+    }
+
+    #[test]
+    fn renders_zero_fallback_models_and_empty_model_state_cleanly() {
+        use crate::tui::filtered_model_list;
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+        use std::collections::BTreeSet;
+
+        let mut state = AppState::new(
+            "http://127.0.0.1:8000/v1".into(),
+            "tide-build".into(),
+            "/tmp/repo".into(),
+            Some("main".into()),
+            String::new(),
+            "build".into(),
+            BTreeSet::new(),
+        );
+
+        // 1. Zero built-in / vendor fallback models when gateway has none configured yet
+        assert!(filtered_model_list(&state, "").is_empty());
+
+        let ed = ComposerEditor::new();
+        let mut term = Terminal::new(TestBackend::new(100, 26)).unwrap();
+        term.draw(|f| render_inline_ui(f, &state, &ed, &PromptInterceptMode::Normal))
+            .unwrap();
+        let status_row: String = (0..100)
+            .map(|x| term.backend().buffer()[(x, 25)].symbol())
+            .collect();
+        assert!(
+            status_row.contains("no model"),
+            "Status bar must display `no model` when gateway has none: {status_row:?}"
+        );
+
+        let (_, empty_drawer) = build_drawer_card_content(
+            &state,
+            &ed,
+            &ActiveDrawer::Models {
+                selected: 0,
+                query: String::new(),
+                provider_tab: 0,
+            },
+            100,
+            14,
+        );
+        let empty_joined = empty_drawer
+            .iter()
+            .map(line_text)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(empty_joined.contains("No models configured on the gateway yet"));
+
+        // 2. Once gateway models arrive, ONLY gateway models appear
+        state.gateway_models = vec!["qwen2.5:7b".into(), "llama3.2".into()];
+        state.model = "qwen2.5:7b".into();
+        let listed = filtered_model_list(&state, "");
+        assert_eq!(
+            listed,
+            vec![
+                ("qwen2.5:7b".to_string(), "gateway"),
+                ("llama3.2".to_string(), "gateway"),
+            ]
         );
     }
 }

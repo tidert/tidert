@@ -1577,14 +1577,15 @@ mod tests {
 
     #[test]
     fn renders_tables_alerts_checklists_and_code_fences() {
-        let md = "# Blueprint\n\n> [!IMPORTANT]\n> Zero mouse tracking enabled.\n\n| Layer | Tech |\n| --- | --- |\n| TUI | Ratatui |\n\n- [x] Escape filter\n- [ ] Live test\n\n```rust\npub fn greet(name: &str) -> usize {\n    // Return greeting length\n    let count = 42;\n    println!(\"Bonjour {name}\");\n    count\n}\n```\n\n```diff\n-old\n+new\n```";
+        let md = "# Blueprint\n\n> [!IMPORTANT]\n> Zero mouse tracking enabled.\n\n| Layer | Tech |\n| --- | --- |\n| TUI | Ratatui |\n\n- [x] Escape filter\n- [ ] Live test\n\n```rust\npub fn greet(name: &str) -> usize {\n    // Return greeting length\n    let count = 42;\n    println!(\"Hello {name}\");\n    count\n}\n```\n\n```diff\n-old\n+new\n```";
         let lines = render_markdown_lines(md, 84);
         assert!(lines.len() >= 18);
     }
 
     #[test]
     fn inline_prose_keywords_use_matte_highlight_without_neon_glare() {
-        let prose = "Le fichier `tui.rs` utilise `AppState` et **Ratatui** pour un rendu fluide.";
+        let prose =
+            "The file `tui.rs` uses `AppState` and **Ratatui** for smooth terminal rendering.";
         let lines = render_markdown_lines(prose, 54);
         assert!(lines.len() >= 2);
         let mut saw_inline_code = false;
