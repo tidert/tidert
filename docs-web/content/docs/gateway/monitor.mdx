@@ -85,6 +85,8 @@ instance shares its part through the database only while someone is watching,
 and the view adds them up. The Sessions page lists every conversation, and
 Usage every request.
 
+![Live: calls in progress, calls per minute, errors and the conversations at work](/video/gateway/clip-live.mp4)
+
 Before the first call, the Overview says what is missing. With no provider or
 no model yet, it leads back to the setup. Once both exist, it gives the two
 ways to make a first call, from code with `curl` or from an agent with `tide`,
@@ -115,11 +117,11 @@ times, in how many conversations and for how many users, and since when. Each
 cause can be marked resolved; if it fails again after that, it shows as
 **Regressed**. **Latest** opens the last trace where it happened.
 
-![The Failures tab: failed steps grouped by cause](/img/gateway/traces-failures.webp)
+![The Failures tab: failed steps grouped by cause, each cause opening on its failures](/video/gateway/clip-failures.mp4)
 
 ### One trace
 
-![A trace: the waterfall of model and tool calls, with cost and context size](/img/gateway/trace.webp)
+![A trace: the waterfall of model and tool calls, a failed tool call opened, then the context and the cost of the turn](/video/gateway/clip-trace.mp4)
 
 The header sums the turn and points out what stands out: failures, a tool
 called many times, the share of input read from cache, the peak context and the

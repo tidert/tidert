@@ -11,25 +11,14 @@ const scrollTo = (re) => `
   document.querySelector("main")?.scrollBy(0, -16);
   await sleep(1200);
 `;
-const palette = (query) => `
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
-  await sleep(600);
-  const input = document.querySelector('[role="dialog"] input');
-  if (!input) throw new Error("the command palette did not open");
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(query).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)});
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  await sleep(800);
-`;
 const dialog = (button) => ({ act: `await click("button", ${button});`, clip: '[role="dialog"]', pad: 0, wait: 1000 });
 
 export const shots = [
   { name: "overview", path: "/" },
   { name: "traces", path: "/traces" },
-  { name: "trace", path: "/traces/{trace}" },
   { name: "trace-context", path: "/traces/{trace}", act: `await click("[role=tab]", /^Context/);` },
   { name: "trace-cost", path: "/traces/{trace}", act: `await click("[role=tab]", /^Cost/);` },
   { name: "traces-tools", path: "/traces?view=tools&period=7d" },
-  { name: "traces-failures", path: "/traces?view=failures&period=7d" },
   { name: "sessions", path: "/sessions" },
   { name: "session", path: "/sessions/{session}" },
   { name: "session-2", path: "/sessions/{session}", act: scrollTo("/^Context/i") },
@@ -40,7 +29,6 @@ export const shots = [
   { name: "apps", path: "/apps" },
   { name: "app", path: "/apps/support-assistant" },
   { name: "datasets", path: "/datasets" },
-  { name: "palette", path: "/", act: palette("gpt"), clip: '[role="dialog"]', pad: 24 },
   { name: "providers", path: "/providers" },
   { name: "credentials", path: "/credentials" },
   { name: "categories", path: "/credentials", act: `await click('[role="tab"]', /^Tiers/);` },
@@ -50,7 +38,6 @@ export const shots = [
   { name: "api-keys", path: "/api-keys" },
   { name: "alerts", path: "/alerts" },
   { name: "pivot", path: "/pivot" },
-  { name: "compare", path: "/compare" },
   { name: "experiments", path: "/experiments" },
   { name: "audit", path: "/audit" },
   { name: "settings", path: "/settings" },

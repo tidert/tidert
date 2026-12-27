@@ -4903,7 +4903,7 @@ The sign-in screen offers what `config.json` enables:
 
 ## Find your way around
 
-![Search with Ctrl K: pages, users, models and apps](/img/gateway/palette.webp)
+![Search with Ctrl K: type a model name and open it](/video/gateway/clip-search.mp4)
 
 The sidebar groups the pages in four parts:
 
@@ -5011,7 +5011,7 @@ variable is set.
 Source: https://tidert.dev/docs/gateway/gateway-index
 ========================================================================
 
-![The gateway dashboard: spend, calls, failures, latency, tokens, cache, users and tool calls over the last 30 days](/img/gateway/overview.webp)
+![A tour of the gateway dashboard: the Overview, a trace and what it cost, sessions, usage and Compare](/video/gateway/tour.mp4)
 
 ## What it does
 
@@ -5604,6 +5604,8 @@ instance shares its part through the database only while someone is watching,
 and the view adds them up. The Sessions page lists every conversation, and
 Usage every request.
 
+![Live: calls in progress, calls per minute, errors and the conversations at work](/video/gateway/clip-live.mp4)
+
 Before the first call, the Overview says what is missing. With no provider or
 no model yet, it leads back to the setup. Once both exist, it gives the two
 ways to make a first call, from code with `curl` or from an agent with `tide`,
@@ -5634,11 +5636,11 @@ times, in how many conversations and for how many users, and since when. Each
 cause can be marked resolved; if it fails again after that, it shows as
 **Regressed**. **Latest** opens the last trace where it happened.
 
-![The Failures tab: failed steps grouped by cause](/img/gateway/traces-failures.webp)
+![The Failures tab: failed steps grouped by cause, each cause opening on its failures](/video/gateway/clip-failures.mp4)
 
 ### One trace
 
-![A trace: the waterfall of model and tool calls, with cost and context size](/img/gateway/trace.webp)
+![A trace: the waterfall of model and tool calls, a failed tool call opened, then the context and the cost of the turn](/video/gateway/clip-trace.mp4)
 
 The header sums the turn and points out what stands out: failures, a tool
 called many times, the share of input read from cache, the peak context and the
@@ -5844,7 +5846,7 @@ CSV or JSON. The presets are the questions people ask most.
 
 ### Compare
 
-![Compare: re-price past traffic on other models](/img/gateway/compare.webp)
+![Compare: past traffic re-priced on other models, then speed and reliability per provider](/video/gateway/clip-compare.mp4)
 
 Pick the model you use today and up to 20 others: the gateway reprices every
 call that model really served in the period with each candidate's prices, the

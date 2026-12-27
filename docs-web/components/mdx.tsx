@@ -11,8 +11,25 @@ import { TypeTable } from 'fumadocs-ui/components/type-table';
 type ImgProps = Omit<ComponentProps<'img'>, 'src'> & { src?: unknown };
 
 function themed(src: string) {
-  const dark = src.replace(/\.(webp|png|jpg)$/, '-dark.$1');
+  const dark = src.replace(/\.(webp|png|jpg|mp4)$/, '-dark.$1');
   return dark !== src && src.startsWith('/') && fs.existsSync(path.join(process.cwd(), 'public', dark)) ? dark : null;
+}
+
+function Video({ src, alt, className }: { src: string; alt?: string; className?: string }) {
+  return (
+    <video src={src} aria-label={alt} title={alt} autoPlay muted loop playsInline preload="metadata" className={`my-6 h-auto max-w-full rounded-lg ${className ?? ''}`} />
+  );
+}
+
+function Clip({ src, alt }: { src: string; alt?: string }) {
+  const dark = themed(src);
+  if (!dark) return <Video src={src} alt={alt} />;
+  return (
+    <>
+      <Video src={src} alt={alt} className="dark:hidden" />
+      <Video src={dark} alt={alt} className="hidden dark:block" />
+    </>
+  );
 }
 
 function ThemedImage({ src, className, alt, ...rest }: ImgProps) {
@@ -32,6 +49,7 @@ export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
     img: ThemedImage,
+    Clip,
     BookOpen,
     Mermaid,
     Endpoint,
