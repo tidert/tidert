@@ -139,7 +139,7 @@ export function DeltaLine({ change, period, before, inline = false, compact = fa
     }
   }
   return (
-    <span title={title} className={cn("min-w-0 items-center gap-1.5 text-xs", inline ? "inline-flex" : "mt-1 flex")}>
+    <span title={title} className={cn("min-w-0 items-center gap-1.5 text-xs", inline ? "inline-flex" : "mt-1 flex", compact && "overflow-hidden whitespace-nowrap [&>span]:truncate")}>
       {body}
       {versus && !inline && !compact && change.kind !== "unknown" && change.kind !== "few" && <span className="truncate text-muted-foreground">{versus}</span>}
     </span>
