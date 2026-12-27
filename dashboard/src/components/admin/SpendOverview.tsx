@@ -112,14 +112,16 @@ export function SpendOverview({ period, attention, live }: { period: Period; att
           compact
           label="Tokens"
           value={t ? count(t.tokens_total) : "—"}
-          hint={(t && tokenParts(t)) ?? period.label}
+          hint={(t && tokenParts(t, true)) ?? period.label}
+          title={t && tokenParts(t)}
           delta={<DeltaLine compact period={period} {...delta(t?.tokens_total, b?.tokens_total, { better: "neutral", format: count })} />}
         />
         <StatCard
           compact
           label="From cache"
           value={t?.cache_hit_rate !== undefined ? `${Math.round(t.cache_hit_rate * 100)}%` : "—"}
-          hint={t?.cache_read_tokens !== undefined ? `${count(t.cache_read_tokens)} input tokens` : period.label}
+          hint={t?.cache_read_tokens !== undefined ? `${count(t.cache_read_tokens)} tokens` : period.label}
+          title={t?.cache_read_tokens !== undefined ? `${count(t.cache_read_tokens)} input tokens read from the provider's cache` : undefined}
           accent={t?.cache_hit_rate === undefined ? undefined : t.cache_hit_rate >= 0.5 ? "accent" : t.cache_hit_rate > 0 ? "warning" : undefined}
           delta={<DeltaLine compact period={period} {...delta(t?.cache_hit_rate, b?.cache_hit_rate, { better: "up", rate: true, sample, minSample: 20, format: (v) => `${Math.round(v * 100)}%` })} />}
         />
