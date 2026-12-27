@@ -11,7 +11,7 @@ export default function Page() {
       <ul className="flex flex-wrap gap-2">
         {getTags().map(([t, n]) => (
           <li key={t}>
-            <Link href={`/blog/tags/${t}`} className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm hover:border-fd-primary/40">
+            <Link href={`/blog/tags/${t}`} className="inline-flex items-center gap-2 rounded-full bg-(--tide-soft) px-3.5 py-1.5 text-sm hover:bg-(--tide-soft-hover)">
               {t}
               <span className="text-fd-muted-foreground">{n}</span>
             </Link>
