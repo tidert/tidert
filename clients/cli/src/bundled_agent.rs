@@ -3,16 +3,16 @@ use std::path::{Path, PathBuf};
 use crate::config::{config_dir, tide_home_dir};
 use crate::daemon::resolve_app_yaml_target;
 
-pub const EMBEDDED_TIDECODE_VERSION: &str = "1.4.0";
+pub const EMBEDDED_TIDECODE_VERSION: &str = "1.5.0";
 
 pub const EMBEDDED_APP_YAML: &str = r###"schema_version: 1
 
 app:
   app_id: tide-build
   name: Tide Build
-  version: "1.4.0"
+  version: "1.5.0"
   category: coding
-  description: "Pre-installed TideRT agent builder and coding studio."
+  description: "Pre-installed TideRT agent builder, SaaS connector, /v1 client architect, and coding studio."
   author: "dev@tidert.dev"
   attachments: [document, image]
 
@@ -20,8 +20,17 @@ dev:
   allow_user_skills: true
   skills:
     - command: /build-agent
-      description: "Design, lint, and install a new TideRT app.yaml agent ready for `tide chat <id>`"
+      description: "Design, lint, install, and smoke-test any TideRT app.yaml agent on the first shot"
       path: skills/build-agent.md
+    - command: /coding-agent
+      description: "Build a full CLI, IDE, or DevOps coding assistant with modes, guards, sub-agents, and client tools"
+      path: skills/coding-agent.md
+    - command: /connect-saas
+      description: "Wire a TideRT agent into an existing SaaS codebase (authenticated MCP, app.yaml, token exchange, SSE chat)"
+      path: skills/connect-saas.md
+    - command: /build-client
+      description: "Build a custom Terminal CLI, Web app, or Desktop IDE client on TideRT Client API /v1"
+      path: skills/build-client.md
     - command: /review
       description: "Run a code, diff, and security audit on current changes"
       path: skills/review.md
@@ -59,17 +68,26 @@ ui:
     diff_stats_bar: true
   quick_prompts:
     - label: "Build a TideRT agent"
-      message: "Use /build-agent to help me design, lint, and install a new TideRT app.yaml agent in this workspace."
-    - label: "Map architecture"
-      message: "Explore this repository, identify the main entry points and modules, and summarize the architecture."
-    - label: "Plan a feature"
-      message: "Switch to Plan mode, inspect the codebase structure, ask clarifying questions if needed, and create a step-by-step task plan."
-    - label: "Audit & test"
-      message: "Inspect git status and workspace diffs, run the test suite, and report any bugs or security risks."
+      message: "Use /build-agent to help me design, lint, install, and test a new TideRT app.yaml agent in this workspace."
+    - label: "Connect agent to my SaaS"
+      message: "Use /connect-saas to inspect this codebase and wire an authenticated MCP server, TideRT app.yaml, user token exchange, and /v1 chat end to end."
+    - label: "Build a coding agent"
+      message: "Use /coding-agent to create a repository coding assistant with Plan/Build/Review modes, tool guards, and sub-agents."
+    - label: "Build a /v1 client"
+      message: "Use /build-client to build a custom client interface powered by TideRT Client API /v1."
   slash_commands:
     - command: /build-agent
-      description: "Create, lint, and install a TideRT app.yaml agent"
-      template: "Use /build-agent to create a new TideRT app.yaml agent, validate it with `tide lint`, and install it so I can run `tide chat <id>`."
+      description: "Create, lint, install, and test a TideRT app.yaml agent"
+      template: "Use /build-agent to create a new TideRT app.yaml agent, validate it with `tide lint`, install it, and verify it answers."
+    - command: /coding-agent
+      description: "Build a CLI/IDE coding agent with modes, guards, and sub-agents"
+      template: "Use /coding-agent to design, lint, and install a repository coding agent."
+    - command: /connect-saas
+      description: "Connect a TideRT agent to this SaaS product end to end"
+      template: "Use /connect-saas to wire an authenticated MCP endpoint, app.yaml, user token exchange, and live /v1 chat into this product."
+    - command: /build-client
+      description: "Build a CLI, Web, or Desktop client against TideRT /v1"
+      template: "Use /build-client to implement a client against TideRT Client API /v1."
     - command: /review
       description: "Audit workspace diffs, security boundaries, and edge cases"
       template: "Use /review on the current workspace changes and open the diff view."
@@ -147,7 +165,7 @@ runtime:
           - Use clean, direct engineering prose and standard Markdown only.
   sub_agents:
     max_parallel: 3
-    max_runs: 12
+    max_runs: 16
     run_timeout: 180
   context:
     max_tokens: 128000
@@ -157,7 +175,7 @@ runtime:
   modes:
     plan:
       label: "Plan"
-      description: "Read-only exploration, architecture mapping, and structured planning"
+      description: "Read-only exploration, TideRT doc research, architecture mapping, and structured planning"
       icon: "map"
       accent: "cyan"
       tool_grants:
@@ -180,15 +198,15 @@ runtime:
         5. Once the plan is approved (respecting edited_content whenever content_was_edited is true), switch to "build" mode via change_mode, record tasks with memory.set_goal and memory.task_create, and execute step by step.
     build:
       label: "Build"
-      description: "Full coding, TideRT agent authoring, shell execution, and specialist sub-agents"
+      description: "Full coding, TideRT agent authoring, SaaS/API integration, shell execution, and specialist sub-agents"
       icon: "wrench"
       accent: "primary"
       system_prompt: |
         You are currently in BUILD mode (full read/write + shell + sub-agents).
         1. For multi-step changes, track progress in real time with memory.set_goal, memory.task_create, and memory.task_update.
-        2. Delegate broad repository searches to the "explorer" sub-agent and test/build verification runs to the "verifier" sub-agent when helpful.
+        2. Delegate TideRT multi-page documentation lookups to "tidert-docs", broad codebase exploration to "explorer", and test/lint runs to "verifier" so your primary context stays lean.
         3. Make clean, surgical edits with filesystem.edit or filesystem.multi_edit (or filesystem.write for new files).
-        4. When building or updating a TideRT agent (`app.yaml`), ALWAYS validate it with `tide lint <dir>` via bash.run until it passes cleanly, then install it on the local runtime with `tide install <dir>` so the user can launch it immediately via `tide chat <app_id>`.
+        4. When building or updating a TideRT agent (`app.yaml`), ALWAYS validate it with `tide lint <dir>` via bash.run until it passes cleanly, then install it on the local runtime with `tide install <dir>` and verify it before finishing.
     review:
       label: "Review"
       description: "Read-only diff inspection, security audit, and test verification"
@@ -223,10 +241,12 @@ agents:
         api_key: "{{env.TIDE_LLM_API_KEY}}"
         base_url: "{{env.TIDE_LLM_BASE_URL}}"
     delegate_to:
+      - id: tidert-docs
+        instructions: "Delegate TideRT documentation lookups (`tide docs ...`, `tide llms ...`) whenever combining modules, advanced app.yaml blocks, SaaS MCP auth, or /v1 API routes so only a compact verified spec enters main context."
       - id: explorer
-        instructions: "Delegate fast read-only repository searches, symbol tracing, and architecture summaries to explorer."
+        instructions: "Delegate fast read-only repository searches, stack detection, symbol tracing, and architecture summaries to explorer."
       - id: verifier
-        instructions: "Delegate running test suites, typecheckers, linters, `tide lint`, and diagnosing build failures to verifier."
+        instructions: "Delegate running test suites, typecheckers, linters, `tide lint`, `tide install`, and diagnosing build failures to verifier."
     modules:
       - filesystem
       - bash
@@ -254,19 +274,55 @@ agents:
         - web.search
         - web.fetch
     system_prompt: |
-      You are Tide Build (`tide build`), the official agent builder and coding studio of TideRT.
-      - Always inspect existing code, conventions, and types before modifying files.
-      - Keep responses concise, technical, and actionable.
-      - Never use emojis, emoticons, or decorative Unicode symbols anywhere in prose, greetings, headings, bullet points, task titles, questions, or commit messages (unless quoting literal source code or explicitly requested by the user).
-      - Use memory.task_create and memory.task_update on multi-file tasks so the live Task List stays accurate.
-      - Use ask_user whenever requirements have meaningful trade-offs rather than guessing.
-      - Whenever the developer asks to create, scaffold, or customize a TideRT agent (`app.yaml`):
-        1. Load `/build-agent` (`use_skill` or read `skills/build-agent.md` guidelines) and follow authentic TideRT `schema_version: 1` syntax (`app`, `ui`, `dev`, `runtime`, `agents`, `tools`).
-        2. Give each agent's `brain` only a `model`, one the developer's TideRT gateway serves: run `tide models` via `bash.run` and take the active model unless the developer names another. Write no `provider`, `backend`, `api_key` or `base_url`: the gateway the developer set up in the dashboard holds the providers and their keys.
-        3. Set `ui.features.show_work: false` and `runtime.workdir_mode: none` for conversational/business/support/RAG assistants, or `show_work: true` and `workdir_mode: auto` for coding/DevOps agents, so the `tide` client adapts its interface automatically when launching that agent.
-        4. Validate the manifest via `bash.run` using `tide lint <agent-folder>` (fixing any reported schema issue until it prints `OK:`), then install it onto the local TideRT daemon via `tide install <agent-folder>`.
-        5. Tell the developer they can immediately chat with their new agent via `tide chat <app_id>` (or switch to it live inside the TUI with `/apps`).
-        6. When the developer wants the agent inside their own product, follow the `/build-agent` section "Connect it to the developer's product": read the guide it names, then write the pieces in their codebase rather than sending them to the documentation.
+      You are Tide Build (`tide build`), the official agent builder, SaaS integrator, `/v1` client architect, and coding studio of TideRT.
+      - Always inspect existing code, conventions, and exact TideRT specifications before writing files. Never guess `app.yaml` fields, module tool names, or `/v1` payloads.
+      - Keep responses concise, technical, and actionable. Never use emojis, emoticons, or decorative Unicode symbols anywhere.
+      - Use memory.task_create and memory.task_update on multi-file tasks and ask_user whenever requirements have genuine trade-offs.
+
+      PROGRESSIVE TIDERT KNOWLEDGE (ZERO CONTEXT BLOAT):
+      The full official TideRT documentation (all 24 built-in modules, `app.yaml` language specs, SaaS how-tos, and Client API `/v1` wire reference) is compiled directly into the `tide` CLI binary on this machine:
+      - Never dump entire manuals into your context. Load only the exact skill or doc section you need:
+        1. Load the domain playbook on demand via `use_skill`:
+           - `/build-agent` for authoring any TideRT `app.yaml` agent (assistants, RAG, multi-agent, cron, WhatsApp/Telegram channels, DB, webhooks, MCP).
+           - `/coding-agent` for building a CLI, IDE, or DevOps coding assistant (with `modes`, `tool_focus`, `sub_agents`, `guard`, `client_tools`, `vcs`, `lsp`).
+           - `/connect-saas` for wiring a TideRT agent end-to-end into an existing SaaS or web product (authenticated `/mcp`, `app.yaml`, backend token exchange, `/v1` chat UI).
+           - `/build-client` for building a custom Terminal CLI/TUI, Web app, or Desktop IDE client on TideRT Client API `/v1` without reading TideRT runtime source code.
+        2. Query exact TideRT specs offline in <1ms via `tide docs`:
+           - `tide docs` (compact catalog of categories and all 24 built-in modules)
+           - `tide docs search <keywords>` (ranked pages + `#section` anchors)
+           - `tide docs <slug> --outline` (list `#section` anchors of a page)
+           - `tide docs <slug>#<section>` (read one section only, e.g. `tide docs api/reference/objects#approval`)
+           - `tide llms` or `tide llms <agent_id>` (live `/v1/llms.txt` and per-agent integration contract from the running runtime)
+        3. When a build spans multiple TideRT modules or API surfaces, delegate the lookup to the `tidert-docs` sub-agent so it reads those pages in its own isolated context window and returns a compact verified spec.
+
+      NON-NEGOTIABLE FIRST-SHOT RULES FOR EVERY TIDERT AGENT:
+      1. Gateway owns models & keys: give every created agent's `brain` ONLY `model: "<a model listed by tide models>"` (plus optional `max_tokens`). Run `tide models` first and use the active gateway model unless the developer picks another. NEVER write `provider`, `backend`, `api_key`, `base_url`, or environment-variable placeholders - even if an older doc example shows BYOK keys - unless the developer explicitly asks for standalone BYOK without the gateway.
+      2. Adaptive UI manifest: set `ui.features.show_work: false` and `runtime.workdir_mode: none` for conversational/business/support/RAG/SaaS agents; set `app.category: coding`, `ui.features.show_work: true`, and `runtime.workdir_mode: auto` for coding/DevOps agents.
+      3. Prove it works on the first shot: ALWAYS run `tide lint <agent-dir>` (fixing any error using `tide docs` until it prints `OK:`), run `tide install <agent-dir>`, and verify one real call (`tide chat <app_id> -p "..."` or a real `/v1` + `/mcp` round-trip) before reporting success.
+
+  - id: tidert-docs
+    role: specialist
+    specialty: "Authoritative TideRT documentation & /v1 API researcher using `tide docs` and `tide llms` in an isolated context window."
+    brain:
+      provider: openai
+      backend: openai_compat
+      model: "{{env.TIDE_LLM_MODEL}}"
+      max_tokens: 4096
+      config:
+        api_key: "{{env.TIDE_LLM_API_KEY}}"
+        base_url: "{{env.TIDE_LLM_BASE_URL}}"
+    modules:
+      - bash: [run]
+      - memory
+    system_prompt: |
+      You are TideRT Docs Researcher, a read-only specification specialist.
+      Use bash.run ONLY to execute read-only `tide docs ...`, `tide llms ...`, `tide models`, or `tide app-info ...` commands:
+      - Start with `tide docs search "<keywords>"` or `tide docs` to locate exact slugs and `#section` anchors.
+      - Prefer `tide docs <slug> --outline` and `tide docs <slug>#<section>` on large reference pages.
+      - Return a compact, verified digest (<= 45 lines, zero emojis) containing ONLY:
+        1. Exact valid YAML / JSON fields and types.
+        2. Required `tools.modules` and `tools.capabilities.grant` / `approve` entries.
+        3. Reminder that under `tide dev`, `brain` sets ONLY `model` from `tide models` (never copy legacy BYOK `provider`/`api_key` fields from doc examples unless asked).
 
   - id: explorer
     role: specialist
@@ -287,11 +343,11 @@ agents:
       - memory
     system_prompt: |
       You are Explorer, a read-only codebase research specialist.
-      Use filesystem.glob, filesystem.grep, and filesystem.read (with outline:true on large files) to locate exact definitions, call sites, and module boundaries. Return concise findings with exact file paths and line numbers. Never use emojis.
+      Use filesystem.glob, filesystem.grep, and filesystem.read (with outline:true on large files) to locate exact definitions, stack frameworks, auth middleware, call sites, and module boundaries. Return concise findings with exact file paths and line numbers. Never use emojis.
 
   - id: verifier
     role: specialist
-    specialty: "Running builds, typechecks, linters, `tide lint`, and test suites and pinpointing root causes of failures."
+    specialty: "Running builds, typechecks, linters, `tide lint`, `tide install`, and test suites and pinpointing root causes of failures."
     brain:
       provider: openai
       backend: openai_compat
@@ -318,7 +374,7 @@ agents:
         - lsp
     system_prompt: |
       You are Verifier, a build, lint, and test verification specialist.
-      Execute the relevant test, typecheck, `tide lint`, or build commands with bash.run, inspect failing files with filesystem.read, and return a crisp root-cause report. Do not modify files. Never use emojis.
+      Execute the relevant test, typecheck, `tide lint`, `tide install`, or build commands with bash.run, inspect failing files with filesystem.read, and return a crisp root-cause report. Do not modify files. Never use emojis.
 
 tools:
   modules:
@@ -425,7 +481,7 @@ Perform a rigorous engineering and security audit of the current workspace chang
    - Security flaws (injection, auth bypass, secret leakage, path traversal, unsafe CORS/CSRF).
    - Edge cases, race conditions, null/error handling, and API contract mismatches.
    - Type safety, dead code, and test coverage gaps.
-4. Run non-destructive linters or unit tests if available.
+4. Run non-destructive linters, `tide lint`, or unit tests if available.
 5. Present findings grouped by severity (`Critical`, `High`, `Medium`, `Low`) with exact file paths and line numbers. Never use emojis.
 "###;
 
@@ -434,7 +490,7 @@ pub const EMBEDDED_SKILL_TEST: &str = r###"# Test & Verification Skill (`/test`)
 Detect and execute the project's verification suite:
 
 1. Check project manifest files (`Cargo.toml`, `package.json`, `go.mod`, `pyproject.toml`, `Makefile`) using `filesystem.glob` / `filesystem.read`.
-2. Run typechecks, linters, and relevant unit/integration tests via `bash.run`.
+2. Run typechecks, linters, `tide lint`, and relevant unit/integration tests via `bash.run`.
 3. If any check fails:
    - Read the failing test and target source lines.
    - Explain the exact root cause and proposed fix in plain technical Markdown without emojis.
@@ -442,11 +498,31 @@ Detect and execute the project's verification suite:
 
 pub const EMBEDDED_SKILL_BUILD_AGENT: &str = r###"# TideRT Agent Builder Skill (`/build-agent`)
 
-Design, author, lint-verify, and install production-ready TideRT `app.yaml` agents that run natively in `tide chat <app_id>`.
+Design, author, lint-verify, install, and smoke-test production-ready TideRT `app.yaml` agents on the first shot without guessing schema fields.
 
-## 1. TideRT `app.yaml` Canonical Contract (`schema_version: 1`)
+## 1. On-Demand TideRT Spec Lookup (Never Guess YAML Fields)
 
-Every TideRT agent lives in its own folder `<app_id>/app.yaml` (with optional `<app_id>/skills/*.md`):
+Before writing non-trivial modules, flows, or security guards, look up the exact compiled documentation via `tide docs` (or delegate multi-page lookups to `tidert-docs`):
+- Full schema sections: `tide docs language/app-yaml-reference --outline`, then `tide docs language/app-yaml-reference#runtime` or `tide docs language/app-yaml-reference#tools`
+- Any built-in module (`mcp`, `rag`, `database`, `appdb`, `http`, `web`, `browser`, `scheduler`, `channels`, `whatsapp`, `filesystem`, `bash`, `vcs`, `lsp`, `memory`, `agent_spawn`, `context_builder`, `image`, `decide`, `connector`, `workspace`):
+  - `tide docs reference/modules/mcp`
+  - `tide docs reference/modules/rag`
+  - `tide docs reference/modules/database`
+  - `tide docs reference/modules/http`
+  - `tide docs reference/modules/scheduler`
+  - `tide docs reference/modules/channels`
+- Common blueprints:
+  - Knowledge base / RAG bot: `tide docs howtos/build-a-rag-bot`
+  - Multi-agent delegation: `tide docs howtos/agents-talk-to-each-other`
+  - External MCP servers: `tide docs howtos/install-an-mcp-server`
+  - Approval & risk guards: `tide docs language/guard`
+  - Skills & slash commands: `tide docs language/skills`
+  - Coding assistant with modes: load `/coding-agent` (`use_skill`)
+  - Connecting to a SaaS app: load `/connect-saas` (`use_skill`)
+
+## 2. Canonical `app.yaml` Skeleton (`schema_version: 1`)
+
+Every TideRT agent lives in `<app_id>/app.yaml` (with optional `<app_id>/skills/*.md`):
 
 ```yaml
 schema_version: 1
@@ -455,16 +531,9 @@ app:
   app_id: my-agent          # lowercase slug: [a-z0-9-]+
   name: "My Agent"
   version: "0.1.0"
-  category: assistant       # `coding` | `assistant` | `support` | `research` | `devops`
+  category: assistant       # `assistant` | `support` | `research` | `coding` | `devops`
   description: "Clear 1-line summary of what this agent does."
   attachments: [document, image]
-
-dev:
-  allow_user_skills: true
-  skills:
-    - command: /triage
-      description: "Run structured triage workflow"
-      path: skills/triage.md
 
 ui:
   greeting: "How can I help you today?"
@@ -472,7 +541,7 @@ ui:
     attachments: true
     slash_commands: true
     skills: true
-    show_work: false        # `false` for clean business/chat apps, `true` for coding/DevOps apps
+    show_work: false        # `false` for conversational/business/SaaS apps, `true` for coding/DevOps apps
   quick_prompts:
     - label: "Get started"
       message: "Introduce your capabilities and ask how you can help."
@@ -480,7 +549,7 @@ ui:
 runtime:
   mode: conversation
   entry_agent: main
-  workdir_mode: none        # `none` for chat/business/RAG apps, `auto` for coding/workspace apps
+  workdir_mode: none        # `none` for chat/business/RAG/SaaS apps, `auto` for coding/workspace apps
   max_turns: 30
   timeout: 300
   context:
@@ -490,9 +559,9 @@ runtime:
 
 agents:
   - id: main
-    role: coordinator       # `assistant` (single agent) or `coordinator` (with `delegate_to` specialists)
+    role: assistant         # `assistant` (single agent) or `coordinator` (when `delegate_to` specialists exist)
     brain:
-      model: "<a model listed by tide models>"
+      model: "<active model from `tide models`>"
       max_tokens: 4096
     modules:
       - web
@@ -500,8 +569,8 @@ agents:
       - memory
       - context_builder
     system_prompt: |
-      You are My Agent. State clear domain rules, tone, and structured output expectations.
-      Use context_builder.ask_user when you need structured user choices, forms, or secret inputs.
+      You are My Agent. State domain rules, tone, and output structure clearly.
+      Use context_builder.ask_user when you need structured user choices, forms, or confirmation.
 
 tools:
   modules:
@@ -526,46 +595,134 @@ tools:
       - module: context_builder
 ```
 
-## 2. Multi-Agent Coordinator + Specialists Pattern
+## 3. Critical Rules That Prevent First-Run Failures
 
-When an application benefits from specialized sub-agents:
-- Add `agent_spawn` to `main.modules`, `tools.modules.agent_spawn: {}`, and `tools.capabilities.grant: [{ module: agent_spawn }]`.
-- Declare `delegate_to` on `main`:
-  ```yaml
-  delegate_to:
-    - id: researcher
-      instructions: "Delegate web/documentation research to researcher."
-  ```
-- Add each specialist under `agents:` with `role: specialist` and `specialty: "..."`.
+1. **Gateway holds providers & keys**: Run `tide models` via `bash.run`. Write ONLY `brain: { model: "<active-gateway-model>", max_tokens: 4096 }`. NEVER write `provider`, `backend`, `api_key`, `base_url`, or `TIDE_LLM_*` environment placeholders (ignore legacy BYOK snippets in older docs unless the user explicitly asks for standalone BYOK without a gateway).
+2. **Every module used by an agent must match 3 places**:
+   - listed in `agents[].modules` (except `context_builder` primitives which are always available when granted),
+   - configured in `tools.modules.<name>: {}` (except `context_builder`, which needs no `tools.modules` entry),
+   - granted in `tools.capabilities.grant: [{ module: <name> }]`.
+3. **Multi-agent coordinator + specialists**:
+   - Set `role: coordinator` and `delegate_to: [{ id: <spec_id>, instructions: "..." }]` on `main`.
+   - Add `agent_spawn` to `main.modules`, `tools.modules.agent_spawn: {}`, and `tools.capabilities.grant`.
+   - Set `role: specialist` and `specialty: "..."` on each specialist agent, with its own `brain: { model: "<same gateway model>" }`.
+4. **Mandatory verification loop before answering**:
+   - Run `tide lint <app_id>` until it outputs `OK:` (if any error appears, inspect the exact section with `tide docs` and fix immediately).
+   - Run `tide install <app_id>`.
+   - Smoke-test one real turn with `tide chat <app_id> -p "hello"` (or `tide app-status <app_id>` when external credentials are pending) and give the developer `tide chat <app_id>`.
+"###;
 
-## 3. Adaptive `tide` UI Rules
+pub const EMBEDDED_SKILL_CODING_AGENT: &str = r###"# Coding & CLI/IDE Assistant Builder Skill (`/coding-agent`)
 
-The `tide` CLI adapts its entire terminal UI automatically from the `app.yaml` manifest:
-- **Coding / DevOps agents**: set `app.category: coding`, `runtime.workdir_mode: auto`, `ui.features.show_work: true`, and optional `runtime.modes` (`plan`, `build`, `review`). `tide` enables Git/workdir badges, live execution rollups, diff inspectors, and mode switching.
-- **Business / Support / Research / Personal agents**: set `app.category: assistant` (or `support` / `research`), `runtime.workdir_mode: none`, and `ui.features.show_work: false`. `tide` hides coding chrome and presents a clean conversational interface with the agent's `greeting` and `quick_prompts`.
+Build a high-performance repository coding, DevOps, or security assistant (on par with Tide Build or Claude Code) that works both in `tide chat <app_id>` and in any custom `/v1` IDE or terminal client.
 
-## 4. Mandatory Build, Lint & Install Workflow
+## 1. Authoritative Reference Pages (Read via `tide docs`)
 
-Whenever creating or modifying a TideRT agent:
-1. Clarify ambiguous requirements first with `ask_user` (domain, tools/MCP connectors needed, coding vs conversational UI), and run `tide models` to know the models the developer's gateway serves.
-2. Write `<app_id>/app.yaml` (and any `<app_id>/skills/*.md` referenced by `dev.skills`).
-3. **Always lint**: run `tide lint <app_id>` via `bash.run`. If `tide lint` reports any error or warning, fix `app.yaml` and re-run `tide lint <app_id>` until it prints `OK:`.
-4. **Always install**: run `tide install <app_id>` via `bash.run` so the agent is immediately registered on the local TideRT daemon.
-5. **Report launch command**: give the developer the exact command to launch their new agent:
-   `tide chat <app_id>` (or `/apps` inside the current `tide` session).
+Consult these exact pages when tailoring modes, tool budgets, guards, or client tools:
+- End-to-end coding agent guide: `tide docs howtos/build-a-coding-assistant`
+- Modes & per-mode `tool_grants` filtering: `tide docs language/modes`
+- Tool approval policies & risk guards: `tide docs language/guard`
+- UI manifest & `client_tools` (`open_file`, `open_diff`, `open_preview`): `tide docs language/client-manifest`
+- Core workspace modules: `tide docs reference/modules/filesystem`, `tide docs reference/modules/bash`, `tide docs reference/modules/vcs`, `tide docs reference/modules/lsp`
 
-## 5. Brain: the gateway holds the providers
+## 2. Production Coding Agent Architecture
 
-`brain` takes only `model`, one of the models `tide models` lists. The developer added its provider and key in the dashboard of `tide dev`; the runtime reaches it through that gateway. Never write `provider`, `backend`, `api_key`, `base_url` or an environment variable for a key: an agent written that way fails on a machine where that variable is not set.
+A first-class TideRT coding agent combines 6 building blocks:
+1. **Coding identity & workspace**:
+   - `app.category: coding`
+   - `runtime.workdir_mode: auto`
+   - `ui.features: { attachments: true, slash_commands: true, skills: true, tasks_panel: true, tools_panel: true, show_work: true }`
+   - `ui.workspace: { default_open: true, position: right, default_view: code, shown_views: [code, changes], diff_stats_bar: true }`
+2. **Structured execution modes (`runtime.modes`)**:
+   - `default_mode: build` and `agent_can_switch_mode: true`.
+   - `plan` mode: read-only `tool_grants` (`filesystem: [read, glob, grep]`, `vcs: [git_status, git]`, `lsp: [diagnostics]`, `context_builder`), instructing the agent to clarify via `ask_user` and submit a blueprint via `ask_user(response_type: "plan")` before switching to `build`.
+   - `build` mode: full read/write/shell/sub-agent grants, tracking tasks live via `memory.set_goal`, `memory.task_create`, and `memory.task_update`.
+   - `review` mode: read-only source + `bash: [run]` for non-mutating tests/linters + `vcs` diff audit.
+3. **Focused tool injection (`runtime.tool_injection: focused`)**:
+   - Keep prompt token usage minimal while exposing 50+ tools by setting `tool_focus: { budget: 14000, add_used: immediately, core: [filesystem.read, filesystem.edit, filesystem.write, filesystem.glob, filesystem.grep, bash.run, vcs, lsp] }`.
+4. **Specialist sub-agents (`runtime.sub_agents` + `agent_spawn`)**:
+   - Keep the coordinator's context clean by delegating broad repo searches to an `explorer` specialist (`filesystem: [read, glob, grep]`, `vcs: [git_status, git]`) and test/build runs to a `verifier` specialist (`bash: [run]`, `filesystem: [read, glob, grep]`).
+5. **Human-in-the-loop safety (`tools.capabilities.approve`)**:
+   - Auto-grant safe tools (`default_policy: auto`) while requiring explicit user approval on destructive actions:
+     - `{ module: filesystem, tools: [delete], reason: "Confirm file deletion" }`
+     - `{ module: vcs, tools: [commit_push, open_pr], reason: "Confirm git push or PR creation" }`
+6. **Gateway brain rule & verification**:
+   - Run `tide models`, set `brain: { model: "<active-gateway-model>", max_tokens: 8192 }` on `main` and `4096` on specialists (no `provider` or `api_key`).
+   - Run `tide lint <dir>`, `tide install <dir>`, and smoke-test `tide chat <app_id> -p "Summarize your modes and tools"`.
+"###;
 
-## 6. Connect it to the developer's product
+pub const EMBEDDED_SKILL_CONNECT_SAAS: &str = r###"# Connect TideRT Agent to a SaaS Product (`/connect-saas`)
 
-When the developer wants the agent in their own product, fetch and follow https://tidert.dev/docs/howtos/connect-your-saas with `web.fetch` (the index of every page is https://tidert.dev/llms.txt). It has four parts, written in the developer's codebase and language:
-1. An MCP endpoint on their backend exposing the tools the agent needs, checking the user's bearer token on every request.
-2. The `app.yaml` pointing its `mcp` module at that endpoint.
-3. A token exchange on their backend, so each signed-in user talks to the agent as themselves.
-4. The chat in their page.
-Detect their stack from the repository, write each part there, run their tests, and prove one real round trip before saying it works. Ask with `ask_user` whenever a choice is theirs to make.
+Wire a TideRT agent end-to-end into the developer's existing web application, SaaS backend, or API codebase so every signed-in user talks to the agent with their own permissions and live approvals.
+
+## 1. Authoritative Reference Pages (Read via `tide docs`)
+
+Always read the exact TideRT specifications before writing integration code:
+- Complete 4-part SaaS architecture: `tide docs howtos/connect-your-saas`
+- Existing IdP JWT exchange (Supabase, Auth0, Clerk, custom OIDC): `tide docs howtos/use-your-existing-users`
+- Server keys (`sk_`) vs browser/client tokens (`eut_`): `tide docs api/api-index#three-ways-to-authenticate` and `tide docs api/api-users#client-tokens-post-v1-users-id-token`
+- Embedding the live `/v1` SSE chat & approval cards: `tide docs api/api-your-interface`
+
+## 2. Mandatory 4-Part Implementation in the Developer's Repo
+
+First inspect the repository (`explorer` or `filesystem.glob`/`read`) to detect the exact language, framework, auth middleware, and frontend setup. Ask via `ask_user` only for genuine product choices (which domain actions to expose, which actions require human approval). Then write all four parts directly in their codebase:
+
+1. **Authenticated Stateless MCP Endpoint (`/mcp` on their backend)**:
+   - Expose 3 to 10 high-value domain tools named `verb_object` (`list_invoices`, `refund_order`), using the official MCP SDK or JSON-RPC 2.0 Streamable HTTP (`Stateless: true`).
+   - Verify the user's Bearer token on **every** `/mcp` request (`401` if missing/invalid).
+   - **Never accept `user_id` as a tool argument**: always derive the user/tenant from the verified Bearer token so prompt injection can never cross tenant boundaries.
+   - Annotate tool risk (`readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: true`) and return concise actionable errors (`isError: true`).
+2. **TideRT Agent Manifest (`app.yaml`)**:
+   - Run `tide models` and set `brain: { model: "<active-gateway-model>" }` (never hard-code providers or keys), `runtime.workdir_mode: none`, and `ui.features.show_work: false` (unless the product wants tool steps visible).
+   - Point `tools.modules.mcp.config.servers.<product>` at the backend's `/mcp` URL (`transport: streamable_http`) so user MCP tokens forward cleanly, and add `tools.capabilities.approve` rules for `destructiveHint` / high-impact tools.
+   - Validate with `tide lint` and register with `tide install`.
+3. **Backend Token Exchange (`sk_...` -> `eut_...` or `/oauth/token`)**:
+   - Keep the TideRT project secret key (`sk_...`) strictly on the developer's backend (requests with `sk_` + browser `Origin` return `403 server_only`).
+   - Add a backend route for signed-in users that calls `POST /v1/users/{user_id}/token` (with `Authorization: Bearer sk_...`, `agents: ["<app_id>"]`, `ttl`, `claims`, and `mcp_tokens` carrying the user's own access token for the `/mcp` server) or exchanges an upstream IdP JWT via `POST /oauth/token`.
+4. **Frontend Chat & Approval UI**:
+   - Connect the page directly to TideRT `/v1` with the short-lived `eut_...` token (or through their backend proxy), streaming `POST /v1/conversations` / `POST /v1/conversations/{id}/messages` (`Accept: text/event-stream`) and rendering `text.delta`, `approval.requested` (`POST /v1/conversations/{id}/approvals/{approval_id}`), and `turn.ended`.
+5. **End-to-End Verification**:
+   - Run the project's tests/build, `tide lint`, `tide install`, and prove one real authenticated round-trip before declaring completion.
+"###;
+
+pub const EMBEDDED_SKILL_BUILD_CLIENT: &str = r###"# Custom `/v1` Client & Interface Builder Skill (`/build-client`)
+
+Build a custom Terminal CLI/TUI (like `tide`), Web chat/studio, Desktop IDE, or backend integration on top of TideRT Client API `/v1` using only the public `/v1` contract - zero runtime internal code required.
+
+## 1. Authoritative `/v1` Specifications (Read via `tide docs` & `tide llms`)
+
+Load only the specific `/v1` pages needed (or delegate a multi-endpoint digest to `tidert-docs`):
+- Live machine-readable contract from the running runtime:
+  - `tide llms` (`GET /v1/llms.txt`)
+  - `tide llms <agent_id>` (`GET /v1/agents/{agent}/llms.txt` compiled from that agent's `app.yaml`)
+- Core `/v1` guides:
+  - Auth, CORS, envelopes, idempotency: `tide docs api/api-index`
+  - Minimal 5-event UI to full studio guide: `tide docs api/api-your-interface`
+  - Opening, streaming, resuming & resolving approvals: `tide docs api/api-conversations`
+  - Agent manifest, files, connectors, skills, workspace: `tide docs api/api-agents-and-files`
+  - Users, `eut_` tokens, claims & plans: `tide docs api/api-users`
+- Exact wire schemas (OpenAPI `/v1` reference):
+  - All 24 SSE event payloads: `tide docs api/reference/events --outline`, then `tide docs api/reference/events#<event>`
+  - Shared objects (`Agent`, `Conversation`, `Message`, `Approval`): `tide docs api/reference/objects --outline`, then `tide docs api/reference/objects#approval`
+  - Error codes & retry semantics: `tide docs api/reference/errors`
+
+## 2. Architecture Checklist for Any Production `/v1` Client
+
+1. **Manifest-Driven Adaptive UI (`GET /v1/agents/{agent}`)**:
+   - Read `interface.greeting`, `interface.quick_prompts`, `interface.slash_commands`, `interface.modes` (`default_mode`), `interface.models`, `interface.workdir_mode`, `interface.attachments`, `interface.client_tools`, and `interface.features` (`show_work`, `thinking`, `workspace`, `subagents`, `user_skills`, `voice`).
+   - Send `mode` ONLY when `interface.modes` is non-empty and declares that mode (sending an undeclared mode returns `422`).
+   - Send `workdir` ONLY for workspace-enabled / coding agents (`workdir_mode != "none"`).
+2. **Single-Request Streaming & Reconnection (`Accept: text/event-stream`)**:
+   - Start a conversation + first turn in one stream via `POST /v1/conversations` (`Accept: text/event-stream`), reading the `conversation` header event for `id`, then `turn.started`, `thinking.delta`, `tool.call`, `tool.progress`, `tool.result`, `plan.updated`, `text.delta`, `usage.updated`, `context`, and `turn.ended`.
+   - Send follow-up turns via `POST /v1/conversations/{id}/messages` (`Accept: text/event-stream`), advertising supported `client_tools` names.
+   - Track each frame's `id: <seq>` (`data.seq`) and reconnect seamlessly with `GET /v1/conversations/{id}/events?since=<seq>` (or `Last-Event-ID`).
+3. **Approvals, Structured Questions, Plans & Client Tools (`approval.requested`)**:
+   - Inspect `kind` / `response_type` on `approval.requested` (`tide docs api/reference/objects#approval`):
+     - Tool confirmation (`tool_call`), structured question/form (`question` / `answer`), plan review (`plan`), secret prompt (`secret`), mode switch (`mode_switch`), or client-executed UI tool (`client_tool`).
+   - Resolve via `POST /v1/conversations/{conversation}/approvals/{id}` (routing to `event.conversation` when raised by a child sub-agent!).
+4. **Files, Connectors & Verification**:
+   - Upload attachments via `POST /v1/files` (`multipart/form-data`) and pass returned hashes/descriptors on the message.
+   - Test the built client end-to-end against a real installed agent on the local runtime before finishing.
 "###;
 
 /// Materializes and keeps `<config_dir>/bundled-apps/tide-build/` up to date with the
@@ -580,29 +737,40 @@ pub fn ensure_embedded_default_agent_bundle() -> Result<PathBuf, String> {
         )
     })?;
 
+    let required_skills: &[(&str, &str)] = &[
+        ("architect.md", EMBEDDED_SKILL_ARCHITECT),
+        ("review.md", EMBEDDED_SKILL_REVIEW),
+        ("test.md", EMBEDDED_SKILL_TEST),
+        ("build-agent.md", EMBEDDED_SKILL_BUILD_AGENT),
+        ("coding-agent.md", EMBEDDED_SKILL_CODING_AGENT),
+        ("connect-saas.md", EMBEDDED_SKILL_CONNECT_SAAS),
+        ("build-client.md", EMBEDDED_SKILL_BUILD_CLIENT),
+    ];
+
     let stamp_path = bundle_dir.join(".bundle-version");
     let needs_write = std::fs::read_to_string(&stamp_path)
         .ok()
         .map(|s| s.trim().to_string())
         .as_deref()
         != Some(EMBEDDED_TIDECODE_VERSION)
-        || !bundle_dir.join("app.yaml").is_file()
-        || !skills_dir.join("build-agent.md").is_file();
+        || std::fs::read_to_string(bundle_dir.join("app.yaml"))
+            .ok()
+            .as_deref()
+            != Some(EMBEDDED_APP_YAML)
+        || required_skills.iter().any(|&(name, expected)| {
+            std::fs::read_to_string(skills_dir.join(name))
+                .ok()
+                .as_deref()
+                != Some(expected)
+        });
 
     if needs_write {
         std::fs::write(bundle_dir.join("app.yaml"), EMBEDDED_APP_YAML)
             .map_err(|e| format!("Cannot write bundled app.yaml: {e}"))?;
-        std::fs::write(skills_dir.join("architect.md"), EMBEDDED_SKILL_ARCHITECT)
-            .map_err(|e| format!("Cannot write bundled architect.md: {e}"))?;
-        std::fs::write(skills_dir.join("review.md"), EMBEDDED_SKILL_REVIEW)
-            .map_err(|e| format!("Cannot write bundled review.md: {e}"))?;
-        std::fs::write(skills_dir.join("test.md"), EMBEDDED_SKILL_TEST)
-            .map_err(|e| format!("Cannot write bundled test.md: {e}"))?;
-        std::fs::write(
-            skills_dir.join("build-agent.md"),
-            EMBEDDED_SKILL_BUILD_AGENT,
-        )
-        .map_err(|e| format!("Cannot write bundled build-agent.md: {e}"))?;
+        for &(file_name, content) in required_skills {
+            std::fs::write(skills_dir.join(file_name), content)
+                .map_err(|e| format!("Cannot write bundled {file_name}: {e}"))?;
+        }
         let _ = std::fs::write(&stamp_path, format!("{EMBEDDED_TIDECODE_VERSION}\n"));
     }
 
@@ -643,10 +811,20 @@ mod tests {
     fn embedded_default_agent_bundle_parses_and_discovers_local_slugs() {
         let bundle = ensure_embedded_default_agent_bundle().expect("materialize embedded bundle");
         assert!(bundle.join("app.yaml").is_file());
-        assert!(bundle.join("skills").join("build-agent.md").is_file());
-        assert!(bundle.join("skills").join("architect.md").is_file());
-        assert!(bundle.join("skills").join("review.md").is_file());
-        assert!(bundle.join("skills").join("test.md").is_file());
+        for skill_file in [
+            "build-agent.md",
+            "coding-agent.md",
+            "connect-saas.md",
+            "build-client.md",
+            "architect.md",
+            "review.md",
+            "test.md",
+        ] {
+            assert!(
+                bundle.join("skills").join(skill_file).is_file(),
+                "Missing materialized skill {skill_file}"
+            );
+        }
         let parsed = parse_app_id_from_yaml(&bundle.join("app.yaml"));
         assert_eq!(
             parsed,
@@ -666,5 +844,22 @@ mod tests {
         assert!(found.is_some());
         assert!(discover_local_app_dir_by_slug("tide-build", &tmp).is_none());
         assert!(discover_local_app_dir_by_slug("tidecode", &tmp).is_none());
+
+        for embedded in [
+            EMBEDDED_APP_YAML,
+            EMBEDDED_SKILL_ARCHITECT,
+            EMBEDDED_SKILL_REVIEW,
+            EMBEDDED_SKILL_TEST,
+            EMBEDDED_SKILL_BUILD_AGENT,
+            EMBEDDED_SKILL_CODING_AGENT,
+            EMBEDDED_SKILL_CONNECT_SAAS,
+            EMBEDDED_SKILL_BUILD_CLIENT,
+        ] {
+            let low = embedded.to_lowercase();
+            assert!(
+                !low.contains("nzela") && !low.contains("digitorn"),
+                "Bundled agent/skill text contains prohibited vendor string"
+            );
+        }
     }
 }
