@@ -4901,6 +4901,32 @@ The sign-in screen offers what `config.json` enables:
   is typed into the browser. See
   [A one-time sign-in link](/docs/gateway/access#a-one-time-sign-in-link-on-this-machine).
 
+## Find your way around
+
+![Search with Ctrl K: pages, users, models and apps](/img/gateway/palette.webp)
+
+The sidebar groups the pages in four parts:
+
+| Part | Pages |
+| --- | --- |
+| **Monitor** | Overview, Traces, Sessions, Usage, Users, Apps |
+| **Configure** | Providers, Credentials, Models, Routing, Plans, API Keys |
+| **Analyze** | Datasets, Experiments, Compare, and Replays in the enterprise edition |
+| **System** | Alerts, Audit, Settings |
+
+When an alert rule is firing, the Alerts item shows how many, so you see it
+from every page. The button at the top left folds the sidebar down to its
+icons, and its edge can be dragged to make it wider or narrower.
+
+**Search** (`Ctrl K`, or `⌘ K` on a Mac) finds a page, a user by email or
+name, a model or an app as you type. Paste a trace id and it opens that
+trace. It also switches the theme and opens this documentation.
+
+The button at the top right switches between the dark theme, the default,
+and the light one. The choice is kept in this browser. Every screenshot in
+these pages exists in both themes, and the one shown follows the theme of
+this site.
+
 ## Put your brand on it
 
 With no brand set, the dashboard shows TideRT: its mark, its name, "Gateway"
@@ -4985,7 +5011,7 @@ variable is set.
 Source: https://tidert.dev/docs/gateway/gateway-index
 ========================================================================
 
-![The gateway dashboard: spend, requests, tokens and active users over the last 30 days](/img/gateway/overview.webp)
+![The gateway dashboard: spend, calls, failures, latency, tokens, cache, users and tool calls over the last 30 days](/img/gateway/overview.webp)
 
 ## What it does
 
@@ -5145,7 +5171,7 @@ URL cannot be used to reach your internal network.
 Go to **Credentials → Add credential**, pick the provider, give the key a label
 and a tier, and paste it.
 
-![The New credential dialog, with the pro tier selected](/img/gateway/dialog-credential.webp)
+![The New credential dialog for OpenAI: the provider, a label, a tier and the key](/img/gateway/dialog-credential.webp)
 
 The key is encrypted with the gateway's master key (`TIDE_GATEWAY_MASTER_KEY`)
 before it is stored. From now on the dashboard only shows a masked value.
@@ -5498,8 +5524,9 @@ Source: https://tidert.dev/docs/gateway/monitor
 
 The **Monitor** pages answer three questions: what is happening right now,
 where did the money go, and what exactly did this agent do. The screenshots
-on this page come from a gateway in production; names, emails and messages
-were replaced before they were taken.
+show a gateway filled with invented demo data: six apps, fourteen users and
+two months of calls. The script that makes it is in the repository, in
+`docs-web/screenshots`.
 
 The pages that sum a period have a period picker with a custom range, and
 most have a **vs previous** switch that compares each figure with the period
@@ -5529,6 +5556,8 @@ session, run, agent and end user, as chat is. A decision that gets no answer is
 recorded too, at no cost, with the reason.
 
 ## Overview
+
+![The Overview: eight figures, spend per day, what needs attention, live calls, top users and apps](/img/gateway/overview.webp)
 
 On a screen of 1280 × 720 or larger, the Overview fits without scrolling.
 
@@ -5582,7 +5611,7 @@ and turns into the full page by itself when the call arrives.
 
 ## Traces
 
-![The Traces list, filtered on one model](/img/gateway/traces.webp)
+![The Traces list: one row per turn, with its user, app, session, duration, steps, errors and cost](/img/gateway/traces.webp)
 
 A trace is one turn: the user's message and every model call and tool call it
 caused. The list shows who, which app, how long, how many steps, how many
@@ -5592,6 +5621,20 @@ or search inside the recorded content.
 The **Tools**, **Models**, **Failures** and **Feedback** tabs above the list
 regroup the same calls: which tools fail or flood the context, which models are
 slow, every failed step, and the ratings users gave.
+
+**Tools** lists every tool the agents called, with how often, how often it
+failed, how much context its result added to the next model call and how long
+it took. **What to look at first** names a tool that fails often, loops,
+floods the context or does not exist.
+
+![The Tools tab: every tool, its failures, the context it adds and its latency](/img/gateway/traces-tools.webp)
+
+**Failures** groups the failed steps by cause: what failed, why, how many
+times, in how many conversations and for how many users, and since when. Each
+cause can be marked resolved; if it fails again after that, it shows as
+**Regressed**. **Latest** opens the last trace where it happened.
+
+![The Failures tab: failed steps grouped by cause](/img/gateway/traces-failures.webp)
 
 ### One trace
 
@@ -5718,6 +5761,8 @@ One row per `X-Runtime-App-Id`, with its requests, tokens, cost, users, agents,
 sessions and average latency. Open an app to see its own users, agents and
 conversation depth.
 
+![One app: its totals, how long its conversations are, its users and agents](/img/gateway/app.webp)
+
 
 ========================================================================
 # Alerts, analysis and settings
@@ -5781,7 +5826,7 @@ in `target`.
 
 ### Pivot
 
-![Pivot table: tokens by provider and model](/img/gateway/pivot.webp)
+![Pivot table: cost by user and app](/img/gateway/pivot.webp)
 
 The **Pivot** tab of **Usage** crosses any two dimensions of every call: user,
 app, agent, end user, API key, model, provider, the provider that answered,
@@ -5832,6 +5877,8 @@ grouped by experiment and compared variant by variant.
 
 ### Datasets and replays
 
+![Datasets: keep conversations as test cases](/img/gateway/datasets.webp)
+
 A **dataset** is a set of past conversations kept as test cases. Add one from
 a trace, a session, a failure or a bad rating with **Add to a dataset**.
 
@@ -5840,7 +5887,7 @@ agent, and shows each message beside what it cost and did the first time.
 
 ## Audit
 
-![Audit: the timeline of plan, model and provider changes](/img/gateway/audit.webp)
+![Audit: every change, who made it, the fields sent and whether it went through](/img/gateway/audit.webp)
 
 Every change made through the console or the admin API is written to the
 audit log: who made it (the account or the key), what it touched (the object
@@ -5917,7 +5964,7 @@ A **plan** sets how much each of its users may consume, and which provider
 keys they may consume it from. Every user has exactly one plan: the one you
 assign, or else the **default plan**.
 
-![Plans: a default free plan and a pro plan](/img/gateway/plans.webp)
+![Plans: Starter, the default for new users, then Pro and Enterprise](/img/gateway/plans.webp)
 
 ## Create a plan
 

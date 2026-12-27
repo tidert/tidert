@@ -4,6 +4,7 @@ import { remarkMdxMermaid } from 'fumadocs-core/mdx-plugins';
 export default defineConfig({
   mdxOptions: {
     remarkPlugins: (plugins) => [remarkMdxMermaid, ...plugins],
+    remarkImageOptions: { useImport: false },
     rehypeCodeOptions: {
       themes: { light: 'github-light', dark: 'github-dark-dimmed' },
       fallbackLanguage: 'text',
