@@ -102,7 +102,8 @@ const mock = http.createServer((req, res) => {
   req.on("end", async () => {
     const body = JSON.parse(raw || "{}");
     const plan = body.demo_plan ?? {};
-    if (plan.delay) await new Promise((r) => setTimeout(r, plan.delay));
+    const delay = Math.min(Math.max(Number(plan.delay) || 0, 0), 10000);
+    if (delay) await new Promise((r) => setTimeout(r, delay));
     if (plan.fail) return send(plan.fail, { error: { type: plan.fail === 429 ? "rate_limit_error" : "server_error", message: plan.fail === 429 ? "Rate limit reached for requests per minute" : "The server had an error while processing your request" } });
     const prompt = plan.prompt ?? 1200, cached = plan.cached ?? 0, out = plan.out ?? 180;
     const message = plan.tool

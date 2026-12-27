@@ -16,7 +16,7 @@ const palette = (query) => `
   await sleep(600);
   const input = document.querySelector('[role="dialog"] input');
   if (!input) throw new Error("the command palette did not open");
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(query)});
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ${JSON.stringify(query).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)});
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await sleep(800);
 `;

@@ -7,11 +7,13 @@ import { shots as all } from "./shots.mjs";
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split(/=(.*)/s).slice(0, 2)));
 if (!args.signin) throw new Error("pass --signin=<the sign-in link demo.mjs printed>");
 const OUT = path.resolve(args.out || new URL("../public/img/gateway", import.meta.url).pathname);
+fs.mkdirSync(OUT, { recursive: true });
 const showcase = args.showcase ? JSON.parse(fs.readFileSync(args.showcase, "utf8")) : {};
 const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => encodeURIComponent(showcase[k] ?? ""));
 const shots = all.map((s) => ({ ...s, path: fill(s.path) }));
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const THEMES = (args.themes || "light,dark").split(",");
+for (const t of THEMES) if (t !== "light" && t !== "dark") throw new Error(`unknown theme ${t}: use light, dark or both`);
 const W = Number(args.width || 1440), H = Number(args.height || 900), SCALE = Number(args.scale || 1.5);
 const base = new URL(args.signin).origin + "/dashboard";
 const port = 9400 + Math.floor(Math.random() * 400);
@@ -41,6 +43,7 @@ const send = (method, params = {}) => new Promise((resolve, reject) => {
   pending.set(id, (d) => (d.error ? reject(new Error(`${method}: ${d.error.message}`)) : resolve(d.result)));
   ws.send(JSON.stringify({ id, method, params }));
 });
+const lit = (v) => JSON.stringify(v).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const run = async (expression) => {
   const r = await send("Runtime.evaluate", { expression: `(async () => { ${expression} })()`, awaitPromise: true, returnByValue: true });
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -70,27 +73,27 @@ const helpers = `
     e.click();
     await sleep(900);
   };
-  const go = async (to) => { history.pushState({}, "", ${JSON.stringify(base)} + to); dispatchEvent(new PopStateEvent("popstate")); await sleep(2500); };
+  const go = async (to) => { history.pushState({}, "", ${lit(base)} + to); dispatchEvent(new PopStateEvent("popstate")); await sleep(2500); };
 `;
 
 const made = [];
 const failed = [];
 for (const theme of THEMES) {
-  await run(`localStorage.setItem("dashboard_theme", ${JSON.stringify(theme)}); document.documentElement.classList.toggle("dark", ${theme === "dark"});`);
+  await run(`localStorage.setItem("dashboard_theme", ${lit(theme)}); document.documentElement.classList.toggle("dark", ${theme === "dark"});`);
   await send("Page.reload");
   await sleep(4000);
   for (const shot of shots) {
     if (ONLY && !ONLY.has(shot.name)) continue;
     try {
     if (shot.height) await send("Emulation.setDeviceMetricsOverride", { width: W, height: shot.height, deviceScaleFactor: SCALE, mobile: false });
-    await run(`${helpers} await go(${JSON.stringify(shot.path)});`);
+    await run(`${helpers} await go(${lit(shot.path)});`);
     await settle();
     if (shot.act) await run(`${helpers} ${shot.act}`);
     await sleep(shot.wait ?? 1200);
     await settle();
     let clip;
     if (shot.clip) {
-      const box = await run(`const e = document.querySelector(${JSON.stringify(shot.clip)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
+      const box = await run(`const e = document.querySelector(${lit(shot.clip)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
       if (!box) throw new Error(`${shot.name}: ${shot.clip} is not on the page`);
       const pad = shot.pad ?? 0;
       clip = { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), width: box.width + 2 * pad, height: box.height + 2 * pad, scale: 1 };
