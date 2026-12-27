@@ -24,9 +24,21 @@ import type {
 import { spanKey, spanQuery, type Span } from "@/lib/period";
 
 /** The totals of a period; without one, of the month so far. */
+
+const isSpan = (k: unknown) => typeof k === "string" && /^(days|hours|from)=/.test(k);
+
+export function whileTheSpanMoves(key: readonly unknown[]) {
+  return <T,>(previous: T | undefined, query?: { queryKey: readonly unknown[] }): T | undefined => {
+    const before = query?.queryKey;
+    if (!before || before.length !== key.length) return undefined;
+    return before.every((k, i) => (isSpan(k) && isSpan(key[i])) || JSON.stringify(k) === JSON.stringify(key[i])) ? previous : undefined;
+  };
+}
+
 export function useUsageSummary(span?: Span, enabled = true) {
   return useQuery({
     queryKey: ["usage", "summary", span ? spanKey(span) : "month"],
+    placeholderData: whileTheSpanMoves(["usage", "summary", span ? spanKey(span) : "month"]),
     enabled,
     queryFn: () => api<UsageSummary>(`/admin/usage/summary${span ? `?${spanQuery(span)}` : ""}`),
     refetchInterval: 60_000,
@@ -36,6 +48,7 @@ export function useUsageSummary(span?: Span, enabled = true) {
 export function useUsageTimeline(metric: UsageMetric, span: Span) {
   return useQuery({
     queryKey: ["usage", "timeline", metric, spanKey(span)],
+    placeholderData: whileTheSpanMoves(["usage", "timeline", metric, spanKey(span)]),
     queryFn: () =>
       api<UsageTimeline>(
         `/admin/usage/timeline?metric=${encodeURIComponent(metric)}&${spanQuery(span)}`,
@@ -47,6 +60,7 @@ export function useUsageTimeline(metric: UsageMetric, span: Span) {
 export function useUsageTopUsers(metric: UsageMetric, span: Span, limit = 10) {
   return useQuery({
     queryKey: ["usage", "top-users", metric, spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "top-users", metric, spanKey(span), limit]),
     queryFn: () =>
       api<UsageTopUsers>(
         `/admin/usage/top-users?metric=${encodeURIComponent(metric)}&${spanQuery(span)}&limit=${limit}`,
@@ -58,6 +72,7 @@ export function useUsageTopUsers(metric: UsageMetric, span: Span, limit = 10) {
 export function useUsageTopProviders(span: Span, limit = 10) {
   return useQuery({
     queryKey: ["usage", "top-providers", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "top-providers", spanKey(span), limit]),
     queryFn: () =>
       api<UsageTopProviders>(
         `/admin/usage/top-providers?${spanQuery(span)}&limit=${limit}`,
@@ -69,6 +84,7 @@ export function useUsageTopProviders(span: Span, limit = 10) {
 export function useUsageTopModels(span: Span, limit = 10) {
   return useQuery({
     queryKey: ["usage", "top-models", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "top-models", spanKey(span), limit]),
     queryFn: () =>
       api<UsageTopModels>(
         `/admin/usage/top-models?${spanQuery(span)}&limit=${limit}`,
@@ -89,6 +105,7 @@ export function useUsageByMonth(months: number = 6) {
 export function useUsageLatencyStats(span: Span = 7) {
   return useQuery({
     queryKey: ["usage", "latency-stats", spanKey(span)],
+    placeholderData: whileTheSpanMoves(["usage", "latency-stats", spanKey(span)]),
     queryFn: () =>
       api<UsageLatencyStats>(`/admin/usage/latency-stats?${spanQuery(span)}`),
     refetchInterval: 60_000,
@@ -98,6 +115,7 @@ export function useUsageLatencyStats(span: Span = 7) {
 export function useUsageErrorBreakdown(span: Span = 7) {
   return useQuery({
     queryKey: ["usage", "error-breakdown", spanKey(span)],
+    placeholderData: whileTheSpanMoves(["usage", "error-breakdown", spanKey(span)]),
     queryFn: () =>
       api<UsageErrorBreakdown>(`/admin/usage/error-breakdown?${spanQuery(span)}`),
     refetchInterval: 60_000,
@@ -123,6 +141,7 @@ export function useUsageTimelineStacked(
 ) {
   return useQuery({
     queryKey: ["usage", "timeline-stacked", dimension, metric, spanKey(span), top],
+    placeholderData: whileTheSpanMoves(["usage", "timeline-stacked", dimension, metric, spanKey(span), top]),
     queryFn: () =>
       api<UsageTimelineStacked>(
         `/admin/usage/timeline-stacked?dimension=${dimension}&metric=${encodeURIComponent(metric)}&${spanQuery(span)}&top=${top}`,
@@ -134,6 +153,7 @@ export function useUsageTimelineStacked(
 export function useUsageHourlyHeatmap(span: Span = 30) {
   return useQuery({
     queryKey: ["usage", "hourly-heatmap", spanKey(span)],
+    placeholderData: whileTheSpanMoves(["usage", "hourly-heatmap", spanKey(span)]),
     queryFn: () =>
       api<UsageHourlyHeatmap>(`/admin/usage/hourly-heatmap?${spanQuery(span)}`),
     refetchInterval: 60_000,
@@ -153,6 +173,7 @@ export type UsageCacheStats = {
 export function useUsageCacheStats(span: Span = 7) {
   return useQuery({
     queryKey: ["usage", "cache-stats", spanKey(span)],
+    placeholderData: whileTheSpanMoves(["usage", "cache-stats", spanKey(span)]),
     queryFn: () => api<UsageCacheStats>(`/admin/usage/cache-stats?${spanQuery(span)}`),
     refetchInterval: 60_000,
   });
@@ -170,6 +191,7 @@ export type UsageFailoverStats = {
 export function useUsageFailoverStats(span: Span = 7, limit: number = 10) {
   return useQuery({
     queryKey: ["usage", "failover-stats", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "failover-stats", spanKey(span), limit]),
     queryFn: () =>
       api<UsageFailoverStats>(
         `/admin/usage/failover-stats?${spanQuery(span)}&limit=${limit}`,
@@ -193,6 +215,7 @@ export type UsageServedBy = {
 export function useUsageServedBy(span: Span = 7, limit: number = 20) {
   return useQuery({
     queryKey: ["usage", "served-by", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "served-by", spanKey(span), limit]),
     queryFn: () =>
       api<UsageServedBy>(`/admin/usage/served-by?${spanQuery(span)}&limit=${limit}`),
     refetchInterval: 60_000,
@@ -238,6 +261,7 @@ export function useUsageByApp(
 ) {
   return useQuery({
     queryKey: ["usage", "by-app", spanKey(span), limit, userId ?? null],
+    placeholderData: whileTheSpanMoves(["usage", "by-app", spanKey(span), limit, userId ?? null]),
     queryFn: () => {
       const qs = new URLSearchParams(spanQuery(span));
       qs.set("limit", String(limit));
@@ -271,6 +295,7 @@ export function useUsageAppUsers(
 ) {
   return useQuery({
     queryKey: ["usage", "by-app", appId, "users", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "by-app", appId, "users", spanKey(span), limit]),
     queryFn: () =>
       api<UsageAppUsers>(
         `/admin/usage/by-app/${encodeURIComponent(appId)}/users?${spanQuery(span)}&limit=${limit}`,
@@ -307,6 +332,7 @@ export function useUsageAppAgents(
 ) {
   return useQuery({
     queryKey: ["usage", "by-app", appId, "agents", spanKey(span), limit, userId ?? null],
+    placeholderData: whileTheSpanMoves(["usage", "by-app", appId, "agents", spanKey(span), limit, userId ?? null]),
     queryFn: () => {
       const qs = new URLSearchParams(spanQuery(span));
       qs.set("limit", String(limit));
@@ -347,6 +373,7 @@ export function useUsageUserApps(
 ) {
   return useQuery({
     queryKey: ["usage", "by-user", userId, "apps", spanKey(span), limit],
+    placeholderData: whileTheSpanMoves(["usage", "by-user", userId, "apps", spanKey(span), limit]),
     queryFn: () =>
       api<UsageUserApps>(
         `/admin/usage/by-user/${encodeURIComponent(userId)}/apps?${spanQuery(span)}&limit=${limit}`,
@@ -607,6 +634,7 @@ export function useUsageConversations(
 ) {
   return useQuery({
     queryKey: ["usage", "conversations", spanKey(span), appId ?? null, userId ?? null, limit],
+    placeholderData: whileTheSpanMoves(["usage", "conversations", spanKey(span), appId ?? null, userId ?? null, limit]),
     queryFn: () => {
       const qs = new URLSearchParams(spanQuery(span));
       qs.set("limit", String(limit));
@@ -654,6 +682,7 @@ export function useUsageSessionsList(
 ) {
   return useQuery({
     queryKey: ["usage", "sessions-list", spanKey(span), limit, userId ?? null, appId ?? null, sort?.key ?? null, sort?.dir ?? null],
+    placeholderData: whileTheSpanMoves(["usage", "sessions-list", spanKey(span), limit, userId ?? null, appId ?? null, sort?.key ?? null, sort?.dir ?? null]),
     queryFn: () => {
       const qs = new URLSearchParams(spanQuery(span));
       qs.set("limit", String(limit));
@@ -924,6 +953,7 @@ export function useUsagePivot(opts: {
   const { row, col, value, days, maxRows = 30, maxCols = 30, userId, appId, others } = opts;
   return useQuery({
     queryKey: ["usage", "pivot", row, col, value, spanKey(days), maxRows, maxCols, userId ?? null, appId ?? null, !!others],
+    placeholderData: whileTheSpanMoves(["usage", "pivot", row, col, value, spanKey(days), maxRows, maxCols, userId ?? null, appId ?? null, !!others]),
     queryFn: () => {
       const qs = new URLSearchParams({
         row, col, value,
