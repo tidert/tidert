@@ -42,6 +42,19 @@ describe("Experiments", () => {
     trend.points = allPoints;
   });
 
+  it("says when every message of the period cost nothing, rather than leaving a flat line to read", () => {
+    trend.points = [{ ...allPoints[1], cost_usd: 0, cost_per_message_usd: 0 }];
+    render(<MemoryRouter><Experiments /></MemoryRouter>);
+    expect(screen.getByText(/Every message cost \$0 in this period/)).toBeInTheDocument();
+    expect(screen.getByText("1.4.0")).toBeInTheDocument();
+    trend.points = allPoints;
+  });
+
+  it("says nothing about cost when some messages were paid", () => {
+    render(<MemoryRouter><Experiments /></MemoryRouter>);
+    expect(screen.queryByText(/Every message cost \$0/)).not.toBeInTheDocument();
+  });
+
   it("lists experiments and links each to its comparison", () => {
     render(<MemoryRouter><Experiments /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "memory-tree" })).toHaveAttribute("href", "/experiments/memory-tree");
