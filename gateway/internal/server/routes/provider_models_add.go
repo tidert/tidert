@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/tidert/tidert/gateway/internal/background"
+	"github.com/tidert/tidert/gateway/internal/safeurl"
 )
 
 type addedModel struct {
@@ -17,6 +18,7 @@ type addedModel struct {
 	Routes int    `json:"routes"`
 	Priced bool   `json:"priced"`
 	Reason string `json:"reason,omitempty"`
+	Local  bool   `json:"local,omitempty"`
 }
 
 type skippedModel struct {
@@ -157,6 +159,9 @@ func (h *PricingHandler) AddProviderModels(w http.ResponseWriter, r *http.Reques
 		a := addedModel{Alias: m, Routes: len(creds), Priced: priced[m], Reason: reasons[m]}
 		if !pricesOn {
 			a.Reason = "price lists are off (TIDE_GATEWAY_PRICE_CATALOGS)"
+		}
+		if !a.Priced && baseURL != nil && safeurl.OnThisMachine(*baseURL) {
+			a.Local, a.Reason = true, "runs on this machine: no provider bills it"
 		}
 		added = append(added, a)
 	}

@@ -17,6 +17,9 @@ import (
 )
 
 func main() {
+	if code, done := answerArgs(os.Args[1:], os.Stdout, os.Stderr); done {
+		os.Exit(code)
+	}
 	cfg := config.Load()
 	telemetry.InitLogger(cfg.LogLevel)
 

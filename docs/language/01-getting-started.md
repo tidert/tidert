@@ -9,6 +9,13 @@ runtime, write a YAML, install it, and talk to it from the terminal.
 
 ## Before you start
 
+Already running [`tide dev`](../install.md#runtime-gateway-and-dashboard-in-one-command)?
+Its runtime answers and its gateway serves the models you added during the
+setup: skip to [Your first app](#your-first-app), and in the YAML keep only
+`model` under `brain`, with the name of one of those models, as in
+[Your first agent](../install.md#your-first-agent). The steps below run the
+runtime on its own, calling Ollama directly.
+
 1. [Install TideRT](../install.md). The installer puts `tided` (the
    runtime) and `tide` (the command line) in `~/.local/bin` and writes a
    starting config to `~/.tide/config.yaml`.

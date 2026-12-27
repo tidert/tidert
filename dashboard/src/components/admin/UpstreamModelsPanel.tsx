@@ -114,7 +114,9 @@ export function UpstreamModelsPanel({
       setResult(r);
       setChosen(new Set());
       const priced = r.added.filter((a) => a.priced).length;
-      toast.success(`${r.added.length} model${r.added.length === 1 ? "" : "s"} added, ${priced} with a price from the public lists`);
+      const local = r.added.filter((a) => a.local).length;
+      const n = `${r.added.length} model${r.added.length === 1 ? "" : "s"} added`;
+      toast.success(local === r.added.length ? `${n}, on this machine` : `${n}, ${priced} with a price from the public lists`);
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -214,8 +216,8 @@ export function UpstreamModelsPanel({
           {result.added.map((a) => (
             <div key={a.alias} className="flex flex-wrap gap-x-2">
               <span className="font-mono">{a.alias}</span>
-              <span className={a.priced ? "text-success" : "text-warning"}>
-                {a.priced ? "priced" : `no price yet: ${a.reason ?? "set it on Models"}`}
+              <span className={a.priced ? "text-success" : a.local ? "text-muted-foreground" : "text-warning"}>
+                {a.priced ? "priced" : a.local ? a.reason : `no price yet: ${a.reason ?? "set it on Models"}`}
               </span>
             </div>
           ))}
@@ -225,7 +227,7 @@ export function UpstreamModelsPanel({
               <span>skipped: {s.reason}</span>
             </div>
           ))}
-          {result.added.some((a) => !a.priced) && (
+          {result.added.some((a) => !a.priced && !a.local) && (
             <Link to="/models" className="mt-1 inline-block underline underline-offset-2">Set the missing prices on Models</Link>
           )}
         </div>

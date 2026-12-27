@@ -5,7 +5,7 @@
 ## Getting started
 
 - [TideRT](https://tidert.dev/docs): The open-source backend for AI agents. Describe your agents in a manifest; TideRT runs them behind an API, with durable sessions, your end users, MCP tools, human approvals, channels and a model gateway that tracks the cost of every customer.
-- [Install](https://tidert.dev/docs/install): The runtime is one Go program and its workers. Install a release on Linux, macOS or Windows, or run it from the repository with Go 1.27 or Docker.
+- [Install](https://tidert.dev/docs/install): Two commands put TideRT on your machine and start it: the runtime, the model gateway and its dashboard. The dashboard then takes you to a first call, and a first agent is one file.
 - [Versioning and stability](https://tidert.dev/docs/versioning): TideRT ships under semantic versioning at the release level and an explicit YAML language version (schemaversion).
 
 ## Developer API
@@ -40,7 +40,7 @@
 - [Gateway configuration](https://tidert.dev/docs/gateway/configuration): The gateway reads its configuration from environment variables, read once at start. Everything else (providers, keys, models, routes, plans, alerts, settings) lives in its database and is changed from the dashboard or the admin API, without a restart.
 - [The dashboard: open it, sign in, put your brand on it](https://tidert.dev/docs/gateway/dashboard): The dashboard is the gateway's admin page: providers, keys, models, routing, spend and traces.
 - [Model gateway](https://tidert.dev/docs/gateway/gateway-index): The TideRT gateway sits between your agents and the model providers. Every model call goes through it, so it is the one place where you choose which models exist, hold the provider keys, decide who may spend how much, and see what every call did and cost.
-- [Get started with the gateway](https://tidert.dev/docs/gateway/get-started): This page takes you from nothing to a first call that you can see, with its cost, in the dashboard. It takes about ten minutes.
+- [Get started with the gateway](https://tidert.dev/docs/gateway/get-started): This page takes you from nothing to a first call that you can see, with its cost, in the dashboard.
 - [Providers, models and routing](https://tidert.dev/docs/gateway/models-and-routing): Four pages decide where a call goes: Providers (the upstream APIs), Credentials (their keys), Models (the aliases your clients call, and their prices) and Routing (which key serves which alias, in whi
 - [Monitor calls, sessions and spend](https://tidert.dev/docs/gateway/monitor): The Monitor pages answer three questions: what is happening right now, where did the money go, and what exactly did this agent do.
 - [Alerts, analysis and settings](https://tidert.dev/docs/gateway/operate): An alert is a rule that the gateway checks in the background, and a channel it tells when the rule crosses its threshold, and again when it is back under.

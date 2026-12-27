@@ -43,30 +43,43 @@ One runtime on a 4-core machine carries **5,000 simultaneous conversations with 
 
 ## Quick start
 
-From nothing to a conversation with your own agent in five minutes. You need a model API key (OpenAI here; Anthropic, Ollama or any OpenAI-compatible provider work the same way).
-
-**1. Install.** Linux and macOS:
+Two commands, then your browser. Linux and macOS:
 
 ```bash
 curl -fsSL https://get.tidert.dev | bash
-export PATH="$HOME/.local/bin:$PATH"
+tide dev
 ```
 
-Windows, in PowerShell: `iex "& { $(irm https://get.tidert.dev/install.ps1) }"`. From source instead, with Go 1.27+ and `make`: `git clone https://github.com/tidert/tidert.git && cd tidert && make -C runtime build`, which puts `tided` and `tide` in `runtime/bin/`.
+Windows, in PowerShell: `iex "& { $(irm https://get.tidert.dev/install.ps1) }"`, then `tide dev` in a new terminal.
 
-**2. Start the runtime** and leave it running. It listens on `127.0.0.1:8000`; check from a second terminal that the CLI reaches it.
+When `~/.local/bin` is not in your `PATH` yet, the installer says so and prints the full command to run in the same terminal (`~/.local/bin/tide dev`).
+
+`tide dev` starts the runtime, the gateway and its dashboard on this machine, and opens the dashboard already signed in:
+
+```text
+  ✓ runtime    http://127.0.0.1:8000
+  ✓ gateway    http://127.0.0.1:8002
+  ✓ dashboard  http://127.0.0.1:8002/dashboard/
+```
+
+**1. Set it up in the browser.** The dashboard opens on its setup:
+
+- **Database:** SQLite in `~/.tide/dev`, nothing to install, or your Postgres.
+- **Account:** a username and a password to sign in to the dashboard.
+- **Provider:** pick one in the list and paste its key. A model running on your machine with [Ollama](https://ollama.com), LM Studio or llama.cpp needs no key.
+- **Models:** tick the ones your apps may call. Each is added with its price when the public price lists have it.
+- **Ready:** create an API key. The page gives you the command of a first call, with the key in it, written `$TIDE_KEY` here:
 
 ```bash
-tided -config ~/.tide/config.yaml run
+curl http://127.0.0.1:8002/v1/chat/completions \
+  -H "Authorization: Bearer $TIDE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "qwen2.5:7b", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
-```bash
-tide status
-```
+The call shows up in **Traces** with its messages, its tokens and its cost.
 
-Port 8000 taken? Start it with `TIDE_SERVER__PORT=8100` and point the CLI at it with `export TIDE_URL=http://127.0.0.1:8100`.
-
-**3. Describe an agent.** Save this as `my-app/app.yaml`:
+**2. Your first agent.** Save this as `my-app/app.yaml`, with a model you added during the setup:
 
 ```yaml
 schema_version: 1
@@ -76,36 +89,26 @@ app:
   name: My App
   version: "0.1.0"
 
-runtime:
-  mode: conversation
-
 agents:
   - id: main
-    role: worker
     brain:
-      provider: openai
-      backend: openai_compat
-      model: gpt-4.1
-      config:
-        api_key: "{{secret.OPENAI_API_KEY}}"
-        base_url: https://api.openai.com/v1
+      model: qwen2.5:7b
     system_prompt: You are a helpful assistant. Be concise.
 ```
 
-**4. Install it, give it its key, talk to it.**
-
 ```bash
-tided lint my-app                         # optional: check the app before installing it
 tide install ./my-app
-tide secret set my-app OPENAI_API_KEY    # asks for the value; it never goes in the manifest
 tide chat my-app
 ```
 
-Next: give the agent tools ([a taste of an app](#a-taste-of-an-app)), connect your own product ([Connect your product](runtime/examples/connect-your-product)), or browse [`runtime/examples`](runtime/examples).
+The agent calls its model through the gateway, which holds the provider keys: the app carries none, and each of its calls is in **Traces** too.
 
-**Prefer Docker?** Runtime, gateway and dashboard in one command:
+Next: give the agent tools ([a taste of an app](#a-taste-of-an-app)), connect your own product ([Connect your product](runtime/examples/connect-your-product)), or browse [`runtime/examples`](runtime/examples). Every option of `tide dev` is in [Install](docs/install.md#runtime-gateway-and-dashboard-in-one-command).
+
+**Prefer Docker?** From a clone of this repository, runtime, gateway and dashboard in one command:
 
 ```bash
+git clone https://github.com/tidert/tidert.git && cd tidert
 ./deploy/quickstart/up.sh
 ```
 

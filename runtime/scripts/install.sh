@@ -104,20 +104,27 @@ main() {
     ok "configuration written to ${config}"
   fi
 
-  if [[ -z "${TIDE_SKIP_SERVICE:-}" ]]; then
-    if "${BIN_DIR}/tided" -config "$config" install >/dev/null 2>&1; then
-      ok "tided registered as a service for this user: tided -config ${config} start"
-    else
-      warn "tided was not registered as a service; run it with: tided -config ${config} run"
-    fi
+  local service=""
+  if [[ -z "${TIDE_SKIP_SERVICE:-}" ]] && "${BIN_DIR}/tided" -config "$config" install >/dev/null 2>&1; then
+    service="tided -config ${config} start"
   fi
 
+  local tide="tide"
   printf '\n'
   ok "TideRT ${TAG} is ready"
   if [[ ":$PATH:" != *":${BIN_DIR}:"* ]]; then
-    warn "${BIN_DIR} is not in your PATH; add it: export PATH=\"${BIN_DIR}:\$PATH\""
+    tide="${BIN_DIR}/tide"
+    warn "${BIN_DIR} is not in your PATH: add this line to your shell profile to type tide alone"
+    printf '    export PATH="%s:$PATH"\n' "$BIN_DIR"
   fi
-  printf '\n  Start the runtime:   tided -config %s run\n  Check it answers:    tide status\n  Next steps:          https://github.com/%s#quick-start\n\n' "$config" "$REPO"
+  printf '\n  Start it:   %s dev\n\n' "$tide"
+  printf '  It starts the runtime, the gateway and the dashboard on this machine and\n'
+  printf '  opens the dashboard on its setup page. Ctrl+C stops everything.\n\n'
+  printf '  Guide:      https://tidert.dev/docs/install\n'
+  if [[ -n "$service" ]]; then
+    printf '  Service:    tided is also registered to run the runtime alone: %s\n' "$service"
+  fi
+  printf '\n'
 }
 
 main "$@"

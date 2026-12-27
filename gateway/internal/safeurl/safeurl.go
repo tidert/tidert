@@ -35,6 +35,11 @@ var servesLocally atomic.Bool
 
 func SetServesLocally(v bool) { servesLocally.Store(v) }
 
+func OnThisMachine(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	return err == nil && u.Hostname() != "" && isLoopbackHost(u.Hostname())
+}
+
 func isLoopbackHost(host string) bool {
 	h := strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {

@@ -20,6 +20,8 @@ let waited = 0;
 const created: unknown[] = [];
 const finished: boolean[] = [];
 let createError: Error | null = null;
+let modelRows: { alias: string }[] = [];
+const keysMade: unknown[] = [];
 
 vi.mock("@/lib/api/setup", () => ({
   MIN_PASSWORD: 12,
@@ -52,7 +54,7 @@ vi.mock("@/lib/api/setup", () => ({
   }),
 }));
 vi.mock("@/lib/api/config", () => ({
-  useModels: () => ({ data: { rows: [] } }),
+  useModels: () => ({ data: { rows: modelRows } }),
   useProviders: () => ({
     data: {
       rows: [
@@ -89,7 +91,17 @@ vi.mock("@/lib/api/config", () => ({
     },
   }),
 }));
+vi.mock("@/lib/api/apiKeys", () => ({
+  useCreateApiKey: () => ({
+    isPending: false,
+    mutateAsync: async (b: unknown) => {
+      keysMade.push(b);
+      return { id: "k1", token: "sk-tide-first" };
+    },
+  }),
+}));
 vi.mock("@/lib/api/client", () => ({
+  getApiBaseUrl: () => "http://127.0.0.1:8002",
   api: async () => ({
     provider_slug: "openai",
     rows: [],
@@ -159,6 +171,40 @@ describe("setup", () => {
     chosen.length = 0;
     keys.length = 0;
     waited = 0;
+    modelRows = [];
+    keysMade.length = 0;
+  });
+
+  it("names the account admin unless it is changed", async () => {
+    at("/setup");
+    expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("admin");
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough password" } });
+    fireEvent.change(screen.getByLabelText("Confirm the password"), { target: { value: "a long enough password" } });
+    fireEvent.click(screen.getByText("Create the account"));
+    await waitFor(() => expect(created).toEqual([{ username: "admin", password: "a long enough password" }]));
+  });
+
+  it("ends on a key and the command of a first call to its first model", async () => {
+    setupState = { ...setupState!, has_account: true };
+    modelRows = [{ alias: "qwen2.5:7b" }];
+    at("/setup");
+    fireEvent.click(screen.getByText("Continue"));
+    fireEvent.click(screen.getByText("Skip this step"));
+    fireEvent.click(await screen.findByText("Create an API key"));
+    const code = await screen.findByText(/v1\/chat\/completions/);
+    expect(keysMade).toHaveLength(1);
+    expect(code.textContent).toContain("curl http://127.0.0.1:8002/v1/chat/completions");
+    expect(code.textContent).toContain('-H "Authorization: Bearer sk-tide-first"');
+    expect(code.textContent).toContain('"model": "qwen2.5:7b"');
+  });
+
+  it("offers no call before a model is added", async () => {
+    setupState = { ...setupState!, has_account: true };
+    at("/setup");
+    fireEvent.click(screen.getByText("Continue"));
+    fireEvent.click(screen.getByText("Skip this step"));
+    expect(await screen.findByText("Open the dashboard")).toBeTruthy();
+    expect(screen.queryByText("Create an API key")).toBeNull();
   });
 
   it("asks for the database first only when tide dev can change it", async () => {
