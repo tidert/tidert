@@ -35,7 +35,7 @@ const PEOPLE = [
   ["Clara Nilsson", "clara@novatravel.example"], ["Omar Diallo", "omar.diallo@orbitfinance.example"], ["Eva Novak", "eva@brightdesk.example"],
   ["Hugo Laurent", "hugo.laurent@northwind.example"], ["Priya Nair", "priya@bloomshop.example"],
 ];
-const USERS = PEOPLE.map(([name, email], i) => ({ id: `usr_${(0x5a17 + i * 7919).toString(16)}${hex(3)}`, name, email, weight: 1 / (1 + i * 0.35) }));
+const USERS = PEOPLE.map(([name, email], i) => ({ id: `usr_${crypto.createHash("sha256").update(email).digest("hex").slice(0, 10)}`, name, email, weight: 1 / (1 + i * 0.35) }));
 
 const PROVIDERS = [
   { slug: "openai", name: "OpenAI" },
