@@ -17,3 +17,10 @@ npm run llms      # public/llms.txt and public/llms-full.txt
 ```
 
 and commit what they changed; the workflow fails when either is out of date.
+
+The `tide` CLI (`clients/cli/build.rs`) also compiles `docs/` and
+`docs-web/content/docs/api/reference/` straight into the binary for `tide docs`
+and `Tide Build`, watching every directory and page via `cargo:rerun-if-changed`.
+No separate regeneration step is needed for the CLI, and `cargo test` in `CI`
+fails if a page or `#section` referenced by `Tide Build`'s skills is renamed or
+removed.

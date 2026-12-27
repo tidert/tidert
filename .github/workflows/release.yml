@@ -17,6 +17,8 @@ on:
       - gateway/Dockerfile
       - dashboard/Dockerfile
       - clients/cli/**
+      - docs/**
+      - docs-web/content/docs/api/reference/**
       - deploy/quickstart/**
 
 permissions:

@@ -6,11 +6,13 @@ on:
     paths:
       - docs/**
       - docs-web/**
+      - runtime/internal/transport/server/openapi/v1.yaml
       - .github/workflows/docs.yml
   pull_request:
     paths:
       - docs/**
       - docs-web/**
+      - runtime/internal/transport/server/openapi/v1.yaml
       - .github/workflows/docs.yml
   workflow_dispatch:
 
