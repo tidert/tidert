@@ -601,16 +601,6 @@ impl TideHttpClient {
         Ok(raw)
     }
 
-    pub async fn get_root_llms_txt(&self) -> Result<String, String> {
-        let res = self
-            .http
-            .get(format!("{}/llms.txt", self.base_url))
-            .send()
-            .await
-            .map_err(|e| format!("GET /llms.txt failed: {e}"))?;
-        Self::decode_text(res).await
-    }
-
     pub async fn get_agent_llms_txt(&self, agent_id: &str) -> Result<String, String> {
         let res = self
             .http

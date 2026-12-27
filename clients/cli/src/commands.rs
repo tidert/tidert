@@ -268,11 +268,8 @@ pub enum CliCommand {
         limit: usize,
     },
 
-    /// Print the runtime's `/v1/llms.txt` or an agent's `/v1/agents/{agent}/llms.txt`
-    Llms {
-        /// Optional agent ID (omit to fetch `/v1/llms.txt`)
-        agent: Option<String>,
-    },
+    /// Print an agent's machine-readable `llms.txt` (`GET /v1/agents/{agent}/llms.txt`)
+    Llms { agent: String },
 
     /// Inspect a specific agent or user skill (`GET /v1/agents/{agent}/skills/{skill}`)
     Skill { agent: String, skill: String },
@@ -1631,10 +1628,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
         } => execute_docs_subcommand(&query, search.as_deref(), outline, full, limit),
 
         CliCommand::Llms { agent } => {
-            let txt = match agent.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                Some(agent_id) => client.get_agent_llms_txt(agent_id).await?,
-                None => client.get_root_llms_txt().await?,
-            };
+            let txt = client.get_agent_llms_txt(&agent).await?;
             print!("{txt}");
             if !txt.ends_with('\n') {
                 println!();

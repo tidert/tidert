@@ -292,7 +292,7 @@ agents:
            - `tide docs search <keywords>` (ranked pages + `#section` anchors)
            - `tide docs <slug> --outline` (list `#section` anchors of a page)
            - `tide docs <slug>#<section>` (read one section only, e.g. `tide docs api/reference/objects#approval`)
-           - `tide llms` or `tide llms <agent_id>` (live `/v1/llms.txt` and per-agent integration contract from the running runtime)
+           - `tide llms <agent_id>` (live per-agent `/v1/agents/<id>/llms.txt` integration contract from the running runtime)
         3. When a build spans multiple TideRT modules or API surfaces, delegate the lookup to the `tidert-docs` sub-agent so it reads those pages in its own isolated context window and returns a compact verified spec.
 
       NON-NEGOTIABLE FIRST-SHOT RULES FOR EVERY TIDERT AGENT:
@@ -693,7 +693,6 @@ Build a custom Terminal CLI/TUI (like `tide`), Web chat/studio, Desktop IDE, or 
 
 Load only the specific `/v1` pages needed (or delegate a multi-endpoint digest to `tidert-docs`):
 - Live machine-readable contract from the running runtime:
-  - `tide llms` (`GET /v1/llms.txt`)
   - `tide llms <agent_id>` (`GET /v1/agents/{agent}/llms.txt` compiled from that agent's `app.yaml`)
 - Core `/v1` guides:
   - Auth, CORS, envelopes, idempotency: `tide docs api/api-index`

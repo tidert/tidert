@@ -211,7 +211,9 @@ pub fn format_catalog_index(category_filter: Option<&str>) -> String {
         "  tide docs <slug> --outline    List `#section` anchors and line counts of a page\n",
     );
     out.push_str("  tide docs search <keywords>   Search titles, section headings, and content\n");
-    out.push_str("  tide llms [agent-id]          Fetch live `/v1/llms.txt` or `/v1/agents/<id>/llms.txt` from runtime\n");
+    out.push_str(
+        "  tide llms <agent-id>          Fetch live `/v1/agents/<id>/llms.txt` from runtime\n",
+    );
 
     let categories: &[(&str, &str)] = &[
         ("getting-started", "Getting Started"),
