@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compare } from "./delta";
-import { periodOf, periodParams, spanQuery, withOngoingLast } from "./period";
+import { periodDays, periodOf, periodParams, spanQuery, withOngoingLast } from "./period";
 
 const now = new Date(2026, 11, 15, 10, 30);
 
@@ -71,5 +71,18 @@ describe("A daily series that ends today", () => {
     const rows = [{ date: "d1", v: 3 }, { date: "d2", v: 5 }, { date: "today", v: 1 }];
     expect(withOngoingLast(rows, "v", true)).toEqual([{ date: "d1", v: 3 }, { date: "d2", v: 5, partial: 5 }, { date: "today", v: undefined, partial: 1 }]);
     expect(withOngoingLast(rows, "v", false)).toBe(rows);
+  });
+});
+
+describe("the days of a daily chart", () => {
+  it("covers the whole period, so a single day with data is not drawn alone in the middle", () => {
+    const days = periodDays(new Date("2026-11-28T10:00:00Z"), new Date("2026-12-27T10:00:00Z"), "2026-12-27");
+    expect(days).toHaveLength(30);
+    expect(days[0]).toBe("2026-11-28");
+    expect(days.at(-1)).toBe("2026-12-27");
+  });
+
+  it("starts all time at the first day with data, not at 1970", () => {
+    expect(periodDays(new Date(0), new Date("2026-12-27T10:00:00Z"), "2026-12-25")).toEqual(["2026-12-25", "2026-12-26", "2026-12-27"]);
   });
 });

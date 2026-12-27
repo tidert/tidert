@@ -13,7 +13,7 @@ import { useExperiment, useExperiments, useVersionTrend, type VariantStats } fro
 import { dur, exactMs, tok, usd } from "@/lib/traces/format";
 import { cn } from "@/lib/utils";
 import { PeriodControl } from "@/components/admin/PeriodControl";
-import { usePeriod, type Span } from "@/lib/period";
+import { periodDays, usePeriod, type Period } from "@/lib/period";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -145,9 +145,9 @@ export function ExperimentDetail() {
   );
 }
 
-function VersionTrend({ span }: { span: Span }) {
-  const q = useVersionTrend(span);
-  const { rows, versions } = useMemo(() => {
+function VersionTrend({ period }: { period: Period }) {
+  const q = useVersionTrend(period.span);
+  const { rows, versions, free } = useMemo(() => {
     const byDay = new Map<string, Record<string, number | string>>();
     const vs = new Set<string>();
     for (const p of q.data?.points ?? []) {
@@ -158,14 +158,20 @@ function VersionTrend({ span }: { span: Span }) {
       row[v] = p.cost_per_message_usd;
       byDay.set(p.day, row);
     }
-    return { rows: [...byDay.values()].sort((a, b) => String(a.day).localeCompare(String(b.day))), versions: [...vs] };
-  }, [q.data]);
+    if (!byDay.size) return { rows: [], versions: [], free: false };
+    const first = [...byDay.keys()].sort()[0];
+    const free = [...byDay.values()].every((r) => [...vs].every((v) => !r[v]));
+    return { rows: periodDays(period.from, period.to, first).map((day) => byDay.get(day) ?? { day }), versions: [...vs], free };
+  }, [q.data, period.from, period.to]);
   const colors = seriesColors(versions);
   if (q.isLoading) return <TableLoading rows={4} />;
   if (!rows.length) return <TableEmpty title="No message with a version yet" description="Runtimes send their version with each model call; it appears here day by day." />;
   return (
     <div className="flex h-72 flex-col rounded-xl border border-border bg-card p-3">
-      <Legend items={versions.map((v) => ({ key: v, label: v, color: colors.get(v)! }))} className="mb-2" />
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        {versions.length === 1 ? <span className="text-xs text-muted-foreground">Version <span className="font-mono text-foreground">{versions[0]}</span></span> : <Legend items={versions.map((v) => ({ key: v, label: v, color: colors.get(v)! }))} />}
+        {free && <span className="text-xs text-muted-foreground">Every message cost $0 in this period, as with local or unpriced models.</span>}
+      </div>
       <div className="min-h-0 flex-1">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={margin}>
@@ -173,7 +179,7 @@ function VersionTrend({ span }: { span: Span }) {
           <XAxis dataKey="day" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
           <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
           <Tooltip cursor={lineCursor} content={makeTip({ title: (d) => dayLabel(d), value: (v) => usd(v), name: (k) => k })} />
-          {versions.map((v) => <Line key={v} type="monotone" dataKey={v} stroke={colors.get(v)} strokeWidth={2} dot={rows.length <= 2 ? { r: 3, strokeWidth: 0, fill: colors.get(v) } : false} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} connectNulls isAnimationActive={false} />)}
+          {versions.map((v) => <Line key={v} type="monotone" dataKey={v} stroke={colors.get(v)} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: colors.get(v) }} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} connectNulls isAnimationActive={false} />)}
         </LineChart>
       </ResponsiveContainer>
       </div>
@@ -189,7 +195,7 @@ export default function Experiments() {
     <PageContainer>
       <SectionHeader title="Experiments" description="Replays compared variant by variant, and every release's cost per message." action={<PeriodControl control={control} presets={["7d", "30d", "90d", "1y", "all"]} />} />
       <h3 className="mb-2 text-sm font-semibold">Cost per message, by version</h3>
-      <VersionTrend span={control.period.span} />
+      <VersionTrend period={control.period} />
       <h3 className="mb-2 mt-6 text-sm font-semibold">Experiments</h3>
       {q.isLoading ? <TableLoading rows={4} /> : q.error ? <TableError title="Could not load the experiments" onRetry={() => q.refetch()} /> : !(q.data?.experiments ?? []).length ? (
         <GetStarted

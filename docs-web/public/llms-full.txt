@@ -5530,28 +5530,55 @@ recorded too, at no cost, with the reason.
 
 ## Overview
 
-![Overview: spend, requests, tokens, active users and cache, with the live panel](/img/gateway/overview.webp)
+On a screen of 1280 × 720 or larger, the Overview fits without scrolling.
 
-The top row sums the period: spend, requests, tokens (input, output and how
-much was read from the provider's cache) and active users. Below it, four tabs:
+The top row sums the period, each figure compared with the period before when
+**vs previous** is on:
 
-- **Live** – calls in progress, calls per minute, spend, latency and errors
-  over the last 60 seconds, and the conversations at work: a conversation shows
-  as soon as its first call starts, and stays for 5 minutes after its last one.
-  The gateway pushes this view every second from memory, so it costs nothing on
-  the path of a call. With several instances on one PostgreSQL database, each
-  instance shares its part through the database only while someone is
-  watching, and the view adds them up. The 5 most recent conversations show;
-  the Sessions page lists them all.
-- **Anomalies** – users whose spend yesterday was far from their usual level
-  over the 14 days before.
-- **Spend cap** – progress towards the gateway-wide cap, when one is set
-  (`TIDE_GATEWAY_GLOBAL_COST_CAP_USD`).
+| Figure | What it counts |
+| --- | --- |
+| Spend | What the calls were billed. |
+| Requests | Calls that went through the gateway. |
+| Failed calls | Calls that ended in an error, and their share of all calls. |
+| Avg latency | The average time of a call, the provider's answer included. |
+| Tokens | Input and output tokens, and how many input tokens the provider read from its cache. |
+| From cache | The share of input tokens read from the provider's cache. |
+| Active users | People who made at least one call. |
+| Tool calls | Tool calls and how many failed, counted from traces. |
+
+The gateway measures every figure on its own, except **Tool calls**: it learns
+about tools from the traces an app sends (`POST /v1/traces`, OpenTelemetry).
+The TideRT runtime sends them by itself; with no trace received the card shows
+a dash, never 0. Traces are kept 7 days by default
+(`TIDE_GATEWAY_TRACES_RETENTION_DAYS`): over a longer period the card says
+since when it counts.
+
+Below, **Spend per day** sits next to **Needs attention**, which lists only
+what calls for an action: a failing health check, a blocked provider key,
+a spend cap past 80 % or reached, users whose spend yesterday was far from
+their usual level over the 14 days before, then the failure causes still open
+in the period, most frequent first. Each opens what it is about. Its last line
+opens three sheets:
+
 - **Health** – the gateway's own services and the state of each provider key.
+- **Spend cap** – progress towards the gateway-wide cap, where it is set or
+  turned off (`TIDE_GATEWAY_GLOBAL_COST_CAP_USD`).
+- **Anomalies** – the users whose spend moved, with how far.
 
-Further down: spend per day, the top users by spend and the spend by app.
+The bottom row shows **Live**, the **top 5 users by spend** and the **top 5
+applications**. Live shows the calls in progress, the calls per minute and the errors over
+the last 60 seconds, and lists the conversations at work: a conversation shows as
+soon as its first call starts, and stays for 5 minutes after its last one. The
+gateway pushes this view every second from memory, so it costs nothing on the
+path of a call. With several instances on one PostgreSQL database, each
+instance shares its part through the database only while someone is watching,
+and the view adds them up. The Sessions page lists every conversation, and
+Usage every request.
 
-![Spend per day, top users and spend by application](/img/gateway/overview-2.webp)
+Before the first call, the Overview says what is missing. With no provider or
+no model yet, it leads back to the setup. Once both exist, it gives the two
+ways to make a first call, from code with `curl` or from an agent with `tide`,
+and turns into the full page by itself when the call arrives.
 
 ## Traces
 
