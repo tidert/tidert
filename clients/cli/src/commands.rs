@@ -10,16 +10,16 @@ use serde_json::{json, Value};
 use crate::client::TideHttpClient;
 use crate::config::{
     active_gateway_url_for_runtime, clear_stored_auth, cli_version, explicit_url_configured,
-    go_arch_name, go_os_name, is_tide_dev_runtime_url, load_stored_auth, local_developer_identity,
-    normalize_base_url, save_legacy_tide_credentials, save_stored_auth, tcp_reachable,
-    tide_home_dir, try_mint_local_dev_token, ResolvedConfig, DEFAULT_NZELA_ISSUER_URL,
+    go_arch_name, go_os_name, is_tide_dev_runtime_url, load_stored_auth, normalize_base_url,
+    save_legacy_tide_credentials, save_stored_auth, tcp_reachable, tide_home_dir,
+    try_mint_local_dev_token, ResolvedConfig,
 };
 use crate::crypto::sha256_hex;
 use crate::daemon::{
     bind_loopback_oauth_callback_listener, ensure_local_daemon, find_tided_binary,
     launch_set_cookie_seeded_oauth, managed_daemon_log_path, open_url_in_browser,
-    read_local_gh_cli_token, refresh_managed_project_key, run_nzela_pkce_browser_login,
-    scaffold_app_yaml, stop_managed_daemon, wait_for_oauth_callback,
+    read_local_gh_cli_token, refresh_managed_project_key, scaffold_app_yaml, stop_managed_daemon,
+    wait_for_oauth_callback,
 };
 use crate::devstack::{
     parse_local_models, refresh_devstack_project_key, run_dev_command, DevOptions, DevPaths,
@@ -190,26 +190,14 @@ pub enum CliCommand {
     /// Run full system, daemon, auth, git, and tool diagnostics
     Doctor,
 
-    /// Sign in via Nzela ID browser OAuth, Nzela API key, or /v1 Bearer token
+    /// Sign in to a TideRT runtime with a /v1 Bearer token
     Login {
-        /// Sign in interactively in your browser via Nzela ID OAuth PKCE
-        #[arg(long = "browser", short = 'b')]
-        browser: bool,
-        /// Deposit a Nzela Gateway API key (`nz_live_...`) on your account session
-        #[arg(long = "nzela-key")]
-        nzela_key: Option<String>,
         /// Save a /v1 Bearer token directly
         #[arg(long = "token")]
         token: Option<String>,
         /// Override /v1 server URL
         #[arg(long = "url")]
         url: Option<String>,
-        /// Nzela OAuth issuer URL
-        #[arg(long = "issuer", env = "NZELA_ISSUER_URL", default_value = DEFAULT_NZELA_ISSUER_URL)]
-        issuer: String,
-        /// OAuth client ID
-        #[arg(long = "client-id", default_value = "tidecode")]
-        client_id: String,
     },
 
     /// Sign out and remove stored local credentials
@@ -1340,14 +1328,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             Ok(())
         }
 
-        CliCommand::Login {
-            browser,
-            nzela_key,
-            token,
-            url,
-            issuer,
-            client_id,
-        } => {
+        CliCommand::Login { token, url } => {
             let target_url = url
                 .as_deref()
                 .map(normalize_base_url)
@@ -1355,108 +1336,10 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             let mut stored = load_stored_auth();
             stored.base_url = Some(target_url.clone());
 
-            let should_open_browser = browser
-                || (nzela_key.is_none()
-                    && token.is_none()
-                    && url.is_none()
-                    && std::io::stdin().is_terminal());
-
-            if should_open_browser {
-                let _ = ensure_local_daemon(&target_url, Path::new(&cfg.workdir));
-                println!("Opening browser to sign in with Nzela ID ({issuer})...");
-                let tokens = run_nzela_pkce_browser_login(&issuer, &client_id).await?;
-                let (local_uid, local_name, _) = local_developer_identity();
-                let mut active_client = TideHttpClient::new(
-                    target_url.clone(),
-                    stored
-                        .token
-                        .clone()
-                        .or_else(|| Some(tokens.access_token.clone())),
-                )?;
-                active_client.set_project_secret_key(cfg.project_secret_key.clone());
-                if stored.token.is_none() {
-                    if let Some((minted, label, uid)) =
-                        try_mint_local_dev_token(&target_url, Path::new(&cfg.workdir))
-                    {
-                        stored.token = Some(minted.clone());
-                        stored.user_name = Some(label);
-                        stored.user_id = Some(uid);
-                        active_client.set_auth(target_url.clone(), Some(minted));
-                    } else {
-                        stored.token = Some(tokens.access_token.clone());
-                    }
-                }
-                let uid = stored.user_id.clone().unwrap_or(local_uid);
-                active_client
-                    .put_account_session(
-                        &uid,
-                        tokens.refresh_token.as_deref(),
-                        None,
-                        Some(&tokens.access_token),
-                        tokens.expires_in,
-                    )
-                    .await?;
-                if stored.user_name.is_none() {
-                    stored.user_name = Some(local_name);
-                }
-                save_stored_auth(&stored)?;
-                println!("Signed in with Nzela ID and linked account-session at {target_url}");
-                return Ok(());
-            }
-
-            if let Some(api_key) = nzela_key.filter(|s| !s.trim().is_empty()) {
-                let _ = ensure_local_daemon(&target_url, Path::new(&cfg.workdir));
-                if stored.token.is_none() {
-                    if let Some((minted, label, uid)) =
-                        try_mint_local_dev_token(&target_url, Path::new(&cfg.workdir))
-                    {
-                        stored.token = Some(minted);
-                        stored.user_name = Some(label);
-                        stored.user_id = Some(uid);
-                    }
-                }
-                let (fallback_uid, _, _) = local_developer_identity();
-                let uid = stored.user_id.clone().unwrap_or(fallback_uid);
-                let active_client = TideHttpClient::new_with_secret(
-                    target_url.clone(),
-                    stored.token.clone(),
-                    cfg.project_secret_key.clone(),
-                )?;
-                active_client
-                    .put_account_session(&uid, None, Some(api_key.trim()), None, None)
-                    .await?;
-                save_stored_auth(&stored)?;
-                println!("Saved Nzela Gateway API key on user `{uid}` at {target_url}");
-                return Ok(());
-            }
-
             let tok = match token {
                 Some(t) if !t.trim().is_empty() => t.trim().to_string(),
-                _ => read_secret_from_tty_or_stdin("Bearer Token (or Nzela API key): ")?,
+                _ => read_secret_from_tty_or_stdin("Bearer Token: ")?,
             };
-
-            // If user entered a Nzela API key (`nz_...`) against a local daemon, deposit it automatically!
-            if tok.starts_with("nz_") {
-                let _ = ensure_local_daemon(&target_url, Path::new(&cfg.workdir));
-                if let Some((minted, label, uid)) =
-                    try_mint_local_dev_token(&target_url, Path::new(&cfg.workdir))
-                {
-                    stored.token = Some(minted.clone());
-                    stored.user_name = Some(label);
-                    stored.user_id = Some(uid.clone());
-                    let active_client = TideHttpClient::new_with_secret(
-                        target_url.clone(),
-                        Some(minted),
-                        cfg.project_secret_key.clone(),
-                    )?;
-                    active_client
-                        .put_account_session(&uid, None, Some(&tok), None, None)
-                        .await?;
-                    save_stored_auth(&stored)?;
-                    println!("Linked Nzela API key on local runtime at {target_url}");
-                    return Ok(());
-                }
-            }
 
             let verify_client = TideHttpClient::new(target_url.clone(), Some(tok.clone()))?;
             match verify_client.get_me().await {

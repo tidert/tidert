@@ -61,7 +61,6 @@ pub(crate) enum ClickAction {
         code: String,
     },
     RetryLastTurn,
-    OpenUrl(String),
     SelectModel(String),
     RunQuickPrompt(usize),
     ScrollToBottom,
@@ -297,7 +296,7 @@ fn render_user_prompt_card(
     out
 }
 
-/// Renders a clean, wrapped rounded Alert Card matching Nzela Code Desktop's error banner.
+/// Renders a clean, wrapped rounded Alert Card matching the desktop client's error banner.
 fn render_error_card(
     title: &str,
     message: &str,
@@ -335,7 +334,7 @@ fn render_error_card(
     }
 
     if !candidates.is_empty() {
-        let hint = format!("Modeles suggeres (`/model`) : {}", candidates.join(", "));
+        let hint = format!("Suggested models (`/model`): {}", candidates.join(", "));
         for wrapped in wrap_plain_str(&hint, body_avail) {
             let inline = parse_inline_spans(
                 &wrapped,
@@ -348,7 +347,7 @@ fn render_error_card(
     out.push(frame_card_row(
         vec![
             Span::styled(
-                " Relancer ",
+                " Retry ",
                 Style::default()
                     .fg(FG_BRIGHT)
                     .bg(Color::Rgb(88, 28, 44))
@@ -356,7 +355,7 @@ fn render_error_card(
             ),
             Span::styled("  ", Style::default().bg(ERR_BG)),
             Span::styled(
-                " Changer de modele (/model) ",
+                " Change model (/model) ",
                 Style::default()
                     .fg(KBD_FG)
                     .bg(Color::Rgb(54, 24, 38))
@@ -420,7 +419,7 @@ enum RollupDisplayMode {
     FullExpanded,
 }
 
-/// Terminal equivalent of Nzela Code Desktop's `<TextShimmer />`: glides a smooth 24-bit silver-sky
+/// Terminal equivalent of the desktop client's `<TextShimmer />`: glides a smooth 24-bit silver-sky
 /// luminescence wave across the active running tool headline while batching unlit glyphs into minimal spans.
 fn build_shimmer_spans(text: &str, shimmer_tick: usize, bg: Color) -> Vec<Span<'static>> {
     let chars: Vec<char> = text.chars().collect();
@@ -713,7 +712,7 @@ pub(crate) fn render_turn_lines(
     }
 
     if let Some(ref err) = turn.error_message {
-        let title = turn.error_title.as_deref().unwrap_or("Erreur d'execution");
+        let title = turn.error_title.as_deref().unwrap_or("Run error");
         let card_lines = render_error_card(title, err, &turn.error_candidates, width);
         let first_cand = turn.error_candidates.first().cloned();
         for cl in card_lines {
@@ -722,18 +721,14 @@ pub(crate) fn render_turn_lines(
                 .iter()
                 .map(|s| s.content.as_ref())
                 .collect::<String>();
-            if txt.contains(" Relancer ") && txt.contains(" Changer de modele (/model) ") {
+            if txt.contains(" Retry ") && txt.contains(" Change model (/model) ") {
                 out.push(TaggedStageLine {
                     line: cl,
                     row_action: Some(ClickAction::OpenModelsDrawer),
                     span_actions: vec![(5, 11, ClickAction::RetryLastTurn)],
                 });
             } else {
-                let row_click = if txt.contains("https://console.nzela.dev") {
-                    Some(ClickAction::OpenUrl(
-                        "https://console.nzela.dev".to_string(),
-                    ))
-                } else if txt.contains("Modeles suggeres") {
+                let row_click = if txt.contains("Suggested models") {
                     first_cand
                         .clone()
                         .map(ClickAction::SelectModel)
@@ -758,7 +753,7 @@ pub(crate) fn render_turn_lines(
     out
 }
 
-/// Renders Nzela Code Desktop's `<AgentTurnRollup />` with 3 fluid states:
+/// Renders the desktop client's `<AgentTurnRollup />` with 3 fluid states:
 /// 1. `LiveWorking`: auto-open real-time card with shimmering active tool headline, 5-step sliding feed,
 ///    live stopwatch, and live streaming `tool.progress` terminal sub-well.
 /// 2. `Folded`: auto-folded 3-line rounded Desktop card (`steps · summary · duration` + right `[files modified +add -del]` pill)
@@ -2210,7 +2205,7 @@ fn render_local_shell_block_lines(
     lines
 }
 
-/// Full-stage conversation renderer implementing Nzela Code Desktop's exact Turn-Anchor streaming UX:
+/// Full-stage conversation renderer implementing the desktop client's exact Turn-Anchor streaming UX:
 /// - When the user sends a prompt (`anchor_latest_turn == true`), a virtual bottom spacer reserves
 ///   `stage_h - latest_turn_lines` rows below the latest turn so the user's prompt immediately
 ///   rises to the top of the viewport, leaving clean open space below for the agent's streaming response.
@@ -2490,7 +2485,7 @@ fn render_chat_stage(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
         ));
     }
 
-    // Reserve open breathing room below the newly sent user turn (exact Nzela Code Desktop stage anchor!)
+    // Reserve open breathing room below the newly sent user turn (exact the desktop client stage anchor!)
     // so the user prompt rises cleanly to row 0 and the streaming reply fills downward without moving it.
     let top_pad_rows = usize::from(state.anchor_latest_turn && !latest_lines.is_empty());
     let anchor_target_h = stage_h.saturating_sub(top_pad_rows);
@@ -3510,8 +3505,8 @@ pub(crate) fn build_drawer_card_content(
 
                     let actions = [
                         (
-                            "Account, Nzela ID & Quota (/login)",
-                            "1-click OAuth, API key, quota gauge & console.nzela.dev",
+                            "Account & usage (/login)",
+                            "The runtime this terminal talks to, usage and sign out",
                         ),
                         (
                             "Select LLM Model & Thinking Effort (/model)",
@@ -3724,7 +3719,7 @@ pub(crate) fn build_drawer_card_content(
 
                     rows.push(Line::default());
                     rows.push(Line::from(Span::styled(
-                        "  GRANULAR PROJECT ALLOWLIST (.nzela/permissions.json - Enter/Space to revoke)",
+                        "  GRANULAR PROJECT ALLOWLIST (.tide/permissions.json - Enter/Space to revoke)",
                         Style::default().fg(TIDE_MUTED).add_modifier(Modifier::BOLD),
                     )));
                     if state.permission_rules.is_empty() {
@@ -3842,11 +3837,7 @@ pub(crate) fn build_drawer_card_content(
                 .user_usage
                 .as_ref()
                 .and_then(|u| u.plan_name.as_deref().or(u.plan.as_deref()))
-                .unwrap_or(if is_signed_in {
-                    "Nzela Standard"
-                } else {
-                    "Free / Unlinked"
-                });
+                .unwrap_or("-");
 
             rows.push(Line::from(vec![
                 Span::styled("  Account: ", Style::default().fg(TIDE_MUTED)),
@@ -3918,27 +3909,13 @@ pub(crate) fn build_drawer_card_content(
 
             if let Some(form) = inline_form {
                 match form {
-                    AccountInlineForm::NzelaApiKey { masked_key } => {
-                        rows.push(Line::from(Span::styled(
-                            "  AUTHENTICATE WITH NZELA API KEY",
-                            Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
-                        )));
-                        rows.push(build_inline_input_line(
-                            "Nzela API Key",
-                            masked_key,
-                            "Paste nz_live_... or sk-... (Enter save · Ctrl+U clear · Esc back)",
-                            true,
-                            true,
-                            width,
-                        ));
-                    }
                     AccountInlineForm::CustomEndpoint {
                         focused_field,
                         base_url,
                         masked_token,
                     } => {
                         rows.push(Line::from(Span::styled(
-                            "  CONNECT CUSTOM TIDERT / NZELA ENDPOINT (Tab switch field · Enter save · Esc back)",
+                            "  CONNECT A TIDERT RUNTIME (Tab switch field · Enter save · Esc back)",
                             Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
                         )));
                         rows.push(build_inline_input_line(
@@ -3962,32 +3939,20 @@ pub(crate) fn build_drawer_card_content(
             } else {
                 let actions = [
                     (
-                        "1-Click Sign In with Nzela ID (Browser OAuth)",
-                        "Recommended: opens console.nzela.dev & links account automatically",
-                    ),
-                    (
-                        "Paste Nzela API Key...",
-                        "Headless / SSH authentication with an Nzela key",
-                    ),
-                    (
-                        "Top Up Credits & Billing (console.nzela.dev)",
-                        "Recharge via Mobile Money or card on Nzela Console",
-                    ),
-                    (
-                        "Configure Custom TideRT Endpoint...",
+                        "Connect a TideRT runtime...",
                         "Point CLI to a self-hosted or remote TideRT /v1 server",
                     ),
                     (
                         "Refresh Profile & Quota Usage",
                         "Reload /v1/me and live token counters",
                     ),
-                    ("Sign Out", "Disconnect current Nzela account session"),
+                    ("Sign Out", "Forget the token saved for this runtime"),
                 ];
                 let list_h = body_h.saturating_sub(rows.len()).max(2);
                 let skip = selected_action.saturating_sub(list_h.saturating_sub(2));
                 for (idx, (lbl, desc)) in actions.iter().enumerate().skip(skip).take(list_h) {
                     let is_sel = idx == *selected_action;
-                    let fg = if idx == 5 && !is_sel {
+                    let fg = if idx == actions.len() - 1 && !is_sel {
                         ERR_TITLE_FG
                     } else if is_sel {
                         FG_BRIGHT
@@ -4017,8 +3982,7 @@ pub(crate) fn build_drawer_card_content(
             }
 
             (
-                " Account, Nzela ID & Quota · /login (Up/Down · Enter select · r refresh · Esc) "
-                    .to_string(),
+                " Account & usage · /login (Up/Down · Enter select · r refresh · Esc) ".to_string(),
                 rows,
             )
         }
@@ -7712,7 +7676,7 @@ mod tests {
         );
 
         let mut turn = TurnRecord::new(Some(
-            "Refactorise l'interface du terminal pour avoir le meme rendu propre que Nzela Code Desktop.".into(),
+            "Refactorise l'interface du terminal pour avoir le meme rendu propre que the desktop client.".into(),
         ));
         turn.steps.push(AgentStepItem::Tool(ToolStepRecord {
             id: "call_1".into(),
@@ -7753,10 +7717,8 @@ mod tests {
             .map(line_text)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(!joined.to_lowercase().contains("openrouter"));
         assert!(!joined.contains("Turn interrupted"));
-        assert!(joined.contains("Solde Nzela insuffisant"));
-        assert!(joined.contains("https://console.nzela.dev"));
+        assert!(joined.contains("Not enough credit"));
 
         // Verify every framed box row (`╭`, `├`, `│`, `╰`) in the output has identical column width
         let box_widths: Vec<usize> = rendered_expanded
@@ -7778,7 +7740,7 @@ mod tests {
 
         // Verify full-width right-edge extension on wide terminals (e.g. 160 columns)
         let wide_w = 160usize;
-        let wide_user = render_user_prompt_card("Bonjour Nzela Code", &[], wide_w);
+        let wide_user = render_user_prompt_card("Hello Tide Build", &[], wide_w);
         assert!(wide_user
             .iter()
             .all(|l| spans_visual_width(&l.spans) == wide_w));
@@ -7906,7 +7868,7 @@ mod tests {
         assert!(r_acc
             .iter()
             .map(line_text)
-            .any(|l| l.contains("1-Click Sign In with Nzela ID")));
+            .any(|l| l.contains("Connect a TideRT runtime")));
 
         let (_, r_secrets) = build_drawer_card_content(
             &state,

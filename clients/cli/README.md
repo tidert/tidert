@@ -7,7 +7,7 @@ Ultra-fast, low-memory (`~4-10 MB` RSS, `< 3 ms` cold start) official TideRT ter
 ## Architecture and Guarantees
 
 - **Manifest-Driven Adaptive Interface**:
-  - **Coding Studio Mode** (when `workspace: true` or `workdir_mode != none`, such as Nzela Code `agents/tidecode/app.yaml`): unlocks fuzzy `@file` mentions, `Ctrl+P` file finder with `$EDITOR` integration, `!command` zero-token local shell execution, `Plan -> Build -> Review` mode cycling, inline unified diffs with file history and git commit, `/rewind` turn forking, and workspace `/cd` navigation.
+  - **Coding Studio Mode** (when `workspace: true` or `workdir_mode != none`, such as the bundled Tide Build agent): unlocks fuzzy `@file` mentions, `Ctrl+P` file finder with `$EDITOR` integration, `!command` zero-token local shell execution, `Plan -> Build -> Review` mode cycling, inline unified diffs with file history and git commit, `/rewind` turn forking, and workspace `/cd` navigation.
   - **Pure Chat / RAG / Assistant Mode** (when `workspace: false` or `workdir_mode: none`): presents a distraction-free conversational workspace tailored to the manifest's `greeting`, `placeholder`, `quick_prompts` (`Alt+1..9` / `/1..9`), `features.show_work`, knowledge bases (`/kb`), interactive MCP tool screens (`/screens`), and agent docs (`/docs`).
 - **Hybrid Inline Viewport + Native Scrollback (`Viewport::Inline` + `insert_before`)**: Finished turns and `!command` outputs flush permanently into your terminal's native scrollback buffer so OS mouse text selection, scroll wheel, `tmux` copy-mode, and terminal search work natively without locking your terminal inside an `alt-screen` buffer.
 - **Zero "Infinite Keys" Escape Bug by Design**:
@@ -32,7 +32,6 @@ Ultra-fast, low-memory (`~4-10 MB` RSS, `< 3 ms` cold start) official TideRT ter
   - Knowledge bases (`/kb`): browse bases, search chunks, upload files, ingest text, and delete documents.
   - Interactive MCP tool screens (`/screens`): inspect HTML/JSON screen payloads and dispatch `POST .../screens/{call}` actions.
   - Deterministic & live replay (`/replay`), agent documentation (`/docs`), and audio file transcription (`/voice <path>`).
-  - Nzela ID OAuth 2.0 PKCE login (`tidecode login --nzela`) and gateway `account-session` syncing (`PUT/DELETE /v1/users/{user}/account-session`).
 
 ## CLI Subcommands
 
@@ -87,17 +86,16 @@ tide status
 tide doctor
 tide version
 tide upgrade --check
-tide login --browser
-tide login --token <token>
+tide login --url http://127.0.0.1:8000 --token <token>
 tide logout
 tide whoami
-tide profile --name "Paul"
+tide profile --name "Ada"
 tide usage --plans
 
 # Stateless /v1 agent invocation, functions, discovery, skills & files
 tide invoke <agent-id> '{"query":"hello"}'
 tide call <agent-id> <function-name> '{"arg":1}'
-tide lookup code.nzela.dev
+tide lookup <domain>
 tide llms <agent-id>
 tide skill <agent-id> <skill-name>
 tide download <sha256-hash> -o ./artifact.bin
@@ -138,4 +136,4 @@ git diff | tide -p "Audit this diff for regressions"
 | `/memory` / `/pin` / `/good` / `/bad` | Inspect working memory & pins, pin last response, or submit `/v1` message feedback |
 | `/reload` | Trigger instant hot-reload of the active `app.yaml` on the local daemon |
 | `/export [file]` | Export conversation transcript to Markdown |
-| `/login` / `/nzela-key` / `/logout` | Authenticate via URL+token, Nzela ID browser PKCE, or Nzela API key `account-session` |
+| `/login` / `/logout` | Connect to a TideRT runtime with its URL and a token, or sign out |

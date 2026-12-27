@@ -16,7 +16,7 @@ const MD_INLINE_CODE_FG: Color = Color::Rgb(182, 198, 218);
 const MD_INLINE_CODE_BG: Color = Color::Rgb(19, 24, 34);
 const MD_GUTTER: Color = Color::Rgb(74, 88, 110);
 
-// 4-Ink + Type token palette matching Nzela Code Desktop `<CodeBlock />`
+// 4-Ink + Type token palette matching the desktop client `<CodeBlock />`
 const INK_PLAIN: Color = Color::Rgb(226, 232, 240);
 const INK_PUNCT: Color = Color::Rgb(148, 163, 184);
 const INK_KEYWORD: Color = Color::Rgb(56, 189, 248);
@@ -25,7 +25,7 @@ const INK_NUMBER: Color = Color::Rgb(251, 191, 36);
 const INK_COMMENT: Color = Color::Rgb(100, 116, 139);
 const INK_TYPE: Color = Color::Rgb(167, 139, 250);
 
-// Full-row diff surfaces matching Nzela Code Desktop `<AgentDiffGroup />`
+// Full-row diff surfaces matching the desktop client `<AgentDiffGroup />`
 const DIFF_ADD_FG: Color = Color::Rgb(52, 211, 153);
 const DIFF_ADD_BG: Color = Color::Rgb(13, 38, 26);
 const DIFF_DEL_FG: Color = Color::Rgb(251, 113, 133);
@@ -858,7 +858,7 @@ fn split_rg_hit(line: &str) -> Option<(&str, &str, &str)> {
     Some((path, line_no, &rest[second_colon + 1..]))
 }
 
-/// Token-level syntax highlighter matching Nzela Code Desktop's 4-Ink + Type palette.
+/// Token-level syntax highlighter matching the desktop client's 4-Ink + Type palette.
 fn tokenize_code_spans(line: &str, bg: Color) -> Vec<Span<'static>> {
     if line.is_empty() {
         return Vec::new();

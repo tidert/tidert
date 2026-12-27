@@ -198,7 +198,7 @@ impl TurnRecord {
         self.expanded_override.unwrap_or(global_expand)
     }
 
-    /// Counts real execution actions (`Tool` + `Subagent`), matching Nzela Code Desktop's `<AgentTurnRollup />`.
+    /// Counts real execution actions (`Tool` + `Subagent`), matching the desktop client's `<AgentTurnRollup />`.
     /// Pure `Reasoning` (`thinking.delta`) is NOT counted as an action step so simple chat replies never show `+ 1 step`.
     pub fn action_step_count(&self) -> usize {
         self.steps
@@ -222,7 +222,7 @@ impl TurnRecord {
         })
     }
 
-    /// Produces a human-readable summary of executed actions (mirroring Nzela Code Desktop's `summarizeWorkGroup`),
+    /// Produces a human-readable summary of executed actions (mirroring the desktop client's `summarizeWorkGroup`),
     /// e.g. `Read 2 files · Ran cargo check · Edited src/tui.rs` instead of a bare `+ 6 steps`.
     pub fn activity_summary(&self) -> String {
         let mut reads: Vec<&str> = Vec::new();
@@ -371,7 +371,7 @@ impl TurnRecord {
         })
     }
 
-    /// Groups all file-mutating tool steps by normalized workspace path, mirroring Nzela Code Desktop's
+    /// Groups all file-mutating tool steps by normalized workspace path, mirroring the desktop client's
     /// `buildDiffEntriesFromCalls` (`(path, change_kind, total_additions, total_deletions)`).
     pub fn consolidated_file_changes(&self) -> Vec<(String, FileChangeKind, usize, usize)> {
         let mut order: Vec<String> = Vec::new();
@@ -412,7 +412,7 @@ impl TurnRecord {
             .collect()
     }
 
-    /// Produces Nzela Code Desktop's `summarizeFileChanges` header badge (`2 files modified`, `1 created · 1 modified`).
+    /// Produces the desktop client's `summarizeFileChanges` header badge (`2 files modified`, `1 created · 1 modified`).
     pub fn summarize_file_changes_badge(&self) -> Option<(String, usize, usize)> {
         let files = self.consolidated_file_changes();
         if files.is_empty() {
@@ -846,9 +846,6 @@ pub enum PlanRevisionStatus {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AccountInlineForm {
-    NzelaApiKey {
-        masked_key: String,
-    },
     CustomEndpoint {
         focused_field: usize,
         base_url: String,
@@ -1267,8 +1264,6 @@ impl AppState {
         }
         if self.agent == "tide-build" || self.agent == "build" {
             "Tide Build".to_string()
-        } else if self.agent == "tidecode" {
-            "Nzela Code".to_string()
         } else {
             self.agent.clone()
         }
@@ -1290,7 +1285,7 @@ impl AppState {
             .unwrap_or(&[])
     }
 
-    /// Determines whether the opened `app.yaml` is a workspace/coding application (like Nzela Code)
+    /// Determines whether the opened `app.yaml` is a workspace/coding application (like Tide Build)
     /// or a pure conversational / assistant / RAG / business application.
     pub fn is_coding_app(&self) -> bool {
         let Some(ref info) = self.agent_info else {
@@ -3662,7 +3657,7 @@ pub fn strip_module_prefix(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
-/// Splits a file path into `(directory_with_trailing_slash, basename)`, matching Nzela Code Desktop's `splitDirAndBase`.
+/// Splits a file path into `(directory_with_trailing_slash, basename)`, matching the desktop client's `splitDirAndBase`.
 pub fn split_dir_and_base(path: &str) -> (String, String) {
     let normalized = path.trim();
     match normalized.rfind('/') {
@@ -3813,7 +3808,7 @@ fn format_connector_brand(raw: &str) -> String {
     }
 }
 
-/// Translates any runtime or MCP tool step into a rich Nzela Code Desktop `<AgentActionRow />` descriptor.
+/// Translates any runtime or MCP tool step into a rich the desktop client `<AgentActionRow />` descriptor.
 pub fn describe_tool_step(tool: &ToolStepRecord) -> ToolStepDescriptor {
     let canon = tool.name.trim().replace("__", ".");
     let (mod_prefix, short_raw) = if let Some(rest) = canon.strip_prefix("mcp_") {
@@ -4082,7 +4077,7 @@ pub fn describe_tool_step(tool: &ToolStepRecord) -> ToolStepDescriptor {
     }
 }
 
-/// Converts raw provider/runtime errors into clean, provider-neutral Nzela messages and flags
+/// Converts raw provider/runtime errors into clear messages and flags
 /// non-retryable billing/auth/context/model errors so doomed retry loops stop on attempt #1.
 pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) {
     let lower_code = code.trim().to_lowercase();
@@ -4105,17 +4100,17 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
         let requested = extract_number_after(&lower, "requested up to ");
         let detail = match (afford, requested) {
             (Some(a), Some(r)) => format!(
-                "Votre solde Nzela actuel ne couvre pas la fenetre de sortie demandee par ce modele (disponible : ~{} tokens, reserve : {} tokens). Rechargez votre compte sur https://console.nzela.dev ou choisissez un modele plus leger avec `/model` (Alt+M).",
+                "The provider's credit no longer covers the output this model reserves (available: ~{} tokens, reserved: {} tokens). Add credit with the provider, lower the model's max_tokens, or pick a lighter model with `/model` (Alt+M).",
                 format_grouped_int(a),
                 format_grouped_int(r)
             ),
             (Some(a), None) => format!(
-                "Votre solde Nzela actuel (~{} tokens disponibles) ne suffit plus pour cette requete. Rechargez votre compte sur https://console.nzela.dev ou choisissez un modele plus leger avec `/model` (Alt+M).",
+                "The provider's credit (~{} tokens left) no longer covers this request. Add credit with the provider or pick a lighter model with `/model` (Alt+M).",
                 format_grouped_int(a)
             ),
-            _ => "Votre solde Nzela ne suffit plus pour executer cette requete. Rechargez votre compte sur https://console.nzela.dev ou choisissez un modele plus economique avec `/model` (Alt+M).".to_string(),
+            _ => "The provider's credit no longer covers this request. Add credit with the provider or pick a cheaper model with `/model` (Alt+M).".to_string(),
         };
-        return ("Solde Nzela insuffisant".to_string(), detail, true);
+        return ("Not enough credit".to_string(), detail, true);
     }
 
     // 2. Authentication / 401
@@ -4129,8 +4124,8 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
         || lower.contains("http 401");
     if is_auth {
         return (
-            "Connexion Nzela requise".to_string(),
-            "Votre session Nzela n'est pas connectee ou a expire. Tapez `/login` (ou ouvrez `Ctrl+G`) pour vous connecter en 1 clic dans le navigateur.".to_string(),
+            "Not signed in".to_string(),
+            "The runtime or the gateway refused this terminal's token. Make sure `tide dev` is running, or type `/login` to connect to another runtime.".to_string(),
             true,
         );
     }
@@ -4145,8 +4140,8 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
         || lower.contains("context window");
     if is_context {
         return (
-            "Fenetre de contexte saturee".to_string(),
-            "Cette conversation depasse la capacite maximale du modele actif. Lancez `/compact` pour compacter le contexte ou passez sur un modele a plus grande fenetre via `/model` (Alt+M).".to_string(),
+            "Context window full".to_string(),
+            "This conversation no longer fits the active model. Run `/compact` to condense it, or switch to a model with a larger window with `/model` (Alt+M).".to_string(),
             true,
         );
     }
@@ -4159,8 +4154,8 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
         || lower.contains("model not found");
     if is_model_missing {
         return (
-            "Modele indisponible".to_string(),
-            "Le modele selectionne est temporairement indisponible sur la passerelle Nzela. Ouvrez `/model` (Alt+M) pour choisir un autre modele.".to_string(),
+            "Model unavailable".to_string(),
+            "The gateway does not serve the selected model. Add it in the dashboard of `tide dev`, or pick one with `/model` (Alt+M).".to_string(),
             true,
         );
     }
@@ -4173,8 +4168,9 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
         || lower.contains("http 429");
     if is_rate_limit {
         return (
-            "Trafic eleve sur le modele".to_string(),
-            "Limite de debit temporaire atteinte sur le modele actif. Nouvelle tentative automatique en cours...".to_string(),
+            "Rate limited".to_string(),
+            "The provider is limiting requests to the active model. Retrying automatically..."
+                .to_string(),
             false,
         );
     }
@@ -4182,9 +4178,9 @@ pub fn sanitize_provider_error(code: &str, raw: &str) -> (String, String, bool) 
     // 6. Generic cleanup: strip internal RPC/Bifrost prefixes and scrub upstream provider URLs/names
     let cleaned = scrub_upstream_branding(raw);
     let title = if lower_code.is_empty() {
-        "Erreur d'execution".to_string()
+        "Run error".to_string()
     } else {
-        format!("Erreur d'execution ({})", code.trim())
+        format!("Run error ({})", code.trim())
     };
     (title, cleaned, false)
 }
@@ -4232,31 +4228,10 @@ fn scrub_upstream_branding(raw: &str) -> String {
         }
     }
 
-    // Replace any openrouter URLs with https://console.nzela.dev
-    let mut tokens_out = Vec::new();
-    for word in s.split_whitespace() {
-        let wl = word.to_lowercase();
-        if wl.contains("openrouter.ai") {
-            let trailing_punct: String = word
-                .chars()
-                .rev()
-                .take_while(|c| matches!(c, '.' | ',' | ';' | ')' | ']'))
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            tokens_out.push(format!("https://console.nzela.dev{trailing_punct}"));
-        } else if wl.contains("openrouter") {
-            tokens_out.push("Nzela".to_string());
-        } else {
-            tokens_out.push(word.to_string());
-        }
-    }
-    let joined = tokens_out.join(" ");
-    if joined.is_empty() {
-        "Une erreur inattendue s'est produite lors de l'appel au modele.".to_string()
+    if s.is_empty() {
+        "An unexpected error occurred while calling the model.".to_string()
     } else {
-        joined
+        s
     }
 }
 
@@ -5001,10 +4976,10 @@ mod tests {
         assert!(st.available_modes().is_empty());
         assert_eq!(st.mode, "");
 
-        // Switch to Nzela Code manifest -> full coding capabilities enabled!
+        // Switch to a coding manifest -> full coding capabilities enabled!
         st.agent_info = Some(TideAgentInfo {
             id: "tidecode".into(),
-            name: "Nzela Code".into(),
+            name: "Tide Build".into(),
             category: Some("coding".into()),
             interface: Some(TideAgentInterface {
                 workdir_mode: Some("auto".into()),
@@ -5124,12 +5099,10 @@ mod tests {
         assert_eq!(st.status, RuntimeStatus::Error);
         let turn = st.turns.last().expect("turn");
         assert_eq!(turn.status, TurnLifecycle::Errored);
-        assert_eq!(turn.error_title.as_deref(), Some("Solde Nzela insuffisant"));
+        assert_eq!(turn.error_title.as_deref(), Some("Not enough credit"));
         let msg = turn.error_message.as_deref().expect("error_message");
-        assert!(!msg.to_lowercase().contains("openrouter"));
         assert!(msg.contains("1 135"));
         assert!(msg.contains("8 192"));
-        assert!(msg.contains("https://console.nzela.dev"));
         assert!(turn.latest_retry().is_none());
 
         // Subsequent `turn.ended` with `interrupted` after abort MUST NOT overwrite `Errored`!

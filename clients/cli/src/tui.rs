@@ -22,20 +22,15 @@ use crate::client::{
     ApprovalDecisionPayload, CreateConversationParams, PostMessageParams, TideHttpClient,
 };
 use crate::config::{
-    abbreviate_workdir, active_gateway_url, active_gateway_url_for_runtime,
-    active_provider_name_for_runtime, clear_stored_auth, clear_stored_provider,
-    detect_local_git_branch, discover_digitorn_gateway_key, discover_vercel_gateway_key,
+    abbreviate_workdir, active_gateway_url_for_runtime, clear_stored_auth, detect_local_git_branch,
     is_tide_dev_runtime_url, load_persisted_unread, load_stored_auth, local_developer_identity,
-    normalize_base_url, save_persisted_unread, save_stored_auth, save_stored_provider,
-    try_mint_local_dev_token, ResolvedConfig, StoredProviderConfig, DEFAULT_DIGITORN_GATEWAY_URL,
-    DEFAULT_DIGITORN_MODEL_ID, DEFAULT_MODEL_ID, DEFAULT_NZELA_ISSUER_URL,
-    DEFAULT_VERCEL_AI_GATEWAY_URL, DEFAULT_VERCEL_MODEL_ID,
+    normalize_base_url, save_persisted_unread, save_stored_auth, try_mint_local_dev_token,
+    ResolvedConfig,
 };
 use crate::daemon::{
     compute_app_tree_mtime, launch_set_cookie_seeded_oauth, open_url_in_browser,
     parse_app_id_from_yaml, read_local_gh_cli_login, read_local_gh_cli_token,
-    refresh_managed_project_key, resolve_app_yaml_target, restart_managed_local_daemon,
-    run_nzela_pkce_browser_login,
+    refresh_managed_project_key, resolve_app_yaml_target,
 };
 use crate::input::{ComposerEditor, EscapeBurstFilter};
 use crate::mcp_catalog::{
@@ -222,10 +217,6 @@ enum BgEvent {
     },
     Exported {
         path: String,
-    },
-    BrowserLoginFinished {
-        token: Option<String>,
-        user_label: String,
     },
     LocalShellFinished {
         command: String,
@@ -823,10 +814,6 @@ fn handle_mouse_click(
                 }
             }
         }
-        ClickAction::OpenUrl(url) => match open_url_in_browser(&url) {
-            Ok(()) => state.set_notice(format!("Opened {url}")),
-            Err(e) => state.set_notice(format!("Failed to open browser: {e}")),
-        },
         ClickAction::CopyCodeSnippet { lang, code } => match copy_text_to_clipboard(&code) {
             Ok(backend) => {
                 let n = code.lines().count();
@@ -3359,80 +3346,6 @@ fn handle_drawer_key(
         } => {
             if let Some(form) = inline_form {
                 match form {
-                    AccountInlineForm::NzelaApiKey { mut masked_key } => match key.code {
-                        KeyCode::Esc => {
-                            state.active_drawer = Some(ActiveDrawer::Account {
-                                selected_action,
-                                inline_form: None,
-                            });
-                        }
-                        KeyCode::Char('u' | 'U') if ctrl => {
-                            masked_key.clear();
-                            state.active_drawer = Some(ActiveDrawer::Account {
-                                selected_action,
-                                inline_form: Some(AccountInlineForm::NzelaApiKey { masked_key }),
-                            });
-                        }
-                        KeyCode::Backspace => {
-                            masked_key.pop();
-                            state.active_drawer = Some(ActiveDrawer::Account {
-                                selected_action,
-                                inline_form: Some(AccountInlineForm::NzelaApiKey { masked_key }),
-                            });
-                        }
-                        KeyCode::Enter => {
-                            let clean_key = masked_key.trim().to_string();
-                            if clean_key.is_empty() {
-                                state.set_notice("API key cannot be empty (Esc to cancel)");
-                            } else {
-                                let c = client.clone();
-                                let (local_uid, _, _) = local_developer_identity();
-                                let uid = state
-                                    .me
-                                    .as_ref()
-                                    .and_then(|m| m.user.as_ref())
-                                    .map(|u| u.id.clone())
-                                    .unwrap_or(local_uid);
-                                let tx = bg_tx.clone();
-                                state.active_drawer = Some(ActiveDrawer::Account {
-                                    selected_action,
-                                    inline_form: None,
-                                });
-                                tokio::spawn(async move {
-                                    match c
-                                        .put_account_session(
-                                            &uid,
-                                            None,
-                                            Some(&clean_key),
-                                            None,
-                                            None,
-                                        )
-                                        .await
-                                    {
-                                        Ok(_) => {
-                                            let _ = tx.send(BgEvent::Notice(format!(
-                                                "Linked Nzela API key on account `{uid}`"
-                                            )));
-                                            spawn_load_usage(c, tx);
-                                        }
-                                        Err(e) => {
-                                            let _ = tx.send(BgEvent::Notice(format!(
-                                                "API key error: {e}"
-                                            )));
-                                        }
-                                    }
-                                });
-                            }
-                        }
-                        KeyCode::Char(c) if !ctrl && !c.is_control() => {
-                            masked_key.push(c);
-                            state.active_drawer = Some(ActiveDrawer::Account {
-                                selected_action,
-                                inline_form: Some(AccountInlineForm::NzelaApiKey { masked_key }),
-                            });
-                        }
-                        _ => {}
-                    },
                     AccountInlineForm::CustomEndpoint {
                         mut focused_field,
                         mut base_url,
@@ -3545,7 +3458,7 @@ fn handle_drawer_key(
                 return KeyOutcome::Continue;
             }
 
-            let action_count = 6usize;
+            let action_count = 3usize;
             match key.code {
                 KeyCode::Esc | KeyCode::Char('q') => state.active_drawer = None,
                 KeyCode::Up => {
@@ -3571,21 +3484,6 @@ fn handle_drawer_key(
                 }
                 KeyCode::Enter | KeyCode::Char(' ') => match selected_action {
                     0 => {
-                        trigger_browser_nzela_login(state, client, bg_tx);
-                    }
-                    1 => {
-                        state.active_drawer = Some(ActiveDrawer::Account {
-                            selected_action,
-                            inline_form: Some(AccountInlineForm::NzelaApiKey {
-                                masked_key: String::new(),
-                            }),
-                        });
-                    }
-                    2 => {
-                        let _ = open_url_in_browser("https://console.nzela.dev");
-                        state.set_notice("Opened https://console.nzela.dev in browser");
-                    }
-                    3 => {
                         state.active_drawer = Some(ActiveDrawer::Account {
                             selected_action,
                             inline_form: Some(AccountInlineForm::CustomEndpoint {
@@ -3595,7 +3493,7 @@ fn handle_drawer_key(
                             }),
                         });
                     }
-                    4 => {
+                    1 => {
                         spawn_load_usage(client.clone(), bg_tx.clone());
                         state.set_notice("Refreshing account & quota usage...");
                     }
@@ -3613,7 +3511,7 @@ fn handle_drawer_key(
                         state.user_label = None;
                         tokio::spawn(async move {
                             let _ = c.delete_account_session(&uid).await;
-                            let _ = tx.send(BgEvent::Notice("Signed out of Nzela session".into()));
+                            let _ = tx.send(BgEvent::Notice("Signed out".into()));
                         });
                     }
                 },
@@ -8659,10 +8557,6 @@ fn execute_submission(
                 open_doctor_drawer(state, client, bg_tx);
                 return KeyOutcome::Continue;
             }
-            "provider" => {
-                handle_provider_command(arg, state, client, bg_tx);
-                return KeyOutcome::Continue;
-            }
             "copy" => {
                 open_copy_drawer(state);
                 return KeyOutcome::Continue;
@@ -8701,37 +8595,6 @@ fn execute_submission(
                 let tokens: Vec<&str> = arg.split_whitespace().collect();
                 if tokens.is_empty() {
                     open_account_drawer(state, client, bg_tx);
-                } else if tokens[0].eq_ignore_ascii_case("browser")
-                    || tokens[0].eq_ignore_ascii_case("nzela")
-                {
-                    trigger_browser_nzela_login(state, client, bg_tx);
-                } else if tokens.len() == 1 && tokens[0].starts_with("nz_") {
-                    let api_key = tokens[0].to_string();
-                    let c = client.clone();
-                    let (local_uid, _, _) = local_developer_identity();
-                    let uid = state
-                        .me
-                        .as_ref()
-                        .and_then(|m| m.user.as_ref())
-                        .map(|u| u.id.clone())
-                        .unwrap_or(local_uid);
-                    let tx = bg_tx.clone();
-                    tokio::spawn(async move {
-                        match c
-                            .put_account_session(&uid, None, Some(&api_key), None, None)
-                            .await
-                        {
-                            Ok(_) => {
-                                let _ = tx.send(BgEvent::Notice(format!(
-                                    "Linked Nzela API key on account `{uid}`"
-                                )));
-                            }
-                            Err(e) => {
-                                let _ =
-                                    tx.send(BgEvent::Notice(format!("Account session error: {e}")));
-                            }
-                        }
-                    });
                 } else {
                     let mut stored = load_stored_auth();
                     if tokens.len() == 1 {
@@ -9534,25 +9397,6 @@ fn handle_bg_event(
         }
         BgEvent::Exported { path } => {
             state.set_notice(format!("Exported Markdown to {path}"));
-        }
-        BgEvent::BrowserLoginFinished { token, user_label } => {
-            if let Some(tok) = token {
-                let mut stored = load_stored_auth();
-                stored.base_url = Some(state.base_url.clone());
-                stored.token = Some(tok.clone());
-                stored.user_name = Some(user_label.clone());
-                let _ = save_stored_auth(&stored);
-                client.set_auth(state.base_url.clone(), Some(tok));
-            }
-            state.user_label = Some(user_label.clone());
-            state.set_notice(format!("Signed in with Nzela ID ({user_label})"));
-            spawn_bootstrap(
-                client.clone(),
-                state.base_url.clone(),
-                state.agent.clone(),
-                state.workdir.clone(),
-                bg_tx.clone(),
-            );
         }
         BgEvent::LocalShellFinished {
             command,
@@ -10395,7 +10239,7 @@ pub(crate) fn all_slash_commands(state: &AppState) -> Vec<SlashCommandSpec> {
     push(
         "/permissions",
         "Model",
-        "Manage mode & granular project tool permission rules (.nzela/permissions.json)",
+        "Manage mode & granular project tool permission rules (.tide/permissions.json)",
         if state.permission_rules.is_empty() {
             None
         } else {
@@ -10408,17 +10252,8 @@ pub(crate) fn all_slash_commands(state: &AppState) -> Vec<SlashCommandSpec> {
     push(
         "/login",
         "Account",
-        "Account hub: Nzela ID OAuth, API key, credits & custom endpoint",
+        "Account: the runtime this terminal talks to, usage and sign out",
         state.user_label.clone(),
-        "",
-        true,
-        false,
-    );
-    push(
-        "/provider",
-        "Account",
-        "Switch LLM gateway provider (nzela, digitorn, vercel)",
-        Some(active_provider_name_for_runtime(&state.base_url)),
         "",
         true,
         false,
@@ -10426,7 +10261,7 @@ pub(crate) fn all_slash_commands(state: &AppState) -> Vec<SlashCommandSpec> {
     push(
         "/doctor",
         "Account",
-        "System health diagnostics: daemon latency, Nzela quota, MCP & local tools",
+        "System health diagnostics: daemon latency, quota, MCP & local tools",
         None,
         "",
         false,
@@ -11138,62 +10973,6 @@ pub(crate) fn flat_grouped_conversations(state: &AppState) -> Vec<TideConversati
         .chain(idle)
         .cloned()
         .collect()
-}
-
-fn trigger_browser_nzela_login(
-    state: &mut AppState,
-    client: &TideHttpClient,
-    bg_tx: &mpsc::UnboundedSender<BgEvent>,
-) {
-    let c = client.clone();
-    let bu = state.base_url.clone();
-    let wd = state.workdir.clone();
-    let tx = bg_tx.clone();
-    let known_uid = state
-        .me
-        .as_ref()
-        .and_then(|m| m.user.as_ref())
-        .map(|u| u.id.clone());
-    state.set_notice("Opening browser for Nzela ID sign-in...");
-    tokio::spawn(async move {
-        let issuer = std::env::var("NZELA_ISSUER_URL")
-            .unwrap_or_else(|_| DEFAULT_NZELA_ISSUER_URL.to_string());
-        match run_nzela_pkce_browser_login(&issuer, "tidecode").await {
-            Ok(toks) => {
-                let (local_uid, local_name, _) = local_developer_identity();
-                let mut minted_tok = None;
-                if c.token().is_none() {
-                    if let Some((m, _, _)) = try_mint_local_dev_token(&bu, Path::new(&wd)) {
-                        minted_tok = Some(m);
-                    }
-                }
-                let uid = known_uid.unwrap_or(local_uid);
-                match c
-                    .put_account_session(
-                        &uid,
-                        toks.refresh_token.as_deref(),
-                        None,
-                        Some(&toks.access_token),
-                        toks.expires_in,
-                    )
-                    .await
-                {
-                    Ok(_) => {
-                        let _ = tx.send(BgEvent::BrowserLoginFinished {
-                            token: minted_tok.or(Some(toks.access_token)),
-                            user_label: local_name,
-                        });
-                    }
-                    Err(e) => {
-                        let _ = tx.send(BgEvent::Notice(format!("Account session error: {e}")));
-                    }
-                }
-            }
-            Err(e) => {
-                let _ = tx.send(BgEvent::Notice(format!("Login failed: {e}")));
-            }
-        }
-    });
 }
 
 fn cycle_reasoning_effort(state: &mut AppState, client: &TideHttpClient) {
@@ -12382,10 +12161,6 @@ fn try_paste_into_active_drawer(state: &mut AppState, pasted: &str) -> bool {
             inline_form: Some(form),
             ..
         } => match form {
-            AccountInlineForm::NzelaApiKey { masked_key } => {
-                masked_key.push_str(clean_one_line);
-                true
-            }
             AccountInlineForm::CustomEndpoint {
                 focused_field,
                 base_url,
@@ -12612,140 +12387,6 @@ fn apply_selected_model(state: &mut AppState, client: &TideHttpClient, chosen: S
         });
     }
     state.set_notice(format!("Model switched to `{chosen}`"));
-}
-
-fn handle_provider_command(
-    arg: &str,
-    state: &mut AppState,
-    client: &TideHttpClient,
-    bg_tx: &mpsc::UnboundedSender<BgEvent>,
-) {
-    let parts: Vec<&str> = arg.split_whitespace().collect();
-    let Some(target_raw) = parts.first().copied() else {
-        let current = active_provider_name_for_runtime(client.base_url());
-        let url = active_gateway_url_for_runtime(client.base_url());
-        let dig_ready = if discover_digitorn_gateway_key().is_some() {
-            "pret"
-        } else {
-            "cle absente"
-        };
-        let vck_ready = if discover_vercel_gateway_key().is_some() {
-            "pret"
-        } else {
-            "cle absente"
-        };
-        state.set_notice(format!(
-            "Provider: {current} ({url}) · /provider digitorn ({dig_ready}) | /provider vercel ({vck_ready}) | /provider nzela"
-        ));
-        return;
-    };
-
-    let target = target_raw.to_lowercase();
-    let explicit_key = parts
-        .get(1)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty());
-
-    let new_model = match target.as_str() {
-        "digitorn" => {
-            let Some(key) = explicit_key.or_else(discover_digitorn_gateway_key) else {
-                state.set_notice("Cle Digitorn introuvable (~/.config/digitorn/gateway-key). Passe `/provider digitorn <cle>`.");
-                return;
-            };
-            let cfg = StoredProviderConfig {
-                provider: "digitorn".to_string(),
-                gateway_url: DEFAULT_DIGITORN_GATEWAY_URL.to_string(),
-                api_key: Some(key),
-                default_model: Some(DEFAULT_DIGITORN_MODEL_ID.to_string()),
-                byok_mode: true,
-            };
-            if let Err(e) = save_stored_provider(&cfg) {
-                state.set_notice(format!("Impossible d'enregistrer provider.json : {e}"));
-                return;
-            }
-            DEFAULT_DIGITORN_MODEL_ID.to_string()
-        }
-        "vercel" => {
-            let Some(key) = explicit_key.or_else(discover_vercel_gateway_key) else {
-                state.set_notice(
-                    "Cle Vercel AI Gateway introuvable. Passe `/provider vercel <vck_...>`.",
-                );
-                return;
-            };
-            let cfg = StoredProviderConfig {
-                provider: "vercel".to_string(),
-                gateway_url: DEFAULT_VERCEL_AI_GATEWAY_URL.to_string(),
-                api_key: Some(key),
-                default_model: Some(DEFAULT_VERCEL_MODEL_ID.to_string()),
-                byok_mode: true,
-            };
-            if let Err(e) = save_stored_provider(&cfg) {
-                state.set_notice(format!("Impossible d'enregistrer provider.json : {e}"));
-                return;
-            }
-            DEFAULT_VERCEL_MODEL_ID.to_string()
-        }
-        "nzela" | "default" | "reset" => {
-            if let Err(e) = clear_stored_provider() {
-                state.set_notice(format!("Impossible de reinitialiser provider.json : {e}"));
-                return;
-            }
-            DEFAULT_MODEL_ID.to_string()
-        }
-        other => {
-            state.set_notice(format!(
-                "Provider inconnu `{other}`. Utilise `/provider digitorn`, `/provider vercel` ou `/provider nzela`."
-            ));
-            return;
-        }
-    };
-
-    state.gateway_models.clear();
-    state.model = new_model.clone();
-    let mut stored_auth = load_stored_auth();
-    stored_auth.model = Some(new_model.clone());
-    let _ = save_stored_auth(&stored_auth);
-
-    let base_url = client.base_url().to_string();
-    let workdir = PathBuf::from(&state.workdir);
-    let c = client.clone();
-    let tx = bg_tx.clone();
-    let conv_opt = state.conversation_id.clone();
-    let label = target.clone();
-    let chosen_model = new_model.clone();
-
-    state.set_notice(format!(
-        "Bascule du daemon local vers `{label}` ({chosen_model})..."
-    ));
-    tokio::spawn(async move {
-        let restart_res =
-            tokio::task::spawn_blocking(move || restart_managed_local_daemon(&base_url, &workdir))
-                .await;
-
-        match restart_res {
-            Ok(Ok(_)) => {
-                let gw_url = active_gateway_url();
-                let list = c.fetch_gateway_models(&gw_url).await;
-                if !list.is_empty() {
-                    let _ = tx.send(BgEvent::GatewayModelsLoaded(list));
-                }
-                if let Some(conv) = conv_opt {
-                    let _ = c
-                        .patch_conversation(&conv, None, Some(&chosen_model), None)
-                        .await;
-                }
-                let _ = tx.send(BgEvent::Notice(format!(
-                    "Provider actif : `{label}` ({gw_url}) · modele `{chosen_model}`"
-                )));
-            }
-            Ok(Err(e)) => {
-                let _ = tx.send(BgEvent::Notice(format!("Erreur redemarrage daemon : {e}")));
-            }
-            Err(e) => {
-                let _ = tx.send(BgEvent::Notice(format!("Erreur redemarrage daemon : {e}")));
-            }
-        }
-    });
 }
 
 pub(crate) fn filtered_model_list(state: &AppState, query: &str) -> Vec<(String, &'static str)> {
@@ -13079,7 +12720,7 @@ pub(crate) fn build_doctor_rows(
     rows.push(DoctorCheckRow {
         ok: signed_in,
         warn: !signed_in,
-        label: "Nzela ID & Account".into(),
+        label: "Account".into(),
         detail: format!("{who} · model `{}`", state.model),
     });
 
