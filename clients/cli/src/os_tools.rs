@@ -80,7 +80,7 @@ pub fn append_prompt_history(prompt: &str) {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Granular Project & Global Tool Permission Rules (`.nzela/permissions.json`)
+// 2. Granular Project & Global Tool Permission Rules (`.tide/permissions.json`)
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,7 +96,7 @@ struct PermissionStoreFile {
 }
 
 pub fn project_permissions_path(workdir: &str) -> PathBuf {
-    Path::new(workdir).join(".nzela").join("permissions.json")
+    Path::new(workdir).join(".tide").join("permissions.json")
 }
 
 pub fn global_permissions_path() -> PathBuf {
@@ -455,7 +455,7 @@ pub fn capture_clipboard_image_png() -> Result<PathBuf, String> {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let target = std::env::temp_dir().join(format!("nzela-clipboard-{ts}.png"));
+    let target = std::env::temp_dir().join(format!("tide-clipboard-{ts}.png"));
 
     // 1. Wayland `wl-paste`
     if command_exists("wl-paste") {
@@ -610,7 +610,7 @@ impl LiveVoiceRecorder {
             .map(|d| d.as_millis())
             .unwrap_or(0);
         let wav_path =
-            std::env::temp_dir().join(format!("nzela-voice-{}-{ts}.wav", std::process::id()));
+            std::env::temp_dir().join(format!("tide-voice-{}-{ts}.wav", std::process::id()));
         let wav_str = wav_path.to_string_lossy().to_string();
 
         let attempts: &[(&str, Vec<String>)] = &[
@@ -917,12 +917,12 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Project Memory (`NZELA.md` / `AGENTS.md`) & `/doctor` Local Checks
+// 6. Project Memory (`AGENTS.md`) & `/doctor` Local Checks
 // ---------------------------------------------------------------------------
 
 pub fn resolve_project_memory_path(workdir: &str) -> PathBuf {
     let wd = Path::new(workdir);
-    for candidate in ["NZELA.md", "AGENTS.md", "CLAUDE.md"] {
+    for candidate in ["AGENTS.md", "CLAUDE.md"] {
         let p = wd.join(candidate);
         if p.exists() {
             return p;

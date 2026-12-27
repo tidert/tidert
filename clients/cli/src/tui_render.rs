@@ -61,7 +61,6 @@ pub(crate) enum ClickAction {
         code: String,
     },
     RetryLastTurn,
-    OpenUrl(String),
     SelectModel(String),
     RunQuickPrompt(usize),
     ScrollToBottom,
@@ -297,7 +296,7 @@ fn render_user_prompt_card(
     out
 }
 
-/// Renders a clean, wrapped rounded Alert Card matching Nzela Code Desktop's error banner.
+/// Renders a clean, wrapped rounded Alert Card matching the desktop client's error banner.
 fn render_error_card(
     title: &str,
     message: &str,
@@ -335,7 +334,7 @@ fn render_error_card(
     }
 
     if !candidates.is_empty() {
-        let hint = format!("Modeles suggeres (`/model`) : {}", candidates.join(", "));
+        let hint = format!("Suggested models (`/model`): {}", candidates.join(", "));
         for wrapped in wrap_plain_str(&hint, body_avail) {
             let inline = parse_inline_spans(
                 &wrapped,
@@ -348,7 +347,7 @@ fn render_error_card(
     out.push(frame_card_row(
         vec![
             Span::styled(
-                " Relancer ",
+                " Retry ",
                 Style::default()
                     .fg(FG_BRIGHT)
                     .bg(Color::Rgb(88, 28, 44))
@@ -356,7 +355,7 @@ fn render_error_card(
             ),
             Span::styled("  ", Style::default().bg(ERR_BG)),
             Span::styled(
-                " Changer de modele (/model) ",
+                " Change model (/model) ",
                 Style::default()
                     .fg(KBD_FG)
                     .bg(Color::Rgb(54, 24, 38))
@@ -420,7 +419,7 @@ enum RollupDisplayMode {
     FullExpanded,
 }
 
-/// Terminal equivalent of Nzela Code Desktop's `<TextShimmer />`: glides a smooth 24-bit silver-sky
+/// Terminal equivalent of the desktop client's `<TextShimmer />`: glides a smooth 24-bit silver-sky
 /// luminescence wave across the active running tool headline while batching unlit glyphs into minimal spans.
 fn build_shimmer_spans(text: &str, shimmer_tick: usize, bg: Color) -> Vec<Span<'static>> {
     let chars: Vec<char> = text.chars().collect();
@@ -713,7 +712,7 @@ pub(crate) fn render_turn_lines(
     }
 
     if let Some(ref err) = turn.error_message {
-        let title = turn.error_title.as_deref().unwrap_or("Erreur d'execution");
+        let title = turn.error_title.as_deref().unwrap_or("Run error");
         let card_lines = render_error_card(title, err, &turn.error_candidates, width);
         let first_cand = turn.error_candidates.first().cloned();
         for cl in card_lines {
@@ -722,18 +721,14 @@ pub(crate) fn render_turn_lines(
                 .iter()
                 .map(|s| s.content.as_ref())
                 .collect::<String>();
-            if txt.contains(" Relancer ") && txt.contains(" Changer de modele (/model) ") {
+            if txt.contains(" Retry ") && txt.contains(" Change model (/model) ") {
                 out.push(TaggedStageLine {
                     line: cl,
                     row_action: Some(ClickAction::OpenModelsDrawer),
                     span_actions: vec![(5, 11, ClickAction::RetryLastTurn)],
                 });
             } else {
-                let row_click = if txt.contains("https://console.nzela.dev") {
-                    Some(ClickAction::OpenUrl(
-                        "https://console.nzela.dev".to_string(),
-                    ))
-                } else if txt.contains("Modeles suggeres") {
+                let row_click = if txt.contains("Suggested models") {
                     first_cand
                         .clone()
                         .map(ClickAction::SelectModel)
@@ -758,7 +753,7 @@ pub(crate) fn render_turn_lines(
     out
 }
 
-/// Renders Nzela Code Desktop's `<AgentTurnRollup />` with 3 fluid states:
+/// Renders the desktop client's `<AgentTurnRollup />` with 3 fluid states:
 /// 1. `LiveWorking`: auto-open real-time card with shimmering active tool headline, 5-step sliding feed,
 ///    live stopwatch, and live streaming `tool.progress` terminal sub-well.
 /// 2. `Folded`: auto-folded 3-line rounded Desktop card (`steps · summary · duration` + right `[files modified +add -del]` pill)
@@ -2210,7 +2205,7 @@ fn render_local_shell_block_lines(
     lines
 }
 
-/// Full-stage conversation renderer implementing Nzela Code Desktop's exact Turn-Anchor streaming UX:
+/// Full-stage conversation renderer implementing the desktop client's exact Turn-Anchor streaming UX:
 /// - When the user sends a prompt (`anchor_latest_turn == true`), a virtual bottom spacer reserves
 ///   `stage_h - latest_turn_lines` rows below the latest turn so the user's prompt immediately
 ///   rises to the top of the viewport, leaving clean open space below for the agent's streaming response.
@@ -2490,7 +2485,7 @@ fn render_chat_stage(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
         ));
     }
 
-    // Reserve open breathing room below the newly sent user turn (exact Nzela Code Desktop stage anchor!)
+    // Reserve open breathing room below the newly sent user turn (exact the desktop client stage anchor!)
     // so the user prompt rises cleanly to row 0 and the streaming reply fills downward without moving it.
     let top_pad_rows = usize::from(state.anchor_latest_turn && !latest_lines.is_empty());
     let anchor_target_h = stage_h.saturating_sub(top_pad_rows);
@@ -3510,8 +3505,8 @@ pub(crate) fn build_drawer_card_content(
 
                     let actions = [
                         (
-                            "Account, Nzela ID & Quota (/login)",
-                            "1-click OAuth, API key, quota gauge & console.nzela.dev",
+                            "Account & usage (/login)",
+                            "The runtime this terminal talks to, usage and sign out",
                         ),
                         (
                             "Select LLM Model & Thinking Effort (/model)",
@@ -3631,7 +3626,11 @@ pub(crate) fn build_drawer_card_content(
                         ),
                         (
                             "Active LLM Model (Enter to browse)",
-                            format!("{} ->", state.model),
+                            if state.model.trim().is_empty() {
+                                "none ->".to_string()
+                            } else {
+                                format!("{} ->", state.model)
+                            },
                             TIDE_CYAN,
                         ),
                     ];
@@ -3724,7 +3723,7 @@ pub(crate) fn build_drawer_card_content(
 
                     rows.push(Line::default());
                     rows.push(Line::from(Span::styled(
-                        "  GRANULAR PROJECT ALLOWLIST (.nzela/permissions.json - Enter/Space to revoke)",
+                        "  GRANULAR PROJECT ALLOWLIST (.tide/permissions.json - Enter/Space to revoke)",
                         Style::default().fg(TIDE_MUTED).add_modifier(Modifier::BOLD),
                     )));
                     if state.permission_rules.is_empty() {
@@ -3842,11 +3841,7 @@ pub(crate) fn build_drawer_card_content(
                 .user_usage
                 .as_ref()
                 .and_then(|u| u.plan_name.as_deref().or(u.plan.as_deref()))
-                .unwrap_or(if is_signed_in {
-                    "Nzela Standard"
-                } else {
-                    "Free / Unlinked"
-                });
+                .unwrap_or("-");
 
             rows.push(Line::from(vec![
                 Span::styled("  Account: ", Style::default().fg(TIDE_MUTED)),
@@ -3918,27 +3913,13 @@ pub(crate) fn build_drawer_card_content(
 
             if let Some(form) = inline_form {
                 match form {
-                    AccountInlineForm::NzelaApiKey { masked_key } => {
-                        rows.push(Line::from(Span::styled(
-                            "  AUTHENTICATE WITH NZELA API KEY",
-                            Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
-                        )));
-                        rows.push(build_inline_input_line(
-                            "Nzela API Key",
-                            masked_key,
-                            "Paste nz_live_... or sk-... (Enter save · Ctrl+U clear · Esc back)",
-                            true,
-                            true,
-                            width,
-                        ));
-                    }
                     AccountInlineForm::CustomEndpoint {
                         focused_field,
                         base_url,
                         masked_token,
                     } => {
                         rows.push(Line::from(Span::styled(
-                            "  CONNECT CUSTOM TIDERT / NZELA ENDPOINT (Tab switch field · Enter save · Esc back)",
+                            "  CONNECT A TIDERT RUNTIME (Tab switch field · Enter save · Esc back)",
                             Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
                         )));
                         rows.push(build_inline_input_line(
@@ -3962,32 +3943,20 @@ pub(crate) fn build_drawer_card_content(
             } else {
                 let actions = [
                     (
-                        "1-Click Sign In with Nzela ID (Browser OAuth)",
-                        "Recommended: opens console.nzela.dev & links account automatically",
-                    ),
-                    (
-                        "Paste Nzela API Key...",
-                        "Headless / SSH authentication with an Nzela key",
-                    ),
-                    (
-                        "Top Up Credits & Billing (console.nzela.dev)",
-                        "Recharge via Mobile Money or card on Nzela Console",
-                    ),
-                    (
-                        "Configure Custom TideRT Endpoint...",
+                        "Connect a TideRT runtime...",
                         "Point CLI to a self-hosted or remote TideRT /v1 server",
                     ),
                     (
                         "Refresh Profile & Quota Usage",
                         "Reload /v1/me and live token counters",
                     ),
-                    ("Sign Out", "Disconnect current Nzela account session"),
+                    ("Sign Out", "Forget the token saved for this runtime"),
                 ];
                 let list_h = body_h.saturating_sub(rows.len()).max(2);
                 let skip = selected_action.saturating_sub(list_h.saturating_sub(2));
                 for (idx, (lbl, desc)) in actions.iter().enumerate().skip(skip).take(list_h) {
                     let is_sel = idx == *selected_action;
-                    let fg = if idx == 5 && !is_sel {
+                    let fg = if idx == actions.len() - 1 && !is_sel {
                         ERR_TITLE_FG
                     } else if is_sel {
                         FG_BRIGHT
@@ -4017,8 +3986,7 @@ pub(crate) fn build_drawer_card_content(
             }
 
             (
-                " Account, Nzela ID & Quota · /login (Up/Down · Enter select · r refresh · Esc) "
-                    .to_string(),
+                " Account & usage · /login (Up/Down · Enter select · r refresh · Esc) ".to_string(),
                 rows,
             )
         }
@@ -4245,8 +4213,13 @@ pub(crate) fn build_drawer_card_content(
             let list_h = body_h.saturating_sub(2).max(1);
             let skip = selected.saturating_sub(list_h.saturating_sub(2));
             if filtered.is_empty() {
+                let empty_msg = if state.gateway_models.is_empty() && query.is_empty() {
+                    "  No models configured on the gateway yet. Add one in the tide dev dashboard."
+                } else {
+                    "  No matching models in this tab. Press Tab or Backspace."
+                };
                 rows.push(Line::from(Span::styled(
-                    "  No matching models in this family. Press Tab or Backspace.",
+                    empty_msg,
                     Style::default().fg(TIDE_MUTED),
                 )));
             } else {
@@ -7217,9 +7190,14 @@ fn render_status_bar(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
         left_items.push((Span::styled(" ", Style::default().bg(STATUS_BAR_BG)), None));
     }
 
+    let model_badge = if state.model.trim().is_empty() {
+        " ◆ no model ".to_string()
+    } else {
+        format!(" ◆ {} ", state.model)
+    };
     left_items.push((
         Span::styled(
-            format!(" ◆ {} ", state.model),
+            model_badge,
             Style::default()
                 .fg(Color::Rgb(226, 232, 240))
                 .bg(PILL_INACTIVE_BG)
@@ -7703,16 +7681,16 @@ mod tests {
     fn welcome_user_bubble_rollup_and_error_cards_align_exact_columns() {
         let _ = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
+            "tide-build".into(),
             "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "deepseek/deepseek-v4.1-flash".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
 
         let mut turn = TurnRecord::new(Some(
-            "Refactorise l'interface du terminal pour avoir le meme rendu propre que Nzela Code Desktop.".into(),
+            "Refactor the terminal interface so it matches the desktop layout cleanly.".into(),
         ));
         turn.steps.push(AgentStepItem::Tool(ToolStepRecord {
             id: "call_1".into(),
@@ -7753,10 +7731,8 @@ mod tests {
             .map(line_text)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(!joined.to_lowercase().contains("openrouter"));
         assert!(!joined.contains("Turn interrupted"));
-        assert!(joined.contains("Solde Nzela insuffisant"));
-        assert!(joined.contains("https://console.nzela.dev"));
+        assert!(joined.contains("Not enough credit"));
 
         // Verify every framed box row (`╭`, `├`, `│`, `╰`) in the output has identical column width
         let box_widths: Vec<usize> = rendered_expanded
@@ -7778,7 +7754,7 @@ mod tests {
 
         // Verify full-width right-edge extension on wide terminals (e.g. 160 columns)
         let wide_w = 160usize;
-        let wide_user = render_user_prompt_card("Bonjour Nzela Code", &[], wide_w);
+        let wide_user = render_user_prompt_card("Hello Tide Build", &[], wide_w);
         assert!(wide_user
             .iter()
             .all(|l| spans_visual_width(&l.spans) == wide_w));
@@ -7796,10 +7772,10 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "anthropic/claude-sonnet-4.6".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -7906,7 +7882,7 @@ mod tests {
         assert!(r_acc
             .iter()
             .map(line_text)
-            .any(|l| l.contains("1-Click Sign In with Nzela ID")));
+            .any(|l| l.contains("Connect a TideRT runtime")));
 
         let (_, r_secrets) = build_drawer_card_content(
             &state,
@@ -7968,23 +7944,23 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "kimi-k2.7-code".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
 
         // 1. First completed turn with reasoning ONLY (zero tools) -> NO `+ 1 step` / `action` pill!
-        let mut t1 = TurnRecord::new(Some("Bonjour".into()));
+        let mut t1 = TurnRecord::new(Some("Hello".into()));
         t1.steps.push(AgentStepItem::Reasoning(ReasoningStepRecord {
             text: "User greeted me, respond politely.".into(),
             streaming: false,
             started_at: Instant::now(),
             duration_ms: Some(420),
         }));
-        t1.lead_in_text = "Bonjour Paul ! Comment puis-je t'aider ?".into();
+        t1.lead_in_text = "Hello Paul! How can I help you today?".into();
         t1.status = TurnLifecycle::Completed;
         state.turns.push(t1);
 
@@ -7994,7 +7970,7 @@ mod tests {
             .map(line_text)
             .collect::<Vec<_>>()
             .join("\n");
-        assert!(t1_joined.contains("Bonjour Paul !"));
+        assert!(t1_joined.contains("Hello Paul!"));
         assert!(
             !t1_joined.contains("Ctrl+O"),
             "Pure reasoning chat turn must not show a step rollup pill: {t1_joined}"
@@ -8003,7 +7979,7 @@ mod tests {
         // 2. Dispatching a second turn (`start_optimistic_turn_with_attachments`) anchors Turn 2 at row 1
         // of the chat stage, pushing Turn 1 & the Welcome Banner above the viewport and leaving open space below!
         state.start_optimistic_turn_with_attachments(
-            "Explique l'architecture du module streaming".into(),
+            "Explain the streaming module architecture".into(),
             Vec::new(),
         );
         assert!(state.anchor_latest_turn);
@@ -8017,13 +7993,13 @@ mod tests {
             .map(|x| term.backend().buffer()[(x, 1)].symbol())
             .collect();
         assert!(
-            row1.contains("Explique l'architecture du module streaming"),
+            row1.contains("Explain the streaming module architecture"),
             "Expected latest user prompt anchored right at top row 1, got: {row1:?}"
         );
 
         // 3. Stream several lines of assistant response -> user prompt stays pinned at the EXACT same top row 1!
         if let Some(last) = state.turns.last_mut() {
-            last.lead_in_text = "Voici l'architecture en trois couches :\n\n1. Stage plein ecran\n2. Ancre en haut\n3. Caret live".into();
+            last.lead_in_text = "Here is the three-layer architecture:\n\n1. Fullscreen stage\n2. Top anchor\n3. Live streaming".into();
         }
         term.draw(|f| render_inline_ui(f, &state, &ed, &PromptInterceptMode::Normal))
             .unwrap();
@@ -8031,7 +8007,7 @@ mod tests {
             .map(|x| term.backend().buffer()[(x, 1)].symbol())
             .collect();
         assert!(
-            row1_after.contains("Explique l'architecture du module streaming"),
+            row1_after.contains("Explain the streaming module architecture"),
             "User prompt must not jump vertically while streaming into open space: {row1_after:?}"
         );
 
@@ -8057,10 +8033,10 @@ mod tests {
 
         let mut state = AppState::new(
             "http://127.0.0.1:18920/v1".into(),
-            "tidecode".into(),
-            "/home/paul/sandbox/tidecode-cli".into(),
+            "tide-build".into(),
+            "/home/paul/sandbox/app".into(),
             Some("main".into()),
-            "kimi-k2.7-code".into(),
+            "qwen2.5:7b".into(),
             "build".into(),
             BTreeSet::new(),
         );
@@ -8155,9 +8131,7 @@ mod tests {
         let status_row: String = (0..100)
             .map(|x| term.backend().buffer()[(x, status_y)].symbol())
             .collect();
-        let model_x = status_row
-            .find("kimi-k2.7-code")
-            .expect("model in status bar") as u16;
+        let model_x = status_row.find("qwen2.5:7b").expect("model in status bar") as u16;
         assert!(matches!(
             hit_test_click(model_x + 1, status_y),
             Some(ClickAction::OpenModelsDrawer)
@@ -8232,7 +8206,7 @@ mod tests {
 
         // Stream intermediate narration while turn is STILL running -> text MUST stay INSIDE the live working card
         // (between `╭` and `╰`) and NEVER spill outside / collapse the card between tool calls!
-        live_turn.trailing_text = "Je vais maintenant verifier clippy.".into();
+        live_turn.trailing_text = "Now checking clippy warnings.".into();
         let mid_lines: Vec<String> =
             render_turn_lines(&live_turn, 1, 100, true, false, "◐", 4, true)
                 .into_iter()
@@ -8248,7 +8222,7 @@ mod tests {
             .expect("bottom border");
         let note_pos = mid_lines
             .iter()
-            .position(|l| l.contains("Je vais maintenant verifier clippy."))
+            .position(|l| l.contains("Now checking clippy warnings."))
             .expect("intermediate note inside card");
         assert!(
             note_pos > top_border_pos && note_pos < bot_border_pos,
@@ -8256,8 +8230,8 @@ mod tests {
             mid_lines.join("\n")
         );
 
-        // Turn finishes (`TurnLifecycle::Completed`) -> card auto-folds (`se replie`) and final prose settles cleanly below!
-        live_turn.trailing_text = "Tous les tests passent.".into();
+        // Turn finishes (`TurnLifecycle::Completed`) -> card auto-folds and final prose settles cleanly below!
+        live_turn.trailing_text = "All tests passed.".into();
         live_turn.status = TurnLifecycle::Completed;
         let settled_lines: Vec<String> =
             render_turn_lines(&live_turn, 1, 100, true, false, "◐", 5, true)
@@ -8271,7 +8245,7 @@ mod tests {
             .expect("folded bottom border");
         let final_pos = settled_lines
             .iter()
-            .position(|l| l.contains("Tous les tests passent."))
+            .position(|l| l.contains("All tests passed."))
             .expect("final response below folded card");
         assert!(
             !settled_joined.contains("live output")
@@ -8293,6 +8267,69 @@ mod tests {
                 && reopened_joined.contains("Click / Ctrl+O")
                 && !reopened_joined.contains("BASH"),
             "Completed or reopened tool-only turn must default to folded summary card: {reopened_joined}"
+        );
+    }
+
+    #[test]
+    fn renders_zero_fallback_models_and_empty_model_state_cleanly() {
+        use crate::tui::filtered_model_list;
+        use ratatui::backend::TestBackend;
+        use ratatui::Terminal;
+        use std::collections::BTreeSet;
+
+        let mut state = AppState::new(
+            "http://127.0.0.1:8000/v1".into(),
+            "tide-build".into(),
+            "/tmp/repo".into(),
+            Some("main".into()),
+            String::new(),
+            "build".into(),
+            BTreeSet::new(),
+        );
+
+        // 1. Zero built-in / vendor fallback models when gateway has none configured yet
+        assert!(filtered_model_list(&state, "").is_empty());
+
+        let ed = ComposerEditor::new();
+        let mut term = Terminal::new(TestBackend::new(100, 26)).unwrap();
+        term.draw(|f| render_inline_ui(f, &state, &ed, &PromptInterceptMode::Normal))
+            .unwrap();
+        let status_row: String = (0..100)
+            .map(|x| term.backend().buffer()[(x, 25)].symbol())
+            .collect();
+        assert!(
+            status_row.contains("no model"),
+            "Status bar must display `no model` when gateway has none: {status_row:?}"
+        );
+
+        let (_, empty_drawer) = build_drawer_card_content(
+            &state,
+            &ed,
+            &ActiveDrawer::Models {
+                selected: 0,
+                query: String::new(),
+                provider_tab: 0,
+            },
+            100,
+            14,
+        );
+        let empty_joined = empty_drawer
+            .iter()
+            .map(line_text)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(empty_joined.contains("No models configured on the gateway yet"));
+
+        // 2. Once gateway models arrive, ONLY gateway models appear
+        state.gateway_models = vec!["qwen2.5:7b".into(), "llama3.2".into()];
+        state.model = "qwen2.5:7b".into();
+        let listed = filtered_model_list(&state, "");
+        assert_eq!(
+            listed,
+            vec![
+                ("qwen2.5:7b".to_string(), "gateway"),
+                ("llama3.2".to_string(), "gateway"),
+            ]
         );
     }
 }

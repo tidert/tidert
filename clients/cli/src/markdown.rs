@@ -16,7 +16,7 @@ const MD_INLINE_CODE_FG: Color = Color::Rgb(182, 198, 218);
 const MD_INLINE_CODE_BG: Color = Color::Rgb(19, 24, 34);
 const MD_GUTTER: Color = Color::Rgb(74, 88, 110);
 
-// 4-Ink + Type token palette matching Nzela Code Desktop `<CodeBlock />`
+// 4-Ink + Type token palette matching the desktop client `<CodeBlock />`
 const INK_PLAIN: Color = Color::Rgb(226, 232, 240);
 const INK_PUNCT: Color = Color::Rgb(148, 163, 184);
 const INK_KEYWORD: Color = Color::Rgb(56, 189, 248);
@@ -25,7 +25,7 @@ const INK_NUMBER: Color = Color::Rgb(251, 191, 36);
 const INK_COMMENT: Color = Color::Rgb(100, 116, 139);
 const INK_TYPE: Color = Color::Rgb(167, 139, 250);
 
-// Full-row diff surfaces matching Nzela Code Desktop `<AgentDiffGroup />`
+// Full-row diff surfaces matching the desktop client `<AgentDiffGroup />`
 const DIFF_ADD_FG: Color = Color::Rgb(52, 211, 153);
 const DIFF_ADD_BG: Color = Color::Rgb(13, 38, 26);
 const DIFF_DEL_FG: Color = Color::Rgb(251, 113, 133);
@@ -858,7 +858,7 @@ fn split_rg_hit(line: &str) -> Option<(&str, &str, &str)> {
     Some((path, line_no, &rest[second_colon + 1..]))
 }
 
-/// Token-level syntax highlighter matching Nzela Code Desktop's 4-Ink + Type palette.
+/// Token-level syntax highlighter matching the desktop client's 4-Ink + Type palette.
 fn tokenize_code_spans(line: &str, bg: Color) -> Vec<Span<'static>> {
     if line.is_empty() {
         return Vec::new();
@@ -1577,14 +1577,15 @@ mod tests {
 
     #[test]
     fn renders_tables_alerts_checklists_and_code_fences() {
-        let md = "# Blueprint\n\n> [!IMPORTANT]\n> Zero mouse tracking enabled.\n\n| Layer | Tech |\n| --- | --- |\n| TUI | Ratatui |\n\n- [x] Escape filter\n- [ ] Live test\n\n```rust\npub fn greet(name: &str) -> usize {\n    // Return greeting length\n    let count = 42;\n    println!(\"Bonjour {name}\");\n    count\n}\n```\n\n```diff\n-old\n+new\n```";
+        let md = "# Blueprint\n\n> [!IMPORTANT]\n> Zero mouse tracking enabled.\n\n| Layer | Tech |\n| --- | --- |\n| TUI | Ratatui |\n\n- [x] Escape filter\n- [ ] Live test\n\n```rust\npub fn greet(name: &str) -> usize {\n    // Return greeting length\n    let count = 42;\n    println!(\"Hello {name}\");\n    count\n}\n```\n\n```diff\n-old\n+new\n```";
         let lines = render_markdown_lines(md, 84);
         assert!(lines.len() >= 18);
     }
 
     #[test]
     fn inline_prose_keywords_use_matte_highlight_without_neon_glare() {
-        let prose = "Le fichier `tui.rs` utilise `AppState` et **Ratatui** pour un rendu fluide.";
+        let prose =
+            "The file `tui.rs` uses `AppState` and **Ratatui** for smooth terminal rendering.";
         let lines = render_markdown_lines(prose, 54);
         assert!(lines.len() >= 2);
         let mut saw_inline_code = false;

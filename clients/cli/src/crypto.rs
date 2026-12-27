@@ -196,11 +196,6 @@ pub fn random_hex_256() -> String {
     out
 }
 
-/// Generates a cryptographically unpredictable 32-byte random token encoded as base64url.
-pub fn random_token_url_safe() -> String {
-    base64url_nopad(&random_bytes_32())
-}
-
 /// Extracts the uncompressed ECDSA P-256 public point (`"<base64url(X)>.<base64url(Y)>"`)
 /// from a PKCS#8 `"PRIVATE KEY"` PEM file written by `tided` (`x509.MarshalPKCS8PrivateKey`),
 /// matching `devstack.publicPoint` bit-for-bit without external C/OpenSSL dependencies.
@@ -318,13 +313,6 @@ pub fn base64_decode(input: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
-}
-
-/// Computes an OAuth 2.0 PKCE `(code_verifier, code_challenge)` pair (`S256`).
-pub fn generate_pkce_pair() -> (String, String) {
-    let verifier = random_token_url_safe();
-    let challenge = base64url_nopad(&sha256(verifier.as_bytes()));
-    (verifier, challenge)
 }
 
 #[cfg(test)]

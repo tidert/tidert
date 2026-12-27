@@ -9,12 +9,6 @@ use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_BASE_URL: &str = "http://127.0.0.1:18920/v1";
 pub const DEFAULT_AGENT_ID: &str = "tide-build";
-pub const DEFAULT_MODEL_ID: &str = "deepseek/deepseek-v4.1-flash";
-pub const DEFAULT_NZELA_ISSUER_URL: &str = "https://id.nzela.dev";
-pub const DEFAULT_DIGITORN_GATEWAY_URL: &str = "https://gateway.digitorn.ai";
-pub const DEFAULT_DIGITORN_MODEL_ID: &str = "kimi-k2.7-code";
-pub const DEFAULT_VERCEL_AI_GATEWAY_URL: &str = "https://ai-gateway.vercel.sh/v1";
-pub const DEFAULT_VERCEL_MODEL_ID: &str = "anthropic/claude-sonnet-4.5";
 
 pub fn cli_version() -> &'static str {
     match option_env!("TIDE_VERSION") {
@@ -36,17 +30,6 @@ pub fn go_arch_name() -> &'static str {
         "aarch64" => "arm64",
         other => other,
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct StoredProviderConfig {
-    /// "nzela" (default), "digitorn", "vercel", or "custom"
-    pub provider: String,
-    pub gateway_url: String,
-    pub api_key: Option<String>,
-    pub default_model: Option<String>,
-    #[serde(default)]
-    pub byok_mode: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -258,114 +241,10 @@ pub fn clear_stored_auth() -> Result<(), String> {
     Ok(())
 }
 
-pub fn provider_config_path() -> PathBuf {
-    config_dir().join("provider.json")
-}
-
-pub fn load_stored_provider() -> Option<StoredProviderConfig> {
-    let raw = std::fs::read_to_string(provider_config_path()).ok()?;
-    let cfg = serde_json::from_str::<StoredProviderConfig>(&raw).ok()?;
-    if cfg.provider.trim().is_empty() || cfg.gateway_url.trim().is_empty() {
-        None
-    } else {
-        Some(cfg)
-    }
-}
-
-pub fn save_stored_provider(cfg: &StoredProviderConfig) -> Result<(), String> {
-    let dir = config_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed creating config dir: {e}"))?;
-    let serialized = serde_json::to_string_pretty(cfg)
-        .map_err(|e| format!("Failed serializing provider config: {e}"))?;
-    let path = provider_config_path();
-    std::fs::write(&path, format!("{serialized}\n"))
-        .map_err(|e| format!("Failed writing {}: {e}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
-    Ok(())
-}
-
-pub fn clear_stored_provider() -> Result<(), String> {
-    let p = provider_config_path();
-    if p.exists() {
-        std::fs::remove_file(&p).map_err(|e| format!("Failed removing {}: {e}", p.display()))?;
-    }
-    Ok(())
-}
-
-pub fn discover_digitorn_gateway_key() -> Option<String> {
-    if let Ok(v) = std::env::var("DIGITORN_GATEWAY_KEY") {
-        let s = v.trim();
-        if !s.is_empty() {
-            return Some(s.to_string());
-        }
-    }
-    let home = std::env::var("HOME").ok()?;
-    let p = PathBuf::from(home).join(".config/digitorn/gateway-key");
-    std::fs::read_to_string(p)
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-}
-
-pub fn discover_vercel_gateway_key() -> Option<String> {
-    if let Ok(v) = std::env::var("AI_GATEWAY_API_KEY") {
-        let s = v.trim();
-        if !s.is_empty() {
-            return Some(s.to_string());
-        }
-    }
-    let home = std::env::var("HOME").ok()?;
-    let p = PathBuf::from(home).join(".config/digitorn/vercel-ai-gateway.env");
-    let raw = std::fs::read_to_string(p).ok()?;
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("AI_GATEWAY_API_KEY=") {
-            let clean = rest.trim().trim_matches('"').trim_matches('\'').trim();
-            if !clean.is_empty() {
-                return Some(clean.to_string());
-            }
-        }
-    }
-    None
-}
-
-pub fn active_provider_name() -> String {
-    load_stored_provider()
-        .map(|p| p.provider)
-        .unwrap_or_else(|| "nzela".to_string())
-}
-
-pub fn active_provider_name_for_runtime(base_url: &str) -> String {
-    if discover_tide_dev_gateway_url_for_runtime(base_url).is_some() {
-        return "tide-dev".to_string();
-    }
-    active_provider_name()
-}
-
 pub fn active_gateway_url() -> String {
-    if let Ok(v) = std::env::var("NZELA_GATEWAY_URL") {
-        let s = v.trim();
-        if !s.is_empty() {
-            return s.to_string();
-        }
-    }
-    if let Ok(v) = std::env::var("TIDE_LLM_BASE_URL") {
-        let s = v.trim();
-        if !s.is_empty() {
-            return s.to_string();
-        }
-    }
-    if let Some(p) = load_stored_provider() {
-        let s = p.gateway_url.trim();
-        if !s.is_empty() {
-            return s.to_string();
-        }
-    }
-    String::new()
+    std::env::var("TIDE_LLM_BASE_URL")
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default()
 }
 
 pub fn active_gateway_url_for_runtime(base_url: &str) -> String {
@@ -426,37 +305,14 @@ pub fn pick_gateway_model(listed: &[String], wanted: Option<&str>) -> Option<Str
 }
 
 pub fn active_gateway_api_key() -> Option<String> {
-    for var in ["TIDE_LLM_API_KEY", "NZELA_API_KEY", "OPENAI_API_KEY"] {
-        if let Ok(v) = std::env::var(var) {
-            let s = v.trim();
-            if !s.is_empty() {
-                return Some(s.to_string());
-            }
-        }
-    }
-    if let Some(p) = load_stored_provider() {
-        if let Some(k) = p.api_key {
-            let s = k.trim();
-            if !s.is_empty() {
-                return Some(s.to_string());
-            }
-        }
-        if p.provider.eq_ignore_ascii_case("digitorn") {
-            if let Some(k) = discover_digitorn_gateway_key() {
-                return Some(k);
-            }
-        }
-        if p.provider.eq_ignore_ascii_case("vercel") {
-            if let Some(k) = discover_vercel_gateway_key() {
-                return Some(k);
-            }
-        }
-    }
-    let home = std::env::var("HOME").ok()?;
-    std::fs::read_to_string(PathBuf::from(home).join(".config/nzela/gateway-key"))
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    ["TIDE_LLM_API_KEY", "OPENAI_API_KEY"]
+        .iter()
+        .find_map(|var| {
+            std::env::var(var)
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+        })
 }
 
 pub fn load_persisted_unread(agent: &str) -> BTreeSet<String> {
@@ -982,7 +838,7 @@ fn extract_yaml_scalar(yaml: &str, key: &str) -> Option<String> {
 }
 
 /// Mints a local user token (`eut_...`) with `allow_workdir: true` against a local `127.0.0.1` / `localhost`
-/// TideRT daemon when `.tide-data/dev-project-key` is present, matching Nzela Code Studio's developer identity.
+/// TideRT daemon when `.tide-data/dev-project-key` is present, with the developer's local identity.
 pub fn try_mint_local_dev_token(
     base_url: &str,
     workdir: &Path,
