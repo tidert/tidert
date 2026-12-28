@@ -1071,6 +1071,9 @@ func (h *ChatHandler) policyForCategory(categorySlug string) categories.Policy {
 // out-of-credit) still blocks even when sole — retrying immediately would just
 // re-hit the same broken state, and the operator needs to see it.
 func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, status int, policy categories.Policy, hasFailover bool) {
+	if errClass == db.ClassCancelled {
+		return // the caller hung up: the provider did nothing wrong
+	}
 	cooldownS := policy.DefaultCooldownS
 	if cooldownS <= 0 {
 		cooldownS = 30
@@ -1107,7 +1110,7 @@ func (h *ChatHandler) markUpstreamFailure(credID, errClass, errMsg string, statu
 }
 
 func isRetriable(bfErr *schemas.BifrostError) bool {
-	if bfErr == nil {
+	if bfErr == nil || cancelledByCaller(bfErr) {
 		return false
 	}
 	if bfErr.StatusCode == nil {
@@ -1134,6 +1137,9 @@ func classifyBfErr(bfErr *schemas.BifrostError) string {
 	if bfErr == nil {
 		return ""
 	}
+	if cancelledByCaller(bfErr) {
+		return db.ClassCancelled
+	}
 	if bfErr.StatusCode == nil {
 		return "network"
 	}
@@ -1151,6 +1157,17 @@ func classifyBfErr(bfErr *schemas.BifrostError) string {
 		return "bad_request"
 	}
 	return "unknown"
+}
+
+// cancelledByCaller tells an error that only says the caller stopped waiting: no provider failed.
+func cancelledByCaller(bfErr *schemas.BifrostError) bool {
+	if bfErr == nil {
+		return false
+	}
+	if bfErr.StatusCode != nil {
+		return *bfErr.StatusCode == 499
+	}
+	return bfErr.Error != nil && bfErr.Error.Message == schemas.ErrRequestCancelled
 }
 
 func errMessageBfChat(bfErr *schemas.BifrostError) string {
@@ -1690,7 +1707,7 @@ func (h *ChatHandler) recordStream(r *http.Request, req *schemas.BifrostChatRequ
 	if errClass == "" {
 		emitChatMetrics(event, "ok_stream")
 	} else {
-		emitChatMetrics(event, errClass)
+		emitChatMetrics(event, *event.ErrorClass)
 	}
 }
 
@@ -1712,7 +1729,7 @@ func (h *ChatHandler) recordError(r *http.Request, req *schemas.BifrostChatReque
 	attachCost(&event, m, 0)
 	enrichEventError(&event, bfErr)
 	h.Recorder.Record(event)
-	emitChatMetrics(event, errClass)
+	emitChatMetrics(event, *event.ErrorClass)
 }
 
 func emitChatMetrics(e db.UsageEvent, status string) {
@@ -2041,6 +2058,10 @@ func enrichEventError(e *db.UsageEvent, bfErr *schemas.BifrostError) {
 	}
 	if code := classifyBfErr(bfErr); code != "" {
 		e.ErrorCode = &code
+	}
+	if cancelledByCaller(bfErr) {
+		class := db.ClassCancelled
+		e.ErrorClass = &class
 	}
 	if bfErr.StatusCode != nil {
 		s := *bfErr.StatusCode

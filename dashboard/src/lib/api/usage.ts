@@ -784,11 +784,14 @@ export type WithErrorInfo = {
 // errorLabel turns the recorded error fields into what to show on a badge.
 // Prefers the fine-grained reason ("rate_limit 429") over the coarse class
 // ("upstream_error"), and returns the raw upstream message as `detail` for a
-// tooltip. Returns null when the row is not an error.
-export function errorLabel(e: WithErrorInfo): { label: string; detail: string } | null {
+// tooltip. Returns null when the row is not an error. A call its own caller
+// stopped is `cancelled`: worth showing, but not a failure.
+export function errorLabel(e: WithErrorInfo): { label: string; detail: string; cancelled?: boolean } | null {
   const code = (e.error_code ?? "").trim();
   const cls = (e.error_class ?? "").trim();
   if (!code && !cls) return null;
+  if (cls === "client_disconnect" || e.upstream_status === 499)
+    return { label: "cancelled", detail: (e.error_detail ?? "").trim() || "The caller stopped this call before its answer was complete", cancelled: true };
   let label = code || cls;
   if (e.upstream_status) label += " " + e.upstream_status;
   return { label, detail: (e.error_detail ?? "").trim() };

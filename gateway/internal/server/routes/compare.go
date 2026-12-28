@@ -200,7 +200,7 @@ func compareAliases(ctx context.Context, pool *db.Pool, repo *models.Repo, scope
 		SELECT COUNT(*) FILTER (WHERE cache_hit),
 		       COUNT(*) FILTER (WHERE kind = 'transcription'),
 		       COALESCE(SUM(prompt_tokens), 0),
-		       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> 'cache_hit'),
+		       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 		       COUNT(DISTINCT user_id), COUNT(DISTINCT app_id),
 		       MIN(created_at), MAX(created_at)
 		FROM gateway_usage_events WHERE `+filter, args[:len(args)-len(thresholds)]...).Scan(
@@ -341,20 +341,23 @@ func compareFilter(scope compareScope, aliases []string, win window) (string, []
 	return where, args
 }
 
-const compareFailed = "(error_class IS NOT NULL AND error_class <> 'cache_hit')"
+var (
+	compareFailed     = db.FailedCallSQL("")
+	compareUnanswered = db.UnansweredCallSQL("")
+)
 
 func compareProviderStats(ctx context.Context, pool *db.Pool, scope compareScope, candidates []string, source string, win window) ([]compareProvider, error) {
 	where, args := compareFilter(scope, append([]string{source}, candidates...), win)
-	okLatency := "CASE WHEN " + compareFailed + " THEN NULL ELSE " + exactLatencyMS + " END"
-	firstToken := "CASE WHEN " + compareFailed + " THEN NULL ELSE " + exactFirstTokenMS + " END"
-	streamed := "NOT " + compareFailed + " AND first_token_ns IS NOT NULL AND latency_ns > first_token_ns AND completion_tokens > 0"
+	okLatency := "CASE WHEN " + compareUnanswered + " THEN NULL ELSE " + exactLatencyMS + " END"
+	firstToken := "CASE WHEN " + compareUnanswered + " THEN NULL ELSE " + exactFirstTokenMS + " END"
+	streamed := "NOT " + compareUnanswered + " AND first_token_ns IS NOT NULL AND latency_ns > first_token_ns AND completion_tokens > 0"
 	rows, err := pool.Query(ctx, `
 		SELECT model, COALESCE(NULLIF(served_by, ''), NULLIF(provider, ''), 'unknown'),
 		       COUNT(*),
 		       COUNT(*) FILTER (WHERE `+compareFailed+`),
 		       percentile_cont(0.5) WITHIN GROUP (ORDER BY `+okLatency+`),
 		       percentile_cont(0.95) WITHIN GROUP (ORDER BY `+okLatency+`),
-		       COUNT(*) FILTER (WHERE first_token_ns IS NOT NULL AND NOT `+compareFailed+`),
+		       COUNT(*) FILTER (WHERE first_token_ns IS NOT NULL AND NOT `+compareUnanswered+`),
 		       percentile_cont(0.5) WITHIN GROUP (ORDER BY `+firstToken+`),
 		       percentile_cont(0.95) WITHIN GROUP (ORDER BY `+firstToken+`),
 		       COALESCE(SUM(CASE WHEN `+streamed+` THEN completion_tokens ELSE 0 END), 0),
@@ -467,7 +470,7 @@ func compareObservedStats(ctx context.Context, pool *db.Pool, scope compareScope
 	rows, err := pool.Query(ctx, `
 		SELECT model, COUNT(*),
 		       AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8,
-		       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> 'cache_hit')
+		       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`)
 		FROM gateway_usage_events
 		WHERE `+where+` AND NOT COALESCE(cache_hit, FALSE)
 		GROUP BY model
