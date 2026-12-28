@@ -438,6 +438,8 @@ pub struct CallError {
 }
 
 const ATTEMPTS: u32 = 6;
+pub const LOCK_HEADER: &str = "Stack-Lock";
+const LOCK_CHECKED_HEADER: &str = "Stack-Lock-Checked";
 const MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn wait_for(attempt: u32, retry_after: Option<&str>) -> std::time::Duration {
@@ -493,7 +495,7 @@ pub async fn call_held(
     loop {
         let mut req = http.request(method.clone(), url).bearer_auth(admin_key);
         if let Some(holder) = holder {
-            req = req.header("Tide-Stack-Lock", holder);
+            req = req.header(LOCK_HEADER, holder);
         }
         if let Some(b) = body {
             req = req.json(b);
@@ -522,6 +524,7 @@ pub async fn call_held(
             }
         };
         let status = res.status();
+        let checked = res.headers().contains_key(LOCK_CHECKED_HEADER);
         let retry_after = res
             .headers()
             .get(reqwest::header::RETRY_AFTER)
@@ -551,6 +554,15 @@ pub async fn call_held(
                 Some(code),
                 parsed,
                 unreachable && !idempotent,
+            ));
+        }
+        let write = !matches!(method, reqwest::Method::GET | reqwest::Method::HEAD);
+        if holder.is_some() && write && !checked {
+            return Err(fail(
+                format!("{label}: the gateway did not check this apply's hold, so another apply could run at the same time; this gateway is older than the hold or does not pass the {LOCK_HEADER} header on. Stopped."),
+                Some(code),
+                Value::Null,
+                false,
             ));
         }
         if text.trim().is_empty() {
@@ -708,6 +720,48 @@ mod tests {
             "k",
             Some(&serde_json::json!({})),
             false
+        ))
+        .is_ok());
+    }
+
+    #[test]
+    fn a_held_write_the_gateway_did_not_check_stops() {
+        let (url, _) = scripted(vec![reply("200 OK", "", "{}")]);
+        let http = reqwest::Client::new();
+        let err = run(call_held(
+            &http,
+            reqwest::Method::PUT,
+            &format!("{url}/x"),
+            "PUT /x",
+            "k",
+            Some(&serde_json::json!({})),
+            true,
+            Some("ab"),
+        ))
+        .unwrap_err();
+        assert!(err.message.contains("did not check"), "{err:?}");
+        let (url, _) = scripted(vec![reply("200 OK", "Stack-Lock-Checked: 1\r\n", "{}")]);
+        assert!(run(call_held(
+            &http,
+            reqwest::Method::PUT,
+            &format!("{url}/x"),
+            "PUT /x",
+            "k",
+            Some(&serde_json::json!({})),
+            true,
+            Some("ab")
+        ))
+        .is_ok());
+        let (url, _) = scripted(vec![reply("200 OK", "", "{}")]);
+        assert!(run(call_held(
+            &http,
+            reqwest::Method::GET,
+            &format!("{url}/x"),
+            "GET /x",
+            "k",
+            None,
+            true,
+            Some("ab")
         ))
         .is_ok());
     }

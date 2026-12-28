@@ -372,11 +372,18 @@ func TestStackFence_AWriteFromAnApplyThatLostItsHoldIsRefused(t *testing.T) {
 	if call(http.MethodPut, a) != 200 || reached != 2 {
 		t.Fatal("the holder writes")
 	}
+	r := httptest.NewRequest(http.MethodPut, "/admin/quota/plans/pro", strings.NewReader(`{}`))
+	r.Header.Set(StackLockHeader, a)
+	checked := httptest.NewRecorder()
+	fenced.ServeHTTP(checked, r)
+	if checked.Header().Get(StackLockCheckedHeader) != "1" {
+		t.Fatal("a checked write must say so, so the client knows its hold was seen")
+	}
 	if _, err := h.DB.Exec(context.Background(), `UPDATE gateway_stack_lock SET expires_at_ns = 1`); err != nil {
 		t.Fatal(err)
 	}
 	lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"y","ttl_seconds":300}`, "")
-	if code := call(http.MethodPut, a); code != http.StatusConflict || reached != 2 {
+	if code := call(http.MethodPut, a); code != http.StatusConflict || reached != 3 {
 		t.Fatalf("the old holder must be refused once another took over: %d", code)
 	}
 	if call(http.MethodGet, a) != 200 {

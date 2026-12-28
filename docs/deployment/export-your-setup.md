@@ -197,7 +197,9 @@ Run `tide diff` again: it answers `Nothing to change`.
   asks again (with `--yes`, it goes on unless there is a conflict). An
   apply that loses its hold, for example on a laptop that slept, stops
   before its next change, and the gateway refuses any change it still
-  sends.
+  sends. Each change carries the hold in a `Stack-Lock` header and the
+  gateway answers `Stack-Lock-Checked: 1`; a proxy in front of the gateway
+  must pass both on, or `tide apply` stops rather than run unprotected.
 
 ## Changes made in the gateway
 

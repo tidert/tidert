@@ -117,6 +117,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         s.send_response(r.status)
         s.send_header("content-type", "application/json")
+        if r.getheader("stack-lock-checked") == "1":
+            s.send_header("stack-lock-checked", "1")
         s.send_header("content-length", str(len(d)))
         s.end_headers()
         s.wfile.write(d)

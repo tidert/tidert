@@ -284,7 +284,10 @@ func validStackText(s string) bool {
 	return true
 }
 
-const StackLockHeader = "Tide-Stack-Lock"
+const (
+	StackLockHeader        = "Stack-Lock"
+	StackLockCheckedHeader = "Stack-Lock-Checked"
+)
 
 func (h *AdminStackHandler) Fence(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -303,6 +306,7 @@ func (h *AdminStackHandler) Fence(next http.Handler) http.Handler {
 			writeJSON(w, http.StatusConflict, errPayload("stack_lock_lost", "this apply no longer holds the gateway: its hold ended and another apply may have run since"))
 			return
 		}
+		w.Header().Set(StackLockCheckedHeader, "1")
 		next.ServeHTTP(w, r)
 	})
 }
