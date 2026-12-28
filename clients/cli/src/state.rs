@@ -1072,6 +1072,30 @@ pub struct AutoClientToolCall {
     pub params: Value,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MouseTextSelection {
+    pub anchor: (u16, u16),
+    pub head: (u16, u16),
+    pub dragging: bool,
+}
+
+impl MouseTextSelection {
+    /// Returns normalized `(start_col, start_row, end_col, end_row)` in reading order
+    /// when a drag selection spans at least two positions.
+    pub fn normalized_bounds(&self) -> Option<(u16, u16, u16, u16)> {
+        if !self.dragging && self.anchor == self.head {
+            return None;
+        }
+        let (ax, ay) = self.anchor;
+        let (hx, hy) = self.head;
+        if (ay, ax) <= (hy, hx) {
+            Some((ax, ay, hx, hy))
+        } else {
+            Some((hx, hy, ax, ay))
+        }
+    }
+}
+
 pub struct AppState {
     pub base_url: String,
     pub agent: String,
@@ -1156,6 +1180,7 @@ pub struct AppState {
     pub chat_scroll_from_bottom: usize,
     pub anchor_latest_turn: bool,
     pub local_shell_blocks: Vec<(usize, String, String, i32)>,
+    pub mouse_selection: Option<MouseTextSelection>,
 }
 
 impl AppState {
@@ -1246,6 +1271,7 @@ impl AppState {
             chat_scroll_from_bottom: 0,
             anchor_latest_turn: false,
             local_shell_blocks: Vec::new(),
+            mouse_selection: None,
         }
     }
 
@@ -1531,6 +1557,7 @@ impl AppState {
         self.chat_scroll_from_bottom = 0;
         self.anchor_latest_turn = false;
         self.local_shell_blocks.clear();
+        self.mouse_selection = None;
         self.goal = None;
         self.todos.clear();
         self.active_turn_has_todos = false;

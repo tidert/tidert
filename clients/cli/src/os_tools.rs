@@ -421,13 +421,24 @@ pub fn copy_text_to_clipboard(text: &str) -> Result<&'static str, String> {
     }
 
     // 2. Also pipe to native OS clipboard daemon when available
-    let candidates: &[(&str, &[&str], &str)] = &[
-        ("wl-copy", &[], "Wayland clipboard"),
-        ("xclip", &["-selection", "clipboard"], "X11 clipboard"),
-        ("xsel", &["--clipboard", "--input"], "X11 clipboard"),
-        ("pbcopy", &[], "macOS clipboard"),
+    let candidates: &[(&str, &[&str], Option<&[&str]>, &str)] = &[
+        ("wl-copy", &[], Some(&["--primary"]), "Wayland clipboard"),
+        (
+            "xclip",
+            &["-selection", "clipboard"],
+            Some(&["-selection", "primary"]),
+            "X11 clipboard",
+        ),
+        (
+            "xsel",
+            &["--clipboard", "--input"],
+            Some(&["--primary", "--input"]),
+            "X11 clipboard",
+        ),
+        ("pbcopy", &[], None, "macOS clipboard"),
+        ("clip.exe", &[], None, "Windows clipboard"),
     ];
-    for (bin, args, label) in candidates {
+    for (bin, args, primary_args, label) in candidates {
         if !command_exists(bin) {
             continue;
         }
@@ -442,6 +453,21 @@ pub fn copy_text_to_clipboard(text: &str) -> Result<&'static str, String> {
                 let _ = stdin.write_all(text.as_bytes());
             }
             if child.wait().is_ok_and(|s| s.success()) {
+                // Also mirror into Linux PRIMARY selection so middle-click / Shift+Insert pastes seamlessly
+                if let Some(p_args) = primary_args {
+                    if let Ok(mut p_child) = Command::new(bin)
+                        .args(*p_args)
+                        .stdin(Stdio::piped())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                    {
+                        if let Some(mut p_in) = p_child.stdin.take() {
+                            let _ = p_in.write_all(text.as_bytes());
+                        }
+                        let _ = p_child.wait();
+                    }
+                }
                 return Ok(label);
             }
         }
