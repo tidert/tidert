@@ -749,6 +749,33 @@ func TestTurnTrace_ApprovalWaitIsKeptApartFromTheToolsTime(t *testing.T) {
 	t.Fatal("no tool span")
 }
 
+func TestTurnTrace_ATurnThatStillWaitsForApprovalIsNotAFailure(t *testing.T) {
+	rec, spans := recorder(t)
+	later := at(2) + int64(staleAfter) + int64(time.Second)
+	for _, ev := range []sessionstore.Event{
+		{Type: sessionstore.EventTurnStarted, SessionID: "s1", TsUnixNano: at(0), Turn: &sessionstore.TurnPayload{TurnID: "turn-1", AgentID: "assistant"}},
+		{Type: sessionstore.EventToolCall, SessionID: "s1", TsUnixNano: at(1), Tool: &sessionstore.ToolPayload{CallID: "c1", Name: "refund_order"}},
+		{Type: sessionstore.EventApprovalRequest, SessionID: "s1", TsUnixNano: at(2), Approval: &sessionstore.ApprovalPayload{ID: "a1", CallID: "c1", ToolName: "refund_order"}},
+		{Type: sessionstore.EventTurnStarted, SessionID: "other", TsUnixNano: later, Turn: &sessionstore.TurnPayload{TurnID: "turn-2", AgentID: "assistant"}},
+	} {
+		rec.Observe(ev)
+	}
+	ended := map[string]sdktrace.ReadOnlySpan{}
+	for _, s := range spans.Ended() {
+		ended[s.Name()] = s
+	}
+	turn, tool := ended["agent turn"], ended["tool refund_order"]
+	if turn == nil || tool == nil {
+		t.Fatalf("the turn and its tool must be exported: %v", ended)
+	}
+	if turn.Status().Code == codes.Error || attr(turn, "tide.turn.status").AsString() != "waiting_approval" {
+		t.Errorf("a turn that waits for a person is %v %q, status %q", turn.Status().Code, turn.Status().Description, attr(turn, "tide.turn.status").AsString())
+	}
+	if w := attr(tool, "tide.tool.approval_wait_ms").AsInt64(); attr(tool, "tide.tool.approval").AsString() != "pending" || w != (staleAfter+time.Second).Milliseconds() {
+		t.Errorf("the tool: approval %q, waited %d ms", attr(tool, "tide.tool.approval").AsString(), w)
+	}
+}
+
 // The memory's work is in the turn's trace: every search, also the ones that gave the model nothing, how a compaction
 // replaced the older messages, each node of the summary tree, and how many recalled words the agent wrote back.
 func TestTurnTrace_TheMemorysWorkIsInTheTrace(t *testing.T) {
