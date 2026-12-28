@@ -5,6 +5,7 @@ import TracesList from "./TracesList";
 import TraceDetail from "./TraceDetail";
 import { GatewayApiError } from "@/lib/api/client";
 import type { TraceSpan } from "@/lib/api/traces";
+import { errorLabel } from "@/lib/api/usage";
 
 const T = "4bf92f3577b34da6a3ce929d0e0e4736";
 const ms = (n: number) => 1_800_000_000_000_000_000 + n * 1e6;
@@ -335,6 +336,24 @@ describe("Tools and models in Traces", () => {
     expect(within(row).getByText("25%")).toBeInTheDocument();
     fireEvent.click(row);
     expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Traces where it failed" })).toHaveAttribute("href", "/traces?period=24h&tool=mcp.gmail_create_draft&tool_failed=true");
+  });
+});
+
+describe("Calls their caller stopped", () => {
+  it("shows them beside the failed ones without counting them as failures", () => {
+    const before = state.stats;
+    state.stats = { isLoading: false, error: null, data: { hours: 24, spans: 20, complete: true, tools: [], models: [{ ...draftStats, name: "m1", calls: 20, errors: 0, cancelled: 9, top_errors: [] }] } };
+    render(<MemoryRouter initialEntries={["/traces?view=models"]}><TracesList /></MemoryRouter>);
+    const row = screen.getByText("m1").closest("tr")!;
+    expect(within(row).getByText("0%")).toBeInTheDocument();
+    expect(within(row).getByText("9 cancelled")).toBeInTheDocument();
+    state.stats = before;
+  });
+
+  it("labels a request as cancelled, also one recorded as an error by an earlier version", () => {
+    expect(errorLabel({ error_class: "client_disconnect" })).toMatchObject({ label: "cancelled", cancelled: true });
+    expect(errorLabel({ error_class: "gateway_error", error_code: "bad_request", upstream_status: 499 })).toMatchObject({ label: "cancelled", cancelled: true });
+    expect(errorLabel({ error_class: "upstream_error", error_code: "rate_limit", upstream_status: 429 })).toEqual({ label: "rate_limit 429", detail: "" });
   });
 });
 

@@ -100,6 +100,40 @@ jobs:
       - run: RUSTFLAGS="-D warnings" cargo check --all-targets
       - run: cargo test
 
+  stack-chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "clients/cli -> target"
+      - name: Build tide and the gateway
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -C gateway -o "$RUNNER_TEMP/bin/tide-gateway" ./cmd/gateway
+          cargo build --manifest-path clients/cli/Cargo.toml
+          cp clients/cli/target/debug/tide "$RUNNER_TEMP/bin/tide"
+      - name: tide apply under kills, network faults, restarts and two applies at once, on SQLite
+        run: for seed in 1 2 3; do TIDE_DIR="$RUNNER_TEMP/bin" python3 clients/cli/tests/chaos/chaos.py $seed 120; done
+      - name: The same on Postgres
+        run: |
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE chaos'
+          TIDE_DIR="$RUNNER_TEMP/bin" CHAOS_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/chaos?sslmode=disable python3 clients/cli/tests/chaos/chaos.py 4 120
+
   dashboard:
     runs-on: ubuntu-latest
     timeout-minutes: 20

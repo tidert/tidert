@@ -1313,7 +1313,7 @@ function RequestsTable({
                 {(() => {
                   const err = errorLabel(ev);
                   return err ? (
-                    <Badge variant="destructive" className="font-mono text-xs" title={err.detail || undefined}>{err.label}</Badge>
+                    <Badge variant={err.cancelled ? "secondary" : "destructive"} className="font-mono text-xs" title={err.detail || undefined}>{err.label}</Badge>
                   ) : (
                     <Badge variant="outline" className="font-mono text-xs text-muted-foreground">ok</Badge>
                   );

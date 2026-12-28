@@ -527,7 +527,7 @@ func (h *AdminHandler) UsageErrorBreakdown(w http.ResponseWriter, r *http.Reques
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT provider, error_class, COUNT(*) AS errors
 		FROM gateway_usage_events
-		WHERE created_at >= $1 AND created_at < $2 AND error_class IS NOT NULL AND error_class <> ''
+		WHERE created_at >= $1 AND created_at < $2 AND `+db.FailedCallSQL("")+`
 		GROUP BY provider, error_class
 		ORDER BY errors DESC
 		LIMIT 100
@@ -1265,7 +1265,7 @@ func (h *AdminHandler) UsageLive(w http.ResponseWriter, r *http.Request) {
 			COALESCE(SUM(total_cost_usd), 0)::float8,
 			COUNT(DISTINCT user_id),
 			COUNT(DISTINCT external_sid) FILTER (WHERE external_sid IS NOT NULL),
-			COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit'),
+			COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 			COUNT(*) FILTER (WHERE cache_hit),
 			COUNT(*) FILTER (WHERE attempts > 1),
 			AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms))::float8,
@@ -1590,7 +1590,7 @@ func (h *AdminHandler) UsageSessionsList(w http.ResponseWriter, r *http.Request)
 	}
 	having := ""
 	if q.Get("errors") == "true" {
-		having = "HAVING COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> '') > 0"
+		having = "HAVING COUNT(*) FILTER (WHERE " + db.FailedCallSQL("") + ") > 0"
 	}
 	key, group := root, root
 	if byUser {
@@ -1610,7 +1610,7 @@ func (h *AdminHandler) UsageSessionsList(w http.ResponseWriter, r *http.Request)
 			COALESCE(SUM(total_cost_usd), 0)::float8 AS cost_usd,
 			COUNT(DISTINCT external_sid) AS distinct_agents,
 			COUNT(DISTINCT ` + root + `) AS sessions,
-			COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> '') AS errors,
+			COUNT(*) FILTER (WHERE ` + db.FailedCallSQL("") + `) AS errors,
 			COUNT(*) FILTER (WHERE cache_hit) AS cache_hits,
 			COUNT(*) FILTER (WHERE attempts > 1) AS failovers
 		FROM gateway_usage_events
@@ -1896,7 +1896,10 @@ type pivotValue struct {
 	ratio          bool
 }
 
-const pivotFailed = "(error_class IS NOT NULL AND error_class <> 'cache_hit')"
+var (
+	pivotFailed     = db.FailedCallSQL("")
+	pivotUnanswered = db.UnansweredCallSQL("")
+)
 
 var pivotValueOrder = []string{"requests", "cost_usd", "cost_per_request", "tokens_total", "tokens_input", "tokens_output", "avg_latency_ms", "errors", "error_rate", "cache_hits", "failovers"}
 
@@ -1908,8 +1911,8 @@ var pivotValues = map[string]pivotValue{
 	"cost_usd":         {num: "COALESCE(SUM(total_cost_usd), 0)", den: "1", unit: "usd"},
 	"cost_per_request": {num: "COALESCE(SUM(total_cost_usd), 0)", den: "COUNT(*)", unit: "usd", ratio: true},
 	"avg_latency_ms": {
-		num:  "COALESCE(SUM(CASE WHEN " + pivotFailed + " OR COALESCE(cache_hit, FALSE) THEN NULL ELSE " + exactLatencyMS + " END), 0)",
-		den:  "COUNT(CASE WHEN " + pivotFailed + " OR COALESCE(cache_hit, FALSE) OR (latency_ns IS NULL AND latency_ms IS NULL) THEN NULL ELSE 1 END)",
+		num:  "COALESCE(SUM(CASE WHEN " + pivotUnanswered + " OR COALESCE(cache_hit, FALSE) THEN NULL ELSE " + exactLatencyMS + " END), 0)",
+		den:  "COUNT(CASE WHEN " + pivotUnanswered + " OR COALESCE(cache_hit, FALSE) OR (latency_ns IS NULL AND latency_ms IS NULL) THEN NULL ELSE 1 END)",
 		unit: "ms", ratio: true,
 	},
 	"errors":     {num: "COUNT(*) FILTER (WHERE " + pivotFailed + ")", den: "1", unit: "count"},
@@ -2411,7 +2414,7 @@ func (h *AdminHandler) UsageLiveSessions(w http.ResponseWriter, r *http.Request)
 		       COUNT(*),
 		       COALESCE(SUM(prompt_tokens + completion_tokens), 0),
 		       COALESCE(SUM(total_cost_usd), 0)::float8,
-		       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != 'cache_hit'),
+		       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 		       MIN(created_at), MAX(created_at)
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND external_sid IS NOT NULL
@@ -2856,7 +2859,7 @@ func (h *AdminHandler) UsageRequestsList(w http.ResponseWriter, r *http.Request)
 			       COALESCE(SUM(total_cost_usd), 0)::float8,
 			       COALESCE(SUM(upstream_cost_usd), 0)::float8,
 			       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8,
-			       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != ''),
+			       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 			       COUNT(DISTINCT user_id), COUNT(DISTINCT model)
 			FROM gateway_usage_events
 			WHERE `+filterWhere+`
@@ -3016,7 +3019,7 @@ var sessionSortColumns = map[string]string{
 	"cost":      "COALESCE(SUM(total_cost_usd), 0)",
 	"tokens":    "COALESCE(SUM(prompt_tokens + completion_tokens), 0)",
 	"events":    "COUNT(*)",
-	"errors":    "COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> '')",
+	"errors":    "COUNT(*) FILTER (WHERE " + db.FailedCallSQL("") + ")",
 	"agents":    "COUNT(DISTINCT external_sid)",
 }
 

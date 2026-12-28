@@ -113,7 +113,9 @@ func (s *Spans) Observe(e db.UsageEvent) {
 	attrs = appendText(attrs, "gateway.agent_id", e.AgentID)
 	attrs = appendText(attrs, "gateway.run_id", e.RunID)
 	_, span := s.tracer.Start(ctx, "chat "+e.Model, trace.WithTimestamp(start), trace.WithSpanKind(trace.SpanKindClient), trace.WithAttributes(attrs...))
-	if e.ErrorClass != nil && *e.ErrorClass != "" {
+	if e.Cancelled() {
+		span.SetAttributes(attribute.Bool("gateway.cancelled", true))
+	} else if e.ErrorClass != nil && *e.ErrorClass != "" {
 		message := *e.ErrorClass
 		if e.ErrorCode != nil && *e.ErrorCode != "" {
 			message += ": " + *e.ErrorCode
