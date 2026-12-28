@@ -108,13 +108,14 @@ func TestCanonicalize_AnActionUnderTheContextBuilderPrefixReachesItsTool(t *test
 
 // Production, 2026-12-27: an agent wrote « mcp_shop_search_tools » for its search of tools, and the call was refused.
 func TestUnprefix_ADiscoveryToolUnderAServersPrefixIsReached(t *testing.T) {
-	offered := []llm.ToolSpec{{Name: "context_builder__search_tools"}, {Name: "context_builder__execute_tool"}, {Name: "mcp_shop__list_orders"}}
+	offered := []llm.ToolSpec{{Name: "context_builder__search_tools"}, {Name: "context_builder__execute_tool"}, {Name: "context_builder__use_skill"}, {Name: "mcp_shop__list_orders"}}
 	reachable := []llm.ToolSpec{{Name: "mcp_index__search_tools"}, {Name: "mcp_stock__count"}}
 	cases := map[string]string{
 		"mcp_shop_search_tools":         "context_builder.search_tools",
 		"mcp_shop__search_tools":        "context_builder.search_tools",
 		"mcp_shop.execute_tool":         "context_builder.execute_tool",
 		"mcp_stock_search_tools":        "context_builder.search_tools",
+		"mcp_shop_use_skill": "context_builder.use_skill",
 		"mcp_index_search_tools":        "mcp_index_search_tools",
 		"mcp_index__search_tools":       "mcp_index__search_tools",
 		"mcp_unknown_search_tools":      "mcp_unknown_search_tools",

@@ -1,0 +1,11 @@
+name: measure
+on: {push: {branches: ['test/builtin-prefix-red']}}
+permissions: {contents: read}
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: harness/go.mod}
+      - run: go test -C harness -count=1 -run 'TestUnprefix' ./internal/runtime/
