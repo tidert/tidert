@@ -610,6 +610,21 @@ func (r *Recorder) close(t *openTurn, at time.Time, code codes.Code, message str
 	t.span.End(trace.WithTimestamp(at))
 }
 
+// closeWaiting ends the trace of a turn that still waits for a person's decision. Nothing failed, and the turn itself
+// goes on when the decision comes.
+func (r *Recorder) closeWaiting(t *openTurn, at time.Time) {
+	for id := range t.asking {
+		t.stopWaiting(id, at)
+		if span := t.tools[id]; span != nil {
+			span.SetAttributes(attribute.String("tide.tool.approval", "pending"), attribute.Int64("tide.tool.approval_wait_ms", t.waited[id].Milliseconds()))
+			span.End(trace.WithTimestamp(at))
+			delete(t.tools, id)
+		}
+	}
+	t.span.SetAttributes(attribute.String("tide.turn.status", "waiting_approval"))
+	r.close(t, at, codes.Ok, "")
+}
+
 func (r *Recorder) sweep(at time.Time) {
 	for sid, e := range r.ended {
 		if at.Sub(e.at) > staleAfter || len(r.ended) > maxOpenTurns {
@@ -618,7 +633,11 @@ func (r *Recorder) sweep(at time.Time) {
 	}
 	for sid, t := range r.turns {
 		if at.Sub(t.lastSeen) > staleAfter || len(r.turns) > maxOpenTurns {
-			r.close(t, at, codes.Error, "no end of turn was seen")
+			if len(t.approvals) > 0 {
+				r.closeWaiting(t, at)
+			} else {
+				r.close(t, at, codes.Error, "no end of turn was seen")
+			}
 			delete(r.turns, sid)
 		}
 	}
