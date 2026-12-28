@@ -95,23 +95,32 @@ func specNamed(s llm.ToolSpec, name string) bool {
 	return s.Name == name || s.Canonical == fqn || toolname.Canonicalize(s.Name) == fqn
 }
 
-// unprefixDiscoveryTools gives back its name to a discovery tool the model wrote under a server's prefix
-// (« mcp_shop_search_tools »). A tool of that name the server really has keeps the call, offered or not.
-func unprefixDiscoveryTools(calls []llm.ChatToolCall, offered, reachable []llm.ToolSpec) {
+// unprefixBuiltinTools gives back its name to a built-in tool of the context builder the model wrote under a server's
+// prefix (« mcp_shop_search_tools », « mcp_shop_use_skill »). A tool of that name the server really has keeps the call,
+// offered or not.
+func unprefixBuiltinTools(calls []llm.ChatToolCall, offered, reachable []llm.ToolSpec) {
+	const builtin = "context_builder."
 	for i, call := range calls {
-		for _, action := range []string{"search_tools", "get_tool", "execute_tool"} {
+		for _, s := range offered {
+			meta := s.Canonical
+			if meta == "" {
+				meta = toolname.Canonicalize(s.Name)
+			}
+			action, ok := strings.CutPrefix(meta, builtin)
+			if !ok || action == "" {
+				continue
+			}
 			prefix, ok := strings.CutSuffix(call.Name, action)
 			module := strings.TrimRight(prefix, "_.")
 			if !ok || module == "" || module == prefix {
 				continue
 			}
 			own := module + "." + action
-			meta := "context_builder." + action
-			if own != meta && offers(offered, meta) && !offers(offered, own) && !offers(reachable, own) &&
+			if own != meta && !offers(offered, own) && !offers(reachable, own) &&
 				(hasModule(offered, module) || hasModule(reachable, module)) {
 				calls[i].Name = meta
+				break
 			}
-			break
 		}
 	}
 }
