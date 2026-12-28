@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, ArrowRightLeft, ChevronLeft, ChevronRight, Gauge, Search, TrendingUp, Users as UsersIcon, X } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, ChevronRight, Gauge, Search, TrendingUp, Users as UsersIcon, X } from "lucide-react";
 import { GetStarted, PrimaryLink } from "@/components/admin/GetStarted";
 import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
 import { ExportButton } from "@/components/admin/ExportButton";
+import { Pager } from "@/components/admin/Pager";
 import { UserAvatar } from "@/components/admin/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -278,11 +279,14 @@ export default function Users() {
       </div>
 
       {(page > 0 || list.data?.has_more) && (
-        <div className="mt-3 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-          <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label="Previous page"><ChevronLeft className="h-4 w-4" /></Button>
-          <span className="tabular-nums">Page {page + 1} of {Math.max(1, Math.ceil((list.data?.total ?? 0) / PAGE_SIZE))}</span>
-          <Button variant="ghost" size="sm" disabled={!list.data?.has_more} onClick={() => setPage((p) => p + 1)} aria-label="Next page"><ChevronRight className="h-4 w-4" /></Button>
-        </div>
+        <Pager
+          page={page + 1}
+          label={`${Math.max(1, Math.ceil((list.data?.total ?? 0) / PAGE_SIZE))} pages · ${(list.data?.total ?? 0).toLocaleString()} users`}
+          hasPrevious={page > 0}
+          hasNext={!!list.data?.has_more}
+          onPrevious={() => setPage((p) => p - 1)}
+          onNext={() => setPage((p) => p + 1)}
+        />
       )}
     </PageContainer>
   );
