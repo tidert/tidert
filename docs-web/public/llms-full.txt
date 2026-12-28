@@ -4011,7 +4011,11 @@ description, counts as a change made in the gateway.
 
 To keep the gateway's version, `tide export --env <environment>` writes it
 into the files: commit it, and the next `tide apply` records it. To keep
-git's, `tide apply --force` replaces it.
+git's, `tide apply --force` applies the files' values over the gateway's.
+A field the files do not have, such as a description added in the
+dashboard, is never emptied: it stays as the gateway has it. To remove
+it, remove it in the dashboard, or write it in the file with the value
+you want.
 
 The first apply to a gateway has no record yet: the files win, and `tide
 diff` says so. A fingerprint holds no key: keys are left out before it is
@@ -4038,7 +4042,7 @@ computed. The record is read and written by the admin routes
 | `--env <name>` | `local` | Its values come from `env/<name>.yaml`, its secrets from the environment then `.env.<name>` (for `local`: `.env.local`, then `.env`), and its gateway from `tide.yaml` |
 | `--gateway <url>` | from `tide.yaml`, else the gateway of `tide dev` | Gateway to compare or change. Its admin key comes from `TIDE_GATEWAY_ADMIN_KEY`. |
 | `--yes` | off | `tide apply` only: apply without asking |
-| `--force` | off | `tide apply` only: also replace what was changed in the gateway since the last apply |
+| `--force` | off | `tide apply` only: also apply the files' values over what was changed in the gateway since the last apply |
 
 A gateway newer than `tide` may have settings this `tide` does not know:
 they are named in a `warning:` line instead of being dropped silently.

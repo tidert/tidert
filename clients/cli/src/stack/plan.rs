@@ -787,7 +787,7 @@ pub fn render(plan: &Plan) -> String {
     }
     for id in &plan.kept {
         out.push_str(&format!(
-            "  = {id} changed in the gateway since the last apply (kept; `tide export` brings it into git, --force replaces it)\n"
+            "  = {id} changed in the gateway since the last apply (kept; `tide export` brings it into git, --force applies the files' values)\n"
         ));
     }
     for item in &plan.only_live {

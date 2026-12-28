@@ -433,6 +433,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_key_keeps_its_secret_name_when_a_look_alike_key_is_added_later() {
+        let dir = std::env::temp_dir().join(format!("tide-lookalike-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let key = |label: &str| serde_json::json!({"id": label, "provider_slug": "openrouter", "label": label, "status": "active"});
+        let mut snap = gateway::Snapshot::default();
+        snap.credentials = vec![key("eu-west")];
+        let mut first = Stack::new("local");
+        gateway::build(&snap, &mut first);
+        write(&dir, &first, false).unwrap();
+        snap.credentials.push(key("eu_west"));
+        let mut second = Stack::new("local");
+        gateway::build(&snap, &mut second);
+        write(&dir, &second, false).unwrap();
+        let read =
+            |f: &str| std::fs::read_to_string(dir.join("stack/credentials").join(f)).unwrap();
+        assert!(read("openrouter.eu-west.yaml").contains("${secret.OPENROUTER_EU_WEST_KEY}"));
+        assert!(!read("openrouter.eu_west.yaml").contains("${secret.OPENROUTER_EU_WEST_KEY}"));
+        let example = std::fs::read_to_string(dir.join(".env.example")).unwrap();
+        assert_eq!(example.lines().count(), 2, "{example}");
+        assert!(example.contains("OPENROUTER_EU_WEST_KEY=\n"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn a_secret_named_by_hand_keeps_its_name_on_the_next_export() {
         let dir = std::env::temp_dir().join(format!("tide-names-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

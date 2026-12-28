@@ -142,7 +142,7 @@ pub enum CliCommand {
         /// Gateway to change; its admin key comes from TIDE_GATEWAY_ADMIN_KEY
         #[arg(long = "gateway", env = "TIDE_GATEWAY_URL")]
         gateway: Option<String>,
-        /// Also replace what was changed in the gateway since the last apply
+        /// Also apply the files' values over what was changed in the gateway since the last apply
         #[arg(long = "force")]
         force: bool,
         #[arg(skip)]
