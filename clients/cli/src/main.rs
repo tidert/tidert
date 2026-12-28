@@ -11,6 +11,7 @@ mod markdown;
 mod mcp_catalog;
 mod os_tools;
 mod protocol;
+mod stack;
 mod state;
 mod terminal_guard;
 mod tui;
@@ -185,7 +186,10 @@ async fn main() {
             }
             return;
         }
-        Some(other_subcmd) => {
+        Some(mut other_subcmd) => {
+            if let CliCommand::Apply { yes, .. } = &mut other_subcmd {
+                *yes = args.auto_approve;
+            }
             let cfg = resolve_runtime_config(&args, None).await;
             if let Err(err) = execute_cli_subcommand(other_subcmd, &cfg).await {
                 eprintln!("error: {err}");

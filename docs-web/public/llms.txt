@@ -190,6 +190,7 @@
 ## Deployment
 
 - [Deployment](https://tidert.dev/docs/deployment): How to ship TideRT apps: local installs and production hardening tips for the app file.
+- [Keep your gateway setup in git](https://tidert.dev/docs/deployment/export-your-setup): tide export writes the gateway's providers, keys by name, tiers, models with their routes, plans and settings into files you commit; tide diff and tide apply bring another gateway, staging or production, to the same setup.
 - [Runtime configuration reference](https://tidert.dev/docs/deployment/runtime-config): Every setting of the runtime's config file, with its default, what it changes, and the environment variable that sets it.
 
 ## Examples
