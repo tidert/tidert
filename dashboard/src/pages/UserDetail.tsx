@@ -1,916 +1,715 @@
-import { useState } from "react";
-import { usdTick, AreaFill, SERIES, dayLabel, grid, lineCursor, makeTip, margin, xAxis, yAxis } from "@/components/charts/kit";
-import { useNavigate, useParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  Save,
-  RefreshCw,
-  RotateCcw,
-} from "lucide-react";
-import { PageContainer, SectionHeader } from "@/components/admin/Primitives";
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Area, ComposedChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ArrowLeft, Check, Copy, GitBranch, MessagesSquare, RotateCcw, ShieldAlert } from "lucide-react";
+import { AreaFill, SERIES, dayLabel, grid, lineCursor, makeTip, margin, usdTick, xAxis, yAxis } from "@/components/charts/kit";
+import { PageContainer, SectionHeader, StatCard } from "@/components/admin/Primitives";
+import { PeriodControl } from "@/components/admin/PeriodControl";
+import { Paged } from "@/components/admin/Paged";
+import { UserAvatar } from "@/components/admin/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { TableScroll } from "@/components/ui/table-scroll";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
 import { useAdminUser } from "@/lib/api/auth";
-import {
-  useUserQuota,
-  useAssignUserPlan,
-  useResetUserQuota,
-  useCreditUserWallet,
-} from "@/lib/api/users";
+import { useAssignUserPlan, useCreditUserWallet, useResetUserQuota, useUserQuota } from "@/lib/api/users";
 import { usePlans } from "@/lib/api/plans";
-import { useUsageUserApps, useUsageForecast } from "@/lib/api/usage";
-import { useUserQuotaState } from "@/lib/api/dashboard";
-import { GatewayApiError } from "@/lib/api/client";
-import { TableScroll } from "@/components/ui/table-scroll";
-import { Link } from "react-router-dom";
 import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis,
-} from "recharts";
-import { counterValue, usd } from "@/lib/spend";
-import { TrendingUp } from "lucide-react";
-import { Paged } from "@/components/admin/Paged";
+  useUsageConversations,
+  useUsageForecast,
+  useUsagePivot,
+  useUsageRequestsAdmin,
+  useUsageUserApps,
+} from "@/lib/api/usage";
+import type { CounterRow, QuotaDefinition, UserQuotaView } from "@/lib/api/types";
+import { GatewayApiError } from "@/lib/api/client";
+import { count, counterValue, usd } from "@/lib/spend";
+import { ago, useNow } from "@/lib/now";
+import { usePeriod } from "@/lib/period";
+import { cn } from "@/lib/utils";
 
-/**
- * Per-user admin view: who the gateway saw, and the user's plan, live
- * quota, wallet, burn rate, forecast and apps. The account itself lives at
- * the identity provider.
- */
+type ChartMetric = "cost_usd" | "requests" | "tokens_total";
+
+const METRIC_NAME: Record<ChartMetric, string> = { cost_usd: "Spend", requests: "Requests", tokens_total: "Tokens" };
+
+const METRIC_LABEL: Record<string, string> = {
+  requests: "Requests",
+  tokens_total: "Tokens",
+  tokens_input: "Input tokens",
+  tokens_output: "Output tokens",
+  cost_usd: "Spend",
+  messages: "Messages",
+  audio_seconds: "Audio seconds",
+  transcriptions: "Transcriptions",
+};
+
+const WINDOW_LABEL: Record<string, string> = {
+  per_minute: "per minute",
+  per_hour: "per hour",
+  per_day: "per day",
+  per_week: "per week",
+  per_month: "per month",
+  per_cycle: "per billing period",
+};
+
+const WINDOWS = ["per_minute", "per_hour", "per_day", "per_week", "per_month"] as const;
+
+function formatMetric(metric: ChartMetric, v: number): string {
+  if (metric === "cost_usd") return usd(v);
+  if (metric === "tokens_total") return count(v);
+  return Math.round(v).toLocaleString();
+}
+
+function formatLatency(ms: number | null | undefined): string {
+  if (ms == null || ms <= 0) return "—";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toFixed(2)} s`;
+}
+
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function errMsg(e: unknown): string {
+  if (e instanceof GatewayApiError) return typeof e.detail === "string" ? e.detail : e.message;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
+
+function liveCounter(counters: CounterRow[], metric: string, window: string, now: number): number {
+  let best: CounterRow | undefined;
+  for (const c of counters) {
+    if (c.metric !== metric || c.window !== window) continue;
+    if (new Date(c.bucket_end).getTime() <= now) continue;
+    if (!best || c.bucket_end > best.bucket_end) best = c;
+  }
+  return best?.value ?? 0;
+}
+
+type Limit = { metric: string; window: string; limit: number; used: number };
+
+function limitsOf(def: QuotaDefinition | null | undefined, counters: CounterRow[], now: number): Limit[] {
+  if (!def) return [];
+  const out: Limit[] = [];
+  for (const metric of Object.keys(METRIC_LABEL)) {
+    const m = def[metric as keyof QuotaDefinition];
+    if (!m || typeof m !== "object") continue;
+    for (const window of WINDOWS) {
+      const rule = (m as Record<string, { limit?: number } | undefined>)[window];
+      if (!rule?.limit || rule.limit <= 0) continue;
+      out.push({ metric, window, limit: rule.limit, used: liveCounter(counters, metric, window, now) });
+    }
+  }
+  return out;
+}
+
 export default function UserDetail() {
   const { userId = "" } = useParams<{ userId: string }>();
-  const nav = useNavigate();
+  const now = useNow(15_000);
+  const control = usePeriod("30d");
+  const period = control.period;
+  const span = period.span;
+  const [chartMetric, setChartMetric] = useState<ChartMetric>("cost_usd");
+
   const user = useAdminUser(userId);
   const quota = useUserQuota(userId);
+  const requestsQ = useUsageRequestsAdmin({ limit: 1, days: span, userId });
+  const convQ = useUsageConversations(span, undefined, userId);
+  const pivotQ = useUsagePivot({
+    row: "model",
+    col: "day",
+    value: chartMetric,
+    days: span,
+    maxRows: 8,
+    maxCols: Math.min(period.days + 2, 92),
+    userId,
+  });
+
   const u = user.data;
+  const name = u?.display_name || u?.email || userId;
+  const sum = requestsQ.data?.summary;
+  const requests = sum?.requests ?? 0;
+  const errors = sum?.errors ?? 0;
+  const tokensIn = sum?.prompt_tokens ?? 0;
+  const tokensOut = sum?.completion_tokens ?? 0;
+  const successPct = requests > 0 ? ((requests - errors) / requests) * 100 : 0;
+  const sessions = convQ.data?.total_sessions ?? 0;
+
+  const daily = useMemo(() => {
+    const p = pivotQ.data;
+    if (!p) return [];
+    return [...p.col_keys]
+      .filter((k) => k !== "__other__" && k !== "unknown")
+      .sort((a, b) => a.localeCompare(b))
+      .map((day) => ({ date: day, value: Number(p.col_totals[day] ?? 0) }));
+  }, [pivotQ.data]);
+
+  const models = useMemo(() => {
+    const p = pivotQ.data;
+    if (!p) return [];
+    const rows = p.row_keys
+      .filter((k) => k !== "__other__")
+      .map((id) => ({ id, value: Number(p.row_totals[id] ?? 0) }))
+      .filter((r) => r.value > 0)
+      .sort((a, b) => b.value - a.value);
+    const total = rows.reduce((s, r) => s + r.value, 0);
+    const max = rows[0]?.value ?? 0;
+    return rows.map((r) => ({ ...r, share: total > 0 ? (r.value / total) * 100 : 0, width: max > 0 ? (r.value / max) * 100 : 0 }));
+  }, [pivotQ.data]);
+
+  const ChartTip = useMemo(
+    () => makeTip({ title: (d) => dayLabel(d), value: (v) => formatMetric(chartMetric, v), name: () => METRIC_NAME[chartMetric] }),
+    [chartMetric],
+  );
+
+  const block = quota.data?.usage.block_info ?? null;
+  const blockedUntil = block ? new Date(block.until).getTime() : 0;
+  const blocked = !!quota.data?.usage.blocked && (!block || blockedUntil > now);
 
   return (
     <PageContainer>
-      <div className="mb-4">
-        <Button variant="ghost" size="sm" onClick={() => nav("/users")}>
-          <ArrowLeft className="mr-1 h-4 w-4" /> all users
-        </Button>
+      <div className="mb-3">
+        <Link to="/users" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Users</span>
+        </Link>
       </div>
 
       <SectionHeader
-        title={u?.display_name || u?.email || userId}
-        description={
-          user.isLoading
-            ? "loading…"
-            : u
-              ? `${u.email ?? "no email in their token"} · first seen ${new Date(u.first_seen_at).toLocaleString()} · last seen ${new Date(u.last_seen_at).toLocaleString()}`
-              : "Not seen by the gateway yet: a plan or a wallet can still be set in advance."
-        }
+        docs="monitor#users"
+        title={name}
+        description={u?.email ?? userId}
         action={
-          <Badge variant="secondary" className="font-mono text-xs">
-            {userId}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Link to={`/sessions?user_id=${encodeURIComponent(userId)}`}>
+                <MessagesSquare className="h-3.5 w-3.5" />
+                <span>Sessions</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+              <Link to={`/traces?user_id=${encodeURIComponent(userId)}`}>
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>Traces</span>
+              </Link>
+            </Button>
+            <PeriodControl control={control} />
+          </div>
         }
       />
-      {user.error && <ErrorPanel title="gateway error" err={user.error} />}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <QuotaSection
-          userId={userId}
-          quota={quota.data}
-          loading={quota.isLoading}
-          error={quota.error}
-          refetch={quota.refetch}
+      <section className="surface mb-5 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-5">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <UserAvatar name={u?.display_name} email={u?.email} id={userId} size="lg" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-lg font-semibold tracking-tight text-foreground">{user.isLoading ? "\u00a0" : name}</h2>
+              <StatusPill loading={user.isLoading || quota.isLoading} seen={!!u} blocked={blocked} />
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              {u?.email && u.display_name && <span className="truncate">{u.email}</span>}
+              {u?.email && u.display_name && <span className="text-muted-foreground/50">·</span>}
+              {u || user.isLoading ? <CopyId value={userId} /> : <span>Their plan and wallet can be set before their first call.</span>}
+            </div>
+          </div>
+        </div>
+        <dl className="grid grid-cols-3 gap-x-8 gap-y-1 text-sm">
+          <dt className="text-xs text-muted-foreground">Plan</dt>
+          <dt className="text-xs text-muted-foreground">First seen</dt>
+          <dt className="text-xs text-muted-foreground">Last active</dt>
+          <dd className="font-medium text-foreground"><PlanName quota={quota.data} /></dd>
+          <dd className="font-medium text-foreground">{u ? shortDate(u.first_seen_at) : "—"}</dd>
+          <dd className="font-medium text-foreground" title={u ? new Date(u.last_seen_at).toLocaleString() : undefined}>{u ? ago(now, u.last_seen_at) : "—"}</dd>
+        </dl>
+      </section>
+
+      {user.error && <ErrorPanel err={user.error} />}
+
+      {blocked && block && <BlockBanner block={block} />}
+
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <StatCard compact label="Spend" value={usd(sum?.cost_usd ?? 0)} hint={requests > 0 ? `${usd((sum?.cost_usd ?? 0) / requests)} per call` : period.label} accent="primary" />
+        <StatCard compact label="Requests" value={requests.toLocaleString()} hint={sum?.distinct_models ? `${sum.distinct_models} model${sum.distinct_models === 1 ? "" : "s"}` : period.label} />
+        <StatCard compact label="Tokens" value={count(tokensIn + tokensOut)} hint={`${count(tokensIn)} in · ${count(tokensOut)} out`} />
+        <StatCard compact label="Sessions" value={sessions.toLocaleString()} hint={sessions > 0 ? `${convQ.data!.avg_events_per_session.toFixed(1)} calls on average` : period.label} />
+        <StatCard compact label="Avg latency" value={formatLatency(sum?.avg_latency_ms)} hint="per call" />
+        <StatCard
+          compact
+          label="Success rate"
+          value={requests > 0 ? `${successPct.toFixed(successPct === 100 ? 0 : 1)}%` : "—"}
+          hint={`${errors.toLocaleString()} failed`}
+          accent={requests > 0 && successPct < 95 ? "destructive" : undefined}
         />
-        <OverageSection
-          userId={userId}
-          quota={quota.data}
-          loading={quota.isLoading}
-        />
       </div>
 
-      <div className="mt-6">
-        <QuotaStateV2Section userId={userId} />
+      <div className="mb-5 grid gap-4 lg:grid-cols-3">
+        <section className="surface flex flex-col rounded-xl p-4 lg:col-span-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-medium text-foreground">Daily activity</h2>
+              <p className="text-xs text-muted-foreground">{METRIC_NAME[chartMetric]} per day, {period.label}</p>
+            </div>
+            <div role="group" aria-label="Chart metric" className="inline-flex rounded-lg border border-border/70 bg-muted/30 p-0.5 text-xs">
+              {(["cost_usd", "requests", "tokens_total"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={chartMetric === m}
+                  onClick={() => setChartMetric(m)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 font-medium transition-colors",
+                    chartMetric === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {METRIC_NAME[m]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="h-64 w-full flex-1">
+            {pivotQ.isLoading ? (
+              <div className="h-full animate-pulse rounded-lg bg-muted/30" />
+            ) : daily.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={daily} margin={margin}>
+                  <AreaFill id="userDailyFill" color={SERIES[0]} />
+                  <CartesianGrid {...grid} />
+                  <XAxis dataKey="date" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
+                  <YAxis {...yAxis} width={54} tickFormatter={(v: number) => (chartMetric === "cost_usd" ? usdTick(v) : count(v))} />
+                  <Tooltip cursor={lineCursor} content={<ChartTip />} />
+                  <Area type="monotone" dataKey="value" stroke={SERIES[0]} strokeWidth={2} fill="url(#userDailyFill)" activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No activity in this period.</div>
+            )}
+          </div>
+        </section>
+
+        <PlanCard userId={userId} quota={quota.data} loading={quota.isLoading} error={quota.error} now={now} />
       </div>
 
-      <div className="mt-6">
-        <BurnRateAlert userId={userId} />
-      </div>
-
-      <div className="mt-6">
-        <ForecastSection userId={userId} />
-      </div>
-
-      <div className="mt-6">
-        <AppsConsumedSection userId={userId} />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <AppsCard userId={userId} span={span} periodLabel={period.label} />
+        <div className="space-y-4">
+          <WalletCard userId={userId} quota={quota.data} loading={quota.isLoading} />
+          <section className="surface rounded-xl p-4">
+            <div className="mb-3">
+              <h2 className="text-sm font-medium text-foreground">Models used</h2>
+              <p className="text-xs text-muted-foreground">Ranked by {METRIC_NAME[chartMetric].toLowerCase()}</p>
+            </div>
+            {pivotQ.isLoading ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-9 animate-pulse rounded-md bg-muted/30" />)}
+              </div>
+            ) : models.length > 0 ? (
+              <ul className="space-y-3">
+                {models.slice(0, 6).map((m) => (
+                  <li key={m.id}>
+                    <div className="flex items-baseline justify-between gap-2 text-xs">
+                      <span className="min-w-0 truncate font-mono font-medium text-foreground" title={m.id}>{m.id}</span>
+                      <span className="shrink-0 tabular-nums">
+                        <span className="font-medium text-foreground">{formatMetric(chartMetric, m.value)}</span>
+                        <span className="ml-1.5 text-muted-foreground">{m.share.toFixed(0)}%</span>
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full" style={{ width: `${m.width}%`, background: SERIES[0] }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-10 text-center text-xs text-muted-foreground">No model calls in this period.</p>
+            )}
+          </section>
+        </div>
       </div>
     </PageContainer>
   );
 }
 
-// ── Profile (display_name, phone, is_active, attributes) ────────────
+function BlockBanner({ block }: { block: NonNullable<UserQuotaView["usage"]["block_info"]> }) {
+  const now = useNow(1000);
+  const until = new Date(block.until).getTime();
+  return (
+    <div role="alert" className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/[0.07] px-4 py-3 text-sm">
+      <ShieldAlert className="h-4 w-4 shrink-0 text-destructive" />
+      <div className="min-w-0 flex-1">
+        <span className="font-medium text-foreground">Blocked by their plan.</span>{" "}
+        <span className="text-muted-foreground">
+          {METRIC_LABEL[block.metric] ?? block.metric} {WINDOW_LABEL[block.window] ?? block.window} reached {counterValue(block.metric, block.actual)} of {counterValue(block.metric, block.limit)}.
+          {until > now && until - now < 365 * 86_400_000 ? ` Lifts in ${countdown(until - now)}, or right away with a reset or a wallet top-up.` : " Lifts with a reset or a wallet top-up."}
+        </span>
+      </div>
+    </div>
+  );
+}
 
+function countdown(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d} d ${h} h`;
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min ${s % 60} s`;
+  return `${s % 60} s`;
+}
 
-// ── Roles ──────────────────────────────────────────────────────────
+function StatusPill({ loading, seen, blocked }: { loading: boolean; seen: boolean; blocked: boolean }) {
+  if (loading) return null;
+  const [label, dot, tone] = blocked
+    ? ["Blocked", "bg-destructive", "text-destructive ring-destructive/30 bg-destructive/10"]
+    : seen
+      ? ["Active", "bg-success", "text-success ring-success/25 bg-success/10"]
+      : ["Not seen yet", "bg-muted-foreground/60", "text-muted-foreground ring-border bg-muted/40"];
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", tone)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
+      {label}
+    </span>
+  );
+}
 
+function CopyId({ value }: { value: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard?.writeText(value).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+      className="inline-flex items-center gap-1 rounded font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+      title="Copy the user id"
+    >
+      {value}
+      {done ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
+    </button>
+  );
+}
 
-// ── Account features (plan tier, device quota, flags) ──────────────
+function PlanName({ quota }: { quota: UserQuotaView | undefined }) {
+  const plans = usePlans();
+  if (!quota) return <>—</>;
+  const plan = quota.plan_id ? plans.data?.find((p) => p.id === quota.plan_id) : plans.data?.find((p) => p.is_default);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {plan?.name ?? quota.plan_id ?? "—"}
+      {!quota.plan_id && plan && <span className="text-xs font-normal text-muted-foreground">default</span>}
+      {quota.has_override && <span className="text-xs font-normal text-muted-foreground">custom limits</span>}
+    </span>
+  );
+}
 
-
-// ── Gateway quota (plan, counters, reset) ───────────────────────────
-
-function QuotaSection({
-  userId,
-  quota,
-  loading,
-  error,
-  refetch,
-}: {
-  userId: string;
-  quota: ReturnType<typeof useUserQuota>["data"];
-  loading: boolean;
-  error: unknown;
-  refetch: () => void;
-}) {
+function PlanCard({ userId, quota, loading, error, now }: { userId: string; quota: UserQuotaView | undefined; loading: boolean; error: unknown; now: number }) {
   const plans = usePlans();
   const assign = useAssignUserPlan(userId);
   const reset = useResetUserQuota();
+  const forecast = useUsageForecast(userId, 7);
+
+  const limits = useMemo(() => limitsOf(quota?.effective_limits, quota?.usage.counters ?? [], now), [quota, now]);
+  const budget = limits.find((l) => l.metric === "cost_usd" && l.window === "per_month");
+  const others = limits.filter((l) => l !== budget);
+  const defaultPlan = plans.data?.find((p) => p.is_default);
 
   const onAssign = async (planId: string) => {
     try {
       await assign.mutateAsync({ plan_id: planId });
-      toast({ title: "Plan assigned", description: planId });
+      toast({ title: `Moved to ${plans.data?.find((p) => p.id === planId)?.name ?? planId}` });
     } catch (e) {
-      toast({ title: "Assign failed", description: errMsg(e), variant: "destructive" });
+      toast({ title: "The plan was not changed", description: errMsg(e), variant: "destructive" });
     }
   };
   const onReset = async () => {
-    if (!confirm(`Reset all counters + sticky block for ${userId}?`)) return;
     try {
       await reset.mutateAsync(userId);
       toast({ title: "Counters reset" });
-      refetch();
     } catch (e) {
-      toast({ title: "Reset failed", description: errMsg(e), variant: "destructive" });
+      toast({ title: "The counters were not reset", description: errMsg(e), variant: "destructive" });
     }
   };
 
   return (
-    <Card
-      title="Gateway quota"
-      subtitle="plan · counters · sticky block"
-      action={
-        <Button variant="ghost" size="sm" onClick={refetch} className="h-7">
-          <RefreshCw className="h-3 w-3" />
-        </Button>
-      }
-    >
+    <section className="surface flex flex-col rounded-xl p-4">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Plan and limits</h2>
+          <p className="text-xs text-muted-foreground">Live counters, refreshed every 5 s</p>
+        </div>
+        <Select value={quota?.plan_id ?? defaultPlan?.id ?? undefined} onValueChange={onAssign} disabled={!quota || assign.isPending}>
+          <SelectTrigger className="h-8 w-36 text-xs" aria-label="Plan">
+            <SelectValue placeholder="Plan" />
+          </SelectTrigger>
+          <SelectContent>
+            {plans.data?.map((p) => (
+              <SelectItem key={p.id} value={p.id} className="text-xs">{p.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       {loading ? (
-        <Loading />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-10 animate-pulse rounded-md bg-muted/30" />)}
+        </div>
       ) : error ? (
         <ErrorPanel err={error} />
       ) : !quota ? null : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <Label className="text-xs font-medium">plan</Label>
-              <div className="mt-1 font-mono text-xs">
-                {quota.plan_id ?? <span className="italic text-muted-foreground">(default)</span>}
-                {quota.has_override && (
-                  <Badge variant="secondary" className="ml-2 font-mono text-xs">override</Badge>
-                )}
-              </div>
-            </div>
-            <Select
-              value={quota.plan_id ?? undefined}
-              onValueChange={onAssign}
-              disabled={assign.isPending}
-            >
-              <SelectTrigger className="w-36 text-xs">
-                <SelectValue placeholder="reassign" />
-              </SelectTrigger>
-              <SelectContent>
-                {plans.data?.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="font-mono text-xs">
-                    {p.id}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {quota.usage.block_info && (
-            <div className="rounded-md border border-warning/40 bg-warning/5 p-2.5">
-              <div className="text-xs font-medium text-warning">sticky block</div>
-              <div className="mt-1 grid grid-cols-2 gap-1 text-xs">
-                <div>reason: {quota.usage.block_info.reason}</div>
-                <div>metric: {quota.usage.block_info.metric}</div>
-                <div>limit: {quota.usage.block_info.limit}</div>
-                <div>actual: {quota.usage.block_info.actual}</div>
-              </div>
-            </div>
-          )}
-
-          <div className="rounded-md border border-border">
-            <div className="border-b border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
-              live counters · {quota.usage.counters.length}
-            </div>
-            {quota.usage.counters.length === 0 ? (
-              <div className="p-3 text-center text-xs text-muted-foreground">no usage</div>
-            ) : (
-              <ul className="max-h-40 divide-y divide-border overflow-y-auto">
-                {quota.usage.counters.map((c, i) => (
-                  <li key={i} className="flex justify-between px-2.5 py-1 font-mono text-xs">
-                    <span>{c.metric} · {c.window}</span>
-                    <span className="tabular-nums">{counterValue(c.metric, c.value)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <Button
-            variant="outline"
-            onClick={onReset}
-            disabled={reset.isPending}
-            size="sm"
-            className="w-full"
-          >
-            <RotateCcw className="mr-1 h-3 w-3" />
-            {reset.isPending ? "resetting…" : "reset counters + block"}
-          </Button>
-          <p className="text-xs leading-snug text-muted-foreground">
-            Zeroes this cycle's plan counters and lifts the sticky block. Gives the
-            user their full plan allowance again immediately. Does NOT touch the
-            overage wallet below.
-          </p>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-// ── Overage WALLET (USD cash on top of the plan) ────────────────────
-
-/**
- * The user's USD overage wallet: cash consumed AFTER the plan limit is
- * reached (day / week / cycle — whichever binds first). Each request served
- * past the plan drains the wallet by its real cost. The balance PERSISTS
- * across billing cycles (a renewal zeroes the plan counters, never the
- * wallet) and only runs out when spent — then the user is plan-blocked again
- * and the cycle resumes cleanly. Crediting also lifts the sticky block, so
- * the user is unblocked on their very next request. The hot path stays at
- * zero SQL: the balance lives in the engine's RAM mirror.
- *
- * This is the same credit path a future self-service Stripe top-up will use.
- */
-function fmtUSD(n: number): string {
-  return `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function OverageSection({
-  userId,
-  quota,
-  loading,
-}: {
-  userId: string;
-  quota: ReturnType<typeof useUserQuota>["data"];
-  loading: boolean;
-}) {
-  const credit = useCreditUserWallet(userId);
-  const [amount, setAmount] = useState("");
-
-  const balance = quota?.overage_balance_usd ?? 0;
-  const granted = quota?.overage_granted_total_usd ?? 0;
-  const consumed = Math.max(0, granted - balance);
-
-  const submit = async (mode: "add" | "set") => {
-    const n = parseFloat(amount);
-    if (isNaN(n) || n < 0) {
-      toast({ title: "Enter an amount in USD", variant: "destructive" });
-      return;
-    }
-    try {
-      const res = await credit.mutateAsync({ amount_usd: n, mode });
-      setAmount("");
-      toast({ title: `Wallet ${mode === "set" ? "set to" : "topped up →"} ${fmtUSD(res.balance_usd)}` });
-    } catch (e) {
-      toast({ title: "Top-up failed", description: errMsg(e), variant: "destructive" });
-    }
-  };
-
-  if (loading && !quota) {
-    return <Card title="Overage wallet" subtitle="cash on top of plan"><Loading /></Card>;
-  }
-
-  return (
-    <Card title="Overage wallet" subtitle="USD cash on top of plan">
-      <div className="space-y-3">
-        <p className="text-xs text-muted-foreground leading-snug">
-          Cash spent AFTER the plan limit (day / week / cycle). Drained by each
-          request's real cost, persists across cycles until used up, then the
-          cycle resumes cleanly. Hot path stays at zero SQL.
-        </p>
-
-        <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-md border border-border bg-muted/20 px-2 py-2">
-            <div className="text-xs font-medium text-muted-foreground">remaining</div>
-            <div className={`font-mono text-sm ${balance > 0 ? "text-success" : "text-muted-foreground"}`}>{fmtUSD(balance)}</div>
-          </div>
-          <div className="rounded-md border border-border bg-muted/20 px-2 py-2">
-            <div className="text-xs font-medium text-muted-foreground">consumed</div>
-            <div className="font-mono text-sm">{fmtUSD(consumed)}</div>
-          </div>
-          <div className="rounded-md border border-border bg-muted/20 px-2 py-2">
-            <div className="text-xs font-medium text-muted-foreground">granted total</div>
-            <div className="font-mono text-sm">{fmtUSD(granted)}</div>
-          </div>
-        </div>
-
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Label className="text-xs font-medium text-muted-foreground">amount (USD)</Label>
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              placeholder="e.g. 10.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="h-[34px] px-2 font-mono text-xs"
-            />
-          </div>
-          <Button onClick={() => submit("add")} disabled={credit.isPending} size="sm">
-            <Save className="mr-1 h-3 w-3" />
-            {credit.isPending ? "…" : "add cash"}
-          </Button>
-          <Button variant="outline" onClick={() => submit("set")} disabled={credit.isPending} size="sm">
-            set
-          </Button>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-// ── Danger zone (revoke sessions, delete) ───────────────────────────
-
-
-// ── Generic UI helpers ──────────────────────────────────────────────
-
-function Card({
-  title,
-  subtitle,
-  children,
-  action,
-  className = "",
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div className={`surface rounded-xl p-4 ${className}`}>
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            {title}
-          </div>
-          {subtitle && (
-            <div className="text-xs text-muted-foreground/70">{subtitle}</div>
-          )}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Loading() {
-  return <div className="py-4 text-center text-xs text-muted-foreground">loading…</div>;
-}
-
-function ErrorPanel({ err, title }: { err: unknown; title?: string }) {
-  return (
-    <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3">
-      {title && (
-        <div className="mb-1 text-xs font-medium text-destructive">
-          {title}
-        </div>
-      )}
-      <pre className="whitespace-pre-wrap break-all font-mono text-xs">
-        {errMsg(err)}
-      </pre>
-    </div>
-  );
-}
-
-function errMsg(e: unknown): string {
-  if (e instanceof GatewayApiError) {
-    if (typeof e.detail === "string") return `${e.status}: ${e.detail}`;
-    return `${e.status}: ${JSON.stringify(e.detail)}`;
-  }
-  if (e instanceof Error) return e.message;
-  return String(e);
-}
-
-
-// ── Quota state v2 (denormalised view: plan_name + blocked_until) ───
-//
-// Distinct from QuotaSection above which reads
-// /admin/quota/users/{id} (the legacy authoritative shape used for
-// CRUD). This panel reads /admin/users/{id}/quota-state, the v2 denorm
-// view that joins plan_name in and exposes blocked_until as a precise
-// timestamp so the dashboard can render a real countdown until the
-// sticky block lifts. Polls every 30s.
-
-function QuotaStateV2Section({ userId }: { userId: string }) {
-  const q = useUserQuotaState(userId);
-
-  if (q.isLoading) return null;
-  if (q.error || !q.data) return null;
-
-  const s = q.data;
-  const blockedAt = s.blocked_until ? new Date(s.blocked_until) : null;
-  const isBlocked = blockedAt !== null && blockedAt.getTime() > Date.now();
-  const secondsRemaining = isBlocked
-    ? Math.max(0, Math.floor((blockedAt!.getTime() - Date.now()) / 1000))
-    : 0;
-
-  const accent = isBlocked
-    ? "border-destructive/60 bg-destructive/5"
-    : "border-border/40 bg-card/30";
-
-  return (
-    <section className={`rounded-xl border p-5 ${accent}`}>
-      <header className="mb-3 flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            quota state · v2
-          </div>
-          <h3 className="text-lg font-semibold tracking-tight">
-            {isBlocked ? "Sticky block active" : "Quota healthy"}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Denormalised view (plan_name + blocked_until). Refreshes every 30s.
-          </p>
-        </div>
-        <span
-          className={`font-mono text-xs font-semibold uppercase tracking-wider ${
-            isBlocked ? "text-destructive" : "text-success"
-          }`}
-        >
-          {isBlocked ? "BLOCKED" : "OK"}
-        </span>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="text-xs font-medium text-muted-foreground">
-            plan name
-          </div>
-          <div className="mt-1 font-mono text-sm font-semibold">
-            {s.plan_name ?? s.plan_id ?? <span className="italic text-muted-foreground">(default)</span>}
-          </div>
-        </div>
-        <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="text-xs font-medium text-muted-foreground">
-            blocked until
-          </div>
-          <div className={`mt-1 font-mono text-sm font-semibold ${isBlocked ? "text-destructive" : ""}`}>
-            {blockedAt ? blockedAt.toLocaleString() : "—"}
-          </div>
-        </div>
-        <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="text-xs font-medium text-muted-foreground">
-            block reason
-          </div>
-          <div className="mt-1 font-mono text-sm font-semibold">
-            {s.block_reason ?? "—"}
-          </div>
-        </div>
-        <div className="rounded-md border border-border/30 bg-background/40 p-3">
-          <div className="text-xs font-medium text-muted-foreground">
-            unblock in
-          </div>
-          <div className={`mt-1 font-mono text-sm font-semibold ${isBlocked ? "text-warning" : ""}`}>
-            {isBlocked ? formatDuration(secondsRemaining) : "—"}
-          </div>
-          {isBlocked && s.block_metric && (
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              metric: {s.block_metric}
-            </div>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function formatDuration(seconds: number): string {
-  if (seconds <= 0) return "0s";
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${secs}s`;
-  return `${secs}s`;
-}
-
-
-// ── Burn-rate alert (predicts when the user hits their monthly cap) ──
-//
-// Pure client-side projection over data already on the page:
-//   - useUserQuota(userId)          → effective_limits.cost_usd.per_month.limit
-//   - useUsageForecast(userId, 7)   → daily_avg_cost_usd + month_to_date
-//
-// Both hooks are mounted elsewhere on the page (QuotaSection +
-// ForecastSection) so TanStack Query dedupes — zero extra round-trips.
-// Formula:
-//   remaining_budget = limit - mtd
-//   days_to_limit    = remaining_budget / daily_avg
-// Verdict:
-//   days_to_limit <= 0                              → already over
-//   days_to_limit <  days_remaining_in_month        → will exceed
-//   days_to_limit >= days_remaining_in_month        → safe
-
-function BurnRateAlert({ userId }: { userId: string }) {
-  const quota = useUserQuota(userId);
-  const forecast = useUsageForecast(userId, 7);
-
-  if (quota.isLoading || forecast.isLoading) return null;
-  if (!quota.data || !forecast.data) return null;
-
-  const limits = quota.data.effective_limits;
-  const monthlyLimit = limits?.cost_usd?.per_month?.limit ?? null;
-
-  // Nothing to project against → don't render. We don't want to clutter
-  // the page for users on unlimited / token-only plans.
-  if (!monthlyLimit || monthlyLimit <= 0) return null;
-
-  const dailyAvg = forecast.data.daily_avg_cost_usd ?? 0;
-  const mtd = forecast.data.month_to_date_cost_usd ?? 0;
-  const daysRemainingInMonth = forecast.data.days_remaining_in_month ?? 0;
-  const remainingBudget = Math.max(0, monthlyLimit - mtd);
-  const usedPct = monthlyLimit > 0 ? Math.min(100, (mtd / monthlyLimit) * 100) : 0;
-
-  // daily_avg = 0 → no usage in lookback → we can't project
-  const daysToLimit = dailyAvg > 0 ? remainingBudget / dailyAvg : Infinity;
-  const willExceed = Number.isFinite(daysToLimit) && daysToLimit < daysRemainingInMonth;
-  const alreadyOver = mtd >= monthlyLimit;
-
-  const accent = alreadyOver
-    ? "border-destructive/60 bg-destructive/5"
-    : willExceed
-      ? "border-warning/60 bg-warning/5"
-      : "border-success/40 bg-success/5";
-
-  const status = alreadyOver
-    ? { label: "OVER BUDGET", color: "text-destructive" }
-    : willExceed
-      ? { label: "WILL EXCEED", color: "text-warning" }
-      : { label: "ON TRACK", color: "text-success" };
-
-  return (
-    <section className={`rounded-xl border p-5 ${accent}`}>
-      <header className="mb-3 flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            burn rate
-          </div>
-          <h3 className="text-lg font-semibold tracking-tight">
-            Budget projection
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Linear extrapolation of the last 7-day burn rate against this
-            user's monthly cost cap.
-          </p>
-        </div>
-        <span className={`font-mono text-xs font-semibold uppercase tracking-wider ${status.color}`}>
-          {status.label}
-        </span>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <BurnStat
-          label="monthly cap"
-          value={`$${formatBudget(monthlyLimit)}`}
-        />
-        <BurnStat
-          label="spent · mtd"
-          value={`$${formatBudget(mtd)}`}
-          hint={`${usedPct.toFixed(1)}% used`}
-        />
-        <BurnStat
-          label="remaining"
-          value={`$${formatBudget(remainingBudget)}`}
-        />
-        <BurnStat
-          label="time to limit"
-          value={
-            !Number.isFinite(daysToLimit)
-              ? "—"
-              : alreadyOver
-                ? "now"
-                : `${daysToLimit.toFixed(1)}d`
-          }
-          hint={
-            !Number.isFinite(daysToLimit)
-              ? "no usage in last 7d"
-              : `${daysRemainingInMonth}d left in month`
-          }
-          highlight={willExceed || alreadyOver}
-        />
-      </div>
-
-      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-secondary">
-        <div
-          className={`h-full rounded-full transition-all ${
-            alreadyOver
-              ? "bg-destructive"
-              : willExceed
-                ? "bg-warning"
-                : "bg-success"
-          }`}
-          style={{ width: `${usedPct}%` }}
-        />
-      </div>
-
-      {(willExceed || alreadyOver) && (
-        <div className="mt-3 text-xs text-muted-foreground">
-          At the current burn rate of{" "}
-          <span className="font-mono text-foreground">
-            ${formatBudget(dailyAvg)}/day
-          </span>
-          , this user will{" "}
-          {alreadyOver ? (
-            <>have <span className="font-mono text-destructive">already</span> exceeded</>
-          ) : (
-            <>
-              hit the cap in{" "}
-              <span className="text-warning">
-                {daysToLimit.toFixed(1)} day{daysToLimit === 1 ? "" : "s"}
-              </span>
-              , leaving{" "}
-              <span className="font-mono">
-                {Math.max(0, daysRemainingInMonth - daysToLimit).toFixed(1)} day
-                {Math.abs(daysRemainingInMonth - daysToLimit - 1) < 1e-9 ? "" : "s"}
-              </span>{" "}
-              of cliff before EoM
-            </>
-          )}
-          .
-        </div>
-      )}
-    </section>
-  );
-}
-
-function BurnStat({
-  label,
-  value,
-  hint,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div>
-      <div className="text-xs font-medium text-muted-foreground">
-        {label}
-      </div>
-      <div
-        className={`mt-1 font-mono text-lg font-semibold tabular-nums ${
-          highlight ? "text-warning" : "text-foreground"
-        }`}
-      >
-        {value}
-      </div>
-      {hint && (
-        <div className="mt-0.5 text-xs text-muted-foreground">
-          {hint}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function formatBudget(n: number): string {
-  if (n >= 100) return n.toFixed(2);
-  if (n >= 1) return n.toFixed(4);
-  return n.toFixed(6);
-}
-
-
-// ── Cost forecast for this user ──────────────────────────────────────
-
-
-function ForecastSection({ userId }: { userId: string }) {
-  const [lookback, setLookback] = useState<number>(7);
-  const f = useUsageForecast(userId, lookback);
-
-  return (
-    <section className="rounded-xl border border-border/40 bg-card/30 p-5">
-      <header className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            forecast
-          </div>
-          <h3 className="text-lg font-semibold tracking-tight">
-            <TrendingUp className="mr-1 inline h-4 w-4" />
-            Cost projection
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Linear burn rate based on the last {lookback} days. Helps anticipate
-            quota exhaustion before it happens.
-          </p>
-        </div>
-        <Select
-          value={String(lookback)}
-          onValueChange={(v) => setLookback(Number(v))}
-        >
-          <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="3">3-day rate</SelectItem>
-            <SelectItem value="7">7-day rate</SelectItem>
-            <SelectItem value="14">14-day rate</SelectItem>
-            <SelectItem value="30">30-day rate</SelectItem>
-          </SelectContent>
-        </Select>
-      </header>
-
-      {f.isLoading ? (
-        <div className="text-xs text-muted-foreground">Loading...</div>
-      ) : f.error ? (
-        <div className="text-xs text-destructive">
-          Failed to load forecast
-        </div>
-      ) : !f.data ? (
-        <div className="text-xs text-muted-foreground">No data</div>
-      ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <ForecastStat
-              label="daily avg cost"
-              value={`$${(f.data.daily_avg_cost_usd ?? 0).toFixed(6)}`}
-            />
-            <ForecastStat
-              label="month-to-date"
-              value={`$${(f.data.month_to_date_cost_usd ?? 0).toFixed(6)}`}
-            />
-            <ForecastStat
-              label="projected end-of-month"
-              value={`$${(f.data.projected_eom_cost_usd ?? 0).toFixed(6)}`}
-              highlight
-            />
-            <ForecastStat
-              label="days remaining"
-              value={String(f.data.days_remaining_in_month ?? 0)}
-            />
-          </div>
-
-          {f.data.series.length > 0 && (
-            <div className="mt-4 h-40">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={f.data.series} margin={margin}>
-                  <AreaFill id="forecastCost" color={SERIES[0]} />
-                  <CartesianGrid {...grid} />
-                  <XAxis dataKey="day" {...xAxis} tickFormatter={dayLabel} interval="preserveStartEnd" minTickGap={28} />
-                  <YAxis {...yAxis} width={52} tickFormatter={usdTick} />
-                  <RechartsTooltip cursor={lineCursor} content={makeTip({ title: (d) => dayLabel(d), value: (v) => usd(v), name: () => "Cost" })} />
-                  <Area type="monotone" dataKey="cost_usd" stroke={SERIES[0]} fill="url(#forecastCost)" strokeWidth={2} activeDot={{ r: 4, strokeWidth: 2, stroke: "hsl(var(--card))" }} isAnimationActive={false} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+          {budget ? (
+            <BudgetMeter limit={budget} forecast={forecast.data} />
+          ) : (
+            <p className="mb-4 rounded-lg bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">No monthly spend limit on this plan.</p>
           )}
 
-          <div className="mt-3 text-xs text-muted-foreground">
-            Daily avg: {f.data.daily_avg_requests} requests, {f.data.daily_avg_tokens.toLocaleString()} tokens
-          </div>
+          {others.length > 0 && (
+            <ul className="mt-4 space-y-3 border-t border-border/60 pt-4">
+              {others.map((l) => (
+                <LimitRow key={`${l.metric}.${l.window}`} limit={l} />
+              ))}
+            </ul>
+          )}
+
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" size="sm" className="mt-4 h-8 w-full gap-1.5 text-xs" disabled={reset.isPending}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                {reset.isPending ? "Resetting…" : "Reset counters"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset this user's counters?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Every counter of the current period goes back to zero and a block is lifted, so the user gets their full plan again right away. The wallet is not touched.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={onReset}>Reset counters</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </>
       )}
     </section>
   );
 }
 
-function ForecastStat({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-}) {
+function BudgetMeter({ limit, forecast }: { limit: Limit; forecast: ReturnType<typeof useUsageForecast>["data"] }) {
+  const spent = limit.used;
+  const pct = Math.min(100, (spent / limit.limit) * 100);
+  const daily = forecast?.daily_avg_cost_usd ?? 0;
+  const daysLeft = forecast?.days_remaining_in_month ?? 0;
+  const projected = spent + daily * daysLeft;
+  const daysToLimit = daily > 0 ? Math.max(0, (limit.limit - spent) / daily) : Infinity;
+  const over = spent >= limit.limit;
+  const willExceed = !over && Number.isFinite(daysToLimit) && daysToLimit < daysLeft;
+  const tone = over ? "bg-destructive" : willExceed ? "bg-warning" : "bg-primary";
+  const status = over
+    ? { label: "Over budget", cls: "text-destructive" }
+    : willExceed
+      ? { label: `Limit in ${Math.max(1, Math.ceil(daysToLimit))} d`, cls: "text-warning" }
+      : { label: "On track", cls: "text-success" };
+
   return (
-    <div className="rounded-md border border-border/30 bg-background/40 p-3">
-      <div className="text-xs font-medium text-muted-foreground">
-        {label}
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-xs text-muted-foreground">Spend this month</div>
+        <div className={cn("text-xs font-medium", status.cls)}>{status.label}</div>
       </div>
-      <div className={`mt-1 font-mono text-lg font-semibold ${highlight ? "text-primary" : ""}`}>
-        {value}
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <span className="text-2xl font-semibold tabular-nums text-foreground">{usd(spent)}</span>
+        <span className="text-sm text-muted-foreground tabular-nums">of {usd(limit.limit)}</span>
+      </div>
+      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${Math.max(pct, spent > 0 ? 1.5 : 0)}%` }} />
+      </div>
+      <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
+        <span>{pct < 1 && spent > 0 ? "<1" : pct.toFixed(0)}% used</span>
+        {forecast && daily > 0 ? <span>About {usd(projected)} by month end</span> : <span>{daysLeft} d left</span>}
       </div>
     </div>
   );
 }
 
+function LimitRow({ limit }: { limit: Limit }) {
+  const pct = Math.min(100, (limit.used / limit.limit) * 100);
+  const tone = pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-warning" : "bg-primary/70";
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">
+          {METRIC_LABEL[limit.metric] ?? limit.metric} {WINDOW_LABEL[limit.window] ?? limit.window}
+        </span>
+        <span className="tabular-nums">
+          <span className="font-medium text-foreground">{counterValue(limit.metric, limit.used)}</span>
+          <span className="text-muted-foreground"> / {counterValue(limit.metric, limit.limit)}</span>
+        </span>
+      </div>
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full", tone)} style={{ width: `${Math.max(pct, limit.used > 0 ? 1.5 : 0)}%` }} />
+      </div>
+    </li>
+  );
+}
 
-// ── Apps consumed by this user ───────────────────────────────────────
+function WalletCard({ userId, quota, loading }: { userId: string; quota: UserQuotaView | undefined; loading: boolean }) {
+  const credit = useCreditUserWallet(userId);
+  const [amount, setAmount] = useState("");
+  const balance = quota?.overage_balance_usd ?? 0;
+  const granted = quota?.overage_granted_total_usd ?? 0;
+  const used = Math.max(0, granted - balance);
+  const leftPct = granted > 0 ? (balance / granted) * 100 : 0;
 
-
-function AppsConsumedSection({ userId }: { userId: string }) {
-  const [days, setDays] = useState<number>(30);
-  const apps = useUsageUserApps(userId, days, 50);
+  const submit = async (mode: "add" | "set") => {
+    const n = parseFloat(amount);
+    if (!Number.isFinite(n) || n < 0 || (mode === "add" && n === 0)) {
+      toast({ title: "Enter an amount in USD", variant: "destructive" });
+      return;
+    }
+    try {
+      const res = await credit.mutateAsync({ amount_usd: n, mode });
+      setAmount("");
+      toast({ title: mode === "set" ? `Wallet set to ${usd(res.balance_usd)}` : `Wallet topped up to ${usd(res.balance_usd)}` });
+    } catch (e) {
+      toast({ title: "The wallet was not changed", description: errMsg(e), variant: "destructive" });
+    }
+  };
 
   return (
-    <section className="rounded-xl border border-border/40 bg-card/30 p-5">
-      <header className="mb-4 flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-medium text-muted-foreground">
-            attribution
-          </div>
-          <h3 className="text-lg font-semibold tracking-tight">Apps consumed</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Where this user's budget went over the window. Click an app to drill down.
-          </p>
-        </div>
-        <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-          <SelectTrigger className="h-[34px] w-32 font-mono text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="1">1 day</SelectItem>
-            <SelectItem value="7">7 days</SelectItem>
-            <SelectItem value="30">30 days</SelectItem>
-            <SelectItem value="90">90 days</SelectItem>
-          </SelectContent>
-        </Select>
-      </header>
-
-      {apps.isLoading ? (
-        <div className="text-xs text-muted-foreground">Loading...</div>
-      ) : apps.error ? (
-        <div className="text-xs text-destructive">
-          Failed to load apps usage.
-        </div>
-      ) : apps.data?.apps?.length ? (
-        <Paged rows={apps.data.apps}>{(pageRows) => (
-        <TableScroll surface={false}>
-          <table className="w-full text-base">
-            <thead>
-              <tr className="border-b border-border/30 text-left text-xs font-medium text-foreground">
-                <th className="pb-3 font-normal">app</th>
-                <th className="pb-3 text-right font-normal">requests</th>
-                <th className="pb-3 text-right font-normal">tokens</th>
-                <th className="pb-3 text-right font-normal">cost</th>
-                <th className="pb-3 text-right font-normal">sessions</th>
-                <th className="pb-3 text-right font-normal">agents</th>
-                <th className="pb-3 text-right font-normal">last seen</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono text-sm">
-              {pageRows.map((a) => (
-                <tr key={a.app_id} className="border-b border-border/10 hover:bg-muted/20">
-                  <td className="py-2">
-                    <Link
-                      to={`/apps/${encodeURIComponent(a.app_id)}?user_id=${encodeURIComponent(userId)}`}
-                      className="text-primary hover:underline"
-                    >
-                      {a.app_id}
-                    </Link>
-                  </td>
-                  <td className="py-2 text-right">{(a.requests ?? 0).toLocaleString()}</td>
-                  <td className="py-2 text-right">{(a.tokens_total ?? 0).toLocaleString()}</td>
-                  <td className="py-2 text-right">${(a.cost_usd ?? 0).toFixed(6)}</td>
-                  <td className="py-2 text-right">{a.sessions ?? 0}</td>
-                  <td className="py-2 text-right">{a.agents ?? 0}</td>
-                  <td className="py-2 text-right text-muted-foreground">
-                    {a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : "-"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
-        )}</Paged>
+    <section className="surface rounded-xl p-4">
+      <div className="mb-3">
+        <h2 className="text-sm font-medium text-foreground">Wallet</h2>
+        <p className="text-xs text-muted-foreground">Spent once the plan's limits are reached. What is left carries over.</p>
+      </div>
+      {loading && !quota ? (
+        <div className="h-24 animate-pulse rounded-md bg-muted/30" />
       ) : (
-        <div className="text-xs text-muted-foreground">
-          No app activity in the last {days} day{days !== 1 ? "s" : ""}.
-        </div>
+        <>
+          <div className="flex items-baseline gap-1.5">
+            <span className={cn("text-2xl font-semibold tabular-nums", balance > 0 ? "text-foreground" : "text-muted-foreground")}>{usd(balance)}</span>
+            <span className="text-sm text-muted-foreground">left</span>
+          </div>
+          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-success/80" style={{ width: `${leftPct}%` }} />
+          </div>
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
+            <span>{usd(used)} used</span>
+            <span>{usd(granted)} added in total</span>
+          </div>
+          <form
+            className="mt-4 flex items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit("add");
+            }}
+          >
+            <div className="relative flex-1">
+              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                placeholder="10.00"
+                aria-label="Amount in USD"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="h-8 pl-5 text-xs tabular-nums"
+              />
+            </div>
+            <Button type="submit" size="sm" className="h-8 text-xs" disabled={credit.isPending || !amount}>Add</Button>
+            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={credit.isPending || !amount} onClick={() => submit("set")}>Set</Button>
+          </form>
+        </>
       )}
     </section>
+  );
+}
+
+function AppsCard({ userId, span, periodLabel }: { userId: string; span: ReturnType<typeof usePeriod>["period"]["span"]; periodLabel: string }) {
+  const apps = useUsageUserApps(userId, span, 50);
+  const now = useNow(30_000);
+  const rows = apps.data?.apps ?? [];
+  const top = rows.reduce((m, a) => Math.max(m, a.cost_usd ?? 0), 0);
+  return (
+    <section className="surface flex flex-col rounded-xl p-4 lg:col-span-2">
+      <div className="mb-3">
+        <h2 className="text-sm font-medium text-foreground">Apps</h2>
+        <p className="text-xs text-muted-foreground">Where their spend went, {periodLabel}</p>
+      </div>
+      {apps.isLoading ? (
+        <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-8 animate-pulse rounded-md bg-muted/30" />)}</div>
+      ) : apps.error ? (
+        <p className="py-6 text-center text-xs text-destructive">The apps could not be loaded.</p>
+      ) : rows.length === 0 ? (
+        <p className="py-8 text-center text-xs text-muted-foreground">No app activity in this period.</p>
+      ) : (
+        <Paged rows={rows} size={6}>
+          {(pageRows) => (
+            <TableScroll surface={false}>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border/60 text-left text-xs font-medium text-muted-foreground">
+                    <th className="pb-2 font-medium">App</th>
+                    <th className="pb-2 text-right font-medium">Spend</th>
+                    <th className="pb-2 text-right font-medium">Requests</th>
+                    <th className="pb-2 text-right font-medium">Tokens</th>
+                    <th className="pb-2 text-right font-medium">Sessions</th>
+                    <th className="pb-2 text-right font-medium">Last active</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {pageRows.map((a) => (
+                    <tr key={a.app_id} className="transition-colors hover:bg-muted/25">
+                      <td className="py-2.5 pr-3">
+                        <Link to={`/apps/${encodeURIComponent(a.app_id)}?user_id=${encodeURIComponent(userId)}`} className="font-medium text-foreground hover:text-primary">
+                          {a.app_id}
+                        </Link>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <div className="tabular-nums text-foreground">{usd(a.cost_usd ?? 0)}</div>
+                        <div className="ml-auto mt-1 h-1 w-16 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-primary/70" style={{ width: `${top > 0 ? ((a.cost_usd ?? 0) / top) * 100 : 0}%` }} />
+                        </div>
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">{(a.requests ?? 0).toLocaleString()}</td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">{count(a.tokens_total ?? 0)}</td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">{(a.sessions ?? 0).toLocaleString()}</td>
+                      <td className="py-2.5 text-right text-muted-foreground" title={a.last_seen_at ? new Date(a.last_seen_at).toLocaleString() : undefined}>{ago(now, a.last_seen_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
+          )}
+        </Paged>
+      )}
+    </section>
+  );
+}
+
+function ErrorPanel({ err }: { err: unknown }) {
+  return (
+    <div className="mb-5 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+      {errMsg(err)}
+    </div>
   );
 }

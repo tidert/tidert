@@ -112,7 +112,7 @@ URL cannot be used to reach your internal network.
 Go to **Credentials → Add credential**, pick the provider, give the key a label
 and a tier, and paste it.
 
-![The New credential dialog, with the pro tier selected](/img/gateway/dialog-credential.webp)
+![The New credential dialog for OpenAI: the provider, a label, a tier and the key](/img/gateway/dialog-credential.webp)
 
 The key is encrypted with the gateway's master key (`TIDE_GATEWAY_MASTER_KEY`)
 before it is stored. From now on the dashboard only shows a masked value.

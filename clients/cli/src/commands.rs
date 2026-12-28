@@ -17,9 +17,9 @@ use crate::config::{
 use crate::crypto::sha256_hex;
 use crate::daemon::{
     bind_loopback_oauth_callback_listener, ensure_local_daemon, find_tided_binary,
-    launch_set_cookie_seeded_oauth, managed_daemon_log_path, open_url_in_browser,
-    read_local_gh_cli_token, refresh_managed_project_key, scaffold_app_yaml, stop_managed_daemon,
-    wait_for_oauth_callback,
+    launch_set_cookie_seeded_oauth, managed_daemon_dir, managed_daemon_log_path,
+    open_url_in_browser, read_local_gh_cli_token, refresh_managed_project_key, scaffold_app_yaml,
+    stop_managed_daemon, wait_for_oauth_callback,
 };
 use crate::devstack::{
     parse_local_models, refresh_devstack_project_key, run_dev_command, DevOptions, DevPaths,
@@ -85,7 +85,7 @@ pub enum CliCommand {
     #[command(visible_aliases = ["apps", "agents"])]
     List {
         /// Include disabled apps when querying a local daemon
-        #[arg(short = 'a', long = "all")]
+        #[arg(long = "all")]
         all: bool,
     },
 
@@ -141,6 +141,12 @@ pub enum CliCommand {
         action: SecretCommand,
     },
 
+    /// Create server-side `/v1` project secret keys (`sk_...`) for installed agents
+    Key {
+        #[command(subcommand)]
+        action: KeyCommand,
+    },
+
     /// Browse, export, fork, replay, or delete /v1 conversations
     Sessions {
         #[command(subcommand)]
@@ -180,7 +186,7 @@ pub enum CliCommand {
     /// Check for and apply TideRT updates
     Upgrade {
         /// Only check for updates, do not install
-        #[arg(short = 'c', long = "check")]
+        #[arg(long = "check")]
         check: bool,
     },
 
@@ -252,10 +258,9 @@ pub enum CliCommand {
     /// Browse or search official TideRT documentation compiled into `tide` (offline, section-targeted)
     Docs {
         /// Optional doc slug (e.g. `howtos/connect-your-saas`, `reference/modules/rag`, `api/reference/objects#approval`) or `search <keywords>` / `list [category]`
-        #[arg(trailing_var_arg = true)]
         query: Vec<String>,
         /// Search across doc titles, section headings, and content
-        #[arg(short = 's', long = "search")]
+        #[arg(short = 'q', long = "search")]
         search: Option<String>,
         /// Show only the section outline (`#anchor` and line counts) of a page
         #[arg(long = "outline")]
@@ -300,6 +305,31 @@ pub enum SecretCommand {
     Delete {
         app_id: String,
         key: String,
+    },
+}
+
+#[derive(Debug, Subcommand, Clone)]
+pub enum KeyCommand {
+    /// Create a server-side `/v1` project secret key (`sk_...`) scoped to one or more agents
+    Create {
+        /// Agent ID(s) (`app_id`) this key may access (positional or via `--agent`)
+        #[arg(value_delimiter = ',')]
+        targets: Vec<String>,
+        /// Agent ID(s) (`app_id`) this key may access (repeatable or comma-separated)
+        #[arg(long = "agent", value_delimiter = ',')]
+        agent: Vec<String>,
+        /// Allowed browser or desktop CORS origin(s), repeatable
+        #[arg(long = "origin", value_delimiter = ',')]
+        origins: Vec<String>,
+        /// Optional human-readable label for the key's project
+        #[arg(long = "name")]
+        name: Option<String>,
+        /// Optional path to runtime `config.yaml` (auto-detected from `tide dev` or `~/.tide/config.yaml` when omitted)
+        #[arg(long = "config")]
+        config: Option<PathBuf>,
+        /// Print only the raw `sk_...` key on stdout
+        #[arg(short = 'q', long = "quiet")]
+        quiet: bool,
     },
 }
 
@@ -439,6 +469,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             CliCommand::Dev { .. }
                 | CliCommand::Init { .. }
                 | CliCommand::Lint { .. }
+                | CliCommand::Key { .. }
                 | CliCommand::Logout
                 | CliCommand::Status
                 | CliCommand::Doctor
@@ -544,7 +575,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             } else {
                 clean_id
             };
-            let created = scaffold_app_yaml(&dir, final_id, &template)?;
+            let created = scaffold_app_yaml(&dir, final_id, &template, cfg.model.as_deref())?;
             println!(
                 "Created {} (app_id: {final_id}, template: {template})",
                 created.display()
@@ -626,12 +657,20 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                     let rt_port = crate::config::extract_socket_addr(&cfg.base_url)
                         .and_then(|a| a.rsplit(':').next()?.parse::<u16>().ok())
                         .unwrap_or(8000);
-                    let _ = refresh_devstack_project_key(
-                        &dev_paths,
-                        &tided_bin,
-                        rt_port,
-                        &[&app.app_id],
-                    );
+                    if refresh_devstack_project_key(&dev_paths, &tided_bin, rt_port, &[&app.app_id])
+                        .is_ok()
+                    {
+                        if let Some((minted, label, uid)) =
+                            try_mint_local_dev_token(&cfg.base_url, Path::new(&cfg.workdir))
+                        {
+                            let mut stored = load_stored_auth();
+                            stored.base_url = Some(cfg.base_url.clone());
+                            stored.token = Some(minted);
+                            stored.user_name = Some(label);
+                            stored.user_id = Some(uid);
+                            let _ = save_stored_auth(&stored);
+                        }
+                    }
                 }
             } else if let Ok(new_pk) =
                 refresh_managed_project_key(Path::new(&cfg.workdir), &[&app.app_id], false)
@@ -794,7 +833,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             }
             if let Some(missing) = st.get("missing_secrets").and_then(Value::as_array) {
                 for m in missing.iter().filter_map(Value::as_str) {
-                    println!("Missing secret: run `tidecode secret set {app_id} {m}`");
+                    println!("Missing secret: run `tide secret set {app_id} {m}`");
                 }
             }
             Ok(())
@@ -1430,9 +1469,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                     }
                 }
                 Err(e) => {
-                    println!(
-                        "Not signed in ({e}). Run `tidecode login` or `tidecode login --browser`."
-                    );
+                    println!("Not signed in ({e}). Run `tide login --url <url> --token <token>`.");
                 }
             }
             Ok(())
@@ -1626,6 +1663,8 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             full,
             limit,
         } => execute_docs_subcommand(&query, search.as_deref(), outline, full, limit),
+
+        CliCommand::Key { action } => execute_key_subcommand(action, cfg),
 
         CliCommand::Llms { agent } => {
             let txt = client.get_agent_llms_txt(&agent).await?;
@@ -1953,12 +1992,6 @@ async fn run_self_upgrade(check_only: bool) -> Result<(), String> {
                 let _ = std::os::unix::fs::symlink(&target, &dst);
             }
         }
-        let tide_target = current_link.join("tide");
-        if tide_target.exists() {
-            let alias = bin_dir.join("tidecode");
-            let _ = std::fs::remove_file(&alias);
-            let _ = std::os::unix::fs::symlink(&tide_target, &alias);
-        }
     }
 
     #[cfg(windows)]
@@ -1968,10 +2001,6 @@ async fn run_self_upgrade(check_only: bool) -> Result<(), String> {
             if target.exists() {
                 let _ = std::fs::copy(&target, bin_dir.join(name));
             }
-        }
-        let tide_target = ver_dir.join("tide.exe");
-        if tide_target.exists() {
-            let _ = std::fs::copy(&tide_target, bin_dir.join("tidecode.exe"));
         }
     }
 
@@ -2007,4 +2036,126 @@ fn parse_checksum_for_asset(manifest: &str, asset_name: &str) -> Option<String> 
         }
     }
     None
+}
+
+fn execute_key_subcommand(action: KeyCommand, cfg: &ResolvedConfig) -> Result<(), String> {
+    match action {
+        KeyCommand::Create {
+            targets,
+            agent,
+            origins,
+            name,
+            config,
+            quiet,
+        } => {
+            let mut all_agents: Vec<String> = Vec::new();
+            for item in agent.into_iter().chain(targets.into_iter()) {
+                let clean = item.trim().to_string();
+                if !clean.is_empty() && !all_agents.contains(&clean) {
+                    all_agents.push(clean);
+                }
+            }
+            if all_agents.is_empty() {
+                return Err(
+                    "key create: specify at least one agent app_id (e.g. `tide key create --agent my-agent`)"
+                        .into(),
+                );
+            }
+
+            let tided_bin = find_tided_binary(Path::new(&cfg.workdir))
+                .or_else(|| crate::devstack::find_companion_binary("tided").ok())
+                .ok_or_else(|| {
+                    "`tided` binary not found in PATH or ~/.local/tide/current".to_string()
+                })?;
+
+            let (cfg_path, dev_data_dir): (PathBuf, Option<PathBuf>) = if let Some(explicit_cfg) =
+                config
+            {
+                (explicit_cfg, None)
+            } else {
+                let dev_candidate = DevPaths::default_root().ok().map(DevPaths::at);
+                let use_dev = dev_candidate.as_ref().is_some_and(|dp| {
+                    dp.runtime_config().is_file()
+                        && (is_tide_dev_runtime_url(&cfg.base_url) || dp.state_file().is_file())
+                });
+                if let (true, Some(dp)) = (use_dev, dev_candidate) {
+                    (dp.runtime_config(), Some(dp.runtime.clone()))
+                } else {
+                    let managed_cfg = managed_daemon_dir().join("runtime.yaml");
+                    let home_cfg = tide_home_dir().join("config.yaml");
+                    if managed_cfg.is_file() && !home_cfg.is_file() {
+                        (managed_cfg, None)
+                    } else if home_cfg.is_file() {
+                        (home_cfg, None)
+                    } else if managed_cfg.is_file() {
+                        (managed_cfg, None)
+                    } else {
+                        return Err(
+                            "runtime config.yaml not found (start `tide dev` first or pass `--config <path>`)"
+                                .into(),
+                        );
+                    }
+                }
+            };
+
+            let mut cmd_args = vec![
+                "-config".to_string(),
+                cfg_path.to_string_lossy().to_string(),
+                "key".to_string(),
+                "create".to_string(),
+            ];
+            for id in &all_agents {
+                cmd_args.push("--agent".to_string());
+                cmd_args.push(id.clone());
+            }
+            for origin in &origins {
+                let clean = origin.trim();
+                if !clean.is_empty() {
+                    cmd_args.push("--origin".to_string());
+                    cmd_args.push(clean.to_string());
+                }
+            }
+            if let Some(ref label) = name {
+                let clean = label.trim();
+                if !clean.is_empty() {
+                    cmd_args.push("--name".to_string());
+                    cmd_args.push(clean.to_string());
+                }
+            }
+
+            let mut proc = Command::new(&tided_bin);
+            proc.args(&cmd_args)
+                .env("TIDE_PUBLIC_API__ENABLED", "true")
+                .stdin(std::process::Stdio::null());
+            if let Some(data_dir) = dev_data_dir {
+                proc.env("TIDE_DATA_DIR", data_dir);
+            }
+            let out = proc
+                .output()
+                .map_err(|e| format!("failed running tided key create: {e}"))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                return Err(if stderr.is_empty() {
+                    format!("tided key create exited with {}", out.status)
+                } else {
+                    stderr
+                });
+            }
+
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let raw_key = stdout.lines().next().unwrap_or("").trim();
+            if raw_key.is_empty() {
+                return Err("tided key create returned an empty key".into());
+            }
+            if quiet {
+                println!("{raw_key}");
+            } else {
+                print!("{stdout}");
+                if !stdout.ends_with('\n') {
+                    println!();
+                }
+            }
+            Ok(())
+        }
+    }
 }

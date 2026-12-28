@@ -47,6 +47,32 @@ The sign-in screen offers what `config.json` enables:
   is typed into the browser. See
   [A one-time sign-in link](./access.md#a-one-time-sign-in-link-on-this-machine).
 
+## Find your way around
+
+![Search with Ctrl K: type a model name and open it](/video/gateway/clip-search.mp4)
+
+The sidebar groups the pages in four parts:
+
+| Part | Pages |
+| --- | --- |
+| **Monitor** | Overview, Traces, Sessions, Usage, Users, Apps |
+| **Configure** | Providers, Credentials, Models, Routing, Plans, API Keys |
+| **Analyze** | Datasets, Experiments, Compare, and Replays in the enterprise edition |
+| **System** | Alerts, Audit, Settings |
+
+When an alert rule is firing, the Alerts item shows how many, so you see it
+from every page. The button at the top left folds the sidebar down to its
+icons, and its edge can be dragged to make it wider or narrower.
+
+**Search** (`Ctrl K`, or `⌘ K` on a Mac) finds a page, a user by email or
+name, a model or an app as you type. Paste a trace id and it opens that
+trace. It also switches the theme and opens this documentation.
+
+The button at the top right switches between the dark theme, the default,
+and the light one. The choice is kept in this browser. Every screenshot in
+these pages exists in both themes, and the one shown follows the theme of
+this site.
+
 ## Put your brand on it
 
 With no brand set, the dashboard shows TideRT: its mark, its name, "Gateway"

@@ -10,7 +10,7 @@ A **plan** sets how much each of its users may consume, and which provider
 keys they may consume it from. Every user has exactly one plan: the one you
 assign, or else the **default plan**.
 
-![Plans: a default free plan and a pro plan](/img/gateway/plans.webp)
+![Plans: Starter, the default for new users, then Pro and Enterprise](/img/gateway/plans.webp)
 
 ## Create a plan
 

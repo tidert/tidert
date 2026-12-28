@@ -105,12 +105,6 @@ pub fn find_tided_binary(workdir: &Path) -> Option<PathBuf> {
         candidates.push(h.join(".local").join("tide").join("current").join("tided"));
         candidates.push(h.join(".local").join("bin").join("tided"));
         candidates.push(h.join(".tide").join("bin").join("tided"));
-        candidates.push(
-            h.join("sandbox")
-                .join("tidecode")
-                .join(".tide-bin")
-                .join("tided"),
-        );
     }
     candidates.push(PathBuf::from("/usr/local/bin/tided"));
     candidates.push(PathBuf::from("/usr/bin/tided"));
@@ -242,7 +236,7 @@ pub fn refresh_managed_project_key(
         args.push(id.clone());
     }
     args.push("--name".into());
-    args.push("tidecode-local".into());
+    args.push("tide-local".into());
 
     let out = Command::new(&tided_bin)
         .args(&args)
@@ -602,6 +596,7 @@ pub fn scaffold_app_yaml(
     target_dir: &Path,
     app_id: &str,
     template: &str,
+    default_model: Option<&str>,
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(target_dir)
         .map_err(|e| format!("Cannot create {}: {e}", target_dir.display()))?;
@@ -609,6 +604,11 @@ pub fn scaffold_app_yaml(
     if yaml_path.exists() {
         return Err(format!("{} already exists", yaml_path.display()));
     }
+
+    let model_id = default_model
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.contains("{{"))
+        .unwrap_or("{{env.TIDE_LLM_MODEL}}");
 
     let title: String = app_id
         .split(['-', '_'])
@@ -689,14 +689,10 @@ runtime:
 
 agents:
   - id: main
-    role: coordinator
+    role: assistant
     brain:
-      provider: openai
-      backend: openai_compat
-      model: "{{{{env.TIDE_LLM_MODEL}}}}"
-      config:
-        api_key: "{{{{env.TIDE_LLM_API_KEY}}}}"
-        base_url: "{{{{env.TIDE_LLM_BASE_URL}}}}"
+      model: "{model_id}"
+      max_tokens: 8192
     modules:
       - filesystem
       - bash
@@ -749,7 +745,7 @@ ui:
   greeting: "Ask a question across your indexed documents or upload a file."
   features:
     attachments: true
-    show_work: true
+    show_work: false
   quick_prompts:
     - label: "Summarize key topics"
       message: "Search the knowledge base and summarize the main topics covered."
@@ -765,12 +761,8 @@ agents:
   - id: main
     role: assistant
     brain:
-      provider: openai
-      backend: openai_compat
-      model: "{{{{env.TIDE_LLM_MODEL}}}}"
-      config:
-        api_key: "{{{{env.TIDE_LLM_API_KEY}}}}"
-        base_url: "{{{{env.TIDE_LLM_BASE_URL}}}}"
+      model: "{model_id}"
+      max_tokens: 4096
     modules:
       - web
       - memory
@@ -823,12 +815,8 @@ agents:
   - id: main
     role: assistant
     brain:
-      provider: openai
-      backend: openai_compat
-      model: "{{{{env.TIDE_LLM_MODEL}}}}"
-      config:
-        api_key: "{{{{env.TIDE_LLM_API_KEY}}}}"
-        base_url: "{{{{env.TIDE_LLM_BASE_URL}}}}"
+      model: "{model_id}"
+      max_tokens: 4096
     modules:
       - web
       - mcp
@@ -905,5 +893,37 @@ mod tests {
                 Some("Customer Support".to_string())
             ))
         );
+    }
+
+    #[test]
+    fn scaffold_app_yaml_sets_only_gateway_model_without_byok_fields() {
+        let maybe_tided = find_tided_binary(Path::new("."));
+        for tpl in ["assistant", "coding", "rag"] {
+            let dir =
+                std::env::temp_dir().join(format!("tide-init-test-{tpl}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            let yaml_path =
+                scaffold_app_yaml(&dir, &format!("demo-{tpl}"), tpl, Some("qwen2.5:7b"))
+                    .expect("scaffold");
+            let raw = std::fs::read_to_string(&yaml_path).expect("read app.yaml");
+            if let Some(ref tided) = maybe_tided {
+                let out = Command::new(tided)
+                    .arg("lint")
+                    .arg(&dir)
+                    .output()
+                    .expect("run tided lint");
+                assert!(
+                    out.status.success(),
+                    "tided lint failed on template `{tpl}`: {}{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+            assert!(raw.contains("model: \"qwen2.5:7b\""));
+            assert!(!raw.contains("provider:"));
+            assert!(!raw.contains("api_key:"));
+            assert!(!raw.contains("base_url:"));
+        }
     }
 }

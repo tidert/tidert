@@ -11,7 +11,7 @@ model call goes through it, so it is the one place where you choose which
 models exist, hold the provider keys, decide who may spend how much, and see
 what every call did and cost.
 
-![The gateway dashboard: spend, requests, tokens and active users over the last 30 days](/img/gateway/overview.webp)
+![A tour of the gateway dashboard: the Overview, a trace replayed and what it cost, sessions, usage and Compare](/video/gateway/tour.mp4)
 
 ## What it does
 

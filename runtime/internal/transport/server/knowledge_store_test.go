@@ -34,3 +34,12 @@ func TestKnowledgeBackend_ResolvesTheRuntimesVectorStore(t *testing.T) {
 		t.Fatalf("an app's own store was replaced: %v", b)
 	}
 }
+
+func TestKnowledgeBackend_Chroma(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Knowledge.Vector = config.VectorStore{Type: "Chroma", URL: "http://chroma:8000", APIKey: "test-key", Tenant: "team", Database: "knowledge"}
+	got := knowledgeBackend(cfg)
+	if got["type"] != "chroma" || got["url"] != "http://chroma:8000" || got["api_key"] != "test-key" || got["tenant"] != "team" || got["database"] != "knowledge" {
+		t.Fatalf("chroma backend config=%v", got)
+	}
+}

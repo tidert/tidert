@@ -309,7 +309,9 @@ func newBackend(cfg Config) (VectorBackend, error) {
 		return newPgvectorBackend(cfg.Backend)
 	case "elasticsearch", "elastic", "es":
 		return newElasticBackend(cfg.Backend)
+	case "chroma":
+		return newChromaBackend(cfg.Backend)
 	default:
-		return nil, fmt.Errorf("rag: backend %q not supported (have: qdrant, pgvector, elasticsearch)", cfg.Backend.Type)
+		return nil, fmt.Errorf("rag: backend %q not supported (have: qdrant, pgvector, elasticsearch, chroma)", cfg.Backend.Type)
 	}
 }

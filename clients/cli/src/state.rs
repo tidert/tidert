@@ -4,15 +4,15 @@ use std::time::Instant;
 use serde_json::{json, Value};
 
 use crate::protocol::{
-    TideAgentDocEntry, TideAgentInfo, TideAgentMode, TideAttachment, TideBackgroundTaskRecord,
-    TideConnector, TideContextInspectResponse, TideContextWindow, TideConversationListItem,
-    TideConversationMemory, TideConversationSummary, TideFileHistoryEntry, TideFormFieldWire,
-    TideKnowledgeBase, TideKnowledgeDocument, TideKnowledgeHit, TideManagedMcpServer,
-    TideMcpProbeResult, TideMeProfile, TideMessagePin, TidePlanStepWire, TidePreviewRecord,
-    TidePromptSnippet, TideQueueItem, TideQuickPrompt, TideReplayResponse, TideRichMessage,
-    TideRunUsage, TideRunView, TideSseEnvelope, TideTodoItem, TideToolScreen, TideUserSkill,
-    TideUserUsageResponse, TideWidgetRecord, TideWorkspaceDiffFile, TideWorkspaceDirectoryEntry,
-    TideWorkspaceFileEntry,
+    TideAgentDocEntry, TideAgentInfo, TideAgentMode, TideAgentModel, TideAttachment,
+    TideBackgroundTaskRecord, TideConnector, TideContextInspectResponse, TideContextWindow,
+    TideConversationListItem, TideConversationMemory, TideConversationSummary,
+    TideFileHistoryEntry, TideFormFieldWire, TideKnowledgeBase, TideKnowledgeDocument,
+    TideKnowledgeHit, TideManagedMcpServer, TideMcpProbeResult, TideMeProfile, TideMessagePin,
+    TidePlanStepWire, TidePreviewRecord, TidePromptSnippet, TideQueueItem, TideQuickPrompt,
+    TideReplayResponse, TideRichMessage, TideRunUsage, TideRunView, TideSseEnvelope, TideTodoItem,
+    TideToolScreen, TideUserSkill, TideUserUsageResponse, TideWidgetRecord, TideWorkspaceDiffFile,
+    TideWorkspaceDirectoryEntry, TideWorkspaceFileEntry,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1072,6 +1072,30 @@ pub struct AutoClientToolCall {
     pub params: Value,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MouseTextSelection {
+    pub anchor: (u16, u16),
+    pub head: (u16, u16),
+    pub dragging: bool,
+}
+
+impl MouseTextSelection {
+    /// Returns normalized `(start_col, start_row, end_col, end_row)` in reading order
+    /// when a drag selection spans at least two positions.
+    pub fn normalized_bounds(&self) -> Option<(u16, u16, u16, u16)> {
+        if !self.dragging && self.anchor == self.head {
+            return None;
+        }
+        let (ax, ay) = self.anchor;
+        let (hx, hy) = self.head;
+        if (ay, ax) <= (hy, hx) {
+            Some((ax, ay, hx, hy))
+        } else {
+            Some((hx, hy, ax, ay))
+        }
+    }
+}
+
 pub struct AppState {
     pub base_url: String,
     pub agent: String,
@@ -1156,6 +1180,7 @@ pub struct AppState {
     pub chat_scroll_from_bottom: usize,
     pub anchor_latest_turn: bool,
     pub local_shell_blocks: Vec<(usize, String, String, i32)>,
+    pub mouse_selection: Option<MouseTextSelection>,
 }
 
 impl AppState {
@@ -1246,6 +1271,7 @@ impl AppState {
             chat_scroll_from_bottom: 0,
             anchor_latest_turn: false,
             local_shell_blocks: Vec::new(),
+            mouse_selection: None,
         }
     }
 
@@ -1383,13 +1409,6 @@ impl AppState {
         tools
     }
 
-    pub fn missing_required_connectors(&self) -> Vec<&TideConnector> {
-        self.connectors
-            .iter()
-            .filter(|c| c.required && !c.is_connected())
-            .collect()
-    }
-
     pub fn set_notice(&mut self, msg: impl Into<String>) {
         self.status_notice = Some((msg.into(), Instant::now()));
     }
@@ -1486,14 +1505,36 @@ impl AppState {
                 .or_else(|| iface.modes.first().map(|m| m.id.clone()))
                 .unwrap_or_default();
         }
-        if !iface.models.is_empty() && !iface.models.iter().any(|m| m.id == self.model) {
-            if let Some(def_m) = iface
-                .models
+        let valid_manifest_models: Vec<&TideAgentModel> = iface
+            .models
+            .iter()
+            .filter(|m| {
+                let clean = m.id.trim();
+                !clean.is_empty()
+                    && !clean.contains("{{")
+                    && (self.gateway_models.is_empty()
+                        || self.gateway_models.iter().any(|gm| gm == clean))
+            })
+            .collect();
+
+        if self.model.contains("{{") {
+            self.model.clear();
+        }
+
+        if !valid_manifest_models.is_empty()
+            && !valid_manifest_models.iter().any(|m| m.id == self.model)
+        {
+            if let Some(def_m) = valid_manifest_models
                 .iter()
+                .copied()
                 .find(|m| m.default)
-                .or_else(|| iface.models.first())
+                .or_else(|| valid_manifest_models.first().copied())
             {
                 self.model = def_m.id.clone();
+            }
+        } else if self.model.trim().is_empty() {
+            if let Some(first_gw) = self.gateway_models.first() {
+                self.model = first_gw.clone();
             }
         }
     }
@@ -1509,6 +1550,7 @@ impl AppState {
         self.chat_scroll_from_bottom = 0;
         self.anchor_latest_turn = false;
         self.local_shell_blocks.clear();
+        self.mouse_selection = None;
         self.goal = None;
         self.todos.clear();
         self.active_turn_has_todos = false;
@@ -5035,6 +5077,21 @@ mod tests {
         assert!(st.show_work_enabled());
         assert_eq!(st.available_modes().len(), 3);
         assert_eq!(st.mode, "build");
+
+        // Unresolved template models (like `{{env.TIDE_LLM_MODEL}}`) or unserved manifest models
+        // must never clobber the active gateway model in interactive TUI sessions!
+        st.model = "qwen2.5:7b".into();
+        st.gateway_models = vec!["qwen2.5:7b".into()];
+        if let Some(ref mut info) = st.agent_info {
+            if let Some(ref mut iface) = info.interface {
+                iface.models = vec![TideAgentModel {
+                    id: "{{env.TIDE_LLM_MODEL}}".into(),
+                    default: true,
+                }];
+            }
+        }
+        st.sync_mode_and_model_from_manifest();
+        assert_eq!(st.model, "qwen2.5:7b");
     }
 
     #[test]

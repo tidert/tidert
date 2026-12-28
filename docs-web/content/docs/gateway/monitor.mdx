@@ -5,8 +5,9 @@ sidebar_label: "Monitor"
 
 The **Monitor** pages answer three questions: what is happening right now,
 where did the money go, and what exactly did this agent do. The screenshots
-on this page come from a gateway in production; names, emails and messages
-were replaced before they were taken.
+show a gateway filled with invented demo data: six apps, fourteen users and
+two months of calls. The script that makes it is in the repository, in
+`docs-web/screenshots`.
 
 The pages that sum a period have a period picker with a custom range, and
 most have a **vs previous** switch that compares each figure with the period
@@ -36,6 +37,8 @@ session, run, agent and end user, as chat is. A decision that gets no answer is
 recorded too, at no cost, with the reason.
 
 ## Overview
+
+![The Overview: eight figures, spend per day, what needs attention, live calls, top users and apps](/img/gateway/overview.webp)
 
 On a screen of 1280 × 720 or larger, the Overview fits without scrolling.
 
@@ -82,6 +85,8 @@ instance shares its part through the database only while someone is watching,
 and the view adds them up. The Sessions page lists every conversation, and
 Usage every request.
 
+![Live: calls in progress, calls per minute, errors and the conversations at work](/video/gateway/clip-live.mp4)
+
 Before the first call, the Overview says what is missing. With no provider or
 no model yet, it leads back to the setup. Once both exist, it gives the two
 ways to make a first call, from code with `curl` or from an agent with `tide`,
@@ -89,7 +94,7 @@ and turns into the full page by itself when the call arrives.
 
 ## Traces
 
-![The Traces list, filtered on one model](/img/gateway/traces.webp)
+![The Traces list: one row per turn, with its user, app, session, duration, steps, errors and cost](/img/gateway/traces.webp)
 
 A trace is one turn: the user's message and every model call and tool call it
 caused. The list shows who, which app, how long, how many steps, how many
@@ -100,15 +105,36 @@ The **Tools**, **Models**, **Failures** and **Feedback** tabs above the list
 regroup the same calls: which tools fail or flood the context, which models are
 slow, every failed step, and the ratings users gave.
 
+**Tools** lists every tool the agents called, with how often, how often it
+failed, how much context its result added to the next model call and how long
+it took. **What to look at first** names a tool that fails often, loops,
+floods the context or does not exist.
+
+![The Tools tab: every tool, its failures, the context it adds and its latency](/img/gateway/traces-tools.webp)
+
+**Failures** groups the failed steps by cause: what failed, why, how many
+times, in how many conversations and for how many users, and since when. Each
+cause can be marked resolved; if it fails again after that, it shows as
+**Regressed**. **Latest** opens the last trace where it happened.
+
+![The Failures tab: failed steps grouped by cause, each cause opening on its failures](/video/gateway/clip-failures.mp4)
+
 ### One trace
 
-![A trace: the waterfall of model and tool calls, with cost and context size](/img/gateway/trace.webp)
+![A trace: the waterfall of model and tool calls, a failed tool call opened, then the context and the cost of the turn](/video/gateway/clip-trace.mp4)
 
 The header sums the turn and points out what stands out: failures, a tool
 called many times, the share of input read from cache, the peak context and the
 slowest call. The waterfall shows each step on a time axis, with its cost and
 how much context it added. Click a step to see its input and output (when
 `TIDE_GATEWAY_TRACES_CONTENT=true`).
+
+The play button replays the turn, at 2× by default: the steps appear in the
+order they ran, the totals above count up with them, and the **Context** lanes
+show what each agent's next model call receives. Pause, restart, or pick a
+speed from 0.5× to 8×. **Errors only** keeps the steps that failed.
+
+![Replaying a trace: steps appear in the order they ran, with the context of each agent](/video/gateway/clip-replay.mp4)
 
 The **Context** tab plots the context sent on each model call against the
 model's window:
@@ -219,8 +245,74 @@ spend for the rest of the period.
 
 ## Apps
 
-![Apps: requests, tokens, cost, users, agents and sessions per app](/img/gateway/apps.webp)
+An app is the product a call comes from: a support assistant, a sales agent, an
+internal copilot. The gateway reads it from the request headers, in this order:
 
-One row per `X-Runtime-App-Id`, with its requests, tokens, cost, users, agents,
-sessions and average latency. Open an app to see its own users, agents and
-conversation depth.
+| Header | Who sends it |
+| --- | --- |
+| `X-Runtime-App-Id` | The TideRT runtime, for every call its agents make. |
+| `X-App-Id` | Any other client: an OpenAI SDK, a script, `curl`. |
+| `X-Title` | Clients that already send it for OpenRouter. |
+
+Chat, Messages, Responses and embeddings calls read the three headers; audio
+calls read `X-Runtime-App-Id` only. A call with none of them counts in every
+total, but in no app.
+
+**Tag an app** gives the header ready to paste for TypeScript, Python and
+`curl`, pointed at this gateway and at one of its models:
+
+![Tag an app: the X-App-Id header in TypeScript, Python and curl](/img/gateway/dialog-tag-app.webp)
+
+### Every app
+
+![Apps: spend, requests, tokens, cost per call, users, agents, sessions and latency per app](/img/gateway/apps.webp)
+
+The cards sum the period: how many apps were active, what their calls were
+billed and the cost of a call on average, how many calls carried an app, and
+their input and output tokens.
+
+The table has one row per app, sorted by spend: its share of the spend, its
+requests, its tokens with the input and output, the cost of a call, its users,
+agents and sessions, its average latency and its last call. Click a column to
+sort by it. The icon at the end of a row opens the app in the Pivot table.
+
+### One app
+
+![One app: opened from the list, then the chart switched to requests and the view narrowed to one user](/video/gateway/clip-app.mp4)
+
+| Card | What it counts |
+| --- | --- |
+| Spend | What the app's calls were billed, and the cost of a call. |
+| Requests | Its calls, and how many models served them. |
+| Tokens | Input and output tokens. |
+| From cache | The share of input tokens read from the provider's cache. |
+| Avg latency | The average time of a call. |
+| Success rate | The calls that ended without an error, with the failed ones and the users. |
+
+**Daily activity** draws the spend, the requests or the tokens of each day.
+**Models used** ranks the models on the same measure, with their share.
+
+**Top users** lists who uses the app. **Scope** narrows the whole page to one
+person: the cards, the chart, the models, the agents and the requests. The
+filter stays in the address, so a link keeps it; the cross next to it removes
+it.
+
+**Top agents** shows the agents the calls came from, with their requests,
+tokens, spend and latency. It appears once the app has agent calls.
+
+**Conversation depth** counts the calls of each conversation: how many
+conversations, how many ended after one call, the average, the median, the
+95th percentile and the longest. A longest conversation above 50 calls is
+highlighted: an agent may be looping. It appears once the app has
+conversations, that is calls sent with a session id.
+
+![Recent requests: time, user, provider, model, session, tokens, latency, cost and status](/img/gateway/app-requests.webp)
+
+**Recent requests** lists the app's last 25 calls: who made it, the provider
+that served it and the model as it was called, the conversation it belongs to,
+its tokens with the part read from cache, its latency, its cost, and **OK** or
+the error. A session opens on the Sessions page.
+
+**Open in Pivot** takes the app to the Pivot table, to cross it with any other
+dimension. The period is the one picked at the top right, the same as on the
+other pages.
