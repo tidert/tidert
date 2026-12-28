@@ -10,7 +10,16 @@ import (
 	"github.com/tidert/tidert/runtime/pkg/module"
 )
 
-func TestMCPCatalog_RefreshesStaleToolsInTheBackgroundAndReportsTheChange(t *testing.T) {
+func waitForActions(t *testing.T, mc *mcpCatalog, user string, want int) {
+	t.Helper()
+	for until := time.Now().Add(5 * time.Second); len(mc.forApp("app1", user)) != want; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("after the refresh: %d actions, want %d", len(mc.forApp("app1", user)), want)
+		}
+	}
+}
+
+func TestMCPCatalog_RefreshesStaleToolsInTheBackground(t *testing.T) {
 	fm := &fakeMCPModule{fakeModule: newFakeModule("mcp"), live: []tool.Spec{{Name: "mcp_acme__get_order", RiskLevel: tool.RiskLow}}}
 	reg := module.NewRegistry()
 	if err := reg.Register(func() domainmodule.Module { return fm }); err != nil {
@@ -22,8 +31,6 @@ func TestMCPCatalog_RefreshesStaleToolsInTheBackgroundAndReportsTheChange(t *tes
 	clock := time.Unix(1_000_000, 0)
 	mc := newMCPCatalog(reg, mcpAppMgr("app1"), nil, nil)
 	mc.now = func() time.Time { return clock }
-	changed := make(chan string, 1)
-	mc.onChange = func(appID string) { changed <- appID }
 
 	if got := len(mc.forApp("app1", "")); got != 1 {
 		t.Fatalf("first read: %d actions, want 1", got)
@@ -37,17 +44,7 @@ func TestMCPCatalog_RefreshesStaleToolsInTheBackgroundAndReportsTheChange(t *tes
 	if got := len(mc.forApp("app1", "")); got != 1 {
 		t.Fatalf("a stale entry must be served at once while it refreshes: %d actions", got)
 	}
-	select {
-	case app := <-changed:
-		if app != "app1" {
-			t.Fatalf("change reported for %q", app)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the new tool was never reported")
-	}
-	if got := len(mc.forApp("app1", "")); got != 2 {
-		t.Fatalf("after the refresh: %d actions, want 2", got)
-	}
+	waitForActions(t, mc, "", 2)
 }
 
 // 2026-12-03 in production: 138 calls to one MCP tool in a turn were refused with « tool spec unavailable … (cannot
@@ -112,19 +109,10 @@ func TestMCPCatalog_AnAnnouncedChangeIsReadAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	mc := newMCPCatalog(reg, mcpAppMgr("app1"), nil, nil)
-	changed := make(chan string, 1)
-	mc.onChange = func(appID string) { changed <- appID }
 
 	mc.toolsChanged("app1", "nobody")
 	mc.forApp("app1", "ada")
 	fm.live = []tool.Spec{{Name: "mcp_acme__get_order", RiskLevel: tool.RiskLow}, {Name: "mcp_acme__refund", RiskLevel: tool.RiskHigh}}
 	mc.toolsChanged("app1", "ada")
-	select {
-	case <-changed:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the announced change was not read")
-	}
-	if got := len(mc.forApp("app1", "ada")); got != 2 {
-		t.Fatalf("%d actions, want 2", got)
-	}
+	waitForActions(t, mc, "ada", 2)
 }

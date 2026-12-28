@@ -1093,7 +1093,6 @@ func (d *Daemon) buildEngine() {
 	}
 	if h.Prompts != nil {
 		d.promptBuilder = h.Prompts
-		mcpCat.onChange = func(appID string) { h.Prompts.Invalidate(appID, "", "") }
 	}
 	d.sessionRunner = newSessionRunner(d.turnOnTheAppModel(func(ctx context.Context, in harness.TurnInput) error {
 		_, err := h.Runner.Run(ctx, in)
