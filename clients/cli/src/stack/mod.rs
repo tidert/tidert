@@ -1,0 +1,469 @@
+pub mod gateway;
+pub mod yaml;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::net::IpAddr;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+pub const FORMAT_VERSION: u32 = 1;
+
+pub const KIND_DIRS: &[&str] = &["providers", "credentials", "tiers", "models", "plans"];
+
+#[derive(Debug)]
+pub struct Stack {
+    pub environment: String,
+    pub objects: BTreeMap<(String, String), Value>,
+    pub env: BTreeMap<String, String>,
+    pub secrets: BTreeSet<String>,
+    pub notes: Vec<String>,
+    pub unknown: BTreeSet<(String, String)>,
+}
+
+impl Stack {
+    pub fn new(environment: &str) -> Self {
+        Self {
+            environment: environment.to_string(),
+            objects: BTreeMap::new(),
+            env: BTreeMap::new(),
+            secrets: BTreeSet::new(),
+            notes: Vec::new(),
+            unknown: BTreeSet::new(),
+        }
+    }
+
+    pub fn put(&mut self, kind: &str, name: &str, body: Value) {
+        self.objects
+            .insert((kind.to_string(), name.to_string()), body);
+    }
+
+    pub fn put_single(&mut self, kind: &str, body: Value) {
+        self.objects.insert((kind.to_string(), String::new()), body);
+    }
+
+    pub fn note(&mut self, note: String) {
+        self.notes.push(note);
+    }
+
+    pub fn unknown_field(&mut self, kind: &str, field: &str) {
+        self.unknown.insert((kind.to_string(), field.to_string()));
+    }
+
+    pub fn secret(&mut self, name: &str) -> String {
+        self.secrets.insert(name.to_string());
+        format!("${{secret.{name}}}")
+    }
+
+    pub fn environment_url(&mut self, var: &str, url: &str) -> String {
+        if !is_environment_url(url) {
+            return url.to_string();
+        }
+        let var = env_name(var);
+        self.env.insert(var.clone(), url.to_string());
+        format!("${{env.{var}}}")
+    }
+}
+
+pub fn env_name(raw: &str) -> String {
+    gateway::secret_name(raw).to_ascii_lowercase()
+}
+
+pub fn is_environment_url(url: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host_port = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = if let Some(inner) = host_port.strip_prefix('[') {
+        inner.split(']').next().unwrap_or_default()
+    } else {
+        host_port.rsplit_once(':').map_or(host_port, |(h, _)| h)
+    };
+    let host = host.to_ascii_lowercase();
+    if host.is_empty() {
+        return false;
+    }
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return match ip {
+            IpAddr::V4(v4) => {
+                v4.is_loopback() || v4.is_private() || v4.is_link_local() || v4.is_unspecified()
+            }
+            IpAddr::V6(v6) => {
+                v6.is_loopback() || v6.is_unspecified() || (v6.segments()[0] & 0xfe00) == 0xfc00
+            }
+        };
+    }
+    host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || host.ends_with(".lan")
+        || !host.contains('.')
+}
+
+pub fn file_name(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+pub fn object_path(kind: &str, name: &str) -> PathBuf {
+    if name.is_empty() {
+        PathBuf::from("stack").join(format!("{kind}.yaml"))
+    } else {
+        PathBuf::from("stack")
+            .join(kind)
+            .join(format!("{}.yaml", file_name(name)))
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct WriteReport {
+    pub created: Vec<PathBuf>,
+    pub updated: Vec<PathBuf>,
+    pub unchanged: usize,
+    pub stale: Vec<PathBuf>,
+    pub removed: Vec<PathBuf>,
+}
+
+pub fn render(stack: &Stack) -> Result<BTreeMap<PathBuf, String>, String> {
+    let mut files = BTreeMap::new();
+    let mut owners: BTreeMap<PathBuf, String> = BTreeMap::new();
+    for ((kind, name), body) in &stack.objects {
+        let path = object_path(kind, name);
+        if let Some(other) = owners.insert(path.clone(), name.clone()) {
+            return Err(format!(
+                "{kind} `{other}` and `{name}` would both be written to {}; rename one of them",
+                path.display()
+            ));
+        }
+        files.insert(path, yaml::to_yaml(body));
+    }
+    let mut env = serde_json::Map::new();
+    for (k, v) in &stack.env {
+        env.insert(k.clone(), Value::String(v.clone()));
+    }
+    if !env.is_empty() {
+        files.insert(
+            PathBuf::from("env").join(format!("{}.yaml", file_name(&stack.environment))),
+            yaml::to_yaml(&Value::Object(env)),
+        );
+    }
+    let mut example = String::new();
+    for s in &stack.secrets {
+        example.push_str(s);
+        example.push_str("=\n");
+    }
+    files.insert(PathBuf::from(".env.example"), example);
+    Ok(files)
+}
+
+pub fn write(dir: &Path, stack: &Stack, prune: bool) -> Result<WriteReport, String> {
+    let files = render(stack)?;
+    let mut report = WriteReport::default();
+    for (rel, content) in &files {
+        let path = dir.join(rel);
+        let env_file = rel.starts_with("env");
+        let merged = if env_file {
+            merge_env_file(&path, stack)?
+        } else {
+            content.clone()
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(existing) if existing == merged => {
+                report.unchanged += 1;
+                continue;
+            }
+            Ok(_) => report.updated.push(rel.clone()),
+            Err(_) => report.created.push(rel.clone()),
+        }
+        write_atomic(&path, &merged)?;
+    }
+    for kind in KIND_DIRS {
+        let kind_dir = dir.join("stack").join(kind);
+        let Ok(entries) = std::fs::read_dir(&kind_dir) else {
+            continue;
+        };
+        let mut names: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "yaml"))
+            .collect();
+        names.sort();
+        for path in names {
+            let rel = path.strip_prefix(dir).unwrap_or(&path).to_path_buf();
+            if files.contains_key(&rel) {
+                continue;
+            }
+            if prune {
+                std::fs::remove_file(&path)
+                    .map_err(|e| format!("Cannot remove {}: {e}", path.display()))?;
+                report.removed.push(rel);
+            } else {
+                report.stale.push(rel);
+            }
+        }
+    }
+    ensure_gitignore(dir)?;
+    let project = dir.join("tide.yaml");
+    if !project.exists() {
+        let name = dir
+            .canonicalize()
+            .ok()
+            .and_then(|d| d.file_name().map(|n| n.to_string_lossy().to_string()))
+            .unwrap_or_else(|| "project".into());
+        let body = serde_json::json!({ "format": FORMAT_VERSION, "project": name });
+        write_atomic(&project, &yaml::to_yaml(&body))?;
+        report.created.push(PathBuf::from("tide.yaml"));
+    }
+    Ok(report)
+}
+
+fn merge_env_file(path: &Path, stack: &Stack) -> Result<String, String> {
+    let mut values = match std::fs::read_to_string(path) {
+        Ok(raw) => parse_flat_yaml(&raw).map_err(|e| format!("{}: {e}", path.display()))?,
+        Err(_) => BTreeMap::new(),
+    };
+    for (k, v) in &stack.env {
+        values.insert(k.clone(), v.clone());
+    }
+    let mut map = serde_json::Map::new();
+    for (k, v) in values {
+        map.insert(k, Value::String(v));
+    }
+    Ok(yaml::to_yaml(&Value::Object(map)))
+}
+
+pub fn parse_flat_yaml(raw: &str) -> Result<BTreeMap<String, String>, String> {
+    let mut out = BTreeMap::new();
+    for (i, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if line.starts_with([' ', '\t', '-']) {
+            return Err(format!(
+                "line {}: only `name: value` lines are read here",
+                i + 1
+            ));
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            return Err(format!("line {}: expected `name: value`", i + 1));
+        };
+        let value = value.trim();
+        let value = if value.starts_with('"') {
+            serde_json::from_str::<String>(value).map_err(|e| format!("line {}: {e}", i + 1))?
+        } else {
+            value.to_string()
+        };
+        out.insert(key.trim().to_string(), value);
+    }
+    Ok(out)
+}
+
+fn ensure_gitignore(dir: &Path) -> Result<(), String> {
+    let path = dir.join(".gitignore");
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    let lines: BTreeSet<&str> = existing.lines().map(str::trim).collect();
+    let missing: Vec<&str> = [".env", ".env.local", ".tide/"]
+        .into_iter()
+        .filter(|l| !lines.contains(l))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let mut next = existing.clone();
+    if !next.is_empty() && !next.ends_with('\n') {
+        next.push('\n');
+    }
+    for l in missing {
+        next.push_str(l);
+        next.push('\n');
+    }
+    write_atomic(&path, &next)
+}
+
+fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
+    }
+    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    std::fs::write(&tmp, content).map_err(|e| format!("Cannot write {}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("Cannot write {}: {e}", path.display()))
+}
+
+pub async fn fetch_gateway(
+    http: &reqwest::Client,
+    gateway_url: &str,
+    admin_key: &str,
+) -> Result<gateway::Snapshot, String> {
+    let base = gateway_url.trim_end_matches('/');
+    let mut snapshot = gateway::Snapshot::default();
+    for (part, path) in gateway::ENDPOINTS {
+        let res = http
+            .get(format!("{base}{path}"))
+            .bearer_auth(admin_key)
+            .send()
+            .await
+            .map_err(|e| format!("GET {path} failed: {e}"))?;
+        let status = res.status();
+        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+            return Err(format!(
+                "GET {path}: the gateway refused the admin key ({status})"
+            ));
+        }
+        if !status.is_success() {
+            return Err(format!("GET {path}: {status}"));
+        }
+        let body: Value = res.json().await.map_err(|e| format!("GET {path}: {e}"))?;
+        snapshot.set(part, body);
+    }
+    Ok(snapshot)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn local_and_private_addresses_belong_to_an_environment() {
+        for url in [
+            "http://127.0.0.1:11434/v1",
+            "http://localhost:1234",
+            "http://[::1]:8000/v1",
+            "http://10.0.0.4/v1",
+            "http://192.168.1.20:8080",
+            "http://172.20.0.3:11434",
+            "http://ollama:11434/v1",
+            "http://host.docker.internal:11434",
+            "http://gpu.lan:8000",
+            "http://user:pw@127.0.0.1:9/x",
+        ] {
+            assert!(is_environment_url(url), "{url}");
+        }
+        for url in [
+            "https://api.openai.com/v1",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "http://8.8.8.8/v1",
+            "https://172.32.0.1/v1",
+        ] {
+            assert!(!is_environment_url(url), "{url}");
+        }
+    }
+
+    fn sample() -> Stack {
+        let mut stack = Stack::new("local");
+        stack.put("plans", "pro", json!({"id": "pro", "name": "Pro"}));
+        stack.put("models", "openai/gpt-5", json!({"alias": "openai/gpt-5"}));
+        stack.put_single("gateway", json!({"settings": {"cache_enabled": true}}));
+        let url = stack.environment_url("ollama_base_url", "http://127.0.0.1:11434/v1");
+        assert_eq!(url, "${env.ollama_base_url}");
+        stack.secret("OPENAI_PRODUCTION_KEY");
+        stack
+    }
+
+    fn tmp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("tide-stack-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn export_writes_one_file_per_object_then_nothing_when_run_again() {
+        let dir = tmp("write");
+        let first = write(&dir, &sample(), false).unwrap();
+        let mut created: Vec<String> = first
+            .created
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        created.sort();
+        assert_eq!(
+            created,
+            vec![
+                ".env.example",
+                "env/local.yaml",
+                "stack/gateway.yaml",
+                "stack/models/openai_gpt-5.yaml",
+                "stack/plans/pro.yaml",
+                "tide.yaml"
+            ]
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("stack/plans/pro.yaml")).unwrap(),
+            "id: pro\nname: Pro\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join(".env.example")).unwrap(),
+            "OPENAI_PRODUCTION_KEY=\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join(".gitignore")).unwrap(),
+            ".env\n.env.local\n.tide/\n"
+        );
+        assert!(std::fs::read_to_string(dir.join("tide.yaml"))
+            .unwrap()
+            .starts_with("format: 1\nproject: "));
+        let again = write(&dir, &sample(), false).unwrap();
+        assert!(
+            again.created.is_empty() && again.updated.is_empty(),
+            "{again:?}"
+        );
+        assert_eq!(again.unchanged, 5);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_object_gone_from_the_gateway_is_listed_and_removed_only_with_prune() {
+        let dir = tmp("prune");
+        write(&dir, &sample(), false).unwrap();
+        std::fs::write(dir.join("stack/plans/old.yaml"), "id: old\n").unwrap();
+        let kept = write(&dir, &sample(), false).unwrap();
+        assert_eq!(kept.stale, vec![PathBuf::from("stack/plans/old.yaml")]);
+        assert!(dir.join("stack/plans/old.yaml").exists());
+        let pruned = write(&dir, &sample(), true).unwrap();
+        assert_eq!(pruned.removed, vec![PathBuf::from("stack/plans/old.yaml")]);
+        assert!(!dir.join("stack/plans/old.yaml").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn values_someone_added_to_an_env_file_are_kept() {
+        let dir = tmp("env");
+        std::fs::create_dir_all(dir.join("env")).unwrap();
+        std::fs::write(
+            dir.join("env/local.yaml"),
+            "public_url: \"https://x.test\"\nollama_base_url: http://old\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join(".gitignore"), "node_modules").unwrap();
+        write(&dir, &sample(), false).unwrap();
+        let env =
+            parse_flat_yaml(&std::fs::read_to_string(dir.join("env/local.yaml")).unwrap()).unwrap();
+        assert_eq!(env["public_url"], "https://x.test");
+        assert_eq!(env["ollama_base_url"], "http://127.0.0.1:11434/v1");
+        assert_eq!(
+            std::fs::read_to_string(dir.join(".gitignore")).unwrap(),
+            "node_modules\n.env\n.env.local\n.tide/\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_names_that_land_on_the_same_file_are_refused() {
+        let mut stack = Stack::new("local");
+        stack.put("models", "a/b", json!({}));
+        stack.put("models", "a_b", json!({}));
+        assert!(render(&stack)
+            .unwrap_err()
+            .contains("would both be written"));
+    }
+}

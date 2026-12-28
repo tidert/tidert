@@ -13,6 +13,7 @@ for the app file.
 | Page | What it covers |
 |------|----------------|
 | [Deploy to production](../howtos/deploy-to-production.md) | The runtime and the gateway on a server, step by step |
+| [Keep your gateway setup in git](export-your-setup.md) | `tide export` writes providers, keys by name, models, plans and settings into files |
 | [Runtime configuration reference](runtime-config.md) | Every setting of `config.yaml`, its default and its environment variable |
 | [Gateway configuration](../gateway/configuration.md) | Every environment variable of the gateway |
 | [Production checklist](../language/36-production.md) | Harden `app.yaml` (capabilities, credentials, sandbox) |

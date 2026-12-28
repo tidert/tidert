@@ -9,10 +9,11 @@ use serde_json::{json, Value};
 
 use crate::client::TideHttpClient;
 use crate::config::{
-    active_gateway_url_for_runtime, clear_stored_auth, cli_version, explicit_url_configured,
-    go_arch_name, go_os_name, is_tide_dev_runtime_url, load_stored_auth, normalize_base_url,
-    save_legacy_tide_credentials, save_stored_auth, tcp_reachable, tide_home_dir,
-    try_mint_local_dev_token, ResolvedConfig,
+    active_gateway_url_for_runtime, clear_stored_auth, cli_version,
+    discover_tide_dev_gateway_url_for_runtime, explicit_url_configured, go_arch_name, go_os_name,
+    is_tide_dev_runtime_url, load_stored_auth, normalize_base_url, save_legacy_tide_credentials,
+    save_stored_auth, tcp_reachable, tide_dev_admin_key, tide_home_dir, try_mint_local_dev_token,
+    ResolvedConfig,
 };
 use crate::crypto::sha256_hex;
 use crate::daemon::{
@@ -102,6 +103,21 @@ pub enum CliCommand {
         /// Also delete stored sessions and workspace data
         #[arg(long = "purge")]
         purge: bool,
+    },
+
+    /// Write the gateway's setup into a project folder for git: providers, keys by name only, tiers, models with their routes, plans and settings
+    Export {
+        /// Project folder (defaults to the current directory)
+        dir: Option<String>,
+        /// Environment whose own values (local addresses) go to env/<name>.yaml
+        #[arg(long = "env", default_value = "local")]
+        env: String,
+        /// Gateway to read (defaults to the gateway of `tide dev`); its admin key comes from TIDE_GATEWAY_ADMIN_KEY
+        #[arg(long = "gateway", env = "TIDE_GATEWAY_URL")]
+        gateway: Option<String>,
+        /// Also delete the files of objects that no longer exist in the gateway
+        #[arg(long = "prune")]
+        prune: bool,
     },
 
     /// Enable a disabled app
@@ -469,6 +485,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             CliCommand::Dev { .. }
                 | CliCommand::Init { .. }
                 | CliCommand::Lint { .. }
+                | CliCommand::Export { .. }
                 | CliCommand::Key { .. }
                 | CliCommand::Logout
                 | CliCommand::Status
@@ -842,6 +859,81 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
         CliCommand::AppReload { app_id } => {
             let app = client.reload_daemon_app(&app_id).await?;
             println!("reloaded {} ({}) v{}", app.app_id, app.name, app.version);
+            Ok(())
+        }
+
+        CliCommand::Export {
+            dir,
+            env,
+            gateway,
+            prune,
+        } => {
+            let dev_gateway = discover_tide_dev_gateway_url_for_runtime(&cfg.base_url);
+            let gateway_url = gateway
+                .map(|g| g.trim().trim_end_matches('/').to_string())
+                .filter(|g| !g.is_empty())
+                .or_else(|| dev_gateway.clone())
+                .ok_or("No gateway to read: start `tide dev`, or pass --gateway with TIDE_GATEWAY_ADMIN_KEY set.")?;
+            let admin_key = std::env::var("TIDE_GATEWAY_ADMIN_KEY")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+                .or_else(|| {
+                    (dev_gateway.as_deref() == Some(gateway_url.as_str()))
+                        .then(tide_dev_admin_key)
+                        .flatten()
+                })
+                .ok_or_else(|| {
+                    format!("Set TIDE_GATEWAY_ADMIN_KEY to the admin key of {gateway_url}.")
+                })?;
+            let http = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .map_err(|e| e.to_string())?;
+            let snapshot = crate::stack::fetch_gateway(&http, &gateway_url, &admin_key).await?;
+            let mut stack = crate::stack::Stack::new(&env);
+            crate::stack::gateway::build(&snapshot, &mut stack);
+            let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
+            let report = crate::stack::write(&target, &stack, prune)?;
+            println!(
+                "Exported {} from {gateway_url} into {}",
+                plural(stack.objects.len(), "object"),
+                target.display()
+            );
+            for p in &report.created {
+                println!("  + {}", p.display());
+            }
+            for p in &report.updated {
+                println!("  ~ {}", p.display());
+            }
+            for p in &report.removed {
+                println!("  - {}", p.display());
+            }
+            if report.unchanged > 0 {
+                println!("  {} unchanged", plural(report.unchanged, "file"));
+            }
+            for p in &report.stale {
+                println!(
+                    "  ! {} is no longer in the gateway (kept; --prune deletes it)",
+                    p.display()
+                );
+            }
+            if !stack.secrets.is_empty() {
+                println!("{} to provide for each environment, listed in .env.example (values are never exported).", plural(stack.secrets.len(), "secret"));
+            }
+            if !stack.env.is_empty() {
+                println!(
+                    "{} specific to `{env}` written to env/{}.yaml.",
+                    plural(stack.env.len(), "value"),
+                    crate::stack::file_name(&env)
+                );
+            }
+            for n in &stack.notes {
+                println!("note: {n}");
+            }
+            for (kind, field) in &stack.unknown {
+                println!("warning: {kind}.{field} is not exported yet; this tide may be older than the gateway");
+            }
             Ok(())
         }
 
@@ -2157,5 +2249,13 @@ fn execute_key_subcommand(action: KeyCommand, cfg: &ResolvedConfig) -> Result<()
             }
             Ok(())
         }
+    }
+}
+
+fn plural(n: usize, word: &str) -> String {
+    if n == 1 {
+        format!("1 {word}")
+    } else {
+        format!("{n} {word}s")
     }
 }

@@ -11,6 +11,7 @@ mod markdown;
 mod mcp_catalog;
 mod os_tools;
 mod protocol;
+mod stack;
 mod state;
 mod terminal_guard;
 mod tui;
