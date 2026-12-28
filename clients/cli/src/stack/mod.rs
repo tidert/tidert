@@ -557,7 +557,8 @@ pub async fn call_held(
             ));
         }
         let write = !matches!(method, reqwest::Method::GET | reqwest::Method::HEAD);
-        if holder.is_some() && write && !checked {
+        let lock_route = url.trim_end_matches('/').ends_with("/admin/stack/lock");
+        if holder.is_some() && write && !checked && !lock_route {
             return Err(fail(
                 format!("{label}: the gateway did not check this apply's hold, so another apply could run at the same time; this gateway is older than the hold or does not pass the {LOCK_HEADER} header on. Stopped."),
                 Some(code),
@@ -722,6 +723,23 @@ mod tests {
             false
         ))
         .is_ok());
+    }
+
+    #[test]
+    fn a_renewal_is_itself_the_check_of_the_hold() {
+        let (url, _) = scripted(vec![reply("200 OK", "", "{}")]);
+        let http = reqwest::Client::new();
+        let got = run(call_held(
+            &http,
+            reqwest::Method::POST,
+            &format!("{url}/admin/stack/lock"),
+            "POST /admin/stack/lock",
+            "k",
+            Some(&serde_json::json!({"renew": true})),
+            true,
+            Some("ab"),
+        ));
+        assert!(got.is_ok(), "{got:?}");
     }
 
     #[test]

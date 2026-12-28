@@ -207,6 +207,13 @@ try:
     rc, o = run()
     if rc:
         broken("first apply", o)
+    bump(len(git))
+    fault["lag"] = 1.5
+    started = time.time()
+    rc, o = run(url=U)
+    fault["lag"] = 0
+    if rc or time.time() - started < 16:
+        broken(f"an apply that outlives one renewal of its hold (rc={rc}, {time.time() - started:.0f} s)", o)
     end = time.time() + secs
     while time.time() < end and len(bad) < 3:
         x = R.choices(["git", "new", "hand", "kill", "net", "reboot", "two", "force", "killhand", "race"], [4, 1, 3, 4, 4, 1, 2, 1, 3, 2])[0]
