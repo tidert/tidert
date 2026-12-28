@@ -1390,7 +1390,7 @@ func (e *Engine) runPhases(
 			resp.Content = out
 		}
 
-		unprefixDiscoveryTools(resp.ToolCalls, tools, reachable)
+		unprefixBuiltinTools(resp.ToolCalls, tools, reachable)
 		canonicalizeToolCallNames(resp.ToolCalls, tools)
 		matchArgumentTypes(resp.ToolCalls, tools, reachable)
 
