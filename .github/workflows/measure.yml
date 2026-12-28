@@ -1,0 +1,24 @@
+name: Measure
+on:
+  push:
+    branches: ["test/waiting-proof"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [3346271d1ba250043108dd52fc7c25556d438d54, fix/waiting-is-not-failed]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - run: git fetch origin fix/waiting-is-not-failed && git checkout FETCH_HEAD -- runtime/internal/infrastructure/telemetry/turntrace/turntrace_test.go
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+          cache-dependency-path: runtime/go.sum
+      - run: go test -C runtime -race -count=1 -run TestTurnTrace -v ./internal/infrastructure/telemetry/turntrace/
