@@ -34,6 +34,8 @@ var sqliteColumns = []struct{ table, column, decl string }{
 	{"gateway_credential_categories", "out_of_credit_block_s", "INTEGER NOT NULL DEFAULT 3600"},
 	{"gateway_usage_events", "latency_ns", "INTEGER"},
 	{"gateway_usage_events", "first_token_ns", "INTEGER"},
+	{"gateway_stack_applied", "pending", "INTEGER NOT NULL DEFAULT 0"},
+	{"gateway_stack_applied", "expected_fingerprint", "TEXT NOT NULL DEFAULT ''"},
 }
 
 func ensureSQLiteColumns(ctx context.Context, p *Pool) error {

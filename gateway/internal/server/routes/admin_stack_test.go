@@ -96,15 +96,16 @@ func TestListCredentials_NamesEveryFieldOfAKeyAndNoValue(t *testing.T) {
 	if _, err := h.DB.Exec(ctx, `INSERT INTO gateway_providers (slug, name) VALUES ('p', 'P')`); err != nil {
 		t.Fatal(err)
 	}
-	for id, secret := range map[string]string{
+	for label, secret := range map[string]string{
 		"c1": `{"value":"sk-one"}`,
 		"c2": `{"access_token":"at-two","refresh_token":"rt-two","client_id":"ci-two"}`,
 	} {
+		id := map[string]string{"c1": "00000000-0000-4000-8000-0000000000c1", "c2": "00000000-0000-4000-8000-0000000000c2"}[label]
 		enc, err := cipher.Encrypt(secret)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := h.DB.Exec(ctx, `INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ($1, 'p', $1, $2, 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`, id, enc); err != nil {
+		if _, err := h.DB.Exec(ctx, `INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ($1, 'p', $2, $3, 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`, id, label, enc); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -118,7 +119,7 @@ func TestListCredentials_NamesEveryFieldOfAKeyAndNoValue(t *testing.T) {
 	}
 	var got struct {
 		Rows []struct {
-			ID     string            `json:"id"`
+			Label  string            `json:"label"`
 			Fields map[string]string `json:"masked_fields"`
 		} `json:"rows"`
 	}
@@ -132,8 +133,8 @@ func TestListCredentials_NamesEveryFieldOfAKeyAndNoValue(t *testing.T) {
 			names = append(names, k)
 		}
 		sort.Strings(names)
-		if strings.Join(names, ",") != want[row.ID] {
-			t.Fatalf("%s lists fields %v, want %s", row.ID, names, want[row.ID])
+		if strings.Join(names, ",") != want[row.Label] {
+			t.Fatalf("%s lists fields %v, want %s", row.Label, names, want[row.Label])
 		}
 	}
 }
@@ -180,8 +181,17 @@ func TestStackLock_OneApplyAtATimeUntilItEndsOrExpires(t *testing.T) {
 	if w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300}`, ""); w.Code != 200 {
 		t.Fatalf("an expired lock is taken over: %d %s", w.Code, w.Body)
 	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"ci@runner-1","ttl_seconds":300,"renew":true}`, ""); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "stack_lock_lost") {
+		t.Fatalf("a hold taken over must not be renewed by its old holder: %d %s", w.Code, w.Body)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300,"renew":true}`, ""); w.Code != 200 {
+		t.Fatalf("renew by the holder: %d %s", w.Code, w.Body)
+	}
 	if w := lockCall(h, http.MethodDelete, "", b); w.Code != 204 {
 		t.Fatalf("release: %d", w.Code)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300,"renew":true}`, ""); w.Code != http.StatusConflict {
+		t.Fatalf("a released hold must not come back by a renewal: %d %s", w.Code, w.Body)
 	}
 	if w := lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"ci@runner-1","ttl_seconds":300}`, ""); w.Code != 200 {
 		t.Fatalf("free after release: %d %s", w.Code, w.Body)
@@ -199,10 +209,10 @@ func TestStackLock_OneApplyAtATimeUntilItEndsOrExpires(t *testing.T) {
 
 func TestStackApplied_KeepsAnOpenIntent(t *testing.T) {
 	h := stackHandler(t)
-	if w := stackCall(h, http.MethodPut, `{"objects":{"plans/pro":{"source":"aaaaaaaa","live":"bbbbbbbb","pending":true}}}`); w.Code != 200 {
+	if w := stackCall(h, http.MethodPut, `{"objects":{"plans/pro":{"source":"aaaaaaaa","live":"bbbbbbbb","pending":true,"expected":"dddddddd"}}}`); w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	if w := stackCall(h, http.MethodGet, ""); !strings.Contains(w.Body.String(), `"pending":true`) {
+	if w := stackCall(h, http.MethodGet, ""); !strings.Contains(w.Body.String(), `"pending":true`) || !strings.Contains(w.Body.String(), `"expected":"dddddddd"`) {
 		t.Fatalf("%s", w.Body)
 	}
 	stackCall(h, http.MethodPut, `{"objects":{"plans/pro":{"source":"aaaaaaaa","live":"cccccccc"}}}`)
@@ -254,7 +264,7 @@ func TestArchiveProvider_KeepsAProviderThatArchivedModelsStillNeed(t *testing.T)
 	ctx := context.Background()
 	for _, q := range []string{
 		`INSERT INTO gateway_providers (slug, name) VALUES ('old', 'Old'), ('empty', 'Empty')`,
-		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('k-old', 'old', 'main', X'00', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
+		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('00000000-0000-4000-8000-00000000001d', 'old', 'main', '', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
 		`INSERT INTO gateway_models (alias, provider_slug, real_model_id, archived_at) VALUES ('legacy', 'old', 'legacy-1', CURRENT_TIMESTAMP)`,
 	} {
 		if _, err := h.DB.Exec(ctx, q); err != nil {
@@ -301,9 +311,9 @@ func TestArchiveProvider_RefusesWhileAnotherProvidersModelRoutesThroughIt(t *tes
 	ctx := context.Background()
 	for _, q := range []string{
 		`INSERT INTO gateway_providers (slug, name) VALUES ('a', 'A'), ('b', 'B')`,
-		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('kb', 'b', 'main', X'00', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
+		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('00000000-0000-4000-8000-00000000000b', 'b', 'main', '', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
 		`INSERT INTO gateway_models (alias, provider_slug, real_model_id) VALUES ('m-a', 'a', 'm')`,
-		`INSERT INTO gateway_routes (id, model_alias, credential_id, priority, provider_slug, real_model_id, compat) VALUES ('r1', 'm-a', 'kb', 1, 'b', 'm', 'openai')`,
+		`INSERT INTO gateway_routes (id, model_alias, credential_id, priority, provider_slug, real_model_id, compat) VALUES ('00000000-0000-4000-8000-000000000001', 'm-a', '00000000-0000-4000-8000-00000000000b', 1, 'b', 'm', 'openai')`,
 	} {
 		if _, err := h.DB.Exec(ctx, q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -334,5 +344,42 @@ func TestPutPlan_ADeletedPlanIsNotFound(t *testing.T) {
 	h.PutPlan(w, r)
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestStackFence_AWriteFromAnApplyThatLostItsHoldIsRefused(t *testing.T) {
+	h := stackHandler(t)
+	a := strings.Repeat("a", 32)
+	b := strings.Repeat("b", 32)
+	reached := 0
+	fenced := h.Fence(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached++ }))
+	call := func(method, holder string) int {
+		r := httptest.NewRequest(method, "/admin/quota/plans/pro", strings.NewReader(`{}`))
+		if holder != "" {
+			r.Header.Set(StackLockHeader, holder)
+		}
+		w := httptest.NewRecorder()
+		fenced.ServeHTTP(w, r)
+		return w.Code
+	}
+	if call(http.MethodPut, "") != 200 || reached != 1 {
+		t.Fatal("a write without the header is untouched")
+	}
+	if code := call(http.MethodPut, a); code != http.StatusConflict {
+		t.Fatalf("no hold at all: %d", code)
+	}
+	lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"x","ttl_seconds":300}`, "")
+	if call(http.MethodPut, a) != 200 || reached != 2 {
+		t.Fatal("the holder writes")
+	}
+	if _, err := h.DB.Exec(context.Background(), `UPDATE gateway_stack_lock SET expires_at_ns = 1`); err != nil {
+		t.Fatal(err)
+	}
+	lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"y","ttl_seconds":300}`, "")
+	if code := call(http.MethodPut, a); code != http.StatusConflict || reached != 2 {
+		t.Fatalf("the old holder must be refused once another took over: %d", code)
+	}
+	if call(http.MethodGet, a) != 200 {
+		t.Fatal("reads are never fenced")
 	}
 }

@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"errors"
+	"github.com/jackc/pgx/v5"
 	"net/http"
 	"regexp"
 	"strings"
@@ -22,9 +24,10 @@ const (
 var stackFingerprint = regexp.MustCompile(`^[0-9a-f]{8,128}$`)
 
 type stackTrace struct {
-	Source  string `json:"source"`
-	Live    string `json:"live"`
-	Pending bool   `json:"pending"`
+	Source   string `json:"source"`
+	Live     string `json:"live"`
+	Pending  bool   `json:"pending"`
+	Expected string `json:"expected,omitempty"`
 }
 
 type stackAppliedWrite struct {
@@ -50,7 +53,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending
+		SELECT object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending, expected_fingerprint
 		FROM gateway_stack_applied ORDER BY object`)
 	if err != nil {
 		writeDBError(w, r, err)
@@ -59,10 +62,10 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	objects := map[string]any{}
 	for rows.Next() {
-		var object, source, live, revision, by string
+		var object, source, live, revision, by, expected string
 		var at int64
 		var pending bool
-		if err := rows.Scan(&object, &source, &live, &revision, &by, &at, &pending); err != nil {
+		if err := rows.Scan(&object, &source, &live, &revision, &by, &at, &pending, &expected); err != nil {
 			writeDBError(w, r, err)
 			return
 		}
@@ -73,6 +76,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 			"applied_by": by,
 			"applied_at": time.Unix(0, at).UTC().Format(time.RFC3339),
 			"pending":    pending,
+			"expected":   expected,
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -104,7 +108,7 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, errPayload("invalid_object", "object names are <kind>/<name>, up to 300 characters: "+name))
 			return
 		}
-		if !stackFingerprint.MatchString(t.Source) || !stackFingerprint.MatchString(t.Live) {
+		if !stackFingerprint.MatchString(t.Source) || !stackFingerprint.MatchString(t.Live) || (t.Expected != "" && !stackFingerprint.MatchString(t.Expected)) {
 			writeJSON(w, http.StatusBadRequest, errPayload("invalid_fingerprint", "fingerprints are 8 to 128 lowercase hex characters: "+name))
 			return
 		}
@@ -128,16 +132,17 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback(r.Context()) }()
 	for name, t := range body.Objects {
 		if _, err := tx.Exec(r.Context(), `
-			INSERT INTO gateway_stack_applied (object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)
+			INSERT INTO gateway_stack_applied (object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending, expected_fingerprint)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 			ON CONFLICT (object) DO UPDATE SET
 			    source_fingerprint = EXCLUDED.source_fingerprint,
 			    live_fingerprint = EXCLUDED.live_fingerprint,
 			    revision = EXCLUDED.revision,
 			    applied_by = EXCLUDED.applied_by,
 			    applied_at_ns = EXCLUDED.applied_at_ns,
-			    pending = EXCLUDED.pending`,
-			name, t.Source, t.Live, body.Revision, by, now, t.Pending); err != nil {
+			    pending = EXCLUDED.pending,
+			    expected_fingerprint = EXCLUDED.expected_fingerprint`,
+			name, t.Source, t.Live, body.Revision, by, now, t.Pending, t.Expected); err != nil {
 			writeDBError(w, r, err)
 			return
 		}
@@ -167,6 +172,7 @@ type stackLockWrite struct {
 	Holder     string `json:"holder"`
 	Label      string `json:"label"`
 	TTLSeconds int    `json:"ttl_seconds"`
+	Renew      bool   `json:"renew"`
 }
 
 func (h *AdminStackHandler) lockState(r *http.Request) (map[string]any, error) {
@@ -206,7 +212,21 @@ func (h *AdminStackHandler) TakeLock(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	expires := now.Add(time.Duration(body.TTLSeconds) * time.Second).UnixNano()
-	tag, err := h.DB.Exec(r.Context(), `
+	if body.Renew {
+		tag, err := h.DB.Exec(r.Context(), `UPDATE gateway_stack_lock SET expires_at_ns = $2 WHERE name = 'apply' AND holder = $1`, body.Holder, expires)
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			writeJSON(w, http.StatusConflict, errPayload("stack_lock_lost", "this apply no longer holds the gateway: its hold ended and another apply may have run since"))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"expires_at": time.Unix(0, expires).UTC().Format(time.RFC3339)})
+		return
+	}
+	for attempt := 0; ; attempt++ {
+		tag, err := h.DB.Exec(r.Context(), `
 		INSERT INTO gateway_stack_lock (name, holder, label, acquired_at_ns, expires_at_ns)
 		VALUES ('apply', $1, $2, $3, $4)
 		ON CONFLICT (name) DO UPDATE SET
@@ -215,13 +235,18 @@ func (h *AdminStackHandler) TakeLock(w http.ResponseWriter, r *http.Request) {
 		    acquired_at_ns = CASE WHEN gateway_stack_lock.holder = EXCLUDED.holder THEN gateway_stack_lock.acquired_at_ns ELSE EXCLUDED.acquired_at_ns END,
 		    expires_at_ns = EXCLUDED.expires_at_ns
 		WHERE gateway_stack_lock.holder = EXCLUDED.holder OR gateway_stack_lock.expires_at_ns < $3`,
-		body.Holder, body.Label, now.UnixNano(), expires)
-	if err != nil {
-		writeDBError(w, r, err)
-		return
-	}
-	if tag.RowsAffected() == 0 {
+			body.Holder, body.Label, now.UnixNano(), expires)
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		if tag.RowsAffected() > 0 {
+			break
+		}
 		state, err := h.lockState(r)
+		if errors.Is(err, pgx.ErrNoRows) && attempt < 5 {
+			continue
+		}
 		if err != nil {
 			writeDBError(w, r, err)
 			return
@@ -257,4 +282,27 @@ func validStackText(s string) bool {
 		}
 	}
 	return true
+}
+
+const StackLockHeader = "Tide-Stack-Lock"
+
+func (h *AdminStackHandler) Fence(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		holder := r.Header.Get(StackLockHeader)
+		if holder == "" || r.Method == http.MethodGet || r.Method == http.MethodHead || r.URL.Path == "/admin/stack/lock" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		var current string
+		err := h.DB.QueryRow(r.Context(), `SELECT holder FROM gateway_stack_lock WHERE name = 'apply'`).Scan(&current)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			writeDBError(w, r, err)
+			return
+		}
+		if current != holder {
+			writeJSON(w, http.StatusConflict, errPayload("stack_lock_lost", "this apply no longer holds the gateway: its hold ended and another apply may have run since"))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

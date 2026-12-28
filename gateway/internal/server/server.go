@@ -485,6 +485,7 @@ func New(cfg config.Config, deps Deps) *Server {
 			// so peer instances reload their caches within milliseconds
 			// (the 30 s periodic refresh remains as the safety net).
 			pr.Use(mw.NotifyOnWrite(deps.DB))
+			pr.Use(stackRoutes.Fence)
 			pr.Get("/admin/providers", adminRoutes.ListProviders)
 			if setup != nil {
 				pr.Get("/admin/setup", setup.State)

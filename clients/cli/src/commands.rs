@@ -971,58 +971,71 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             yes,
         } => {
             let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
-            let run = stack_plan(cfg, &target, &env, gateway, force).await?;
+            let run = stack_plan(cfg, &target, &env, gateway.clone(), force).await?;
             let gateway_url = run.gateway_url.clone();
             print_stack_plan(&gateway_url, &env, &run.plan);
-            if !run.plan.conflicts.is_empty() {
-                return Err(format!(
-                    "Not applied: {} changed both in git and in the gateway. Keep the gateway's with `tide export --env {env}`, or git's with --force.",
-                    plural(run.plan.conflicts.len(), "object")
-                ));
-            }
+            refuse_conflicts(&run.plan, &env)?;
             let exec = crate::stack::plan::Executor {
                 http: &run.http,
                 base: gateway_url.clone(),
                 admin_key: &run.admin_key,
+                holder: None,
             };
             let traced = run.plan.trace != crate::stack::plan::TraceState::Unsupported;
             let revision = crate::stack::plan::git_revision(&target);
-            if run.plan.is_empty() {
-                if traced {
-                    crate::stack::plan::record_trace(&run.plan, &exec, &revision, 0).await?;
-                }
-                return Ok(());
-            }
             let secrets = crate::stack::project::Secrets::load(&target, &env);
-            if !yes {
-                use std::io::{IsTerminal, Write};
-                if !std::io::stdin().is_terminal() {
-                    return Err("Not applied: pass --yes to apply without a prompt.".into());
+            if !traced {
+                if run.plan.is_empty() {
+                    return Ok(());
                 }
-                print!(
-                    "Apply {} to {gateway_url}? [y/N] ",
-                    plural(run.plan.actions.len(), "change")
-                );
-                let _ = std::io::stdout().flush();
-                let mut answer = String::new();
-                let _ = std::io::stdin().read_line(&mut answer);
-                if !matches!(answer.trim(), "y" | "Y" | "yes") {
-                    return Err("Not applied.".into());
-                }
+                confirm_apply(&run.plan, &gateway_url, yes)?;
+                return apply_stack(&run, &exec, &secrets, &revision, false, None).await;
+            }
+            if !run.plan.is_empty() {
+                confirm_apply(&run.plan, &gateway_url, yes)?;
             }
             let lock = crate::stack::plan::Lock::new();
-            let locked = traced
-                && exec
-                    .take_lock_waiting(&lock, std::time::Duration::from_secs(wait))
-                    .await?;
-            let outcome = apply_stack(
-                &run,
-                &exec,
-                &secrets,
-                &revision,
-                traced,
-                locked.then_some(&lock),
-            )
+            let locked = exec
+                .take_lock_waiting(&lock, std::time::Duration::from_secs(wait))
+                .await?;
+            let outcome = async {
+                let fresh = stack_plan(cfg, &target, &env, gateway, force).await?;
+                let fresh_exec = crate::stack::plan::Executor {
+                    http: &fresh.http,
+                    base: gateway_url.clone(),
+                    admin_key: &fresh.admin_key,
+                    holder: locked.then(|| lock.holder.clone()),
+                };
+                if crate::stack::plan::render(&fresh.plan) != crate::stack::plan::render(&run.plan)
+                    || fresh.plan.resumed != run.plan.resumed
+                {
+                    println!("The gateway changed before this apply could start; the plan is now:");
+                    print_stack_plan(&gateway_url, &env, &fresh.plan);
+                    refuse_conflicts(&fresh.plan, &env)?;
+                    if !fresh.plan.is_empty() {
+                        confirm_apply(&fresh.plan, &gateway_url, yes)?;
+                    }
+                }
+                if fresh.plan.is_empty() {
+                    return crate::stack::plan::record_trace(
+                        &fresh.plan,
+                        &fresh_exec,
+                        &revision,
+                        0,
+                    )
+                    .await
+                    .map(|_| ());
+                }
+                apply_stack(
+                    &fresh,
+                    &fresh_exec,
+                    &secrets,
+                    &revision,
+                    true,
+                    locked.then_some(&lock),
+                )
+                .await
+            }
             .await;
             if locked {
                 if let Err(e) = exec.release_lock(&lock).await {
@@ -2469,6 +2482,42 @@ async fn stack_plan(
         http,
         plan,
     })
+}
+
+fn refuse_conflicts(plan: &crate::stack::plan::Plan, env: &str) -> Result<(), String> {
+    if plan.conflicts.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "Not applied: {} changed both in git and in the gateway. Keep the gateway's with `tide export --env {env}`, or git's with --force.",
+        plural(plan.conflicts.len(), "object")
+    ))
+}
+
+fn confirm_apply(
+    plan: &crate::stack::plan::Plan,
+    gateway_url: &str,
+    yes: bool,
+) -> Result<(), String> {
+    use std::io::{IsTerminal, Write};
+    if yes {
+        return Ok(());
+    }
+    if !std::io::stdin().is_terminal() {
+        return Err("Not applied: pass --yes to apply without a prompt.".into());
+    }
+    print!(
+        "Apply {} to {gateway_url}? [y/N] ",
+        plural(plan.actions.len(), "change")
+    );
+    let _ = std::io::stdout().flush();
+    let mut answer = String::new();
+    let _ = std::io::stdin().read_line(&mut answer);
+    if matches!(answer.trim(), "y" | "Y" | "yes") {
+        Ok(())
+    } else {
+        Err("Not applied.".into())
+    }
 }
 
 async fn apply_stack(

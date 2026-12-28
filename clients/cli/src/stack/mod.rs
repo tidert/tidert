@@ -266,6 +266,7 @@ pub fn write(dir: &Path, stack: &Stack, prune: bool) -> Result<WriteReport, Stri
     keep_secret_names(dir, &mut stack);
     let stack = &stack;
     let files = render(stack)?;
+    remove_left_temp_files(dir);
     let mut report = WriteReport::default();
     for (rel, content) in &files {
         let path = dir.join(rel);
@@ -395,8 +396,37 @@ fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
             .map_err(|e| format!("Cannot create {}: {e}", parent.display()))?;
     }
     let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
-    std::fs::write(&tmp, content).map_err(|e| format!("Cannot write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("Cannot write {}: {e}", path.display()))
+    let written = std::fs::write(&tmp, content)
+        .map_err(|e| format!("Cannot write {}: {e}", tmp.display()))
+        .and_then(|_| {
+            std::fs::rename(&tmp, path).map_err(|e| format!("Cannot write {}: {e}", path.display()))
+        });
+    if written.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    written
+}
+
+fn is_temp_file(name: &str) -> bool {
+    name.rsplit_once(".tmp-")
+        .is_some_and(|(_, pid)| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn remove_left_temp_files(dir: &Path) {
+    let mut dirs = vec![dir.to_path_buf(), dir.join("env")];
+    dirs.extend(KIND_DIRS.iter().map(|k| dir.join("stack").join(k)));
+    for d in dirs {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if entry.file_type().is_ok_and(|t| t.is_file()) && is_temp_file(&name.to_string_lossy())
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -445,9 +475,26 @@ pub async fn call(
     body: Option<&Value>,
     idempotent: bool,
 ) -> Result<Value, CallError> {
+    call_held(http, method, url, label, admin_key, body, idempotent, None).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn call_held(
+    http: &reqwest::Client,
+    method: reqwest::Method,
+    url: &str,
+    label: &str,
+    admin_key: &str,
+    body: Option<&Value>,
+    idempotent: bool,
+    holder: Option<&str>,
+) -> Result<Value, CallError> {
     let mut attempt = 0;
     loop {
         let mut req = http.request(method.clone(), url).bearer_auth(admin_key);
+        if let Some(holder) = holder {
+            req = req.header("Tide-Stack-Lock", holder);
+        }
         if let Some(b) = body {
             req = req.json(b);
         }
@@ -553,6 +600,19 @@ pub async fn fetch_gateway(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_export_removes_what_a_killed_one_left_behind() {
+        let dir = std::env::temp_dir().join(format!("tide-tmp-{}", std::process::id()));
+        let plans = dir.join("stack/plans");
+        std::fs::create_dir_all(&plans).unwrap();
+        std::fs::write(plans.join("pro.tmp-4242"), "half").unwrap();
+        std::fs::write(plans.join("notes.tmp-draft"), "mine").unwrap();
+        remove_left_temp_files(&dir);
+        assert!(!plans.join("pro.tmp-4242").exists());
+        assert!(plans.join("notes.tmp-draft").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn scripted(
         answers: Vec<&'static str>,

@@ -1,6 +1,7 @@
 import http.client
 import http.server
 import json
+import sqlite3
 import os
 import random
 import shutil
@@ -88,6 +89,9 @@ class H(http.server.BaseHTTPRequestHandler):
             fault["n"] += 1
             hit = fault["n"] == fault["at"]
             md = fault["mode"]
+            lag = fault.get("lag", 0)
+        if lag and s.command != "GET":
+            time.sleep(lag)
         if hit and md in ("502", "429"):
             s.send_response(int(md))
             s.send_header("retry-after", "0")
@@ -112,7 +116,7 @@ class H(http.server.BaseHTTPRequestHandler):
             s.connection.close()
             return
         s.send_response(r.status)
-        s.send_header("content-type", r.getheader("content-type") or "application/json")
+        s.send_header("content-type", "application/json")
         s.send_header("content-length", str(len(d)))
         s.end_headers()
         s.wfile.write(d)
@@ -149,8 +153,33 @@ def run(*a, url=G):
     return p.returncode, p.stdout + p.stderr
 
 
-def background():
-    return subprocess.Popen([X + "/tide", "apply", D, "--gateway", G, "--yes"], env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+def background(url=G):
+    return subprocess.Popen([X + "/tide", "apply", D, "--gateway", url, "--yes"], env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+
+def expire():
+    if DB.startswith("postgres"):
+        subprocess.run(["psql", DB, "-qc", "UPDATE gateway_stack_lock SET expires_at_ns = 1"], check=False, capture_output=True)
+        return
+    try:
+        c = sqlite3.connect(f"{S}/gateway.db", timeout=10)
+        c.execute("UPDATE gateway_stack_lock SET expires_at_ns = 1")
+        c.commit()
+        c.close()
+    except sqlite3.Error as e:
+        log.append(f"expire {e}")
+
+
+def killed_midway():
+    fault["lag"] = 0.03
+    p = background(U)
+    time.sleep(R.random() * 0.6)
+    p.kill()
+    p.wait()
+    fault["lag"] = 0
+    time.sleep(0.05)
+    expire()
+    return p.returncode
 
 
 def note(x):
@@ -178,7 +207,7 @@ try:
         broken("first apply", o)
     end = time.time() + secs
     while time.time() < end and len(bad) < 3:
-        x = R.choices(["git", "new", "hand", "kill", "net", "reboot", "two", "force"], [4, 1, 3, 4, 4, 1, 2, 1])[0]
+        x = R.choices(["git", "new", "hand", "kill", "net", "reboot", "two", "force", "killhand", "race"], [4, 1, 3, 4, 4, 1, 2, 1, 3, 2])[0]
         if x == "git":
             bump(R.randint(1, 6))
             note("git")
@@ -194,12 +223,8 @@ try:
                 hand[n] = v
                 note(f"hand {n}")
         elif x == "kill":
-            bump(R.randint(2, 12))
-            p = background()
-            time.sleep(R.random() * 0.05)
-            p.kill()
-            p.wait()
-            note(f"kill rc={p.returncode}")
+            bump(R.randint(3, 12))
+            note(f"kill rc={killed_midway()}")
             if R.random() < 0.5:
                 bump(R.randint(1, 5))
                 note("git")
@@ -218,12 +243,49 @@ try:
             g.wait()
             g = start()
             p.wait(300)
+            expire()
             note("reboot")
         elif x == "two":
             bump(R.randint(1, 8))
             ps = [background() for _ in (1, 2)]
             [p.wait(300) for p in ps]
             note("two")
+        elif x == "killhand":
+            bump(R.randint(3, 12))
+            killed_midway()
+            n = R.choice(sorted(git))
+            if n in live():
+                v = R.randint(10**7, 10**8)
+                api("PUT", f"{G}/admin/quota/plans/{n}", {"quota_def": {"requests": {"per_day": {"limit": v, "reset": "fixed_daily"}}}})
+                hand[n] = v
+            note(f"killhand {n}")
+        elif x == "race" and not hand:
+            other = {n: (git[n] if i % 2 else R.randint(1, 10**6)) for i, n in enumerate(sorted(git))}
+            D2 = f"{S}/q"
+            shutil.rmtree(D2, ignore_errors=True)
+            shutil.copytree(D, D2)
+            for n, l in other.items():
+                w(f"{D2}/stack/plans/{n}.yaml", f"id: {n}\nname: {n}\nquota_def:\n  requests:\n    per_day:\n      limit: {l}\n      reset: fixed_daily\n")
+            bump(len(git))
+            fault["lag"] = 0.05
+            first = background(U)
+            time.sleep(0.25 + R.random() * 0.2)
+            second = subprocess.Popen([X + "/tide", "apply", D2, "--gateway", G, "--yes"], env=env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True)
+            first.wait(300)
+            fault["lag"] = 0
+            o, _ = second.communicate(timeout=300)
+            L = live()
+            mine = all(L.get(n) == git[n] for n in git)
+            theirs = all(L.get(n) == other[n] for n in other)
+            if not (mine or theirs):
+                broken("two applies of different files left a mix of both", o)
+            elif theirs and not mine:
+                git.update(other)
+                save()
+            note("race")
+            if not (mine or theirs):
+                run("--force")
+                continue
         elif x == "force":
             run("--force")
             note("force")

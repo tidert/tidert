@@ -4004,12 +4004,19 @@ Run `tide diff` again: it answers `Nothing to change`.
 - **A stopped apply is finished by the next one.** Before its first change,
   `tide apply` writes in the gateway which objects it is about to change.
   If it is killed, for example by a cancelled CI job, the next `tide apply`
-  says so and the files win for those objects: no false conflict.
+  says so and the files win for those objects: no false conflict. An
+  object somebody changed by hand after the kill is a conflict, never
+  overwritten without `--force`.
 - **One apply at a time.** `tide apply` holds the gateway while it works. A
   second one says who holds it and waits for it, two minutes at most by
   default (`--wait <seconds>`, `--wait 0` to stop at once). A hold ends one
   minute after its last sign of life, so an apply that was killed never
-  blocks the next one for longer.
+  blocks the next one for longer. Once it holds the gateway, `tide apply`
+  plans again: if the gateway changed meanwhile, it shows the new plan and
+  asks again (with `--yes`, it goes on unless there is a conflict). An
+  apply that loses its hold, for example on a laptop that slept, stops
+  before its next change, and the gateway refuses any change it still
+  sends.
 
 ## Changes made in the gateway
 

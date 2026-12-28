@@ -113,6 +113,7 @@ pub struct TraceEntry {
     pub source: String,
     pub live: String,
     pub pending: bool,
+    pub expected: Option<String>,
 }
 
 impl TraceEntry {
@@ -122,6 +123,7 @@ impl TraceEntry {
             source: source.to_string(),
             live: live.to_string(),
             pending: false,
+            expected: None,
         }
     }
 }
@@ -212,7 +214,15 @@ fn decide(
         return Decision::Apply;
     };
     if entry.pending {
-        return Decision::Apply;
+        let now = live.map(fingerprint);
+        let untouched = now.as_deref() == Some(entry.live.as_str());
+        let landed = entry.expected.is_some() && now == entry.expected;
+        let unknown = entry.live == NO_LIVE || entry.expected.is_none();
+        return if untouched || landed || unknown {
+            Decision::Apply
+        } else {
+            Decision::Conflict
+        };
     }
     let git_changed = source.map(fingerprint).as_deref() != Some(entry.source.as_str());
     let gateway_changed = live.map(fingerprint).as_deref() != Some(entry.live.as_str());
@@ -233,7 +243,7 @@ struct Ctx<'a> {
 fn merge(plan: &mut Plan, sub: Plan, id: String, ctx: &Ctx) {
     plan.only_live.extend(sub.only_live);
     let entry = ctx.trace.and_then(|t| t.get(&id));
-    if entry.is_some_and(|e| e.pending) {
+    if entry.is_some_and(|e| e.pending) && !sub.actions.is_empty() {
         plan.resumed.push(id.clone());
     }
     if sub.actions.is_empty() {
@@ -460,6 +470,72 @@ fn changes(desired: &Map<String, Value>, live: &Value, skip: &[&str]) -> Vec<Fie
     out
 }
 
+const QUOTA_METRICS: &[&str] = &[
+    "requests",
+    "tokens_total",
+    "tokens_input",
+    "tokens_output",
+    "cost_usd",
+    "messages",
+    "audio_seconds",
+    "transcriptions",
+];
+
+const QUOTA_RESETS: &[(&str, &str)] = &[
+    ("per_minute", "fixed"),
+    ("per_hour", "fixed"),
+    ("per_day", "fixed_daily"),
+    ("per_week", "fixed_weekly"),
+    ("per_month", "fixed_monthly"),
+];
+
+fn normalize_quota_def(def: &mut Value) {
+    let Some(top) = def.as_object_mut() else {
+        return;
+    };
+    let mut scopes: Vec<&mut Map<String, Value>> = Vec::new();
+    let (models, rest): (Vec<_>, Vec<_>) =
+        top.iter_mut().partition(|(k, _)| k.as_str() == "models");
+    for (_, m) in models {
+        if let Some(m) = m.as_object_mut() {
+            scopes.extend(m.values_mut().filter_map(Value::as_object_mut));
+        }
+    }
+    let mut root = Map::new();
+    for (k, v) in rest {
+        if QUOTA_METRICS.contains(&k.as_str()) {
+            root.insert(k.clone(), v.clone());
+        }
+    }
+    for scope in scopes {
+        normalize_scope(scope);
+    }
+    normalize_scope(&mut root);
+    for (k, v) in root {
+        top.insert(k, v);
+    }
+}
+
+fn normalize_scope(scope: &mut Map<String, Value>) {
+    for metric in QUOTA_METRICS {
+        let Some(windows) = scope.get_mut(*metric).and_then(Value::as_object_mut) else {
+            continue;
+        };
+        for (window, reset) in QUOTA_RESETS {
+            match windows.get_mut(*window) {
+                Some(Value::Number(n)) => {
+                    let limit = Value::Number(n.clone());
+                    windows.insert(window.to_string(), json!({"limit": limit, "reset": reset}));
+                }
+                Some(Value::Object(rule)) if !rule.contains_key("reset") => {
+                    rule.insert("reset".to_string(), json!(reset));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 pub fn build(project: &Project, snapshot: &Snapshot) -> Result<Plan, String> {
     build_with(project, snapshot, None, false)
@@ -471,7 +547,14 @@ pub fn build_with(
     trace: Option<&Trace>,
     force: bool,
 ) -> Result<Plan, String> {
-    let desired = resolve_env(project)?;
+    let mut desired = resolve_env(project)?;
+    for ((kind, _), body) in desired.iter_mut() {
+        if kind == "plans" {
+            if let Some(def) = body.get_mut("quota_def") {
+                normalize_quota_def(def);
+            }
+        }
+    }
     let mut live_stack = Stack::live();
     gateway::build(snapshot, &mut live_stack);
     let live = live_stack.objects;
@@ -913,6 +996,7 @@ pub struct Executor<'a> {
     pub http: &'a reqwest::Client,
     pub base: String,
     pub admin_key: &'a str,
+    pub holder: Option<String>,
 }
 
 impl Executor<'_> {
@@ -936,7 +1020,7 @@ impl Executor<'_> {
         idempotent: bool,
     ) -> Result<Value, super::CallError> {
         let label = format!("{method} {}", path.split('?').next().unwrap_or(path));
-        super::call(
+        super::call_held(
             self.http,
             method,
             &format!("{}{path}", self.base),
@@ -944,6 +1028,7 @@ impl Executor<'_> {
             self.admin_key,
             body,
             idempotent,
+            self.holder.as_deref(),
         )
         .await
     }
@@ -987,11 +1072,6 @@ impl Executor<'_> {
                 Err(e) => return Err(e.message),
             }
         }
-    }
-
-    pub async fn take_lock(&self, lock: &Lock) -> Result<bool, String> {
-        self.take_lock_waiting(lock, std::time::Duration::ZERO)
-            .await
     }
 
     pub async fn take_lock_waiting(
@@ -1044,6 +1124,20 @@ impl Executor<'_> {
                 }
                 Err(e) => return Err(e.message),
             }
+        }
+    }
+
+    pub async fn renew_lock(&self, lock: &Lock) -> Result<(), String> {
+        let body = json!({"holder": lock.holder, "label": lock.label, "ttl_seconds": LOCK_TTL_SECONDS, "renew": true});
+        match self
+            .call(reqwest::Method::POST, "/admin/stack/lock", Some(&body), true)
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(e) if e.status == Some(409) => Err(
+                "This apply lost its hold on the gateway (it was paused for longer than its hold, and another apply may have run since). It stopped before changing anything else; run `tide diff` to see where the gateway stands, then `tide apply` again.".to_string(),
+            ),
+            Err(e) => Err(e.message),
         }
     }
 
@@ -1101,12 +1195,14 @@ pub async fn fetch_trace(
                 .get("pending")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            let expected = get("expected").filter(|e| !e.is_empty());
             trace.insert(
                 id.clone(),
                 TraceEntry {
                     source,
                     live,
                     pending,
+                    expected,
                 },
             );
         }
@@ -1206,7 +1302,12 @@ pub fn intent_entries(plan: &Plan) -> Map<String, Value> {
             .get(&id)
             .cloned()
             .unwrap_or_else(|| NO_LIVE.to_string());
-        objects.insert(id, json!({"source": source, "live": live, "pending": true}));
+        let single = plan.actions.iter().filter(|a| action_id(a) == id).count() == 1;
+        let mut entry = json!({"source": source, "live": live, "pending": true});
+        if let Some(expected) = expected_after(plan, &id).filter(|_| single) {
+            entry["expected"] = json!(expected);
+        }
+        objects.insert(id, entry);
     }
     objects
 }
@@ -1296,12 +1397,12 @@ pub async fn apply(
     let mut cred_ids: Option<BTreeMap<String, String>> = None;
     let mut applied = 0;
     use reqwest::Method;
-    let mut renewed = std::time::Instant::now();
+    let mut renewed = std::time::SystemTime::now();
     for action in &plan.actions {
         if let Some(lock) = lock {
-            if renewed.elapsed() >= LOCK_RENEW {
-                exec.take_lock(lock).await?;
-                renewed = std::time::Instant::now();
+            if renewed.elapsed().map_or(true, |e| e >= LOCK_RENEW) {
+                exec.renew_lock(lock).await?;
+                renewed = std::time::SystemTime::now();
             }
         }
         let label = match action {
@@ -1510,7 +1611,7 @@ mod tests {
         );
         s.set("models", json!({"rows": [{"alias": "gpt-5", "provider_slug": "openai", "real_model_id": "gpt-5", "kind": "chat", "cost_per_1k_input_tokens": 0.00125, "archived_at": null}]}));
         s.set("routes", json!({"rows": [{"id": "r1", "model_alias": "gpt-5", "credential_id": "c1", "priority": 1, "real_model_id": "gpt-5"}]}));
-        s.set("plans", json!([{"id": "pro", "name": "Pro", "is_default": false, "quota_def": {"requests": {"per_day": {"limit": 20000}}}}, {"id": "legacy", "name": "Legacy"}]));
+        s.set("plans", json!([{"id": "pro", "name": "Pro", "is_default": false, "quota_def": {"requests": {"per_day": {"limit": 20000, "reset": "fixed_daily"}}}}, {"id": "legacy", "name": "Legacy"}]));
         s.set(
             "cost_cap",
             json!({"cap_usd": 300.0, "period": "monthly", "spent_usd": 3}),
@@ -2005,6 +2106,10 @@ mod tests {
                     source: e["source"].as_str().unwrap().into(),
                     live: e["live"].as_str().unwrap().into(),
                     pending: e.get("pending").and_then(Value::as_bool).unwrap_or(false),
+                    expected: e
+                        .get("expected")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
                 },
             );
         }
@@ -2037,10 +2142,7 @@ mod tests {
             "{}",
             render(&retry)
         );
-        assert_eq!(
-            retry.resumed,
-            vec!["models/gpt-5".to_string(), "plans/pro".to_string()]
-        );
+        assert_eq!(retry.resumed, vec!["plans/pro".to_string()]);
         assert!(retry.record.contains(&"models/gpt-5".to_string()));
         assert_eq!(
             retry.actions.iter().map(action_id).collect::<Vec<_>>(),
@@ -2168,5 +2270,43 @@ mod tests {
             text.contains("quota_def.requests.per_day.limit: 20000 → 0 (no limit)"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_short_limit_matches_what_the_gateway_stores() {
+        let (mut project, _) = deployed();
+        let mut live = snapshot();
+        project
+            .objects
+            .get_mut(&("plans".to_string(), "pro".to_string()))
+            .unwrap()["quota_def"] = json!({"requests": {"per_day": 20000}, "tokens_total": {"per_month": {"limit": 5}}, "models": {"m": {"cost_usd": {"per_week": 3}}}});
+        live.set("plans", json!([{"id": "pro", "name": "Pro", "is_default": false, "quota_def": {"requests": {"per_day": {"limit": 20000, "reset": "fixed_daily"}}, "tokens_total": {"per_month": {"limit": 5, "reset": "fixed_monthly"}}, "models": {"m": {"cost_usd": {"per_week": {"limit": 3, "reset": "fixed_weekly"}}}}}}, {"id": "legacy", "name": "Legacy"}]));
+        let plan = build(&project, &live).unwrap();
+        assert!(
+            !plan.actions.iter().any(|a| action_id(a) == "plans/pro"),
+            "{}",
+            render(&plan)
+        );
+    }
+
+    #[test]
+    fn a_hand_change_after_a_killed_apply_is_never_overwritten_silently() {
+        let (project, trace, plan, after) = two_changes();
+        let mut killed = trace.clone();
+        settle(&mut killed, &intent_entries(&plan));
+        let mut touched = after.clone();
+        touched.plans[0]["description"] = json!("fixed by hand");
+        touched.models[0]["max_context_tokens"] = json!(99000);
+        let retry = build_with(&project, &touched, Some(&killed), false).unwrap();
+        let conflicts: Vec<&String> = retry.conflicts.iter().map(|(id, _)| id).collect();
+        assert_eq!(
+            conflicts,
+            vec!["models/gpt-5", "plans/pro"],
+            "{}",
+            render(&retry)
+        );
+        assert!(retry.actions.is_empty(), "{}", render(&retry));
+        let forced = build_with(&project, &touched, Some(&killed), true).unwrap();
+        assert!(forced.conflicts.is_empty() && !forced.actions.is_empty());
     }
 }
