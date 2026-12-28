@@ -867,8 +867,8 @@ export default function Models() {
           />
         </div>
         <TableScroll className="mt-4">
-          <div className="min-w-[1280px]">
-          <div className="grid grid-cols-[2.4fr_0.9fr_1.6fr_0.7fr_0.7fr_0.7fr_0.7fr_0.8fr_0.5fr_0.7fr_auto] items-center gap-3 border-b border-border bg-secondary/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">
+          <div className="min-w-[1400px]">
+          <div className="grid grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_minmax(0,1.5fr)_repeat(4,minmax(0,0.9fr))_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_4rem] items-center gap-3 border-b border-border bg-secondary/40 px-4 py-2.5 text-xs font-medium text-muted-foreground">
             <div>Alias</div>
             <div>Provider</div>
             <div>Real model id</div>
@@ -907,7 +907,7 @@ export default function Models() {
               return (
                 <div
                   key={m.alias}
-                  className={`grid grid-cols-[2.4fr_0.9fr_1.6fr_0.7fr_0.7fr_0.7fr_0.7fr_0.8fr_0.5fr_0.7fr_auto] items-center gap-3 px-4 py-3 hover:bg-secondary/30${m.archived_at ? " opacity-55" : ""}`}
+                  className={`grid grid-cols-[minmax(0,2.4fr)_minmax(0,2fr)_minmax(0,1.5fr)_repeat(4,minmax(0,0.9fr))_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_4rem] items-center gap-3 px-4 py-3 hover:bg-secondary/30${m.archived_at ? " opacity-55" : ""}`}
                 >
                   <div className="flex items-center gap-2 min-w-0" title={m.alias}>
                     <span className="truncate text-sm font-medium font-mono">
