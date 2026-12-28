@@ -1,0 +1,35 @@
+name: Measure
+on:
+  push:
+    branches: ["test/cancelled-proof"]
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [main, fix/cancelled-is-not-failed]
+        dialect: [sqlite, postgres]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+      - run: git fetch origin fix/cancelled-is-not-failed && git checkout FETCH_HEAD -- gateway/internal/app/cancelled_calls_test.go
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+      - run: |
+          if [ "${{ matrix.dialect }}" = sqlite ]; then export GATEWAY_TEST_DIALECT=sqlite; else export GATEWAY_TEST_PG_ADMIN_DSN="postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable"; fi
+          go test -C gateway -race -count=5 -tags integration -run 'TestCancelled' -v ./internal/app/ 2>&1 | grep -v '^{' | tail -60; exit ${PIPESTATUS[0]}
