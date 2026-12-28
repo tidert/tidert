@@ -1,0 +1,16 @@
+name: measure
+on: { push: { branches: [test/sqlite-first-write] } }
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: gateway/go.mod, cache-dependency-path: gateway/go.sum }
+      - working-directory: gateway
+        run: |
+          go test -c -tags integration -o /tmp/audit.test ./internal/audit
+          cd internal/audit
+          GATEWAY_TEST_DIALECT=sqlite /tmp/audit.test -test.v -test.run TestEveryEntry -test.cpuprofile /tmp/cpu.out | grep -E "^---|_test.go"
+          go tool pprof -top -cum -nodecount=70 /tmp/audit.test /tmp/cpu.out
