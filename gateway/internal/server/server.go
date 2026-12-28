@@ -209,6 +209,8 @@ func New(cfg config.Config, deps Deps) *Server {
 		Credentials:  deps.Credentials,
 	}
 
+	stackRoutes := &routes.AdminStackHandler{AdminHandler: adminRoutes}
+
 	costCapRoutes := &routes.AdminCostCapHandler{
 		AdminHandler: adminRoutes,
 		Tracker:      deps.GlobalCost,
@@ -483,6 +485,7 @@ func New(cfg config.Config, deps Deps) *Server {
 			// so peer instances reload their caches within milliseconds
 			// (the 30 s periodic refresh remains as the safety net).
 			pr.Use(mw.NotifyOnWrite(deps.DB))
+			pr.Use(stackRoutes.Fence)
 			pr.Get("/admin/providers", adminRoutes.ListProviders)
 			if setup != nil {
 				pr.Get("/admin/setup", setup.State)
@@ -668,7 +671,11 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Post("/admin/oauth/refresh/{cred_id}", oauthRoutes.RefreshCredential)
 
 			pr.Get("/admin/cost-cap", costCapRoutes.GetCostCap)
+			pr.Get("/admin/stack/applied", stackRoutes.GetApplied)
 			pr.Put("/admin/cost-cap", costCapRoutes.PutCostCap)
+			pr.Put("/admin/stack/applied", stackRoutes.PutApplied)
+			pr.Post("/admin/stack/lock", stackRoutes.TakeLock)
+			pr.Delete("/admin/stack/lock", stackRoutes.ReleaseLock)
 			pr.Delete("/admin/cost-cap", costCapRoutes.DeleteCostCap)
 
 			pr.Get("/admin/credential-categories", categoryRoutes.List)

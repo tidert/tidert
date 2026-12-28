@@ -141,13 +141,31 @@ func (h *AdminHandler) countActiveCreds(ctx context.Context, providerSlug string
 	return n
 }
 
+func (h *AdminHandler) maskedFields(encrypted []byte) map[string]any {
+	out := map[string]any{}
+	if h.Cipher != nil && len(encrypted) > 0 {
+		if plain, err := h.Cipher.Decrypt(encrypted); err == nil {
+			var fields map[string]any
+			if json.Unmarshal([]byte(plain), &fields) == nil {
+				for k := range fields {
+					out[k] = "***"
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		out["value"] = "***"
+	}
+	return out
+}
+
 func (h *AdminHandler) ListCredentials(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT id, provider_slug, label, status, last_used_at, created_at, created_by,
-		       COALESCE(live_pool, true), category
+		       COALESCE(live_pool, true), category, encrypted_value
 		FROM gateway_credentials
 		ORDER BY created_at DESC
 	`)
@@ -164,7 +182,8 @@ func (h *AdminHandler) ListCredentials(w http.ResponseWriter, r *http.Request) {
 		var createdBy *string
 		var livePool bool
 		var category *string
-		if err := rows.Scan(&id, &providerSlug, &label, &status, &lastUsed, &createdAt, &createdBy, &livePool, &category); err != nil {
+		var encrypted []byte
+		if err := rows.Scan(&id, &providerSlug, &label, &status, &lastUsed, &createdAt, &createdBy, &livePool, &category, &encrypted); err != nil {
 			continue
 		}
 		out = append(out, map[string]any{
@@ -178,7 +197,7 @@ func (h *AdminHandler) ListCredentials(w http.ResponseWriter, r *http.Request) {
 			"live_pool":     livePool,
 			"category":      ptrStr(category),
 			"masked_value":  "***",
-			"masked_fields": map[string]any{"value": "***"},
+			"masked_fields": h.maskedFields(encrypted),
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"count": len(out), "rows": out})
