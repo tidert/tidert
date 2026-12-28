@@ -94,7 +94,7 @@ function SummaryStrip({ events, messages }: { events: UsageEvent[]; messages: nu
   const read = events.reduce((a, e) => a + (e.cache_read_tokens ?? 0), 0);
   const agents = new Set(events.map((e) => e.session_id ?? "")).size;
   const failovers = events.filter((e) => e.attempts > 1).length;
-  const errors = events.filter((e) => errorLabel(e)).length;
+  const errors = events.filter((e) => { const err = errorLabel(e); return err && !err.cancelled; }).length;
   const cells: [string, string, boolean?][] = [
     ["Messages", String(messages || "—")],
     ["Model calls", String(events.length)],
@@ -200,11 +200,11 @@ function FlagsCell({ e }: { e: UsageEvent }) {
     items.push(
       <Badge
         key="er"
-        variant="destructive"
+        variant={err.cancelled ? "secondary" : "destructive"}
         className="font-mono text-xs"
         title={err.detail || undefined}
       >
-        <AlertTriangle className="mr-1 h-2.5 w-2.5" /> {err.label}
+        {!err.cancelled && <AlertTriangle className="mr-1 h-2.5 w-2.5" />} {err.label}
       </Badge>,
     );
   return <div className="flex flex-wrap gap-1">{items}</div>;

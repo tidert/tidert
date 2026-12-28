@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tidert/tidert/gateway/internal/auth"
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 func requireUserPrincipal(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -467,7 +468,7 @@ func (h *UserHandler) UsageMeErrorBreakdown(w http.ResponseWriter, r *http.Reque
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT model, error_class, COUNT(*) AS errors
 		FROM gateway_usage_events
-		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3 AND error_class IS NOT NULL AND error_class <> ''
+		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3 AND `+db.FailedCallSQL("")+`
 		GROUP BY model, error_class ORDER BY errors DESC LIMIT 100
 	`, uid, win.From, win.Until())
 	if err != nil {
@@ -744,7 +745,7 @@ func (h *UserHandler) UsageMeSessionsPage(w http.ResponseWriter, r *http.Request
 	}
 	having := ""
 	if q.Get("errors") == "true" {
-		having = "HAVING COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> '') > 0"
+		having = "HAVING COUNT(*) FILTER (WHERE " + db.FailedCallSQL("") + ") > 0"
 	}
 	args = append(args, limit+1, offset)
 	sql := `
@@ -758,7 +759,7 @@ func (h *UserHandler) UsageMeSessionsPage(w http.ResponseWriter, r *http.Request
 			COALESCE(SUM(completion_tokens), 0)::bigint AS completion_tokens,
 			COALESCE(SUM(total_cost_usd), 0)::float8 AS cost_usd,
 			COUNT(DISTINCT external_sid) AS distinct_agents,
-			COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> '') AS errors,
+			COUNT(*) FILTER (WHERE ` + db.FailedCallSQL("") + `) AS errors,
 			COUNT(*) FILTER (WHERE cache_hit) AS cache_hits
 		FROM gateway_usage_events
 		WHERE ` + strings.Join(conditions, " AND ") + `
@@ -953,7 +954,7 @@ func (h *UserHandler) UsageMeRequestsPage(w http.ResponseWriter, r *http.Request
 			       COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 			       COALESCE(SUM(total_cost_usd), 0)::float8,
 			       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8,
-			       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class != ''),
+			       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 			       COUNT(DISTINCT model)
 			FROM gateway_usage_events
 			WHERE `+filterWhere+`

@@ -65,7 +65,10 @@ function StatsTable({ rows: input, kind, period }: { rows: StepStats[]; kind: "t
               <tr key={r.name} className="border-b border-border/60 align-top hover:bg-muted/40">
                 <td className="px-3 py-2.5 font-mono text-xs">{r.name}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{r.calls.toLocaleString()}</td>
-                <td className="px-3 py-2.5"><Rate errors={r.errors} calls={r.calls} /></td>
+                <td className="px-3 py-2.5">
+                  <Rate errors={r.errors} calls={r.calls} />
+                  {!!r.cancelled && <span className="mt-0.5 block text-xs text-muted-foreground" title="The caller stopped these calls before the answer was complete. They are not failures.">{r.cancelled.toLocaleString()} cancelled</span>}
+                </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{dur(r.p50_ms)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{dur(r.p95_ms)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{dur(r.max_ms)}</td>

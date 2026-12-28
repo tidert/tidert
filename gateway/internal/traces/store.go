@@ -478,6 +478,7 @@ type StepStats struct {
 	Name      string       `json:"name"`
 	Calls     int          `json:"calls"`
 	Errors    int          `json:"errors"`
+	Cancelled int          `json:"cancelled"`
 	CostUSD   float64      `json:"cost_usd"`
 	AvgMs     float64      `json:"avg_ms"`
 	P50Ms     float64      `json:"p50_ms"`
@@ -535,7 +536,9 @@ func (s *Store) StatsFiltered(ctx context.Context, sinceNs, untilNs int64, owner
 		st.Calls++
 		st.CostUSD += cost
 		st.durs = append(st.durs, float64(end-start)/1e6)
-		if isErr {
+		if strings.HasPrefix(name, "chat ") && cancelledCall(msg) {
+			st.Cancelled++
+		} else if isErr {
 			st.Errors++
 			key := errorKey(msg)
 			ec := st.errs[key]
@@ -580,6 +583,13 @@ func (s *Store) StatsFiltered(ctx context.Context, sinceNs, untilNs int64, owner
 	sort.Slice(tools, func(i, j int) bool { return tools[i].Calls > tools[j].Calls })
 	sort.Slice(models, func(i, j int) bool { return models[i].Calls > models[j].Calls })
 	return tools, models, sampled, nil
+}
+
+// cancelledCall reads the outcome of a model call its caller stopped. Spans written before these calls had their own
+// class say it in the message of the error.
+func cancelledCall(msg string) bool {
+	return strings.HasPrefix(msg, db.ClassCancelled) || strings.Contains(msg, " — request cancelled") || strings.Contains(msg, " — Request cancelled") ||
+		strings.Contains(msg, " — the request was cancelled")
 }
 
 func quantile(sorted []float64, q float64) float64 {

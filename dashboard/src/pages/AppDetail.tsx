@@ -566,7 +566,7 @@ export default function AppDetail() {
                           <td className="whitespace-nowrap px-3 py-2.5 text-right">
                             {err ? (
                               <Badge
-                                variant="destructive"
+                                variant={err.cancelled ? "secondary" : "destructive"}
                                 className="font-mono text-[11px]"
                                 title={err.detail || undefined}
                               >

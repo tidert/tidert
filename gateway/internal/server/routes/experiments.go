@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/tidert/tidert/gateway/internal/db"
 )
 
 const rootSessionSQL = `CASE WHEN position('::' IN external_sid) > 0 THEN substring(external_sid FROM 1 FOR position('::' IN external_sid) - 1) ELSE external_sid END`
@@ -107,13 +109,13 @@ func (h *AdminHandler) GetExperiment(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(), `
 		SELECT COALESCE(variant, ''), COALESCE(client_version, ''), COALESCE(`+rootSessionSQL+`, ''), '', COALESCE(trace_id, ''),
 		       prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
-		       total_cost_usd, COALESCE(latency_ns, latency_ms * 1000000), (error_class IS NOT NULL AND error_class <> '')
+		       total_cost_usd, COALESCE(latency_ns, latency_ms * 1000000), `+db.FailedCallSQL("")+`
 		FROM gateway_usage_events
 		WHERE experiment = $1
 		UNION ALL
 		SELECT m.variant, COALESCE(u.client_version, ''), m.session_id, COALESCE(m.source_session_id, ''), COALESCE(u.trace_id, ''),
 		       u.prompt_tokens, u.completion_tokens, u.cache_read_tokens, u.cache_write_tokens,
-		       u.total_cost_usd, COALESCE(u.latency_ns, u.latency_ms * 1000000), (u.error_class IS NOT NULL AND u.error_class <> '')
+		       u.total_cost_usd, COALESCE(u.latency_ns, u.latency_ms * 1000000), `+db.FailedCallSQL("u.")+`
 		FROM gateway_experiment_sessions m
 		JOIN gateway_usage_events u ON u.external_sid = m.session_id
 		  OR (u.external_sid >= m.session_id || '::' AND u.external_sid < m.session_id || ':;')
@@ -236,7 +238,7 @@ func (h *AdminHandler) UsageByVersion(w http.ResponseWriter, r *http.Request) {
 		SELECT COALESCE(client_version, ''), date_trunc('day', created_at) AS day,
 		       COUNT(*), COUNT(DISTINCT trace_id), COALESCE(SUM(total_cost_usd), 0)::float8,
 		       COALESCE(SUM(prompt_tokens), 0)::bigint, COALESCE(SUM(cache_read_tokens), 0)::bigint,
-		       COUNT(*) FILTER (WHERE error_class IS NOT NULL AND error_class <> ''),
+		       COUNT(*) FILTER (WHERE `+db.FailedCallSQL("")+`),
 		       COALESCE(AVG(COALESCE(CAST(latency_ns AS DOUBLE PRECISION) / 1000000, latency_ms)), 0)::float8
 		FROM gateway_usage_events
 		WHERE created_at >= $1 AND created_at < $2
