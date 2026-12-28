@@ -82,6 +82,124 @@ pub struct Plan {
     pub unchanged: usize,
     pub only_live: Vec<String>,
     pub key_vars_needed: BTreeSet<String>,
+    pub kept: Vec<String>,
+    pub conflicts: Vec<(String, Vec<Action>)>,
+    pub record: Vec<String>,
+    pub forget: Vec<String>,
+    pub trace: TraceState,
+}
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub enum TraceState {
+    #[default]
+    Unsupported,
+    FirstSync,
+    Used,
+}
+
+pub type Trace = BTreeMap<String, (String, String)>;
+
+fn canonical(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if n.is_f64() && f.fract() == 0.0 && f.abs() < 9.0e15 => json!(f as i64),
+            _ => v.clone(),
+        },
+        Value::Array(items) => Value::Array(items.iter().map(canonical).collect()),
+        Value::Object(map) => {
+            Value::Object(map.iter().map(|(k, x)| (k.clone(), canonical(x))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+pub fn fingerprint(v: &Value) -> String {
+    let text = serde_json::to_string(&canonical(v)).unwrap_or_default();
+    crate::crypto::sha256_hex(text.as_bytes())[..32].to_string()
+}
+
+pub fn parts(objects: &BTreeMap<(String, String), Value>) -> BTreeMap<String, Value> {
+    let mut out = BTreeMap::new();
+    for ((kind, name), body) in objects {
+        if kind == "gateway" {
+            if let Some(cap) = body.get("cost_cap").filter(|c| !c.is_null()) {
+                out.insert("gateway/cost_cap".to_string(), cap.clone());
+            }
+            for (k, v) in body
+                .get("settings")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flatten()
+            {
+                out.insert(format!("gateway/setting/{k}"), v.clone());
+            }
+            continue;
+        }
+        let mut part = body.clone();
+        if kind == "credentials" {
+            if let Some(map) = part.as_object_mut() {
+                for f in SECRET_FIELDS {
+                    map.remove(*f);
+                }
+            }
+        }
+        out.insert(format!("{kind}/{name}"), part);
+    }
+    out
+}
+
+enum Decision {
+    Apply,
+    KeepLive,
+    Conflict,
+}
+
+fn decide(
+    trace: Option<&Trace>,
+    id: &str,
+    source: Option<&Value>,
+    live: Option<&Value>,
+) -> Decision {
+    let Some((src_fp, live_fp)) = trace.and_then(|t| t.get(id)) else {
+        return Decision::Apply;
+    };
+    let git_changed = source.map(fingerprint).as_deref() != Some(src_fp.as_str());
+    let gateway_changed = live.map(fingerprint).as_deref() != Some(live_fp.as_str());
+    match (git_changed, gateway_changed) {
+        (_, false) => Decision::Apply,
+        (false, true) => Decision::KeepLive,
+        (true, true) => Decision::Conflict,
+    }
+}
+
+struct Ctx<'a> {
+    trace: Option<&'a Trace>,
+    force: bool,
+    source: BTreeMap<String, Value>,
+    live: BTreeMap<String, Value>,
+}
+
+fn merge(plan: &mut Plan, sub: Plan, id: String, ctx: &Ctx) {
+    plan.only_live.extend(sub.only_live);
+    if sub.actions.is_empty() {
+        plan.unchanged += 1;
+        plan.record.push(id);
+        return;
+    }
+    let decision = if ctx.force {
+        Decision::Apply
+    } else {
+        decide(ctx.trace, &id, ctx.source.get(&id), ctx.live.get(&id))
+    };
+    match decision {
+        Decision::Apply => {
+            plan.actions.extend(sub.actions);
+            plan.key_vars_needed.extend(sub.key_vars_needed);
+            plan.record.push(id);
+        }
+        Decision::KeepLive => plan.kept.push(id),
+        Decision::Conflict => plan.conflicts.push((id, sub.actions)),
+    }
 }
 
 impl Plan {
@@ -279,13 +397,36 @@ fn changes(desired: &Map<String, Value>, live: &Value, skip: &[&str]) -> Vec<Fie
     out
 }
 
+#[cfg(test)]
 pub fn build(project: &Project, snapshot: &Snapshot) -> Result<Plan, String> {
+    build_with(project, snapshot, None, false)
+}
+
+pub fn build_with(
+    project: &Project,
+    snapshot: &Snapshot,
+    trace: Option<&Trace>,
+    force: bool,
+) -> Result<Plan, String> {
     let desired = resolve_env(project)?;
     let mut live_stack = Stack::live();
     gateway::build(snapshot, &mut live_stack);
     let live = live_stack.objects;
     let routes = route_ids(snapshot);
-    let mut plan = Plan::default();
+    let ctx = Ctx {
+        trace,
+        force,
+        source: parts(&desired),
+        live: parts(&live),
+    };
+    let mut plan = Plan {
+        trace: match trace {
+            None => TraceState::Unsupported,
+            Some(t) if t.is_empty() => TraceState::FirstSync,
+            Some(_) => TraceState::Used,
+        },
+        ..Plan::default()
+    };
 
     for kind in ORDER {
         for ((k, name), body) in desired.iter().filter(|((k, _), _)| k == kind) {
@@ -294,26 +435,45 @@ pub fn build(project: &Project, snapshot: &Snapshot) -> Result<Plan, String> {
                 continue;
             };
             if *kind == "gateway" {
-                gateway_actions(map, live.get(&key), snapshot, &mut plan);
+                if let Some(cap) = map.get("cost_cap") {
+                    let mut sub = Plan::default();
+                    let mut only = Map::new();
+                    only.insert("cost_cap".into(), cap.clone());
+                    gateway_actions(&only, live.get(&key), snapshot, &mut sub);
+                    merge(&mut plan, sub, "gateway/cost_cap".to_string(), &ctx);
+                }
+                for (setting, value) in map
+                    .get("settings")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                {
+                    let mut sub = Plan::default();
+                    let mut only = Map::new();
+                    only.insert("settings".into(), json!({ setting.clone(): value.clone() }));
+                    gateway_actions(&only, live.get(&key), snapshot, &mut sub);
+                    merge(&mut plan, sub, format!("gateway/setting/{setting}"), &ctx);
+                }
                 continue;
             }
+            let mut sub = Plan::default();
             match live.get(&key) {
                 None => {
                     if *kind == "credentials" {
                         let mut names = BTreeSet::new();
                         placeholders(body, "secret", &mut names);
-                        plan.key_vars_needed.extend(names);
+                        sub.key_vars_needed.extend(names);
                     }
                     let mut create = map.clone();
                     let routes_of_model = create.remove("routes");
-                    plan.actions.push(Action::Create {
+                    sub.actions.push(Action::Create {
                         kind: k.clone(),
                         name: name.clone(),
                         body: Value::Object(create),
                     });
                     if let Some(Value::Array(rs)) = routes_of_model {
                         for r in rs {
-                            route_create(name, &r, &mut plan);
+                            route_create(name, &r, &mut sub);
                         }
                     }
                 }
@@ -324,9 +484,8 @@ pub fn build(project: &Project, snapshot: &Snapshot) -> Result<Plan, String> {
                         &["routes"]
                     };
                     let fields = changes(map, live_body, skip);
-                    let mut changed = !fields.is_empty();
                     if !fields.is_empty() {
-                        plan.actions.push(Action::Update {
+                        sub.actions.push(Action::Update {
                             kind: k.clone(),
                             name: name.clone(),
                             fields,
@@ -335,25 +494,30 @@ pub fn build(project: &Project, snapshot: &Snapshot) -> Result<Plan, String> {
                         });
                     }
                     if *kind == "models" {
-                        changed |= route_actions(
+                        route_actions(
                             name,
                             map.get("routes"),
                             live_body.get("routes"),
                             &routes,
-                            &mut plan,
+                            &mut sub,
                         );
-                    }
-                    if !changed {
-                        plan.unchanged += 1;
                     }
                 }
             }
+            merge(&mut plan, sub, format!("{k}/{name}"), &ctx);
         }
     }
     for (kind, name) in live.keys() {
         if kind != "gateway" && !desired.contains_key(&(kind.clone(), name.clone())) {
             plan.only_live.push(format!("{kind}/{name}"));
         }
+    }
+    if let Some(t) = trace {
+        plan.forget = t
+            .keys()
+            .filter(|id| !ctx.source.contains_key(*id))
+            .cloned()
+            .collect();
     }
     Ok(plan)
 }
@@ -531,48 +695,56 @@ fn describe_fields(fields: &[FieldChange]) -> Vec<String> {
 
 pub fn render(plan: &Plan) -> String {
     let mut out = String::new();
-    for action in &plan.actions {
-        match action {
-            Action::Create { kind, name, .. } => out.push_str(&format!("  + {kind}/{name}\n")),
-            Action::Update {
-                kind, name, fields, ..
-            } => {
-                out.push_str(&format!("  ~ {kind}/{name}\n"));
-                for line in describe_fields(fields) {
-                    out.push_str(&format!("      {line}\n"));
-                }
-            }
-            Action::CreateRoute {
-                model, credential, ..
-            } => out.push_str(&format!("  + models/{model} route via {credential}\n")),
-            Action::UpdateRoute {
-                model,
-                credential,
-                fields,
-                ..
-            } => {
-                out.push_str(&format!("  ~ models/{model} route via {credential}\n"));
-                for line in describe_fields(fields) {
-                    out.push_str(&format!("      {line}\n"));
-                }
-            }
-            Action::SetCostCap { fields, .. } => {
-                out.push_str("  ~ gateway cost_cap\n");
-                for line in describe_fields(fields) {
-                    out.push_str(&format!("      {line}\n"));
-                }
-            }
-            Action::SetSetting { key, from, to } => out.push_str(&format!(
-                "  ~ gateway setting {key}: {} → {}\n",
-                from.as_ref().map(short).unwrap_or_else(|| "(unset)".into()),
-                short(to)
-            )),
-        }
+    render_actions(&plan.actions, "  ", &mut out);
+    for (id, actions) in &plan.conflicts {
+        out.push_str(&format!("  x {id} changed both in git and in the gateway since the last apply (gateway → git):\n"));
+        render_actions(actions, "      ", &mut out);
+    }
+    for id in &plan.kept {
+        out.push_str(&format!(
+            "  = {id} changed in the gateway since the last apply (kept; `tide export` brings it into git, --force replaces it)\n"
+        ));
     }
     for item in &plan.only_live {
         out.push_str(&format!("  ! {item} is only in the gateway (kept)\n"));
     }
     out
+}
+
+fn render_actions(actions: &[Action], pad: &str, out: &mut String) {
+    let detail = format!("{pad}    ");
+    let mut lines = |head: String, fields: &[FieldChange]| {
+        out.push_str(&format!("{pad}{head}\n"));
+        for line in describe_fields(fields) {
+            out.push_str(&format!("{detail}{line}\n"));
+        }
+    };
+    for action in actions {
+        match action {
+            Action::Create { kind, name, .. } => lines(format!("+ {kind}/{name}"), &[]),
+            Action::Update {
+                kind, name, fields, ..
+            } => lines(format!("~ {kind}/{name}"), fields),
+            Action::CreateRoute {
+                model, credential, ..
+            } => lines(format!("+ models/{model} route via {credential}"), &[]),
+            Action::UpdateRoute {
+                model,
+                credential,
+                fields,
+                ..
+            } => lines(format!("~ models/{model} route via {credential}"), fields),
+            Action::SetCostCap { fields, .. } => lines("~ gateway cost_cap".to_string(), fields),
+            Action::SetSetting { key, from, to } => lines(
+                format!(
+                    "~ gateway setting {key}: {} → {}",
+                    from.as_ref().map(short).unwrap_or_else(|| "(unset)".into()),
+                    short(to)
+                ),
+                &[],
+            ),
+        }
+    }
 }
 
 pub struct Executor<'a> {
@@ -582,7 +754,7 @@ pub struct Executor<'a> {
 }
 
 impl Executor<'_> {
-    async fn send(
+    pub async fn send(
         &self,
         method: reqwest::Method,
         path: &str,
@@ -624,6 +796,95 @@ impl Executor<'_> {
         snap.set("credentials", body);
         Ok(credential_ids(&snap))
     }
+}
+
+pub async fn fetch_trace(
+    http: &reqwest::Client,
+    gateway_url: &str,
+    admin_key: &str,
+) -> Result<Option<Trace>, String> {
+    let base = gateway_url.trim_end_matches('/');
+    let res = http
+        .get(format!("{base}/admin/stack/applied"))
+        .bearer_auth(admin_key)
+        .send()
+        .await
+        .map_err(|e| format!("GET /admin/stack/applied failed: {e}"))?;
+    if res.status() == reqwest::StatusCode::NOT_FOUND
+        || res.status() == reqwest::StatusCode::METHOD_NOT_ALLOWED
+    {
+        return Ok(None);
+    }
+    if !res.status().is_success() {
+        return Err(format!("GET /admin/stack/applied: {}", res.status()));
+    }
+    let body: Value = res
+        .json()
+        .await
+        .map_err(|e| format!("GET /admin/stack/applied: {e}"))?;
+    let mut trace = Trace::new();
+    for (id, entry) in body
+        .get("objects")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        let get = |k: &str| entry.get(k).and_then(Value::as_str).map(str::to_string);
+        if let (Some(source), Some(live)) = (get("source"), get("live")) {
+            trace.insert(id.clone(), (source, live));
+        }
+    }
+    Ok(Some(trace))
+}
+
+pub fn git_revision(dir: &std::path::Path) -> String {
+    let run = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    };
+    let Some(head) = run(&["rev-parse", "--short=12", "HEAD"]).filter(|h| !h.is_empty()) else {
+        return String::new();
+    };
+    let dirty = run(&["status", "--porcelain", "--", "stack", "env", "tide.yaml"])
+        .is_some_and(|o| !o.is_empty());
+    if dirty {
+        format!("{head}+changes")
+    } else {
+        head
+    }
+}
+
+pub async fn record_trace(
+    project: &Project,
+    plan: &Plan,
+    exec: &Executor<'_>,
+    revision: &str,
+) -> Result<usize, String> {
+    let snapshot = super::fetch_gateway(exec.http, &exec.base, exec.admin_key).await?;
+    let mut live = Stack::live();
+    gateway::build(&snapshot, &mut live);
+    let live_parts = parts(&live.objects);
+    let source_parts = parts(&resolve_env(project)?);
+    let mut objects = Map::new();
+    for id in &plan.record {
+        if let (Some(source), Some(now)) = (source_parts.get(id), live_parts.get(id)) {
+            objects.insert(
+                id.clone(),
+                json!({"source": fingerprint(source), "live": fingerprint(now)}),
+            );
+        }
+    }
+    let count = objects.len();
+    let body = json!({"revision": revision, "objects": objects, "forget": plan.forget});
+    exec.send(reqwest::Method::PUT, "/admin/stack/applied", Some(&body))
+        .await?;
+    Ok(count)
 }
 
 fn path_part(s: &str) -> String {
@@ -888,7 +1149,7 @@ mod tests {
         );
         let plan = build(&project, &snapshot()).unwrap();
         assert!(plan.is_empty(), "{}", render(&plan));
-        assert_eq!(plan.unchanged, 7);
+        assert_eq!(plan.unchanged, 8);
     }
 
     #[test]
@@ -991,6 +1252,138 @@ mod tests {
             "{err}"
         );
         assert!(err.contains("no editable setting `no_such`"), "{err}");
+    }
+
+    fn trace_of(project: &Project, snap: &Snapshot) -> Trace {
+        let desired = resolve_env(project).unwrap();
+        let mut live = Stack::live();
+        gateway::build(snap, &mut live);
+        let live_parts = parts(&live.objects);
+        parts(&desired)
+            .into_iter()
+            .map(|(id, v)| {
+                let l = fingerprint(live_parts.get(&id).unwrap());
+                (id, (fingerprint(&v), l))
+            })
+            .collect()
+    }
+
+    fn deployed() -> (Project, Trace) {
+        let project = project_from(
+            &exported(),
+            &[("openai_base_url", "http://127.0.0.1:8151/openai/v1")],
+        );
+        let trace = trace_of(&project, &snapshot());
+        (project, trace)
+    }
+
+    fn renamed_in_gateway(name: &str) -> Snapshot {
+        let mut snap = snapshot();
+        snap.plans[0]["name"] = json!(name);
+        snap
+    }
+
+    #[test]
+    fn a_change_made_only_in_the_gateway_is_kept() {
+        let (project, trace) = deployed();
+        let plan = build_with(
+            &project,
+            &renamed_in_gateway("Pro (sales)"),
+            Some(&trace),
+            false,
+        )
+        .unwrap();
+        assert!(plan.actions.is_empty(), "{}", render(&plan));
+        assert_eq!(plan.kept, vec!["plans/pro".to_string()]);
+        assert!(!plan.record.contains(&"plans/pro".to_string()));
+        assert!(
+            render(&plan).contains("= plans/pro changed in the gateway since the last apply (kept")
+        );
+    }
+
+    #[test]
+    fn a_change_made_only_in_git_is_applied() {
+        let (mut project, trace) = deployed();
+        project
+            .objects
+            .get_mut(&("plans".to_string(), "pro".to_string()))
+            .unwrap()["name"] = json!("Pro 2");
+        let plan = build_with(&project, &snapshot(), Some(&trace), false).unwrap();
+        assert_eq!(render(&plan).lines().next(), Some("  ~ plans/pro"));
+        assert!(plan.kept.is_empty() && plan.conflicts.is_empty());
+        assert_eq!(plan.trace, TraceState::Used);
+    }
+
+    #[test]
+    fn a_change_made_on_both_sides_is_a_conflict_unless_forced() {
+        let (mut project, trace) = deployed();
+        project
+            .objects
+            .get_mut(&("plans".to_string(), "pro".to_string()))
+            .unwrap()["name"] = json!("Pro 2");
+        let snap = renamed_in_gateway("Pro (sales)");
+        let plan = build_with(&project, &snap, Some(&trace), false).unwrap();
+        assert!(plan.actions.is_empty());
+        assert_eq!(plan.conflicts.len(), 1);
+        let text = render(&plan);
+        assert!(
+            text.contains("x plans/pro changed both in git and in the gateway"),
+            "{text}"
+        );
+        assert!(text.contains("name: Pro (sales) → Pro 2"), "{text}");
+        let forced = build_with(&project, &snap, Some(&trace), true).unwrap();
+        assert_eq!(forced.actions.len(), 1);
+        assert!(forced.conflicts.is_empty());
+    }
+
+    #[test]
+    fn without_a_trace_git_wins_and_the_first_sync_is_said() {
+        let (project, _) = deployed();
+        let plan = build_with(
+            &project,
+            &renamed_in_gateway("Pro (sales)"),
+            Some(&Trace::new()),
+            false,
+        )
+        .unwrap();
+        assert_eq!(plan.trace, TraceState::FirstSync);
+        assert_eq!(plan.actions.len(), 1);
+    }
+
+    #[test]
+    fn a_trace_entry_whose_file_is_gone_is_forgotten() {
+        let (mut project, mut trace) = deployed();
+        project
+            .objects
+            .remove(&("plans".to_string(), "legacy".to_string()));
+        trace.insert("plans/gone".into(), ("aaaaaaaa".into(), "bbbbbbbb".into()));
+        let plan = build_with(&project, &snapshot(), Some(&trace), false).unwrap();
+        assert_eq!(
+            plan.forget,
+            vec!["plans/gone".to_string(), "plans/legacy".to_string()]
+        );
+    }
+
+    #[test]
+    fn fingerprints_ignore_how_a_number_is_written_and_never_hold_a_key() {
+        assert_eq!(
+            fingerprint(&json!({"cap_usd": 300})),
+            fingerprint(&json!({"cap_usd": 300.0}))
+        );
+        assert_ne!(
+            fingerprint(&json!({"cap_usd": 300})),
+            fingerprint(&json!({"cap_usd": 301}))
+        );
+        assert_eq!(fingerprint(&json!({})).len(), 32);
+        let mut objects = BTreeMap::new();
+        objects.insert(
+            ("credentials".to_string(), "openai.production".to_string()),
+            json!({"provider_slug": "openai", "label": "production", "raw_value": "sk-live"}),
+        );
+        assert_eq!(
+            parts(&objects)["credentials/openai.production"],
+            json!({"provider_slug": "openai", "label": "production"})
+        );
     }
 
     #[test]

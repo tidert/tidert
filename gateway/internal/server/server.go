@@ -209,6 +209,8 @@ func New(cfg config.Config, deps Deps) *Server {
 		Credentials:  deps.Credentials,
 	}
 
+	stackRoutes := &routes.AdminStackHandler{AdminHandler: adminRoutes}
+
 	costCapRoutes := &routes.AdminCostCapHandler{
 		AdminHandler: adminRoutes,
 		Tracker:      deps.GlobalCost,
@@ -668,7 +670,9 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Post("/admin/oauth/refresh/{cred_id}", oauthRoutes.RefreshCredential)
 
 			pr.Get("/admin/cost-cap", costCapRoutes.GetCostCap)
+			pr.Get("/admin/stack/applied", stackRoutes.GetApplied)
 			pr.Put("/admin/cost-cap", costCapRoutes.PutCostCap)
+			pr.Put("/admin/stack/applied", stackRoutes.PutApplied)
 			pr.Delete("/admin/cost-cap", costCapRoutes.DeleteCostCap)
 
 			pr.Get("/admin/credential-categories", categoryRoutes.List)

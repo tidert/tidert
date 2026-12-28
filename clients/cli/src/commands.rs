@@ -142,6 +142,9 @@ pub enum CliCommand {
         /// Gateway to change; its admin key comes from TIDE_GATEWAY_ADMIN_KEY
         #[arg(long = "gateway", env = "TIDE_GATEWAY_URL")]
         gateway: Option<String>,
+        /// Also replace what was changed in the gateway since the last apply
+        #[arg(long = "force")]
+        force: bool,
         #[arg(skip)]
         yes: bool,
     },
@@ -950,8 +953,8 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
 
         CliCommand::Diff { dir, env, gateway } => {
             let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
-            let ((gateway_url, plan), _) = stack_plan(cfg, &target, &env, gateway).await?;
-            print_stack_plan(&gateway_url, &env, &plan);
+            let run = stack_plan(cfg, &target, &env, gateway, false).await?;
+            print_stack_plan(&run.gateway_url, &env, &run.plan);
             Ok(())
         }
 
@@ -959,12 +962,35 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             dir,
             env,
             gateway,
+            force,
             yes,
         } => {
             let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
-            let ((gateway_url, plan), admin_key) = stack_plan(cfg, &target, &env, gateway).await?;
-            print_stack_plan(&gateway_url, &env, &plan);
-            if plan.is_empty() {
+            let run = stack_plan(cfg, &target, &env, gateway, force).await?;
+            let gateway_url = run.gateway_url.clone();
+            print_stack_plan(&gateway_url, &env, &run.plan);
+            if !run.plan.conflicts.is_empty() {
+                return Err(format!(
+                    "Not applied: {} changed both in git and in the gateway. Keep the gateway's with `tide export --env {env}`, or git's with --force.",
+                    plural(run.plan.conflicts.len(), "object")
+                ));
+            }
+            let exec = crate::stack::plan::Executor {
+                http: &run.http,
+                base: gateway_url.clone(),
+                admin_key: &run.admin_key,
+            };
+            let traced = run.plan.trace != crate::stack::plan::TraceState::Unsupported;
+            if run.plan.is_empty() {
+                if traced {
+                    crate::stack::plan::record_trace(
+                        &run.project,
+                        &run.plan,
+                        &exec,
+                        &crate::stack::plan::git_revision(&target),
+                    )
+                    .await?;
+                }
                 return Ok(());
             }
             let secrets = crate::stack::project::Secrets::load(&target, &env);
@@ -975,7 +1001,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                 }
                 print!(
                     "Apply {} to {gateway_url}? [y/N] ",
-                    plural(plan.actions.len(), "change")
+                    plural(run.plan.actions.len(), "change")
                 );
                 let _ = std::io::stdout().flush();
                 let mut answer = String::new();
@@ -984,18 +1010,9 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                     return Err("Not applied.".into());
                 }
             }
-            let http = reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .map_err(|e| e.to_string())?;
-            let exec = crate::stack::plan::Executor {
-                http: &http,
-                base: gateway_url.clone(),
-                admin_key: &admin_key,
-            };
-            let total = plan.actions.len();
+            let total = run.plan.actions.len();
             let mut count = 0;
-            let result = crate::stack::plan::apply(&plan, &exec, &secrets, |label| {
+            let result = crate::stack::plan::apply(&run.plan, &exec, &secrets, |label| {
                 count += 1;
                 println!("  done {label}");
             })
@@ -1003,6 +1020,11 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             match result {
                 Ok(n) => {
                     println!("Applied {} to {gateway_url}.", plural(n, "change"));
+                    if traced {
+                        let revision = crate::stack::plan::git_revision(&target);
+                        let recorded = crate::stack::plan::record_trace(&run.project, &run.plan, &exec, &revision).await?;
+                        println!("Recorded what was applied for {}, so the next apply keeps changes made in the gateway.", plural(recorded, "object"));
+                    }
                     Ok(())
                 }
                 Err(e) => Err(format!("{e}\nStopped after {count} of {total} changes; run `tide diff` to see what is left.")),
@@ -2357,12 +2379,21 @@ fn stack_gateway(
     Ok((gateway_url, admin_key))
 }
 
+struct StackRun {
+    gateway_url: String,
+    admin_key: String,
+    http: reqwest::Client,
+    project: crate::stack::project::Project,
+    plan: crate::stack::plan::Plan,
+}
+
 async fn stack_plan(
     cfg: &ResolvedConfig,
     dir: &Path,
     env: &str,
     gateway: Option<String>,
-) -> Result<((String, crate::stack::plan::Plan), String), String> {
+    force: bool,
+) -> Result<StackRun, String> {
     let project = crate::stack::project::load(dir, env)?;
     let from_project = crate::stack::project::manifest_gateway(&project, env);
     let (gateway_url, admin_key) = stack_gateway(cfg, gateway, from_project)?;
@@ -2372,14 +2403,37 @@ async fn stack_plan(
         .map_err(|e| e.to_string())?;
     let snapshot = crate::stack::fetch_gateway(&http, &gateway_url, &admin_key).await?;
     crate::stack::plan::check_fields(&project, &crate::stack::plan::editable_settings(&snapshot))?;
-    let plan = crate::stack::plan::build(&project, &snapshot)?;
-    Ok(((gateway_url, plan), admin_key))
+    let trace = crate::stack::plan::fetch_trace(&http, &gateway_url, &admin_key).await?;
+    let plan = crate::stack::plan::build_with(&project, &snapshot, trace.as_ref(), force)?;
+    Ok(StackRun {
+        gateway_url,
+        admin_key,
+        http,
+        project,
+        plan,
+    })
 }
 
 fn print_stack_plan(gateway_url: &str, env: &str, plan: &crate::stack::plan::Plan) {
     println!("Gateway {gateway_url} (environment `{env}`):");
+    match plan.trace {
+        crate::stack::plan::TraceState::Unsupported => println!(
+            "  This gateway keeps no record of what was applied: a change made in it since then is replaced."
+        ),
+        crate::stack::plan::TraceState::FirstSync => println!(
+            "  First apply to this gateway: the files win; from the next one, changes made in the gateway are kept."
+        ),
+        crate::stack::plan::TraceState::Used => {}
+    }
     print!("{}", crate::stack::plan::render(plan));
-    if plan.is_empty() {
+    if !plan.conflicts.is_empty() {
+        println!(
+            "{} to settle first; {} to make; {} up to date.",
+            plural(plan.conflicts.len(), "conflict"),
+            plural(plan.actions.len(), "change"),
+            plural(plan.unchanged, "object")
+        );
+    } else if plan.is_empty() {
         println!(
             "Nothing to change; {} up to date.",
             plural(plan.unchanged, "object")

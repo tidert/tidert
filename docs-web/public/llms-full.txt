@@ -3974,14 +3974,31 @@ Run `tide diff` again: it answers `Nothing to change`.
 - **A change the gateway refuses stops it** with the gateway's reason, for
   example a provider whose address changes while it has active keys.
 
-<Callout type="warn">
+## Changes made in the gateway
 
-`tide apply` makes the gateway match the files: a change made in that
-gateway's dashboard since then is replaced. Run `tide diff` first; to keep
-such a change, `tide export --env <environment>` writes it into the files,
-and you commit it.
+Someone may change a plan in the gateway's dashboard, or an agent may
+change it through the admin API, after an apply. `tide apply` does not
+replace such a change. After each apply the gateway keeps, for every
+object, a fingerprint of the file that was applied and of what the gateway
+then held. The next `tide diff` compares the files, that record and the
+gateway, object by object:
 
-</Callout>
+| Changed in git | Changed in the gateway | `tide apply` |
+|---|---|---|
+| no | no | nothing |
+| yes | no | applies it |
+| no | yes | keeps the gateway's: `= plans/trial changed in the gateway since the last apply (kept)` |
+| yes | yes | stops: `x plans/trial changed both in git and in the gateway` |
+
+To keep the gateway's version, `tide export --env <environment>` writes it
+into the files: commit it, and the next `tide apply` records it. To keep
+git's, `tide apply --force` replaces it.
+
+The first apply to a gateway has no record yet: the files win, and `tide
+diff` says so. A fingerprint holds no key: keys are left out before it is
+computed. The record is read and written by the admin routes
+`GET /admin/stack/applied` and `PUT /admin/stack/applied`.
+
 
 ## Options
 
@@ -4002,6 +4019,7 @@ and you commit it.
 | `--env <name>` | `local` | Its values come from `env/<name>.yaml`, its secrets from the environment then `.env.<name>`, `.env.local`, `.env`, and its gateway from `tide.yaml` |
 | `--gateway <url>` | from `tide.yaml`, else the gateway of `tide dev` | Gateway to compare or change. Its admin key comes from `TIDE_GATEWAY_ADMIN_KEY`. |
 | `--yes` | off | `tide apply` only: apply without asking |
+| `--force` | off | `tide apply` only: also replace what was changed in the gateway since the last apply |
 
 A gateway newer than `tide` may have settings this `tide` does not know:
 they are named in a `warning:` line instead of being dropped silently.
