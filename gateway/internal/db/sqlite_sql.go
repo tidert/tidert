@@ -283,21 +283,24 @@ func stripCasts(q string) string {
 }
 
 func findCodeMatch(q string, re *regexp.Regexp) []int {
-	inLit := false
-	for i := 0; i < len(q); i++ {
-		if q[i] == '\'' {
-			inLit = !inLit
-			continue
+	for i := 0; i < len(q); {
+		end := strings.IndexByte(q[i:], '\'')
+		if end < 0 {
+			end = len(q)
+		} else {
+			end += i
 		}
-		if inLit {
-			continue
+		if loc := re.FindStringIndex(q[i:end]); loc != nil {
+			return []int{i + loc[0], i + loc[1]}
 		}
-		if i > 0 && isWordByte(q[i-1]) {
-			continue
+		if end == len(q) {
+			return nil
 		}
-		if loc := re.FindStringIndex(q[i:]); loc != nil && loc[0] == 0 {
-			return []int{i, i + loc[1]}
+		closing := strings.IndexByte(q[end+1:], '\'')
+		if closing < 0 {
+			return nil
 		}
+		i = end + 1 + closing + 1
 	}
 	return nil
 }
