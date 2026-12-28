@@ -65,9 +65,7 @@ pub(crate) enum ClickAction {
     },
     RetryLastTurn,
     SelectModel(String),
-    RunQuickPrompt(usize),
     ScrollToBottom,
-    OpenConnectorsDrawer,
     OpenModelsDrawer,
     OpenWorkdirDrawer,
     OpenDiffDrawer,
@@ -2478,52 +2476,6 @@ fn render_chat_stage(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
                     Style::default().fg(FG_BRIGHT).add_modifier(Modifier::BOLD),
                 ),
             ])));
-        }
-        let missing = state.missing_required_connectors();
-        if !missing.is_empty() {
-            let names: Vec<&str> = missing.iter().map(|c| c.id.as_str()).collect();
-            prev_lines.push(TaggedStageLine::row(
-                Line::from(vec![
-                    Span::styled("  ! ", Style::default().fg(TIDE_AMBER)),
-                    Span::styled(
-                        format!(
-                            "Required connector(s) not linked: {} -> click or run `/connect`",
-                            names.join(", ")
-                        ),
-                        Style::default().fg(TIDE_AMBER),
-                    ),
-                ]),
-                Some(ClickAction::OpenConnectorsDrawer),
-            ));
-        }
-        let qps = state.quick_prompts();
-        if !qps.is_empty() {
-            let mut pills = vec![Span::raw("  ")];
-            let mut qp_hits = Vec::new();
-            let mut cx: u16 = 2;
-            for (idx, qp) in qps.iter().take(4).enumerate() {
-                if idx > 0 {
-                    pills.push(Span::styled("  ", Style::default()));
-                    cx = cx.saturating_add(2);
-                }
-                let key_txt = format!("[Alt+{}] ", idx + 1);
-                let lbl_txt = truncate_one_line(&qp.label, 24);
-                let pill_w = (UnicodeWidthStr::width(key_txt.as_str())
-                    + UnicodeWidthStr::width(lbl_txt.as_str())) as u16;
-                qp_hits.push((cx, pill_w, ClickAction::RunQuickPrompt(idx)));
-                cx = cx.saturating_add(pill_w);
-                pills.push(Span::styled(
-                    key_txt,
-                    Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
-                ));
-                pills.push(Span::styled(lbl_txt, Style::default().fg(FG_SECONDARY)));
-            }
-            prev_lines.push(TaggedStageLine {
-                line: Line::from(pills),
-                row_action: None,
-                span_actions: qp_hits,
-            });
-            prev_lines.push(TaggedStageLine::plain(Line::default()));
         }
     }
 
@@ -7491,20 +7443,6 @@ fn render_status_bar(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
     }
 
     let mut right_items: Vec<(Span<'static>, Option<ClickAction>)> = Vec::new();
-    let missing_conns = state.missing_required_connectors().len();
-    if missing_conns > 0 {
-        right_items.push((
-            Span::styled(
-                format!(" ! {missing_conns} conn "),
-                Style::default()
-                    .fg(TIDE_AMBER)
-                    .bg(Color::Rgb(42, 30, 14))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Some(ClickAction::OpenConnectorsDrawer),
-        ));
-        right_items.push((Span::styled(" ", Style::default().bg(STATUS_BAR_BG)), None));
-    }
     let (bg_cnt, sub_cnt) = state.active_background_counts();
     if sub_cnt > 0 || bg_cnt > 0 {
         right_items.push((

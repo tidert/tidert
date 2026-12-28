@@ -950,21 +950,8 @@ fn handle_mouse_click(
         ClickAction::SelectModel(slug) => {
             apply_selected_model(state, client, slug);
         }
-        ClickAction::RunQuickPrompt(idx) => {
-            if let Some(qp) = state.quick_prompts().get(idx) {
-                let msg = qp.effective_message().to_string();
-                dispatch_user_prompt(state, client, msg, active_stream_task, turn_tx, bg_tx);
-            }
-        }
         ClickAction::ScrollToBottom => {
             state.chat_scroll_from_bottom = 0;
-        }
-        ClickAction::OpenConnectorsDrawer => {
-            if matches!(state.active_drawer, Some(ActiveDrawer::Connectors { .. })) {
-                state.active_drawer = None;
-            } else {
-                open_connectors_drawer(state, client, bg_tx, None);
-            }
         }
         ClickAction::OpenModelsDrawer => {
             if matches!(state.active_drawer, Some(ActiveDrawer::Models { .. })) {

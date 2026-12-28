@@ -1409,13 +1409,6 @@ impl AppState {
         tools
     }
 
-    pub fn missing_required_connectors(&self) -> Vec<&TideConnector> {
-        self.connectors
-            .iter()
-            .filter(|c| c.required && !c.is_connected())
-            .collect()
-    }
-
     pub fn set_notice(&mut self, msg: impl Into<String>) {
         self.status_notice = Some((msg.into(), Instant::now()));
     }
