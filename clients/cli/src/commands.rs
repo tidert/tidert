@@ -120,6 +120,32 @@ pub enum CliCommand {
         prune: bool,
     },
 
+    /// Show what `tide apply` would change in a gateway, without changing anything
+    Diff {
+        /// Project folder (defaults to the current directory)
+        dir: Option<String>,
+        /// Environment: its values come from env/<name>.yaml and its gateway from tide.yaml
+        #[arg(long = "env", default_value = "local")]
+        env: String,
+        /// Gateway to compare with; its admin key comes from TIDE_GATEWAY_ADMIN_KEY
+        #[arg(long = "gateway", env = "TIDE_GATEWAY_URL")]
+        gateway: Option<String>,
+    },
+
+    /// Make a gateway match the project folder: creates and updates, never deletes; --yes applies without asking
+    Apply {
+        /// Project folder (defaults to the current directory)
+        dir: Option<String>,
+        /// Environment: its values come from env/<name>.yaml and its gateway from tide.yaml
+        #[arg(long = "env", default_value = "local")]
+        env: String,
+        /// Gateway to change; its admin key comes from TIDE_GATEWAY_ADMIN_KEY
+        #[arg(long = "gateway", env = "TIDE_GATEWAY_URL")]
+        gateway: Option<String>,
+        #[arg(skip)]
+        yes: bool,
+    },
+
     /// Enable a disabled app
     Enable { app_id: String },
 
@@ -486,6 +512,8 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                 | CliCommand::Init { .. }
                 | CliCommand::Lint { .. }
                 | CliCommand::Export { .. }
+                | CliCommand::Diff { .. }
+                | CliCommand::Apply { .. }
                 | CliCommand::Key { .. }
                 | CliCommand::Logout
                 | CliCommand::Status
@@ -868,24 +896,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
             gateway,
             prune,
         } => {
-            let dev_gateway = discover_tide_dev_gateway_url_for_runtime(&cfg.base_url);
-            let gateway_url = gateway
-                .map(|g| g.trim().trim_end_matches('/').to_string())
-                .filter(|g| !g.is_empty())
-                .or_else(|| dev_gateway.clone())
-                .ok_or("No gateway to read: start `tide dev`, or pass --gateway with TIDE_GATEWAY_ADMIN_KEY set.")?;
-            let admin_key = std::env::var("TIDE_GATEWAY_ADMIN_KEY")
-                .ok()
-                .map(|k| k.trim().to_string())
-                .filter(|k| !k.is_empty())
-                .or_else(|| {
-                    (dev_gateway.as_deref() == Some(gateway_url.as_str()))
-                        .then(tide_dev_admin_key)
-                        .flatten()
-                })
-                .ok_or_else(|| {
-                    format!("Set TIDE_GATEWAY_ADMIN_KEY to the admin key of {gateway_url}.")
-                })?;
+            let (gateway_url, admin_key) = stack_gateway(cfg, gateway, None)?;
             let http = reqwest::Client::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()
@@ -918,8 +929,8 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                     p.display()
                 );
             }
-            if !stack.secrets.is_empty() {
-                println!("{} to provide for each environment, listed in .env.example (values are never exported).", plural(stack.secrets.len(), "secret"));
+            if !stack.key_vars.is_empty() {
+                println!("{} to provide for each environment, listed in .env.example (values are never exported).", plural(stack.key_vars.len(), "secret"));
             }
             if !stack.env.is_empty() {
                 println!(
@@ -935,6 +946,67 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                 println!("warning: {kind}.{field} is not exported yet; this tide may be older than the gateway");
             }
             Ok(())
+        }
+
+        CliCommand::Diff { dir, env, gateway } => {
+            let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
+            let ((gateway_url, plan), _) = stack_plan(cfg, &target, &env, gateway).await?;
+            print_stack_plan(&gateway_url, &env, &plan);
+            Ok(())
+        }
+
+        CliCommand::Apply {
+            dir,
+            env,
+            gateway,
+            yes,
+        } => {
+            let target = PathBuf::from(dir.unwrap_or_else(|| cfg.workdir.clone()));
+            let ((gateway_url, plan), admin_key) = stack_plan(cfg, &target, &env, gateway).await?;
+            print_stack_plan(&gateway_url, &env, &plan);
+            if plan.is_empty() {
+                return Ok(());
+            }
+            let secrets = crate::stack::project::Secrets::load(&target, &env);
+            if !yes {
+                use std::io::{IsTerminal, Write};
+                if !std::io::stdin().is_terminal() {
+                    return Err("Not applied: pass --yes to apply without a prompt.".into());
+                }
+                print!(
+                    "Apply {} to {gateway_url}? [y/N] ",
+                    plural(plan.actions.len(), "change")
+                );
+                let _ = std::io::stdout().flush();
+                let mut answer = String::new();
+                let _ = std::io::stdin().read_line(&mut answer);
+                if !matches!(answer.trim(), "y" | "Y" | "yes") {
+                    return Err("Not applied.".into());
+                }
+            }
+            let http = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .map_err(|e| e.to_string())?;
+            let exec = crate::stack::plan::Executor {
+                http: &http,
+                base: gateway_url.clone(),
+                admin_key: &admin_key,
+            };
+            let total = plan.actions.len();
+            let mut count = 0;
+            let result = crate::stack::plan::apply(&plan, &exec, &secrets, |label| {
+                count += 1;
+                println!("  done {label}");
+            })
+            .await;
+            match result {
+                Ok(n) => {
+                    println!("Applied {} to {gateway_url}.", plural(n, "change"));
+                    Ok(())
+                }
+                Err(e) => Err(format!("{e}\nStopped after {count} of {total} changes; run `tide diff` to see what is left.")),
+            }
         }
 
         CliCommand::Lint { path } => {
@@ -2257,5 +2329,76 @@ fn plural(n: usize, word: &str) -> String {
         format!("1 {word}")
     } else {
         format!("{n} {word}s")
+    }
+}
+
+fn stack_gateway(
+    cfg: &ResolvedConfig,
+    explicit: Option<String>,
+    from_project: Option<String>,
+) -> Result<(String, String), String> {
+    let dev_gateway = discover_tide_dev_gateway_url_for_runtime(&cfg.base_url);
+    let gateway_url = explicit
+        .or(from_project)
+        .map(|g| g.trim().trim_end_matches('/').to_string())
+        .filter(|g| !g.is_empty())
+        .or_else(|| dev_gateway.clone())
+        .ok_or("No gateway: start `tide dev`, set environments.<env>.gateway in tide.yaml, or pass --gateway with TIDE_GATEWAY_ADMIN_KEY set.")?;
+    let admin_key = std::env::var("TIDE_GATEWAY_ADMIN_KEY")
+        .ok()
+        .map(|k| k.trim().to_string())
+        .filter(|k| !k.is_empty())
+        .or_else(|| {
+            (dev_gateway.as_deref() == Some(gateway_url.as_str()))
+                .then(tide_dev_admin_key)
+                .flatten()
+        })
+        .ok_or_else(|| format!("Set TIDE_GATEWAY_ADMIN_KEY to the admin key of {gateway_url}."))?;
+    Ok((gateway_url, admin_key))
+}
+
+async fn stack_plan(
+    cfg: &ResolvedConfig,
+    dir: &Path,
+    env: &str,
+    gateway: Option<String>,
+) -> Result<((String, crate::stack::plan::Plan), String), String> {
+    let project = crate::stack::project::load(dir, env)?;
+    let from_project = crate::stack::project::manifest_gateway(&project, env);
+    let (gateway_url, admin_key) = stack_gateway(cfg, gateway, from_project)?;
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let snapshot = crate::stack::fetch_gateway(&http, &gateway_url, &admin_key).await?;
+    crate::stack::plan::check_fields(&project, &crate::stack::plan::editable_settings(&snapshot))?;
+    let plan = crate::stack::plan::build(&project, &snapshot)?;
+    Ok(((gateway_url, plan), admin_key))
+}
+
+fn print_stack_plan(gateway_url: &str, env: &str, plan: &crate::stack::plan::Plan) {
+    println!("Gateway {gateway_url} (environment `{env}`):");
+    print!("{}", crate::stack::plan::render(plan));
+    if plan.is_empty() {
+        println!(
+            "Nothing to change; {} up to date.",
+            plural(plan.unchanged, "object")
+        );
+    } else {
+        println!(
+            "{} to make; {} up to date.",
+            plural(plan.actions.len(), "change"),
+            plural(plan.unchanged, "object")
+        );
+    }
+    if !plan.key_vars_needed.is_empty() {
+        println!(
+            "New keys need: {}",
+            plan.key_vars_needed
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
     }
 }

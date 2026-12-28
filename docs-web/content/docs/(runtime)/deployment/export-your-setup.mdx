@@ -1,6 +1,6 @@
 ---
 title: "Keep your gateway setup in git"
-description: "tide export writes the gateway's providers, keys by name, tiers, models with their routes, plans and settings into a project folder you can commit, review and share."
+description: "tide export writes the gateway's providers, keys by name, tiers, models with their routes, plans and settings into files you commit; tide diff and tide apply bring another gateway, staging or production, to the same setup."
 ---
 
 `tide export` reads a running gateway and writes what was set up in it, in
@@ -94,7 +94,76 @@ Its file is kept and listed:
 
 `tide export --prune` deletes those files.
 
+## Apply it to another gateway
+
+The same folder sets up another gateway, a staging or a production one.
+Name it in `tide.yaml`, give its own values in `env/<environment>.yaml`,
+and its keys in the environment or in `.env.<environment>`, which git
+ignores:
+
+```yaml title="tide.yaml"
+format: 1
+project: my-project
+environments:
+  staging:
+    gateway: https://gateway.staging.example.com
+```
+
+```text title=".env.staging"
+OPENAI_PRODUCTION_KEY=sk-...
+```
+
+`tide diff` shows what would change, field by field, and changes nothing:
+
+```bash
+TIDE_GATEWAY_ADMIN_KEY=... tide diff --env staging
+```
+
+```text
+Gateway https://gateway.staging.example.com (environment `staging`):
+  + providers/openai
+  + credentials/openai.production
+  + models/gpt-5
+  + models/gpt-5 route via openai.production
+  ~ plans/pro
+      quota_def.requests.per_day.limit: 25000 → 20000
+5 changes to make; 17 objects up to date.
+New keys need: OPENAI_PRODUCTION_KEY
+```
+
+`tide apply` makes them, in order: tiers, providers, keys, models and
+their routes, plans, then the spend cap and settings. It asks first; `--yes`
+applies without asking, as in a CI job.
+
+```bash
+TIDE_GATEWAY_ADMIN_KEY=... tide apply --env staging --yes
+```
+
+Run `tide diff` again: it answers `Nothing to change`.
+
+- **It creates and updates, it never deletes.** An object only the gateway
+  has is listed as `only in the gateway (kept)`.
+- **Nothing changes until everything is there.** A missing value of
+  `env/<environment>.yaml`, a missing key for a new credential, an unknown
+  field or an unknown setting stops it before the first change, with the
+  file and the name.
+- **A key is sent once,** when its credential is created. A credential that
+  already exists keeps its key: rotate it in the dashboard.
+- **A change the gateway refuses stops it** with the gateway's reason, for
+  example a provider whose address changes while it has active keys.
+
+<Callout type="warn">
+
+`tide apply` makes the gateway match the files: a change made in that
+gateway's dashboard since then is replaced. Run `tide diff` first; to keep
+such a change, `tide export --env <environment>` writes it into the files,
+and you commit it.
+
+</Callout>
+
 ## Options
+
+`tide export`:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -102,6 +171,15 @@ Its file is kept and listed:
 | `--gateway <url>` | the gateway of `tide dev` | Gateway to read. Also `TIDE_GATEWAY_URL`. Its admin key comes from `TIDE_GATEWAY_ADMIN_KEY`. |
 | `--env <name>` | `local` | Environment whose own values go to `env/<name>.yaml` |
 | `--prune` | off | Delete the files of objects no longer in the gateway |
+
+`tide diff` and `tide apply`:
+
+| Option | Default | What it does |
+|---|---|---|
+| `[dir]` | current folder | The project folder |
+| `--env <name>` | `local` | Its values come from `env/<name>.yaml`, its secrets from the environment then `.env.<name>`, `.env.local`, `.env`, and its gateway from `tide.yaml` |
+| `--gateway <url>` | from `tide.yaml`, else the gateway of `tide dev` | Gateway to compare or change. Its admin key comes from `TIDE_GATEWAY_ADMIN_KEY`. |
+| `--yes` | off | `tide apply` only: apply without asking |
 
 A gateway newer than `tide` may have settings this `tide` does not know:
 they are named in a `warning:` line instead of being dropped silently.

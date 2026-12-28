@@ -1,4 +1,7 @@
 pub mod gateway;
+pub mod parse;
+pub mod plan;
+pub mod project;
 pub mod yaml;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,9 +19,10 @@ pub struct Stack {
     pub environment: String,
     pub objects: BTreeMap<(String, String), Value>,
     pub env: BTreeMap<String, String>,
-    pub secrets: BTreeSet<String>,
+    pub key_vars: BTreeSet<String>,
     pub notes: Vec<String>,
     pub unknown: BTreeSet<(String, String)>,
+    pub raw_urls: bool,
 }
 
 impl Stack {
@@ -27,10 +31,17 @@ impl Stack {
             environment: environment.to_string(),
             objects: BTreeMap::new(),
             env: BTreeMap::new(),
-            secrets: BTreeSet::new(),
+            key_vars: BTreeSet::new(),
             notes: Vec::new(),
             unknown: BTreeSet::new(),
+            raw_urls: false,
         }
+    }
+
+    pub fn live() -> Self {
+        let mut stack = Self::new("live");
+        stack.raw_urls = true;
+        stack
     }
 
     pub fn put(&mut self, kind: &str, name: &str, body: Value) {
@@ -51,12 +62,12 @@ impl Stack {
     }
 
     pub fn secret(&mut self, name: &str) -> String {
-        self.secrets.insert(name.to_string());
+        self.key_vars.insert(name.to_string());
         format!("${{secret.{name}}}")
     }
 
     pub fn environment_url(&mut self, var: &str, url: &str) -> String {
-        if !is_environment_url(url) {
+        if self.raw_urls || !is_environment_url(url) {
             return url.to_string();
         }
         let var = env_name(var);
@@ -155,7 +166,7 @@ pub fn render(stack: &Stack) -> Result<BTreeMap<PathBuf, String>, String> {
         );
     }
     let mut example = String::new();
-    for s in &stack.secrets {
+    for s in &stack.key_vars {
         example.push_str(s);
         example.push_str("=\n");
     }

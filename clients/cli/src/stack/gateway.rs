@@ -58,7 +58,7 @@ fn rows(body: Value) -> Vec<Value> {
     }
 }
 
-const PROVIDER_FIELDS: &[&str] = &[
+pub const PROVIDER_FIELDS: &[&str] = &[
     "slug",
     "name",
     "base_url",
@@ -90,7 +90,7 @@ const CREDENTIAL_STATE: &[&str] = &[
     "live_pool",
 ];
 
-const TIER_FIELDS: &[&str] = &[
+pub const TIER_FIELDS: &[&str] = &[
     "slug",
     "name",
     "description",
@@ -114,7 +114,7 @@ const TIER_STATE: &[&str] = &[
     "plan_count",
 ];
 
-const MODEL_FIELDS: &[&str] = &[
+pub const MODEL_FIELDS: &[&str] = &[
     "alias",
     "provider_slug",
     "real_model_id",
@@ -161,7 +161,7 @@ const ROUTE_STATE: &[&str] = &[
     "last_used_at",
 ];
 
-const PLAN_FIELDS: &[&str] = &[
+pub const PLAN_FIELDS: &[&str] = &[
     "id",
     "name",
     "description",
@@ -473,7 +473,7 @@ mod tests {
         assert_eq!(cred["raw_value"], json!("${secret.OPENAI_PRODUCTION_KEY}"));
         assert_eq!(cred["category"], json!("pro"));
         assert!(cred.get("id").is_none() && cred.get("masked_value").is_none());
-        assert!(stack.secrets.contains("OPENAI_PRODUCTION_KEY"));
+        assert!(stack.key_vars.contains("OPENAI_PRODUCTION_KEY"));
         assert!(!stack
             .objects
             .contains_key(&("credentials".to_string(), "openai.revoked".to_string())));
