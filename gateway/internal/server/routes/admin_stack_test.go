@@ -2,13 +2,17 @@ package routes
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
+	"github.com/tidert/tidert/gateway/internal/credentials"
 	"github.com/tidert/tidert/gateway/internal/db"
 )
 
@@ -84,5 +88,60 @@ func TestStackApplied_RefusesWhatIsNotATrace(t *testing.T) {
 	}
 	if w := stackCall(h, http.MethodGet, ""); !strings.Contains(w.Body.String(), `"objects":{}`) {
 		t.Fatalf("a refused call must write nothing: %s", w.Body)
+	}
+}
+
+func TestListCredentials_NamesEveryFieldOfAKeyAndNoValue(t *testing.T) {
+	h := stackHandler(t)
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw)
+	cipher, err := credentials.NewCipher(base64.RawURLEncoding.EncodeToString(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Cipher = cipher
+	ctx := context.Background()
+	if _, err := h.DB.Exec(ctx, `INSERT INTO gateway_providers (slug, name) VALUES ('p', 'P')`); err != nil {
+		t.Fatal(err)
+	}
+	for id, secret := range map[string]string{
+		"c1": `{"value":"sk-one"}`,
+		"c2": `{"access_token":"at-two","refresh_token":"rt-two","client_id":"ci-two"}`,
+	} {
+		enc, err := cipher.Encrypt(secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.DB.Exec(ctx, `INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ($1, 'p', $1, $2, 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`, id, enc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := httptest.NewRecorder()
+	h.ListCredentials(w, httptest.NewRequest(http.MethodGet, "/admin/credentials", nil))
+	body := w.Body.String()
+	for _, secret := range []string{"sk-one", "at-two", "rt-two", "ci-two"} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("a key value is listed: %s", body)
+		}
+	}
+	var got struct {
+		Rows []struct {
+			ID     string            `json:"id"`
+			Fields map[string]string `json:"masked_fields"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Rows) != 2 {
+		t.Fatalf("%d %s", w.Code, body)
+	}
+	want := map[string]string{"c1": "value", "c2": "access_token,client_id,refresh_token"}
+	for _, row := range got.Rows {
+		names := []string{}
+		for k := range row.Fields {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		if strings.Join(names, ",") != want[row.ID] {
+			t.Fatalf("%s lists fields %v, want %s", row.ID, names, want[row.ID])
+		}
 	}
 }

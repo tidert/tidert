@@ -177,11 +177,12 @@ pub struct Secrets {
 impl Secrets {
     pub fn load(dir: &Path, environment: &str) -> Self {
         let mut values = BTreeMap::new();
-        for file in [
-            ".env".to_string(),
-            ".env.local".to_string(),
-            format!(".env.{environment}"),
-        ] {
+        let files = if environment == "local" {
+            vec![".env".to_string(), ".env.local".to_string()]
+        } else {
+            vec![format!(".env.{environment}")]
+        };
+        for file in files {
             values.extend(read_dotenv(&dir.join(file)));
         }
         Self { values }
@@ -280,8 +281,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tide-dotenv-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(".env"), "# c\nA=1\nexport B=\"two\"\nEMPTY=\n").unwrap();
-        std::fs::write(dir.join(".env.prod"), "A=3\n").unwrap();
-        let s = Secrets::load(&dir, "prod");
+        std::fs::write(dir.join(".env.local"), "A=3\n").unwrap();
+        let s = Secrets::load(&dir, "local");
         assert_eq!(s.get("A").as_deref(), Some("3"));
         assert_eq!(s.get("B").as_deref(), Some("two"));
         assert_eq!(s.get("EMPTY"), None);
@@ -325,5 +326,31 @@ mod tests {
             "{err}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod secrets_tests {
+    use super::*;
+
+    #[test]
+    fn a_key_for_another_environment_never_comes_from_the_local_files() {
+        let dir = std::env::temp_dir().join(format!("tide-secrets-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".env"), "TIDE_TEST_ONLY_LOCAL_KEY=local\n").unwrap();
+        std::fs::write(dir.join(".env.local"), "TIDE_TEST_ONLY_LOCAL_KEY=local2\n").unwrap();
+        std::fs::write(dir.join(".env.staging"), "TIDE_TEST_STAGING_KEY=staging\n").unwrap();
+        let staging = Secrets::load(&dir, "staging");
+        assert_eq!(staging.get("TIDE_TEST_ONLY_LOCAL_KEY"), None);
+        assert_eq!(
+            staging.get("TIDE_TEST_STAGING_KEY").as_deref(),
+            Some("staging")
+        );
+        let local = Secrets::load(&dir, "local");
+        assert_eq!(
+            local.get("TIDE_TEST_ONLY_LOCAL_KEY").as_deref(),
+            Some("local2")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

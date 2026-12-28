@@ -20,6 +20,7 @@ const CREDENTIAL_FIELDS: &[&str] = &[
     "category",
     "raw_value",
     "secret_data",
+    "live_pool",
 ];
 const SECRET_FIELDS: &[&str] = &["raw_value", "secret_data"];
 const ROUTE_FIELDS: &[&str] = &[
@@ -30,7 +31,13 @@ const ROUTE_FIELDS: &[&str] = &[
     "base_url",
     "dispatch_headers",
 ];
-const ROUTE_PATCHABLE: &[&str] = &["priority", "real_model_id", "compat", "base_url"];
+const ROUTE_PATCHABLE: &[&str] = &[
+    "priority",
+    "real_model_id",
+    "compat",
+    "base_url",
+    "dispatch_headers",
+];
 const COST_CAP_FIELDS: &[&str] = &["cap_usd", "period"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -87,6 +94,7 @@ pub struct Plan {
     pub record: Vec<String>,
     pub forget: Vec<String>,
     pub trace: TraceState,
+    pub previous: Trace,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -113,6 +121,16 @@ fn canonical(v: &Value) -> Value {
     }
 }
 
+fn header_names(route: &Value) -> Value {
+    let mut route = route.clone();
+    if let Some(headers) = route.get_mut("dispatch_headers") {
+        if let Some(map) = headers.as_object() {
+            *headers = Value::Object(map.keys().map(|k| (k.clone(), json!("set"))).collect());
+        }
+    }
+    route
+}
+
 pub fn fingerprint(v: &Value) -> String {
     let text = serde_json::to_string(&canonical(v)).unwrap_or_default();
     crate::crypto::sha256_hex(text.as_bytes())[..32].to_string()
@@ -136,6 +154,13 @@ pub fn parts(objects: &BTreeMap<(String, String), Value>) -> BTreeMap<String, Va
             continue;
         }
         let mut part = body.clone();
+        if kind == "models" {
+            if let Some(Value::Array(routes)) = part.get_mut("routes") {
+                for r in routes.iter_mut() {
+                    *r = header_names(r);
+                }
+            }
+        }
         if kind == "credentials" {
             if let Some(map) = part.as_object_mut() {
                 for f in SECRET_FIELDS {
@@ -183,7 +208,17 @@ fn merge(plan: &mut Plan, sub: Plan, id: String, ctx: &Ctx) {
     plan.only_live.extend(sub.only_live);
     if sub.actions.is_empty() {
         plan.unchanged += 1;
-        plan.record.push(id);
+        let source = ctx.source.get(&id).map(fingerprint);
+        let live = ctx.live.get(&id).map(fingerprint);
+        let changed_since = ctx
+            .trace
+            .and_then(|t| t.get(&id))
+            .is_some_and(|(_, recorded)| live.as_deref() != Some(recorded.as_str()));
+        if changed_since && source != live && !ctx.force {
+            plan.kept.push(id);
+        } else {
+            plan.record.push(id);
+        }
         return;
     }
     let decision = if ctx.force {
@@ -413,6 +448,38 @@ pub fn build_with(
     gateway::build(snapshot, &mut live_stack);
     let live = live_stack.objects;
     let routes = route_ids(snapshot);
+    let known_keys: BTreeSet<String> = desired
+        .keys()
+        .chain(live.keys())
+        .filter(|(k, _)| k == "credentials")
+        .map(|(_, n)| n.clone())
+        .collect();
+    let mut unknown_keys = Vec::new();
+    for ((k, model), body) in &desired {
+        if k != "models" {
+            continue;
+        }
+        for r in body
+            .get("routes")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let cred = r
+                .get("credential")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if !known_keys.contains(cred) {
+                unknown_keys.push(format!("models/{model} route via {cred}"));
+            }
+        }
+    }
+    if !unknown_keys.is_empty() {
+        return Err(format!(
+            "No active key with that name in the project or the gateway, for: {}. Add the key under stack/credentials/, or remove the route.",
+            unknown_keys.join(", ")
+        ));
+    }
     let ctx = Ctx {
         trace,
         force,
@@ -420,6 +487,7 @@ pub fn build_with(
         live: parts(&live),
     };
     let mut plan = Plan {
+        previous: trace.cloned().unwrap_or_default(),
         trace: match trace {
             None => TraceState::Unsupported,
             Some(t) if t.is_empty() => TraceState::FirstSync,
@@ -528,6 +596,9 @@ fn route_create(model: &str, route: &Value, plan: &mut Plan) {
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
+    let mut names = BTreeSet::new();
+    placeholders(route, "secret", &mut names);
+    plan.key_vars_needed.extend(names);
     plan.actions.push(Action::CreateRoute {
         model: model.to_string(),
         credential,
@@ -566,9 +637,23 @@ fn route_actions(
                 let Some(map) = route.as_object() else {
                     continue;
                 };
-                let fields = changes(map, live_route, &["credential"]);
+                let compared = header_names(route);
+                let Some(compared) = compared.as_object() else {
+                    continue;
+                };
+                let mut fields = changes(compared, &header_names(live_route), &["credential"]);
+                for f in fields.iter_mut() {
+                    if f.field == "dispatch_headers" {
+                        f.to = map.get("dispatch_headers").cloned().unwrap_or(Value::Null);
+                    }
+                }
                 if !fields.is_empty() {
                     changed = true;
+                    let mut names = BTreeSet::new();
+                    for f in &fields {
+                        placeholders(&f.to, "secret", &mut names);
+                    }
+                    plan.key_vars_needed.extend(names);
                     plan.actions.push(Action::UpdateRoute {
                         model: model.to_string(),
                         credential: cred.to_string(),
@@ -860,19 +945,38 @@ pub fn git_revision(dir: &std::path::Path) -> String {
     }
 }
 
-pub async fn record_trace(
-    project: &Project,
+fn action_id(action: &Action) -> String {
+    match action {
+        Action::Create { kind, name, .. } | Action::Update { kind, name, .. } => {
+            format!("{kind}/{name}")
+        }
+        Action::CreateRoute { model, .. } | Action::UpdateRoute { model, .. } => {
+            format!("models/{model}")
+        }
+        Action::SetCostCap { .. } => "gateway/cost_cap".to_string(),
+        Action::SetSetting { key, .. } => format!("gateway/setting/{key}"),
+    }
+}
+
+fn trace_entries(
     plan: &Plan,
-    exec: &Executor<'_>,
-    revision: &str,
-) -> Result<usize, String> {
-    let snapshot = super::fetch_gateway(exec.http, &exec.base, exec.admin_key).await?;
-    let mut live = Stack::live();
-    gateway::build(&snapshot, &mut live);
-    let live_parts = parts(&live.objects);
-    let source_parts = parts(&resolve_env(project)?);
+    source_parts: &BTreeMap<String, Value>,
+    live_parts: &BTreeMap<String, Value>,
+    done: usize,
+) -> Map<String, Value> {
+    let done = done.min(plan.actions.len());
+    let pending: BTreeSet<String> = plan.actions[done..].iter().map(action_id).collect();
+    let touched: BTreeSet<String> = plan.actions[..done].iter().map(action_id).collect();
     let mut objects = Map::new();
-    for id in &plan.record {
+    for id in touched.intersection(&pending) {
+        if let (Some((source, _)), Some(now)) = (plan.previous.get(id), live_parts.get(id)) {
+            objects.insert(
+                id.clone(),
+                json!({"source": source, "live": fingerprint(now)}),
+            );
+        }
+    }
+    for id in plan.record.iter().filter(|id| !pending.contains(*id)) {
         if let (Some(source), Some(now)) = (source_parts.get(id), live_parts.get(id)) {
             objects.insert(
                 id.clone(),
@@ -880,6 +984,22 @@ pub async fn record_trace(
             );
         }
     }
+    objects
+}
+
+pub async fn record_trace(
+    project: &Project,
+    plan: &Plan,
+    exec: &Executor<'_>,
+    revision: &str,
+    done: usize,
+) -> Result<usize, String> {
+    let snapshot = super::fetch_gateway(exec.http, &exec.base, exec.admin_key).await?;
+    let mut live = Stack::live();
+    gateway::build(&snapshot, &mut live);
+    let live_parts = parts(&live.objects);
+    let source_parts = parts(&resolve_env(project)?);
+    let objects = trace_entries(plan, &source_parts, &live_parts, done);
     let count = objects.len();
     let body = json!({"revision": revision, "objects": objects, "forget": plan.forget});
     exec.send(reqwest::Method::PUT, "/admin/stack/applied", Some(&body))
@@ -934,7 +1054,7 @@ pub async fn apply(
         .collect();
     if !missing.is_empty() {
         return Err(format!(
-            "Missing secrets for the new keys: {} (set them in the environment, .env.local or .env.<environment>)",
+            "Missing secrets for the new keys: {} (set them in the environment or in .env.<environment>; for the local environment, in .env.local or .env)",
             missing.into_iter().cloned().collect::<Vec<_>>().join(", ")
         ));
     }
@@ -960,9 +1080,23 @@ pub async fn apply(
                             .await?
                     }
                     "credentials" => {
-                        let resolved = substitute(body, "secret", &lookup);
+                        let mut resolved = substitute(body, "secret", &lookup);
+                        let pool = resolved.as_object_mut().and_then(|m| m.remove("live_pool"));
                         exec.send(Method::POST, "/admin/credentials", Some(&resolved))
-                            .await?
+                            .await?;
+                        if pool == Some(json!(false)) {
+                            let ids = exec.credential_ids().await?;
+                            let id = ids.get(name).ok_or_else(|| {
+                                format!("credential {name} not found after creating it")
+                            })?;
+                            exec.send(
+                                Method::PATCH,
+                                &format!("/admin/credentials/{}", path_part(id)),
+                                Some(&json!({"live_pool": false})),
+                            )
+                            .await?;
+                        }
+                        Value::Null
                     }
                     _ => Value::Null,
                 };
@@ -1022,7 +1156,7 @@ pub async fn apply(
                         exec.send(
                             Method::PATCH,
                             &format!("/admin/credentials/{}", path_part(id)),
-                            Some(&patch_of(fields, Some(&["category"]))),
+                            Some(&patch_of(fields, Some(&["category", "live_pool"]))),
                         )
                         .await?
                     }
@@ -1042,6 +1176,7 @@ pub async fn apply(
                     .as_ref()
                     .and_then(|m| m.get(credential))
                     .ok_or_else(|| format!("route of {model}: no key named {credential} in the gateway or the project"))?;
+                let body = &substitute(body, "secret", &lookup);
                 let mut create = Map::new();
                 create.insert("model_alias".into(), json!(model));
                 create.insert("credential_id".into(), json!(id));
@@ -1065,7 +1200,11 @@ pub async fn apply(
                 exec.send(
                     Method::PATCH,
                     &format!("/admin/routes/{}", path_part(route_id)),
-                    Some(&patch_of(fields, Some(ROUTE_PATCHABLE))),
+                    Some(&substitute(
+                        &patch_of(fields, Some(ROUTE_PATCHABLE)),
+                        "secret",
+                        &lookup,
+                    )),
                 )
                 .await?;
                 format!("~ models/{model} route via {credential}")
@@ -1391,5 +1530,216 @@ mod tests {
         assert!(same(&json!(300), &json!(300.0)));
         assert!(same(&json!({"a": [1, 2.5]}), &json!({"a": [1.0, 2.5]})));
         assert!(!same(&json!(1), &json!("1")));
+    }
+
+    fn with_headers(value: &str) -> Snapshot {
+        let mut snap = snapshot();
+        snap.routes[0]["dispatch_headers"] = json!({"X-Api-Key": value});
+        snap
+    }
+
+    #[test]
+    fn a_route_header_is_exported_as_a_secret_and_never_shown() {
+        let mut stack = Stack::new("local");
+        gateway::build(&with_headers("hdr-value-9"), &mut stack);
+        let text = serde_json::to_string(&stack.objects.values().collect::<Vec<_>>()).unwrap();
+        assert!(!text.contains("hdr-value-9"), "{text}");
+        assert!(
+            stack.key_vars.contains("GPT_5_OPENAI_PRODUCTION_X_API_KEY"),
+            "{:?}",
+            stack.key_vars
+        );
+        let project = project_from(
+            &stack,
+            &[("openai_base_url", "http://127.0.0.1:8151/openai/v1")],
+        );
+        let plan = build(&project, &with_headers("another-value")).unwrap();
+        assert!(plan.actions.is_empty(), "{}", render(&plan));
+        assert!(!render(&plan).contains("value"));
+    }
+
+    #[test]
+    fn a_new_route_header_is_applied_with_its_secret() {
+        let mut stack = Stack::new("local");
+        gateway::build(&with_headers("v"), &mut stack);
+        let project = project_from(
+            &stack,
+            &[("openai_base_url", "http://127.0.0.1:8151/openai/v1")],
+        );
+        let plan = build(&project, &snapshot()).unwrap();
+        let Some(Action::UpdateRoute { fields, .. }) = plan.actions.first() else {
+            panic!("{}", render(&plan));
+        };
+        let patch = patch_of(fields, Some(ROUTE_PATCHABLE));
+        assert_eq!(
+            patch["dispatch_headers"]["X-Api-Key"],
+            json!("${secret.GPT_5_OPENAI_PRODUCTION_X_API_KEY}")
+        );
+        assert!(plan
+            .key_vars_needed
+            .contains("GPT_5_OPENAI_PRODUCTION_X_API_KEY"));
+    }
+
+    #[test]
+    fn two_keys_never_share_a_secret_name() {
+        let mut snap = snapshot();
+        snap.credentials = vec![
+            json!({"id": "a", "provider_slug": "openrouter", "label": "eu-west", "status": "active"}),
+            json!({"id": "b", "provider_slug": "openrouter", "label": "eu_west", "status": "active"}),
+        ];
+        snap.routes.clear();
+        let mut stack = Stack::new("local");
+        gateway::build(&snap, &mut stack);
+        let a = &stack.objects[&("credentials".to_string(), "openrouter.eu-west".to_string())]
+            ["raw_value"];
+        let b = &stack.objects[&("credentials".to_string(), "openrouter.eu_west".to_string())]
+            ["raw_value"];
+        assert_ne!(a, b);
+        assert_eq!(stack.key_vars.len(), 2);
+        let mut reversed = snap.clone();
+        reversed.credentials.reverse();
+        let mut again = Stack::new("local");
+        gateway::build(&reversed, &mut again);
+        assert_eq!(stack.key_vars, again.key_vars);
+    }
+
+    #[test]
+    fn a_route_on_a_key_that_is_not_active_is_left_out_with_its_key() {
+        let mut snap = snapshot();
+        snap.credentials[0]["status"] = json!("disabled");
+        let mut stack = Stack::new("local");
+        gateway::build(&snap, &mut stack);
+        let model = &stack.objects[&("models".to_string(), "gpt-5".to_string())];
+        assert!(model.get("routes").is_none(), "{model}");
+        assert!(
+            stack
+                .notes
+                .iter()
+                .any(|n| n.contains("via openai.production is left out")),
+            "{:?}",
+            stack.notes
+        );
+    }
+
+    #[test]
+    fn a_route_on_an_unknown_key_stops_the_plan_before_any_change() {
+        let (mut project, _) = deployed();
+        project
+            .objects
+            .remove(&("credentials".to_string(), "openai.production".to_string()));
+        let mut empty = Snapshot::default();
+        empty.set("plans", json!([]));
+        let err = build(&project, &empty).unwrap_err();
+        assert!(
+            err.contains("models/gpt-5 route via openai.production"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_stopped_apply_records_what_it_did_so_no_false_conflict_follows() {
+        let (mut project, trace) = deployed();
+        project
+            .objects
+            .get_mut(&("plans".to_string(), "pro".to_string()))
+            .unwrap()["name"] = json!("Pro 2");
+        project
+            .objects
+            .get_mut(&("models".to_string(), "gpt-5".to_string()))
+            .unwrap()["max_context_tokens"] = json!(64000);
+        let plan = build_with(&project, &snapshot(), Some(&trace), false).unwrap();
+        let ids: Vec<String> = plan.actions.iter().map(action_id).collect();
+        assert_eq!(
+            ids,
+            vec!["models/gpt-5".to_string(), "plans/pro".to_string()]
+        );
+        let mut after = snapshot();
+        after.models[0]["max_context_tokens"] = json!(64000);
+        let mut live = Stack::live();
+        gateway::build(&after, &mut live);
+        let entries = trace_entries(
+            &plan,
+            &parts(&resolve_env(&project).unwrap()),
+            &parts(&live.objects),
+            1,
+        );
+        assert!(entries.contains_key("models/gpt-5"));
+        assert!(!entries.contains_key("plans/pro"));
+        let mut next = trace.clone();
+        for (id, e) in &entries {
+            next.insert(
+                id.clone(),
+                (
+                    e["source"].as_str().unwrap().into(),
+                    e["live"].as_str().unwrap().into(),
+                ),
+            );
+        }
+        let again = build_with(&project, &after, Some(&next), false).unwrap();
+        assert!(again.conflicts.is_empty(), "{}", render(&again));
+        assert_eq!(
+            again.actions.iter().map(action_id).collect::<Vec<_>>(),
+            vec!["plans/pro".to_string()]
+        );
+    }
+
+    #[test]
+    fn a_field_added_in_the_gateway_is_kept_and_reported() {
+        let (project, trace) = deployed();
+        let mut snap = snapshot();
+        snap.plans[0]["description"] = json!("For the sales team");
+        let plan = build_with(&project, &snap, Some(&trace), false).unwrap();
+        assert!(plan.actions.is_empty());
+        assert_eq!(plan.kept, vec!["plans/pro".to_string()]);
+        assert!(!plan.record.contains(&"plans/pro".to_string()));
+    }
+
+    #[test]
+    fn a_key_out_of_the_live_pool_stays_out() {
+        let mut snap = snapshot();
+        snap.credentials[0]["live_pool"] = json!(false);
+        let mut stack = Stack::new("local");
+        gateway::build(&snap, &mut stack);
+        assert_eq!(
+            stack.objects[&("credentials".to_string(), "openai.production".to_string())]
+                ["live_pool"],
+            json!(false)
+        );
+        let project = project_from(
+            &stack,
+            &[("openai_base_url", "http://127.0.0.1:8151/openai/v1")],
+        );
+        check_fields(&project, &editable_settings(&snapshot())).unwrap();
+        let plan = build(&project, &snapshot()).unwrap();
+        let Some(Action::Update { fields, .. }) = plan.actions.first() else {
+            panic!("{}", render(&plan));
+        };
+        assert_eq!(
+            patch_of(fields, Some(&["category", "live_pool"])),
+            json!({"live_pool": false})
+        );
+    }
+
+    #[test]
+    fn a_header_secret_named_by_hand_is_not_a_change() {
+        let mut stack = Stack::new("local");
+        gateway::build(&with_headers("v"), &mut stack);
+        let mut project = project_from(
+            &stack,
+            &[("openai_base_url", "http://127.0.0.1:8151/openai/v1")],
+        );
+        project
+            .objects
+            .get_mut(&("models".to_string(), "gpt-5".to_string()))
+            .unwrap()["routes"][0]["dispatch_headers"]["X-Api-Key"] =
+            json!("${secret.MY_OWN_NAME}");
+        let trace = trace_of(&project, &with_headers("v"));
+        let plan = build_with(&project, &with_headers("v"), Some(&trace), false).unwrap();
+        assert!(
+            plan.actions.is_empty() && plan.kept.is_empty(),
+            "{}",
+            render(&plan)
+        );
+        assert!(plan.key_vars_needed.is_empty());
     }
 }

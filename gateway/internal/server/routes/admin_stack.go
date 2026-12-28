@@ -52,7 +52,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 		SELECT object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns
 		FROM gateway_stack_applied ORDER BY object`)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db_error", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	defer rows.Close()
@@ -61,7 +61,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 		var object, source, live, revision, by string
 		var at int64
 		if err := rows.Scan(&object, &source, &live, &revision, &by, &at); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errPayload("db_error", err.Error()))
+			writeDBError(w, r, err)
 			return
 		}
 		objects[object] = map[string]any{
@@ -73,7 +73,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		writeJSON(w, http.StatusInternalServerError, errPayload("db_error", err.Error()))
+		writeDBError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"objects": objects})
@@ -117,8 +117,14 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 		by = p.UserID
 	}
 	now := time.Now().UnixNano()
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(r.Context()) }()
 	for name, t := range body.Objects {
-		if _, err := h.DB.Exec(r.Context(), `
+		if _, err := tx.Exec(r.Context(), `
 			INSERT INTO gateway_stack_applied (object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns)
 			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (object) DO UPDATE SET
@@ -128,15 +134,19 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 			    applied_by = EXCLUDED.applied_by,
 			    applied_at_ns = EXCLUDED.applied_at_ns`,
 			name, t.Source, t.Live, body.Revision, by, now); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errPayload("db_error", err.Error()))
+			writeDBError(w, r, err)
 			return
 		}
 	}
 	for _, name := range body.Forget {
-		if _, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_stack_applied WHERE object = $1`, name); err != nil {
-			writeJSON(w, http.StatusInternalServerError, errPayload("db_error", err.Error()))
+		if _, err := tx.Exec(r.Context(), `DELETE FROM gateway_stack_applied WHERE object = $1`, name); err != nil {
+			writeDBError(w, r, err)
 			return
 		}
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		writeDBError(w, r, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"recorded": len(body.Objects), "forgotten": len(body.Forget)})
 }

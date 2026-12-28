@@ -988,6 +988,7 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                         &run.plan,
                         &exec,
                         &crate::stack::plan::git_revision(&target),
+                        0,
                     )
                     .await?;
                 }
@@ -1022,12 +1023,37 @@ pub async fn execute_cli_subcommand(cmd: CliCommand, cfg: &ResolvedConfig) -> Re
                     println!("Applied {} to {gateway_url}.", plural(n, "change"));
                     if traced {
                         let revision = crate::stack::plan::git_revision(&target);
-                        let recorded = crate::stack::plan::record_trace(&run.project, &run.plan, &exec, &revision).await?;
+                        let recorded = crate::stack::plan::record_trace(
+                            &run.project,
+                            &run.plan,
+                            &exec,
+                            &revision,
+                            total,
+                        )
+                        .await?;
                         println!("Recorded what was applied for {}, so the next apply keeps changes made in the gateway.", plural(recorded, "object"));
                     }
                     Ok(())
                 }
-                Err(e) => Err(format!("{e}\nStopped after {count} of {total} changes; run `tide diff` to see what is left.")),
+                Err(e) => {
+                    if traced && count > 0 {
+                        let revision = crate::stack::plan::git_revision(&target);
+                        if let Err(trace_error) = crate::stack::plan::record_trace(
+                            &run.project,
+                            &run.plan,
+                            &exec,
+                            &revision,
+                            count,
+                        )
+                        .await
+                        {
+                            eprintln!(
+                                "warning: what was applied could not be recorded: {trace_error}"
+                            );
+                        }
+                    }
+                    Err(format!("{e}\nStopped after {count} of {total} changes; run `tide diff` to see what is left."))
+                }
             }
         }
 

@@ -68,8 +68,17 @@ routes:
 ## Secrets and local addresses
 
 - **A key is never written.** Its file holds `${secret.OPENAI_BACKUP_KEY}`,
-  and `.env.example` lists the name. `tide export` adds `.env`,
-  `.env.local` and `.tide/` to `.gitignore`.
+  and `.env.example` lists the name. A key with several fields, such as
+  an OAuth key, gets one name per field. Two keys whose names would read
+  the same, such as `eu-west` and `eu_west`, get a short distinct suffix.
+- **A route's headers are secrets too.** A route header such as `X-Api-Key`
+  is written as `${secret.<MODEL>_<KEY>_X_API_KEY}`, never its value.
+- **You can rename a secret** in the files: the next `tide export` keeps
+  your name.
+- **Git ignores the files that hold values.** `tide export` adds `.env`,
+  `.env.*`, `!.env.example` and `.tide/` to `.gitignore`, so
+  `.env.staging` or `.env.production` cannot be committed by mistake, and
+  `.env.example` can.
 - **An address on your machine or your network** (`127.0.0.1`, `localhost`,
   a private IP, a Docker service name, `*.internal`, `*.local`, `*.lan`)
   becomes `${env.openai_base_url}`, and its value goes to
@@ -82,7 +91,8 @@ routes:
 Users, the plans given to them, wallets, conversations, traces, usage, the
 audit log, client API keys and the admin account: they are the data of
 the environment, not its setup. Archived providers and models, and keys
-that are not active, are left out and listed.
+that are not active, are left out and listed, with the routes that use
+such a key. A key taken out of the live pool keeps `live_pool: false`.
 
 ## When something is deleted in the gateway
 
@@ -99,7 +109,8 @@ Its file is kept and listed:
 The same folder sets up another gateway, a staging or a production one.
 Name it in `tide.yaml`, give its own values in `env/<environment>.yaml`,
 and its keys in the environment or in `.env.<environment>`, which git
-ignores:
+ignores. A key for `staging` is never read from `.env` or `.env.local`:
+those two serve only the `local` environment.
 
 ```yaml title="tide.yaml"
 format: 1
@@ -144,13 +155,18 @@ Run `tide diff` again: it answers `Nothing to change`.
 - **It creates and updates, it never deletes.** An object only the gateway
   has is listed as `only in the gateway (kept)`.
 - **Nothing changes until everything is there.** A missing value of
-  `env/<environment>.yaml`, a missing key for a new credential, an unknown
-  field or an unknown setting stops it before the first change, with the
-  file and the name.
+  `env/<environment>.yaml`, a missing key for a new credential or route
+  header, a route through a key that neither the files nor the gateway
+  have, an unknown field or an unknown setting stops it before the first
+  change, with the file and the name.
 - **A key is sent once,** when its credential is created. A credential that
-  already exists keeps its key: rotate it in the dashboard.
+  already exists keeps its key: rotate it in the dashboard. Route headers
+  are compared by name: adding or removing one is applied with its values,
+  a new value for a header that exists is set in the dashboard.
 - **A change the gateway refuses stops it** with the gateway's reason, for
-  example a provider whose address changes while it has active keys.
+  example a provider whose address changes while it has active keys. What
+  was applied before is recorded, so fixing the file and running
+  `tide apply` again finishes the rest.
 
 ## Changes made in the gateway
 
@@ -167,6 +183,9 @@ gateway, object by object:
 | yes | no | applies it |
 | no | yes | keeps the gateway's: `= plans/trial changed in the gateway since the last apply (kept)` |
 | yes | yes | stops: `x plans/trial changed both in git and in the gateway` |
+
+A field added in the gateway that the files do not have, such as a
+description, counts as a change made in the gateway.
 
 To keep the gateway's version, `tide export --env <environment>` writes it
 into the files: commit it, and the next `tide apply` records it. To keep
@@ -194,7 +213,7 @@ computed. The record is read and written by the admin routes
 | Option | Default | What it does |
 |---|---|---|
 | `[dir]` | current folder | The project folder |
-| `--env <name>` | `local` | Its values come from `env/<name>.yaml`, its secrets from the environment then `.env.<name>`, `.env.local`, `.env`, and its gateway from `tide.yaml` |
+| `--env <name>` | `local` | Its values come from `env/<name>.yaml`, its secrets from the environment then `.env.<name>` (for `local`: `.env.local`, then `.env`), and its gateway from `tide.yaml` |
 | `--gateway <url>` | from `tide.yaml`, else the gateway of `tide dev` | Gateway to compare or change. Its admin key comes from `TIDE_GATEWAY_ADMIN_KEY`. |
 | `--yes` | off | `tide apply` only: apply without asking |
 | `--force` | off | `tide apply` only: also replace what was changed in the gateway since the last apply |

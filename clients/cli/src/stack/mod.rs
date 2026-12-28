@@ -14,7 +14,7 @@ pub const FORMAT_VERSION: u32 = 1;
 
 pub const KIND_DIRS: &[&str] = &["providers", "credentials", "tiers", "models", "plans"];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Stack {
     pub environment: String,
     pub objects: BTreeMap<(String, String), Value>,
@@ -23,6 +23,7 @@ pub struct Stack {
     pub notes: Vec<String>,
     pub unknown: BTreeSet<(String, String)>,
     pub raw_urls: bool,
+    pub secret_owners: BTreeMap<String, String>,
 }
 
 impl Stack {
@@ -35,6 +36,7 @@ impl Stack {
             notes: Vec::new(),
             unknown: BTreeSet::new(),
             raw_urls: false,
+            secret_owners: BTreeMap::new(),
         }
     }
 
@@ -64,6 +66,20 @@ impl Stack {
     pub fn secret(&mut self, name: &str) -> String {
         self.key_vars.insert(name.to_string());
         format!("${{secret.{name}}}")
+    }
+
+    pub fn secret_for(&mut self, name: &str, owner: &str) -> String {
+        let taken = self.secret_owners.get(name).is_some_and(|o| o != owner);
+        let name = if taken {
+            format!(
+                "{name}_{}",
+                crate::crypto::sha256_hex(owner.as_bytes())[..6].to_uppercase()
+            )
+        } else {
+            name.to_string()
+        };
+        self.secret_owners.insert(name.clone(), owner.to_string());
+        self.secret(&name)
     }
 
     pub fn environment_url(&mut self, var: &str, url: &str) -> String {
@@ -174,7 +190,81 @@ pub fn render(stack: &Stack) -> Result<BTreeMap<PathBuf, String>, String> {
     Ok(files)
 }
 
+fn single_secret(v: &Value) -> Option<&str> {
+    let s = v.as_str()?;
+    let inner = s.strip_prefix("${secret.")?.strip_suffix('}')?;
+    (!inner.is_empty() && !inner.contains(['$', '{', '}'])).then_some(s)
+}
+
+fn keep_names(new: &mut Value, old: &Value, renamed: &mut Vec<(String, String)>) {
+    match (new, old) {
+        (n @ Value::String(_), o) => {
+            if let (Some(was), Some(kept)) = (single_secret(n), single_secret(o)) {
+                if was != kept {
+                    renamed.push((was.to_string(), kept.to_string()));
+                    *n = Value::String(kept.to_string());
+                }
+            }
+        }
+        (Value::Object(n), Value::Object(o)) => {
+            for (k, v) in n.iter_mut() {
+                if let Some(ov) = o.get(k) {
+                    keep_names(v, ov, renamed);
+                }
+            }
+        }
+        (Value::Array(n), Value::Array(o)) => {
+            for item in n.iter_mut() {
+                let found = match item.get("credential").and_then(Value::as_str) {
+                    Some(c) => o
+                        .iter()
+                        .find(|x| x.get("credential").and_then(Value::as_str) == Some(c)),
+                    None => None,
+                };
+                if let Some(ov) = found {
+                    keep_names(item, ov, renamed);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn keep_secret_names(dir: &Path, stack: &mut Stack) {
+    let mut renamed = Vec::new();
+    for ((kind, name), value) in stack.objects.iter_mut() {
+        let Ok(raw) = std::fs::read_to_string(dir.join(object_path(kind, name))) else {
+            continue;
+        };
+        if let Ok(old) = parse::parse_yaml(&raw) {
+            keep_names(value, &old, &mut renamed);
+        }
+    }
+    if renamed.is_empty() {
+        return;
+    }
+    let mut used = BTreeSet::new();
+    for value in stack.objects.values() {
+        project::placeholders(value, "secret", &mut used);
+    }
+    let unwrap = |p: &str| {
+        p.trim_start_matches("${secret.")
+            .trim_end_matches('}')
+            .to_string()
+    };
+    for (was, kept) in renamed {
+        let was = unwrap(&was);
+        if !used.contains(&was) {
+            stack.key_vars.remove(&was);
+        }
+        stack.key_vars.insert(unwrap(&kept));
+    }
+}
+
 pub fn write(dir: &Path, stack: &Stack, prune: bool) -> Result<WriteReport, String> {
+    let mut stack = stack.clone();
+    keep_secret_names(dir, &mut stack);
+    let stack = &stack;
     let files = render(stack)?;
     let mut report = WriteReport::default();
     for (rel, content) in &files {
@@ -281,7 +371,7 @@ fn ensure_gitignore(dir: &Path) -> Result<(), String> {
     let path = dir.join(".gitignore");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let lines: BTreeSet<&str> = existing.lines().map(str::trim).collect();
-    let missing: Vec<&str> = [".env", ".env.local", ".tide/"]
+    let missing: Vec<&str> = [".env", ".env.*", "!.env.example", ".tide/"]
         .into_iter()
         .filter(|l| !lines.contains(l))
         .collect();
@@ -341,6 +431,84 @@ pub async fn fetch_gateway(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_secret_named_by_hand_keeps_its_name_on_the_next_export() {
+        let dir = std::env::temp_dir().join(format!("tide-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut stack = Stack::new("local");
+        let key = stack.secret("OPENAI_MAIN_KEY");
+        let header = stack.secret("GPT_OPENAI_MAIN_X_TEAM");
+        stack.put(
+            "credentials",
+            "openai.main",
+            serde_json::json!({"provider_slug": "openai", "label": "main", "raw_value": key}),
+        );
+        stack.put("models", "gpt", serde_json::json!({"alias": "gpt", "routes": [{"credential": "openai.main", "dispatch_headers": {"X-Team": header}}]}));
+        write(&dir, &stack, false).unwrap();
+        let model = dir.join("stack/models/gpt.yaml");
+        let cred = dir.join("stack/credentials/openai.main.yaml");
+        std::fs::write(
+            &model,
+            std::fs::read_to_string(&model)
+                .unwrap()
+                .replace("GPT_OPENAI_MAIN_X_TEAM", "TEAM_HEADER"),
+        )
+        .unwrap();
+        std::fs::write(
+            &cred,
+            std::fs::read_to_string(&cred)
+                .unwrap()
+                .replace("OPENAI_MAIN_KEY", "MY_OPENAI"),
+        )
+        .unwrap();
+        let report = write(&dir, &stack, false).unwrap();
+        assert!(
+            !report.updated.iter().any(|p| p.starts_with("stack")),
+            "{:?}",
+            report.updated
+        );
+        let example = std::fs::read_to_string(dir.join(".env.example")).unwrap();
+        assert_eq!(example, "MY_OPENAI=\nTEAM_HEADER=\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_environment_key_file_is_ignored_by_git_but_the_example() {
+        let dir = std::env::temp_dir().join(format!("tide-ignore-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".gitignore"), "node_modules/\n").unwrap();
+        ensure_gitignore(&dir).unwrap();
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(args)
+                .output()
+        };
+        if git(&["init", "-q"]).is_ok_and(|o| o.status.success()) {
+            for (file, ignored) in [
+                (".env", true),
+                (".env.local", true),
+                (".env.staging", true),
+                (".env.production", true),
+                (".env.example", false),
+                ("tide.yaml", false),
+            ] {
+                let out = git(&["check-ignore", "-q", file]).unwrap();
+                assert_eq!(out.status.success(), ignored, "{file}");
+            }
+        }
+        let text = std::fs::read_to_string(dir.join(".gitignore")).unwrap();
+        assert!(text.starts_with("node_modules/\n"));
+        ensure_gitignore(&dir).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join(".gitignore")).unwrap(),
+            text
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     use serde_json::json;
 
     #[test]
@@ -418,7 +586,7 @@ mod tests {
         );
         assert_eq!(
             std::fs::read_to_string(dir.join(".gitignore")).unwrap(),
-            ".env\n.env.local\n.tide/\n"
+            ".env\n.env.*\n!.env.example\n.tide/\n"
         );
         assert!(std::fs::read_to_string(dir.join("tide.yaml"))
             .unwrap()
@@ -463,7 +631,7 @@ mod tests {
         assert_eq!(env["ollama_base_url"], "http://127.0.0.1:11434/v1");
         assert_eq!(
             std::fs::read_to_string(dir.join(".gitignore")).unwrap(),
-            "node_modules\n.env\n.env.local\n.tide/\n"
+            "node_modules\n.env\n.env.*\n!.env.example\n.tide/\n"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

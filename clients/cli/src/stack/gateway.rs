@@ -205,6 +205,17 @@ pub fn build(snapshot: &Snapshot, stack: &mut Stack) {
     }
 
     let mut credential_names = BTreeMap::new();
+    let mut active = BTreeSet::new();
+    let mut bases: BTreeMap<String, usize> = BTreeMap::new();
+    for c in &snapshot.credentials {
+        if let (Some(provider), Some(label)) = (text(c, "provider_slug"), text(c, "label")) {
+            if text(c, "status").as_deref().unwrap_or("active") == "active" {
+                *bases
+                    .entry(secret_name(&format!("{provider}_{label}")))
+                    .or_default() += 1;
+            }
+        }
+    }
     for c in &snapshot.credentials {
         let (Some(provider), Some(label)) = (text(c, "provider_slug"), text(c, "label")) else {
             continue;
@@ -218,18 +229,25 @@ pub fn build(snapshot: &Snapshot, stack: &mut Stack) {
             continue;
         }
         warn_unknown(stack, "credentials", c, &[], CREDENTIAL_STATE);
+        active.insert(name.clone());
         let mut body = Map::new();
         body.insert("provider_slug".into(), json!(provider));
         body.insert("label".into(), json!(label));
         if let Some(category) = text(c, "category") {
             body.insert("category".into(), json!(category));
         }
+        if c.get("live_pool") == Some(&json!(false)) {
+            body.insert("live_pool".into(), json!(false));
+        }
         let fields: BTreeSet<String> = c
             .get("masked_fields")
             .and_then(Value::as_object)
             .map(|m| m.keys().cloned().collect())
             .unwrap_or_default();
-        let base = secret_name(&format!("{provider}_{label}"));
+        let mut base = secret_name(&format!("{provider}_{label}"));
+        if bases.get(&base).copied().unwrap_or(0) > 1 {
+            base = format!("{base}_{}", short_hash(&name));
+        }
         if fields.is_empty() || (fields.len() == 1 && fields.contains("value")) {
             body.insert(
                 "raw_value".into(),
@@ -279,6 +297,12 @@ pub fn build(snapshot: &Snapshot, stack: &mut Stack) {
             ));
             continue;
         };
+        if !active.contains(&credential) {
+            stack.note(format!(
+                "the route of model {alias} via {credential} is left out: its key is not active"
+            ));
+            continue;
+        }
         let mut body = Map::new();
         body.insert("credential".into(), json!(credential));
         if let Some(p) = r.get("priority").filter(|v| !v.is_null()) {
@@ -297,8 +321,20 @@ pub fn build(snapshot: &Snapshot, stack: &mut Stack) {
             let var = format!("{alias}_{credential}_base_url");
             body.insert("base_url".into(), json!(stack.environment_url(&var, &url)));
         }
-        if let Some(headers) = r.get("dispatch_headers").filter(|v| is_present(v)) {
-            body.insert("dispatch_headers".into(), headers.clone());
+        if let Some(headers) = r
+            .get("dispatch_headers")
+            .and_then(Value::as_object)
+            .filter(|m| !m.is_empty())
+        {
+            let mut hidden = Map::new();
+            for header in headers.keys() {
+                let var = stack.secret_for(
+                    &secret_name(&format!("{alias}_{credential}_{header}")),
+                    &format!("{alias} {credential} {header}"),
+                );
+                hidden.insert(header.clone(), json!(var));
+            }
+            body.insert("dispatch_headers".into(), Value::Object(hidden));
         }
         routes_by_model
             .entry(alias)
@@ -415,6 +451,10 @@ fn warn_unknown(stack: &mut Stack, kind: &str, v: &Value, fields: &[&str], state
             stack.unknown_field(kind, key);
         }
     }
+}
+
+fn short_hash(s: &str) -> String {
+    crate::crypto::sha256_hex(s.as_bytes())[..6].to_uppercase()
 }
 
 pub fn secret_name(raw: &str) -> String {
