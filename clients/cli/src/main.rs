@@ -95,15 +95,15 @@ struct CliArgs {
     mode: Option<String>,
 
     /// TideRT /v1 agent ID
-    #[arg(long = "agent", env = "TIDE_AGENT", global = true)]
+    #[arg(long = "agent", env = "TIDE_AGENT")]
     agent: Option<String>,
 
     /// TideRT /v1 base URL (e.g. http://127.0.0.1:18920/v1)
-    #[arg(long = "url", env = "TIDE_API_URL", global = true)]
+    #[arg(long = "url", env = "TIDE_API_URL")]
     url: Option<String>,
 
     /// Bearer token (`eut_...` user token or `dk_...` project key)
-    #[arg(long = "token", env = "TIDE_API_TOKEN", global = true)]
+    #[arg(long = "token", env = "TIDE_API_TOKEN")]
     token: Option<String>,
 
     /// Optional app.yaml path or initial prompt words
@@ -118,9 +118,11 @@ async fn main() {
     // Unpack `chat`/`run` and `dev` subcommands into unified launch parameters
     let mut dev_mode_source: Option<PathBuf> = None;
     let mut positional_target_or_prompt = args.prompt.clone();
+    let mut explicit_launch_subcmd = false;
 
     match args.command.take() {
         Some(CliCommand::Build { mut prompt }) => {
+            explicit_launch_subcmd = true;
             positional_target_or_prompt.clear();
             args.agent = Some(DEFAULT_AGENT_ID.to_string());
             if args.workdir.is_none() {
@@ -137,6 +139,7 @@ async fn main() {
             positional_target_or_prompt.extend(prompt);
         }
         Some(CliCommand::Chat { target, prompt }) => {
+            explicit_launch_subcmd = true;
             positional_target_or_prompt.clear();
             let lookup_wd = args
                 .workdir
@@ -163,6 +166,7 @@ async fn main() {
             positional_target_or_prompt.extend(prompt);
         }
         Some(CliCommand::Watch { path }) => {
+            explicit_launch_subcmd = true;
             args.app_path = Some(path.clone());
             dev_mode_source = Some(path);
         }
@@ -202,6 +206,29 @@ async fn main() {
         }
     }
 
+    let stdin_is_tty = std::io::stdin().is_terminal();
+    let stdout_is_tty = std::io::stdout().is_terminal();
+    let mut pre_read_piped_stdin: Option<String> = None;
+
+    if !explicit_launch_subcmd
+        && !args.print_mode
+        && args.app_path.is_none()
+        && !positional_target_or_prompt.is_empty()
+    {
+        let mut piped = String::new();
+        if !stdin_is_tty {
+            let _ = std::io::stdin().read_to_string(&mut piped);
+        }
+        if piped.trim().is_empty() {
+            eprintln!(
+                "error: unknown subcommand `{}` (run `tide --help` to list commands, or use `tide build \"...\"` / `tide -p \"...\"` for prompts)",
+                positional_target_or_prompt[0]
+            );
+            std::process::exit(2);
+        }
+        pre_read_piped_stdin = Some(piped);
+    }
+
     let cfg = match prepare_launch_config(&args, dev_mode_source).await {
         Ok(c) => c,
         Err(err) => {
@@ -219,14 +246,18 @@ async fn main() {
         }
     };
 
-    let stdin_is_tty = std::io::stdin().is_terminal();
-    let stdout_is_tty = std::io::stdout().is_terminal();
-
     if args.print_mode || !stdout_is_tty {
         let mut full_prompt = joined_prompt.unwrap_or_default();
         if !stdin_is_tty {
-            let mut piped = String::new();
-            if std::io::stdin().read_to_string(&mut piped).is_ok() && !piped.trim().is_empty() {
+            let piped = match pre_read_piped_stdin {
+                Some(buf) => buf,
+                None => {
+                    let mut buf = String::new();
+                    let _ = std::io::stdin().read_to_string(&mut buf);
+                    buf
+                }
+            };
+            if !piped.trim().is_empty() {
                 if full_prompt.is_empty() {
                     full_prompt = piped;
                 } else {
@@ -807,6 +838,31 @@ async fn run_print_mode(
                     }
                 }
             }
+            "message" => {
+                let role = env
+                    .data
+                    .get("role")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
+                let is_sub = env
+                    .data
+                    .get("path")
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|a| !a.is_empty());
+                if role == "assistant" && !is_sub && !printed_any_delta {
+                    if let Some(txt) = env
+                        .data
+                        .get("content")
+                        .or_else(|| env.data.get("text"))
+                        .and_then(serde_json::Value::as_str)
+                        .filter(|s| !s.is_empty())
+                    {
+                        print!("{txt}");
+                        let _ = std::io::stdout().flush();
+                        printed_any_delta = true;
+                    }
+                }
+            }
             "tool.call" => {
                 let name = env
                     .data
@@ -959,4 +1015,66 @@ async fn run_print_mode(
         return Err(err);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::KeyCommand;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_subcommands_and_flags_parse_cleanly() {
+        CliArgs::command().debug_assert();
+
+        let docs_parsed =
+            CliArgs::try_parse_from(["tide", "docs", "search", "chroma rag", "-n", "3"])
+                .expect("parse tide docs search with trailing -n");
+        match docs_parsed.command {
+            Some(CliCommand::Docs { query, limit, .. }) => {
+                assert_eq!(query, vec!["search", "chroma rag"]);
+                assert_eq!(limit, 3);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        let key_flag_parsed = CliArgs::try_parse_from([
+            "tide",
+            "key",
+            "create",
+            "--agent",
+            "shop-concierge",
+            "--origin",
+            "http://127.0.0.1:3000",
+            "-q",
+        ])
+        .expect("parse tide key create --agent");
+        match key_flag_parsed.command {
+            Some(CliCommand::Key {
+                action:
+                    KeyCommand::Create {
+                        agent,
+                        origins,
+                        quiet,
+                        ..
+                    },
+            }) => {
+                assert_eq!(agent, vec!["shop-concierge"]);
+                assert_eq!(origins, vec!["http://127.0.0.1:3000"]);
+                assert!(quiet);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+
+        let key_pos_parsed = CliArgs::try_parse_from(["tide", "key", "create", "shop-concierge"])
+            .expect("parse positional tide key create");
+        match key_pos_parsed.command {
+            Some(CliCommand::Key {
+                action: KeyCommand::Create { targets, .. },
+            }) => {
+                assert_eq!(targets, vec!["shop-concierge"]);
+            }
+            other => panic!("unexpected command: {other:?}"),
+        }
+    }
 }

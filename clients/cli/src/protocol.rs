@@ -1123,19 +1123,23 @@ impl SseDecoder {
     }
 }
 
-/// Extracts `/skill` tags from user prompts identically to `@tidert/client`.
+/// Extracts leading `/skill` command tags at the start of a user prompt
+/// without matching mid-sentence URL routes or filesystem paths (such as `POST /mcp` or `/tmp`).
 pub fn extract_skills_from_message(text: &str) -> Vec<String> {
     let mut skills = Vec::new();
     for token in text.split_whitespace() {
-        if let Some(rest) = token.strip_prefix('/') {
-            if !rest.is_empty()
-                && rest
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-                && !skills.iter().any(|s| s == rest)
-            {
-                skills.push(rest.to_string());
-            }
+        let Some(rest) = token.strip_prefix('/') else {
+            break;
+        };
+        if rest.is_empty()
+            || !rest
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            break;
+        }
+        if !skills.iter().any(|s| s == rest) {
+            skills.push(rest.to_string());
         }
     }
     skills
@@ -1163,7 +1167,19 @@ mod tests {
 
     #[test]
     fn extracts_inline_skill_tags() {
-        let skills = extract_skills_from_message("Please run /review and /test on src/main.rs");
-        assert_eq!(skills, vec!["review".to_string(), "test".to_string()]);
+        assert_eq!(
+            extract_skills_from_message(
+                "/connect-saas add POST /mcp and /api/orders to shop_server.py"
+            ),
+            vec!["connect-saas".to_string()]
+        );
+        assert_eq!(
+            extract_skills_from_message("  /review /test check src/main.rs and /tmp"),
+            vec!["review".to_string(), "test".to_string()]
+        );
+        assert!(
+            extract_skills_from_message("Fix 500 error on POST /mcp and GET /health").is_empty()
+        );
+        assert!(extract_skills_from_message("/etc/hosts explain this file").is_empty());
     }
 }

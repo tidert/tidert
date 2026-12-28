@@ -20,8 +20,9 @@ use crate::protocol::{TideAttachment, TideConversationListItem};
 use crate::state::{
     describe_tool_step, format_duration_ms, format_relative_timestamp, format_tokens,
     split_dir_and_base, truncate_one_line, AccountInlineForm, ActiveDrawer, AgentStepItem,
-    AppState, FileChangeKind, FilesDrawerPurpose, InteractionKind, PendingInteraction,
-    PlanRevisionStatus, RuntimeStatus, StepStatus, ToolActionCategory, TurnLifecycle, TurnRecord,
+    AppState, FileChangeKind, FilesDrawerPurpose, InteractionKind, MouseTextSelection,
+    PendingInteraction, PlanRevisionStatus, RuntimeStatus, StepStatus, ToolActionCategory,
+    TurnLifecycle, TurnRecord,
 };
 use crate::tui::{
     active_slash_ghost_completion, build_doctor_rows, capitalize, catalog_preset_actions,
@@ -48,6 +49,8 @@ const FG_BRIGHT: Color = Color::Rgb(238, 242, 248);
 const FG_SECONDARY: Color = Color::Rgb(164, 177, 198);
 const FG_DIM: Color = Color::Rgb(96, 110, 132);
 const FG_ON_ACCENT: Color = Color::Rgb(7, 9, 13);
+const SELECTION_BG: Color = Color::Rgb(28, 78, 138);
+const SELECTION_FG: Color = Color::Rgb(245, 249, 255);
 
 #[derive(Debug, Clone)]
 pub(crate) enum ClickAction {
@@ -62,9 +65,7 @@ pub(crate) enum ClickAction {
     },
     RetryLastTurn,
     SelectModel(String),
-    RunQuickPrompt(usize),
     ScrollToBottom,
-    OpenConnectorsDrawer,
     OpenModelsDrawer,
     OpenWorkdirDrawer,
     OpenDiffDrawer,
@@ -1884,6 +1885,247 @@ pub(crate) fn render_inline_ui(
     render_upper_live_region(frame, chunks[0], state, editor);
     render_composer(frame, chunks[1], state, editor, intercept_mode);
     render_status_bar(frame, chunks[2], state);
+    paint_mouse_selection(frame.buffer_mut(), state.mouse_selection);
+}
+
+pub(crate) fn paint_mouse_selection(
+    buf: &mut ratatui::buffer::Buffer,
+    sel: Option<MouseTextSelection>,
+) {
+    let Some((sx, sy, ex, ey)) = sel.and_then(|s| s.normalized_bounds()) else {
+        return;
+    };
+    let area = buf.area;
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+    let min_x = area.x;
+    let max_x = area.x.saturating_add(area.width.saturating_sub(1));
+    let min_y = area.y;
+    let max_y = area.y.saturating_add(area.height.saturating_sub(1));
+
+    let y0 = sy.clamp(min_y, max_y);
+    let y1 = ey.clamp(min_y, max_y);
+    for y in y0..=y1 {
+        let c0 = if y == sy { sx } else { min_x }.clamp(min_x, max_x);
+        let c1 = if y == ey { ex } else { max_x }.clamp(min_x, max_x);
+        if c0 > c1 {
+            continue;
+        }
+        for x in c0..=c1 {
+            let cell = &mut buf[(x, y)];
+            cell.set_bg(SELECTION_BG);
+            cell.set_fg(SELECTION_FG);
+        }
+    }
+}
+
+fn is_box_border_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '│' | '┃'
+            | '║'
+            | '╭'
+            | '╮'
+            | '╰'
+            | '╯'
+            | '┌'
+            | '┐'
+            | '└'
+            | '┘'
+            | '─'
+            | '━'
+            | '═'
+            | '├'
+            | '┤'
+            | '┬'
+            | '┴'
+            | '┼'
+            | '▌'
+            | '▍'
+            | '▎'
+            | '▏'
+    )
+}
+
+fn is_pure_horizontal_border_line(s: &str) -> bool {
+    let trimmed = s.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if trimmed
+        .chars()
+        .all(|c| c.is_whitespace() || is_box_border_char(c))
+    {
+        return true;
+    }
+    trimmed.starts_with(['╭', '┌', '╰', '└', '├'])
+        && trimmed.ends_with(['╮', '┐', '╯', '┘', '┤'])
+        && trimmed.contains(['─', '━', '═'])
+}
+
+fn leading_card_gutter_byte_len(s: &str) -> Option<usize> {
+    let mut byte_idx = 0usize;
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == ' ' {
+            byte_idx += 1;
+            continue;
+        }
+        if matches!(c, '│' | '┃' | '║' | '▌' | '▍' | '▎' | '▏') {
+            byte_idx += c.len_utf8();
+            if chars.as_str().starts_with(' ') {
+                byte_idx += 1;
+            }
+            return Some(byte_idx);
+        }
+        break;
+    }
+    None
+}
+
+pub(crate) fn extract_selected_text_from_buffer(
+    buf: &ratatui::buffer::Buffer,
+    bounds: (u16, u16, u16, u16),
+) -> String {
+    let area = buf.area;
+    if area.width == 0 || area.height == 0 {
+        return String::new();
+    }
+    let (sx, sy, ex, ey) = bounds;
+    let min_x = area.x;
+    let max_x = area.x.saturating_add(area.width.saturating_sub(1));
+    let min_y = area.y;
+    let max_y = area.y.saturating_add(area.height.saturating_sub(1));
+
+    let y0 = sy.clamp(min_y, max_y);
+    let y1 = ey.clamp(min_y, max_y);
+    let is_multiline = y0 < y1;
+
+    let mut rows: Vec<String> = Vec::with_capacity((y1 - y0 + 1) as usize);
+    for y in y0..=y1 {
+        let c0 = if y == sy { sx } else { min_x }.clamp(min_x, max_x);
+        let c1 = if y == ey { ex } else { max_x }.clamp(min_x, max_x);
+        if c0 > c1 {
+            rows.push(String::new());
+            continue;
+        }
+        let mut line = String::with_capacity((c1 - c0 + 1) as usize);
+        for x in c0..=c1 {
+            let sym = buf[(x, y)].symbol();
+            if !sym.is_empty() {
+                line.push_str(sym);
+            }
+        }
+        let mut clean = line.trim_end_matches(' ').to_string();
+        if is_multiline || c1 == max_x {
+            if let Some(stripped) = clean.strip_suffix(['│', '┃', '║']) {
+                clean = stripped.trim_end_matches(' ').to_string();
+            }
+        }
+        rows.push(clean);
+    }
+
+    if !is_multiline {
+        return rows.into_iter().next().unwrap_or_default();
+    }
+
+    let has_content_line = rows
+        .iter()
+        .any(|r| !r.trim().is_empty() && !is_pure_horizontal_border_line(r));
+    if has_content_line {
+        rows.retain(|r| !is_pure_horizontal_border_line(r));
+    }
+
+    // If every non-empty selected row shares the same left card-border gutter (e.g. `  │ `),
+    // strip that gutter uniformly while preserving relative code indentation.
+    let non_empty: Vec<&str> = rows
+        .iter()
+        .map(String::as_str)
+        .filter(|r| !r.trim().is_empty())
+        .collect();
+    if !non_empty.is_empty() {
+        let gutters: Option<Vec<usize>> = non_empty
+            .iter()
+            .map(|r| leading_card_gutter_byte_len(r))
+            .collect();
+        if let Some(lens) = gutters {
+            if let Some(&first_len) = lens.first() {
+                if lens.iter().all(|&l| l == first_len) {
+                    for r in &mut rows {
+                        if r.len() >= first_len && r.is_char_boundary(first_len) {
+                            r.drain(..first_len);
+                        } else if r.trim().is_empty() {
+                            r.clear();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    while rows.first().is_some_and(|r| r.is_empty()) {
+        rows.remove(0);
+    }
+    while rows.last().is_some_and(|r| r.is_empty()) {
+        rows.pop();
+    }
+
+    rows.join("\n")
+}
+
+pub(crate) fn extract_word_at_buffer_cell(
+    buf: &ratatui::buffer::Buffer,
+    col: u16,
+    row: u16,
+) -> Option<((u16, u16), (u16, u16), String)> {
+    let area = buf.area;
+    if col < area.x
+        || row < area.y
+        || col >= area.x.saturating_add(area.width)
+        || row >= area.y.saturating_add(area.height)
+    {
+        return None;
+    }
+
+    let is_token_cell = |x: u16| -> bool {
+        let sym = buf[(x, row)].symbol();
+        !sym.is_empty()
+            && !sym
+                .chars()
+                .all(|c| c.is_whitespace() || is_box_border_char(c))
+    };
+
+    if !is_token_cell(col) {
+        return None;
+    }
+
+    let min_x = area.x;
+    let max_x = area.x.saturating_add(area.width.saturating_sub(1));
+    let mut start_x = col;
+    while start_x > min_x && is_token_cell(start_x - 1) {
+        start_x -= 1;
+    }
+    let mut end_x = col;
+    while end_x < max_x && is_token_cell(end_x + 1) {
+        end_x += 1;
+    }
+
+    let mut word = String::new();
+    for x in start_x..=end_x {
+        let sym = buf[(x, row)].symbol();
+        if !sym.is_empty() {
+            word.push_str(sym);
+        }
+    }
+    let trimmed = word
+        .trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | ',' | ';'))
+        .to_string();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(((start_x, row), (end_x, row), trimmed))
+    }
 }
 
 fn render_upper_live_region(
@@ -2234,52 +2476,6 @@ fn render_chat_stage(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
                     Style::default().fg(FG_BRIGHT).add_modifier(Modifier::BOLD),
                 ),
             ])));
-        }
-        let missing = state.missing_required_connectors();
-        if !missing.is_empty() {
-            let names: Vec<&str> = missing.iter().map(|c| c.id.as_str()).collect();
-            prev_lines.push(TaggedStageLine::row(
-                Line::from(vec![
-                    Span::styled("  ! ", Style::default().fg(TIDE_AMBER)),
-                    Span::styled(
-                        format!(
-                            "Required connector(s) not linked: {} -> click or run `/connect`",
-                            names.join(", ")
-                        ),
-                        Style::default().fg(TIDE_AMBER),
-                    ),
-                ]),
-                Some(ClickAction::OpenConnectorsDrawer),
-            ));
-        }
-        let qps = state.quick_prompts();
-        if !qps.is_empty() {
-            let mut pills = vec![Span::raw("  ")];
-            let mut qp_hits = Vec::new();
-            let mut cx: u16 = 2;
-            for (idx, qp) in qps.iter().take(4).enumerate() {
-                if idx > 0 {
-                    pills.push(Span::styled("  ", Style::default()));
-                    cx = cx.saturating_add(2);
-                }
-                let key_txt = format!("[Alt+{}] ", idx + 1);
-                let lbl_txt = truncate_one_line(&qp.label, 24);
-                let pill_w = (UnicodeWidthStr::width(key_txt.as_str())
-                    + UnicodeWidthStr::width(lbl_txt.as_str())) as u16;
-                qp_hits.push((cx, pill_w, ClickAction::RunQuickPrompt(idx)));
-                cx = cx.saturating_add(pill_w);
-                pills.push(Span::styled(
-                    key_txt,
-                    Style::default().fg(TIDE_CYAN).add_modifier(Modifier::BOLD),
-                ));
-                pills.push(Span::styled(lbl_txt, Style::default().fg(FG_SECONDARY)));
-            }
-            prev_lines.push(TaggedStageLine {
-                line: Line::from(pills),
-                row_action: None,
-                span_actions: qp_hits,
-            });
-            prev_lines.push(TaggedStageLine::plain(Line::default()));
         }
     }
 
@@ -7247,20 +7443,6 @@ fn render_status_bar(frame: &mut ratatui::Frame<'_>, area: Rect, state: &AppStat
     }
 
     let mut right_items: Vec<(Span<'static>, Option<ClickAction>)> = Vec::new();
-    let missing_conns = state.missing_required_connectors().len();
-    if missing_conns > 0 {
-        right_items.push((
-            Span::styled(
-                format!(" ! {missing_conns} conn "),
-                Style::default()
-                    .fg(TIDE_AMBER)
-                    .bg(Color::Rgb(42, 30, 14))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Some(ClickAction::OpenConnectorsDrawer),
-        ));
-        right_items.push((Span::styled(" ", Style::default().bg(STATUS_BAR_BG)), None));
-    }
     let (bg_cnt, sub_cnt) = state.active_background_counts();
     if sub_cnt > 0 || bg_cnt > 0 {
         right_items.push((
@@ -8331,5 +8513,52 @@ mod tests {
                 ("llama3.2".to_string(), "gateway"),
             ]
         );
+    }
+
+    #[test]
+    fn drag_selection_highlights_buffer_and_extracts_clean_borderless_text() {
+        let area = Rect::new(0, 0, 44, 6);
+        let mut buf = ratatui::buffer::Buffer::empty(area);
+        let rows = [
+            "  ╭── python ────────────────────────────╮  ",
+            "  │ def refund(order_id):                │  ",
+            "  │     return {\"ok\": True}              │  ",
+            "  ╰──────────────────────────────────────╯  ",
+            "  Run `tide chat billing-concierge` now.    ",
+        ];
+        for (y, line) in rows.iter().enumerate() {
+            buf.set_string(0, y as u16, line, Style::default());
+        }
+
+        // 1. Multi-line drag across a boxed code block strips borders while keeping 4-space indentation
+        let sel = MouseTextSelection {
+            anchor: (0, 0),
+            head: (43, 3),
+            dragging: true,
+        };
+        let bounds = sel.normalized_bounds().expect("bounds");
+        let extracted = extract_selected_text_from_buffer(&buf, bounds);
+        assert_eq!(
+            extracted,
+            "def refund(order_id):\n    return {\"ok\": True}"
+        );
+
+        paint_mouse_selection(&mut buf, Some(sel));
+        assert_eq!(buf[(5, 1)].bg, SELECTION_BG);
+        assert_eq!(buf[(5, 1)].fg, SELECTION_FG);
+
+        // 2. Single-line drag extracts exact inline command slice
+        let inline_sel = MouseTextSelection {
+            anchor: (33, 4),
+            head: (7, 4),
+            dragging: true,
+        };
+        let inline_txt =
+            extract_selected_text_from_buffer(&buf, inline_sel.normalized_bounds().unwrap());
+        assert_eq!(inline_txt, "tide chat billing-concierge");
+
+        // 3. Double-click token extraction strips backticks cleanly
+        let (_, _, tok) = extract_word_at_buffer_cell(&buf, 20, 4).expect("word");
+        assert_eq!(tok, "billing-concierge");
     }
 }

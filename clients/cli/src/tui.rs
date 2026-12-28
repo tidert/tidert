@@ -58,14 +58,15 @@ use crate::protocol::{
 use crate::state::{
     build_typed_form_answer, AccountInlineForm, ActiveDrawer, AgentStepItem, AppState,
     AutoClientToolCall, FilesDrawerPurpose, InteractionKind, McpCustomFormState, McpSecretModal,
-    McpSecretTarget, PlanRevisionStatus, RuntimeStatus, SkillFormDraft, SnippetFormDraft,
-    StepStatus, TurnLifecycle,
+    McpSecretTarget, MouseTextSelection, PlanRevisionStatus, RuntimeStatus, SkillFormDraft,
+    SnippetFormDraft, StepStatus, TurnLifecycle,
 };
 use crate::terminal_guard::{
     drain_pending_stdin, install_panic_hook, restore_tty_sync, TerminalGuard,
 };
 use crate::tui::tui_render::{
-    compute_byte_from_grid_pos, hit_test_click, render_inline_ui, ClickAction,
+    compute_byte_from_grid_pos, extract_selected_text_from_buffer, extract_word_at_buffer_cell,
+    hit_test_click, render_inline_ui, ClickAction,
 };
 
 pub(crate) const TIDE_ORB_FRAMES: &[&str] = &["◐", "◓", "◑", "◒"];
@@ -371,6 +372,8 @@ pub async fn run_interactive_tui(
     let mut dirty = true;
     let mut tick_counter: usize = 0;
     let mut should_quit = false;
+    let mut last_frame_buffer = ratatui::buffer::Buffer::empty(ratatui::layout::Rect::default());
+    let mut last_plain_click: Option<((u16, u16), Instant)> = None;
 
     while !should_quit {
         if banner_printed {
@@ -442,7 +445,10 @@ pub async fn run_interactive_tui(
 
         if dirty {
             terminal
-                .draw(|frame| render_inline_ui(frame, &state, &editor, &intercept_mode))
+                .draw(|frame| {
+                    render_inline_ui(frame, &state, &editor, &intercept_mode);
+                    last_frame_buffer.clone_from(frame.buffer_mut());
+                })
                 .map_err(|e| format!("Terminal draw error: {e}"))?;
             dirty = false;
         }
@@ -455,6 +461,10 @@ pub async fn run_interactive_tui(
                     match ev {
                         Event::Key(key) => {
                             if !escape_filter.allow_key(key) {
+                                continue;
+                            }
+                            if state.mouse_selection.take().is_some() && key.code == KeyCode::Esc {
+                                dirty = true;
                                 continue;
                             }
                             let outcome = handle_key_event(
@@ -510,7 +520,76 @@ pub async fn run_interactive_tui(
                         Event::Mouse(mouse) => {
                             match mouse.kind {
                                 MouseEventKind::Down(MouseButton::Left) => {
-                                    if let Some(action) = hit_test_click(mouse.column, mouse.row) {
+                                    state.mouse_selection = Some(MouseTextSelection {
+                                        anchor: (mouse.column, mouse.row),
+                                        head: (mouse.column, mouse.row),
+                                        dragging: false,
+                                    });
+                                    dirty = true;
+                                }
+                                MouseEventKind::Drag(MouseButton::Left) => {
+                                    match state.mouse_selection {
+                                        Some(ref mut sel) => {
+                                            if (mouse.column, mouse.row) != sel.anchor {
+                                                sel.dragging = true;
+                                            }
+                                            sel.head = (mouse.column, mouse.row);
+                                        }
+                                        None => {
+                                            state.mouse_selection = Some(MouseTextSelection {
+                                                anchor: (mouse.column, mouse.row),
+                                                head: (mouse.column, mouse.row),
+                                                dragging: true,
+                                            });
+                                        }
+                                    }
+                                    dirty = true;
+                                }
+                                MouseEventKind::Up(MouseButton::Left) => {
+                                    let finished_sel = state.mouse_selection.take();
+                                    let was_drag = finished_sel.is_some_and(|s| {
+                                        s.dragging && s.anchor != (mouse.column, mouse.row)
+                                    });
+                                    if was_drag {
+                                        if let Some(mut sel) = finished_sel {
+                                            sel.head = (mouse.column, mouse.row);
+                                            sel.dragging = true;
+                                            if let Some(bounds) = sel.normalized_bounds() {
+                                                let selected = extract_selected_text_from_buffer(
+                                                    &last_frame_buffer,
+                                                    bounds,
+                                                );
+                                                if !selected.is_empty() {
+                                                    match copy_text_to_clipboard(&selected) {
+                                                        Ok(_) => {
+                                                            let line_count =
+                                                                selected.lines().count();
+                                                            if line_count > 1 {
+                                                                state.set_notice(format!(
+                                                                    "Copied {line_count} lines to clipboard"
+                                                                ));
+                                                            } else {
+                                                                state.set_notice(format!(
+                                                                    "Copied {} chars to clipboard",
+                                                                    selected.chars().count()
+                                                                ));
+                                                            }
+                                                        }
+                                                        Err(e) => {
+                                                            state.set_notice(format!(
+                                                                "Copy failed: {e}"
+                                                            ));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        last_plain_click = None;
+                                        dirty = true;
+                                    } else if let Some(action) =
+                                        hit_test_click(mouse.column, mouse.row)
+                                    {
+                                        last_plain_click = None;
                                         let outcome = handle_mouse_click(
                                             action,
                                             mouse.column,
@@ -533,6 +612,37 @@ pub async fn run_interactive_tui(
                                         } else if outcome == KeyOutcome::SuspendEditorFinished {
                                             drain_pending_stdin(Duration::from_millis(20));
                                             event_stream = EventStream::new();
+                                        }
+                                        dirty = true;
+                                    } else {
+                                        let now = Instant::now();
+                                        let is_double = last_plain_click.is_some_and(
+                                            |((px, py), at)| {
+                                                py == mouse.row
+                                                    && px.abs_diff(mouse.column) <= 1
+                                                    && now.saturating_duration_since(at)
+                                                        <= Duration::from_millis(400)
+                                            },
+                                        );
+                                        if is_double {
+                                            last_plain_click = None;
+                                            if let Some((_, _, word)) =
+                                                extract_word_at_buffer_cell(
+                                                    &last_frame_buffer,
+                                                    mouse.column,
+                                                    mouse.row,
+                                                )
+                                            {
+                                                if copy_text_to_clipboard(&word).is_ok() {
+                                                    state.set_notice(format!(
+                                                        "Copied `{}` to clipboard",
+                                                        crate::state::truncate_one_line(&word, 32)
+                                                    ));
+                                                }
+                                            }
+                                        } else {
+                                            last_plain_click =
+                                                Some(((mouse.column, mouse.row), now));
                                         }
                                         dirty = true;
                                     }
@@ -840,21 +950,8 @@ fn handle_mouse_click(
         ClickAction::SelectModel(slug) => {
             apply_selected_model(state, client, slug);
         }
-        ClickAction::RunQuickPrompt(idx) => {
-            if let Some(qp) = state.quick_prompts().get(idx) {
-                let msg = qp.effective_message().to_string();
-                dispatch_user_prompt(state, client, msg, active_stream_task, turn_tx, bg_tx);
-            }
-        }
         ClickAction::ScrollToBottom => {
             state.chat_scroll_from_bottom = 0;
-        }
-        ClickAction::OpenConnectorsDrawer => {
-            if matches!(state.active_drawer, Some(ActiveDrawer::Connectors { .. })) {
-                state.active_drawer = None;
-            } else {
-                open_connectors_drawer(state, client, bg_tx, None);
-            }
         }
         ClickAction::OpenModelsDrawer => {
             if matches!(state.active_drawer, Some(ActiveDrawer::Models { .. })) {
@@ -8970,7 +9067,7 @@ fn edit_content_in_external_editor(
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("md");
-    let tmp_path = std::env::temp_dir().join(format!("tidecode-edit-{}.{ext}", std::process::id()));
+    let tmp_path = std::env::temp_dir().join(format!("tide-edit-{}.{ext}", std::process::id()));
     std::fs::write(&tmp_path, content).ok()?;
 
     let _ = terminal.clear();
@@ -12365,6 +12462,9 @@ pub(crate) fn filtered_model_list(state: &AppState, query: &str) -> Vec<(String,
         .map(|i| &i.models)
     {
         for m in models {
+            if m.id.trim().is_empty() || m.id.contains("{{") {
+                continue;
+            }
             let allowed_on_gateway = state.gateway_models.is_empty()
                 || state.gateway_models.iter().any(|gm| gm == &m.id);
             if !allowed_on_gateway {

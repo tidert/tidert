@@ -1,4 +1,5 @@
 export function usd(v: number): string {
+  if (v === 0) return "$0.00";
   if (v >= 100) return `$${v.toFixed(0)}`;
   if (v >= 1) return `$${v.toFixed(2)}`;
   return `$${v.toFixed(4)}`;

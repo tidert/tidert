@@ -601,8 +601,10 @@ mod tests {
             crate::bundled_agent::EMBEDDED_SKILL_REVIEW,
             crate::bundled_agent::EMBEDDED_SKILL_TEST,
             crate::bundled_agent::EMBEDDED_SKILL_BUILD_AGENT,
+            crate::bundled_agent::EMBEDDED_SKILL_AGENTIC_SYSTEM,
             crate::bundled_agent::EMBEDDED_SKILL_CODING_AGENT,
             crate::bundled_agent::EMBEDDED_SKILL_CONNECT_SAAS,
+            crate::bundled_agent::EMBEDDED_SKILL_FULLSTACK_APP,
             crate::bundled_agent::EMBEDDED_SKILL_BUILD_CLIENT,
         ];
 

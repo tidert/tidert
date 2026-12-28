@@ -71,7 +71,7 @@ func TestRagBackend_MemoryIsRefused(t *testing.T) {
 // working `type: postgres` (or elastic/es/pg/postgresql) was rejected by
 // the same generic check as a false positive.
 func TestRagBackend_RealAliasesStillCompile(t *testing.T) {
-	for _, typ := range []string{"qdrant", "pgvector", "postgres", "postgresql", "pg", "elasticsearch", "elastic", "es"} {
+	for _, typ := range []string{"qdrant", "pgvector", "postgres", "postgresql", "pg", "elasticsearch", "elastic", "es", "chroma"} {
 		t.Run(typ, func(t *testing.T) {
 			if msgs := compileRagBackend(t, typ); len(msgs) > 0 {
 				t.Fatalf("backend type %q is real and must compile clean, got: %v", typ, msgs)
