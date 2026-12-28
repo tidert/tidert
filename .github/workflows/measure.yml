@@ -1,16 +1,17 @@
 name: measure
 on: { push: { branches: [test/sqlite-first-write] } }
 jobs:
-  profile:
+  compare:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { ref: [test/sqlite-first-write, fix/sqlite-long-insert] } }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
       - uses: actions/setup-go@v5
         with: { go-version-file: gateway/go.mod, cache-dependency-path: gateway/go.sum }
       - working-directory: gateway
         run: |
+          go test -count=1 -v -run 'TestSQLite_(ACall|ALong)' ./internal/db | grep -E "^---|_test.go|^ok|^FAIL" || true
           go test -c -tags integration -o /tmp/audit.test ./internal/audit
-          cd internal/audit
-          GATEWAY_TEST_DIALECT=sqlite /tmp/audit.test -test.v -test.run TestEveryEntry -test.cpuprofile /tmp/cpu.out | grep -E "^---|_test.go"
-          go tool pprof -top -cum -nodecount=70 /tmp/audit.test /tmp/cpu.out
+          cd internal/audit; for i in 1 2 3; do GATEWAY_TEST_DIALECT=sqlite /tmp/audit.test -test.v -test.run TestEveryEntry | grep -E "^---|_test.go"; done
