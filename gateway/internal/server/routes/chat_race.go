@@ -192,7 +192,7 @@ func (h *ChatHandler) dispatchSpeculativeRace(
 
 			if bfErr != nil {
 				serialFails.Add(1)
-				if h.Health != nil {
+				if h.Health != nil && !cancelledByCaller(bfErr) {
 					code := 0
 					if bfErr.StatusCode != nil {
 						code = *bfErr.StatusCode
@@ -374,7 +374,7 @@ func (h *ChatHandler) dispatchHedged(r *http.Request, ctx *schemas.BifrostContex
 				}
 				return res.resp, nil, res.credID, next, trail
 			}
-			if res.err.StatusCode != nil && *res.err.StatusCode == 499 && r.Context().Err() == nil {
+			if cancelledByCaller(res.err) && r.Context().Err() == nil {
 				continue
 			}
 			status := 0

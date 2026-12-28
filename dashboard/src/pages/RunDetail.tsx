@@ -202,11 +202,11 @@ function FlagsCell({ e }: { e: UsageEvent }) {
     items.push(
       <Badge
         key="er"
-        variant="destructive"
+        variant={err.cancelled ? "secondary" : "destructive"}
         className="font-mono text-xs"
         title={err.detail || undefined}
       >
-        <AlertTriangle className="mr-1 h-2.5 w-2.5" /> {err.label}
+        {!err.cancelled && <AlertTriangle className="mr-1 h-2.5 w-2.5" />} {err.label}
       </Badge>,
     );
   return <div className="flex flex-wrap gap-1">{items}</div>;

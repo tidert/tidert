@@ -324,7 +324,7 @@ func (h *ChatHandler) streamHedged(primaryCredID, primaryCategory, primaryProvid
 			if res.err.StatusCode != nil {
 				status = *res.err.StatusCode
 			}
-			if h.Health != nil && res.credID != "" && status != 499 {
+			if h.Health != nil && res.credID != "" {
 				h.markUpstreamFailure(res.credID, classifyBfErr(res.err), errMessageBfChat(res.err), status, res.policy, true)
 			}
 			lastErr = res.err

@@ -648,7 +648,7 @@ func liveDone(e db.UsageEvent) live.Done {
 		CostUSD:  e.TotalCostUSD,
 		CacheHit: e.CacheHit,
 		Failover: e.Attempts > 1,
-		Error:    e.ErrorClass != nil && *e.ErrorClass != "cache_hit",
+		Error:    e.Failed(),
 	}
 	if e.ExternalSID != nil {
 		d.SessionID = *e.ExternalSID

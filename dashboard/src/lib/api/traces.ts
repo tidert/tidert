@@ -115,6 +115,8 @@ export type StepStats = {
   name: string;
   calls: number;
   errors: number;
+  /** Calls the caller stopped before the answer was complete; not counted in errors. */
+  cancelled?: number;
   cost_usd: number;
   avg_ms: number;
   p50_ms: number;

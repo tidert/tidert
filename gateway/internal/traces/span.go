@@ -175,7 +175,10 @@ func FromUsage(e db.UsageEvent) Span {
 	put("gateway.agent_id", e.AgentID)
 	put("gateway.agent_role", e.AgentRole)
 	put("gateway.run_id", e.RunID)
-	if e.ErrorClass != nil && *e.ErrorClass != "" {
+	if e.Cancelled() {
+		s.StatusMessage = db.ClassCancelled
+		s.Attributes["gateway.cancelled"] = true
+	} else if e.ErrorClass != nil && *e.ErrorClass != "" {
 		s.StatusCode = StatusError
 		s.StatusMessage = *e.ErrorClass
 		if e.ErrorCode != nil && *e.ErrorCode != "" {
