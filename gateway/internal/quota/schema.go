@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -267,11 +268,146 @@ func ValidateDefinition(raw []byte) error {
 	if err != nil {
 		return fmt.Errorf("quota_def: %w", errors.Unwrap(err))
 	}
+	if err := checkNames(raw); err != nil {
+		return err
+	}
 	if d.ConcurrentSessions != nil && *d.ConcurrentSessions < 0 {
 		return errors.New("concurrent_sessions must be 0 (no limit) or more")
 	}
 	if d.SessionIdleSecs != nil && (*d.SessionIdleSecs < 1 || *d.SessionIdleSecs > MaxSessionIdleSecs) {
 		return fmt.Errorf("session_idle_seconds must be between 1 and %d", MaxSessionIdleSecs)
+	}
+	for name, n := range map[string]*int{"messages_per_session": d.MessagesPerSession, "session_duration_seconds": d.SessionDurationSecs} {
+		if n != nil && *n < 0 {
+			return fmt.Errorf("%s must be 0 (no limit) or more", name)
+		}
+	}
+	metrics := map[string]*Metric{}
+	for _, name := range []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "messages", "audio_seconds", "transcriptions"} {
+		metrics[name] = d.MetricByName(name)
+	}
+	for alias, ov := range d.Models {
+		if ov == nil {
+			continue
+		}
+		for name, m := range map[string]*Metric{"requests": ov.Requests, "tokens_total": ov.TokensTotal, "tokens_input": ov.TokensInput, "tokens_output": ov.TokensOutput, "cost_usd": ov.CostUSD, "messages": ov.Messages, "audio_seconds": ov.AudioSeconds, "transcriptions": ov.Transcriptions} {
+			metrics["models."+alias+"."+name] = m
+		}
+	}
+	for name, m := range metrics {
+		if m == nil {
+			continue
+		}
+		rules := map[string]*Rule{"per_minute": m.PerMinute, "per_hour": m.PerHour, "per_day": m.PerDay, "per_week": m.PerWeek, "per_month": m.PerMonth, "per_cycle": m.PerCycle}
+		for k, r := range m.Custom {
+			rules["custom."+k] = r
+		}
+		for window, r := range rules {
+			if r != nil && r.Limit < 0 {
+				return fmt.Errorf("%s.%s.limit must be 0 or more, not %v", name, window, r.Limit)
+			}
+		}
+	}
+	return nil
+}
+
+var (
+	topLevelNames = []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "messages", "audio_seconds", "transcriptions", "concurrent_sessions", "session_idle_seconds", "messages_per_session", "session_duration_seconds", "prepaid_only", "models"}
+	metricNames   = []string{"requests", "tokens_total", "tokens_input", "tokens_output", "cost_usd", "messages", "audio_seconds", "transcriptions"}
+	windowNames   = []string{"per_minute", "per_hour", "per_day", "per_week", "per_month", "per_cycle", "custom"}
+	ruleNames     = []string{"limit", "reset"}
+)
+
+func unknownName(obj map[string]json.RawMessage, known []string, at string) error {
+	for k := range obj {
+		ok := false
+		for _, n := range known {
+			if k == n {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			return fmt.Errorf("%s%s is not a quota field (known: %s)", at, k, strings.Join(known, ", "))
+		}
+	}
+	return nil
+}
+
+func objectAt(raw json.RawMessage, path string) (map[string]json.RawMessage, error) {
+	var obj map[string]json.RawMessage
+	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return nil, nil
+	}
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, fmt.Errorf("%s must be an object", path)
+	}
+	return obj, nil
+}
+
+func checkMetric(raw json.RawMessage, path string) error {
+	windows, err := objectAt(raw, path)
+	if err != nil || windows == nil {
+		return err
+	}
+	if err := unknownName(windows, windowNames, path+"."); err != nil {
+		return err
+	}
+	for window, body := range windows {
+		rules := map[string]json.RawMessage{window: body}
+		if window == "custom" {
+			custom, err := objectAt(body, path+".custom")
+			if err != nil {
+				return err
+			}
+			rules = map[string]json.RawMessage{}
+			for k, v := range custom {
+				rules["custom."+k] = v
+			}
+		}
+		for name, rule := range rules {
+			fields, err := objectAt(rule, path+"."+name)
+			if err != nil {
+				return err
+			}
+			if err := unknownName(fields, ruleNames, path+"."+name+"."); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func checkNames(raw []byte) error {
+	top, err := objectAt(raw, "quota_def")
+	if err != nil || top == nil {
+		return err
+	}
+	if err := unknownName(top, topLevelNames, ""); err != nil {
+		return err
+	}
+	for _, m := range metricNames {
+		if err := checkMetric(top[m], m); err != nil {
+			return err
+		}
+	}
+	models, err := objectAt(top["models"], "models")
+	if err != nil {
+		return err
+	}
+	for alias, body := range models {
+		override, err := objectAt(body, "models."+alias)
+		if err != nil {
+			return err
+		}
+		if err := unknownName(override, metricNames, "models."+alias+"."); err != nil {
+			return err
+		}
+		for _, m := range metricNames {
+			if err := checkMetric(override[m], "models."+alias+"."+m); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

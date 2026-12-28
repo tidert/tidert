@@ -7,26 +7,18 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/tidert/tidert/gateway/internal/credentials"
-	"github.com/tidert/tidert/gateway/internal/db"
+	"github.com/tidert/tidert/gateway/internal/db/dbtest"
 )
 
 func stackHandler(t *testing.T) *AdminStackHandler {
 	t.Helper()
-	ctx := context.Background()
-	pool, err := db.New(ctx, "sqlite:"+filepath.Join(t.TempDir(), "stack.db"))
-	if err != nil {
-		t.Fatalf("db.New: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	if err := db.ApplyEmbeddedMigrations(ctx, pool); err != nil {
-		t.Fatalf("migrations: %v", err)
-	}
+	pool, _ := dbtest.Open(t)
 	return &AdminStackHandler{AdminHandler: &AdminHandler{DB: pool}}
 }
 
@@ -57,7 +49,7 @@ func TestStackApplied_RecordsReplacesAndForgets(t *testing.T) {
 	}
 	w = stackCall(h, http.MethodGet, "")
 	var got struct {
-		Objects map[string]map[string]string `json:"objects"`
+		Objects map[string]map[string]any `json:"objects"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
@@ -143,5 +135,204 @@ func TestListCredentials_NamesEveryFieldOfAKeyAndNoValue(t *testing.T) {
 		if strings.Join(names, ",") != want[row.ID] {
 			t.Fatalf("%s lists fields %v, want %s", row.ID, names, want[row.ID])
 		}
+	}
+}
+
+func lockCall(h *AdminStackHandler, method, body, holder string) *httptest.ResponseRecorder {
+	target := "/admin/stack/lock"
+	if holder != "" {
+		target += "?holder=" + holder
+	}
+	r := httptest.NewRequest(method, target, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	if method == http.MethodPost {
+		h.TakeLock(w, r)
+	} else {
+		h.ReleaseLock(w, r)
+	}
+	return w
+}
+
+func TestStackLock_OneApplyAtATimeUntilItEndsOrExpires(t *testing.T) {
+	h := stackHandler(t)
+	a := strings.Repeat("a", 32)
+	b := strings.Repeat("b", 32)
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"ci@runner-1","ttl_seconds":300}`, ""); w.Code != 200 {
+		t.Fatalf("take: %d %s", w.Code, w.Body)
+	}
+	w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300}`, "")
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"label":"ci@runner-1"`) || !strings.Contains(w.Body.String(), "expires_at") {
+		t.Fatalf("second holder: %d %s", w.Code, w.Body)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"ci@runner-1","ttl_seconds":300}`, ""); w.Code != 200 {
+		t.Fatalf("renew: %d %s", w.Code, w.Body)
+	}
+	if w := lockCall(h, http.MethodDelete, "", b); w.Code != 204 {
+		t.Fatalf("release by another: %d", w.Code)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300}`, ""); w.Code != http.StatusConflict {
+		t.Fatalf("someone else's release must not free it: %d", w.Code)
+	}
+	if _, err := h.DB.Exec(context.Background(), `UPDATE gateway_stack_lock SET expires_at_ns = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+b+`","label":"paul@laptop","ttl_seconds":300}`, ""); w.Code != 200 {
+		t.Fatalf("an expired lock is taken over: %d %s", w.Code, w.Body)
+	}
+	if w := lockCall(h, http.MethodDelete, "", b); w.Code != 204 {
+		t.Fatalf("release: %d", w.Code)
+	}
+	if w := lockCall(h, http.MethodPost, `{"holder":"`+a+`","label":"ci@runner-1","ttl_seconds":300}`, ""); w.Code != 200 {
+		t.Fatalf("free after release: %d %s", w.Code, w.Body)
+	}
+	for _, bad := range []string{
+		`{"holder":"xyz","label":"l","ttl_seconds":300}`,
+		`{"holder":"` + a + `","label":"l","ttl_seconds":5}`,
+		`{"holder":"` + a + `","label":"l\nx","ttl_seconds":300}`,
+	} {
+		if w := lockCall(h, http.MethodPost, bad, ""); w.Code != 400 {
+			t.Fatalf("%s: %d", bad, w.Code)
+		}
+	}
+}
+
+func TestStackApplied_KeepsAnOpenIntent(t *testing.T) {
+	h := stackHandler(t)
+	if w := stackCall(h, http.MethodPut, `{"objects":{"plans/pro":{"source":"aaaaaaaa","live":"bbbbbbbb","pending":true}}}`); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := stackCall(h, http.MethodGet, ""); !strings.Contains(w.Body.String(), `"pending":true`) {
+		t.Fatalf("%s", w.Body)
+	}
+	stackCall(h, http.MethodPut, `{"objects":{"plans/pro":{"source":"aaaaaaaa","live":"cccccccc"}}}`)
+	if w := stackCall(h, http.MethodGet, ""); !strings.Contains(w.Body.String(), `"pending":false`) {
+		t.Fatalf("%s", w.Body)
+	}
+}
+
+func TestCreatePlan_BringsBackAnArchivedPlanButNeverOverwritesALiveOne(t *testing.T) {
+	h := &AdminWritesHandler{AdminHandler: stackHandler(t).AdminHandler}
+	call := func(method, target, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if strings.HasPrefix(target, "/admin/quota/plans/") {
+			rctx := chi.NewRouteContext()
+			rctx.URLParams.Add("plan_id", strings.TrimPrefix(target, "/admin/quota/plans/"))
+			r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx))
+		}
+		w := httptest.NewRecorder()
+		switch method {
+		case http.MethodPost:
+			h.CreatePlan(w, r)
+		case http.MethodDelete:
+			h.DeletePlan(w, r)
+		}
+		return w
+	}
+	if w := call(http.MethodPost, "/admin/quota/plans", `{"id":"pro","name":"Pro","quota_def":{"requests":{"per_day":{"limit":10,"reset":"fixed_daily"}}}}`); w.Code != 200 {
+		t.Fatalf("create: %d %s", w.Code, w.Body)
+	}
+	if w := call(http.MethodPost, "/admin/quota/plans", `{"id":"pro","name":"Other"}`); w.Code != http.StatusConflict {
+		t.Fatalf("a live plan must not be overwritten: %d %s", w.Code, w.Body)
+	}
+	if w := call(http.MethodDelete, "/admin/quota/plans/pro", ""); w.Code >= 300 {
+		t.Fatalf("delete: %d %s", w.Code, w.Body)
+	}
+	w := call(http.MethodPost, "/admin/quota/plans", `{"id":"pro","name":"Pro again","quota_def":{"requests":{"per_day":{"limit":20,"reset":"fixed_daily"}}}}`)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"name":"Pro again"`) || !strings.Contains(w.Body.String(), `"limit":20`) {
+		t.Fatalf("recreate: %d %s", w.Code, w.Body)
+	}
+	var archived int
+	if err := h.DB.QueryRow(context.Background(), `SELECT COUNT(*) FROM gateway_plans WHERE id='pro' AND archived_at IS NOT NULL`).Scan(&archived); err != nil || archived != 0 {
+		t.Fatalf("still archived: %d %v", archived, err)
+	}
+}
+
+func TestArchiveProvider_KeepsAProviderThatArchivedModelsStillNeed(t *testing.T) {
+	h := &AdminWritesHandler{AdminHandler: stackHandler(t).AdminHandler}
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT INTO gateway_providers (slug, name) VALUES ('old', 'Old'), ('empty', 'Empty')`,
+		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('k-old', 'old', 'main', X'00', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
+		`INSERT INTO gateway_models (alias, provider_slug, real_model_id, archived_at) VALUES ('legacy', 'old', 'legacy-1', CURRENT_TIMESTAMP)`,
+	} {
+		if _, err := h.DB.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	del := func(slug string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodDelete, "/admin/providers/"+slug, nil)
+		rctx := chi.NewRouteContext()
+		rctx.URLParams.Add("slug", slug)
+		r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx))
+		w := httptest.NewRecorder()
+		h.ArchiveProvider(w, r)
+		return w
+	}
+	if w := del("old"); w.Code != 200 || !strings.Contains(w.Body.String(), `"archived":true`) {
+		t.Fatalf("provider with an archived model: %d %s", w.Code, w.Body)
+	}
+	var archived int
+	if err := h.DB.QueryRow(ctx, `SELECT COUNT(*) FROM gateway_providers WHERE slug='old' AND archived_at IS NOT NULL`).Scan(&archived); err != nil || archived != 1 {
+		t.Fatalf("not archived: %d %v", archived, err)
+	}
+	if w := del("empty"); w.Code != 200 || !strings.Contains(w.Body.String(), `"deleted":true`) {
+		t.Fatalf("provider with no model: %d %s", w.Code, w.Body)
+	}
+	var disabled int
+	_ = h.DB.QueryRow(ctx, `SELECT COUNT(*) FROM gateway_credentials WHERE provider_slug='old' AND status='active'`).Scan(&disabled)
+	if disabled != 0 {
+		t.Fatalf("%d active keys left behind an archived provider", disabled)
+	}
+	unarchive := httptest.NewRequest(http.MethodPost, "/admin/models/legacy/unarchive", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("alias", "legacy")
+	unarchive = unarchive.WithContext(context.WithValue(unarchive.Context(), chi.RouteCtxKey, rctx))
+	w := httptest.NewRecorder()
+	h.UnarchiveModel(w, unarchive)
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "provider_archived") {
+		t.Fatalf("a model must not come back on an archived provider: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestArchiveProvider_RefusesWhileAnotherProvidersModelRoutesThroughIt(t *testing.T) {
+	h := &AdminWritesHandler{AdminHandler: stackHandler(t).AdminHandler}
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT INTO gateway_providers (slug, name) VALUES ('a', 'A'), ('b', 'B')`,
+		`INSERT INTO gateway_credentials (id, provider_slug, label, encrypted_value, cipher_version, status, created_at, created_by, live_pool) VALUES ('kb', 'b', 'main', X'00', 1, 'active', CURRENT_TIMESTAMP, 'admin', true)`,
+		`INSERT INTO gateway_models (alias, provider_slug, real_model_id) VALUES ('m-a', 'a', 'm')`,
+		`INSERT INTO gateway_routes (id, model_alias, credential_id, priority, provider_slug, real_model_id, compat) VALUES ('r1', 'm-a', 'kb', 1, 'b', 'm', 'openai')`,
+	} {
+		if _, err := h.DB.Exec(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	r := httptest.NewRequest(http.MethodDelete, "/admin/providers/b", nil)
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("slug", "b")
+	r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx))
+	w := httptest.NewRecorder()
+	h.ArchiveProvider(w, r)
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "m-a") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestPutPlan_ADeletedPlanIsNotFound(t *testing.T) {
+	h := &AdminWritesHandler{AdminHandler: stackHandler(t).AdminHandler}
+	if _, err := h.DB.Exec(context.Background(), `INSERT INTO gateway_plans (id, name, quota_def, archived_at) VALUES ('gone', 'Gone', '{}', CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest(http.MethodPut, "/admin/quota/plans/gone", strings.NewReader(`{"name":"Back?"}`))
+	r.Header.Set("Content-Type", "application/json")
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("plan_id", "gone")
+	r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx))
+	w := httptest.NewRecorder()
+	h.PutPlan(w, r)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }

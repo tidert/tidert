@@ -3942,6 +3942,12 @@ environments:
     gateway: https://gateway.staging.example.com
 ```
 
+Only the `local` environment may use the gateway of `tide dev`. Another
+environment with no gateway in `tide.yaml` stops with its name and the
+environments `tide.yaml` declares, so a misspelt `--env stagign` never
+reaches a gateway. A `--gateway` or `TIDE_GATEWAY_URL` that differs from
+the gateway `tide.yaml` gives that environment stops too.
+
 ```text title=".env.staging"
 OPENAI_PRODUCTION_KEY=sk-...
 ```
@@ -3989,6 +3995,21 @@ Run `tide diff` again: it answers `Nothing to change`.
   example a provider whose address changes while it has active keys. What
   was applied before is recorded, so fixing the file and running
   `tide apply` again finishes the rest.
+- **A busy or unreachable gateway is retried.** An answer `429`, `502`,
+  `503` or `504`, or a dropped connection, is tried again up to six times,
+  waiting as long as its `Retry-After` asks, up to a minute. A creation
+  whose answer was lost is checked in the gateway before it is sent again,
+  so nothing is created twice. A page that is not JSON, such as a login
+  page put in front of the gateway, stops it.
+- **A stopped apply is finished by the next one.** Before its first change,
+  `tide apply` writes in the gateway which objects it is about to change.
+  If it is killed, for example by a cancelled CI job, the next `tide apply`
+  says so and the files win for those objects: no false conflict.
+- **One apply at a time.** `tide apply` holds the gateway while it works. A
+  second one says who holds it and waits for it, two minutes at most by
+  default (`--wait <seconds>`, `--wait 0` to stop at once). A hold ends one
+  minute after its last sign of life, so an apply that was killed never
+  blocks the next one for longer.
 
 ## Changes made in the gateway
 
@@ -4020,7 +4041,8 @@ you want.
 The first apply to a gateway has no record yet: the files win, and `tide
 diff` says so. A fingerprint holds no key: keys are left out before it is
 computed. The record is read and written by the admin routes
-`GET /admin/stack/applied` and `PUT /admin/stack/applied`.
+`GET /admin/stack/applied` and `PUT /admin/stack/applied`; the hold by
+`POST /admin/stack/lock` and `DELETE /admin/stack/lock`.
 
 
 ## Options
@@ -6327,6 +6349,12 @@ A limit is a **metric** and a **window**:
 Windows follow the calendar: a `per_day` limit starts again at midnight,
 not 24 hours after the first call. The gateway stores the short form above
 in its full form, `{"limit": 50, "reset": "fixed_daily"}`.
+
+A limit of `0` means **no limit**, not "nothing allowed": the gateway
+skips it. To block a metric, give the user a plan without access to the
+model, or a limit of `1`. A negative limit, or a name the gateway does not
+know, such as `per_dya` or `request`, is refused with the path of the
+field, so a typo never removes a limit without a word.
 
 A plan can also set:
 

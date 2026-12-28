@@ -22,8 +22,9 @@ const (
 var stackFingerprint = regexp.MustCompile(`^[0-9a-f]{8,128}$`)
 
 type stackTrace struct {
-	Source string `json:"source"`
-	Live   string `json:"live"`
+	Source  string `json:"source"`
+	Live    string `json:"live"`
+	Pending bool   `json:"pending"`
 }
 
 type stackAppliedWrite struct {
@@ -49,7 +50,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.DB.Query(r.Context(), `
-		SELECT object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns
+		SELECT object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending
 		FROM gateway_stack_applied ORDER BY object`)
 	if err != nil {
 		writeDBError(w, r, err)
@@ -60,7 +61,8 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var object, source, live, revision, by string
 		var at int64
-		if err := rows.Scan(&object, &source, &live, &revision, &by, &at); err != nil {
+		var pending bool
+		if err := rows.Scan(&object, &source, &live, &revision, &by, &at, &pending); err != nil {
 			writeDBError(w, r, err)
 			return
 		}
@@ -70,6 +72,7 @@ func (h *AdminStackHandler) GetApplied(w http.ResponseWriter, r *http.Request) {
 			"revision":   revision,
 			"applied_by": by,
 			"applied_at": time.Unix(0, at).UTC().Format(time.RFC3339),
+			"pending":    pending,
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -125,15 +128,16 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = tx.Rollback(r.Context()) }()
 	for name, t := range body.Objects {
 		if _, err := tx.Exec(r.Context(), `
-			INSERT INTO gateway_stack_applied (object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO gateway_stack_applied (object, source_fingerprint, live_fingerprint, revision, applied_by, applied_at_ns, pending)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (object) DO UPDATE SET
 			    source_fingerprint = EXCLUDED.source_fingerprint,
 			    live_fingerprint = EXCLUDED.live_fingerprint,
 			    revision = EXCLUDED.revision,
 			    applied_by = EXCLUDED.applied_by,
-			    applied_at_ns = EXCLUDED.applied_at_ns`,
-			name, t.Source, t.Live, body.Revision, by, now); err != nil {
+			    applied_at_ns = EXCLUDED.applied_at_ns,
+			    pending = EXCLUDED.pending`,
+			name, t.Source, t.Live, body.Revision, by, now, t.Pending); err != nil {
 			writeDBError(w, r, err)
 			return
 		}
@@ -149,4 +153,108 @@ func (h *AdminStackHandler) PutApplied(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"recorded": len(body.Objects), "forgotten": len(body.Forget)})
+}
+
+const (
+	stackLockMinTTL   = 30
+	stackLockMaxTTL   = 3600
+	stackLockMaxLabel = 200
+)
+
+var stackLockHolder = regexp.MustCompile(`^[0-9a-f]{16,64}$`)
+
+type stackLockWrite struct {
+	Holder     string `json:"holder"`
+	Label      string `json:"label"`
+	TTLSeconds int    `json:"ttl_seconds"`
+}
+
+func (h *AdminStackHandler) lockState(r *http.Request) (map[string]any, error) {
+	var label string
+	var acquired, expires int64
+	err := h.DB.QueryRow(r.Context(), `SELECT label, acquired_at_ns, expires_at_ns FROM gateway_stack_lock WHERE name = 'apply'`).Scan(&label, &acquired, &expires)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"label":      label,
+		"since":      time.Unix(0, acquired).UTC().Format(time.RFC3339),
+		"expires_at": time.Unix(0, expires).UTC().Format(time.RFC3339),
+	}, nil
+}
+
+func (h *AdminStackHandler) TakeLock(w http.ResponseWriter, r *http.Request) {
+	if !h.requireAdmin(w, r) {
+		return
+	}
+	var body stackLockWrite
+	if err := decodeJSON(r, &body); err != nil {
+		badJSON(w, err)
+		return
+	}
+	if !stackLockHolder.MatchString(body.Holder) {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_holder", "holder is 16 to 64 lowercase hex characters"))
+		return
+	}
+	if body.TTLSeconds < stackLockMinTTL || body.TTLSeconds > stackLockMaxTTL {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_ttl", "ttl_seconds is between 30 and 3600"))
+		return
+	}
+	if len(body.Label) > stackLockMaxLabel || !validStackText(body.Label) {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_label", "label is up to 200 characters, with no control character"))
+		return
+	}
+	now := time.Now()
+	expires := now.Add(time.Duration(body.TTLSeconds) * time.Second).UnixNano()
+	tag, err := h.DB.Exec(r.Context(), `
+		INSERT INTO gateway_stack_lock (name, holder, label, acquired_at_ns, expires_at_ns)
+		VALUES ('apply', $1, $2, $3, $4)
+		ON CONFLICT (name) DO UPDATE SET
+		    holder = EXCLUDED.holder,
+		    label = EXCLUDED.label,
+		    acquired_at_ns = CASE WHEN gateway_stack_lock.holder = EXCLUDED.holder THEN gateway_stack_lock.acquired_at_ns ELSE EXCLUDED.acquired_at_ns END,
+		    expires_at_ns = EXCLUDED.expires_at_ns
+		WHERE gateway_stack_lock.holder = EXCLUDED.holder OR gateway_stack_lock.expires_at_ns < $3`,
+		body.Holder, body.Label, now.UnixNano(), expires)
+	if err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		state, err := h.lockState(r)
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		state["error"] = map[string]any{"code": "stack_locked", "message": "another apply holds this gateway", "type": "stack_locked"}
+		state["detail"] = "stack_locked: another apply holds this gateway"
+		writeJSON(w, http.StatusConflict, state)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"expires_at": time.Unix(0, expires).UTC().Format(time.RFC3339)})
+}
+
+func (h *AdminStackHandler) ReleaseLock(w http.ResponseWriter, r *http.Request) {
+	if !h.requireAdmin(w, r) {
+		return
+	}
+	holder := r.URL.Query().Get("holder")
+	if !stackLockHolder.MatchString(holder) {
+		writeJSON(w, http.StatusBadRequest, errPayload("invalid_holder", "holder is 16 to 64 lowercase hex characters"))
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_stack_lock WHERE name = 'apply' AND holder = $1`, holder); err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func validStackText(s string) bool {
+	for _, c := range s {
+		if c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	return true
 }

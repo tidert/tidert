@@ -673,6 +673,8 @@ func New(cfg config.Config, deps Deps) *Server {
 			pr.Get("/admin/stack/applied", stackRoutes.GetApplied)
 			pr.Put("/admin/cost-cap", costCapRoutes.PutCostCap)
 			pr.Put("/admin/stack/applied", stackRoutes.PutApplied)
+			pr.Post("/admin/stack/lock", stackRoutes.TakeLock)
+			pr.Delete("/admin/stack/lock", stackRoutes.ReleaseLock)
 			pr.Delete("/admin/cost-cap", costCapRoutes.DeleteCostCap)
 
 			pr.Get("/admin/credential-categories", categoryRoutes.List)

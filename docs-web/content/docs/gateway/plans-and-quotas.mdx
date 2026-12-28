@@ -67,6 +67,12 @@ Windows follow the calendar: a `per_day` limit starts again at midnight,
 not 24 hours after the first call. The gateway stores the short form above
 in its full form, `{"limit": 50, "reset": "fixed_daily"}`.
 
+A limit of `0` means **no limit**, not "nothing allowed": the gateway
+skips it. To block a metric, give the user a plan without access to the
+model, or a limit of `1`. A negative limit, or a name the gateway does not
+know, such as `per_dya` or `request`, is refused with the path of the
+field, so a typo never removes a limit without a word.
+
 A plan can also set:
 
 | Field | Effect |

@@ -8,6 +8,7 @@ struct Line {
 }
 
 pub fn parse_yaml(raw: &str) -> Result<Value, String> {
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(raw);
     let mut lines = Vec::new();
     for (i, original) in raw.lines().enumerate() {
         if original.trim_start().starts_with('\t') || original.starts_with('\t') {
@@ -320,6 +321,19 @@ fn scalar(t: &str) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_saved_on_windows_reads_the_same() {
+        let unix =
+            "id: pro\nname: Pro\nquota_def:\n  requests:\n    per_day:\n      limit: 20000\n";
+        let want = parse_yaml(unix).unwrap();
+        assert_eq!(parse_yaml(&format!("\u{feff}{unix}")).unwrap(), want);
+        assert_eq!(parse_yaml(&unix.replace('\n', "\r\n")).unwrap(), want);
+        assert_eq!(
+            parse_yaml(&format!("\u{feff}{}", unix.replace('\n', "\r\n"))).unwrap(),
+            want
+        );
+    }
     use crate::stack::yaml::to_yaml;
     use serde_json::json;
 

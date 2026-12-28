@@ -399,6 +399,130 @@ fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| format!("Cannot write {}: {e}", path.display()))
 }
 
+#[derive(Debug)]
+pub struct CallError {
+    pub message: String,
+    pub status: Option<u16>,
+    pub body: Value,
+    pub unknown: bool,
+}
+
+const ATTEMPTS: u32 = 6;
+const MAX_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+fn wait_for(attempt: u32, retry_after: Option<&str>) -> std::time::Duration {
+    let backoff = std::time::Duration::from_millis(500u64 << attempt.min(4));
+    retry_after
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(std::time::Duration::from_secs)
+        .unwrap_or(backoff)
+        .min(MAX_WAIT)
+}
+
+fn reason_of(text: &str) -> String {
+    serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| {
+            v.get("error")
+                .and_then(|e| e.get("message").or(Some(e)))
+                .or_else(|| v.get("detail"))
+                .or_else(|| v.get("message"))
+                .map(|m| {
+                    m.as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| m.to_string())
+                })
+        })
+        .unwrap_or_else(|| text.chars().take(200).collect())
+}
+
+pub async fn call(
+    http: &reqwest::Client,
+    method: reqwest::Method,
+    url: &str,
+    label: &str,
+    admin_key: &str,
+    body: Option<&Value>,
+    idempotent: bool,
+) -> Result<Value, CallError> {
+    let mut attempt = 0;
+    loop {
+        let mut req = http.request(method.clone(), url).bearer_auth(admin_key);
+        if let Some(b) = body {
+            req = req.json(b);
+        }
+        let fail = |message: String, status: Option<u16>, body: Value, unknown: bool| CallError {
+            message,
+            status,
+            body,
+            unknown,
+        };
+        let res = match req.send().await {
+            Ok(res) => res,
+            Err(e) => {
+                let retry = e.is_connect() || idempotent;
+                if retry && attempt + 1 < ATTEMPTS {
+                    tokio::time::sleep(wait_for(attempt, None)).await;
+                    attempt += 1;
+                    continue;
+                }
+                return Err(fail(
+                    format!("{label} failed: {e}"),
+                    None,
+                    Value::Null,
+                    !e.is_connect(),
+                ));
+            }
+        };
+        let status = res.status();
+        let retry_after = res
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        let text = res.text().await.unwrap_or_default();
+        let code = status.as_u16();
+        let busy = code == 429;
+        let unreachable = matches!(code, 502..=504);
+        if (busy || (unreachable && idempotent)) && attempt + 1 < ATTEMPTS {
+            tokio::time::sleep(wait_for(attempt, retry_after.as_deref())).await;
+            attempt += 1;
+            continue;
+        }
+        let parsed = serde_json::from_str::<Value>(&text).unwrap_or(Value::Null);
+        if code == 401 || code == 403 {
+            return Err(fail(
+                format!("{label}: the gateway refused the admin key ({status})"),
+                Some(code),
+                parsed,
+                false,
+            ));
+        }
+        if !status.is_success() {
+            return Err(fail(
+                format!("{label}: {status}: {}", reason_of(&text)),
+                Some(code),
+                parsed,
+                unreachable && !idempotent,
+            ));
+        }
+        if text.trim().is_empty() {
+            return Ok(Value::Null);
+        }
+        return serde_json::from_str(&text).map_err(|_| {
+            fail(
+                format!(
+                    "{label}: the answer is not JSON ({}); is a proxy or a login page in front of the gateway?",
+                    text.trim().chars().take(60).collect::<String>()
+                ),
+                Some(code),
+                Value::Null,
+                !idempotent,
+            )
+        });
+    }
+}
+
 pub async fn fetch_gateway(
     http: &reqwest::Client,
     gateway_url: &str,
@@ -407,22 +531,20 @@ pub async fn fetch_gateway(
     let base = gateway_url.trim_end_matches('/');
     let mut snapshot = gateway::Snapshot::default();
     for (part, path) in gateway::ENDPOINTS {
-        let res = http
-            .get(format!("{base}{path}"))
-            .bearer_auth(admin_key)
-            .send()
-            .await
-            .map_err(|e| format!("GET {path} failed: {e}"))?;
-        let status = res.status();
-        if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-            return Err(format!(
-                "GET {path}: the gateway refused the admin key ({status})"
-            ));
+        let body = call(
+            http,
+            reqwest::Method::GET,
+            &format!("{base}{path}"),
+            &format!("GET {path}"),
+            admin_key,
+            None,
+            true,
+        )
+        .await
+        .map_err(|e| e.message)?;
+        if !(body.is_object() || body.is_array()) {
+            return Err(format!("GET {path}: the gateway answered no list"));
         }
-        if !status.is_success() {
-            return Err(format!("GET {path}: {status}"));
-        }
-        let body: Value = res.json().await.map_err(|e| format!("GET {path}: {e}"))?;
         snapshot.set(part, body);
     }
     Ok(snapshot)
@@ -431,6 +553,116 @@ pub async fn fetch_gateway(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scripted(
+        answers: Vec<&'static str>,
+    ) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = hits.clone();
+        std::thread::spawn(move || {
+            for answer in answers {
+                let Ok((mut conn, _)) = listener.accept() else {
+                    return;
+                };
+                let mut buf = [0u8; 8192];
+                let _ = conn.read(&mut buf);
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                if answer == "DROP" {
+                    continue;
+                }
+                let _ = conn.write_all(answer.as_bytes());
+            }
+        });
+        (url, hits)
+    }
+
+    fn reply(status: &str, extra: &str, body: &str) -> &'static str {
+        Box::leak(
+            format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n{body}",
+                body.len()
+            )
+            .into_boxed_str(),
+        )
+    }
+
+    fn run<T>(f: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[test]
+    fn a_busy_or_unreachable_gateway_is_retried_and_its_retry_after_honoured() {
+        let (url, hits) = scripted(vec![
+            reply("502 Bad Gateway", "", ""),
+            reply("429 Too Many Requests", "Retry-After: 0\r\n", ""),
+            "DROP",
+            reply("200 OK", "Content-Type: application/json\r\n", "{\"ok\":1}"),
+        ]);
+        let http = reqwest::Client::new();
+        let got = run(call(
+            &http,
+            reqwest::Method::GET,
+            &format!("{url}/x"),
+            "GET /x",
+            "k",
+            None,
+            true,
+        ))
+        .unwrap();
+        assert_eq!(got, serde_json::json!({"ok": 1}));
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 4);
+    }
+
+    #[test]
+    fn a_create_whose_answer_is_lost_is_not_blindly_sent_again() {
+        let (url, hits) = scripted(vec![reply("502 Bad Gateway", "", "")]);
+        let http = reqwest::Client::new();
+        let err = run(call(
+            &http,
+            reqwest::Method::POST,
+            &format!("{url}/x"),
+            "POST /x",
+            "k",
+            Some(&serde_json::json!({})),
+            false,
+        ))
+        .unwrap_err();
+        assert!(err.unknown, "{err:?}");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let (url, _) = scripted(vec![
+            reply("429 Too Many Requests", "Retry-After: 0\r\n", ""),
+            reply("200 OK", "", "{}"),
+        ]);
+        assert!(run(call(
+            &http,
+            reqwest::Method::POST,
+            &format!("{url}/x"),
+            "POST /x",
+            "k",
+            Some(&serde_json::json!({})),
+            false
+        ))
+        .is_ok());
+    }
+
+    #[test]
+    fn a_page_that_is_not_json_is_an_error_not_an_empty_gateway() {
+        let (url, _) = scripted(vec![reply(
+            "200 OK",
+            "Content-Type: text/html\r\n",
+            "<html>Sign in</html>",
+        )]);
+        let http = reqwest::Client::new();
+        let err = run(fetch_gateway(&http, &url, "k")).unwrap_err();
+        assert!(err.contains("not JSON") && err.contains("proxy"), "{err}");
+    }
 
     #[test]
     fn a_key_keeps_its_secret_name_when_a_look_alike_key_is_added_later() {

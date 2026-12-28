@@ -30,13 +30,19 @@ pub fn key_of(kind: &str, body: &Value) -> Option<String> {
     }
 }
 
-pub fn load(dir: &Path, environment: &str) -> Result<Project, String> {
-    let mut project = Project::default();
+pub fn read_manifest(dir: &Path) -> Result<Value, String> {
     let manifest_path = dir.join("tide.yaml");
-    if let Ok(raw) = std::fs::read_to_string(&manifest_path) {
-        project.manifest =
-            parse_yaml(&raw).map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    match std::fs::read_to_string(&manifest_path) {
+        Ok(raw) => parse_yaml(&raw).map_err(|e| format!("{}: {e}", manifest_path.display())),
+        Err(_) => Ok(Value::Null),
     }
+}
+
+pub fn load(dir: &Path, environment: &str) -> Result<Project, String> {
+    let mut project = Project {
+        manifest: read_manifest(dir)?,
+        ..Project::default()
+    };
     let stack_dir = dir.join("stack");
     if !stack_dir.is_dir() {
         return Err(format!(
@@ -130,21 +136,12 @@ fn name_fields(kind: &str) -> &'static str {
     }
 }
 
-pub fn manifest_gateway(project: &Project, environment: &str) -> Option<String> {
-    project
-        .manifest
-        .get("environments")?
-        .get(environment)?
-        .get("gateway")?
-        .as_str()
-        .map(str::to_string)
-}
-
 pub fn read_dotenv(path: &Path) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let Ok(raw) = std::fs::read_to_string(path) else {
         return out;
     };
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
     for line in raw.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -314,8 +311,8 @@ mod tests {
         );
         assert_eq!(p.env["openai_base_url"], "https://x");
         assert_eq!(
-            manifest_gateway(&p, "prod").as_deref(),
-            Some("https://gw.example.com")
+            p.manifest["environments"]["prod"]["gateway"],
+            json!("https://gw.example.com")
         );
         std::fs::write(dir.join("stack/plans/copy.yaml"), "id: pro\nname: Copy\n").unwrap();
         std::fs::write(dir.join("stack/plans/bad.yaml"), "name: No id\n").unwrap();

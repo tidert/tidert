@@ -302,6 +302,27 @@ func (h *AdminWritesHandler) PatchProvider(w http.ResponseWriter, r *http.Reques
 	writeProviderBySlug(w, r, h.AdminHandler, slug, http.StatusOK)
 }
 
+func liveModelsRoutedThrough(r *http.Request, pool *db.Pool, slug string) ([]string, error) {
+	rows, err := pool.Query(r.Context(), `
+		SELECT DISTINCT rt.model_alias FROM gateway_routes rt
+		JOIN gateway_models m ON m.alias = rt.model_alias
+		WHERE rt.provider_slug = $1 AND m.provider_slug <> $1 AND m.archived_at IS NULL
+		ORDER BY rt.model_alias`, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var alias string
+		if err := rows.Scan(&alias); err != nil {
+			return nil, err
+		}
+		out = append(out, alias)
+	}
+	return out, rows.Err()
+}
+
 func (h *AdminWritesHandler) ArchiveProvider(w http.ResponseWriter, r *http.Request) {
 	if !h.requireAdmin(w, r) {
 		return
@@ -311,6 +332,51 @@ func (h *AdminWritesHandler) ArchiveProvider(w http.ResponseWriter, r *http.Requ
 	_ = h.DB.QueryRow(r.Context(), `SELECT COUNT(*) FROM gateway_models WHERE provider_slug=$1 AND archived_at IS NULL`, slug).Scan(&inUse)
 	if inUse > 0 {
 		writeJSON(w, http.StatusConflict, errPayload("provider_in_use", fmt.Sprintf("%d model(s) still reference '%s'", inUse, slug)))
+		return
+	}
+	routed, err := liveModelsRoutedThrough(r, h.DB, slug)
+	if err != nil {
+		writeDBError(w, r, err)
+		return
+	}
+	if len(routed) > 0 {
+		writeJSON(w, http.StatusConflict, errPayload("provider_in_use", fmt.Sprintf("routes of %s still go through '%s'; remove them first", strings.Join(routed, ", "), slug)))
+		return
+	}
+	var archivedModels int64
+	_ = h.DB.QueryRow(r.Context(), `
+		SELECT (SELECT COUNT(*) FROM gateway_models WHERE provider_slug=$1 AND archived_at IS NOT NULL)
+		     + (SELECT COUNT(*) FROM gateway_routes WHERE provider_slug=$1)`, slug).Scan(&archivedModels)
+	if archivedModels > 0 {
+		tx, err := h.DB.Begin(r.Context())
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		defer func() { _ = tx.Rollback(r.Context()) }()
+		tag, err := tx.Exec(r.Context(), `UPDATE gateway_providers SET archived_at = COALESCE(archived_at, NOW()), updated_at = NOW() WHERE slug=$1`, slug)
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		keys, err := tx.Exec(r.Context(), `UPDATE gateway_credentials SET status = 'disabled' WHERE provider_slug=$1 AND status = 'active'`, slug)
+		if err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
+			writeDBError(w, r, err)
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			writeJSON(w, http.StatusNotFound, errPayload("not_found", "provider_not_found"))
+			return
+		}
+		_ = account.Reload(r.Context())
+		background.Notify(r.Context(), h.DB, background.ChannelConfigCache, "provider")
+		writeJSON(w, http.StatusOK, map[string]any{"deleted": false, "archived": true, "slug": slug,
+			"keys_disabled": keys.RowsAffected(),
+			"reason":        fmt.Sprintf("archived models or their routes still reference '%s', so it is archived instead and its active keys are disabled; creating it again brings it back", slug)})
 		return
 	}
 	tag, err := h.DB.Exec(r.Context(), `DELETE FROM gateway_providers WHERE slug=$1`, slug)
@@ -684,6 +750,14 @@ func (h *AdminWritesHandler) UnarchiveModel(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	alias := pathParam(r, "alias")
+	var provider string
+	var providerArchived bool
+	if err := h.DB.QueryRow(r.Context(),
+		`SELECT p.slug, p.archived_at IS NOT NULL FROM gateway_models m JOIN gateway_providers p ON p.slug = m.provider_slug WHERE m.alias=$1`,
+		alias).Scan(&provider, &providerArchived); err == nil && providerArchived {
+		writeJSON(w, http.StatusConflict, errPayload("provider_archived", fmt.Sprintf("its provider '%s' is archived; create the provider again first", provider)))
+		return
+	}
 	tag, err := h.DB.Exec(r.Context(),
 		`UPDATE gateway_models SET archived_at = NULL, updated_at = now() WHERE alias=$1`,
 		alias)
@@ -1106,12 +1180,25 @@ func (h *AdminWritesHandler) CreatePlan(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, errPayload("invalid_quota_def", err.Error()))
 		return
 	}
-	_, err := h.DB.Exec(r.Context(), `
+	tag, err := h.DB.Exec(r.Context(), `
 		INSERT INTO gateway_plans (id, name, description, is_default, quota_def, allowed_categories, created_at, updated_at)
 		VALUES ($1, $2, NULLIF($3, ''), $4, $5::jsonb, $6, NOW(), NOW())
+		ON CONFLICT (id) DO UPDATE SET
+		    name = EXCLUDED.name,
+		    description = EXCLUDED.description,
+		    is_default = EXCLUDED.is_default,
+		    quota_def = EXCLUDED.quota_def,
+		    allowed_categories = EXCLUDED.allowed_categories,
+		    archived_at = NULL,
+		    updated_at = NOW()
+		WHERE gateway_plans.archived_at IS NOT NULL
 	`, body.ID, body.Name, body.Description, body.IsDefault, string(quotaJSON), body.AllowedCategories)
 	if err != nil {
 		writeDBError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeJSON(w, http.StatusConflict, errPayload("already_exists", "an entry with this id already exists"))
 		return
 	}
 	if h.Plans != nil {
@@ -1234,7 +1321,7 @@ func (h *AdminWritesHandler) PutPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	args = append(args, id)
-	sql := fmt.Sprintf("UPDATE gateway_plans SET %s, updated_at=NOW() WHERE id=$%d", strings.Join(sets, ", "), idx)
+	sql := fmt.Sprintf("UPDATE gateway_plans SET %s, updated_at=NOW() WHERE id=$%d AND archived_at IS NULL", strings.Join(sets, ", "), idx)
 	tag, err := h.DB.Exec(r.Context(), sql, args...)
 	if err != nil {
 		writeDBError(w, r, err)
