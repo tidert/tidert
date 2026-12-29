@@ -309,6 +309,28 @@ func TestPlan_CustomContextRatio_Honoured(t *testing.T) {
 	}
 }
 
+func TestPlan_FocusedMode_ContextBuilderBuiltinsAreFocusableWithoutPollutingMinimalCore(t *testing.T) {
+	idx := buildIndex(t, 3)
+	p := &injection.Planner{}
+	d := p.Plan(idx, agentWithWindow(16000), &schema.RuntimeBlock{ToolInjection: schema.ToolInjection(injection.ModeFocused)})
+	if d.Mode != injection.ModeFocused {
+		t.Fatalf("want focused mode, got %v", d.Mode)
+	}
+
+	// Minimal core without context_builder stays strictly unpolluted.
+	minPicked, unknown := injection.Focus(d.Candidates, []string{"filesystem.a"}, injection.FocusRequest{}, 10000)
+	if len(minPicked) != 1 || minPicked[0].Name != "filesystem__a" || len(unknown) != 0 {
+		t.Fatalf("minimal focused core polluted: picked=%+v unknown=%v", minPicked, unknown)
+	}
+
+	// Focused coding agent naming background_run, run_parallel, wait in core gets all 3 directly with 0 unknown warnings.
+	core := []string{"filesystem.a", "context_builder.background_run", "context_builder.run_parallel", "context_builder.wait"}
+	picked, unknown := injection.Focus(d.Candidates, core, injection.FocusRequest{}, 24000)
+	if len(unknown) != 0 || len(picked) != 4 {
+		t.Fatalf("expected 4 focused tools and 0 unknown, got picked=%d unknown=%v", len(picked), unknown)
+	}
+}
+
 func TestPlan_OverrideReason_Surfaced(t *testing.T) {
 	idx := buildIndex(t, 3)
 	rt := &schema.RuntimeBlock{ToolInjection: schema.ToolInjectionDiscovery}

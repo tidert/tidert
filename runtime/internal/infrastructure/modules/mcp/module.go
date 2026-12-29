@@ -117,6 +117,9 @@ func New() *Module {
 func (m *Module) Init(ctx context.Context, cfg map[string]any) error {
 	servers, _ := schema.NormalizeServers(cfg["servers"])
 	for id, sc := range servers {
+		if sc.Auth.PerUser() {
+			continue
+		}
 		spec, ok := m.resolveServer(ctx, id, sc)
 		if !ok {
 			continue
@@ -396,6 +399,15 @@ func callWithDeadline[T any](ctx context.Context, timeout time.Duration, fn func
 	return zero, fmt.Errorf("mcp: call timed out after %s: %w", timeout, errCallTimeout)
 }
 
+func hasStaticAuthHeader(headers map[string]string) bool {
+	for k, v := range headers {
+		if strings.EqualFold(k, "Authorization") && strings.TrimSpace(v) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func isStdioOAuth(sc schema.MCPServerConfig) bool {
 	return normTransport(string(sc.Transport)) == "stdio" && sc.Auth != nil && sc.Auth.Type == "oauth2"
 }
@@ -505,16 +517,20 @@ func (m *Module) ensureConnected(ctx context.Context, onlyServer string) map[str
 		keys[id] = key
 
 		perUser := sc.Auth.PerUser() && userID != ""
-		if perUser && isStdioOAuth(sc) {
-			spec = m.applyServerAuth(spec, sc, authCtx)
-		} else if perUser {
-			ac := authCtx
+		var ac module.AuthContext
+		if sc.Auth.PerUser() {
+			ac = authCtx
 			if listed, has := listingAuth[id]; has {
 				ac = listed
 			}
-			if ac.Token != "" {
-				spec = withListingAuthHeader(spec, ac)
+			if onlyServer == "" && ac.Token == "" && !hasStaticAuthHeader(spec.Headers) {
+				continue
 			}
+		}
+		if perUser && isStdioOAuth(sc) {
+			spec = m.applyServerAuth(spec, sc, ac)
+		} else if perUser && ac.Token != "" {
+			spec = withListingAuthHeader(spec, ac)
 		}
 
 		found := m.pool.state(key, spec.AuthFP)

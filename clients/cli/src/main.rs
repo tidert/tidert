@@ -219,10 +219,11 @@ async fn main() {
         && args.app_path.is_none()
         && !positional_target_or_prompt.is_empty()
     {
-        let mut piped = String::new();
-        if !stdin_is_tty {
-            let _ = std::io::stdin().read_to_string(&mut piped);
-        }
+        let piped = if !stdin_is_tty {
+            read_piped_stdin_if_ready(25)
+        } else {
+            String::new()
+        };
         if piped.trim().is_empty() {
             eprintln!(
                 "error: unknown subcommand `{}` (run `tide --help` to list commands, or use `tide build \"...\"` / `tide -p \"...\"` for prompts)",
@@ -253,13 +254,10 @@ async fn main() {
     if args.print_mode || !stdout_is_tty {
         let mut full_prompt = joined_prompt.unwrap_or_default();
         if !stdin_is_tty {
+            let wait_ms = if full_prompt.trim().is_empty() { 1500 } else { 30 };
             let piped = match pre_read_piped_stdin {
                 Some(buf) => buf,
-                None => {
-                    let mut buf = String::new();
-                    let _ = std::io::stdin().read_to_string(&mut buf);
-                    buf
-                }
+                None => read_piped_stdin_if_ready(wait_ms),
             };
             if !piped.trim().is_empty() {
                 if full_prompt.is_empty() {
@@ -303,6 +301,41 @@ async fn main() {
         eprintln!("error: {err}");
         std::process::exit(1);
     }
+}
+
+#[cfg(unix)]
+fn stdin_has_ready_bytes(timeout_ms: i32) -> bool {
+    #[repr(C)]
+    struct PollFd {
+        fd: i32,
+        events: i16,
+        revents: i16,
+    }
+    extern "C" {
+        fn poll(fds: *mut PollFd, nfds: usize, timeout: i32) -> i32;
+    }
+    const POLLIN: i16 = 0x0001;
+    let mut pfd = PollFd {
+        fd: 0,
+        events: POLLIN,
+        revents: 0,
+    };
+    let rc = unsafe { poll(&mut pfd as *mut PollFd, 1, timeout_ms) };
+    rc > 0
+}
+
+#[cfg(not(unix))]
+fn stdin_has_ready_bytes(_timeout_ms: i32) -> bool {
+    true
+}
+
+fn read_piped_stdin_if_ready(timeout_ms: i32) -> String {
+    if !stdin_has_ready_bytes(timeout_ms) {
+        return String::new();
+    }
+    let mut buf = String::new();
+    let _ = std::io::stdin().read_to_string(&mut buf);
+    buf
 }
 
 fn looks_like_agent_slug(s: &str) -> bool {

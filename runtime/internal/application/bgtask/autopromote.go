@@ -69,16 +69,26 @@ func (p *PromotingDispatcher) Dispatch(ctx context.Context, call harness.ToolInv
 	st, serverURL, werr := p.waitOrPromoteDevServer(ctx, t)
 	switch {
 	case serverURL != "" && st.State == stateRunning:
-		return timed(p.promotedOutcome(t.id, false, serverURL))
+		if p.mgr.tryPromote(t) {
+			return timed(p.promotedOutcome(t.id, false, serverURL))
+		}
+		p.mgr.discardUnpromoted(t)
+		return timed(outcomeFromStatus(t.snapshot()))
 	case werr == nil:
+		p.mgr.discardUnpromoted(t)
 		return timed(outcomeFromStatus(st))
 	case errors.Is(werr, context.DeadlineExceeded) && st.State == stateRunning:
-		return timed(p.promotedOutcome(t.id, false, ""))
-	default:
-		if st.State == stateRunning {
+		if p.mgr.tryPromote(t) {
 			return timed(p.promotedOutcome(t.id, false, ""))
 		}
-		return timed(outcomeFromStatus(st))
+		p.mgr.discardUnpromoted(t)
+		return timed(outcomeFromStatus(t.snapshot()))
+	default:
+		if st.State == stateRunning && p.mgr.tryPromote(t) {
+			return timed(p.promotedOutcome(t.id, false, ""))
+		}
+		p.mgr.discardUnpromoted(t)
+		return timed(outcomeFromStatus(t.snapshot()))
 	}
 }
 

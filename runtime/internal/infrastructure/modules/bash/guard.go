@@ -203,7 +203,7 @@ func checkRedirs(redirs []*syntax.Redirect) error {
 			continue
 		}
 		if touchesShadowPath(dequote(r.Word)) {
-			return fmt.Errorf("command refused by safety guard (.tide is reserved for the app's builder state and isn't accessible to agent commands)")
+			return fmt.Errorf("command refused by safety guard (.tide is reserved for daemon secrets and builder state and isn't accessible to agent commands; TideRT binaries live in ~/.local/tide or on PATH, and docs are available via 'tide docs')")
 		}
 		op := r.Op
 		if op != syntax.RdrOut && op != syntax.AppOut && op != syntax.RdrClob {
@@ -253,7 +253,7 @@ func checkCallExpr(call *syntax.CallExpr) error {
 	args := words[1:]
 	for _, a := range args {
 		if touchesShadowPath(a) {
-			return fmt.Errorf("command refused by safety guard (.tide is reserved for the app's builder state and isn't accessible to agent commands)")
+			return fmt.Errorf("command refused by safety guard (.tide is reserved for daemon secrets and builder state and isn't accessible to agent commands; TideRT binaries live in ~/.local/tide or on PATH, and docs are available via 'tide docs')")
 		}
 	}
 	switch {

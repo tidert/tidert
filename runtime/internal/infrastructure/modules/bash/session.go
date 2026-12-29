@@ -97,13 +97,59 @@ type shell struct {
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
 
-	runMu sync.Mutex
-	cur   atomic.Pointer[pending]
+	runMu     sync.Mutex
+	cur       atomic.Pointer[pending]
+	reserved  atomic.Bool
+	busySince atomic.Int64
 
 	mu       sync.Mutex
 	closed   bool
 	lastUsed time.Time
+	lastCwd  string
 	exited   chan struct{}
+}
+
+func (s *shell) tryReserve() bool {
+	if !s.reserved.CompareAndSwap(false, true) {
+		return false
+	}
+	s.busySince.Store(time.Now().UnixNano())
+	return true
+}
+
+func (s *shell) releaseReserve() {
+	s.busySince.Store(0)
+	s.reserved.Store(false)
+}
+
+func (s *shell) isBusy() bool {
+	return s.reserved.Load() || s.cur.Load() != nil
+}
+
+func (s *shell) busyFor() time.Duration {
+	ns := s.busySince.Load()
+	if ns == 0 {
+		return 0
+	}
+	return time.Duration(time.Now().UnixNano() - ns)
+}
+
+func (s *shell) currentDir(fallback string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lastCwd != "" {
+		return s.lastCwd
+	}
+	return fallback
+}
+
+func (s *shell) recordDir(cwd string) {
+	if cwd == "" {
+		return
+	}
+	s.mu.Lock()
+	s.lastCwd = cwd
+	s.mu.Unlock()
 }
 
 func newMarker() string {
@@ -539,7 +585,7 @@ func parseMarker(line, marker string) (int, string, bool) {
 }
 
 func newShell(kind, path, dir string, env []string, maxOut int, j *jail) (*shell, error) {
-	s := &shell{kind: kind, marker: newMarker(), maxOut: maxOut, exited: make(chan struct{}), lastUsed: time.Now()}
+	s := &shell{kind: kind, marker: newMarker(), maxOut: maxOut, exited: make(chan struct{}), lastUsed: time.Now(), lastCwd: dir}
 	if kind == "powershell" {
 		s.outPrefix = s.marker + "|"
 	}
@@ -674,6 +720,7 @@ func (s *shell) readLoop(r io.Reader, isErr bool) {
 			continue
 		}
 		if exit, cwd, ok := parseMarker(line, p.marker); ok {
+			s.recordDir(cwd)
 			p.markOut(exit, cwd)
 			continue
 		}
