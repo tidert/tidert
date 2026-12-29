@@ -7,7 +7,8 @@
 //   - approve_expense (mutating; gated under `approve` in ops-assistant/app.yaml)
 //
 // Run from runtime/ with:
-//   go run ./examples/internal-ops-ollama/ops-mcp
+//
+//	go run ./examples/internal-ops-ollama/ops-mcp
 package main
 
 import (
