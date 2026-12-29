@@ -44,6 +44,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
 	"github.com/tidert/tidert/runtime/internal/application/provision"
 	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/recall"
 	"github.com/tidert/tidert/runtime/internal/application/replay"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/application/skills"
@@ -1035,12 +1036,13 @@ func (d *Daemon) buildEngine() {
 	host.PromptCounter = promptCounter{d: d}
 	host.MessageFramePrior = envPositiveInt("TIDE_CONTEXT_MESSAGE_FRAME", 0)
 	host.SessionCacheSize = envPositiveInt("TIDE_CONTEXT_SESSION_CACHE", 0)
-	if envOn("TIDE_CONTEXT_HISTORY_TOOLS") {
+	if envOnUnlessOff("TIDE_CONTEXT_HISTORY_TOOLS") {
 		host.History = &harness.HistoryRecall{
-			Transcript:  d.sessionStore.Transcript,
-			MaxHits:     envPositiveInt("TIDE_CONTEXT_HISTORY_MAX_HITS", 8),
-			SnippetSize: envPositiveInt("TIDE_CONTEXT_HISTORY_SNIPPET_CHARS", 320),
-			ReadChars:   envPositiveInt("TIDE_CONTEXT_HISTORY_READ_CHARS", 12000),
+			Transcript:          d.sessionStore.Transcript,
+			MaxHits:             envPositiveInt("TIDE_CONTEXT_HISTORY_MAX_HITS", 8),
+			SnippetSize:         envPositiveInt("TIDE_CONTEXT_HISTORY_SNIPPET_CHARS", 320),
+			ReadChars:           envPositiveInt("TIDE_CONTEXT_HISTORY_READ_CHARS", 12000),
+			AfterCompactionOnly: !envOn("TIDE_CONTEXT_HISTORY_TOOLS"),
 		}
 	}
 	if envOnUnlessOff("TIDE_CONTEXT_TREE") {
@@ -1058,7 +1060,17 @@ func (d *Daemon) buildEngine() {
 		}
 	}
 	if envOnUnlessOff("TIDE_CONTEXT_RECALL") {
-		d.recall = newRecallService(d.sessionStore, d.sessionPaths, d.logger)
+		var recallOpts []func(*recall.Settings)
+		if d.embeddingsClient != nil {
+			embedModel := d.cfg.Workers.Embeddings.ToolSearchModel
+			if embedModel == "" {
+				embedModel = "multilingual-e5-base"
+			}
+			recallOpts = append(recallOpts, func(s *recall.Settings) {
+				s.Embedder = recallWorkerEmbedder{client: d.embeddingsClient, model: embedModel}
+			})
+		}
+		d.recall = newRecallService(d.sessionStore, d.sessionPaths, d.logger, recallOpts...)
 		compactor.recalled = true
 		d.recall.scope.memory = func(app, sid string) schema.ContextMemory {
 			if cfg, _, _, _ := compactor.resolveContextConfig(context.Background(), app, sid); cfg != nil {

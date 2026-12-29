@@ -2,26 +2,48 @@ package recall
 
 import (
 	"container/list"
+	"context"
 	"encoding/json"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
-const DerivationVersion = 1
+const DerivationVersion = 2
+
+// Embedder computes dense semantic vectors for passages ("passage") and queries ("query").
+// Optional: when nil or temporarily unavailable, Memory still answers with bilingual
+// morphological + associative concept (@c_*) + episodic hybrid retrieval in sub-millisecond time.
+type Embedder interface {
+	EmbedRecall(ctx context.Context, role string, texts []string) ([][]float32, error)
+}
 
 type Settings struct {
-	PassageBytes int
-	ContextBytes int
-	MaxSessions  int
-	FuseK        float64
-	Params       Params
+	PassageBytes      int
+	ContextBytes      int
+	MaxSessions       int
+	MaxToolParts      int
+	FuseK             float64
+	Params            Params
+	Dir               func(sessionID string) string
+	Embedder          Embedder
+	QueryEmbedTimeout time.Duration
 }
 
 func DefaultSettings() Settings {
-	return Settings{PassageBytes: 800, ContextBytes: 400, MaxSessions: 256, FuseK: 60, Params: DefaultParams()}
+	return Settings{
+		PassageBytes:      800,
+		ContextBytes:      400,
+		MaxSessions:       256,
+		MaxToolParts:      64,
+		FuseK:             60,
+		Params:            DefaultParams(),
+		QueryEmbedTimeout: 120 * time.Millisecond,
+	}
 }
 
 func (s Settings) normalized() Settings {
@@ -35,8 +57,14 @@ func (s Settings) normalized() Settings {
 	if s.MaxSessions <= 0 {
 		s.MaxSessions = d.MaxSessions
 	}
+	if s.MaxToolParts <= 0 {
+		s.MaxToolParts = d.MaxToolParts
+	}
 	if s.FuseK <= 0 {
 		s.FuseK = d.FuseK
+	}
+	if s.QueryEmbedTimeout <= 0 {
+		s.QueryEmbedTimeout = d.QueryEmbedTimeout
 	}
 	return s
 }
@@ -61,6 +89,26 @@ type Source interface {
 	Transcript(sessionID string) ([]sessionstore.Message, error)
 }
 
+// StreamingSource is an optional fast path implemented by sessionstore.Bus to
+// stream indexable messages and compaction episodes strictly after afterSeq
+// without reading or allocating the full JSONL history into RAM.
+type StreamingSource interface {
+	StreamRecallMessages(sessionID string, afterSeq uint64, fn func(sessionstore.Message) bool) error
+}
+
+// unitEntry keeps in-RAM metadata compact (~40 bytes + short session ID; zero
+// passage body strings in heap RAM whenever diskSegment is active).
+type unitEntry struct {
+	session    string
+	seq        uint64
+	time       int64
+	textOffset int64
+	textLen    uint32
+	part       uint16
+	roleCode   uint8
+	inlineText string
+}
+
 type Memory struct {
 	set   Settings
 	src   Source
@@ -70,17 +118,20 @@ type Memory struct {
 }
 
 type sessionMemory struct {
-	id       string
-	mu       sync.RWMutex
-	units    []Unit
-	own      *Index
-	ctx      *Index
-	upTo     map[string]uint64
-	tail     map[string]string
-	ready    bool
-	building bool
-	pending  []pendingMsg
-	loading  map[string][]sessionstore.Message
+	id        string
+	mu        sync.RWMutex
+	units     []unitEntry
+	own       *Index
+	ctx       *Index
+	seg       *diskSegment
+	vecs      *diskVectors
+	embedBusy bool
+	upTo      map[string]uint64
+	tail      map[string]string
+	ready     bool
+	building  bool
+	pending   []pendingMsg
+	loading   map[string][]sessionstore.Message
 }
 
 type pendingMsg struct {
@@ -90,6 +141,41 @@ type pendingMsg struct {
 
 func NewMemory(src Source, s Settings) *Memory {
 	return &Memory{set: s.normalized(), src: src, byID: map[string]*list.Element{}, order: list.New()}
+}
+
+func (sm *sessionMemory) closeFiles() {
+	if sm == nil {
+		return
+	}
+	if sm.seg != nil {
+		sm.seg.close()
+	}
+	if sm.vecs != nil {
+		sm.vecs.close()
+	}
+}
+
+func (sm *sessionMemory) textOf(idx int) string {
+	if idx < 0 || idx >= len(sm.units) {
+		return ""
+	}
+	u := &sm.units[idx]
+	if u.inlineText != "" || sm.seg == nil {
+		return u.inlineText
+	}
+	return sm.seg.readText(u.textOffset, u.textLen)
+}
+
+func (sm *sessionMemory) unitOf(idx int) Unit {
+	u := &sm.units[idx]
+	return Unit{
+		Session: u.session,
+		Seq:     u.seq,
+		Part:    int(u.part),
+		Time:    u.time,
+		Role:    decodeRole(u.roleCode),
+		Text:    sm.textOf(idx),
+	}
 }
 
 func (m *Memory) session(sid string, create bool) *sessionMemory {
@@ -102,12 +188,23 @@ func (m *Memory) session(sid string, create bool) *sessionMemory {
 	if !create {
 		return nil
 	}
-	sm := &sessionMemory{id: sid, own: NewIndex(m.set.Params, nil), ctx: NewIndex(m.set.Params, nil), upTo: map[string]uint64{}, tail: map[string]string{}, loading: map[string][]sessionstore.Message{}}
+	sm := &sessionMemory{
+		id:      sid,
+		own:     NewIndex(m.set.Params, SemanticConceptAnalyzer()),
+		ctx:     NewIndex(m.set.Params, ExactCodeAnalyzer()),
+		upTo:    map[string]uint64{},
+		tail:    map[string]string{},
+		loading: map[string][]sessionstore.Message{},
+	}
 	m.byID[sid] = m.order.PushFront(sm)
 	for m.order.Len() > m.set.MaxSessions {
 		last := m.order.Back()
 		m.order.Remove(last)
-		delete(m.byID, last.Value.(*sessionMemory).id)
+		evicted := last.Value.(*sessionMemory)
+		delete(m.byID, evicted.id)
+		evicted.mu.Lock()
+		evicted.closeFiles()
+		evicted.mu.Unlock()
 	}
 	return sm
 }
@@ -117,11 +214,15 @@ func (m *Memory) Observe(ev sessionstore.Event) {
 }
 
 func EventMessage(ev sessionstore.Event) (sessionstore.Message, bool) {
+	if msg, ok := sessionstore.RecallEventMessage(&ev); ok {
+		return msg, true
+	}
 	switch {
 	case ev.Type == sessionstore.EventToolResult && ev.Tool != nil && ev.Tool.CallID != "":
 		return sessionstore.ToolResultMessage(&ev), true
-	case ev.Message != nil && indexedEvent(ev.Type):
-		msg := sessionstore.Message{Seq: ev.Seq, Role: ev.Message.Role, TsUnixNano: ev.TsUnixNano}
+	case ev.Message != nil && indexedEvent(ev.Type) && ev.Message.Role != "system":
+		seq := ev.Seq
+		msg := sessionstore.Message{Seq: seq, Role: ev.Message.Role, TsUnixNano: ev.TsUnixNano}
 		msg.Parts, msg.Content, msg.ToolCallIDs, msg.Attachments = sessionstore.NormalizeMessageParts(ev.Message)
 		return msg, true
 	}
@@ -141,16 +242,21 @@ func (m *Memory) ObserveInto(key string, ev sessionstore.Event) {
 		return
 	}
 	sm.mu.Lock()
-	defer sm.mu.Unlock()
 	if !sm.ready {
 		sm.pending = append(sm.pending, pendingMsg{ev.SessionID, msg})
+		sm.mu.Unlock()
 		return
 	}
 	if waiting, busy := sm.loading[ev.SessionID]; busy {
 		sm.loading[ev.SessionID] = append(waiting, msg)
+		sm.mu.Unlock()
 		return
 	}
-	m.addLocked(sm, ev.SessionID, msg)
+	added := m.addLocked(sm, ev.SessionID, msg)
+	sm.mu.Unlock()
+	if added > 0 {
+		m.scheduleEmbeddings(sm)
+	}
 }
 
 func (m *Memory) Include(key, sid string) bool {
@@ -164,17 +270,46 @@ func (m *Memory) Include(key, sid string) bool {
 		return false
 	}
 	sm.loading[sid] = nil
+	after := sm.upTo[sid]
 	sm.mu.Unlock()
+
+	added := 0
+	if ss, ok := m.src.(StreamingSource); ok {
+		var streamed []sessionstore.Message
+		_ = ss.StreamRecallMessages(sid, after, func(msg sessionstore.Message) bool {
+			streamed = append(streamed, msg)
+			return true
+		})
+		if len(streamed) > 0 {
+			sm.mu.Lock()
+			for i := range streamed {
+				added += m.addLocked(sm, sid, streamed[i])
+			}
+			for _, msg := range sm.loading[sid] {
+				added += m.addLocked(sm, sid, msg)
+			}
+			delete(sm.loading, sid)
+			sm.mu.Unlock()
+			if added > 0 {
+				m.scheduleEmbeddings(sm)
+			}
+			return true
+		}
+	}
+
 	msgs, _ := m.src.Transcript(sid)
 	sm.mu.Lock()
-	defer sm.mu.Unlock()
 	for i := range msgs {
-		m.addLocked(sm, sid, msgs[i])
+		added += m.addLocked(sm, sid, msgs[i])
 	}
 	for _, msg := range sm.loading[sid] {
-		m.addLocked(sm, sid, msg)
+		added += m.addLocked(sm, sid, msg)
 	}
 	delete(sm.loading, sid)
+	sm.mu.Unlock()
+	if added > 0 {
+		m.scheduleEmbeddings(sm)
+	}
 	return true
 }
 
@@ -209,66 +344,246 @@ func (m *Memory) WarmFrom(key string, sessions []string) {
 	}
 	sm.building = true
 	sm.mu.Unlock()
-	loaded := make([][]sessionstore.Message, len(sessions))
-	for i, sid := range sessions {
-		loaded[i], _ = m.src.Transcript(sid)
+
+	var seg *diskSegment
+	var vecs *diskVectors
+	var dir string
+	if len(sessions) == 1 && sessions[0] == key && m.set.Dir != nil && !strings.HasPrefix(key, "\x00") {
+		dir = m.set.Dir(key)
 	}
-	sm.mu.Lock()
-	defer sm.mu.Unlock()
-	for i, sid := range sessions {
-		for j := range loaded[i] {
-			m.addLocked(sm, sid, loaded[i][j])
+	if dir != "" {
+		sm.mu.Lock()
+		ds, err := openDiskSegment(dir, func(rec segmentRecord) {
+			m.replayDiskRecordLocked(sm, key, rec)
+		})
+		if err == nil {
+			seg = ds
+			sm.seg = ds
+		}
+		vecs = openDiskVectors(dir)
+		sm.vecs = vecs
+		sm.mu.Unlock()
+	} else {
+		sm.mu.Lock()
+		sm.vecs = openDiskVectors("")
+		sm.mu.Unlock()
+	}
+
+	if ss, ok := m.src.(StreamingSource); ok {
+		for _, sid := range sessions {
+			sm.mu.RLock()
+			after := sm.upTo[sid]
+			sm.mu.RUnlock()
+			streamedAny := false
+			_ = ss.StreamRecallMessages(sid, after, func(msg sessionstore.Message) bool {
+				streamedAny = true
+				sm.mu.Lock()
+				m.addLocked(sm, sid, msg)
+				sm.mu.Unlock()
+				return true
+			})
+			// Fallback to Transcript when in-memory test Bus has no disk Root configured.
+			if !streamedAny && after == 0 {
+				if msgs, _ := m.src.Transcript(sid); len(msgs) > 0 {
+					sm.mu.Lock()
+					for j := range msgs {
+						m.addLocked(sm, sid, msgs[j])
+					}
+					sm.mu.Unlock()
+				}
+			}
+		}
+	} else {
+		for _, sid := range sessions {
+			msgs, _ := m.src.Transcript(sid)
+			if len(msgs) == 0 {
+				continue
+			}
+			sm.mu.Lock()
+			for j := range msgs {
+				m.addLocked(sm, sid, msgs[j])
+			}
+			sm.mu.Unlock()
 		}
 	}
+
+	sm.mu.Lock()
 	for _, p := range sm.pending {
 		m.addLocked(sm, p.session, p.msg)
 	}
 	sm.pending = nil
 	sm.ready, sm.building = true, false
+	_ = seg
+	sm.mu.Unlock()
+
+	m.scheduleEmbeddings(sm)
+}
+
+func (m *Memory) replayDiskRecordLocked(sm *sessionMemory, session string, rec segmentRecord) {
+	if rec.seq > sm.upTo[session] {
+		sm.upTo[session] = rec.seq
+	}
+	sm.units = append(sm.units, unitEntry{
+		session:    session,
+		seq:        rec.seq,
+		time:       rec.time,
+		textOffset: rec.textOffset,
+		textLen:    rec.textLen,
+		part:       rec.part,
+		roleCode:   rec.role,
+	})
+	sm.own.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: rec.time, Text: rec.text})
+	sm.ctx.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: rec.time, Text: sm.tail[session] + "\n" + rec.text})
+	sm.tail[session] = lastBytes(sm.tail[session]+"\n"+rec.text, m.set.ContextBytes)
 }
 
 func (m *Memory) Tracked(sid string) bool {
 	return m.session(sid, false) != nil
 }
 
-// Forget drops what is held under key; it is built again from disk when next
-// needed.
+// Forget drops what is held under key; it is built again from disk when next needed.
 func (m *Memory) Forget(key string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	var evicted *sessionMemory
 	if el, ok := m.byID[key]; ok {
 		m.order.Remove(el)
+		evicted = el.Value.(*sessionMemory)
 		delete(m.byID, key)
+	}
+	m.mu.Unlock()
+	if evicted != nil {
+		evicted.mu.Lock()
+		evicted.closeFiles()
+		evicted.mu.Unlock()
 	}
 }
 
 func (m *Memory) Rebuild(sid string) {
-	m.mu.Lock()
-	if el, ok := m.byID[sid]; ok {
-		m.order.Remove(el)
-		delete(m.byID, sid)
-	}
-	m.mu.Unlock()
+	m.Forget(sid)
 	m.Warm(sid)
 }
 
-func (m *Memory) addLocked(sm *sessionMemory, session string, msg sessionstore.Message) {
+// InlineTextBytesForTest reports how many bytes of passage body strings are
+// retained in Go heap RAM for sid (0 when disk-backed).
+func (m *Memory) InlineTextBytesForTest(sid string) int {
+	sm := m.session(sid, false)
+	if sm == nil {
+		return 0
+	}
+	sm.mu.RLock()
+	defer sm.mu.RUnlock()
+	total := 0
+	for i := range sm.units {
+		total += len(sm.units[i].inlineText)
+	}
+	return total
+}
+
+func selectSpansForRole(role string, spans []Span, maxToolParts int) []Span {
+	if role != "tool" || maxToolParts <= 0 || len(spans) <= maxToolParts {
+		return spans
+	}
+	head := maxToolParts / 2
+	tail := maxToolParts - head
+	out := make([]Span, 0, maxToolParts)
+	out = append(out, spans[:head]...)
+	out = append(out, spans[len(spans)-tail:]...)
+	return out
+}
+
+func (m *Memory) addLocked(sm *sessionMemory, session string, msg sessionstore.Message) int {
 	if msg.Seq == 0 || msg.Seq <= sm.upTo[session] || msg.Role == "system" {
-		return
+		return 0
 	}
 	sm.upTo[session] = msg.Seq
 	body := MessageText(msg)
 	if strings.TrimSpace(body) == "" {
-		return
+		return 0
 	}
 	header := unitHeader(msg)
-	for part, sp := range Split(body, m.set.PassageBytes) {
-		u := Unit{Session: session, Seq: msg.Seq, Part: part, Start: sp.Start, End: sp.End, Time: msg.TsUnixNano, Role: msg.Role, Text: header + body[sp.Start:sp.End]}
-		sm.units = append(sm.units, u)
-		sm.own.Add(Doc{Seq: u.Seq, Part: part, Time: u.Time, Text: u.Text})
-		sm.ctx.Add(Doc{Seq: u.Seq, Part: part, Time: u.Time, Text: sm.tail[session] + "\n" + u.Text})
-		sm.tail[session] = lastBytes(sm.tail[session]+"\n"+u.Text, m.set.ContextBytes)
+	rcode := encodeRole(msg.Role)
+	spans := selectSpansForRole(msg.Role, Split(body, m.set.PassageBytes), m.set.MaxToolParts)
+	added := 0
+	for part, sp := range spans {
+		fullText := header + body[sp.Start:sp.End]
+		entry := unitEntry{
+			session:  session,
+			seq:      msg.Seq,
+			time:     msg.TsUnixNano,
+			part:     uint16(min(part, 65535)),
+			roleCode: rcode,
+		}
+		if sm.seg != nil {
+			if off, tlen, err := sm.seg.appendRecord(msg.Seq, msg.TsUnixNano, part, rcode, fullText); err == nil {
+				entry.textOffset = off
+				entry.textLen = tlen
+			} else {
+				entry.inlineText = fullText
+			}
+		} else {
+			entry.inlineText = fullText
+		}
+		sm.units = append(sm.units, entry)
+		sm.own.Add(Doc{Seq: entry.seq, Part: part, Time: entry.time, Text: fullText})
+		sm.ctx.Add(Doc{Seq: entry.seq, Part: part, Time: entry.time, Text: sm.tail[session] + "\n" + fullText})
+		sm.tail[session] = lastBytes(sm.tail[session]+"\n"+fullText, m.set.ContextBytes)
+		added++
 	}
+	return added
+}
+
+func (m *Memory) scheduleEmbeddings(sm *sessionMemory) {
+	if m.set.Embedder == nil || sm == nil {
+		return
+	}
+	sm.mu.Lock()
+	if sm.embedBusy || sm.vecs == nil {
+		sm.mu.Unlock()
+		return
+	}
+	sm.embedBusy = true
+	sm.mu.Unlock()
+
+	safego.Go("recall.embed", func() {
+		defer func() {
+			sm.mu.Lock()
+			sm.embedBusy = false
+			sm.mu.Unlock()
+		}()
+		const batchSize = 32
+		for {
+			sm.mu.RLock()
+			vecs := sm.vecs
+			n := len(sm.units)
+			if vecs == nil {
+				sm.mu.RUnlock()
+				return
+			}
+			var ids []uint32
+			var texts []string
+			for i := 0; i < n && len(ids) < batchSize; i++ {
+				uid := uint32(i)
+				if !vecs.has(uid) {
+					tx := sm.textOf(i)
+					if tx != "" {
+						ids = append(ids, uid)
+						texts = append(texts, tx)
+					}
+				}
+			}
+			sm.mu.RUnlock()
+			if len(ids) == 0 {
+				return
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			embs, err := m.set.Embedder.EmbedRecall(ctx, "passage", texts)
+			cancel()
+			if err != nil || len(embs) != len(ids) {
+				return
+			}
+			vecs.addBatch(ids, embs)
+		}
+	})
 }
 
 func (m *Memory) Search(sid, query string, k int) ([]Result, bool) {
@@ -281,6 +596,24 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 		return nil, false
 	}
 	sm.mu.RLock()
+	ready := sm.ready
+	vecs := sm.vecs
+	sm.mu.RUnlock()
+	if !ready {
+		return nil, false
+	}
+
+	var qVec []float32
+	if m.set.Embedder != nil && vecs != nil && vecs.count() > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), m.set.QueryEmbedTimeout)
+		embs, err := m.set.Embedder.EmbedRecall(ctx, "query", []string{query})
+		cancel()
+		if err == nil && len(embs) == 1 {
+			qVec = embs[0]
+		}
+	}
+
+	sm.mu.RLock()
 	defer sm.mu.RUnlock()
 	if !sm.ready {
 		return nil, false
@@ -289,19 +622,71 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 	if n == 0 || k <= 0 {
 		return nil, true
 	}
-	depth := max(k*4, 50)
-	fused := Fuse(m.set.FuseK, sm.own.Lexical(query, depth), sm.ctx.Lexical(query, depth))
+	depth := max(k*4, 64)
+	ownHits := sm.own.Lexical(query, depth)
+	ctxHits := sm.ctx.Lexical(query, depth)
+	var denseHits []Hit
+	if len(qVec) > 0 && sm.vecs != nil {
+		denseHits = sm.vecs.search(qVec, n, depth)
+	}
+
+	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units,
+		weightedHits{weight: 1.15, hits: ownHits},
+		weightedHits{weight: 0.90, hits: ctxHits},
+		weightedHits{weight: 1.25, hits: denseHits},
+	)
+
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
 		if len(out) >= k {
 			break
 		}
-		if except != "" && sm.units[h.Doc].Session == except {
+		if h.Doc < 0 || h.Doc >= len(sm.units) {
 			continue
 		}
-		out = append(out, Result{Unit: sm.units[h.Doc], Score: h.Score})
+		if except != "" && sm.units[h.Doc].session == except {
+			continue
+		}
+		out = append(out, Result{Unit: sm.unitOf(h.Doc), Score: h.Score})
 	}
 	return out, true
+}
+
+type weightedHits struct {
+	weight float64
+	hits   []Hit
+}
+
+func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHits) []Hit {
+	if fuseK <= 0 {
+		fuseK = 60
+	}
+	acc := make(map[int]float64, 64)
+	for _, wl := range lists {
+		if wl.weight <= 0 || len(wl.hits) == 0 {
+			continue
+		}
+		for rank, h := range wl.hits {
+			acc[h.Doc] += wl.weight / (fuseK + float64(rank))
+		}
+	}
+	if len(acc) == 0 {
+		return nil
+	}
+	out := make([]Hit, 0, len(acc))
+	for doc, score := range acc {
+		if doc >= 0 && doc < len(units) {
+			score *= roleWeight(units[doc].roleCode)
+		}
+		out = append(out, Hit{Doc: doc, Score: score})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Score != out[j].Score {
+			return out[i].Score > out[j].Score
+		}
+		return out[i].Doc > out[j].Doc
+	})
+	return out
 }
 
 func (m *Memory) Stats(sid string) (units int, upTo uint64, ready bool) {

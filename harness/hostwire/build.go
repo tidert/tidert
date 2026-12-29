@@ -162,6 +162,7 @@ func Build(h harness.Host) (harness.Harness, error) {
 	eng.SessionCacheSize = h.SessionCacheSize
 	if hr := h.History; hr != nil && hr.Transcript != nil {
 		eng.HistoryRecall = true
+		eng.HistoryAfterCompactionOnly = hr.AfterCompactionOnly
 		if md, ok := eng.Dispatcher.(*meta.MetaDispatcher); ok {
 			md.History = &meta.HistoryRecall{Reader: transcriptFunc(hr.Transcript), MaxHits: hr.MaxHits, SnippetSize: hr.SnippetSize, ReadChars: hr.ReadChars}
 		}

@@ -1,15 +1,19 @@
 package server
 
 import (
-	"github.com/tidert/tidert/runtime/internal/platform/safego"
+	"context"
 	"log/slog"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/tidert/tidert/runtime/internal/application/compiler/schema"
+	ctxembed "github.com/tidert/tidert/runtime/internal/application/embeddings"
 	"github.com/tidert/tidert/runtime/internal/application/recall"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+	infraembed "github.com/tidert/tidert/runtime/internal/infrastructure/embeddings"
+	"github.com/tidert/tidert/runtime/internal/platform/safego"
 	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
@@ -42,11 +46,44 @@ type recallScope struct {
 	index    int
 }
 
-func newRecallService(store recallStore, paths sessionstore.Paths, logger *slog.Logger) *recallService {
+type recallWorkerEmbedder struct {
+	client *infraembed.Client
+	model  string
+}
+
+func (e recallWorkerEmbedder) EmbedRecall(ctx context.Context, role string, texts []string) ([][]float32, error) {
+	if e.client == nil || len(texts) == 0 {
+		return nil, nil
+	}
+	vecs, _, err := e.client.EmbedModel(ctx, e.model, role, texts)
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]float32, len(vecs))
+	for i, v := range vecs {
+		out[i] = []float32(ctxembed.Vector(v))
+	}
+	return out, nil
+}
+
+func newRecallService(store recallStore, paths sessionstore.Paths, logger *slog.Logger, opts ...func(*recall.Settings)) *recallService {
 	s := recall.DefaultSettings()
 	s.PassageBytes = envPositiveInt("TIDE_CONTEXT_RECALL_PASSAGE_BYTES", s.PassageBytes)
 	s.ContextBytes = envPositiveInt("TIDE_CONTEXT_RECALL_CONTEXT_BYTES", s.ContextBytes)
 	s.MaxSessions = envPositiveInt("TIDE_CONTEXT_RECALL_SESSIONS", s.MaxSessions)
+	if paths.Root != "" {
+		s.Dir = func(sid string) string {
+			if sid == "" || strings.HasPrefix(sid, "\x00") {
+				return ""
+			}
+			return paths.SessionDir(sid)
+		}
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&s)
+		}
+	}
 	return &recallService{
 		mem:     recall.NewMemory(store, s),
 		slots:   make(chan struct{}, envPositiveInt("TIDE_CONTEXT_RECALL_WORKERS", 2)),

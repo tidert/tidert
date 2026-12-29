@@ -50,10 +50,11 @@ type OneShotInvoker interface {
 }
 
 type HistoryRecall struct {
-	Transcript  func(sessionID string) ([]sessionstore.Message, error)
-	MaxHits     int
-	SnippetSize int
-	ReadChars   int
+	Transcript          func(sessionID string) ([]sessionstore.Message, error)
+	MaxHits             int
+	SnippetSize         int
+	ReadChars           int
+	AfterCompactionOnly bool
 }
 
 type RecallHit struct {

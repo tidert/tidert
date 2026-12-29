@@ -349,6 +349,7 @@ sessionstore internal/application/sessionstore
 	SpeakerRuntime
 	SpeakerTrigger
 	SpeakerUser
+	StripRuntimeDirectives
 	SubAgentSession
 	Todo
 	TodoPayload

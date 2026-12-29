@@ -89,27 +89,28 @@ type Engine struct {
 	DrainMidTurnInject func(ctx context.Context, sessionID, appID string) bool
 	ApprovalSummary    func(userID, toolName string, params map[string]any) string
 
-	Compactor           EmergencyCompactor
-	PromptCounter       PromptCounter
-	MessageFramePrior   int
-	Recall              Recaller
-	RecallMaxHits       int
-	RecallShare         float64
-	RecallMaxBytes      int
-	RecallTotalMaxBytes int
-	RecallOnTools       bool
-	RecallToolMaxBytes  int
-	RecallQueryBytes    int
-	recallMemo          sessionCache[recallMemo]
-	promptLedgers       sessionCache[*promptLedger]
-	SessionCacheSize    int
-	ContextTouch        func(sessionID string)
-	ContextSettle       func(sessionID string)
-	ContextRecordParts  func(sessionID string, system []string, tools []llm.ToolSpec)
-	PrepareSummary      func(sessionID, jwt string)
-	MicroCompactView    bool
-	HistoryRecall       bool
-	ContextLookup       func(sessionID string) (contextsvc.ContextView, bool)
+	Compactor                  EmergencyCompactor
+	PromptCounter              PromptCounter
+	MessageFramePrior          int
+	Recall                     Recaller
+	RecallMaxHits              int
+	RecallShare                float64
+	RecallMaxBytes             int
+	RecallTotalMaxBytes        int
+	RecallOnTools              bool
+	RecallToolMaxBytes         int
+	RecallQueryBytes           int
+	recallMemo                 sessionCache[recallMemo]
+	promptLedgers              sessionCache[*promptLedger]
+	SessionCacheSize           int
+	ContextTouch               func(sessionID string)
+	ContextSettle              func(sessionID string)
+	ContextRecordParts         func(sessionID string, system []string, tools []llm.ToolSpec)
+	PrepareSummary             func(sessionID, jwt string)
+	MicroCompactView           bool
+	HistoryRecall              bool
+	HistoryAfterCompactionOnly bool
+	ContextLookup              func(sessionID string) (contextsvc.ContextView, bool)
 	// Task-manager context for a task-bound session (nil otherwise); injected as the task_context directive.
 	TaskContext func(sessionID string) map[string]any
 	// Extra app ids whose connector tools a session may use (nil = only its own app).
@@ -974,7 +975,7 @@ func (e *Engine) runPhases(
 			Focus:                    in.Focus,
 			UsedTools:                usedToolsInList(snap, appRuntime(app), agent),
 			MemoryEnabled:            memEnabled,
-			HistoryEnabled:           e.HistoryRecall,
+			HistoryEnabled:           e.historyToolsEnabled(snap),
 			AgentEnabled:             agentEnabled,
 			CallAppEnabled:           callAppEnabled,
 			AskUserEnabled:           askUserWired && appGrantsAskUser(app),
@@ -3066,7 +3067,7 @@ func (e *Engine) VoiceContextFor(ctx context.Context, appID, agentID, userID, se
 		AppVersion:               appVersion,
 		UserID:                   userID,
 		MemoryEnabled:            appMemoryEnabled(app),
-		HistoryEnabled:           e.HistoryRecall,
+		HistoryEnabled:           e.historyToolsEnabledForSession(sessionID),
 		AgentEnabled:             appAgentSpawnEnabled(app),
 		CallAppEnabled:           callAppEnabled,
 		AskUserEnabled:           askUserWired && appGrantsAskUser(app),
@@ -3082,6 +3083,33 @@ func (e *Engine) VoiceContextFor(ctx context.Context, appID, agentID, userID, se
 		return "", nil, err
 	}
 	return e.expandBusinessVars(sessionID, agent, res.SystemPrompt), res.Tools, nil
+}
+
+func (e *Engine) historyToolsEnabled(snap sessionstore.SessionSnapshot) bool {
+	if !e.HistoryRecall {
+		return false
+	}
+	if !e.HistoryAfterCompactionOnly {
+		return true
+	}
+	return snap.ContextCompaction != nil && snap.ContextCompaction.CutoffSeq > 0
+}
+
+func (e *Engine) historyToolsEnabledForSession(sessionID string) bool {
+	if !e.HistoryRecall {
+		return false
+	}
+	if !e.HistoryAfterCompactionOnly {
+		return true
+	}
+	if e.Sessions == nil || sessionID == "" {
+		return false
+	}
+	st, err := e.Sessions.State(sessionID)
+	if err != nil || st == nil {
+		return false
+	}
+	return e.historyToolsEnabled(st.Snapshot())
 }
 
 func (e *Engine) resolveAppAgent(ctx context.Context, appID, agentID string) (*appmgr.RuntimeApp, *schema.Agent) {

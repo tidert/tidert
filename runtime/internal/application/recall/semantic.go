@@ -1,0 +1,463 @@
+package recall
+
+import (
+	"strings"
+	"sync"
+	"unicode"
+)
+
+// ExactCodeAnalyzer tokenizes passages for high-precision lexical, morphological,
+// and code-identifier matching across French, English, and source code.
+func ExactCodeAnalyzer() Analyzer {
+	return AnalyzerFunc(func(s string) []string {
+		return analyzeText(s, false)
+	})
+}
+
+// SemanticConceptAnalyzer tokenizes passages and expands human paraphrases,
+// technical units, and bilingual FR/EN expressions into shared latent concept
+// tokens (@c_*) so meaning-based queries retrieve passages with zero shared
+// surface words.
+func SemanticConceptAnalyzer() Analyzer {
+	return AnalyzerFunc(func(s string) []string {
+		return analyzeText(s, true)
+	})
+}
+
+func foldRune(r rune) rune {
+	r = unicode.ToLower(r)
+	switch r {
+	case 'à', 'á', 'â', 'ã', 'ä', 'å':
+		return 'a'
+	case 'ç':
+		return 'c'
+	case 'è', 'é', 'ê', 'ë':
+		return 'e'
+	case 'ì', 'í', 'î', 'ï':
+		return 'i'
+	case 'ñ':
+		return 'n'
+	case 'ò', 'ó', 'ô', 'õ', 'ö', 'ø':
+		return 'o'
+	case 'ù', 'ú', 'û', 'ü':
+		return 'u'
+	case 'ý', 'ÿ':
+		return 'y'
+	}
+	return r
+}
+
+func isTokenRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
+// scanTokens extracts folded tokens and camelCase / letter-digit sub-parts in one linear pass.
+func scanTokens(s string) []string {
+	if s == "" {
+		return nil
+	}
+	out := make([]string, 0, 24)
+	var full strings.Builder
+	var sub strings.Builder
+	var subs []string
+	prevClass := 0 // 0=none, 1=lower, 2=upper, 3=digit
+
+	flushSub := func() {
+		if sub.Len() > 0 {
+			subs = append(subs, sub.String())
+			sub.Reset()
+		}
+	}
+	flushFull := func() {
+		if full.Len() == 0 {
+			return
+		}
+		flushSub()
+		whole := full.String()
+		out = append(out, whole)
+		if len(subs) > 1 {
+			for _, p := range subs {
+				if len(p) >= 2 && p != whole {
+					out = append(out, p)
+				}
+			}
+		}
+		full.Reset()
+		subs = subs[:0]
+		prevClass = 0
+	}
+
+	for _, r := range s {
+		if !isTokenRune(r) {
+			flushFull()
+			continue
+		}
+		cls := 1
+		if unicode.IsDigit(r) {
+			cls = 3
+		} else if unicode.IsUpper(r) {
+			cls = 2
+		}
+		if prevClass != 0 {
+			// Split camelCase (lower -> upper) and letter <-> digit transitions (nvme0 -> nvme, 0; 10G -> 10, g).
+			if (prevClass == 1 && cls == 2) || (prevClass == 3 && cls != 3) || (prevClass != 3 && cls == 3) {
+				flushSub()
+			}
+		}
+		fr := foldRune(r)
+		full.WriteRune(fr)
+		sub.WriteRune(fr)
+		prevClass = cls
+	}
+	flushFull()
+	return out
+}
+
+func stemFREN(w string) string {
+	n := len(w)
+	if n <= 4 {
+		return w
+	}
+	// Do not stem pure numbers or hex/alphanumeric codes containing digits.
+	for i := 0; i < n; i++ {
+		if w[i] >= '0' && w[i] <= '9' {
+			return w
+		}
+	}
+	for _, suf := range []string{
+		"issements", "issement", "isations", "isation", "ifications", "ification",
+		"atrices", "atrice", "ateurs", "ateur", "ements", "ement", "ations", "ation",
+		"ences", "ence", "ances", "ance", "ivites", "ivite", "elles", "elle",
+		"euses", "euse", "iques", "ique", "ieres", "iere", "ments", "ment",
+		"ingly", "edly", "ness", "able", "ible", "ings",
+		"ages", "age", "eurs", "eur", "ants", "ant", "ents", "ent",
+		"aux", "eux", "ees", "ing", "ies", "ied",
+		"er", "ir", "ed", "es", "ly", "ee", "s", "x",
+	} {
+		if strings.HasSuffix(w, suf) && n-len(suf) >= 4 {
+			base := w[:n-len(suf)]
+			switch suf {
+			case "ies", "ied":
+				return base + "y"
+			case "aux":
+				return base + "al"
+			case "s":
+				if strings.HasSuffix(base, "s") {
+					return w
+				}
+			}
+			return base
+		}
+	}
+	return w
+}
+
+var stopwordsFREN = map[string]struct{}{
+	// French
+	"alors": {}, "ainsi": {}, "apres": {}, "assez": {}, "aucun": {}, "aussi": {}, "autre": {}, "autres": {},
+	"avant": {}, "avec": {}, "avoir": {}, "cette": {}, "comme": {}, "comment": {}, "dans": {}, "depuis": {},
+	"deux": {}, "donc": {}, "dont": {}, "elle": {}, "elles": {}, "encore": {}, "entre": {}, "etaient": {},
+	"etait": {}, "etant": {}, "etes": {}, "etre": {}, "faire": {}, "fait": {}, "faut": {}, "hors": {},
+	"leur": {}, "leurs": {}, "mais": {}, "meme": {}, "memes": {}, "moins": {}, "notre": {}, "nous": {},
+	"parce": {}, "plus": {}, "pour": {}, "peut": {}, "quand": {}, "quel": {}, "quelle": {}, "quelles": {},
+	"quels": {}, "sans": {}, "sera": {}, "sont": {}, "sous": {}, "suis": {}, "tout": {}, "tous": {},
+	"toute": {}, "toutes": {}, "tres": {}, "voici": {}, "voila": {}, "votre": {}, "vous": {},
+	"celui": {}, "celle": {}, "ceux": {}, "celles": {}, "ceci": {}, "cela": {},
+	// Short French particles
+	"les": {}, "des": {}, "une": {}, "aux": {}, "sur": {}, "par": {}, "pas": {}, "que": {}, "qui": {},
+	"quoi": {}, "est": {}, "ont": {}, "son": {}, "ses": {}, "mon": {}, "mes": {}, "ton": {}, "tes": {},
+	"nos": {}, "vos": {}, "cet": {}, "ces": {}, "oui": {}, "non": {},
+	// English
+	"about": {}, "after": {}, "again": {}, "also": {}, "been": {}, "before": {}, "being": {}, "between": {},
+	"both": {}, "could": {}, "does": {}, "doing": {}, "done": {}, "each": {}, "from": {}, "have": {},
+	"having": {}, "here": {}, "into": {}, "just": {}, "like": {}, "make": {}, "more": {}, "most": {},
+	"much": {}, "must": {}, "only": {}, "other": {}, "over": {}, "same": {}, "should": {}, "some": {},
+	"such": {}, "than": {}, "that": {}, "their": {}, "them": {}, "then": {}, "there": {}, "these": {},
+	"they": {}, "this": {}, "those": {}, "through": {}, "under": {}, "very": {}, "what": {}, "when": {},
+	"where": {}, "which": {}, "while": {}, "with": {}, "would": {}, "your": {},
+	"the": {}, "and": {}, "for": {}, "are": {}, "was": {}, "were": {}, "has": {}, "had": {}, "not": {},
+	"but": {}, "you": {}, "all": {}, "any": {}, "can": {}, "her": {}, "his": {}, "its": {}, "our": {},
+	"out": {}, "who": {}, "how": {}, "why": {},
+}
+
+func isStopword(w string) bool {
+	if len(w) <= 1 {
+		return true
+	}
+	_, ok := stopwordsFREN[w]
+	return ok
+}
+
+var (
+	conceptOnce    sync.Once
+	conceptLexicon map[string][]string
+)
+
+var rawConceptClusters = map[string][]string{
+	"@c_storage": {
+		"disk", "disks", "disque", "disques", "storage", "stockage", "stocker", "ssd", "nvme", "hdd",
+		"partition", "filesystem", "volume", "volumes", "espace", "space", "inode", "mount", "mounted",
+		"gb", "gib", "tb", "tib", "mb", "mib", "go", "mo", "to", "octet", "octets", "bytes",
+	},
+	"@c_ram": {
+		"ram", "memory", "memoire", "heap", "oom", "swap", "rss", "vram", "malloc", "allocation",
+	},
+	"@c_cpu": {
+		"cpu", "cpus", "processeur", "processor", "core", "cores", "coeur", "coeurs", "thread", "threads",
+		"gpu", "cuda", "compute", "calcul", "arm64", "amd64", "x86", "x64", "arch",
+	},
+	"@c_hardware": {
+		"hardware", "materiel", "materielle", "materiels", "materielles", "machine", "machines",
+		"ordinateur", "laptop", "pc", "workstation", "device", "appareil", "equipement", "baremetal",
+		"compiler", "compilation",
+	},
+	"@c_capacity_limit": {
+		"limit", "limits", "limite", "limites", "plafond", "ceiling", "quota", "quotas", "contrainte",
+		"contraintes", "constraint", "constraints", "plein", "full", "saturer", "saturation", "saturated",
+		"free", "libre", "libres", "restant", "remaining", "disponible", "available", "manque", "shortage",
+		"maximum", "seuil", "threshold", "capacity", "capacite", "suffisant", "enough", "assez", "depasser",
+		"overflow", "exhausted", "epuise",
+	},
+	"@c_network_port": {
+		"port", "ports", "listen", "listening", "ecoute", "socket", "localhost", "loopback", "bind",
+		"tcp", "udp", "endpoint", "endpoints", "ip", "proxy", "reverseproxy", "tunnel", "cors", "origin",
+		"reseau", "network", "networking", "acces", "local",
+	},
+	"@c_url_domain": {
+		"url", "urls", "uri", "domain", "domains", "domaine", "domaines", "dns", "cname", "subdomain",
+		"website", "site", "http", "https", "ssl", "tls", "certificate", "certificat", "cloudflare",
+	},
+	"@c_email_contact": {
+		"email", "emails", "mail", "mails", "courriel", "courriels", "inbox", "smtp", "imap", "dkim",
+		"spf", "dmarc", "gmail", "recipient", "destinataire", "contact", "contacts", "adresse", "alerte",
+		"alertes", "alerts", "envoyer", "send",
+	},
+	"@c_messaging_chat": {
+		"whatsapp", "telegram", "slack", "discord", "sms", "webhook", "webhooks", "notification",
+		"notifications", "channel", "canal",
+	},
+	"@c_auth": {
+		"auth", "authentication", "authentification", "authentifier", "authenticate", "login", "connexion",
+		"connecter", "signin", "signout", "logout", "oauth", "oauth2", "oidc", "sso", "jwt", "jwks",
+		"bearer", "cookie", "cookies", "pkce", "issuer", "session",
+	},
+	"@c_credential_secret": {
+		"secret", "secrets", "password", "passwords", "motdepasse", "passwd", "credential", "credentials",
+		"identifiant", "identifiants", "apikey", "cle", "clef", "key", "keys", "token", "tokens", "jeton",
+		"privatekey", "sha256", "hmac", "encryption", "chiffrement", "codeword", "code", "pin",
+	},
+	"@c_permission_role": {
+		"role", "roles", "permission", "permissions", "access", "droit", "droits", "admin", "administrator",
+		"administrateur", "responsable", "owner", "proprietaire", "policy", "rbac", "guard", "firewall",
+		"ssrf", "sandbox", "privilege",
+	},
+	"@c_money_billing": {
+		"price", "prices", "prix", "tarif", "tarifs", "pricing", "cost", "costs", "cout", "couts",
+		"facture", "factures", "invoice", "invoices", "billing", "facturation", "payment", "payments",
+		"paiement", "paiements", "reglement", "payer", "pay", "paid", "paye", "refund", "refunded",
+		"remboursement", "rembourser", "discount", "remise", "reduction", "commission", "fee", "fees",
+		"frais", "wallet", "solde", "balance", "credit", "credits", "recharge", "recharger", "topup",
+		"abonnement", "subscription", "budget", "montant", "amount", "devise", "currency",
+		"xaf", "xof", "fcfa", "eur", "euro", "euros", "usd", "dollar", "dollars",
+	},
+	"@c_payment_method": {
+		"orangemoney", "orange", "mtn", "momo", "mobilemoney", "mobile", "stripe", "card", "carte",
+		"bancaire", "visa", "mastercard", "virement", "transfer", "checkout", "wave", "paypal",
+	},
+	"@c_order_booking": {
+		"order", "orders", "commande", "commandes", "panier", "cart", "livraison", "livrer", "delivery",
+		"shipping", "expedition", "colis", "booking", "bookings", "reservation", "rendezvous",
+		"appointment", "customer", "client", "acheteur", "insurer", "assureur", "assurance", "claim",
+	},
+	"@c_database": {
+		"database", "databases", "bdd", "db", "sql", "sqlite", "postgres", "postgresql", "psql", "mysql",
+		"mariadb", "mongodb", "mongo", "redis", "valkey", "pgvector", "chroma", "supabase", "d1",
+		"table", "tables", "schema", "migration", "migrations", "query", "requete", "gorm", "orm", "crdt", "yjs",
+	},
+	"@c_deploy_ops": {
+		"deploy", "deployment", "deploiement", "deployer", "docker", "dockerfile", "container", "containers",
+		"conteneur", "conteneurs", "compose", "kubernetes", "k8s", "build", "builder", "release", "releases",
+		"production", "prod", "staging", "daemon", "systemd", "service", "worker", "workers", "restart",
+		"redemarrer", "launch", "lancement",
+	},
+	"@c_os_platform": {
+		"linux", "ubuntu", "debian", "windows", "macos", "darwin", "osx", "ios", "iphone", "ipad",
+		"android", "desktop", "tauri", "electron", "terminal", "cli", "tui", "deb", "dmg", "exe", "msi",
+		"appimage", "install", "installer", "installation",
+	},
+	"@c_bug_error": {
+		"bug", "bugs", "erreur", "erreurs", "error", "errors", "fail", "failed", "failure", "echec",
+		"echoue", "crash", "panic", "exception", "timeout", "bloque", "blocked", "stuck", "fige", "broken",
+		"casse", "deadlock", "leak", "fuite", "fix", "corriger", "correctif", "pitfall", "piege",
+	},
+	"@c_perf_speed": {
+		"performance", "fast", "rapide", "vitesse", "speed", "slow", "lent", "latence", "latency",
+		"traine", "lag", "fluide", "smooth", "throughput", "optimiser", "optimize", "cache", "kv",
+	},
+	"@c_ui_design": {
+		"ui", "ux", "interface", "design", "theme", "dark", "sombre", "light", "clair", "color", "couleur",
+		"logo", "icon", "icone", "animation", "card", "button", "bouton", "tab", "onglet", "modal",
+		"scroll", "focus", "loading", "loader", "spinner", "preview", "apercu", "dashboard", "css", "tailwind",
+	},
+	"@c_media_video": {
+		"video", "videos", "film", "audio", "son", "sound", "music", "musique", "voice", "voix", "image",
+		"images", "photo", "png", "svg", "mp4", "render", "rendering", "rendu", "resolution", "fps", "lut",
+	},
+	"@c_time_schedule": {
+		"date", "dates", "heure", "time", "jour", "day", "semaine", "week", "mois", "month", "annee", "year",
+		"deadline", "echeance", "delai", "delay", "cron", "schedule", "planifier", "horaire", "calendrier",
+		"duration", "duree", "timer", "quand",
+	},
+	"@c_goal_decision": {
+		"objectif", "goal", "mission", "cible", "target", "decision", "decisions", "choix", "choice",
+		"architecture", "strategy", "strategie", "roadmap", "regle", "regles", "rule", "rules",
+		"preference", "preferences", "interdit", "forbidden", "obligatoire", "mandatory", "exigence",
+		"requirement", "requirements", "rejected", "rejete", "retenu", "agreed", "convenu",
+	},
+	"@c_allergy_health": {
+		"allergy", "allergic", "allergie", "allergique", "intolerance", "eat", "manger", "food",
+		"nourriture", "diet", "regime", "health", "sante", "medical", "medicine", "medicament", "vet", "dog", "chien", "cat", "chat",
+	},
+}
+
+func initConceptLexicon() {
+	conceptLexicon = make(map[string][]string, 1024)
+	add := func(term, concept string) {
+		if term == "" {
+			return
+		}
+		existing := conceptLexicon[term]
+		for _, c := range existing {
+			if c == concept {
+				return
+			}
+		}
+		conceptLexicon[term] = append(existing, concept)
+	}
+	for concept, words := range rawConceptClusters {
+		for _, w := range words {
+			var folded strings.Builder
+			for _, r := range w {
+				if isTokenRune(r) {
+					folded.WriteRune(foldRune(r))
+				}
+			}
+			fw := folded.String()
+			add(fw, concept)
+			add(stemFREN(fw), concept)
+		}
+	}
+}
+
+func detectStructuralConcepts(raw string, rawTokens []string, addConcept func(string)) {
+	low := strings.ToLower(raw)
+	if strings.Contains(low, "@") && (strings.Contains(low, ".ai") || strings.Contains(low, ".com") || strings.Contains(low, ".dev") || strings.Contains(low, ".fr") || strings.Contains(low, ".org") || strings.Contains(low, ".io") || strings.Contains(low, ".net")) {
+		addConcept("@c_email_contact")
+	}
+	if strings.Contains(low, "/dev/nvme") || strings.Contains(low, "/dev/sd") || strings.Contains(low, "/dev/vd") {
+		addConcept("@c_storage")
+		addConcept("@c_hardware")
+	}
+	if strings.Contains(low, "127.0.0.1") || strings.Contains(low, "localhost:") || strings.Contains(low, "0.0.0.0:") {
+		addConcept("@c_network_port")
+	}
+	if strings.Contains(low, "sk_") || strings.Contains(low, "dk_") || strings.Contains(low, "eut_") || strings.Contains(low, "ghp_") || strings.Contains(low, "bearer ") {
+		addConcept("@c_auth")
+		addConcept("@c_credential_secret")
+	}
+	if strings.Contains(low, "%") {
+		for _, needle := range []string{"90%", "95%", "96%", "97%", "98%", "99%", "100%"} {
+			if strings.Contains(low, needle) {
+				addConcept("@c_capacity_limit")
+				break
+			}
+		}
+	}
+	for i, tok := range rawTokens {
+		// Detect size tokens like 10g, 468g, 14gi, 500mb, 256mib, 2tb.
+		if len(tok) >= 2 && tok[0] >= '0' && tok[0] <= '9' {
+			j := 0
+			for j < len(tok) && tok[j] >= '0' && tok[j] <= '9' {
+				j++
+			}
+			if j > 0 && j < len(tok) {
+				unit := tok[j:]
+				switch unit {
+				case "g", "gb", "gib", "go", "t", "tb", "tib", "to", "mb", "mib", "mo":
+					addConcept("@c_storage")
+					addConcept("@c_hardware")
+					addConcept("@c_capacity_limit")
+				case "ms", "ns", "us":
+					addConcept("@c_perf_speed")
+				}
+			} else if j == len(tok) && i+1 < len(rawTokens) {
+				switch rawTokens[i+1] {
+				case "g", "gb", "gib", "go", "tb", "tib", "to", "mb", "mib", "mo":
+					addConcept("@c_storage")
+					addConcept("@c_hardware")
+					addConcept("@c_capacity_limit")
+				case "xaf", "xof", "fcfa", "eur", "euros", "euro", "usd", "dollars", "dollar":
+					addConcept("@c_money_billing")
+				}
+			}
+		}
+	}
+}
+
+func analyzeText(s string, includeConcepts bool) []string {
+	rawTokens := scanTokens(s)
+	if len(rawTokens) == 0 {
+		return nil
+	}
+	if includeConcepts {
+		conceptOnce.Do(initConceptLexicon)
+	}
+	out := make([]string, 0, len(rawTokens)*2)
+	var conceptsSeen map[string]struct{}
+	addConcept := func(c string) {
+		if conceptsSeen == nil {
+			conceptsSeen = make(map[string]struct{}, 8)
+		}
+		if _, dup := conceptsSeen[c]; !dup {
+			conceptsSeen[c] = struct{}{}
+			out = append(out, c)
+		}
+	}
+
+	contentCount := 0
+	for _, w := range rawTokens {
+		if isStopword(w) {
+			if includeConcepts {
+				// Words like "assez" carry capacity/sufficiency intent even if common.
+				for _, c := range conceptLexicon[w] {
+					addConcept(c)
+				}
+			}
+			continue
+		}
+		contentCount++
+		out = append(out, w)
+		stem := stemFREN(w)
+		if stem != w {
+			out = append(out, stem)
+		}
+		if includeConcepts {
+			for _, c := range conceptLexicon[w] {
+				addConcept(c)
+			}
+			if stem != w {
+				for _, c := range conceptLexicon[stem] {
+					addConcept(c)
+				}
+			}
+		}
+	}
+	if includeConcepts {
+		detectStructuralConcepts(s, rawTokens, addConcept)
+	}
+	// Fallback if a short query consisted purely of stopwords.
+	if contentCount == 0 && len(out) == 0 {
+		return rawTokens
+	}
+	return out
+}

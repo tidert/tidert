@@ -351,6 +351,8 @@ func recallLine(h RecallHit) string {
 	text := strings.TrimSpace(h.Text)
 	if i := strings.Index(text, ": "); i >= 0 && strings.HasPrefix(text, "[") {
 		text = text[i+2:]
+	} else if h.Role != "" && strings.HasPrefix(text, h.Role+": ") {
+		text = strings.TrimSpace(text[len(h.Role)+2:])
 	}
 	if h.Session != "" {
 		return fmt.Sprintf("[earlier conversation%s · %s] %s\n", when, h.Role, text)
