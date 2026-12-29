@@ -1318,7 +1318,7 @@ func (e *Engine) runPhases(
 				if isMediaAgent {
 					r, err = e.generateMedia(ctx, in, agent, req)
 				} else {
-					r, err = e.chatOrStream(ctx, tr, in, req)
+					r, err = e.chatOrStream(ctx, tr, in, req, reachable)
 				}
 				if err != nil && !isMediaAgent && refusals < maxRefusals && (r == nil || strings.TrimSpace(r.Content) == "") && contextcompact.IsContextOverflow(err) {
 					refusals++
@@ -1409,7 +1409,7 @@ func (e *Engine) runPhases(
 		}
 
 		unprefixBuiltinTools(resp.ToolCalls, tools, reachable)
-		canonicalizeToolCallNames(resp.ToolCalls, tools)
+		canonicalizeToolCallNames(resp.ToolCalls, tools, reachable)
 		matchArgumentTypes(resp.ToolCalls, tools, reachable)
 
 		if stopVetoes > 0 && len(resp.ToolCalls) == 0 && strings.TrimSpace(resp.Content) == "" {
@@ -2215,50 +2215,118 @@ func (e *Engine) persistSystemNote(ctx context.Context, tr *turn.Turn, in TurnIn
 	}
 }
 
-func canonicalizeToolCallNames(calls []llm.ChatToolCall, offered []llm.ToolSpec) {
-	known := make([]string, 0, len(offered))
-	alias := make(map[string]string, len(offered))
-	singleWire := make(map[string]string, len(offered))
+type toolNameIndex struct {
+	known      []string
+	alias      map[string]string
+	singleWire map[string]string
+}
+
+func buildToolNameIndex(sets ...[]llm.ToolSpec) toolNameIndex {
+	total := 0
+	for _, s := range sets {
+		total += len(s)
+	}
+	idx := toolNameIndex{
+		known:      make([]string, 0, total),
+		alias:      make(map[string]string, total),
+		singleWire: make(map[string]string, total),
+	}
+	seenKnown := make(map[string]struct{}, total)
+	addKnown := func(fqn string) {
+		if _, ok := seenKnown[fqn]; ok {
+			return
+		}
+		seenKnown[fqn] = struct{}{}
+		idx.known = append(idx.known, fqn)
+	}
+	addWire := func(w, fqn string) {
+		if prev, seen := idx.singleWire[w]; seen && prev != fqn {
+			idx.singleWire[w] = ""
+		} else {
+			idx.singleWire[w] = fqn
+		}
+	}
 	addSingleWire := func(fqn string) {
 		dot := strings.IndexByte(fqn, '.')
 		if dot < 0 {
 			return
 		}
-		w := fqn[:dot] + "_" + fqn[dot+1:]
-		if prev, seen := singleWire[w]; seen && prev != fqn {
-			singleWire[w] = ""
-		} else {
-			singleWire[w] = fqn
+		first := fqn[:dot] + "_" + fqn[dot+1:]
+		addWire(first, fqn)
+		if flat := strings.ReplaceAll(fqn, ".", "_"); flat != first {
+			addWire(flat, fqn)
 		}
 	}
-	for _, t := range offered {
-		if t.Canonical != "" {
-			alias[t.Name] = t.Canonical
-			known = append(known, t.Canonical)
-			addSingleWire(t.Canonical)
-			continue
+	for _, specs := range sets {
+		for _, t := range specs {
+			if t.Canonical != "" {
+				if prev, seen := idx.alias[t.Name]; seen && prev != t.Canonical {
+					idx.alias[t.Name] = ""
+				} else {
+					idx.alias[t.Name] = t.Canonical
+				}
+				addKnown(t.Canonical)
+				addSingleWire(t.Canonical)
+				continue
+			}
+			fqn := toolname.Canonicalize(t.Name)
+			addKnown(fqn)
+			addSingleWire(fqn)
 		}
-		fqn := toolname.Canonicalize(t.Name)
-		known = append(known, fqn)
-		addSingleWire(fqn)
+	}
+	return idx
+}
+
+func canonicalizeToolCallNames(calls []llm.ChatToolCall, offered []llm.ToolSpec, reachable ...[]llm.ToolSpec) {
+	offeredIdx := buildToolNameIndex(offered)
+	hasReachable := false
+	for _, r := range reachable {
+		if len(r) > 0 {
+			hasReachable = true
+			break
+		}
+	}
+	allIdx := offeredIdx
+	if hasReachable {
+		sets := make([][]llm.ToolSpec, 0, 1+len(reachable))
+		sets = append(sets, offered)
+		sets = append(sets, reachable...)
+		allIdx = buildToolNameIndex(sets...)
 	}
 	resolve := func(raw string) string {
-		if canon, ok := alias[raw]; ok {
+		if canon := offeredIdx.alias[raw]; canon != "" {
 			return canon
 		}
-		name := toolname.ResolveAlias(toolname.Canonicalize(raw))
-		name = toolname.QualifyBareName(name, known)
-		if !strings.Contains(name, ".") {
-			if fqn := singleWire[name]; fqn != "" {
-				name = fqn
+		if hasReachable {
+			if canon := allIdx.alias[raw]; canon != "" {
+				return canon
 			}
 		}
-		// an offered tool's action under the prefix of execute_tool (« context_builder.current_page »): models in focused
-		// mode mix the two. It reaches the tool when one alone has that action; otherwise the name is left as it came.
+		name := toolname.ResolveAlias(toolname.Canonicalize(raw))
+		if q := toolname.QualifyBareName(name, offeredIdx.known); q != name {
+			name = q
+		} else if hasReachable {
+			name = toolname.QualifyBareName(name, allIdx.known)
+		}
+		if !strings.Contains(name, ".") {
+			if fqn := offeredIdx.singleWire[name]; fqn != "" {
+				name = fqn
+			} else if hasReachable {
+				if fqn := allIdx.singleWire[name]; fqn != "" {
+					name = fqn
+				}
+			}
+		}
+		// an offered or reachable tool's action under the prefix of execute_tool (« context_builder.current_page »): models
+		// in focused mode mix the two. It reaches the tool when one alone has that action; otherwise the name is left as it came.
 		for _, prefix := range []string{"context_builder.", "context_builder_"} {
-			if action, ok := strings.CutPrefix(name, prefix); ok && !slices.Contains(known, name) {
-				if q := toolname.QualifyBareName(action, known); q != action {
+			if action, ok := strings.CutPrefix(name, prefix); ok && !slices.Contains(allIdx.known, name) {
+				if q := toolname.QualifyBareName(action, offeredIdx.known); q != action {
 					name = q
+				} else if hasReachable {
+					if q := toolname.QualifyBareName(action, allIdx.known); q != action {
+						name = q
+					}
 				}
 				break
 			}
