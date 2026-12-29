@@ -285,10 +285,12 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			if view.CtxCompact.Strategy != "" {
 				out["strategy"] = view.CtxCompact.Strategy
 			}
-			if view.CtxCompact.TokensBefore > 0 {
-				out["used_tokens"] = view.CtxCompact.TokensBefore
-			} else if view.CtxCompact.MeasuredTokens > 0 {
-				out["used_tokens"] = view.CtxCompact.MeasuredTokens
+			if view.CtxCompact.TokensBefore > 0 || view.CtxCompact.MeasuredTokens > 0 {
+				before := view.CtxCompact.TokensBefore
+				if view.CtxCompact.MeasuredTokens > before {
+					before = view.CtxCompact.MeasuredTokens
+				}
+				out["used_tokens"] = before
 			}
 		}
 		return "context.compacting", out, true
@@ -304,8 +306,13 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			out["tokens_freed"] = view.CtxCompact.TokensFreed
 		}
 		if view.CtxCompact.CutoffSeq > 0 {
-			if view.CtxCompact.TokensBefore > 0 {
-				out["tokens_before"] = view.CtxCompact.TokensBefore
+			before := view.CtxCompact.TokensBefore
+			if view.CtxCompact.NewContextTokens > 0 && view.CtxCompact.TokensFreed > 0 &&
+				before < view.CtxCompact.NewContextTokens+view.CtxCompact.TokensFreed {
+				before = view.CtxCompact.NewContextTokens + view.CtxCompact.TokensFreed
+			}
+			if before > 0 {
+				out["tokens_before"] = before
 			}
 			if clean := strings.TrimSpace(contextcompact.UnframeSummary(view.CtxCompact.Summary)); clean != "" {
 				out["summary"] = clean

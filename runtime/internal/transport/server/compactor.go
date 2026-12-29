@@ -209,14 +209,15 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	if strategy == contextcompact.StrategySummarize {
 		effectiveStrategy = contextcompact.StrategySummarize
 	}
-	tokensBefore := viewTokens(snap, brain.Model)
+	msgTokensBefore := viewTokens(snap, brain.Model)
+	contextTokensBefore := snap.ContextSystemTokens + snap.ContextToolsTokens + msgTokensBefore
 	sliding := c.nonBlocking && c.slide && contextcompact.IsHotPath(ctx)
 	var ready *contextcompact.Result
 	readyMethod := ""
 	if strategy == contextcompact.StrategySummarize && !sliding {
 		ready, readyMethod = c.readyCutWithPin(snap, cut, treeRecap, need, brain.Model, pinTurn)
 	}
-	if ready != nil && tokensBefore-c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn) < need {
+	if ready != nil && msgTokensBefore-c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn) < need {
 		ready = nil
 		// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
 		// the background makes one, and the compaction that uses it frees what it must.
@@ -251,7 +252,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			KeepRecent:      keepRecent,
 			Strategy:        effectiveStrategy,
 			MessagesDropped: cut,
-			TokensBefore:    tokensBefore,
+			TokensBefore:    contextTokensBefore,
 		}),
 	}); err != nil {
 		return fmt.Errorf("compactor: persist context_compacting: %w", err)
@@ -295,7 +296,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			if res.SummaryFailed && ctx.Err() == nil {
 				c.summaryFailed.Store(sessionID, time.Now())
 				if automatic(cause) && cause.Measured < cause.Limit {
-					if err := c.closeUnapplied(ctx, snap, cause, contextcompact.OutcomeUnapplied, tokensBefore); err != nil {
+					if err := c.closeUnapplied(ctx, snap, cause, contextcompact.OutcomeUnapplied, contextTokensBefore); err != nil {
 						return fmt.Errorf("compactor: persist context_compacted: %w", err)
 					}
 					c.notWorthIt(sessionID, cause, need, "the model gave no summary and the request still fits: no message leaves the context")
@@ -312,7 +313,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	if ctx.Err() != nil && res.Dropped == 0 {
 		dctx, dcancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer dcancel()
-		_ = c.closeUnapplied(dctx, snap, cause, contextcompact.OutcomeAborted, tokensBefore)
+		_ = c.closeUnapplied(dctx, snap, cause, contextcompact.OutcomeAborted, contextTokensBefore)
 		if c.logger != nil {
 			c.logger.Info("context compaction aborted (turn cancelled) — no cutoff applied",
 				slog.String("session_id", sessionID))
@@ -322,9 +323,9 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 
 	pins := c.pinsOfWithPin(snap, res, pinTurn)
 	postMessages := c.tokensAfterWithPin(snap, res, brain.Model, pinTurn)
-	tokensFreed := tokensBefore - postMessages
+	tokensFreed := msgTokensBefore - postMessages
 	if tokensFreed <= 0 {
-		if err := c.closeUnapplied(ctx, snap, cause, contextcompact.OutcomeUnapplied, tokensBefore); err != nil {
+		if err := c.closeUnapplied(ctx, snap, cause, contextcompact.OutcomeUnapplied, contextTokensBefore); err != nil {
 			return fmt.Errorf("compactor: persist context_compacted: %w", err)
 		}
 		c.notWorthIt(sessionID, cause, need, "the recap is as large as the messages it replaces")
@@ -342,7 +343,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			KeepRecent:       keepRecent,
 			Strategy:         res.Strategy,
 			MessagesDropped:  res.Dropped,
-			TokensBefore:     tokensBefore,
+			TokensBefore:     contextTokensBefore,
 			TokensFreed:      tokensFreed,
 			NewContextTokens: newContextTokens,
 			Source:           sessionstore.TokenSourceExact,
