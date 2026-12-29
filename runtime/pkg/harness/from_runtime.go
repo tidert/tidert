@@ -50,10 +50,11 @@ type OneShotInvoker interface {
 }
 
 type HistoryRecall struct {
-	Transcript  func(sessionID string) ([]sessionstore.Message, error)
-	MaxHits     int
-	SnippetSize int
-	ReadChars   int
+	Transcript          func(sessionID string) ([]sessionstore.Message, error)
+	MaxHits             int
+	SnippetSize         int
+	ReadChars           int
+	AfterCompactionOnly bool
 }
 
 type RecallHit struct {
@@ -67,13 +68,15 @@ type RecallHit struct {
 }
 
 type Recall struct {
-	Search   func(sessionID, query string, k int) ([]RecallHit, bool)
-	MaxHits  int
-	Share    float64
-	MaxBytes int
-	OnTools  bool
-	ToolMax  int
-	QueryMax int
+	Search       func(sessionID, query string, k int) ([]RecallHit, bool)
+	SearchBefore func(sessionID, query string, k int, beforeSeq uint64) ([]RecallHit, bool)
+	MaxHits      int
+	Share        float64
+	MaxBytes     int
+	TotalMax     int
+	OnTools      bool
+	ToolMax      int
+	QueryMax     int
 }
 
 type EmergencyCompactor interface {

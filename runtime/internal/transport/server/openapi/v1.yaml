@@ -757,6 +757,19 @@ components:
         compacting:
           type: boolean
           description: A compaction runs now.
+        cutoff_seq:
+          type: integer
+          description: Sequence number up to which earlier events were compacted.
+        compacted_at_seq:
+          type: integer
+          description: Sequence number at which the latest compaction event occurred.
+        compacted_at:
+          type: string
+          format: date-time
+          description: Timestamp when the latest compaction event completed.
+        summary:
+          type: string
+          description: Active compaction handoff summary covering events up to `cutoff_seq`.
         breakdown:
           type: object
           description: What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it.
@@ -2603,6 +2616,9 @@ components:
         status:
           type: string
           description: '`streaming` while the arguments are written; `completed` or `errored` for a finished sub-call.'
+        intent:
+          type: string
+          description: Live status phrase describing what the call is doing, streamed as soon as available.
         detail:
           type: string
           description: A short preview, such as a path or a command.
@@ -2797,6 +2813,12 @@ components:
         tokens_freed:
           description: How many tokens the compaction took out of the context.
           type: integer
+        tokens_before:
+          description: The size of the context before the compaction, in tokens.
+          type: integer
+        summary:
+          description: Clean handoff summary produced by the compaction.
+          type: string
     ConversationUpdatedEvent:
       type: object
       description: The conversation got a title.
@@ -6167,6 +6189,19 @@ paths:
                   compactions:
                     description: How many times the history was compacted.
                     type: integer
+                  cutoff_seq:
+                    description: Sequence number up to which earlier events were compacted.
+                    type: integer
+                  compacted_at_seq:
+                    description: Sequence number at which the latest compaction event occurred.
+                    type: integer
+                  compacted_at:
+                    description: Timestamp when the latest compaction event completed.
+                    type: string
+                    format: date-time
+                  summary:
+                    description: Active compaction handoff summary covering events up to `cutoff_seq`.
+                    type: string
                   breakdown:
                     type: [object, 'null']
                     description: What fills the context, by part. `null` until it was measured.

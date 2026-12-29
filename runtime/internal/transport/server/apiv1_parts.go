@@ -427,11 +427,70 @@ func (d *Daemon) v1SupersedePendingApprovals(r *http.Request, sid, agent string)
 	}
 }
 
+type v1OrderedPart struct {
+	seq   uint64
+	ts    int64
+	order int
+	part  map[string]any
+}
+
+func sortV1OrderedParts(items []v1OrderedPart) {
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if a.seq > 0 && b.seq > 0 && a.seq != b.seq {
+			return a.seq < b.seq
+		}
+		if a.ts > 0 && b.ts > 0 && a.ts != b.ts {
+			return a.ts < b.ts
+		}
+		if a.seq != b.seq {
+			return a.seq < b.seq
+		}
+		return a.order < b.order
+	})
+}
+
+func v1ApprovalInWindow(ap *sessionstore.ApprovalState, prevSeq, nextSeq uint64, prevTs, nextTs int64) bool {
+	if ap == nil {
+		return false
+	}
+	if ap.RequestSeq > 0 && (prevSeq > 0 || nextSeq > 0) {
+		if prevSeq > 0 && ap.RequestSeq < prevSeq {
+			return false
+		}
+		if nextSeq > 0 && ap.RequestSeq >= nextSeq {
+			return false
+		}
+		return true
+	}
+	if prevTs > 0 && ap.CreatedAt < prevTs {
+		return false
+	}
+	if nextTs > 0 && ap.CreatedAt >= nextTs {
+		return false
+	}
+	return true
+}
+
 func (d *Daemon) v1BuildRichMessages(sid, app string, snap sessionstore.SessionSnapshot, after uint64, limit int) ([]map[string]any, any) {
 	hideWork := d.appHidesWork(app)
 	folder := d.sessionFolder(sid)
 	running, _, _ := d.v1Progress(sid, 0)
 	clientMsgs := d.v1History(sid, &snap)
+
+	var visibleMsgs []sessionstore.Message
+	for _, m := range clientMsgs {
+		if m.Role != "user" && m.Role != "assistant" {
+			continue
+		}
+		if m.Role == "user" && strings.TrimSpace(m.Content) == "" && len(m.Attachments) == 0 {
+			continue
+		}
+		if m.Role == "assistant" && strings.TrimSpace(m.Content) == "" && len(m.ToolCallIDs) == 0 && strings.TrimSpace(m.Reasoning) == "" {
+			continue
+		}
+		visibleMsgs = append(visibleMsgs, m)
+	}
 
 	approvalsByCall := map[string][]*sessionstore.ApprovalState{}
 	var standaloneApprovals []*sessionstore.ApprovalState
@@ -449,7 +508,20 @@ func (d *Daemon) v1BuildRichMessages(sid, app string, snap sessionstore.SessionS
 			standaloneApprovals = append(standaloneApprovals, ap)
 		}
 	}
-	sort.Slice(standaloneApprovals, func(i, j int) bool { return standaloneApprovals[i].CreatedAt < standaloneApprovals[j].CreatedAt })
+	sort.Slice(standaloneApprovals, func(i, j int) bool {
+		if standaloneApprovals[i].RequestSeq != standaloneApprovals[j].RequestSeq &&
+			standaloneApprovals[i].RequestSeq > 0 && standaloneApprovals[j].RequestSeq > 0 {
+			return standaloneApprovals[i].RequestSeq < standaloneApprovals[j].RequestSeq
+		}
+		return standaloneApprovals[i].CreatedAt < standaloneApprovals[j].CreatedAt
+	})
+
+	var maxToolSeq uint64
+	for _, tc := range snap.ToolCalls {
+		if tc != nil && tc.StartedSeq > maxToolSeq {
+			maxToolSeq = tc.StartedSeq
+		}
+	}
 
 	var out []map[string]any
 	more := false
@@ -457,19 +529,248 @@ func (d *Daemon) v1BuildRichMessages(sid, app string, snap sessionstore.SessionS
 	usedRuns := map[string]bool{}
 	usedApprovals := map[string]bool{}
 
-	for idx, m := range clientMsgs {
-		if m.Seq <= after || (m.Role != "user" && m.Role != "assistant") {
-			continue
+	for idx, m := range visibleMsgs {
+		var prevSeq, nextSeq uint64
+		var prevTs, nextTs int64
+		if idx > 0 {
+			prevSeq = visibleMsgs[idx-1].Seq
+			prevTs = visibleMsgs[idx-1].TsUnixNano
 		}
-		if m.Role == "user" && strings.TrimSpace(m.Content) == "" && len(m.Attachments) == 0 {
-			continue
+		if idx+1 < len(visibleMsgs) {
+			nextSeq = visibleMsgs[idx+1].Seq
+			nextTs = visibleMsgs[idx+1].TsUnixNano
 		}
-		if m.Role == "assistant" && strings.TrimSpace(m.Content) == "" && len(m.ToolCallIDs) == 0 && strings.TrimSpace(m.Reasoning) == "" {
-			continue
-		}
-		if len(out) == limit {
+
+		emit := m.Seq > after
+		if emit && len(out) == limit {
 			more = true
 			break
+		}
+
+		if m.Role == "user" {
+			nextIsUser := idx+1 < len(visibleMsgs) && visibleMsgs[idx+1].Role == "user"
+			if emit {
+				item := map[string]any{
+					"id":      strconv.FormatUint(m.Seq, 10),
+					"seq":     m.Seq,
+					"role":    m.Role,
+					"content": m.Content,
+				}
+				if ts := v1Nano(m.TsUnixNano); ts != "" {
+					item["created_at"] = ts
+				}
+				if from := v1FromOf(m.Author); from != nil {
+					item["from"] = from
+				}
+				if atts := v1AttachmentsOut(m.Attachments); len(atts) > 0 {
+					item["attachments"] = atts
+				}
+				var parts []map[string]any
+				if m.Content != "" {
+					parts = append(parts, map[string]any{"type": "text", "text": m.Content})
+				}
+				for _, b := range m.Attachments {
+					parts = append(parts, map[string]any{"type": "attachment", "hash": b.Hash, "name": b.Name, "mime": b.Mime, "size": b.Size})
+				}
+				var nextUserSeq uint64 = math.MaxUint64
+				for j := idx + 1; j < len(visibleMsgs); j++ {
+					if visibleMsgs[j].Role == "user" {
+						nextUserSeq = visibleMsgs[j].Seq
+						break
+					}
+				}
+				var turnIn, turnOut, turnReasoning, turnCacheRead int64
+				var turnCalls int
+				for _, tu := range snap.TurnUsage {
+					if tu.UserSeq >= m.Seq && tu.UserSeq < nextUserSeq {
+						turnIn += tu.TokensIn
+						turnOut += tu.TokensOut
+						turnReasoning += tu.ReasoningTokens
+						turnCacheRead += tu.CacheReadTokens
+						turnCalls += tu.LLMCalls
+					}
+				}
+				if turnCalls > 0 || turnIn > 0 || turnOut > 0 {
+					turnUsage := map[string]any{
+						"input_tokens":  turnIn,
+						"output_tokens": turnOut,
+						"llm_calls":     turnCalls,
+					}
+					if turnReasoning > 0 {
+						turnUsage["reasoning_tokens"] = turnReasoning
+					}
+					if turnCacheRead > 0 {
+						turnUsage["cache_read_tokens"] = turnCacheRead
+					}
+					item["usage"] = turnUsage
+				}
+				item["parts"] = nonNil(parts)
+				out = append(out, item)
+			}
+
+			// If this user turn had no assistant message before the next user message
+			// (for instance an ask_user question or tool call followed by abort/new prompt),
+			// keep its orphaned work inside this turn rather than leaking to trailing.
+			if nextIsUser && !hideWork {
+				var orphanOrdered []v1OrderedPart
+				ord := 0
+				for _, tc := range snap.ToolCalls {
+					if tc == nil || usedTools[tc.CallID] {
+						continue
+					}
+					if tc.StartedSeq > m.Seq && tc.StartedSeq < nextSeq {
+						usedTools[tc.CallID] = true
+						if emit {
+							if tp := v1ToolPartOf(tc, folder, running); tp != nil {
+								orphanOrdered = append(orphanOrdered, v1OrderedPart{seq: tc.StartedSeq, ts: tc.StartedAt, order: ord, part: tp})
+								ord++
+							}
+						}
+						for _, ap := range approvalsByCall[tc.CallID] {
+							usedApprovals[ap.ID] = true
+							if emit {
+								orphanOrdered = append(orphanOrdered, v1OrderedPart{seq: ap.RequestSeq, ts: ap.CreatedAt, order: ord, part: v1ApprovalPartOf(ap, folder)})
+								ord++
+							}
+						}
+					}
+				}
+				for _, ap := range standaloneApprovals {
+					if usedApprovals[ap.ID] {
+						continue
+					}
+					if v1ApprovalInWindow(ap, m.Seq, nextSeq, m.TsUnixNano, nextTs) {
+						usedApprovals[ap.ID] = true
+						if emit {
+							orphanOrdered = append(orphanOrdered, v1OrderedPart{seq: ap.RequestSeq, ts: ap.CreatedAt, order: ord, part: v1ApprovalPartOf(ap, folder)})
+							ord++
+						}
+					}
+				}
+				if emit && len(orphanOrdered) > 0 && len(out) < limit {
+					sortV1OrderedParts(orphanOrdered)
+					carrierParts := make([]map[string]any, 0, len(orphanOrdered))
+					for _, op := range orphanOrdered {
+						carrierParts = append(carrierParts, op.part)
+					}
+					carrierSeq := m.Seq + 1
+					if orphanOrdered[0].seq > m.Seq && orphanOrdered[0].seq < nextSeq {
+						carrierSeq = orphanOrdered[0].seq
+					}
+					carrier := map[string]any{
+						"id":      strconv.FormatUint(carrierSeq, 10),
+						"seq":     carrierSeq,
+						"role":    "assistant",
+						"content": "",
+						"parts":   carrierParts,
+					}
+					if ts := v1Nano(orphanOrdered[0].ts); ts != "" {
+						carrier["created_at"] = ts
+					} else if ts := v1Nano(m.TsUnixNano); ts != "" {
+						carrier["created_at"] = ts
+					}
+					out = append(out, carrier)
+				}
+			}
+			continue
+		}
+
+		// Assistant message: mark tools, subagents, and standalone approvals in [prev, next)
+		// even when m.Seq <= after so later pages never re-emit earlier turns' work in trailing.
+		isTailWithLaterTools := idx == len(visibleMsgs)-1 && maxToolSeq > m.Seq
+		subEndTs := m.TsUnixNano
+		for _, cid := range m.ToolCallIDs {
+			if tc := snap.ToolCalls[cid]; tc != nil {
+				if tc.StartedAt > subEndTs {
+					subEndTs = tc.StartedAt
+				}
+				if tc.CompletedAt > subEndTs {
+					subEndTs = tc.CompletedAt
+				}
+			}
+		}
+		if nextTs > 0 && (subEndTs == 0 || subEndTs >= nextTs) {
+			subEndTs = nextTs - 1
+		}
+
+		var parts []map[string]any
+		// Any standalone approval requested before this assistant message (after prevMsg) comes first.
+		if !hideWork {
+			for _, ap := range standaloneApprovals {
+				if usedApprovals[ap.ID] {
+					continue
+				}
+				if ap.RequestSeq > 0 && m.Seq > 0 {
+					if (prevSeq == 0 || ap.RequestSeq >= prevSeq) && ap.RequestSeq < m.Seq {
+						usedApprovals[ap.ID] = true
+						if emit {
+							parts = append(parts, v1ApprovalPartOf(ap, folder))
+						}
+					}
+				} else if m.TsUnixNano > 0 && (prevTs == 0 || ap.CreatedAt >= prevTs) && ap.CreatedAt < m.TsUnixNano {
+					usedApprovals[ap.ID] = true
+					if emit {
+						parts = append(parts, v1ApprovalPartOf(ap, folder))
+					}
+				}
+			}
+		}
+
+		if emit && !hideWork && strings.TrimSpace(m.Reasoning) != "" {
+			parts = append(parts, map[string]any{"type": "thinking", "text": m.Reasoning})
+		}
+		if !hideWork {
+			for _, cid := range m.ToolCallIDs {
+				tc := snap.ToolCalls[cid]
+				if tc == nil || usedTools[cid] {
+					continue
+				}
+				usedTools[cid] = true
+				if emit {
+					if tp := v1ToolPartOf(tc, folder, running); tp != nil {
+						parts = append(parts, tp)
+					}
+				}
+				for _, ap := range approvalsByCall[cid] {
+					usedApprovals[ap.ID] = true
+					if emit {
+						parts = append(parts, v1ApprovalPartOf(ap, folder))
+					}
+				}
+			}
+			for _, ch := range snap.Children {
+				if usedRuns[ch.RunID] {
+					continue
+				}
+				if (prevTs == 0 || ch.SpawnedAt >= prevTs) && (subEndTs == 0 || ch.SpawnedAt <= subEndTs) {
+					usedRuns[ch.RunID] = true
+					if emit {
+						parts = append(parts, v1SubagentPartOf(ch))
+					}
+				}
+			}
+		}
+		if emit && strings.TrimSpace(m.Content) != "" {
+			parts = append(parts, map[string]any{"type": "text", "text": m.Content})
+		}
+		// Standalone approvals invoked by this assistant step (e.g. ask_user at RequestSeq >= m.Seq and < nextSeq).
+		// When this is the tail message and newer live tools exist after m.Seq, leave post-m approvals > m.Seq
+		// for trailing so they interleave chronologically with those trailing tools.
+		if !hideWork && !isTailWithLaterTools {
+			for _, ap := range standaloneApprovals {
+				if usedApprovals[ap.ID] {
+					continue
+				}
+				if v1ApprovalInWindow(ap, m.Seq, nextSeq, m.TsUnixNano, nextTs) {
+					usedApprovals[ap.ID] = true
+					if emit {
+						parts = append(parts, v1ApprovalPartOf(ap, folder))
+					}
+				}
+			}
+		}
+		if !emit {
+			continue
 		}
 		item := map[string]any{
 			"id":      strconv.FormatUint(m.Seq, 10),
@@ -486,148 +787,62 @@ func (d *Daemon) v1BuildRichMessages(sid, app string, snap sessionstore.SessionS
 		if atts := v1AttachmentsOut(m.Attachments); len(atts) > 0 {
 			item["attachments"] = atts
 		}
-		var parts []map[string]any
-		if m.Role == "user" {
-			if m.Content != "" {
-				parts = append(parts, map[string]any{"type": "text", "text": m.Content})
-			}
-			for _, b := range m.Attachments {
-				parts = append(parts, map[string]any{"type": "attachment", "hash": b.Hash, "name": b.Name, "mime": b.Mime, "size": b.Size})
-			}
-			var nextUserSeq uint64 = math.MaxUint64
-			for j := idx + 1; j < len(clientMsgs); j++ {
-				if clientMsgs[j].Role == "user" {
-					nextUserSeq = clientMsgs[j].Seq
-					break
-				}
-			}
-			var turnIn, turnOut, turnReasoning, turnCacheRead int64
-			var turnCalls int
-			for _, tu := range snap.TurnUsage {
-				if tu.UserSeq >= m.Seq && tu.UserSeq < nextUserSeq {
-					turnIn += tu.TokensIn
-					turnOut += tu.TokensOut
-					turnReasoning += tu.ReasoningTokens
-					turnCacheRead += tu.CacheReadTokens
-					turnCalls += tu.LLMCalls
-				}
-			}
-			if turnCalls > 0 || turnIn > 0 || turnOut > 0 {
-				turnUsage := map[string]any{
-					"input_tokens":  turnIn,
-					"output_tokens": turnOut,
-					"llm_calls":     turnCalls,
-				}
-				if turnReasoning > 0 {
-					turnUsage["reasoning_tokens"] = turnReasoning
-				}
-				if turnCacheRead > 0 {
-					turnUsage["cache_read_tokens"] = turnCacheRead
-				}
-				item["usage"] = turnUsage
-			}
-			item["parts"] = nonNil(parts)
-			out = append(out, item)
-			continue
-		}
-
-		var prevTs int64
-		if idx > 0 {
-			prevTs = clientMsgs[idx-1].TsUnixNano
-		}
-		nextTs := m.TsUnixNano
-		for _, cid := range m.ToolCallIDs {
-			if tc := snap.ToolCalls[cid]; tc != nil {
-				if tc.StartedAt > nextTs {
-					nextTs = tc.StartedAt
-				}
-				if tc.CompletedAt > nextTs {
-					nextTs = tc.CompletedAt
-				}
-			}
-		}
-		if idx+1 < len(clientMsgs) && clientMsgs[idx+1].TsUnixNano > 0 && nextTs >= clientMsgs[idx+1].TsUnixNano {
-			nextTs = clientMsgs[idx+1].TsUnixNano - 1
-		}
-
-		if !hideWork && strings.TrimSpace(m.Reasoning) != "" {
-			parts = append(parts, map[string]any{"type": "thinking", "text": m.Reasoning})
-		}
-		if !hideWork {
-			for _, cid := range m.ToolCallIDs {
-				tc := snap.ToolCalls[cid]
-				if tc == nil || usedTools[cid] {
-					continue
-				}
-				usedTools[cid] = true
-				if tp := v1ToolPartOf(tc, folder, running); tp != nil {
-					parts = append(parts, tp)
-				}
-				for _, ap := range approvalsByCall[cid] {
-					usedApprovals[ap.ID] = true
-					parts = append(parts, v1ApprovalPartOf(ap, folder))
-				}
-			}
-			for _, ch := range snap.Children {
-				if usedRuns[ch.RunID] {
-					continue
-				}
-				if (prevTs == 0 || ch.SpawnedAt >= prevTs) && (nextTs == 0 || ch.SpawnedAt <= nextTs) {
-					usedRuns[ch.RunID] = true
-					parts = append(parts, v1SubagentPartOf(ch))
-				}
-			}
-		}
-		if strings.TrimSpace(m.Content) != "" {
-			parts = append(parts, map[string]any{"type": "text", "text": m.Content})
-		}
-		for _, ap := range standaloneApprovals {
-			if usedApprovals[ap.ID] {
-				continue
-			}
-			if (prevTs == 0 || ap.CreatedAt >= prevTs) && (nextTs == 0 || ap.CreatedAt <= nextTs) {
-				usedApprovals[ap.ID] = true
-				parts = append(parts, v1ApprovalPartOf(ap, folder))
-			}
-		}
 		item["parts"] = nonNil(parts)
 		out = append(out, item)
 	}
 
 	if !more && !hideWork {
-		var trailing []map[string]any
-		var toolList []*sessionstore.ToolCallState
-		for _, tc := range snap.ToolCalls {
-			if tc != nil && !usedTools[tc.CallID] && tc.StartedSeq > after {
-				toolList = append(toolList, tc)
-			}
+		var lastVisibleTs int64
+		if n := len(visibleMsgs); n > 0 {
+			lastVisibleTs = visibleMsgs[n-1].TsUnixNano
 		}
-		sort.Slice(toolList, func(i, j int) bool { return toolList[i].StartedSeq < toolList[j].StartedSeq })
-		for _, tc := range toolList {
+		var ordered []v1OrderedPart
+		ord := 0
+		for _, tc := range snap.ToolCalls {
+			if tc == nil || usedTools[tc.CallID] || tc.StartedSeq <= after {
+				continue
+			}
 			usedTools[tc.CallID] = true
 			if tp := v1ToolPartOf(tc, folder, running); tp != nil {
-				trailing = append(trailing, tp)
+				ordered = append(ordered, v1OrderedPart{seq: tc.StartedSeq, ts: tc.StartedAt, order: ord, part: tp})
+				ord++
 			}
 			for _, ap := range approvalsByCall[tc.CallID] {
 				if !usedApprovals[ap.ID] {
 					usedApprovals[ap.ID] = true
-					trailing = append(trailing, v1ApprovalPartOf(ap, folder))
+					ordered = append(ordered, v1OrderedPart{seq: ap.RequestSeq, ts: ap.CreatedAt, order: ord, part: v1ApprovalPartOf(ap, folder)})
+					ord++
 				}
 			}
 		}
 		for _, ch := range snap.Children {
-			if !usedRuns[ch.RunID] {
-				usedRuns[ch.RunID] = true
-				trailing = append(trailing, v1SubagentPartOf(ch))
+			if usedRuns[ch.RunID] {
+				continue
 			}
+			if after > 0 && lastVisibleTs > 0 && ch.SpawnedAt < lastVisibleTs {
+				continue
+			}
+			usedRuns[ch.RunID] = true
+			ordered = append(ordered, v1OrderedPart{ts: ch.SpawnedAt, order: ord, part: v1SubagentPartOf(ch)})
+			ord++
 		}
 		for _, ap := range standaloneApprovals {
-			if !usedApprovals[ap.ID] {
-				usedApprovals[ap.ID] = true
-				trailing = append(trailing, v1ApprovalPartOf(ap, folder))
+			if usedApprovals[ap.ID] {
+				continue
 			}
+			if ap.RequestSeq > 0 && ap.RequestSeq <= after {
+				continue
+			}
+			usedApprovals[ap.ID] = true
+			ordered = append(ordered, v1OrderedPart{seq: ap.RequestSeq, ts: ap.CreatedAt, order: ord, part: v1ApprovalPartOf(ap, folder)})
+			ord++
 		}
-		if len(trailing) > 0 {
+		if len(ordered) > 0 {
+			sortV1OrderedParts(ordered)
+			trailing := make([]map[string]any, 0, len(ordered))
+			for _, op := range ordered {
+				trailing = append(trailing, op.part)
+			}
 			if len(out) > 0 && out[len(out)-1]["role"] == "assistant" {
 				existing, _ := out[len(out)-1]["parts"].([]map[string]any)
 				out[len(out)-1]["parts"] = append(existing, trailing...)

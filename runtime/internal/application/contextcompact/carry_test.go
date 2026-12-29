@@ -59,6 +59,56 @@ func TestKeyFactsSection_AFactDoesNotEndIt(t *testing.T) {
 	}
 }
 
+func TestKeyFactsSection_MarkdownHeadingsWithoutColonsAndBulletsWithKeywords(t *testing.T) {
+	md := `## KEY FACTS
+- **Agent** = "Nzela Code" (nzela.dev), port 18920
+- **Mission** critical disk constraint: 10G free on /dev/nvme0n1p2
+* Progress checkpoint file: ./data/orchid.db
+
+## LAST USER REQUEST
+"verifie que la memoire survit a 10 compactions"
+
+## MISSION
+Prove TideRT turns any SaaS into an agentic app.
+
+## PROGRESS
+- t23 in_progress: restarted dev server on /tmp/chat_web.log
+- Verified /chat -> 200 (19246B)
+
+## OPEN ITEMS
+- clean up /tmp/chat_cookie.txt`
+
+	sec := keyFactsSection(md)
+	for _, want := range []string{"18920", "10G", "orchid.db"} {
+		if !strings.Contains(sec, want) {
+			t.Errorf("expected %q inside keyFactsSection, got:\n%s", want, sec)
+		}
+	}
+	for _, forbidden := range []string{"t23 in_progress", "/tmp/chat_web.log", "/tmp/chat_cookie.txt", "verifie que la memoire"} {
+		if strings.Contains(sec, forbidden) {
+			t.Errorf("keyFactsSection leaked non-fact section text %q:\n%s", forbidden, sec)
+		}
+	}
+
+	extracted := ExtractNewKeyFacts(md, nil)
+	joined := strings.Join(extracted, "\n")
+	if strings.Contains(joined, "t23") || strings.Contains(joined, "chat_cookie.txt") {
+		t.Fatalf("ExtractNewKeyFacts leaked temporary progress/open items into working memory:\n%s", joined)
+	}
+	if !strings.Contains(joined, "18920") || !strings.Contains(joined, "orchid.db") {
+		t.Fatalf("ExtractNewKeyFacts missed real key facts:\n%s", joined)
+	}
+
+	treeNext := "[messages seq 1 to 40] Discussed SaaS integration."
+	carried := CarryForwardFacts(md, treeNext, 2048, "gpt-4o")
+	if !strings.Contains(carried, "18920") || !strings.Contains(carried, "orchid.db") {
+		t.Fatalf("CarryForwardFacts missed key facts into tree summary:\n%s", carried)
+	}
+	if strings.Contains(carried, "t23") || strings.Contains(carried, "chat_cookie.txt") {
+		t.Fatalf("CarryForwardFacts carried temporary progress into tree summary:\n%s", carried)
+	}
+}
+
 func TestRecapWithNotes_HoldsTheEarlierRecapAndWhatTheUserSaid(t *testing.T) {
 	var owed []sessionstore.Message
 	for i := range 300 {

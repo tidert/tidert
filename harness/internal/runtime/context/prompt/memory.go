@@ -34,8 +34,9 @@ func (wm WorkingMemoryView) empty() bool {
 }
 
 const (
-	memoryFactsShown   = 20
-	memoryWorkLogShown = 30
+	memoryFactsShown       = 36
+	memoryPinnedEarlyFacts = 10
+	memoryWorkLogShown     = 30
 )
 
 func RenderWorkingMemory(wm WorkingMemoryView) string {
@@ -96,13 +97,21 @@ func RenderWorkingMemory(wm WorkingMemoryView) string {
 	}
 	if len(keyFacts) > 0 {
 		b.WriteString("\nKey facts:")
-		start := 0
-		if len(keyFacts) > memoryFactsShown {
-			start = len(keyFacts) - memoryFactsShown
-		}
-		for _, f := range keyFacts[start:] {
-			b.WriteString("\n  - ")
-			b.WriteString(neutralizeDirectives(f))
+		if len(keyFacts) <= memoryFactsShown {
+			for _, f := range keyFacts {
+				b.WriteString("\n  - ")
+				b.WriteString(neutralizeDirectives(f))
+			}
+		} else {
+			for _, f := range keyFacts[:memoryPinnedEarlyFacts] {
+				b.WriteString("\n  - ")
+				b.WriteString(neutralizeDirectives(f))
+			}
+			tailStart := len(keyFacts) - (memoryFactsShown - memoryPinnedEarlyFacts)
+			for _, f := range keyFacts[tailStart:] {
+				b.WriteString("\n  - ")
+				b.WriteString(neutralizeDirectives(f))
+			}
 		}
 	}
 	return b.String()

@@ -38,6 +38,14 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 		return tokencount.NearestCount(treePiece(n)+"\n\n", model), true
 	}
 	budget -= tokencount.NearestCount(contextcompact.FrameSummary(""), model)
+	priorFacts := ""
+	cutBudget := budget
+	if cc := snap.ContextCompaction; cc != nil && strings.TrimSpace(cc.Summary) != "" {
+		priorFacts = contextcompact.UnframeSummary(cc.Summary)
+		if strings.Contains(strings.ToLower(priorFacts), "key facts") && budget > 1024 {
+			cutBudget = budget - min(budget/6, 512)
+		}
+	}
 	bounds := shape.Boundaries()
 	for i := len(bounds) - 1; i >= 0; i-- {
 		upTo := bounds[i]
@@ -47,7 +55,10 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 		if upTo < floor {
 			break
 		}
-		pieces, ok := shape.Cut(upTo, budget, cost)
+		pieces, ok := shape.Cut(upTo, cutBudget, cost)
+		if !ok && cutBudget < budget {
+			pieces, ok = shape.Cut(upTo, budget, cost)
+		}
 		if !ok {
 			continue
 		}
@@ -76,11 +87,15 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 				slog.String("session_id", snap.SessionID), slog.Uint64("cutoff_seq", upTo),
 				slog.Int("pieces", len(pieces)), slog.Any("pieces_per_level", levels), slog.Int("budget", budget))
 		}
+		body := strings.Join(parts, "\n\n")
+		if priorFacts != "" {
+			body = contextcompact.CarryForwardFacts(priorFacts, body, budget, model)
+		}
 		return contextcompact.Result{
 			Messages:  kept,
 			Dropped:   dropped,
 			CutoffSeq: upTo,
-			Summary:   contextcompact.FrameSummary(strings.Join(parts, "\n\n")),
+			Summary:   contextcompact.FrameSummary(body),
 			Strategy:  contextcompact.StrategySummarize,
 		}, true
 	}
@@ -95,7 +110,7 @@ func (d *Daemon) treeSummarize(ctx context.Context, sid, jwt, system, user strin
 	snap := state.Snapshot()
 	c := d.compactor
 	cfg, brain, agentID, byok := c.resolveContextConfig(ctx, snap.AppID, sid)
-	s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sid, agentID: agentID, byok: byok, userJWT: jwt,
+	s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sid, agentID: agentID, byok: byok, userJWT: jwt, userJWTFor: c.userJWTFor,
 		logger: c.logger, resolver: c.credResolver, secrets: c.appSecrets, userID: snap.UserID,
 		customer: c.customerOf != nil && c.customerOf(ctx, sid) != "", window: c.windowOf(brain, cfg, snap)}
 	text, err := s.completeFitting(ctx, system, user, maxTokens)

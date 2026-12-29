@@ -21,8 +21,9 @@ import (
 )
 
 var (
-	ErrSignalINT  = errors.New("background: SIGINT requested")
-	ErrSignalTERM = errors.New("background: SIGTERM requested")
+	ErrSignalINT      = errors.New("background: SIGINT requested")
+	ErrSignalTERM     = errors.New("background: SIGTERM requested")
+	ErrSessionAborted = errors.New("background: session aborted")
 )
 
 type EventSink interface {
@@ -251,9 +252,20 @@ type task struct {
 
 	done chan struct{}
 
+	awaited   bool
+	promoteMu sync.Mutex
+	promoted  bool
+	doneFlag  bool
+
 	notifyWhen    string
 	notifyOnce    sync.Once
 	devServerOnce sync.Once
+}
+
+func (t *task) isPromoted() bool {
+	t.promoteMu.Lock()
+	defer t.promoteMu.Unlock()
+	return t.promoted
 }
 
 func (t *task) snapshot() harness.BackgroundStatus {
@@ -329,6 +341,8 @@ func (m *Manager) launch(ctx context.Context, req harness.LaunchRequest, awaited
 		stdinWriter: stdinW,
 		live:        &liveLog{},
 		done:        make(chan struct{}),
+		awaited:     awaited,
+		promoted:    !awaited,
 		notifyWhen:  req.NotifyWhen,
 	}
 	t.state.Store("running")
@@ -338,11 +352,38 @@ func (m *Manager) launch(ctx context.Context, req harness.LaunchRequest, awaited
 	tbl.tasks[id] = t
 	tbl.mu.Unlock()
 
-	m.emit(t, "running", 0)
+	if !awaited {
+		m.emit(t, "running", 0)
+	}
 
 	safego.Go("bgtask.runTask", func() { m.runTask(taskCtx, t) })
 
 	return t, nil
+}
+
+func (m *Manager) tryPromote(t *task) bool {
+	t.promoteMu.Lock()
+	if t.doneFlag {
+		t.promoteMu.Unlock()
+		return false
+	}
+	already := t.promoted
+	t.promoted = true
+	t.promoteMu.Unlock()
+	if !already {
+		m.emit(t, "running", 0)
+	}
+	return true
+}
+
+func (m *Manager) discardUnpromoted(t *task) {
+	if t == nil || t.isPromoted() {
+		return
+	}
+	tbl := m.tableFor(t.sessionID)
+	tbl.mu.Lock()
+	delete(tbl.tasks, t.id)
+	tbl.mu.Unlock()
 }
 
 func (m *Manager) runTask(ctx context.Context, t *task) {
@@ -359,12 +400,18 @@ func (m *Manager) runTask(ctx context.Context, t *task) {
 				t.endedAt.Store(m.now().UnixNano())
 				t.errMsg.Store(fmt.Sprintf("background task panicked: %v", r))
 				t.state.Store("errored")
-				m.enqueueNotification(t.sessionID, CompletionNotification{
-					TaskID: t.id, ToolName: t.name, Status: "errored",
-					Output: fmt.Sprintf("panic: %v", r),
-				})
-				if m.waker != nil {
-					m.waker.WakeSession(t.appID, t.sessionID, t.userID)
+				t.promoteMu.Lock()
+				t.doneFlag = true
+				wasPromoted := t.promoted
+				t.promoteMu.Unlock()
+				if wasPromoted {
+					m.enqueueNotification(t.sessionID, CompletionNotification{
+						TaskID: t.id, ToolName: t.name, Status: "errored",
+						Output: fmt.Sprintf("panic: %v", r),
+					})
+					if m.waker != nil {
+						m.waker.WakeSession(t.appID, t.sessionID, t.userID)
+					}
 				}
 			}
 		}
@@ -375,7 +422,10 @@ func (m *Manager) runTask(ctx context.Context, t *task) {
 		_ = t.stdinReader.Close()
 	}()
 
-	dispatchCtx := tool.WithStdinPipe(tool.WithLiveSink(tool.WithBackground(ctx), t.live), t.stdinReader)
+	dispatchCtx := tool.WithLiveSink(ctx, t.live)
+	if !t.awaited {
+		dispatchCtx = tool.WithStdinPipe(tool.WithBackground(dispatchCtx), t.stdinReader)
+	}
 	out := m.dispatcher.Dispatch(dispatchCtx, harness.ToolInvocation{
 		CallID:    t.id,
 		Name:      t.name,
@@ -419,13 +469,21 @@ func (m *Manager) runTask(ctx context.Context, t *task) {
 		elapsedMs = 0
 	}
 
-	m.emit(t, state, elapsedMs)
+	t.promoteMu.Lock()
+	t.doneFlag = true
+	wasPromoted := t.promoted
+	t.promoteMu.Unlock()
+
+	if wasPromoted {
+		m.emit(t, state, elapsedMs)
+	}
 
 	if m.WorkspaceTouched != nil && t.sessionID != "" {
 		m.WorkspaceTouched(t.sessionID)
 	}
 
-	if t.waiters.Load() == 0 {
+	abortedSession := errors.Is(context.Cause(ctx), ErrSessionAborted)
+	if wasPromoted && t.waiters.Load() == 0 && !abortedSession {
 		const maxNotifyOutput = 8 << 10
 		notifyOut := txt
 		if len(notifyOut) > maxNotifyOutput {
@@ -526,6 +584,20 @@ func (m *Manager) DrainNotifications(sessionID string) []CompletionNotification 
 	return q
 }
 
+func (m *Manager) HasPendingNotifications(sessionID string) bool {
+	m.notMu.Lock()
+	defer m.notMu.Unlock()
+	return len(m.notifications[sessionID]) > 0
+}
+
+func (m *Manager) ClearNotifications(sessionID string) {
+	m.notMu.Lock()
+	if m.notifications != nil {
+		delete(m.notifications, sessionID)
+	}
+	m.notMu.Unlock()
+}
+
 func (m *Manager) DrainNotificationsPeek(sessionID string) []CompletionNotification {
 	m.notMu.Lock()
 	defer m.notMu.Unlock()
@@ -624,6 +696,7 @@ func (m *Manager) Signal(_ context.Context, sessionID, taskID, sig string) error
 }
 
 func (m *Manager) CancelAllForSession(sessionID string) int {
+	m.ClearNotifications(sessionID)
 	tbl := m.tableFor(sessionID)
 	tbl.mu.Lock()
 	cancels := make([]context.CancelCauseFunc, 0, len(tbl.tasks))
@@ -634,7 +707,7 @@ func (m *Manager) CancelAllForSession(sessionID string) int {
 	}
 	tbl.mu.Unlock()
 	for _, c := range cancels {
-		c(nil)
+		c(ErrSessionAborted)
 	}
 	return len(cancels)
 }
@@ -646,6 +719,9 @@ func (m *Manager) List(_ context.Context, sessionID string) ([]harness.Backgroun
 	m.reapLocked(tbl)
 	out := make([]harness.BackgroundStatus, 0, len(tbl.tasks))
 	for _, t := range tbl.tasks {
+		if !t.isPromoted() {
+			continue
+		}
 		out = append(out, t.snapshot())
 	}
 	return out, nil

@@ -1716,9 +1716,7 @@ impl AppState {
         if !summary.todos.is_empty() {
             self.todos = summary.todos.clone();
         }
-        if !summary.queue.is_empty() {
-            self.queue = summary.queue.clone();
-        }
+        self.queue = summary.queue.clone();
         for p in &summary.previews {
             if !p.id.is_empty() {
                 self.previews.insert(p.id.clone(), p.clone());
@@ -2093,15 +2091,27 @@ impl AppState {
                     .get("id")
                     .and_then(Value::as_str)
                     .unwrap_or_default();
+                let intent = env
+                    .data
+                    .get("intent")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
                 let detail = env.data.get("detail").and_then(Value::as_str);
                 let output = env.data.get("output").and_then(Value::as_str);
                 let live_tok = env.data.get("live_tokens").and_then(Value::as_u64);
 
                 if let Some(turn) = self.turns.last_mut() {
+                    if let Some(intent_text) = intent {
+                        close_streaming_reasoning(&mut turn.steps);
+                        turn.focus_goal = Some(intent_text.to_string());
+                    }
                     for step in turn.steps.iter_mut().rev() {
                         if let AgentStepItem::Tool(t) = step {
                             if t.id == id {
-                                if let Some(d) = detail.filter(|s| !s.is_empty()) {
+                                if let Some(intent_text) = intent {
+                                    t.detail = Some(intent_text.to_string());
+                                } else if let Some(d) = detail.filter(|s| !s.is_empty()) {
                                     t.detail = Some(d.to_string());
                                 }
                                 if let Some(lt) = live_tok {
@@ -2526,6 +2536,12 @@ impl AppState {
                             .and_then(Value::as_str)
                             .unwrap_or_default()
                             .to_string();
+                        let cid = env
+                            .data
+                            .get("client_message_id")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string);
                         let msg = env
                             .data
                             .get("message")
@@ -2538,31 +2554,63 @@ impl AppState {
                             .and_then(Value::as_u64)
                             .unwrap_or((self.queue.len() + 1) as u64)
                             as usize;
-                        if !id.is_empty() && !self.queue.iter().any(|q| q.id == id) {
-                            self.queue.push(TideQueueItem {
-                                id,
-                                message: msg,
-                                position: pos,
-                                status: Some("queued".into()),
-                                client_message_id: None,
-                                inject: false,
-                                attachment_count: env
-                                    .data
-                                    .get("attachment_count")
-                                    .and_then(Value::as_u64)
-                                    .map(|n| n as usize),
-                            });
+                        let attachment_count = env
+                            .data
+                            .get("attachment_count")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize);
+                        if !id.is_empty() {
+                            if let Some(existing) = self.queue.iter_mut().find(|q| {
+                                q.id == id
+                                    || (cid.is_some()
+                                        && (q.client_message_id == cid
+                                            || Some(q.id.as_str()) == cid.as_deref()))
+                            }) {
+                                existing.id = id;
+                                if cid.is_some() {
+                                    existing.client_message_id = cid;
+                                }
+                                if !msg.is_empty() {
+                                    existing.message = msg;
+                                }
+                                existing.position = pos;
+                                if attachment_count.is_some() {
+                                    existing.attachment_count = attachment_count;
+                                }
+                            } else {
+                                self.queue.push(TideQueueItem {
+                                    id,
+                                    message: msg,
+                                    position: pos,
+                                    status: Some("queued".into()),
+                                    client_message_id: cid,
+                                    inject: false,
+                                    attachment_count,
+                                });
+                            }
                         }
                     }
                     "started" | "cancelled" => {
-                        let id = env
+                        let qid = env
                             .data
                             .get("id")
-                            .or_else(|| env.data.get("client_message_id"))
                             .and_then(Value::as_str)
                             .unwrap_or_default();
-                        self.queue
-                            .retain(|q| q.id != id && q.client_message_id.as_deref() != Some(id));
+                        let cid = env
+                            .data
+                            .get("client_message_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default();
+                        self.queue.retain(|q| {
+                            let match_qid = !qid.is_empty()
+                                && (q.id == qid || q.client_message_id.as_deref() == Some(qid));
+                            let match_cid = !cid.is_empty()
+                                && (q.id == cid || q.client_message_id.as_deref() == Some(cid));
+                            !match_qid && !match_cid
+                        });
+                        for (idx, item) in self.queue.iter_mut().enumerate() {
+                            item.position = idx + 1;
+                        }
                     }
                     "cleared" => self.queue.clear(),
                     _ => {}
@@ -2629,22 +2677,44 @@ impl AppState {
             }
             "context.compacted" if !is_subagent_frame => {
                 self.compacting_context = false;
-                if let Some(used) = env.data.get("used_tokens").and_then(Value::as_u64) {
-                    let mut cw = self.context_window.clone().unwrap_or_default();
-                    cw.used_tokens = used;
-                    cw.compactions += 1;
-                    cw.compacting = false;
-                    self.context_window = Some(cw);
-                }
-                let freed = env
+                let cutoff = env
                     .data
-                    .get("tokens_freed")
+                    .get("cutoff_seq")
                     .and_then(Value::as_u64)
                     .unwrap_or(0);
-                if freed > 0 {
-                    self.set_notice(format!("Context compacted (-{} tok)", format_tokens(freed)));
+                if cutoff == 0 {
+                    if let Some(ref mut cw) = self.context_window {
+                        cw.compacting = false;
+                    }
                 } else {
-                    self.set_notice("Context compacted");
+                    if let Some(used) = env.data.get("used_tokens").and_then(Value::as_u64) {
+                        let mut cw = self.context_window.clone().unwrap_or_default();
+                        cw.used_tokens = used;
+                        let denom = cw.limit.or(cw.max_tokens).unwrap_or(0);
+                        if denom > 0 {
+                            cw.available = Some(denom.saturating_sub(used));
+                            cw.ratio = Some((used as f64) / (denom as f64));
+                        }
+                        cw.compactions += 1;
+                        cw.compacting = false;
+                        self.context_window = Some(cw);
+                    } else if let Some(ref mut cw) = self.context_window {
+                        cw.compactions += 1;
+                        cw.compacting = false;
+                    }
+                    let freed = env
+                        .data
+                        .get("tokens_freed")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    if freed > 0 {
+                        self.set_notice(format!(
+                            "Context compacted (-{} tok)",
+                            format_tokens(freed)
+                        ));
+                    } else {
+                        self.set_notice("Context compacted");
+                    }
                 }
             }
             "usage.updated" if !is_subagent_frame => {

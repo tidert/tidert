@@ -74,3 +74,50 @@ func TestE2E_BackgroundRealtimeAndProactiveWake(t *testing.T) {
 		t.Errorf("proactive turn ran for %q, want %q", got, sid)
 	}
 }
+
+func TestE2E_BackgroundNotificationDrainedMidTurnDoesNotRelaunchTurn(t *testing.T) {
+	mgr := bgtask.New()
+	mgr.AttachDispatcher(bgInstantDispatcher{})
+
+	turnStarted := make(chan struct{})
+	allowFinish := make(chan struct{})
+	var turns atomic.Int32
+
+	runner := newSessionRunner(func(_ context.Context, in harness.TurnInput) error {
+		n := turns.Add(1)
+		if n == 1 {
+			close(turnStarted)
+			<-allowFinish
+			// Simulate mid-turn drain (iter > 0) consuming all background notifications before the turn returns.
+			_ = mgr.DrainNotifications(in.SessionID)
+		}
+		return nil
+	}, time.Minute, testLogger())
+	runner.wakeHasWork = mgr.HasPendingNotifications
+	mgr.AttachWaker(runner)
+
+	const sid = "sess-no-relaunch"
+	_, _, _, err := runner.SubmitUserTurn(
+		harness.TurnInput{AppID: "app-1", SessionID: sid, UserID: "user-A"},
+		func() (uint64, error) { return 1, nil },
+	)
+	if err != nil {
+		t.Fatalf("SubmitUserTurn: %v", err)
+	}
+	<-turnStarted
+
+	if _, err := mgr.Launch(context.Background(), harness.LaunchRequest{
+		SessionID: sid, AppID: "app-1", UserID: "user-A", Tool: "database.sql",
+	}); err != nil {
+		t.Fatalf("Launch: %v", err)
+	}
+	waitUntil(t, func() bool { return mgr.HasPendingNotifications(sid) }, "bg task notification queued during turn 1")
+
+	close(allowFinish)
+	waitUntil(t, func() bool { return !runner.IsRunning(sid) }, "runner goes idle after turn 1")
+	time.Sleep(60 * time.Millisecond)
+
+	if got := turns.Load(); got != 1 {
+		t.Fatalf("expected exactly 1 turn (no post-turn phantom relaunch after mid-turn drain), got %d", got)
+	}
+}

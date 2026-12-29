@@ -97,8 +97,10 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 	}
 	if ceiling > 0 && m.total() > ceiling {
 		fitCeiling := ceiling
-		if e.Recall != nil {
-			fitCeiling = ceiling - e.recallRoom(ceiling, 0)
+		if e.Recall != nil || e.RecallBefore != nil {
+			activeBytes, activeTok := activeRecallUsage(snap, view, l)
+			_, tokRoom, _ := e.recallBudgets(ceiling, 0, activeBytes, activeTok)
+			fitCeiling = ceiling - min(e.recallRoom(ceiling, 0), max(tokRoom, 0))
 		}
 		e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
 		before := m.total()
@@ -118,8 +120,14 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 			return preparedPrompt{}, fmt.Errorf("runtime: the request is too long for the model's context window: it needs %d tokens and the model accepts %d; the system prompt and tools alone take %d", m.total(), ceiling, fixedCost)
 		}
 	}
-	if e.Recall != nil {
-		if v, n := e.newRecall(ctx, in, snap, view, e.recallRoom(ceiling, m.total())); n > 0 {
+	if e.Recall != nil || e.RecallBefore != nil {
+		activeBytes, activeTok := activeRecallUsage(snap, view, l)
+		onToolTarget := false
+		if idx := recallTarget(view, e.RecallOnTools); idx >= 0 {
+			onToolTarget = view[idx].Role == "tool"
+		}
+		byteRoom, tokRoom, checkTok := e.recallBudgetsForTarget(ceiling, m.total(), activeBytes, activeTok, onToolTarget)
+		if v, n := e.newRecallBounded(ctx, in, snap, view, byteRoom, tokRoom, checkTok, l); n > 0 {
 			view = v
 			m = l.measure(fixed, view)
 		}
@@ -133,6 +141,88 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 		measure: m,
 		window:  window,
 	}, nil
+}
+
+func activeRecallUsage(snap *sessionstore.SessionSnapshot, view []sessionstore.Message, l *promptLedger) (bytes int, tokens int) {
+	if snap == nil || len(snap.Recalls) == 0 {
+		return 0, 0
+	}
+	for i := range view {
+		if view[i].Seq == 0 {
+			continue
+		}
+		if r, ok := sessionstore.RecallFor(snap.Recalls, view[i].Seq); ok && r.Text != "" {
+			bytes += len(r.Text)
+			if l != nil {
+				tokens += l.costOf(textPiece(r.Text))
+			}
+		}
+	}
+	return bytes, tokens
+}
+
+func (e *Engine) recallBudgets(ceiling, used, activeBytes, activeTokens int) (byteRoom int, tokenRoom int, checkTokens bool) {
+	return e.recallBudgetsForTarget(ceiling, used, activeBytes, activeTokens, false)
+}
+
+func (e *Engine) recallBudgetsForTarget(ceiling, used, activeBytes, activeTokens int, onTool bool) (byteRoom int, tokenRoom int, checkTokens bool) {
+	byteRoom = e.RecallMaxBytes
+	totalMaxBytes := e.RecallTotalMaxBytes
+	if totalMaxBytes <= 0 && e.RecallMaxBytes > 0 {
+		totalMaxBytes = e.RecallMaxBytes * 2
+	}
+	if totalMaxBytes > 0 {
+		effectiveCap := totalMaxBytes
+		// Background tool_result recalls may use at most 60% of the cumulative pool,
+		// reserving 40% exclusively so direct user questions always pull verbatim facts
+		// from the very beginning of history (seq=1) even after dozens of tool calls.
+		if onTool && e.RecallOnTools && totalMaxBytes >= 1000 {
+			effectiveCap = totalMaxBytes * 6 / 10
+		}
+		remBytes := max(effectiveCap-activeBytes, 0)
+		if byteRoom <= 0 || remBytes < byteRoom {
+			byteRoom = remBytes
+		}
+	}
+	if ceiling > 0 {
+		checkTokens = true
+		tokenRoom = max(ceiling-used, 0)
+		if e.RecallShare > 0 {
+			share := e.RecallShare
+			if onTool && e.RecallOnTools {
+				share = share * 0.6
+			}
+			shareCap := max(int(float64(ceiling)*share)-activeTokens, 0)
+			if shareCap < tokenRoom {
+				tokenRoom = shareCap
+			}
+		}
+		if byteRoom <= 0 && totalMaxBytes <= 0 {
+			byteRoom = tokenRoom * 6
+		}
+	}
+	// Guarantee a surgical direct-user-question recall floor whenever free context headroom
+	// remains below ceiling, so direct user questions never starve with outcome=no_room
+	// after heavy prior turns while tool recalls stay strictly bounded by their 60% sub-cap.
+	if !onTool && used > 0 && (ceiling <= 0 || ceiling-used >= 1024) {
+		userByteFloor := 3600
+		if e.RecallMaxBytes > 0 && e.RecallMaxBytes < userByteFloor {
+			userByteFloor = e.RecallMaxBytes
+		}
+		if totalMaxBytes > 0 && totalMaxBytes < userByteFloor {
+			userByteFloor = totalMaxBytes
+		}
+		if userByteFloor > 0 && byteRoom < userByteFloor {
+			byteRoom = userByteFloor
+		}
+		if ceiling > 0 {
+			userTokFloor := min((ceiling-used)/2, 900)
+			if tokenRoom < userTokFloor {
+				tokenRoom = userTokFloor
+			}
+		}
+	}
+	return byteRoom, tokenRoom, checkTokens
 }
 
 func (e *Engine) recallRoom(ceiling, used int) int {

@@ -121,6 +121,8 @@ type summaryMaintainer struct {
 
 	mu      sync.Mutex
 	pending map[string]struct{}
+	running map[string]bool
+	again   map[string]bool
 	jwts    map[string]string
 	queue   chan string
 	stop    chan struct{}
@@ -141,6 +143,8 @@ func newSummaryMaintainer(store *sessionstore.Bus, compactor *contextCompactor, 
 		logger:    logger,
 		timeout:   5 * time.Minute,
 		pending:   make(map[string]struct{}),
+		running:   make(map[string]bool),
+		again:     make(map[string]bool),
 		jwts:      make(map[string]string),
 		queue:     make(chan string, 4096),
 		stop:      make(chan struct{}),
@@ -180,14 +184,15 @@ func (m *summaryMaintainer) Stop() {
 	m.wg.Wait()
 }
 
-// Forget drops the session's token unless a pass waits for it.
+// Forget drops the session's token unless a pass waits or runs for it.
 func (m *summaryMaintainer) Forget(sessionID string) {
 	if m == nil {
 		return
 	}
 	m.mu.Lock()
-	if _, waiting := m.pending[sessionID]; !waiting {
+	if _, waiting := m.pending[sessionID]; !waiting && !m.running[sessionID] {
 		delete(m.jwts, sessionID)
+		delete(m.again, sessionID)
 	}
 	m.mu.Unlock()
 }
@@ -199,6 +204,11 @@ func (m *summaryMaintainer) Touch(sessionID, jwt string) {
 	m.mu.Lock()
 	if jwt != "" {
 		m.jwts[sessionID] = jwt
+	}
+	if m.running[sessionID] {
+		m.again[sessionID] = true
+		m.mu.Unlock()
+		return
 	}
 	if _, dup := m.pending[sessionID]; dup {
 		m.mu.Unlock()
@@ -224,8 +234,25 @@ func (m *summaryMaintainer) loop() {
 		case sid := <-m.queue:
 			m.mu.Lock()
 			delete(m.pending, sid)
+			if m.running[sid] {
+				m.again[sid] = true
+				m.mu.Unlock()
+				continue
+			}
+			m.running[sid] = true
 			m.mu.Unlock()
-			m.prepare(sid)
+			for {
+				m.prepare(sid)
+				m.mu.Lock()
+				if !m.again[sid] || !m.started {
+					delete(m.running, sid)
+					delete(m.again, sid)
+					m.mu.Unlock()
+					break
+				}
+				delete(m.again, sid)
+				m.mu.Unlock()
+			}
 		}
 	}
 }
@@ -258,15 +285,6 @@ func (m *summaryMaintainer) prepare(sid string) {
 	}
 	keepRecent := contextcompact.KeepRecentOrDefault(keep)
 
-	for i := len(snap.Messages) - 1; i >= 0; i-- {
-		if snap.Messages[i].Role == "user" {
-			if minKeep := len(snap.Messages) - i; keepRecent < minKeep {
-				keepRecent = minKeep
-			}
-			break
-		}
-	}
-
 	if cc := snap.ContextCompaction; cc != nil && cc.Recover {
 		m.recoverFromLog(sid, snap, cfg, brain, agentID, byok)
 		return
@@ -275,8 +293,33 @@ func (m *summaryMaintainer) prepare(sid string) {
 		return
 	}
 
-	cut := contextcompact.SafeSplitIndexBudget(snap.Messages, keepRecent, contextMessageBudget(cfg, brain, snap, m.compactor.modelWindow), brain.Model)
-	if lastUser := lastUserMessageIndex(snap.Messages); lastUser >= 0 && cut > lastUser {
+	window := m.compactor.windowOf(brain, cfg, snap)
+	minGain := 1
+	if window > 0 {
+		minGain = max(int(float64(contextLimit(cfg, window))*autoGainShare), 1)
+	}
+	msgBudget := contextMessageBudget(cfg, brain, snap, m.compactor.modelWindow)
+	lastUser := lastUserMessageIndex(snap.Messages)
+	pinSingleTurn := m.compactor.pin
+	if !pinSingleTurn && lastUser >= 0 {
+		beforeUserTokens := 0
+		if lastUser > 0 {
+			beforeUserTokens = messageTokens(snap.Messages[:lastUser], brain.Model)
+		}
+		tailTokens := messageTokens(snap.Messages[lastUser:], brain.Model)
+		tailExceedsBudget := msgBudget > 0 && tailTokens > msgBudget+minGain/2
+		if beforeUserTokens < minGain || tailExceedsBudget {
+			pinSingleTurn = true
+		}
+	}
+	if !pinSingleTurn && lastUser >= 0 {
+		if minKeep := len(snap.Messages) - lastUser; keepRecent < minKeep {
+			keepRecent = minKeep
+		}
+	}
+
+	cut := contextcompact.SafeSplitIndexBudget(snap.Messages, keepRecent, msgBudget, brain.Model)
+	if !pinSingleTurn && lastUser >= 0 && cut > lastUser {
 		cut = lastUser
 	}
 	if cut == 0 {
@@ -311,19 +354,20 @@ func (m *summaryMaintainer) prepare(sid string) {
 	}
 
 	s := &llmSummarizer{
-		client:    m.llm,
-		brain:     brain,
-		appID:     snap.AppID,
-		sessionID: sid,
-		agentID:   agentID,
-		byok:      byok,
-		userJWT:   m.takeJWT(sid),
-		logger:    m.logger,
-		resolver:  m.compactor.credResolver,
-		secrets:   m.compactor.appSecrets,
-		userID:    snap.UserID,
-		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
-		window:    m.compactor.windowOf(brain, cfg, snap),
+		client:     m.llm,
+		brain:      brain,
+		appID:      snap.AppID,
+		sessionID:  sid,
+		agentID:    agentID,
+		byok:       byok,
+		userJWT:    m.takeJWT(sid),
+		userJWTFor: m.compactor.userJWTFor,
+		logger:     m.logger,
+		resolver:   m.compactor.credResolver,
+		secrets:    m.compactor.appSecrets,
+		userID:     snap.UserID,
+		customer:   m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
+		window:     m.compactor.windowOf(brain, cfg, snap),
 	}
 
 	ctx, cancel := context.WithTimeout(m.base, m.timeout)
@@ -396,19 +440,20 @@ func (m *summaryMaintainer) recoverFromLog(sid string, snap sessionstore.Session
 	}
 	summaryMax := summaryMaxTokens(cfg)
 	s := &llmSummarizer{
-		client:    m.llm,
-		brain:     brain,
-		appID:     snap.AppID,
-		sessionID: sid,
-		agentID:   agentID,
-		byok:      byok,
-		userJWT:   m.takeJWT(sid),
-		logger:    m.logger,
-		resolver:  m.compactor.credResolver,
-		secrets:   m.compactor.appSecrets,
-		userID:    snap.UserID,
-		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
-		window:    m.compactor.windowOf(brain, cfg, snap),
+		client:     m.llm,
+		brain:      brain,
+		appID:      snap.AppID,
+		sessionID:  sid,
+		agentID:    agentID,
+		byok:       byok,
+		userJWT:    m.takeJWT(sid),
+		userJWTFor: m.compactor.userJWTFor,
+		logger:     m.logger,
+		resolver:   m.compactor.credResolver,
+		secrets:    m.compactor.appSecrets,
+		userID:     snap.UserID,
+		customer:   m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
+		window:     m.compactor.windowOf(brain, cfg, snap),
 	}
 	ctx, cancel := context.WithTimeout(m.base, m.timeout)
 	defer cancel()

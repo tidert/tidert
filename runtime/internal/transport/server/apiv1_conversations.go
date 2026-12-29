@@ -219,6 +219,9 @@ func v1Context(w http.ResponseWriter, r *http.Request, c map[string]any) bool {
 // agent's answers after seq, and the actions waiting for a decision.
 func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v1Message, pending []v1Approval) {
 	running = d.sessionRunner != nil && d.sessionRunner.IsRunning(sid)
+	if d.sessionStore == nil {
+		return running, nil, nil
+	}
 	st, err := d.sessionStore.State(sid)
 	if err != nil || st == nil {
 		return running, nil, nil
@@ -229,6 +232,7 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 		if m.Seq <= after || m.Role != "assistant" || m.Internal || sessionstore.SilentReply(m.Content) {
 			continue
 		}
+		m.Content = sessionstore.StripRuntimeDirectives(m.Content)
 		if strings.TrimSpace(m.Content) != "" {
 			replies = append(replies, v1MessageOf(m))
 		}

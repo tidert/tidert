@@ -87,8 +87,9 @@ type Module struct {
 	userBuildMu sync.Mutex
 	userBuild   map[string]*userSem
 
-	mu     sync.Mutex
-	shells map[string]*shell
+	mu        sync.Mutex
+	shells    map[string]*shell
+	displaced []*shell
 
 	stopJanitor chan struct{}
 	janitorDone chan struct{}
@@ -473,7 +474,12 @@ func (m *Module) Stop(ctx context.Context) error {
 		sh.close()
 		delete(m.shells, k)
 	}
+	displaced := m.displaced
+	m.displaced = nil
 	m.mu.Unlock()
+	for _, sh := range displaced {
+		sh.close()
+	}
 	return m.Base.Stop(ctx)
 }
 
@@ -491,11 +497,20 @@ func (m *Module) janitor() {
 				m.mu.Lock()
 				defer m.mu.Unlock()
 				for k, sh := range m.shells {
-					if sh.idle() > idle || sh.isClosed() {
+					if !sh.isBusy() && (sh.idle() > idle || sh.isClosed()) {
 						sh.close()
 						delete(m.shells, k)
 					}
 				}
+				kept := m.displaced[:0]
+				for _, sh := range m.displaced {
+					if sh.isClosed() || !sh.isBusy() {
+						sh.close()
+					} else {
+						kept = append(kept, sh)
+					}
+				}
+				m.displaced = kept
 			})
 		}
 	}
@@ -804,6 +819,10 @@ func (m *Module) runInSession(ctx context.Context, key, dir, appDir string, env 
 	if err != nil {
 		return runDetachedWithSpill(ctx, m.kind, m.path, command, dir, env, m.cfg.MaxOutput, "", timeout, time.Duration(m.cfg.PromptWaitSecs)*time.Second, j, spill)
 	}
+	defer func() {
+		sh.releaseReserve()
+		m.releaseIfDisplaced(key, sh)
+	}()
 	res, err := sh.runWithSpill(ctx, anchorCmd(m.kind, dir, command), timeout, spill)
 	if err != nil {
 		if errors.Is(err, errShellExited) {
@@ -933,21 +952,64 @@ func withSkillsEnv(env []string, dir, appDir string) []string {
 
 func (m *Module) getShell(key, dir, appDir string, j *jail) (*shell, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	startDir := dir
+	replacePrimary := true
 	if sh, ok := m.shells[key]; ok && !sh.isClosed() {
-		return sh, nil
+		if sh.tryReserve() {
+			m.mu.Unlock()
+			return sh, nil
+		}
+		startDir = sh.currentDir(dir)
+		// If the primary shell has been busy for >2s (e.g. promoted to background),
+		// let the new shell become the primary session shell; for short concurrent
+		// bursts (run_parallel), keep the primary shell so exported env/functions survive.
+		if sh.busyFor() > 2*time.Second {
+			m.displaced = append(m.displaced, sh)
+			delete(m.shells, key)
+		} else {
+			replacePrimary = false
+		}
 	}
+	m.mu.Unlock()
+
 	// Always-available absolute anchors to the session workdir and the app's
 	// skills dir, so scripts and skills can reference files reliably regardless
 	// of the current cwd (e.g. python "$TIDE_WORKDIR/document.docx", or
 	// node "$TIDE_SKILLS/docx/vendor/docx.cjs").
 	env := withSkillsEnv(buildEnv(m.cfg.EnvAllow), dir, appDir)
-	sh, err := newShellResilient(m.kind, m.path, dir, env, m.cfg.MaxOutput, j)
+	sh, err := newShellResilient(m.kind, m.path, startDir, env, m.cfg.MaxOutput, j)
 	if err != nil {
 		return nil, err
 	}
-	m.shells[key] = sh
+	sh.tryReserve()
+	m.mu.Lock()
+	if replacePrimary {
+		if existing, ok := m.shells[key]; ok && !existing.isClosed() {
+			m.displaced = append(m.displaced, sh)
+		} else {
+			m.shells[key] = sh
+		}
+	} else {
+		m.displaced = append(m.displaced, sh)
+	}
+	m.mu.Unlock()
 	return sh, nil
+}
+
+func (m *Module) releaseIfDisplaced(key string, sh *shell) {
+	m.mu.Lock()
+	if cur, ok := m.shells[key]; ok && cur == sh {
+		m.mu.Unlock()
+		return
+	}
+	for i, d := range m.displaced {
+		if d == sh {
+			m.displaced = append(m.displaced[:i], m.displaced[i+1:]...)
+			break
+		}
+	}
+	m.mu.Unlock()
+	sh.close()
 }
 
 func (m *Module) dropShell(key string, sh *shell) {

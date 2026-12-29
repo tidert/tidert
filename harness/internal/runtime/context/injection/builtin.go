@@ -302,6 +302,21 @@ func focusedToolSpecs() []llm.ToolSpec {
 	}
 }
 
+func focusableBuiltins() []llm.ToolSpec {
+	byName := make(map[string]llm.ToolSpec, 8)
+	for _, s := range builtinToolSpecs() {
+		byName[s.Name] = s
+	}
+	byName["context_builder.wait"] = waitToolSpec()
+	out := make([]llm.ToolSpec, 0, 3)
+	for _, n := range []string{"run_parallel", "background_run", "wait"} {
+		if s, ok := byName["context_builder."+n]; ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func builtinsForMode(mode Mode, hasTools, hasDynamicCatalog bool) []llm.ToolSpec {
 	if !hasTools {
 		return nil

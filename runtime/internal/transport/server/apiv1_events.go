@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/application/toolname"
 )
@@ -101,11 +102,14 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			return "", nil, false
 		}
 		if t.Status == "streaming" {
-			name, _ := v1ShownTool(t.Name, t.Arguments)
+			name, args := v1ShownTool(t.Name, t.Arguments)
 			if name == "" || toolname.Canonicalize(name) == "context_builder.execute_tool" {
 				return "", nil, false
 			}
 			out := map[string]any{"id": t.CallID, "name": name, "status": "streaming"}
+			if intent, _ := args["intent"].(string); intent != "" {
+				out["intent"] = intent
+			}
 			if t.Detail != "" {
 				out["detail"] = t.Detail
 			}
@@ -281,10 +285,12 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			if view.CtxCompact.Strategy != "" {
 				out["strategy"] = view.CtxCompact.Strategy
 			}
-			if view.CtxCompact.TokensBefore > 0 {
-				out["used_tokens"] = view.CtxCompact.TokensBefore
-			} else if view.CtxCompact.MeasuredTokens > 0 {
-				out["used_tokens"] = view.CtxCompact.MeasuredTokens
+			if view.CtxCompact.TokensBefore > 0 || view.CtxCompact.MeasuredTokens > 0 {
+				before := view.CtxCompact.TokensBefore
+				if view.CtxCompact.MeasuredTokens > before {
+					before = view.CtxCompact.MeasuredTokens
+				}
+				out["used_tokens"] = before
 			}
 		}
 		return "context.compacting", out, true
@@ -298,6 +304,19 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 		}
 		if view.CtxCompact.TokensFreed > 0 {
 			out["tokens_freed"] = view.CtxCompact.TokensFreed
+		}
+		if view.CtxCompact.CutoffSeq > 0 {
+			before := view.CtxCompact.TokensBefore
+			if view.CtxCompact.NewContextTokens > 0 && view.CtxCompact.TokensFreed > 0 &&
+				before < view.CtxCompact.NewContextTokens+view.CtxCompact.TokensFreed {
+				before = view.CtxCompact.NewContextTokens + view.CtxCompact.TokensFreed
+			}
+			if before > 0 {
+				out["tokens_before"] = before
+			}
+			if clean := strings.TrimSpace(contextcompact.UnframeSummary(view.CtxCompact.Summary)); clean != "" {
+				out["summary"] = clean
+			}
 		}
 		return "context.compacted", out, true
 	case sessionstore.EventCostUpdate, sessionstore.EventTokenUsage:

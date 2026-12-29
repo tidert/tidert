@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use crate::config::{config_dir, tide_home_dir};
 use crate::daemon::resolve_app_yaml_target;
 
-pub const EMBEDDED_TIDECODE_VERSION: &str = "2.0.0";
+pub const EMBEDDED_TIDECODE_VERSION: &str = "2.0.2";
 
 pub const EMBEDDED_APP_YAML: &str = r###"schema_version: 1
 
 app:
   app_id: tide-build
   name: Tide Build
-  version: "2.0.0"
+  version: "2.0.2"
   category: coding
   description: "Full-stack agentic system architect, SaaS and frontend integrator, /v1 client builder, and coding studio."
   author: "dev@tidert.dev"
@@ -61,6 +61,8 @@ ui:
   thinking:
     visible: true
     collapsed_default: false
+  tool_calls:
+    inject_intent: true
   context_ring:
     enabled: true
     detail: true
@@ -167,8 +169,9 @@ runtime:
       - filesystem.glob
       - filesystem.grep
       - bash.run
-      - bash.background_run
-      - bash.job_status
+      - context_builder.background_run
+      - context_builder.run_parallel
+      - context_builder.wait
       - catalog.list_modules
       - catalog.describe_module
       - catalog.search_connectors
@@ -307,8 +310,9 @@ agents:
         - filesystem.grep
         - filesystem.delete
         - bash.run
-        - bash.background_run
-        - bash.job_status
+        - context_builder.background_run
+        - context_builder.run_parallel
+        - context_builder.wait
         - catalog.list_modules
         - catalog.describe_module
         - catalog.search_connectors
@@ -348,7 +352,7 @@ agents:
 
       EXECUTION & RELIABILITY DISCIPLINE:
       - Surgical edits & large files: edit existing files by line range (`filesystem.edit` / `filesystem.multi_edit`). When creating a large or heavily quoted/JSX file (>80 lines), modularize cleanly or write via `content_b64` / quoted heredoc (`cat > file << 'EOF'`) if `filesystem.write` ever truncates.
-      - Long-running servers & commands: your shell state (`cd`, `export`, virtualenvs) persists across `bash.run` calls. Never leave a blocking server running in the foreground of `bash.run`; either launch persistent dev/preview servers with `bash.background_run` (inspecting with `bash.job_status` / `bash.job_output` and stopping with `bash.job_kill` when needed), or run ephemeral test servers inside one `bash.run` script with stdout/stderr redirected to `/tmp/*.log` and `trap 'kill $SRV_PID 2>/dev/null' EXIT`.
+      - Long-running servers & commands: your shell state (`cd`, `export`, virtualenvs) persists across foreground `bash.run` calls. Never leave a blocking server running in the foreground of `bash.run` and never append `&`; launch persistent dev/preview servers with `background_run` (`{ name: "bash.run", params: { command: "..." } }`, checking progress with `background_run { task_id: "..." }`, listing with `background_run { list_tasks: true }`, and stopping with `background_run { task_id: "...", cancel: true }`).
       - Local vs external HTTP probing & UI verification: for local `127.0.0.1` / `localhost` servers (`tided` on `:8000` or local backend/frontend ports), always use `curl` via `bash.run` (because `http.request` enforces TideRT's public-internet SSRF egress guard and intentionally blocks loopback/private IPs); use `http.request` for public external HTTPS APIs. When building a web frontend, verify the rendered page with `browser.open` / `browser.act` (when a browser binary is installed) and call `open_preview`.
 
       NON-NEGOTIABLE FIRST-SHOT RULES FOR EVERY TIDERT AGENT:
@@ -1046,7 +1050,7 @@ tools:
 ### Layer 5: Mandatory End-to-End Verification
 1. Run `tide lint <app_id>` (`OK:`) and `tide install <app_id>`.
 2. Mint `TIDE_PROJECT_KEY=$(tide key create --agent <app_id> --origin http://localhost:<port> -q)`.
-3. Start the SaaS server (via `bash.background_run` or inside a single `bash.run` script with `>/tmp/saas_e2e.log 2>&1 &` and `trap 'kill $PID 2>/dev/null' EXIT`) and use `curl` via `bash.run` (NOT `http.request`, which blocks `127.0.0.1` via SSRF egress guard) to prove:
+3. Start the SaaS server via `background_run` (`{ name: "bash.run", params: { command: "..." } }`, checking readiness with `background_run { task_id: "..." }`) and use `curl` via `bash.run` (NOT `http.request`, which blocks `127.0.0.1` via SSRF egress guard) to prove:
    - `POST /mcp` rejects unauthenticated requests (`401`) and passes `initialize`, `tools/list`, and `tools/call` for two distinct users with strict tenant isolation,
    - `POST /api/chat-token` returns a valid `eut_...`,
    - Synchronous or SSE `/v1` turn (`curl -fsS -X POST http://127.0.0.1:8000/v1/conversations -H "Authorization: Bearer $EUT" -H "Content-Type: application/json" -d '{"agent":"<app_id>","message":"...","wait":45}'`, or `-H "Accept: text/event-stream" -N` without `"wait"` for live SSE frames) reads tenant-specific data and enters `waiting_approval` (`kind: "tool_call"`) on approved tools, then executes the mutation after `POST /v1/conversations/{id}/approvals/{approval_id}` (`{"decision":"approve"}`)!
@@ -1180,7 +1184,7 @@ Always route to `data.conversation || activeConvId` (sub-agents emit their own c
 Never hand over an untested frontend or backend:
 1. Build and typecheck both backend and frontend (`npm run build` / `tsc --noEmit`) and fix every error.
 2. Lint and install the TideRT agent (`tide lint`, `tide install`) and mint `TIDE_PROJECT_KEY` with `--origin` matching the frontend URL (both `http://localhost:<port>` and `http://127.0.0.1:<port>` if needed, or proxy `/v1` via Vite/Next.js).
-3. Start the backend and frontend dev/prod servers via `bash.background_run` (verify readiness with `bash.job_status` and `http.request`).
+3. Start the backend and frontend dev/prod servers via `background_run` (`{ name: "bash.run", params: { command: "..." } }`, verifying readiness with `background_run { task_id: "..." }` and `curl` via `bash.run`).
 4. Run a real `/api/chat-token` -> `/v1/conversations` SSE test verifying MCP tool calls and approvals.
 5. Open the live frontend URL with `browser.open` (when a browser binary is installed on the host), verify zero console/page render errors, interact with the UI via `browser.act` if needed, and call `open_preview` so the developer sees the live running application immediately!
 "###;

@@ -89,26 +89,29 @@ type Engine struct {
 	DrainMidTurnInject func(ctx context.Context, sessionID, appID string) bool
 	ApprovalSummary    func(userID, toolName string, params map[string]any) string
 
-	Compactor          EmergencyCompactor
-	PromptCounter      PromptCounter
-	MessageFramePrior  int
-	Recall             Recaller
-	RecallMaxHits      int
-	RecallShare        float64
-	RecallMaxBytes     int
-	RecallOnTools      bool
-	RecallToolMaxBytes int
-	RecallQueryBytes   int
-	recallMemo         sessionCache[recallMemo]
-	promptLedgers      sessionCache[*promptLedger]
-	SessionCacheSize   int
-	ContextTouch       func(sessionID string)
-	ContextSettle      func(sessionID string)
-	ContextRecordParts func(sessionID string, system []string, tools []llm.ToolSpec)
-	PrepareSummary     func(sessionID, jwt string)
-	MicroCompactView   bool
-	HistoryRecall      bool
-	ContextLookup      func(sessionID string) (contextsvc.ContextView, bool)
+	Compactor                  EmergencyCompactor
+	PromptCounter              PromptCounter
+	MessageFramePrior          int
+	Recall                     Recaller
+	RecallBefore               RecallerBefore
+	RecallMaxHits              int
+	RecallShare                float64
+	RecallMaxBytes             int
+	RecallTotalMaxBytes        int
+	RecallOnTools              bool
+	RecallToolMaxBytes         int
+	RecallQueryBytes           int
+	recallMemo                 sessionCache[recallMemo]
+	promptLedgers              sessionCache[*promptLedger]
+	SessionCacheSize           int
+	ContextTouch               func(sessionID string)
+	ContextSettle              func(sessionID string)
+	ContextRecordParts         func(sessionID string, system []string, tools []llm.ToolSpec)
+	PrepareSummary             func(sessionID, jwt string)
+	MicroCompactView           bool
+	HistoryRecall              bool
+	HistoryAfterCompactionOnly bool
+	ContextLookup              func(sessionID string) (contextsvc.ContextView, bool)
 	// Task-manager context for a task-bound session (nil otherwise); injected as the task_context directive.
 	TaskContext func(sessionID string) map[string]any
 	// Extra app ids whose connector tools a session may use (nil = only its own app).
@@ -873,8 +876,9 @@ func (e *Engine) Run(ctx context.Context, in TurnInput) (*TurnResult, error) {
 				reason = cerr.Error()
 			}
 			if errors.Is(context.Cause(ctx), ErrTurnSafetyCutoff) {
-				e.persistInterruptedAssistant(tr, in,
-					"[Turn stopped: no progress for the safety window — the task may be stuck (a tool that never returned, or a hung model call). Send another message to continue.]")
+				e.persistSystemNote(closeCtx, tr, in, "turn_safety_cutoff",
+					wrapRuntimeDirective("interrupted", "high",
+						"Turn stopped: no progress for the safety window. Wait for the user's next instruction before resuming."))
 				e.emitTurnError(closeCtx, in, tr, context.Cause(ctx))
 			}
 			e.Logger.Warn("runtime: turn interrupted before completion",
@@ -972,7 +976,7 @@ func (e *Engine) runPhases(
 			Focus:                    in.Focus,
 			UsedTools:                usedToolsInList(snap, appRuntime(app), agent),
 			MemoryEnabled:            memEnabled,
-			HistoryEnabled:           e.HistoryRecall,
+			HistoryEnabled:           e.historyToolsEnabled(snap),
 			AgentEnabled:             agentEnabled,
 			CallAppEnabled:           callAppEnabled,
 			AskUserEnabled:           askUserWired && appGrantsAskUser(app),
@@ -1200,22 +1204,34 @@ func (e *Engine) runPhases(
 		tr.StepID = fmt.Sprintf("%s:s%d", tr.ID, iter)
 		PingTurnKeepalive(ctx)
 
-		if e.DrainMidTurnInject != nil && e.DrainMidTurnInject(ctx, in.SessionID, in.AppID) {
+		bgInjected := false
+		if iter > 0 {
+			bgInjected = e.injectBackgroundNotifications(ctx, in, tr.ID)
+		}
+		midInjected := e.DrainMidTurnInject != nil && e.DrainMidTurnInject(ctx, in.SessionID, in.AppID)
+		if bgInjected || midInjected {
 			if st, sErr := e.Sessions.State(in.SessionID); sErr == nil && st != nil {
 				snap = st.Snapshot()
-				// A file sent while the agent works lands in attachments/ now,
-				// not at the next turn.
-				e.materializeAttachments(ctx, snap)
+				if midInjected {
+					// A file sent while the agent works lands in attachments/ now,
+					// not at the next turn.
+					e.materializeAttachments(ctx, snap)
+				}
 			}
 
-			injCount++
-			tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
+			if midInjected {
+				injCount++
+				tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
+			}
 		}
 
 		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: tools,
 			toolsMemo: &toolsMemo, guard: true, pol: compactPol, keep: &guardKeep, pressure: &pressure})
 		if perr != nil {
 			return nil, hooks.Payload{}, perr
+		}
+		if iter > 0 && e.PrepareSummary != nil && pp.window > 0 && pp.measure.total()*2 >= pp.window {
+			e.PrepareSummary(in.SessionID, llm.UserJWTFromContext(ctx))
 		}
 		msgs := pp.msgs
 
@@ -1358,8 +1374,10 @@ func (e *Engine) runPhases(
 			}
 			if err != nil {
 				if r != nil && strings.TrimSpace(r.Content) != "" {
-					e.persistInterruptedAssistant(tr, in,
-						r.Content+interruptMarker(err))
+					e.persistInterruptedAssistant(tr, in, r.Content)
+					saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					e.persistSystemNote(saveCtx, tr, in, "interrupted_generation", strings.TrimSpace(interruptMarker(err)))
+					cancel()
 				}
 				return nil, hooks.Payload{}, fmt.Errorf("runtime: llm chat (iter %d): %w", iter, err)
 			}
@@ -2148,6 +2166,10 @@ func interruptMarker(cause error) string {
 }
 
 func (e *Engine) persistInterruptedAssistant(tr *turn.Turn, in TurnInput, content string) {
+	clean := sessionstore.StripRuntimeDirectives(content)
+	if strings.TrimSpace(clean) == "" {
+		return
+	}
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	ev := sessionstore.Event{
@@ -2159,13 +2181,37 @@ func (e *Engine) persistInterruptedAssistant(tr *turn.Turn, in TurnInput, conten
 		StepID:        tr.StepID,
 		Message: &sessionstore.MessagePayload{
 			Role:    "assistant",
-			Content: content,
-			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: content}},
+			Content: clean,
+			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: clean}},
 		},
 	}
 	if _, err := e.Sessions.AppendDurable(saveCtx, ev); err != nil && e.Logger != nil {
 		e.Logger.Warn("runtime: persist interrupted partial failed",
 			slog.String("turn_id", tr.ID), slog.String("err", err.Error()))
+	}
+}
+
+func (e *Engine) persistSystemNote(ctx context.Context, tr *turn.Turn, in TurnInput, source, content string) {
+	if strings.TrimSpace(content) == "" {
+		return
+	}
+	ev := sessionstore.Event{
+		Type:          sessionstore.EventSystemMessage,
+		SessionID:     in.SessionID,
+		AppID:         in.AppID,
+		UserID:        in.UserID,
+		CorrelationID: tr.Corr(),
+		StepID:        tr.StepID,
+		Message: &sessionstore.MessagePayload{
+			Role:    "system",
+			Content: content,
+			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: content}},
+			Extra:   map[string]any{"source": source, "position": "append"},
+		},
+	}
+	if _, err := e.Sessions.AppendDurable(ctx, ev); err != nil && e.Logger != nil {
+		e.Logger.Warn("runtime: persist system note failed",
+			slog.String("turn_id", tr.ID), slog.String("source", source), slog.String("err", err.Error()))
 	}
 }
 
@@ -3031,7 +3077,7 @@ func (e *Engine) VoiceContextFor(ctx context.Context, appID, agentID, userID, se
 		AppVersion:               appVersion,
 		UserID:                   userID,
 		MemoryEnabled:            appMemoryEnabled(app),
-		HistoryEnabled:           e.HistoryRecall,
+		HistoryEnabled:           e.historyToolsEnabledForSession(sessionID),
 		AgentEnabled:             appAgentSpawnEnabled(app),
 		CallAppEnabled:           callAppEnabled,
 		AskUserEnabled:           askUserWired && appGrantsAskUser(app),
@@ -3047,6 +3093,33 @@ func (e *Engine) VoiceContextFor(ctx context.Context, appID, agentID, userID, se
 		return "", nil, err
 	}
 	return e.expandBusinessVars(sessionID, agent, res.SystemPrompt), res.Tools, nil
+}
+
+func (e *Engine) historyToolsEnabled(snap sessionstore.SessionSnapshot) bool {
+	if !e.HistoryRecall {
+		return false
+	}
+	if !e.HistoryAfterCompactionOnly {
+		return true
+	}
+	return snap.ContextCompaction != nil && snap.ContextCompaction.CutoffSeq > 0
+}
+
+func (e *Engine) historyToolsEnabledForSession(sessionID string) bool {
+	if !e.HistoryRecall {
+		return false
+	}
+	if !e.HistoryAfterCompactionOnly {
+		return true
+	}
+	if e.Sessions == nil || sessionID == "" {
+		return false
+	}
+	st, err := e.Sessions.State(sessionID)
+	if err != nil || st == nil {
+		return false
+	}
+	return e.historyToolsEnabled(st.Snapshot())
 }
 
 func (e *Engine) resolveAppAgent(ctx context.Context, appID, agentID string) (*appmgr.RuntimeApp, *schema.Agent) {

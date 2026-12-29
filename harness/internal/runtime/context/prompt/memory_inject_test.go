@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -46,6 +47,26 @@ func TestNeutralizeDirectives(t *testing.T) {
 		}
 		if shouldChange && strings.Contains(got, "<tide") {
 			t.Errorf("neutralizeDirectives(%q) left a live tag: %q", in, got)
+		}
+	}
+}
+
+func TestRenderWorkingMemory_PreservesEarlyFoundationalKeyFactsAndRecentTail(t *testing.T) {
+	var facts []string
+	for i := 0; i < 60; i++ {
+		facts = append(facts, fmt.Sprintf("KeyFact-%02d: port=%d", i, 9000+i))
+	}
+	out := RenderWorkingMemory(WorkingMemoryView{Facts: facts})
+	for i := 0; i < memoryPinnedEarlyFacts; i++ {
+		want := fmt.Sprintf("KeyFact-%02d:", i)
+		if !strings.Contains(out, want) {
+			t.Fatalf("foundational early fact %q dropped from RenderWorkingMemory:\n%s", want, out)
+		}
+	}
+	for i := 60 - (memoryFactsShown - memoryPinnedEarlyFacts); i < 60; i++ {
+		want := fmt.Sprintf("KeyFact-%02d:", i)
+		if !strings.Contains(out, want) {
+			t.Fatalf("recent key fact %q dropped from RenderWorkingMemory:\n%s", want, out)
 		}
 	}
 }

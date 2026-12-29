@@ -32,6 +32,30 @@ func carryForward(prior, next string, maxTokens int, model string) string {
 	return out
 }
 
+// CarryForwardFacts appends structured KEY FACTS from prior that are absent in next
+// (such as a summary tree cut), without falling back to non-fact narrative lines.
+func CarryForwardFacts(prior, next string, maxTokens int, model string) string {
+	next = strings.TrimSpace(next)
+	lines := factLines(prior)
+	if len(lines) == 0 {
+		return next
+	}
+	seen := strings.ToLower(next)
+	out, header := next, "\n\n"+earlierFactsHeader
+	for _, line := range lines {
+		if factKept(line, seen) {
+			continue
+		}
+		with := out + header + "\n- " + line
+		if !fitsRecap(with, maxTokens, model) {
+			continue
+		}
+		out, header = with, ""
+		seen += "\n" + strings.ToLower(line)
+	}
+	return out
+}
+
 // factLines are the facts of a recap, those it carried from an earlier one included.
 func factLines(recap string) []string {
 	var out []string

@@ -262,6 +262,8 @@ type liveToolCall struct {
 	argChars     int
 	args         strings.Builder
 	argsPrefix   string
+	intent       string
+	intentSent   bool
 	detail       string
 	detailSent   bool
 	emitted      bool
@@ -269,6 +271,8 @@ type liveToolCall struct {
 }
 
 const streamDetailPrefixCap = 600
+
+var streamIntentRe = regexp.MustCompile(`"intent"\s*:\s*"((?:[^"\\]|\\.)*)"`)
 
 var streamDetailKeys = []string{
 	"file_path", "path", "command", "pattern", "url", "query", "name",
@@ -300,6 +304,19 @@ func redactStreamDetail(s string) string {
 	s = streamKeyPrefRe.ReplaceAllString(s, "[REDACTED]")
 	s = streamKVSecRe.ReplaceAllString(s, "${1}[REDACTED]")
 	return s
+}
+
+func extractStreamIntent(prefix string) string {
+	if m := streamIntentRe.FindStringSubmatch(prefix); m != nil && m[1] != "" {
+		s := strings.ReplaceAll(m[1], `\\`, `\`)
+		s = strings.ReplaceAll(s, `\"`, `"`)
+		s = strings.TrimSpace(redactStreamDetail(s))
+		if len(s) > 160 {
+			s = s[:160]
+		}
+		return s
+	}
+	return ""
 }
 
 func extractStreamDetail(prefix string) string {
@@ -341,26 +358,39 @@ func (e *Engine) emitToolCallStreamDeltas(
 		}
 		lt.argChars += d.ArgsChars
 		lt.args.WriteString(d.Args)
-		if lt.detail == "" && d.Args != "" && len(lt.argsPrefix) < streamDetailPrefixCap {
+		if (lt.detail == "" || lt.intent == "") && d.Args != "" && len(lt.argsPrefix) < streamDetailPrefixCap {
 			room := streamDetailPrefixCap - len(lt.argsPrefix)
 			if len(d.Args) > room {
 				lt.argsPrefix += d.Args[:room]
 			} else {
 				lt.argsPrefix += d.Args
 			}
-			lt.detail = extractStreamDetail(lt.argsPrefix)
+			if lt.intent == "" {
+				lt.intent = extractStreamIntent(lt.argsPrefix)
+			}
+			if lt.detail == "" {
+				lt.detail = extractStreamDetail(lt.argsPrefix)
+			}
 		}
 		if lt.id == "" || lt.name == "" {
 			continue
 		}
 		freshDetail := lt.detail != "" && !lt.detailSent
-		if lt.emitted && !freshDetail && lt.argChars-lt.emittedChars < streamToolEmitChars {
+		freshIntent := lt.intent != "" && !lt.intentSent
+		if lt.emitted && !freshDetail && !freshIntent && lt.argChars-lt.emittedChars < streamToolEmitChars {
 			continue
 		}
 		lt.emitted = true
 		lt.emittedChars = lt.argChars
 		if lt.detail != "" {
 			lt.detailSent = true
+		}
+		if lt.intent != "" {
+			lt.intentSent = true
+		}
+		var streamArgs map[string]any
+		if lt.intent != "" {
+			streamArgs = map[string]any{"intent": lt.intent}
 		}
 		ev := sessionstore.Event{
 			Type:             sessionstore.EventToolCall,
@@ -374,6 +404,7 @@ func (e *Engine) emitToolCallStreamDeltas(
 				CallID:     lt.id,
 				Name:       lt.name,
 				Status:     "streaming",
+				Arguments:  streamArgs,
 				LiveTokens: tokencount.NearestCount(lt.args.String(), model),
 				Detail:     lt.detail,
 			},

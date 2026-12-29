@@ -34,6 +34,7 @@ type sessionRunner struct {
 	turnEndedHook   func(sessionID, appID, userID, userJWT string, turnErr error)
 	turnChainedHook func(sessionID string, turnErr error)
 	midTurnRefire   func(sessionID string) bool
+	wakeHasWork     func(sessionID string) bool
 
 	// idle holds who waits for a session to have no turn left, under cancelMu.
 	idle map[string]map[*func()]struct{}
@@ -382,6 +383,11 @@ func (r *sessionRunner) resume(st *sessionRunState) {
 		case st.wakePending:
 			in := st.wakeInput
 			st.wakePending, st.wakeInput = false, harness.TurnInput{}
+			if r.wakeHasWork != nil && !r.wakeHasWork(in.SessionID) {
+				st.running = false
+				st.mu.Unlock()
+				return
+			}
 			st.mu.Unlock()
 			safego.Go("server.loop", func() { r.loop(st, in) })
 		default:
@@ -462,6 +468,10 @@ func (r *sessionRunner) WakeSession(appID, sessionID, userID string) {
 	if st.running {
 		st.wakePending = true
 		st.wakeInput = in
+		st.mu.Unlock()
+		return
+	}
+	if r.wakeHasWork != nil && !r.wakeHasWork(in.SessionID) {
 		st.mu.Unlock()
 		return
 	}
@@ -552,12 +562,15 @@ func (r *sessionRunner) loop(st *sessionRunState, in harness.TurnInput) {
 			continue
 		}
 		if st.wakePending {
+			wakeIn := st.wakeInput
 			st.wakePending = false
-			in = st.wakeInput
 			st.wakeInput = harness.TurnInput{}
-			st.mu.Unlock()
-			r.chained(in.SessionID, turnErr)
-			continue
+			if r.wakeHasWork == nil || r.wakeHasWork(wakeIn.SessionID) {
+				in = wakeIn
+				st.mu.Unlock()
+				r.chained(in.SessionID, turnErr)
+				continue
+			}
 		}
 		st.running = false
 		st.mu.Unlock()

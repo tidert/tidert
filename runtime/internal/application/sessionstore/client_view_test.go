@@ -84,3 +84,52 @@ func TestClientViewHidesServerPaths(t *testing.T) {
 		t.Fatalf("client copy drops the workdir, the journal keeps it: %+v / %+v", v.Meta, e.Meta)
 	}
 }
+
+func TestClientBoundary_StripsEmbeddedRuntimeDirectivesFromAssistantMessages(t *testing.T) {
+	raw := "Disposition finale verifiee. Je consigne la decouverte de format\n\n" +
+		"<tide-directive type=\"interrupted\" severity=\"info\">\n" +
+		"<task>Response interrupted before completion - generation was stopped here on request.</task>\n" +
+		"</tide-directive>"
+
+	ev := Event{
+		Type: EventAssistantMessage,
+		Message: &MessagePayload{
+			Role:    "assistant",
+			Content: raw,
+			Parts:   []MessagePart{{Type: PartTypeText, Text: raw}},
+		},
+	}
+	view, ok := ev.ClientView()
+	if !ok {
+		t.Fatal("expected partial assistant text before directive to remain visible")
+	}
+	want := "Disposition finale verifiee. Je consigne la decouverte de format"
+	if view.Message.Content != want || len(view.Message.Parts) != 1 || view.Message.Parts[0].Text != want {
+		t.Fatalf("ClientView leaked directive: content=%q parts=%+v", view.Message.Content, view.Message.Parts)
+	}
+	// Stored event must remain intact.
+	if ev.Message.Content != raw {
+		t.Fatal("ClientView mutated stored event")
+	}
+
+	// Directive-only assistant event must be completely withheld.
+	onlyDir := Event{
+		Type: EventAssistantMessage,
+		Message: &MessagePayload{
+			Role:    "assistant",
+			Content: "<tide-directive type=\"stop\" severity=\"critical\"><task>continue</task></tide-directive>",
+		},
+	}
+	if _, ok := onlyDir.ClientView(); ok {
+		t.Fatal("directive-only assistant event must not reach client")
+	}
+
+	// ClientMessages transcript sanitizer must also strip directives from persisted history.
+	msgs := ClientMessages([]Message{
+		{Role: "assistant", Content: raw, Parts: []MessagePart{{Type: PartTypeText, Text: raw}}},
+		{Role: "assistant", Content: "<tide-directive type=\"stop\"><task>hidden</task></tide-directive>"},
+	})
+	if len(msgs) != 1 || msgs[0].Content != want || msgs[0].Parts[0].Text != want {
+		t.Fatalf("ClientMessages leaked directive: %+v", msgs)
+	}
+}

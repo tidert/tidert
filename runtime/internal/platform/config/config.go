@@ -555,7 +555,7 @@ var ContextSettings = []string{
 	"hot_path", "message_frame", "pin_instruction",
 	"recall", "recall_across_sessions", "recall_across_sessions_index", "recall_across_sessions_max",
 	"recall_context_bytes", "recall_max_bytes", "recall_max_hits", "recall_passage_bytes",
-	"recall_query_bytes", "recall_sessions", "recall_share", "recall_tool_max_bytes", "recall_tools",
+	"recall_query_bytes", "recall_sessions", "recall_share", "recall_tool_max_bytes", "recall_tools", "recall_total_max_bytes",
 	"recall_workers", "session_cache",
 	"slide_estimate_ms", "slide_keep", "slide_min_messages", "slide_passes", "slide_start",
 	"summary_max_tokens",

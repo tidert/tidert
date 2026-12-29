@@ -776,6 +776,10 @@ func (b *Bus) Transcript(sid string) ([]Message, error) {
 	return ReadTranscript(b.cfg.Paths, sid)
 }
 
+func (b *Bus) StreamRecallMessages(sid string, afterSeq uint64, fn func(Message) bool) error {
+	return StreamRecallMessages(b.cfg.Paths, sid, afterSeq, fn)
+}
+
 // LoadedSessionsOf returns the sessions of user held in memory, with their app.
 func (b *Bus) LoadedSessionsOf(user string) map[string]string {
 	out := map[string]string{}

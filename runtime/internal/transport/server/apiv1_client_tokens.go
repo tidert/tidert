@@ -309,6 +309,9 @@ func (d *Daemon) v1MePayload(r *http.Request) map[string]any {
 		out["user"] = v1UserOf(p.User, p.UserCreated)
 	}
 	if caller := v1Caller(p); caller != "" {
+		if d.accountGatewayTokens() && p.ClientToken {
+			out["account_session"] = d.hasAccountSession(caller)
+		}
 		if tz := d.userTimezone(r.Context(), caller); tz != "" {
 			out["timezone"] = tz
 		}

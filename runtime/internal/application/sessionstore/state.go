@@ -659,6 +659,8 @@ func RecallFor(recalls []RecallBlock, target uint64) (RecallBlock, bool) {
 	return RecallBlock{}, false
 }
 
+const maxCompactedRecallBytes = 14_000
+
 func keepRecallsInView(recalls []RecallBlock, msgs []Message) []RecallBlock {
 	if len(recalls) == 0 {
 		return recalls
@@ -668,10 +670,33 @@ func keepRecallsInView(recalls []RecallBlock, msgs []Message) []RecallBlock {
 		have[msgs[i].Seq] = struct{}{}
 	}
 	kept := recalls[:0]
+	totalBytes := 0
 	for _, r := range recalls {
 		if _, ok := have[r.TargetSeq]; ok {
 			kept = append(kept, r)
+			totalBytes += len(r.Text)
 		}
+	}
+	if totalBytes <= maxCompactedRecallBytes || len(kept) <= 1 {
+		return kept
+	}
+	// At compaction / reload boundaries (where the prompt prefix is already reset),
+	// retain only the newest suffix of recall blocks fitting within maxCompactedRecallBytes,
+	// preserving TargetSeq ascending sort order required by RecallFor's binary search.
+	acc := 0
+	start := len(kept)
+	for i := len(kept) - 1; i >= 0; i-- {
+		sz := len(kept[i].Text)
+		if acc > 0 && acc+sz > maxCompactedRecallBytes {
+			break
+		}
+		acc += sz
+		start = i
+	}
+	if start > 0 && start < len(kept) {
+		trimmed := make([]RecallBlock, len(kept)-start)
+		copy(trimmed, kept[start:])
+		return trimmed
 	}
 	return kept
 }

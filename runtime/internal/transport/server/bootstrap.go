@@ -44,6 +44,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/application/policy/approval"
 	"github.com/tidert/tidert/runtime/internal/application/provision"
 	"github.com/tidert/tidert/runtime/internal/application/publicapi"
+	"github.com/tidert/tidert/runtime/internal/application/recall"
 	"github.com/tidert/tidert/runtime/internal/application/replay"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/application/skills"
@@ -998,6 +999,7 @@ func (d *Daemon) buildEngine() {
 	compactor.touchSync = d.touchContextSync
 	compactor.credResolver = d.credResolver
 	compactor.appSecrets = daemonAppSecrets{store: d.ensureSecretStore(), owner: d.appOwner}
+	compactor.userJWTFor = d.backgroundGatewayJWT
 	compactor.modelWindow = d.gatewayModelWindow
 	compactor.customerOf = d.customerOwner
 	compactor.recount = func(sid string) {
@@ -1034,12 +1036,13 @@ func (d *Daemon) buildEngine() {
 	host.PromptCounter = promptCounter{d: d}
 	host.MessageFramePrior = envPositiveInt("TIDE_CONTEXT_MESSAGE_FRAME", 0)
 	host.SessionCacheSize = envPositiveInt("TIDE_CONTEXT_SESSION_CACHE", 0)
-	if envOn("TIDE_CONTEXT_HISTORY_TOOLS") {
+	if envOnUnlessOff("TIDE_CONTEXT_HISTORY_TOOLS") {
 		host.History = &harness.HistoryRecall{
-			Transcript:  d.sessionStore.Transcript,
-			MaxHits:     envPositiveInt("TIDE_CONTEXT_HISTORY_MAX_HITS", 8),
-			SnippetSize: envPositiveInt("TIDE_CONTEXT_HISTORY_SNIPPET_CHARS", 320),
-			ReadChars:   envPositiveInt("TIDE_CONTEXT_HISTORY_READ_CHARS", 12000),
+			Transcript:          d.sessionStore.Transcript,
+			MaxHits:             envPositiveInt("TIDE_CONTEXT_HISTORY_MAX_HITS", 8),
+			SnippetSize:         envPositiveInt("TIDE_CONTEXT_HISTORY_SNIPPET_CHARS", 320),
+			ReadChars:           envPositiveInt("TIDE_CONTEXT_HISTORY_READ_CHARS", 12000),
+			AfterCompactionOnly: !envOn("TIDE_CONTEXT_HISTORY_TOOLS"),
 		}
 	}
 	if envOnUnlessOff("TIDE_CONTEXT_TREE") {
@@ -1057,7 +1060,17 @@ func (d *Daemon) buildEngine() {
 		}
 	}
 	if envOnUnlessOff("TIDE_CONTEXT_RECALL") {
-		d.recall = newRecallService(d.sessionStore, d.sessionPaths, d.logger)
+		var recallOpts []func(*recall.Settings)
+		if d.embeddingsClient != nil {
+			embedModel := d.cfg.Workers.Embeddings.ToolSearchModel
+			if embedModel == "" {
+				embedModel = "multilingual-e5-base"
+			}
+			recallOpts = append(recallOpts, func(s *recall.Settings) {
+				s.Embedder = recallWorkerEmbedder{client: d.embeddingsClient, model: embedModel}
+			})
+		}
+		d.recall = newRecallService(d.sessionStore, d.sessionPaths, d.logger, recallOpts...)
 		compactor.recalled = true
 		d.recall.scope.memory = func(app, sid string) schema.ContextMemory {
 			if cfg, _, _, _ := compactor.resolveContextConfig(context.Background(), app, sid); cfg != nil {
@@ -1066,13 +1079,15 @@ func (d *Daemon) buildEngine() {
 			return ""
 		}
 		host.Recall = &harness.Recall{
-			Search:   d.recall.search,
-			MaxHits:  envPositiveInt("TIDE_CONTEXT_RECALL_MAX_HITS", 64),
-			Share:    envFloat("TIDE_CONTEXT_RECALL_SHARE", 0.1),
-			MaxBytes: envPositiveInt("TIDE_CONTEXT_RECALL_MAX_BYTES", 16000),
-			OnTools:  os.Getenv("TIDE_CONTEXT_RECALL_TOOLS") == "" || envOn("TIDE_CONTEXT_RECALL_TOOLS"),
-			ToolMax:  envPositiveInt("TIDE_CONTEXT_RECALL_TOOL_MAX_BYTES", 4000),
-			QueryMax: envPositiveInt("TIDE_CONTEXT_RECALL_QUERY_BYTES", 2000),
+			Search:       d.recall.search,
+			SearchBefore: d.recall.searchBefore,
+			MaxHits:      envPositiveInt("TIDE_CONTEXT_RECALL_MAX_HITS", 10),
+			Share:        envFloat("TIDE_CONTEXT_RECALL_SHARE", 0.08),
+			MaxBytes:     envPositiveInt("TIDE_CONTEXT_RECALL_MAX_BYTES", 6000),
+			TotalMax:     envPositiveInt("TIDE_CONTEXT_RECALL_TOTAL_MAX_BYTES", 48000),
+			OnTools:      os.Getenv("TIDE_CONTEXT_RECALL_TOOLS") == "" || envOn("TIDE_CONTEXT_RECALL_TOOLS"),
+			ToolMax:      envPositiveInt("TIDE_CONTEXT_RECALL_TOOL_MAX_BYTES", 2400),
+			QueryMax:     envPositiveInt("TIDE_CONTEXT_RECALL_QUERY_BYTES", 2000),
 		}
 	}
 	host.Hooks = func(caller harness.ToolDispatcher) harness.HookSource {
@@ -1103,6 +1118,7 @@ func (d *Daemon) buildEngine() {
 	d.sessionRunner.midTurnRefire = d.midTurnRefire
 	d.sessionRunner.turnEndedHook = d.onSessionTurnEnded
 	d.sessionRunner.turnChainedHook = d.onSessionTurnChained
+	d.sessionRunner.wakeHasWork = bgMgr.HasPendingNotifications
 	bgMgr.AttachWaker(d.sessionRunner)
 	if h.Agents != nil {
 		d.agents = h.Agents

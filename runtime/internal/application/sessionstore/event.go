@@ -676,6 +676,82 @@ const (
 
 var silentReply = regexp.MustCompile(`^[\s*_\x60"']*NO_REPLY[\s.!*_\x60"']*$`)
 
+var (
+	runtimeDirectiveBlockRe    = regexp.MustCompile(`(?is)\s*<\s*tide-(?:directive|protocol)\b[^>]*>[\s\S]*?<\s*/\s*tide-(?:directive|protocol)\s*>`)
+	runtimeDirectiveTrailingRe = regexp.MustCompile(`(?is)\s*<\s*tide-(?:directive|protocol)\b[^>]*>[\s\S]*$`)
+	runtimeRecalledBlockRe     = regexp.MustCompile(`(?s)\s*<recalled>\nPassages from earlier[\s\S]*?</recalled>\s*`)
+)
+
+func hasRuntimeDirectiveTag(text string) bool {
+	if text == "" || !strings.Contains(text, "<") {
+		return false
+	}
+	if strings.Contains(text, "<recalled>\nPassages from earlier") {
+		return true
+	}
+	lower := strings.ToLower(text)
+	return strings.Contains(lower, "<tide-directive") ||
+		strings.Contains(lower, "</tide-directive") ||
+		strings.Contains(lower, "<tide-protocol") ||
+		strings.Contains(lower, "</tide-protocol") ||
+		strings.Contains(lower, "< tide-directive") ||
+		strings.Contains(lower, "< tide-protocol")
+}
+
+// StripRuntimeDirectives removes internal runtime supervisor blocks (<tide-directive>,
+// <tide-protocol>, and injected <recalled> blocks) so they never cross the client boundary.
+// Clean strings return unchanged with zero allocation.
+func StripRuntimeDirectives(text string) string {
+	if !hasRuntimeDirectiveTag(text) {
+		return text
+	}
+	cleaned := runtimeDirectiveBlockRe.ReplaceAllString(text, "")
+	cleaned = runtimeDirectiveTrailingRe.ReplaceAllString(cleaned, "")
+	cleaned = runtimeRecalledBlockRe.ReplaceAllString(cleaned, "")
+	return strings.TrimRight(cleaned, " \t\r\n")
+}
+
+func messageNeedsDirectiveStrip(m *Message) bool {
+	if m == nil || m.Role == "system" {
+		return false
+	}
+	if hasRuntimeDirectiveTag(m.Content) {
+		return true
+	}
+	for i := range m.Parts {
+		if m.Parts[i].Type == PartTypeText && hasRuntimeDirectiveTag(m.Parts[i].Text) {
+			return true
+		}
+	}
+	return false
+}
+
+func stripMessageDirectives(m Message) (Message, bool) {
+	m.Content = StripRuntimeDirectives(m.Content)
+	if len(m.Parts) > 0 {
+		parts := make([]MessagePart, 0, len(m.Parts))
+		for _, p := range m.Parts {
+			if p.Type == PartTypeText {
+				p.Text = StripRuntimeDirectives(p.Text)
+				if strings.TrimSpace(p.Text) == "" {
+					continue
+				}
+			}
+			parts = append(parts, p)
+		}
+		m.Parts = parts
+	}
+	if m.Role == "assistant" &&
+		strings.TrimSpace(m.Content) == "" &&
+		len(m.Parts) == 0 &&
+		len(m.ToolCallIDs) == 0 &&
+		strings.TrimSpace(m.Reasoning) == "" &&
+		len(m.Attachments) == 0 {
+		return m, false
+	}
+	return m, true
+}
+
 func SilentReply(text string) bool {
 	return text != "" && silentReply.MatchString(text)
 }
@@ -722,6 +798,38 @@ func (e Event) ClientView() (Event, bool) {
 					}
 				}
 				msg.Parts = parts
+			}
+			e.Message = &msg
+		}
+	}
+	if (e.Type == EventAssistantMessage || e.Type == EventAssistantDelta) && e.Message != nil {
+		needsStrip := hasRuntimeDirectiveTag(e.Message.Content)
+		if !needsStrip {
+			for i := range e.Message.Parts {
+				if e.Message.Parts[i].Type == PartTypeText && hasRuntimeDirectiveTag(e.Message.Parts[i].Text) {
+					needsStrip = true
+					break
+				}
+			}
+		}
+		if needsStrip {
+			msg := *e.Message
+			msg.Content = StripRuntimeDirectives(msg.Content)
+			if len(msg.Parts) > 0 {
+				parts := make([]MessagePart, 0, len(msg.Parts))
+				for _, p := range msg.Parts {
+					if p.Type == PartTypeText {
+						p.Text = StripRuntimeDirectives(p.Text)
+						if strings.TrimSpace(p.Text) == "" {
+							continue
+						}
+					}
+					parts = append(parts, p)
+				}
+				msg.Parts = parts
+			}
+			if strings.TrimSpace(msg.Content) == "" && len(msg.Parts) == 0 && strings.TrimSpace(msg.Reasoning) == "" && len(msg.Attachments) == 0 {
+				return e, false
 			}
 			e.Message = &msg
 		}
@@ -819,20 +927,32 @@ func shownParts(parts []MessagePart) []MessagePart {
 // ClientMessages drops system messages from a transcript sent to a client
 // (snapshot rows carry no source to tell them apart, and none is a chat line).
 func ClientMessages(msgs []Message) []Message {
-	n := 0
+	dropOrDirty := 0
 	for i := range msgs {
-		if msgs[i].Role == "system" || msgs[i].Internal || (msgs[i].Role == "assistant" && SilentReply(msgs[i].Content)) {
-			n++
+		if msgs[i].Role == "system" ||
+			msgs[i].Internal ||
+			(msgs[i].Role == "assistant" && SilentReply(msgs[i].Content)) ||
+			messageNeedsDirectiveStrip(&msgs[i]) {
+			dropOrDirty++
 		}
 	}
-	if n == 0 {
+	if dropOrDirty == 0 {
 		return msgs
 	}
-	out := make([]Message, 0, len(msgs)-n)
+	out := make([]Message, 0, len(msgs))
 	for i := range msgs {
-		if msgs[i].Role != "system" && !msgs[i].Internal && !(msgs[i].Role == "assistant" && SilentReply(msgs[i].Content)) {
-			out = append(out, msgs[i])
+		if msgs[i].Role == "system" || msgs[i].Internal || (msgs[i].Role == "assistant" && SilentReply(msgs[i].Content)) {
+			continue
 		}
+		if messageNeedsDirectiveStrip(&msgs[i]) {
+			cleaned, keep := stripMessageDirectives(msgs[i])
+			if !keep {
+				continue
+			}
+			out = append(out, cleaned)
+			continue
+		}
+		out = append(out, msgs[i])
 	}
 	return out
 }

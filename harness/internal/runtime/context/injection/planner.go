@@ -228,7 +228,14 @@ func focusCandidates(idx *index.ToolIndex, model string) []Candidate {
 	}
 	named := append(slices.Clone(reserved), specs...)
 	disambiguateMCPAliases(named)
-	out := make([]Candidate, 0, len(specs))
+	out := make([]Candidate, 0, len(specs)+3)
+	for _, bs := range focusableBuiltins() {
+		fqn := bs.Name
+		short := strings.TrimPrefix(fqn, "context_builder.")
+		bs.Name = sanitizeToolName(fqn)
+		bs.Canonical = fqn
+		out = append(out, NewCandidate(bs, fqn, []string{"context_builder", short}, model))
+	}
 	for i, spec := range named[len(reserved):] {
 		out = append(out, NewCandidate(spec, fqns[i], idx.Get(fqns[i]).Tags, model))
 	}

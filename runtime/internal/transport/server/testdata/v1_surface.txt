@@ -227,6 +227,8 @@ field ContextCompactedEvent.cutoff_seq
 field ContextCompactedEvent.parent
 field ContextCompactedEvent.path
 field ContextCompactedEvent.seq
+field ContextCompactedEvent.summary
+field ContextCompactedEvent.tokens_before
 field ContextCompactedEvent.tokens_freed
 field ContextCompactedEvent.used_tokens
 field ContextCompactingEvent.agent
@@ -255,11 +257,15 @@ field ContextEvent.window_known
 field ContextWindow.available
 field ContextWindow.breakdown
 field ContextWindow.compact_at
+field ContextWindow.compacted_at
+field ContextWindow.compacted_at_seq
 field ContextWindow.compacting
 field ContextWindow.compactions
+field ContextWindow.cutoff_seq
 field ContextWindow.limit
 field ContextWindow.max_tokens
 field ContextWindow.ratio
+field ContextWindow.summary
 field ContextWindow.used_tokens
 field ContextWindow.window_known
 field Conversation.active_retry
@@ -803,6 +809,7 @@ field ToolProgressEvent.at
 field ToolProgressEvent.conversation
 field ToolProgressEvent.detail
 field ToolProgressEvent.id
+field ToolProgressEvent.intent
 field ToolProgressEvent.live_tokens
 field ToolProgressEvent.name
 field ToolProgressEvent.parent

@@ -124,3 +124,55 @@ func TestBgNotification_EmptyQueueSkipsInjection(t *testing.T) {
 		}
 	}
 }
+
+func TestBgNotification_DrainedMidTurnBetweenToolSteps(t *testing.T) {
+	app := realDispatchApp()
+	apps := &stubApps{app: app}
+	sess := newProjectingSessions("sess-mid")
+	addUser(t, sess, "sess-mid", "start dev server and verify")
+
+	notif := &fakeBgNotifier{queues: map[string][]runtime.BackgroundNotification{}}
+	cb, disp := buildRealBus(t, t.TempDir())
+
+	step := 0
+	var step1SawBg bool
+	lc := &funcChatLLM{fn: func(_ context.Context, req *llm.ChatRequest) (*llm.ChatResponse, error) {
+		step++
+		if step == 1 {
+			// Background task finishes while step 0 tool call is in flight:
+			notif.queues["sess-mid"] = []runtime.BackgroundNotification{
+				fakeBgNotification{text: "[BACKGROUND TASK READY] task_id=dev-3005 tool=bash.run elapsed=1.7s"},
+			}
+			return &llm.ChatResponse{
+				ToolCalls: []llm.ChatToolCall{{
+					ID:        "c1",
+					Name:      "filesystem.read",
+					Arguments: map[string]any{"path": "missing.txt"},
+				}},
+			}, nil
+		}
+		for _, m := range req.Messages {
+			if m.Role == "system" && strings.Contains(m.Content, "task_id=dev-3005") {
+				step1SawBg = true
+			}
+		}
+		return &llm.ChatResponse{Content: "all verified"}, nil
+	}}
+
+	e := newEngine(t, apps, sess, lc)
+	e.Context = cb
+	e.Dispatcher = disp
+	e.BackgroundNotifications = notif
+
+	if _, err := e.Run(context.Background(), runtime.TurnInput{
+		AppID: "rt3-app", SessionID: "sess-mid", UserID: "u",
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !step1SawBg {
+		t.Fatal("expected mid-turn background notification to be drained and delivered on step 1")
+	}
+	if rem := len(notif.DrainNotifications("sess-mid")); rem != 0 {
+		t.Fatalf("expected 0 remaining notifications at turn end, got %d", rem)
+	}
+}

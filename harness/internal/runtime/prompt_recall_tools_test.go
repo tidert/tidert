@@ -82,3 +82,121 @@ func TestPromptRecall_AToolResultBringsBackWhatWasSaidAboutItWithoutAsking(t *te
 		}
 	}
 }
+
+func TestPromptRecall_CumulativeCeilingCapsMultiToolRecallSnowballWithoutBreakingPromptCache(t *testing.T) {
+	tmp := t.TempDir()
+	for i := range 8 {
+		name := filepath.Join(tmp, "note_"+string(rune('a'+i))+".txt")
+		if err := os.WriteFile(name, []byte("Project reference "+string(rune('A'+i))+" details."), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sid := "sess-recall-cap"
+	sess := newProjectingSessions(sid)
+	addUser(t, sess, sid, "Earlier project history before compaction.")
+	if _, err := sess.AppendDurable(context.Background(), sessionstore.Event{
+		SessionID: sid,
+		Type:      sessionstore.EventContextCompacted,
+		CtxCompact: &sessionstore.ContextCompactPayload{
+			CutoffSeq: 1,
+			Strategy:  "summarize",
+			Summary:   "earlier project history",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	addUser(t, sess, sid, "inspect all eight project files sequentially")
+
+	var responses []*llm.ChatResponse
+	for i := range 8 {
+		responses = append(responses, &llm.ChatResponse{
+			ToolCalls: []llm.ChatToolCall{{
+				ID:        "call-" + string(rune('a'+i)),
+				Name:      "filesystem.read",
+				Arguments: map[string]any{"path": "note_" + string(rune('a'+i)) + ".txt"},
+			}},
+		})
+	}
+	responses = append(responses, &llm.ChatResponse{Content: "All inspected."})
+
+	lc := &stubLLM{responses: responses}
+	cb, disp := buildRealBus(t, tmp)
+	e := newEngine(t, &stubApps{app: realDispatchApp()}, sess, lc)
+	e.Context, e.Dispatcher = cb, disp
+	e.ModelWindowLookup = func(string) int { return 200_000 }
+	e.RecallMaxHits, e.RecallShare, e.RecallMaxBytes = 8, 0.05, 1200
+	e.RecallTotalMaxBytes = 1500
+	e.RecallOnTools, e.RecallToolMaxBytes, e.RecallQueryBytes = true, 700, 1000
+
+	hitCounter := uint64(10)
+	e.Recall = func(_, _ string, _ int) ([]runtime.RecallHit, bool) {
+		hitCounter++
+		return []runtime.RecallHit{{
+			Seq:     1,
+			Part:    int(hitCounter),
+			Session: "prior-" + string(rune('a'+int(hitCounter%26))),
+			Role:    "assistant",
+			Text:    strings.Repeat("archived context detail ", 16),
+		}}, true
+	}
+
+	if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify total recalled text across the final request strictly obeys RecallTotalMaxBytes (1500 bytes),
+	// AND every request starts byte-for-byte with the previous request (100% KV prompt-cache preservation).
+	lastReq := lc.allGots[len(lc.allGots)-1].Messages
+	totalRecalledBytes := 0
+	for _, m := range lastReq {
+		txt := m.Content
+		for _, p := range m.Parts {
+			txt += p.Text
+		}
+		if idx := strings.Index(txt, "<recalled>"); idx >= 0 {
+			totalRecalledBytes += len(txt[idx:])
+		}
+	}
+	if totalRecalledBytes == 0 || totalRecalledBytes > e.RecallTotalMaxBytes {
+		t.Fatalf("expected cumulative recalled bytes in (0, %d], got %d", e.RecallTotalMaxBytes, totalRecalledBytes)
+	}
+	for k := 1; k < len(lc.allGots); k++ {
+		prev, cur := lc.allGots[k-1].Messages, lc.allGots[k].Messages
+		for i := range prev {
+			if prev[i].Role != cur[i].Role || prev[i].Content != cur[i].Content {
+				t.Fatalf("step %d mutated message %d of step %d (prompt-cache break)", k, i, k-1)
+			}
+		}
+	}
+
+	// Now ask a direct user question whose answer was at seq=1 (the very start of history).
+	// Even after tool recalls saturated their 60% sub-budget, the reserved 40% user headroom
+	// MUST bring back the seq=1 answer verbatim!
+	firstTurnSecret := "Vault code from seq 1 is 9942-OMEGA."
+	e.Recall = func(_, query string, _ int) ([]runtime.RecallHit, bool) {
+		if strings.Contains(query, "vault code") {
+			return []runtime.RecallHit{{Seq: 1, Role: "user", Text: firstTurnSecret}}, true
+		}
+		return nil, true
+	}
+	lc.responses = append(lc.responses, &llm.ChatResponse{Content: "9942-OMEGA."})
+	addUser(t, sess, sid, "what was the vault code from the very beginning?")
+	if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	finalMsgs := lc.allGots[len(lc.allGots)-1].Messages
+	foundSecret := false
+	for _, m := range finalMsgs {
+		txt := m.Content
+		for _, p := range m.Parts {
+			txt += p.Text
+		}
+		if strings.Contains(txt, firstTurnSecret) {
+			foundSecret = true
+			break
+		}
+	}
+	if !foundSecret {
+		t.Fatalf("expected user question to recall seq=1 answer verbatim even after tool recall saturation")
+	}
+}
