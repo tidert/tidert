@@ -106,8 +106,11 @@ func (d *Daemon) resolveGatewayJWT(r *http.Request) string {
 			if tok, err := d.accessTokenForUser(r.Context(), uid); err == nil && tok != "" {
 				return tok
 			} else if err != nil {
-				d.gwJWTWarn("gateway JWT: account token refresh failed; using request bearer", "user_id", uid, "err", err.Error())
+				d.gwJWTWarn("gateway JWT: account token refresh failed", "user_id", uid, "err", err.Error())
 			}
+		}
+		if strings.HasPrefix(bearer, "eut_") {
+			return ""
 		}
 	}
 	if actor == "" {
@@ -135,6 +138,22 @@ func (d *Daemon) resolveGatewayJWT(r *http.Request) string {
 
 func (d *Daemon) accountGatewayTokens() bool {
 	return d != nil && d.cfg != nil && d.cfg.Auth.AccountGatewayTokens
+}
+
+func (d *Daemon) hasAccountSession(userID string) bool {
+	if userID == "" || userID == "anonymous" {
+		return false
+	}
+	if cachedAccessToken(userID) != "" {
+		return true
+	}
+	if key, ok := d.ensureSecretStore().get(userID, bgAuthApp, bgAuthGatewayKey); ok && strings.TrimSpace(key) != "" {
+		return true
+	}
+	if refresh, ok := d.ensureSecretStore().get(userID, bgAuthApp, bgAuthKey); ok && strings.TrimSpace(refresh) != "" {
+		return true
+	}
+	return false
 }
 
 func (d *Daemon) refreshURL() string {

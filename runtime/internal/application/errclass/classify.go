@@ -146,8 +146,8 @@ func Classify(err error) Info {
 	// credentials, often transient, so retried and then sent to the fallback.
 	case strings.Contains(low, "provider api error") && strings.Contains(low, "403"):
 		return Info{Error: "The AI provider refused the request. Retrying.", Code: "provider_refused", Category: "provider", Retry: true, Detail: detail}
-	case anyOf(low, "401", "unauthorized", "invalid api key", "api key", "token expired", "forbidden", "403", "authentication"):
-		return Info{Error: "Authentication failed. Check your API key or token.", Code: "auth_error", Category: "auth", Retry: false, Detail: detail}
+	case anyOf(low, "401", "unauthorized", "unauthenticated", "invalid_token", "invalid token", "invalid api key", "api key", "token expired", "forbidden", "403", "authentication"):
+		return Info{Error: "Authentication failed. Sign in again or check your API key.", Code: "auth_error", Category: "auth", Retry: false, Detail: detail}
 	case anyOf(low, "rate limit", "429", "too many requests", "throttl"):
 		return Info{Error: "Rate limited by the provider. Please wait a moment.", Code: "rate_limited", Category: "rate_limit", Retry: true, Detail: detail}
 	case anyOf(low, "context length", "context window", "maximum context", "token limit", "too long"):
