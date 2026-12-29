@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/application/toolname"
 )
@@ -298,6 +299,14 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 		}
 		if view.CtxCompact.TokensFreed > 0 {
 			out["tokens_freed"] = view.CtxCompact.TokensFreed
+		}
+		if view.CtxCompact.CutoffSeq > 0 {
+			if view.CtxCompact.TokensBefore > 0 {
+				out["tokens_before"] = view.CtxCompact.TokensBefore
+			}
+			if clean := strings.TrimSpace(contextcompact.UnframeSummary(view.CtxCompact.Summary)); clean != "" {
+				out["summary"] = clean
+			}
 		}
 		return "context.compacted", out, true
 	case sessionstore.EventCostUpdate, sessionstore.EventTokenUsage:

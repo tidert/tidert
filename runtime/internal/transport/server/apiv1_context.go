@@ -4,6 +4,9 @@ import (
 	"math"
 	"net/http"
 
+	"strings"
+
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
 	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
@@ -64,6 +67,12 @@ func (d *Daemon) v1GetContext(w http.ResponseWriter, r *http.Request) {
 	if b, ok := c["breakdown"]; ok {
 		out["breakdown"] = b
 	}
+	if !d.appHidesWork(snap.AppID) && snap.ContextCompaction != nil && snap.ContextCompaction.CutoffSeq > 0 {
+		out["cutoff_seq"] = snap.ContextCompaction.CutoffSeq
+		if clean := strings.TrimSpace(contextcompact.UnframeSummary(snap.ContextCompaction.Summary)); clean != "" {
+			out["summary"] = clean
+		}
+	}
 	v1OK(w, http.StatusOK, out)
 }
 
@@ -119,6 +128,12 @@ func (d *Daemon) v1ContextWindowFor(r *http.Request, snap sessionstore.SessionSn
 	}
 	if b, ok := c["breakdown"]; ok && b != nil {
 		out["breakdown"] = b
+	}
+	if !d.appHidesWork(snap.AppID) && snap.ContextCompaction != nil && snap.ContextCompaction.CutoffSeq > 0 {
+		out["cutoff_seq"] = snap.ContextCompaction.CutoffSeq
+		if clean := strings.TrimSpace(contextcompact.UnframeSummary(snap.ContextCompaction.Summary)); clean != "" {
+			out["summary"] = clean
+		}
 	}
 	return out
 }

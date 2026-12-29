@@ -156,6 +156,11 @@ func frameHandoff(recap string) string {
 	return compactionIntro + "\n\n<recap>\n" + strings.TrimSpace(recap) + "\n</recap>\n\n" + compactionOutro
 }
 
+// UnframeSummary extracts the clean Markdown handoff body from a framed compaction checkpoint.
+func UnframeSummary(s string) string {
+	return unframeHandoff(s)
+}
+
 // unframeHandoff takes a recap out of its frame. One without a frame is returned as it is: its text may quote the markers.
 func unframeHandoff(s string) string {
 	const open, closeTag = "<recap>", "</recap>"

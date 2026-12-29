@@ -258,15 +258,6 @@ func (m *summaryMaintainer) prepare(sid string) {
 	}
 	keepRecent := contextcompact.KeepRecentOrDefault(keep)
 
-	for i := len(snap.Messages) - 1; i >= 0; i-- {
-		if snap.Messages[i].Role == "user" {
-			if minKeep := len(snap.Messages) - i; keepRecent < minKeep {
-				keepRecent = minKeep
-			}
-			break
-		}
-	}
-
 	if cc := snap.ContextCompaction; cc != nil && cc.Recover {
 		m.recoverFromLog(sid, snap, cfg, brain, agentID, byok)
 		return
@@ -275,8 +266,30 @@ func (m *summaryMaintainer) prepare(sid string) {
 		return
 	}
 
+	window := m.compactor.windowOf(brain, cfg, snap)
+	minGain := 1
+	if window > 0 {
+		minGain = max(int(float64(contextLimit(cfg, window))*autoGainShare), 1)
+	}
+	lastUser := lastUserMessageIndex(snap.Messages)
+	pinSingleTurn := m.compactor.pin
+	if !pinSingleTurn && lastUser >= 0 {
+		beforeUserTokens := 0
+		if lastUser > 0 {
+			beforeUserTokens = messageTokens(snap.Messages[:lastUser], brain.Model)
+		}
+		if beforeUserTokens < minGain {
+			pinSingleTurn = true
+		}
+	}
+	if !pinSingleTurn && lastUser >= 0 {
+		if minKeep := len(snap.Messages) - lastUser; keepRecent < minKeep {
+			keepRecent = minKeep
+		}
+	}
+
 	cut := contextcompact.SafeSplitIndexBudget(snap.Messages, keepRecent, contextMessageBudget(cfg, brain, snap, m.compactor.modelWindow), brain.Model)
-	if lastUser := lastUserMessageIndex(snap.Messages); lastUser >= 0 && cut > lastUser {
+	if !pinSingleTurn && lastUser >= 0 && cut > lastUser {
 		cut = lastUser
 	}
 	if cut == 0 {

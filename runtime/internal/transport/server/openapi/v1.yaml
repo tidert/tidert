@@ -757,6 +757,12 @@ components:
         compacting:
           type: boolean
           description: A compaction runs now.
+        cutoff_seq:
+          type: integer
+          description: Sequence number up to which earlier events were compacted.
+        summary:
+          type: string
+          description: Active compaction handoff summary covering events up to `cutoff_seq`.
         breakdown:
           type: object
           description: What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it.
@@ -2797,6 +2803,12 @@ components:
         tokens_freed:
           description: How many tokens the compaction took out of the context.
           type: integer
+        tokens_before:
+          description: The size of the context before the compaction, in tokens.
+          type: integer
+        summary:
+          description: Clean handoff summary produced by the compaction.
+          type: string
     ConversationUpdatedEvent:
       type: object
       description: The conversation got a title.
@@ -6167,6 +6179,12 @@ paths:
                   compactions:
                     description: How many times the history was compacted.
                     type: integer
+                  cutoff_seq:
+                    description: Sequence number up to which earlier events were compacted.
+                    type: integer
+                  summary:
+                    description: Active compaction handoff summary covering events up to `cutoff_seq`.
+                    type: string
                   breakdown:
                     type: [object, 'null']
                     description: What fills the context, by part. `null` until it was measured.

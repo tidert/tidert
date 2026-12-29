@@ -2665,22 +2665,41 @@ impl AppState {
             }
             "context.compacted" if !is_subagent_frame => {
                 self.compacting_context = false;
-                if let Some(used) = env.data.get("used_tokens").and_then(Value::as_u64) {
-                    let mut cw = self.context_window.clone().unwrap_or_default();
-                    cw.used_tokens = used;
-                    cw.compactions += 1;
-                    cw.compacting = false;
-                    self.context_window = Some(cw);
-                }
-                let freed = env
+                let cutoff = env
                     .data
-                    .get("tokens_freed")
+                    .get("cutoff_seq")
                     .and_then(Value::as_u64)
                     .unwrap_or(0);
-                if freed > 0 {
-                    self.set_notice(format!("Context compacted (-{} tok)", format_tokens(freed)));
+                if cutoff == 0 {
+                    if let Some(ref mut cw) = self.context_window {
+                        cw.compacting = false;
+                    }
                 } else {
-                    self.set_notice("Context compacted");
+                    if let Some(used) = env.data.get("used_tokens").and_then(Value::as_u64) {
+                        let mut cw = self.context_window.clone().unwrap_or_default();
+                        cw.used_tokens = used;
+                        let denom = cw.limit.or(cw.max_tokens).unwrap_or(0);
+                        if denom > 0 {
+                            cw.available = Some(denom.saturating_sub(used));
+                            cw.ratio = Some((used as f64) / (denom as f64));
+                        }
+                        cw.compactions += 1;
+                        cw.compacting = false;
+                        self.context_window = Some(cw);
+                    } else if let Some(ref mut cw) = self.context_window {
+                        cw.compactions += 1;
+                        cw.compacting = false;
+                    }
+                    let freed = env
+                        .data
+                        .get("tokens_freed")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    if freed > 0 {
+                        self.set_notice(format!("Context compacted (-{} tok)", format_tokens(freed)));
+                    } else {
+                        self.set_notice("Context compacted");
+                    }
                 }
             }
             "usage.updated" if !is_subagent_frame => {
