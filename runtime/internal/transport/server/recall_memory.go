@@ -279,7 +279,19 @@ func (r *recallService) observe(ev sessionstore.Event) {
 }
 
 func (r *recallService) search(sid, query string, k int) ([]harness.RecallHit, bool) {
-	found, ready := r.mem.Search(sid, query, k)
+	return r.searchBefore(sid, query, k, 0)
+}
+
+func (r *recallService) searchBefore(sid, query string, k int, beforeSeq uint64) ([]harness.RecallHit, bool) {
+	var (
+		found []recall.Result
+		ready bool
+	)
+	if beforeSeq > 0 {
+		found, ready = r.mem.SearchBefore(sid, query, k, beforeSeq)
+	} else {
+		found, ready = r.mem.Search(sid, query, k)
+	}
 	if !ready {
 		r.warm(sid)
 		return nil, false

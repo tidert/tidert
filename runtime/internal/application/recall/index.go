@@ -91,7 +91,21 @@ func (ix *Index) Add(docs ...Doc) {
 	}
 }
 
+func termQueryWeight(t string) float64 {
+	if strings.HasPrefix(t, "@c_") {
+		return 0.55
+	}
+	if len(t) >= 3 && strings.ContainsAny(t, ".-_") {
+		return 2.40
+	}
+	return 1.0
+}
+
 func (ix *Index) Lexical(query string, k int) []Hit {
+	return ix.LexicalFiltered(query, k, nil)
+}
+
+func (ix *Index) LexicalFiltered(query string, k int, allow func(doc int) bool) []Hit {
 	ix.mu.RLock()
 	defer ix.mu.RUnlock()
 	n := len(ix.docs)
@@ -121,9 +135,12 @@ func (ix *Index) Lexical(query string, k int) []Hit {
 			continue
 		}
 		df := float64(len(plist))
-		idf := math.Log(1 + (float64(n)-df+0.5)/(df+0.5))
+		idf := math.Log(1+(float64(n)-df+0.5)/(df+0.5)) * termQueryWeight(t)
 		c0, c1 := k1*(1-b), k1*b/avg
 		for _, p := range plist {
+			if allow != nil && !allow(int(p.doc)) {
+				continue
+			}
 			f := float64(p.tf)
 			if scores[p.doc] == 0 {
 				touched = append(touched, p.doc)

@@ -376,3 +376,122 @@ func TestPromptRecall_GiantMultiChunkToolDumpNeverCrowdsOutEarlyUserFact(t *test
 		t.Fatalf("expected single tool message to occupy at most 3 recall slots, got %d:\n%s", cnt, lc.recalled[0])
 	}
 }
+
+func TestPromptRecall_MultiPartChunkNeverBlocksSiblingPartsDuplicatesAreFilteredAndUserQuestionsNeverStarve(t *testing.T) {
+	sid := "sess-recall-multipart-no-starve"
+	sess := newProjectingSessions(sid)
+
+	// Pre-compaction messages at seq 1..3:
+	addUser(t, sess, sid, "analyze nzela.dev, digitorn.ai, and tidert.com")
+	seedLongConversation(t, sess, sid, 20, "ack")
+	if _, err := sess.AppendDurable(context.Background(), sessionstore.Event{
+		SessionID: sid,
+		Type:      sessionstore.EventContextCompacted,
+		CtxCompact: &sessionstore.ContextCompactPayload{
+			CutoffSeq: 20,
+			Strategy:  "summarize",
+			Summary:   "earlier site reviews compacted",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	dupEpisodeText := "Consolidated episode recap: authentication runs via id.nzela.dev OIDC PKCE."
+	digitornPart0 := "Digitorn slogans: One person. A team of AI agents. One workspace. / You approve, it delivers."
+	digitornPart1 := "Digitorn anti-assistant table: Attend votre message vs Demarre chaque matin. Agent: Sarah."
+	digitornPart2 := "Observation finale: Digitorn rappelle l'approche agentique de nzela.dev."
+	tidertPart0 := "TideRT hero tagline on tidert.com: A framework gives you the loop. Production needs the rest."
+	tidertPart2 := "Stack table: Nzela Code (nzela.dev) runs atop TideRT (tidert.com)."
+
+	lc := &recallLLM{ceilingLLM: ceilingLLM{lastAsk: "?"}}
+	e := newEngine(t, &stubApps{app: realDispatchApp()}, sess, lc)
+	e.ModelWindowLookup = func(string) int { return 100_000 }
+	e.PromptCounter = &fakeTokenizer{}
+	// Tight cumulative cap (1800 bytes / 1.5% share) so Turn 1 + Turn 2 saturate the nominal pool,
+	// proving that Turn 3 and Turn 4 direct user questions STILL recall via the guaranteed user floor!
+	e.RecallMaxHits, e.RecallShare, e.RecallMaxBytes = 8, 0.015, 1400
+	e.RecallTotalMaxBytes = 1800
+
+	e.Recall = func(_, query string, _ int) ([]runtime.RecallHit, bool) {
+		switch {
+		case strings.Contains(query, "nzela.dev"):
+			return []runtime.RecallHit{
+				{Seq: 2, Part: 0, Role: "assistant", Text: "Nzela positioning: AI gateway for developers and apps in Africa. Header: X-Title.", Score: 10},
+				// Three identical compaction episodes at different seq numbers: must appear only ONCE!
+				{Seq: 12, Part: 0, Role: "episode", Text: dupEpisodeText, Score: 9},
+				{Seq: 15, Part: 0, Role: "episode", Text: dupEpisodeText, Score: 8.9},
+				{Seq: 18, Part: 0, Role: "episode", Text: dupEpisodeText, Score: 8.8},
+				// Trailing parts of multi-part seq=4 (digitorn) and seq=6 (tidert) that happened to mention nzela.dev:
+				{Seq: 4, Part: 2, Role: "assistant", Text: digitornPart2, Score: 6},
+				{Seq: 6, Part: 2, Role: "assistant", Text: tidertPart2, Score: 5.5},
+			}, true
+		case strings.Contains(query, "budget filler"):
+			return []runtime.RecallHit{
+				{Seq: 8, Part: 0, Role: "assistant", Text: strings.Repeat("archived architecture benchmark detail ", 22), Score: 9},
+			}, true
+		case strings.Contains(query, "digitorn.ai"):
+			return []runtime.RecallHit{
+				{Seq: 4, Part: 0, Role: "assistant", Text: digitornPart0, Score: 12},
+				{Seq: 4, Part: 1, Role: "assistant", Text: digitornPart1, Score: 11},
+				{Seq: 4, Part: 2, Role: "assistant", Text: digitornPart2, Score: 7},
+			}, true
+		case strings.Contains(query, "tidert.com"):
+			return []runtime.RecallHit{
+				{Seq: 6, Part: 0, Role: "assistant", Text: tidertPart0, Score: 14},
+				{Seq: 6, Part: 2, Role: "assistant", Text: tidertPart2, Score: 6},
+			}, true
+		}
+		return nil, true
+	}
+
+	questions := []string{
+		"what did you read on nzela.dev?",
+		"check budget filler notes",
+		"on digitorn.ai what were the two slogans, table, and Sarah?",
+		"on tidert.com what was the exact hero phrase?",
+	}
+	for _, q := range questions {
+		addUser(t, sess, sid, q)
+		if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(lc.requests) != 4 {
+		t.Fatalf("got %d LLM calls, want 4", len(lc.requests))
+	}
+
+	// 1. Every request must preserve the exact prefix of the previous request (zero KV prompt-cache invalidation).
+	for k := 1; k < len(lc.requests); k++ {
+		prev, cur := lc.requests[k-1], lc.requests[k]
+		for i := range prev {
+			if prev[i] != cur[i] {
+				t.Fatalf("turn %d mutated message %d of turn %d (prompt-cache break)", k+1, i, k)
+			}
+		}
+	}
+
+	// 2. Duplicate compaction episodes on Turn 1 must be deduplicated to a single entry.
+	turn1Req := strings.Join(lc.requests[0], "\n")
+	if c := strings.Count(turn1Req, dupEpisodeText); c != 1 {
+		t.Fatalf("expected duplicate episode text to appear once on turn 1, got %d:\n%s", c, lc.recalled[0])
+	}
+
+	// 3. Turn 3 (digitorn.ai) must recall BOTH Part 0 (slogans) and Part 1 (table + Sarah),
+	// even though Part 2 of seq=4 was recalled on Turn 1 AND nominal TotalMaxBytes was saturated on Turn 2!
+	finalReq := strings.Join(lc.requests[3], "\n")
+	if !strings.Contains(finalReq, digitornPart0) || !strings.Contains(finalReq, digitornPart1) {
+		t.Fatalf("expected both Part 0 (slogans) and Part 1 (Sarah) of seq=4 to be recalled on Turn 3:\n%s", finalReq)
+	}
+	if c := strings.Count(finalReq, digitornPart2); c != 1 {
+		t.Fatalf("expected already-recalled Part 2 of seq=4 not to be duplicated, count=%d", c)
+	}
+
+	// 4. Turn 4 (tidert.com) must recall Part 0 ("A framework gives you the loop...") without starving on no_room!
+	if !strings.Contains(finalReq, tidertPart0) {
+		t.Fatalf("expected Part 0 of seq=6 (tidert.com hero tagline) to be recalled on Turn 4 without no_room starvation:\n%s", finalReq)
+	}
+	if c := strings.Count(finalReq, tidertPart2); c != 1 {
+		t.Fatalf("expected already-recalled Part 2 of seq=6 not to be duplicated, count=%d", c)
+	}
+}

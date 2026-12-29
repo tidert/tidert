@@ -412,7 +412,7 @@ func (dv *diskVectors) addBatch(unitIDs []uint32, vecs [][]float32) {
 	}
 }
 
-func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int) []Hit {
+func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func(doc int) bool) []Hit {
 	q, ok := quantizeInt8(queryVec)
 	if !ok || k <= 0 {
 		return nil
@@ -426,6 +426,9 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int) []Hit {
 	hits := make([]Hit, 0, min(k*2, len(dv.unitIDs)))
 	for idx, uid := range dv.unitIDs {
 		if int(uid) >= maxUnit {
+			continue
+		}
+		if allow != nil && !allow(int(uid)) {
 			continue
 		}
 		base := idx * dim

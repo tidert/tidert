@@ -167,15 +167,27 @@ func Build(h harness.Host) (harness.Harness, error) {
 			md.History = &meta.HistoryRecall{Reader: transcriptFunc(hr.Transcript), MaxHits: hr.MaxHits, SnippetSize: hr.SnippetSize, ReadChars: hr.ReadChars}
 		}
 	}
-	if rc := h.Recall; rc != nil && rc.Search != nil {
+	if rc := h.Recall; rc != nil && (rc.Search != nil || rc.SearchBefore != nil) {
 		search := rc.Search
-		eng.Recall = func(sessionID, query string, k int) ([]runtime.RecallHit, bool) {
-			hits, ready := search(sessionID, query, k)
-			out := make([]runtime.RecallHit, len(hits))
-			for i, x := range hits {
-				out[i] = runtime.RecallHit{Session: x.Session, Seq: x.Seq, Part: x.Part, Time: x.Time, Role: x.Role, Text: x.Text, Score: x.Score}
+		if search != nil {
+			eng.Recall = func(sessionID, query string, k int) ([]runtime.RecallHit, bool) {
+				hits, ready := search(sessionID, query, k)
+				out := make([]runtime.RecallHit, len(hits))
+				for i, x := range hits {
+					out[i] = runtime.RecallHit{Session: x.Session, Seq: x.Seq, Part: x.Part, Time: x.Time, Role: x.Role, Text: x.Text, Score: x.Score}
+				}
+				return out, ready
 			}
-			return out, ready
+		}
+		if searchBefore := rc.SearchBefore; searchBefore != nil {
+			eng.RecallBefore = func(sessionID, query string, k int, beforeSeq uint64) ([]runtime.RecallHit, bool) {
+				hits, ready := searchBefore(sessionID, query, k, beforeSeq)
+				out := make([]runtime.RecallHit, len(hits))
+				for i, x := range hits {
+					out[i] = runtime.RecallHit{Session: x.Session, Seq: x.Seq, Part: x.Part, Time: x.Time, Role: x.Role, Text: x.Text, Score: x.Score}
+				}
+				return out, ready
+			}
 		}
 		eng.RecallMaxHits, eng.RecallShare, eng.RecallMaxBytes = rc.MaxHits, rc.Share, rc.MaxBytes
 		eng.RecallTotalMaxBytes = rc.TotalMax

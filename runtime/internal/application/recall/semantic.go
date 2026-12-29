@@ -4,6 +4,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 )
 
 // ExactCodeAnalyzer tokenizes passages for high-precision lexical, morphological,
@@ -51,15 +52,32 @@ func isTokenRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
-// scanTokens extracts folded tokens and camelCase / letter-digit sub-parts in one linear pass.
+func isCompoundConnector(r rune) bool {
+	return r == '.' || r == '-' || r == '_'
+}
+
+func hasASCIILetter(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'a' && s[i] <= 'z' {
+			return true
+		}
+	}
+	return false
+}
+
+// scanTokens extracts folded tokens, camelCase / letter-digit sub-parts, and
+// compound domain/header/code identifiers (such as tidert.com, digitorn.ai,
+// api.nzela.dev, x-title, mcp-routes.ts) in one linear pass.
 func scanTokens(s string) []string {
 	if s == "" {
 		return nil
 	}
-	out := make([]string, 0, 24)
+	out := make([]string, 0, 28)
 	var full strings.Builder
 	var sub strings.Builder
+	var compound strings.Builder
 	var subs []string
+	compoundParts := 0
 	prevClass := 0 // 0=none, 1=lower, 2=upper, 3=digit
 
 	flushSub := func() {
@@ -82,14 +100,46 @@ func scanTokens(s string) []string {
 				}
 			}
 		}
+		compound.WriteString(whole)
+		compoundParts++
 		full.Reset()
 		subs = subs[:0]
 		prevClass = 0
 	}
+	flushCompound := func() {
+		if compoundParts >= 2 && compound.Len() <= 64 {
+			comp := compound.String()
+			out = append(out, comp)
+			// For multi-level hostnames like api.nzela.dev or www.tidert.com,
+			// also emit the base two-label domain (nzela.dev, tidert.com).
+			if strings.Count(comp, ".") >= 2 && !strings.ContainsAny(comp, "-_") {
+				lastDot := strings.LastIndexByte(comp, '.')
+				if lastDot > 0 {
+					prevDot := strings.LastIndexByte(comp[:lastDot], '.')
+					if prevDot >= 0 {
+						base := comp[prevDot+1:]
+						if len(base) >= 4 && hasASCIILetter(base) {
+							out = append(out, base)
+						}
+					}
+				}
+			}
+		}
+		compound.Reset()
+		compoundParts = 0
+	}
 
-	for _, r := range s {
+	for i, r := range s {
 		if !isTokenRune(r) {
 			flushFull()
+			if isCompoundConnector(r) && compound.Len() > 0 {
+				next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):])
+				if next != utf8.RuneError && isTokenRune(next) {
+					compound.WriteRune(r)
+					continue
+				}
+			}
+			flushCompound()
 			continue
 		}
 		cls := 1
@@ -110,6 +160,7 @@ func scanTokens(s string) []string {
 		prevClass = cls
 	}
 	flushFull()
+	flushCompound()
 	return out
 }
 
@@ -118,9 +169,10 @@ func stemFREN(w string) string {
 	if n <= 4 {
 		return w
 	}
-	// Do not stem pure numbers or hex/alphanumeric codes containing digits.
+	// Do not stem pure numbers, alphanumeric codes with digits, or compound domains/identifiers.
 	for i := 0; i < n; i++ {
-		if w[i] >= '0' && w[i] <= '9' {
+		c := w[i]
+		if (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' {
 			return w
 		}
 	}
@@ -256,9 +308,13 @@ var rawConceptClusters = map[string][]string{
 		"facture", "factures", "invoice", "invoices", "billing", "facturation", "payment", "payments",
 		"paiement", "paiements", "reglement", "payer", "pay", "paid", "paye", "refund", "refunded",
 		"remboursement", "rembourser", "discount", "remise", "reduction", "commission", "fee", "fees",
-		"frais", "wallet", "solde", "balance", "credit", "credits", "recharge", "recharger", "topup",
+		"frais", "wallet", "portefeuille", "solde", "balance", "credit", "credits", "recharge", "recharger", "topup",
 		"abonnement", "subscription", "budget", "montant", "amount", "devise", "currency",
 		"xaf", "xof", "fcfa", "eur", "euro", "euros", "usd", "dollar", "dollars",
+	},
+	"@c_ai_inference": {
+		"gateway", "passerelle", "inference", "llm", "openai", "anthropic", "completion", "completions",
+		"embeddings", "failover", "routage", "routing",
 	},
 	"@c_payment_method": {
 		"orangemoney", "orange", "mtn", "momo", "mobilemoney", "mobile", "stripe", "card", "carte",

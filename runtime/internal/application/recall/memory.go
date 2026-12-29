@@ -587,10 +587,18 @@ func (m *Memory) scheduleEmbeddings(sm *sessionMemory) {
 }
 
 func (m *Memory) Search(sid, query string, k int) ([]Result, bool) {
-	return m.SearchExcept(sid, query, k, "")
+	return m.searchInternal(sid, query, k, "", "", 0)
+}
+
+func (m *Memory) SearchBefore(sid, query string, k int, beforeSeq uint64) ([]Result, bool) {
+	return m.searchInternal(sid, query, k, "", sid, beforeSeq)
 }
 
 func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result, bool) {
+	return m.searchInternal(key, query, k, except, "", 0)
+}
+
+func (m *Memory) searchInternal(key, query string, k int, except string, beforeSession string, beforeSeq uint64) ([]Result, bool) {
 	sm := m.session(key, false)
 	if sm == nil {
 		return nil, false
@@ -622,12 +630,28 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 	if n == 0 || k <= 0 {
 		return nil, true
 	}
+	var allow func(doc int) bool
+	if except != "" || beforeSeq > 0 {
+		allow = func(doc int) bool {
+			if doc < 0 || doc >= len(sm.units) {
+				return false
+			}
+			u := &sm.units[doc]
+			if except != "" && u.session == except {
+				return false
+			}
+			if beforeSeq > 0 && u.session == beforeSession && u.seq >= beforeSeq {
+				return false
+			}
+			return true
+		}
+	}
 	depth := max(k*4, 64)
-	ownHits := sm.own.Lexical(query, depth)
-	ctxHits := sm.ctx.Lexical(query, depth)
+	ownHits := pruneLexicalTail(sm.own.LexicalFiltered(query, depth, allow))
+	ctxHits := pruneLexicalTail(sm.ctx.LexicalFiltered(query, depth, allow))
 	var denseHits []Hit
 	if len(qVec) > 0 && sm.vecs != nil {
-		denseHits = sm.vecs.search(qVec, n, depth)
+		denseHits = sm.vecs.search(qVec, n, depth, allow)
 	}
 
 	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units,
@@ -635,6 +659,7 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 		weightedHits{weight: 0.85, hits: ctxHits},
 		weightedHits{weight: 1.10, hits: denseHits},
 	)
+	fused = expandCoherentNeighbors(fused, sm.units, allow)
 
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
@@ -644,7 +669,7 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 		if h.Doc < 0 || h.Doc >= len(sm.units) {
 			continue
 		}
-		if except != "" && sm.units[h.Doc].session == except {
+		if allow != nil && !allow(h.Doc) {
 			continue
 		}
 		out = append(out, Result{Unit: sm.unitOf(h.Doc), Score: h.Score})
@@ -687,6 +712,100 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 		return out[i].Doc > out[j].Doc
 	})
 	return out
+}
+
+// pruneLexicalTail drops low-BM25 tail candidates before rank-only RRF fusion so
+// unrelated passages matching a single generic word do not receive near-top RRF scores.
+func pruneLexicalTail(hits []Hit) []Hit {
+	if len(hits) <= 2 || hits[0].Score <= 0 {
+		return hits
+	}
+	top := hits[0].Score
+	for i := 1; i < len(hits); i++ {
+		minRatio := 0.24
+		if i < 8 {
+			minRatio = 0.12
+		}
+		if hits[i].Score < top*minRatio {
+			return hits[:i]
+		}
+	}
+	return hits
+}
+
+// expandCoherentNeighbors prunes weak RRF stragglers and brings along immediate
+// sibling parts (and part 0 heading) of top user/assistant multi-part hits so
+// split answers (such as a heading/tagline in Part 0 and a comparison table in Part 1)
+// are never amputated across 800-byte chunk boundaries.
+func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int) bool) []Hit {
+	if len(fused) == 0 {
+		return nil
+	}
+	top := fused[0].Score
+	if top > 0 && len(fused) > 6 {
+		for i := 6; i < len(fused); i++ {
+			if fused[i].Score < top*0.44 {
+				fused = fused[:i]
+				break
+			}
+		}
+	}
+	primaryCount := min(3, len(fused))
+	var primaries [3]Hit
+	copy(primaries[:primaryCount], fused[:primaryCount])
+
+	idxByDoc := make(map[int]int, len(fused)+6)
+	for i, h := range fused {
+		idxByDoc[h.Doc] = i
+	}
+	boost := func(doc int, minScore float64) {
+		if allow != nil && !allow(doc) {
+			return
+		}
+		if pos, exists := idxByDoc[doc]; exists {
+			if fused[pos].Score < minScore {
+				fused[pos].Score = minScore
+			}
+			return
+		}
+		idxByDoc[doc] = len(fused)
+		fused = append(fused, Hit{Doc: doc, Score: minScore})
+	}
+
+	changed := false
+	for i := 0; i < primaryCount; i++ {
+		p := primaries[i]
+		if p.Doc < 0 || p.Doc >= len(units) {
+			continue
+		}
+		u := units[p.Doc]
+		if u.roleCode != roleCodeUser && u.roleCode != roleCodeAssistant {
+			continue
+		}
+		if prev := p.Doc - 1; prev >= 0 && units[prev].session == u.session && units[prev].seq == u.seq {
+			boost(prev, p.Score*0.91)
+			changed = true
+		}
+		if next := p.Doc + 1; next < len(units) && units[next].session == u.session && units[next].seq == u.seq {
+			boost(next, p.Score*0.90)
+			changed = true
+		}
+		if u.part > 1 {
+			if head := p.Doc - int(u.part); head >= 0 && units[head].session == u.session && units[head].seq == u.seq && units[head].part == 0 {
+				boost(head, p.Score*0.86)
+				changed = true
+			}
+		}
+	}
+	if changed {
+		sort.Slice(fused, func(i, j int) bool {
+			if fused[i].Score != fused[j].Score {
+				return fused[i].Score > fused[j].Score
+			}
+			return fused[i].Doc > fused[j].Doc
+		})
+	}
+	return fused
 }
 
 func (m *Memory) Stats(sid string) (units int, upTo uint64, ready bool) {

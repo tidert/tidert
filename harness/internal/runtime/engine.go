@@ -93,6 +93,7 @@ type Engine struct {
 	PromptCounter              PromptCounter
 	MessageFramePrior          int
 	Recall                     Recaller
+	RecallBefore               RecallerBefore
 	RecallMaxHits              int
 	RecallShare                float64
 	RecallMaxBytes             int

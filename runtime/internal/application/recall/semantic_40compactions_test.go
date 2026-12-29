@@ -291,3 +291,174 @@ func TestSemanticMemory_45CompactionsMonthsLongSessionZeroWordOverlapAndZeroRAMS
 		t.Fatalf("expected persisted recall.vec to avoid re-embedding passages on restart, got %d new embed calls", deltaCalls)
 	}
 }
+
+func TestSemanticMemory_CompoundDomainsHeadersAndMultiPartCoherence(t *testing.T) {
+	root := t.TempDir()
+	paths := sessionstore.NewPaths(root)
+	flusher, err := sessionstore.NewDiskFlusher(sessionstore.DiskFlusherConfig{
+		Paths:         paths,
+		FlushInterval: 5 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("NewDiskFlusher: %v", err)
+	}
+	if err := flusher.Start(); err != nil {
+		t.Fatalf("flusher.Start: %v", err)
+	}
+	defer func() {
+		sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = flusher.Stop(sctx)
+	}()
+
+	bus, err := sessionstore.NewBus(sessionstore.BusConfig{Paths: paths, Flusher: flusher})
+	if err != nil {
+		t.Fatalf("NewBus: %v", err)
+	}
+	if err := bus.Start(context.Background()); err != nil {
+		t.Fatalf("bus.Start: %v", err)
+	}
+	defer func() {
+		sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = bus.Stop(sctx)
+	}()
+
+	sid := "compound-and-coherence"
+	ctx := context.Background()
+	appendMsg := func(role, text string) uint64 {
+		seq, err := bus.AppendDurable(ctx, sessionstore.Event{
+			SessionID: sid,
+			AppID:     "tidecode",
+			UserID:    "u-paul",
+			Type: func() sessionstore.EventType {
+				if role == "user" {
+					return sessionstore.EventUserMessage
+				}
+				return sessionstore.EventAssistantMessage
+			}(),
+			Message: &sessionstore.MessagePayload{Role: role, Content: text},
+		})
+		if err != nil {
+			t.Fatalf("AppendDurable: %v", err)
+		}
+		return seq
+	}
+
+	seqNzela := appendMsg("assistant", strings.Join([]string{
+		"Voila ce qu'il y a sur nzela.dev :",
+		"Positionnement : AI gateway for developers and apps in Africa. Paid in Mobile Money.",
+		"C'est une plateforme d'inference unifiee pensee pour l'Afrique, facturee en monnaie locale.",
+		"Deux produits, un portefeuille partage :",
+		"- Nzela API (api.nzela.dev/v1) : passerelle d'inference basse latence avec attribution X-Title pour le suivi de depense par application.",
+		"- Nzela Code (code.nzela.dev) : l'agent de codage branche sur le meme Nzela ID et le meme solde prepaye.",
+	}, "\n\n"))
+
+	// Multi-part (>800 bytes) digitorn.ai message: slogans in Part 0, table + Sarah in Part 1.
+	digitornPart0 := strings.Join([]string{
+		"Voila ce qu'il y a sur digitorn.ai :",
+		"## Digitorn - The workspace for AI agents",
+		"Positionnement : pas un chatbot, une equipe d'agents IA qui travaille tous les jours dans vos outils B2B.",
+		"Slogan : \"One person. A team of AI agents. One workspace.\" / \"You approve, it delivers.\"",
+		strings.Repeat("Contexte produit detaille sur l'organisation quotidienne des missions B2B. ", 6),
+	}, "\n\n")
+	digitornPart1 := strings.Join([]string{
+		"Le pitch anti-assistant (tableau comparatif de la page) :",
+		"| Critere | Un assistant IA | Une equipe Digitorn |",
+		"| Demarrage | Attend votre message | Demarre chaque matin |",
+		"| Memoire | Oublie hier | Se souvient de tout |",
+		"| Action | Vous copiez-collez | Agit dans vos outils |",
+		"Agents presentes : Sarah (service client, trie les e-mails et prepare les reponses) et Clara (point du matin).",
+	}, "\n")
+	seqDigitorn := appendMsg("assistant", digitornPart0+"\n\n"+digitornPart1)
+
+	// Multi-part (>800 bytes) tidert.com message: hero phrase in Part 0, stack summary in Part 1.
+	tidertPart0 := strings.Join([]string{
+		"J'ai ouvert et lu la page d'accueil de tidert.com :",
+		"## TideRT - The open-source agent backend",
+		"Positionnement : \"A framework gives you the loop. Production needs the rest.\"",
+		strings.Repeat("Architecture detaillee du runtime auto-heberge avec sessions durables et observabilite. ", 6),
+	}, "\n\n")
+	tidertPart1 := "Briques : Gateway OpenAI-compatible, observabilite par tour, approbations humaines durables, manifeste app.yaml Apache-2.0."
+	seqTidert := appendMsg("assistant", tidertPart0+"\n\n"+tidertPart1)
+
+	// Flood with 500 distractor turns mentioning "tidert", "com", "title", and "phrase" separately
+	// so split tokenization without compound "tidert.com" / "x-title" would drown the real hits.
+	for i := 0; i < 500; i++ {
+		appendMsg("user", fmt.Sprintf("Sprint %d: check tidert runtime module com adapter and update page title phrase %d", i, i))
+		appendMsg("assistant", fmt.Sprintf("Verified tidert package com handler and title layout phrase in iteration %d.", i))
+	}
+
+	if err := bus.FlushSession(ctx, sid); err != nil {
+		t.Fatalf("FlushSession: %v", err)
+	}
+
+	s := DefaultSettings()
+	s.Dir = paths.SessionDir
+	mem := NewMemory(bus, s)
+	mem.Warm(sid)
+
+	// 1. Compound domain tidert.com cuts straight through 1,000 "tidert" + "com" distractors.
+	hitsTidert, ok := mem.Search(sid, "Quelle etait la phrase d'accroche exacte en anglais sur la page d'accueil de tidert.com ?", 6)
+	if !ok || len(hitsTidert) == 0 {
+		t.Fatalf("tidert.com search returned no hits")
+	}
+	foundTidertHero := false
+	for i := 0; i < min(3, len(hitsTidert)); i++ {
+		if hitsTidert[i].Seq == seqTidert && strings.Contains(hitsTidert[i].Text, "A framework gives you the loop. Production needs the rest.") {
+			foundTidertHero = true
+			break
+		}
+	}
+	if !foundTidertHero {
+		t.Fatalf("expected tidert.com hero tagline in top 3 amidst 1,000 tidert/com distractors, got: %+v", hitsTidert)
+	}
+
+	// 2. Multi-part coherence: querying digitorn.ai slogans + comparison table + Sarah returns BOTH Part 0 and Part 1!
+	hitsDigitorn, ok := mem.Search(sid, "Sur digitorn.ai, quels etaient ses deux slogans en anglais, son tableau comparatif anti-assistant, et le prenom de l'agent Sarah ?", 6)
+	if !ok {
+		t.Fatalf("digitorn.ai search not ready")
+	}
+	sawSlogans, sawSarah := false, false
+	for _, h := range hitsDigitorn {
+		if h.Seq != seqDigitorn {
+			continue
+		}
+		if strings.Contains(h.Text, "One person. A team of AI agents. One workspace.") {
+			sawSlogans = true
+		}
+		if strings.Contains(h.Text, "Sarah") {
+			sawSarah = true
+		}
+	}
+	if !sawSlogans || !sawSarah {
+		t.Fatalf("expected coherent neighbor expansion to return both Part 0 (slogans=%v) and Part 1 (Sarah=%v), got: %+v",
+			sawSlogans, sawSarah, hitsDigitorn)
+	}
+
+	// 3. Compound hyphenated header X-Title + nzela.dev.
+	hitsHeader, _ := mem.Search(sid, "Sur nzela.dev, quel header HTTP servait au suivi de depense par application ?", 4)
+	foundHeader := false
+	for _, h := range hitsHeader {
+		if h.Seq == seqNzela && strings.Contains(h.Text, "X-Title") {
+			foundHeader = true
+			break
+		}
+	}
+	if !foundHeader {
+		t.Fatalf("expected X-Title passage from nzela.dev, got: %+v", hitsHeader)
+	}
+
+	// 4. Zero-brand semantic query in French retrieves the shared wallet / Mobile Money passage.
+	hitsWallet, _ := mem.Search(sid, "Plateforme africaine facturee par paiement mobile : comment partageait-elle le solde entre sa passerelle d'inference et son outil de code ?", 4)
+	foundWallet := false
+	for _, h := range hitsWallet {
+		if h.Seq == seqNzela && strings.Contains(h.Text, "portefeuille partage") {
+			foundWallet = true
+			break
+		}
+	}
+	if !foundWallet {
+		t.Fatalf("expected zero-brand semantic query to retrieve seq=%d shared wallet passage, got: %+v", seqNzela, hitsWallet)
+	}
+}
