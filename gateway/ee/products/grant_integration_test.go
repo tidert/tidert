@@ -45,7 +45,13 @@ func TestPaymentsArrivingTogetherEachBuyTheirMonthsEvenOnTwoGateways(t *testing.
 		t.Fatal(err)
 	}
 	got, _ := fresh.Subscription("owner", "shop")
-	if want := first.PeriodEnd.AddDate(0, n, 0); !got.PeriodEnd.Equal(want) {
+	// Month by month, as each payment adds its own: from the 29th to the 31st, a single step of n months ends on
+	// another day, because of February.
+	want := first.PeriodEnd
+	for range n {
+		want = want.AddDate(0, 1, 0)
+	}
+	if !got.PeriodEnd.Equal(want) {
 		t.Fatalf("eleven payments of one month, some sent twice and on two gateways at once, buy exactly eleven months: got %v, want %v", got.PeriodEnd, want)
 	}
 	var rows int
