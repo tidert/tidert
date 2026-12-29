@@ -122,7 +122,11 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 	}
 	if e.Recall != nil {
 		activeBytes, activeTok := activeRecallUsage(snap, view, l)
-		byteRoom, tokRoom, checkTok := e.recallBudgets(ceiling, m.total(), activeBytes, activeTok)
+		onToolTarget := false
+		if idx := recallTarget(view, e.RecallOnTools); idx >= 0 {
+			onToolTarget = view[idx].Role == "tool"
+		}
+		byteRoom, tokRoom, checkTok := e.recallBudgetsForTarget(ceiling, m.total(), activeBytes, activeTok, onToolTarget)
 		if v, n := e.newRecallBounded(ctx, in, snap, view, byteRoom, tokRoom, checkTok, l); n > 0 {
 			view = v
 			m = l.measure(fixed, view)
@@ -158,13 +162,24 @@ func activeRecallUsage(snap *sessionstore.SessionSnapshot, view []sessionstore.M
 }
 
 func (e *Engine) recallBudgets(ceiling, used, activeBytes, activeTokens int) (byteRoom int, tokenRoom int, checkTokens bool) {
+	return e.recallBudgetsForTarget(ceiling, used, activeBytes, activeTokens, false)
+}
+
+func (e *Engine) recallBudgetsForTarget(ceiling, used, activeBytes, activeTokens int, onTool bool) (byteRoom int, tokenRoom int, checkTokens bool) {
 	byteRoom = e.RecallMaxBytes
 	totalMaxBytes := e.RecallTotalMaxBytes
 	if totalMaxBytes <= 0 && e.RecallMaxBytes > 0 {
 		totalMaxBytes = e.RecallMaxBytes * 2
 	}
 	if totalMaxBytes > 0 {
-		remBytes := max(totalMaxBytes-activeBytes, 0)
+		effectiveCap := totalMaxBytes
+		// Background tool_result recalls may use at most 60% of the cumulative pool,
+		// reserving 40% exclusively so direct user questions always pull verbatim facts
+		// from the very beginning of history (seq=1) even after dozens of tool calls.
+		if onTool && e.RecallOnTools && totalMaxBytes >= 1000 {
+			effectiveCap = totalMaxBytes * 6 / 10
+		}
+		remBytes := max(effectiveCap-activeBytes, 0)
 		if byteRoom <= 0 || remBytes < byteRoom {
 			byteRoom = remBytes
 		}
@@ -173,7 +188,11 @@ func (e *Engine) recallBudgets(ceiling, used, activeBytes, activeTokens int) (by
 		checkTokens = true
 		tokenRoom = max(ceiling-used, 0)
 		if e.RecallShare > 0 {
-			shareCap := max(int(float64(ceiling)*e.RecallShare)-activeTokens, 0)
+			share := e.RecallShare
+			if onTool && e.RecallOnTools {
+				share = share * 0.6
+			}
+			shareCap := max(int(float64(ceiling)*share)-activeTokens, 0)
 			if shareCap < tokenRoom {
 				tokenRoom = shareCap
 			}

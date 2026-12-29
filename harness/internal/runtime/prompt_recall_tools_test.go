@@ -168,5 +168,37 @@ func TestPromptRecall_CumulativeCeilingCapsMultiToolRecallSnowballWithoutBreakin
 			}
 		}
 	}
+
+	// Now ask a direct user question whose answer was at seq=1 (the very start of history).
+	// Even after tool recalls saturated their 60% sub-budget, the reserved 40% user headroom
+	// MUST bring back the seq=1 answer verbatim!
+	firstTurnSecret := "Vault code from seq 1 is 9942-OMEGA."
+	e.Recall = func(_, query string, _ int) ([]runtime.RecallHit, bool) {
+		if strings.Contains(query, "vault code") {
+			return []runtime.RecallHit{{Seq: 1, Role: "user", Text: firstTurnSecret}}, true
+		}
+		return nil, true
+	}
+	lc.responses = append(lc.responses, &llm.ChatResponse{Content: "9942-OMEGA."})
+	addUser(t, sess, sid, "what was the vault code from the very beginning?")
+	if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	finalMsgs := lc.allGots[len(lc.allGots)-1].Messages
+	foundSecret := false
+	for _, m := range finalMsgs {
+		txt := m.Content
+		for _, p := range m.Parts {
+			txt += p.Text
+		}
+		if strings.Contains(txt, firstTurnSecret) {
+			foundSecret = true
+			break
+		}
+	}
+	if !foundSecret {
+		t.Fatalf("expected user question to recall seq=1 answer verbatim even after tool recall saturation")
+	}
 }
+
 
