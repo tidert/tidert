@@ -2708,7 +2708,10 @@ impl AppState {
                         .and_then(Value::as_u64)
                         .unwrap_or(0);
                     if freed > 0 {
-                        self.set_notice(format!("Context compacted (-{} tok)", format_tokens(freed)));
+                        self.set_notice(format!(
+                            "Context compacted (-{} tok)",
+                            format_tokens(freed)
+                        ));
                     } else {
                         self.set_notice("Context compacted");
                     }

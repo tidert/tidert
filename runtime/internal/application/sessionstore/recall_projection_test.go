@@ -90,4 +90,3 @@ func TestRecall_CompactionCapsAccumulatedInViewRecallBytesKeepingNewestSorted(t 
 		t.Fatalf("expected newest recall TargetSeq=20 retained, got %+v", kept)
 	}
 }
-

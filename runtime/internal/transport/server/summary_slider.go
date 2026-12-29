@@ -253,18 +253,18 @@ func (m *summarySlider) pass(sid string, r slideRange) {
 	jwt := m.jwts[sid]
 	m.mu.Unlock()
 	s := &llmSummarizer{
-		client:    m.llm,
-		brain:     brain,
-		appID:     snap.AppID,
-		sessionID: sid,
-		agentID:   agentID,
+		client:     m.llm,
+		brain:      brain,
+		appID:      snap.AppID,
+		sessionID:  sid,
+		agentID:    agentID,
 		byok:       byok,
 		userJWT:    jwt,
 		userJWTFor: m.compactor.userJWTFor,
 		logger:     m.logger,
-		resolver:  m.compactor.credResolver,
-		userID:    snap.UserID,
-		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
+		resolver:   m.compactor.credResolver,
+		userID:     snap.UserID,
+		customer:   m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
 	}
 	ctx, cancel := context.WithTimeout(m.base, m.timeout)
 	defer cancel()

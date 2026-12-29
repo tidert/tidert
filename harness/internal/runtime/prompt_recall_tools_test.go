@@ -132,11 +132,11 @@ func TestPromptRecall_CumulativeCeilingCapsMultiToolRecallSnowballWithoutBreakin
 	e.Recall = func(_, _ string, _ int) ([]runtime.RecallHit, bool) {
 		hitCounter++
 		return []runtime.RecallHit{{
-			Seq:  1,
-			Part: int(hitCounter),
+			Seq:     1,
+			Part:    int(hitCounter),
 			Session: "prior-" + string(rune('a'+int(hitCounter%26))),
-			Role: "assistant",
-			Text: strings.Repeat("archived context detail ", 16),
+			Role:    "assistant",
+			Text:    strings.Repeat("archived context detail ", 16),
 		}}, true
 	}
 
@@ -200,5 +200,3 @@ func TestPromptRecall_CumulativeCeilingCapsMultiToolRecallSnowballWithoutBreakin
 		t.Fatalf("expected user question to recall seq=1 answer verbatim even after tool recall saturation")
 	}
 }
-
-

@@ -524,6 +524,8 @@ The summary is done.
     "cutoff_seq": { description: <>{"Events up to this one are now summarized."}</>, type: "integer", required: true },
     "used_tokens": { description: <>{"The size of the context after the compaction, in tokens."}</>, type: "integer" },
     "tokens_freed": { description: <>{"How many tokens the compaction took out of the context."}</>, type: "integer" },
+    "tokens_before": { description: <>{"The size of the context before the compaction, in tokens."}</>, type: "integer" },
+    "summary": { description: <>{"Clean handoff summary produced by the compaction."}</>, type: "string" },
   }}
 />
 
@@ -583,6 +585,10 @@ How full the model's context is.
     "window_known": { description: <>{"The runtime knows the model's window. When "}<code>{"false"}</code>{", only "}<code>{"used_tokens"}</code>{" and "}<code>{"compactions"}</code>{" mean something."}</>, type: "boolean", required: true },
     "compactions": { description: <>{"How many times the conversation was compacted."}</>, type: "integer", required: true },
     "compacting": { description: <>{"A compaction runs now."}</>, type: "boolean" },
+    "cutoff_seq": { description: <>{"Sequence number up to which earlier events were compacted."}</>, type: "integer" },
+    "compacted_at_seq": { description: <>{"Sequence number at which the latest compaction event occurred."}</>, type: "integer" },
+    "compacted_at": { description: <>{"Timestamp when the latest compaction event completed."}</>, type: "string (date-time)" },
+    "summary": { description: <>{"Active compaction handoff summary covering events up to "}<code>{"cutoff_seq"}</code>{"."}</>, type: "string" },
     "breakdown": { description: <>{"What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it."}</>, type: "object" },
   }}
 />
@@ -633,6 +639,10 @@ A conversation between one user and one agent, as `GET /v1/conversations/{conver
     "context_window.window_known": { description: <>{"The runtime knows the model's window. When "}<code>{"false"}</code>{", only "}<code>{"used_tokens"}</code>{" and "}<code>{"compactions"}</code>{" mean something."}</>, type: "boolean", required: true },
     "context_window.compactions": { description: <>{"How many times the conversation was compacted."}</>, type: "integer", required: true },
     "context_window.compacting": { description: <>{"A compaction runs now."}</>, type: "boolean" },
+    "context_window.cutoff_seq": { description: <>{"Sequence number up to which earlier events were compacted."}</>, type: "integer" },
+    "context_window.compacted_at_seq": { description: <>{"Sequence number at which the latest compaction event occurred."}</>, type: "integer" },
+    "context_window.compacted_at": { description: <>{"Timestamp when the latest compaction event completed."}</>, type: "string (date-time)" },
+    "context_window.summary": { description: <>{"Active compaction handoff summary covering events up to "}<code>{"cutoff_seq"}</code>{"."}</>, type: "string" },
     "context_window.breakdown": { description: <>{"What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it."}</>, type: "object" },
     "usage": { description: <>{"Tokens spent."}</>, type: "Usage", typeDescriptionLink: "/docs/api/reference/objects#usage" },
     "usage.input_tokens": { description: <>{"Tokens sent to the model."}</>, type: "integer", required: true },
@@ -701,6 +711,10 @@ The new conversation. With `message` and `wait`, it also carries the turn's outc
     "context_window.window_known": { description: <>{"The runtime knows the model's window. When "}<code>{"false"}</code>{", only "}<code>{"used_tokens"}</code>{" and "}<code>{"compactions"}</code>{" mean something."}</>, type: "boolean", required: true },
     "context_window.compactions": { description: <>{"How many times the conversation was compacted."}</>, type: "integer", required: true },
     "context_window.compacting": { description: <>{"A compaction runs now."}</>, type: "boolean" },
+    "context_window.cutoff_seq": { description: <>{"Sequence number up to which earlier events were compacted."}</>, type: "integer" },
+    "context_window.compacted_at_seq": { description: <>{"Sequence number at which the latest compaction event occurred."}</>, type: "integer" },
+    "context_window.compacted_at": { description: <>{"Timestamp when the latest compaction event completed."}</>, type: "string (date-time)" },
+    "context_window.summary": { description: <>{"Active compaction handoff summary covering events up to "}<code>{"cutoff_seq"}</code>{"."}</>, type: "string" },
     "context_window.breakdown": { description: <>{"What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it."}</>, type: "object" },
     "usage": { description: <>{"Tokens spent."}</>, type: "Usage", typeDescriptionLink: "/docs/api/reference/objects#usage" },
     "usage.input_tokens": { description: <>{"Tokens sent to the model."}</>, type: "integer", required: true },
@@ -843,6 +857,10 @@ The conversation, with the outcome of the turn when `wait` was set.
     "context_window.window_known": { description: <>{"The runtime knows the model's window. When "}<code>{"false"}</code>{", only "}<code>{"used_tokens"}</code>{" and "}<code>{"compactions"}</code>{" mean something."}</>, type: "boolean", required: true },
     "context_window.compactions": { description: <>{"How many times the conversation was compacted."}</>, type: "integer", required: true },
     "context_window.compacting": { description: <>{"A compaction runs now."}</>, type: "boolean" },
+    "context_window.cutoff_seq": { description: <>{"Sequence number up to which earlier events were compacted."}</>, type: "integer" },
+    "context_window.compacted_at_seq": { description: <>{"Sequence number at which the latest compaction event occurred."}</>, type: "integer" },
+    "context_window.compacted_at": { description: <>{"Timestamp when the latest compaction event completed."}</>, type: "string (date-time)" },
+    "context_window.summary": { description: <>{"Active compaction handoff summary covering events up to "}<code>{"cutoff_seq"}</code>{"."}</>, type: "string" },
     "context_window.breakdown": { description: <>{"What fills the context, by part (system prompt, tools, history...). For dashboards; a chat can ignore it."}</>, type: "object" },
     "usage": { description: <>{"Tokens spent."}</>, type: "Usage", typeDescriptionLink: "/docs/api/reference/objects#usage" },
     "usage.input_tokens": { description: <>{"Tokens sent to the model."}</>, type: "integer", required: true },
@@ -1770,6 +1788,7 @@ A step of a tool call. With `status` `streaming`, the model is still writing the
     "tool": { description: <>{"The tool's own name, without its module or server: "}<code>{"send"}</code>{" for "}<code>{"mcp_mail__send"}</code>{", "}<code>{"read"}</code>{" for "}<code>{"filesystem.read"}</code>{"."}</>, type: "string" },
     "server": { description: <>{"The module or server the tool belongs to: "}<code>{"mail"}</code>{" for "}<code>{"mcp_mail__send"}</code>{", "}<code>{"filesystem"}</code>{" for "}<code>{"filesystem.read"}</code>{". Absent when the name has no module."}</>, type: "string" },
     "status": { description: <><code>{"streaming"}</code>{" while the arguments are written; "}<code>{"completed"}</code>{" or "}<code>{"errored"}</code>{" for a finished sub-call."}</>, type: "string" },
+    "intent": { description: <>{"Live status phrase describing what the call is doing, streamed as soon as available."}</>, type: "string" },
     "detail": { description: <>{"A short preview, such as a path or a command."}</>, type: "string" },
     "live_tokens": { description: <>{"How many tokens of arguments the model has written so far."}</>, type: "integer" },
   }}

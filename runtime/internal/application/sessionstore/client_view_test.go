@@ -133,4 +133,3 @@ func TestClientBoundary_StripsEmbeddedRuntimeDirectivesFromAssistantMessages(t *
 		t.Fatalf("ClientMessages leaked directive: %+v", msgs)
 	}
 }
-

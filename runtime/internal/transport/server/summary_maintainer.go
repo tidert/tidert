@@ -354,20 +354,20 @@ func (m *summaryMaintainer) prepare(sid string) {
 	}
 
 	s := &llmSummarizer{
-		client:    m.llm,
-		brain:     brain,
-		appID:     snap.AppID,
-		sessionID: sid,
-		agentID:   agentID,
+		client:     m.llm,
+		brain:      brain,
+		appID:      snap.AppID,
+		sessionID:  sid,
+		agentID:    agentID,
 		byok:       byok,
 		userJWT:    m.takeJWT(sid),
 		userJWTFor: m.compactor.userJWTFor,
 		logger:     m.logger,
-		resolver:  m.compactor.credResolver,
-		secrets:   m.compactor.appSecrets,
-		userID:    snap.UserID,
-		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
-		window:    m.compactor.windowOf(brain, cfg, snap),
+		resolver:   m.compactor.credResolver,
+		secrets:    m.compactor.appSecrets,
+		userID:     snap.UserID,
+		customer:   m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
+		window:     m.compactor.windowOf(brain, cfg, snap),
 	}
 
 	ctx, cancel := context.WithTimeout(m.base, m.timeout)
@@ -440,20 +440,20 @@ func (m *summaryMaintainer) recoverFromLog(sid string, snap sessionstore.Session
 	}
 	summaryMax := summaryMaxTokens(cfg)
 	s := &llmSummarizer{
-		client:    m.llm,
-		brain:     brain,
-		appID:     snap.AppID,
-		sessionID: sid,
-		agentID:   agentID,
+		client:     m.llm,
+		brain:      brain,
+		appID:      snap.AppID,
+		sessionID:  sid,
+		agentID:    agentID,
 		byok:       byok,
 		userJWT:    m.takeJWT(sid),
 		userJWTFor: m.compactor.userJWTFor,
 		logger:     m.logger,
-		resolver:  m.compactor.credResolver,
-		secrets:   m.compactor.appSecrets,
-		userID:    snap.UserID,
-		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
-		window:    m.compactor.windowOf(brain, cfg, snap),
+		resolver:   m.compactor.credResolver,
+		secrets:    m.compactor.appSecrets,
+		userID:     snap.UserID,
+		customer:   m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
+		window:     m.compactor.windowOf(brain, cfg, snap),
 	}
 	ctx, cancel := context.WithTimeout(m.base, m.timeout)
 	defer cancel()

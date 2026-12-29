@@ -254,7 +254,11 @@ async fn main() {
     if args.print_mode || !stdout_is_tty {
         let mut full_prompt = joined_prompt.unwrap_or_default();
         if !stdin_is_tty {
-            let wait_ms = if full_prompt.trim().is_empty() { 1500 } else { 30 };
+            let wait_ms = if full_prompt.trim().is_empty() {
+                1500
+            } else {
+                30
+            };
             let piped = match pre_read_piped_stdin {
                 Some(buf) => buf,
                 None => read_piped_stdin_if_ready(wait_ms),

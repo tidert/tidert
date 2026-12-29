@@ -124,4 +124,3 @@ func TestEmitToolCallStreamDeltas_ExtractsStreamedIntentImmediately(t *testing.T
 		t.Fatalf("expected streamed intent on second frame, got %+v", second)
 	}
 }
-

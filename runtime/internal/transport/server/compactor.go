@@ -755,18 +755,18 @@ LENGTH BUDGET: about %d words. If everything does not fit, shorten the wording, 
 const compactionAgentRole = "compaction"
 
 type llmSummarizer struct {
-	client    chatLLM
-	brain     schema.Brain
-	appID     string
-	sessionID string
-	agentID   string
+	client     chatLLM
+	brain      schema.Brain
+	appID      string
+	sessionID  string
+	agentID    string
 	byok       bool
 	userJWT    string
 	userJWTFor func(ctx context.Context, userID string) string
 	logger     *slog.Logger
-	resolver  *credentials.Resolver
-	secrets   appSecretGetter
-	userID    string
+	resolver   *credentials.Resolver
+	secrets    appSecretGetter
+	userID     string
 	// customer: a conversation with one customer of a business, summarized for the agent who goes on with them.
 	customer bool
 	// window is the model's context window in tokens, 0 when unknown. A
