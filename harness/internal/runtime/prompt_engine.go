@@ -98,7 +98,9 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 	if ceiling > 0 && m.total() > ceiling {
 		fitCeiling := ceiling
 		if e.Recall != nil {
-			fitCeiling = ceiling - e.recallRoom(ceiling, 0)
+			activeBytes, activeTok := activeRecallUsage(snap, view, l)
+			_, tokRoom, _ := e.recallBudgets(ceiling, 0, activeBytes, activeTok)
+			fitCeiling = ceiling - min(e.recallRoom(ceiling, 0), max(tokRoom, 0))
 		}
 		e.countLater(in.SessionID, brain.Provider, brain.Model, l, m.missing)
 		before := m.total()
@@ -119,7 +121,9 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 		}
 	}
 	if e.Recall != nil {
-		if v, n := e.newRecall(ctx, in, snap, view, e.recallRoom(ceiling, m.total())); n > 0 {
+		activeBytes, activeTok := activeRecallUsage(snap, view, l)
+		byteRoom, tokRoom, checkTok := e.recallBudgets(ceiling, m.total(), activeBytes, activeTok)
+		if v, n := e.newRecallBounded(ctx, in, snap, view, byteRoom, tokRoom, checkTok, l); n > 0 {
 			view = v
 			m = l.measure(fixed, view)
 		}
@@ -133,6 +137,52 @@ func (e *Engine) preparePrompt(ctx context.Context, in TurnInput, agent *schema.
 		measure: m,
 		window:  window,
 	}, nil
+}
+
+func activeRecallUsage(snap *sessionstore.SessionSnapshot, view []sessionstore.Message, l *promptLedger) (bytes int, tokens int) {
+	if snap == nil || len(snap.Recalls) == 0 {
+		return 0, 0
+	}
+	for i := range view {
+		if view[i].Seq == 0 {
+			continue
+		}
+		if r, ok := sessionstore.RecallFor(snap.Recalls, view[i].Seq); ok && r.Text != "" {
+			bytes += len(r.Text)
+			if l != nil {
+				tokens += l.costOf(textPiece(r.Text))
+			}
+		}
+	}
+	return bytes, tokens
+}
+
+func (e *Engine) recallBudgets(ceiling, used, activeBytes, activeTokens int) (byteRoom int, tokenRoom int, checkTokens bool) {
+	byteRoom = e.RecallMaxBytes
+	totalMaxBytes := e.RecallTotalMaxBytes
+	if totalMaxBytes <= 0 && e.RecallMaxBytes > 0 {
+		totalMaxBytes = e.RecallMaxBytes * 2
+	}
+	if totalMaxBytes > 0 {
+		remBytes := max(totalMaxBytes-activeBytes, 0)
+		if byteRoom <= 0 || remBytes < byteRoom {
+			byteRoom = remBytes
+		}
+	}
+	if ceiling > 0 {
+		checkTokens = true
+		tokenRoom = max(ceiling-used, 0)
+		if e.RecallShare > 0 {
+			shareCap := max(int(float64(ceiling)*e.RecallShare)-activeTokens, 0)
+			if shareCap < tokenRoom {
+				tokenRoom = shareCap
+			}
+		}
+		if byteRoom <= 0 && totalMaxBytes <= 0 {
+			byteRoom = tokenRoom * 6
+		}
+	}
+	return byteRoom, tokenRoom, checkTokens
 }
 
 func (e *Engine) recallRoom(ceiling, used int) int {

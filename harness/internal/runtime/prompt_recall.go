@@ -113,6 +113,19 @@ func toolQuery(view []sessionstore.Message, i, limit int) string {
 }
 
 func (e *Engine) newRecall(ctx context.Context, in TurnInput, snap *sessionstore.SessionSnapshot, view []sessionstore.Message, room int) ([]sessionstore.Message, int) {
+	return e.newRecallBounded(ctx, in, snap, view, room, 0, false, nil)
+}
+
+func (e *Engine) newRecallBounded(
+	ctx context.Context,
+	in TurnInput,
+	snap *sessionstore.SessionSnapshot,
+	view []sessionstore.Message,
+	room int,
+	tokenRoom int,
+	checkTokens bool,
+	l *promptLedger,
+) ([]sessionstore.Message, int) {
 	if e.Recall == nil || e.RecallMaxHits <= 0 {
 		return view, 0
 	}
@@ -132,6 +145,9 @@ func (e *Engine) newRecall(ctx context.Context, in TurnInput, snap *sessionstore
 		if pm.block == "" || len(pm.block) > room {
 			return view, 0
 		}
+		if checkTokens && l != nil && l.costOf(textPiece(pm.block)) > tokenRoom {
+			return view, 0
+		}
 		return withBlockAt(view, last, pm.block), 1
 	}
 	query, found := "", 0
@@ -149,7 +165,11 @@ func (e *Engine) newRecall(ctx context.Context, in TurnInput, snap *sessionstore
 			e.Logger.Warn("runtime: a memory search was not recorded in the log", slog.String("session_id", in.SessionID), slog.String("err", err.Error()))
 		}
 	}
-	if room <= len(recallOpen)+len(recallClose) {
+	wrapTokens := 0
+	if checkTokens && l != nil {
+		wrapTokens = l.costOf(textPiece(recallOpen + recallClose))
+	}
+	if room <= len(recallOpen)+len(recallClose) || (checkTokens && tokenRoom <= wrapTokens) {
 		missed("no_room")
 		return view, 0
 	}
@@ -188,6 +208,7 @@ func (e *Engine) newRecall(ctx context.Context, in TurnInput, snap *sessionstore
 		}
 	}
 	budget := room - len(recallOpen) - len(recallClose)
+	tokBudget := tokenRoom - wrapTokens
 	var picked []RecallHit
 	for _, h := range hits {
 		if len(picked) >= e.RecallMaxHits {
@@ -204,7 +225,15 @@ func (e *Engine) newRecall(ctx context.Context, in TurnInput, snap *sessionstore
 		if len(line) > budget {
 			continue
 		}
+		lineTok := 0
+		if checkTokens && l != nil {
+			lineTok = l.costOf(textPiece(line))
+			if lineTok > tokBudget {
+				continue
+			}
+		}
 		budget -= len(line)
+		tokBudget -= lineTok
 		picked = append(picked, h)
 	}
 	if len(picked) == 0 {

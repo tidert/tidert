@@ -92,13 +92,14 @@ type Engine struct {
 	Compactor          EmergencyCompactor
 	PromptCounter      PromptCounter
 	MessageFramePrior  int
-	Recall             Recaller
-	RecallMaxHits      int
-	RecallShare        float64
-	RecallMaxBytes     int
-	RecallOnTools      bool
-	RecallToolMaxBytes int
-	RecallQueryBytes   int
+	Recall              Recaller
+	RecallMaxHits       int
+	RecallShare         float64
+	RecallMaxBytes      int
+	RecallTotalMaxBytes int
+	RecallOnTools       bool
+	RecallToolMaxBytes  int
+	RecallQueryBytes    int
 	recallMemo         sessionCache[recallMemo]
 	promptLedgers      sessionCache[*promptLedger]
 	SessionCacheSize   int

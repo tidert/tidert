@@ -178,7 +178,13 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	pinTurn := c.pin
 	if lastUser := lastUserMessageIndex(snap.Messages); lastUser >= 0 && !pinTurn {
 		if cut > lastUser {
-			canCompactBeforeTurn := lastUser > 0 && messageTokens(snap.Messages[:lastUser], brain.Model) >= need
+			beforeTokens := 0
+			if lastUser > 0 {
+				beforeTokens = messageTokens(snap.Messages[:lastUser], brain.Model)
+			}
+			tailTokens := messageTokens(snap.Messages[lastUser:], brain.Model)
+			tailExceedsBudget := msgBudget > 0 && tailTokens > msgBudget+need/2
+			canCompactBeforeTurn := beforeTokens >= need && !tailExceedsBudget
 			activeCause := cause.OverLimit() || (cause.Trigger > 0 && cause.Measured >= cause.Trigger) || cause.Reason == contextcompact.CauseRequested
 			if !canCompactBeforeTurn && activeCause && unpinnedCutTokens(snap.Messages, cut, c.userReserve, brain.Model) >= need {
 				pinTurn = true
@@ -217,16 +223,20 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	if strategy == contextcompact.StrategySummarize && !sliding {
 		ready, readyMethod = c.readyCutWithPin(snap, cut, treeRecap, need, brain.Model, pinTurn)
 	}
-	if ready != nil && msgTokensBefore-c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn) < need {
-		ready = nil
-		// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
-		// the background makes one, and the compaction that uses it frees what it must.
-		if contextcompact.IsHotPath(ctx) && cause.Limit > 0 && cause.Measured < cause.Limit {
-			c.notWorthIt(sessionID, cause, need, "the prepared summary covers too little")
-			if c.prepare != nil {
-				c.prepare(sessionID, llm.UserJWTFromContext(ctx))
+	if ready != nil {
+		afterReady := c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn)
+		staleForGiantTurn := pinTurn && msgBudget > 0 && afterReady > msgBudget+need
+		if msgTokensBefore-afterReady < need || staleForGiantTurn {
+			ready = nil
+			// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
+			// the background makes one, and the compaction that uses it frees what it must.
+			if contextcompact.IsHotPath(ctx) && cause.Limit > 0 && cause.Measured < cause.Limit {
+				c.notWorthIt(sessionID, cause, need, "the prepared summary covers too little")
+				if c.prepare != nil {
+					c.prepare(sessionID, llm.UserJWTFromContext(ctx))
+				}
+				return nil
 			}
-			return nil
 		}
 	}
 	if failed, ok := c.summaryFailed.Load(sessionID); ok && ready == nil && automatic(cause) && cause.Measured < cause.Limit && time.Since(failed.(time.Time)) < summaryRetryAfter {

@@ -271,6 +271,7 @@ func (m *summaryMaintainer) prepare(sid string) {
 	if window > 0 {
 		minGain = max(int(float64(contextLimit(cfg, window))*autoGainShare), 1)
 	}
+	msgBudget := contextMessageBudget(cfg, brain, snap, m.compactor.modelWindow)
 	lastUser := lastUserMessageIndex(snap.Messages)
 	pinSingleTurn := m.compactor.pin
 	if !pinSingleTurn && lastUser >= 0 {
@@ -278,7 +279,9 @@ func (m *summaryMaintainer) prepare(sid string) {
 		if lastUser > 0 {
 			beforeUserTokens = messageTokens(snap.Messages[:lastUser], brain.Model)
 		}
-		if beforeUserTokens < minGain {
+		tailTokens := messageTokens(snap.Messages[lastUser:], brain.Model)
+		tailExceedsBudget := msgBudget > 0 && tailTokens > msgBudget+minGain/2
+		if beforeUserTokens < minGain || tailExceedsBudget {
 			pinSingleTurn = true
 		}
 	}
@@ -288,7 +291,7 @@ func (m *summaryMaintainer) prepare(sid string) {
 		}
 	}
 
-	cut := contextcompact.SafeSplitIndexBudget(snap.Messages, keepRecent, contextMessageBudget(cfg, brain, snap, m.compactor.modelWindow), brain.Model)
+	cut := contextcompact.SafeSplitIndexBudget(snap.Messages, keepRecent, msgBudget, brain.Model)
 	if !pinSingleTurn && lastUser >= 0 && cut > lastUser {
 		cut = lastUser
 	}

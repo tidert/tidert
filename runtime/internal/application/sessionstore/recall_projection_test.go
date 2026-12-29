@@ -50,3 +50,44 @@ func TestRecall_ABlockIsImmutableSurvivesRotationAndLeavesWithItsMessage(t *test
 		t.Fatal("recalled blocks are context for the model, not messages for the client")
 	}
 }
+
+func TestRecall_CompactionCapsAccumulatedInViewRecallBytesKeepingNewestSorted(t *testing.T) {
+	s := NewSessionState("sess-recall-cap")
+	now := time.Now().UnixNano()
+	bigBlock := "<recalled>" + string(make([]byte, 4500)) + "</recalled>"
+	for seq := uint64(1); seq <= 10; seq++ {
+		Apply(s, &Event{
+			Seq: seq * 2, Type: EventUserMessage, SessionID: "sess-recall-cap", TsUnixNano: now,
+			Message: &MessagePayload{Role: "user", Content: "msg"},
+		})
+		Apply(s, &Event{
+			Seq: seq*2 + 1, Type: EventContextRecalled, SessionID: "sess-recall-cap", TsUnixNano: now,
+			Recall: &RecallPayload{TargetSeq: seq * 2, Text: bigBlock, Seqs: []uint64{1}},
+		})
+	}
+	// Before compaction: all 10 blocks (~45 KB) remain untouched so mid-turn KV prompt cache never mutates.
+	if got := len(s.Snapshot().Recalls); got != 10 {
+		t.Fatalf("pre-compaction recalls = %d, want 10", got)
+	}
+
+	// On compaction (CutoffSeq=4), kept messages are seq 6..20, and kept recalls must be capped <= maxCompactedRecallBytes (14 KB -> 3 newest blocks: 16, 18, 20).
+	Apply(s, &Event{
+		Seq: 100, Type: EventContextCompacted, SessionID: "sess-recall-cap", TsUnixNano: now,
+		CtxCompact: &ContextCompactPayload{CutoffSeq: 4, Strategy: "summarize", Summary: "recap"},
+	})
+	kept := s.Snapshot().Recalls
+	totalBytes := 0
+	for i, r := range kept {
+		totalBytes += len(r.Text)
+		if i > 0 && kept[i-1].TargetSeq >= r.TargetSeq {
+			t.Fatalf("kept recalls not strictly sorted by TargetSeq: %+v", kept)
+		}
+	}
+	if totalBytes > maxCompactedRecallBytes {
+		t.Fatalf("post-compaction recall bytes = %d, want <= %d", totalBytes, maxCompactedRecallBytes)
+	}
+	if _, ok := RecallFor(kept, 20); !ok {
+		t.Fatalf("expected newest recall TargetSeq=20 retained, got %+v", kept)
+	}
+}
+

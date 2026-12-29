@@ -71,6 +71,7 @@ type Recall struct {
 	MaxHits  int
 	Share    float64
 	MaxBytes int
+	TotalMax int
 	OnTools  bool
 	ToolMax  int
 	QueryMax int
