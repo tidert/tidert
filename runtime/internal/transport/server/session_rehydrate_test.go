@@ -2,10 +2,15 @@ package server
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 	"github.com/tidert/tidert/runtime/pkg/harness"
 )
 
@@ -159,5 +164,107 @@ func TestRehydrate_SkipsWhenTurnRunning(t *testing.T) {
 		if id == "c1" {
 			t.Fatalf("recovery ran while a turn was live: %v", ran)
 		}
+	}
+}
+
+func TestRehydrate_DoesNotBurnOneShotWhileRunning(t *testing.T) {
+	d, done := newQueueTestDaemon(t)
+	defer done()
+	var mu sync.Mutex
+	var ran []string
+	release := make(chan struct{})
+	running := make(chan struct{})
+	var once sync.Once
+	r := attachRunner(d, func(_ context.Context, in harness.TurnInput) error {
+		mu.Lock()
+		ran = append(ran, in.ClientMessageID)
+		mu.Unlock()
+		if in.ClientMessageID == "live" {
+			once.Do(func() { close(running) })
+			<-release
+		}
+		return nil
+	})
+
+	_, _, _, err := r.SubmitUserTurn(harness.TurnInput{AppID: "a", SessionID: "s1", ClientMessageID: "live"},
+		func() (uint64, error) { return 1, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-running
+
+	seedOrphan(d, "s1", "c1", "orphan", 0)
+	// Called while live turn is running: must skip without permanently burning the one-shot guard.
+	d.rehydrateQueue("s1", "a", "u", "jwt")
+
+	close(release)
+	deadline := time.Now().Add(2 * time.Second)
+	for r.IsRunning("s1") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	d.rehydrateQueue("s1", "a", "u", "jwt")
+	waitRan(t, &mu, &ran, 2, "live + rehydrated orphan after live finished")
+}
+
+func TestDeleteQueueEntry_CancelsOrphanedPostRestartEntry(t *testing.T) {
+	d, done := newQueueTestDaemon(t)
+	defer done()
+	// Fresh runner after daemon restart: in-memory runner queue is empty,
+	// while sessionStore projection holds pre-restart queued messages.
+	attachRunner(d, func(_ context.Context, _ harness.TurnInput) error { return nil })
+
+	_, err := d.sessionStore.AppendDurable(context.Background(), sessionstore.Event{
+		Type:      sessionstore.EventSessionStarted,
+		SessionID: "s1",
+		AppID:     "a",
+		UserID:    "u",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedOrphan(d, "s1", "cmsg_1", "qu'est que tu fais ?", 0)
+	seedOrphan(d, "s1", "cmsg_2", "tu faisais quoi ??", 0)
+	seedOrphan(d, "s1", "cmsg_3", "troisieme", 0)
+
+	q := queueOf(t, d, "s1")
+	if len(q) != 3 {
+		t.Fatalf("seed queue len = %d, want 3", len(q))
+	}
+	firstQueueID := q[0].ID
+
+	r := chi.NewRouter()
+	r.Delete("/api/apps/{app_id}/sessions/{session_id}/queue/{entry_id}", d.deleteQueueEntry)
+	r.Post("/api/apps/{app_id}/sessions/{session_id}/queue/clear", d.clearQueue)
+
+	// 1. Delete first orphaned entry by its queue UUID (exact path called by DELETE /v1/conversations/{id}/queue/{entry}).
+	req := httptest.NewRequest(http.MethodDelete, "/api/apps/a/sessions/s1/queue/"+firstQueueID, nil)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE status = %d body = %s", rec.Code, rec.Body.String())
+	}
+	var delResp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &delResp); err != nil {
+		t.Fatal(err)
+	}
+	if cancelled, _ := delResp["cancelled"].(bool); !cancelled {
+		t.Fatalf("expected cancelled=true for orphaned post-restart entry, got %v", delResp)
+	}
+
+	afterFirst := queueOf(t, d, "s1")
+	if len(afterFirst) != 2 || afterFirst[0].CorrelationID != "cmsg_2" {
+		t.Fatalf("after deleting first orphan: %+v", afterFirst)
+	}
+
+	// 2. Clear remaining orphaned entries via POST /queue/clear.
+	clearReq := httptest.NewRequest(http.MethodPost, "/api/apps/a/sessions/s1/queue/clear", nil)
+	clearRec := httptest.NewRecorder()
+	r.ServeHTTP(clearRec, clearReq)
+	if clearRec.Code != http.StatusOK {
+		t.Fatalf("POST /queue/clear status = %d body = %s", clearRec.Code, clearRec.Body.String())
+	}
+	if afterClear := queueOf(t, d, "s1"); len(afterClear) != 0 {
+		t.Fatalf("after clearing orphaned queue, expected empty queue, got %+v", afterClear)
 	}
 }

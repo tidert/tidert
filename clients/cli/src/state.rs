@@ -1716,9 +1716,7 @@ impl AppState {
         if !summary.todos.is_empty() {
             self.todos = summary.todos.clone();
         }
-        if !summary.queue.is_empty() {
-            self.queue = summary.queue.clone();
-        }
+        self.queue = summary.queue.clone();
         for p in &summary.previews {
             if !p.id.is_empty() {
                 self.previews.insert(p.id.clone(), p.clone());
@@ -2526,6 +2524,12 @@ impl AppState {
                             .and_then(Value::as_str)
                             .unwrap_or_default()
                             .to_string();
+                        let cid = env
+                            .data
+                            .get("client_message_id")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string);
                         let msg = env
                             .data
                             .get("message")
@@ -2538,31 +2542,63 @@ impl AppState {
                             .and_then(Value::as_u64)
                             .unwrap_or((self.queue.len() + 1) as u64)
                             as usize;
-                        if !id.is_empty() && !self.queue.iter().any(|q| q.id == id) {
-                            self.queue.push(TideQueueItem {
-                                id,
-                                message: msg,
-                                position: pos,
-                                status: Some("queued".into()),
-                                client_message_id: None,
-                                inject: false,
-                                attachment_count: env
-                                    .data
-                                    .get("attachment_count")
-                                    .and_then(Value::as_u64)
-                                    .map(|n| n as usize),
-                            });
+                        let attachment_count = env
+                            .data
+                            .get("attachment_count")
+                            .and_then(Value::as_u64)
+                            .map(|n| n as usize);
+                        if !id.is_empty() {
+                            if let Some(existing) = self.queue.iter_mut().find(|q| {
+                                q.id == id
+                                    || (cid.is_some()
+                                        && (q.client_message_id == cid
+                                            || Some(q.id.as_str()) == cid.as_deref()))
+                            }) {
+                                existing.id = id;
+                                if cid.is_some() {
+                                    existing.client_message_id = cid;
+                                }
+                                if !msg.is_empty() {
+                                    existing.message = msg;
+                                }
+                                existing.position = pos;
+                                if attachment_count.is_some() {
+                                    existing.attachment_count = attachment_count;
+                                }
+                            } else {
+                                self.queue.push(TideQueueItem {
+                                    id,
+                                    message: msg,
+                                    position: pos,
+                                    status: Some("queued".into()),
+                                    client_message_id: cid,
+                                    inject: false,
+                                    attachment_count,
+                                });
+                            }
                         }
                     }
                     "started" | "cancelled" => {
-                        let id = env
+                        let qid = env
                             .data
                             .get("id")
-                            .or_else(|| env.data.get("client_message_id"))
                             .and_then(Value::as_str)
                             .unwrap_or_default();
-                        self.queue
-                            .retain(|q| q.id != id && q.client_message_id.as_deref() != Some(id));
+                        let cid = env
+                            .data
+                            .get("client_message_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default();
+                        self.queue.retain(|q| {
+                            let match_qid = !qid.is_empty()
+                                && (q.id == qid || q.client_message_id.as_deref() == Some(qid));
+                            let match_cid = !cid.is_empty()
+                                && (q.id == cid || q.client_message_id.as_deref() == Some(cid));
+                            !match_qid && !match_cid
+                        });
+                        for (idx, item) in self.queue.iter_mut().enumerate() {
+                            item.position = idx + 1;
+                        }
                     }
                     "cleared" => self.queue.clear(),
                     _ => {}

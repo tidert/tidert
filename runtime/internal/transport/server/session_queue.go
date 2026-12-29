@@ -119,22 +119,21 @@ func (d *Daemon) deleteQueueEntry(w http.ResponseWriter, r *http.Request) {
 	appID := chi.URLParam(r, "app_id")
 	uid := userIDOf(r.Context())
 
-	targetCID, isInject, found := d.queuedEntryFor(sid, entryID)
-	removed := false
-	if found && isInject {
-		removed = true
-	} else {
+	queueID, targetCID, isInject, found := d.queuedEntryFor(sid, entryID)
+	runnerRemoved := false
+	if !isInject {
 		lookup := entryID
 		if found && targetCID != "" {
 			lookup = targetCID
 		}
-		removed = d.sessionRunner != nil && d.sessionRunner.CancelQueued(sid, lookup)
-		if removed && targetCID == "" {
+		runnerRemoved = d.sessionRunner != nil && d.sessionRunner.CancelQueued(sid, lookup)
+		if runnerRemoved && targetCID == "" {
 			targetCID = lookup
 		}
 	}
-	if removed && targetCID != "" {
-		d.emitQueueCancelled(sid, appID, uid, targetCID)
+	removed := found || runnerRemoved
+	if removed && (targetCID != "" || queueID != "") {
+		d.emitQueueCancelledEntry(sid, appID, uid, queueID, targetCID)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"session_id": sid,
@@ -152,26 +151,63 @@ func (d *Daemon) clearQueue(w http.ResponseWriter, r *http.Request) {
 	appID := chi.URLParam(r, "app_id")
 	uid := userIDOf(r.Context())
 
-	var ids []string
-	if d.sessionRunner != nil {
-		ids = d.sessionRunner.ClearQueued(sid)
+	type cancelTarget struct {
+		queueID string
+		cid     string
 	}
-	for _, cid := range ids {
-		d.emitQueueCancelled(sid, appID, uid, cid)
+	var targets []cancelTarget
+	seen := make(map[string]struct{})
+	addTarget := func(qid, cid string) {
+		key := cid
+		if key == "" {
+			key = "id:" + qid
+		}
+		if key == "" || key == "id:" {
+			return
+		}
+		if _, dup := seen[key]; dup {
+			return
+		}
+		seen[key] = struct{}{}
+		targets = append(targets, cancelTarget{queueID: qid, cid: cid})
+	}
+
+	if d.sessionRunner != nil {
+		for _, cid := range d.sessionRunner.ClearQueued(sid) {
+			if qid, resolvedCID, _, ok := d.queuedEntryFor(sid, cid); ok {
+				addTarget(qid, resolvedCID)
+			} else {
+				addTarget("", cid)
+			}
+		}
+	}
+	if d.sessionStore != nil {
+		if state, err := d.sessionStore.State(sid); err == nil && state != nil {
+			state.RLock()
+			for _, e := range state.Queue {
+				if e.Status == "queued" {
+					addTarget(e.ID, e.CorrelationID)
+				}
+			}
+			state.RUnlock()
+		}
+	}
+	for _, t := range targets {
+		d.emitQueueCancelledEntry(sid, appID, uid, t.queueID, t.cid)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"session_id": sid,
-		"cleared":    len(ids),
+		"cleared":    len(targets),
 	})
 }
 
-func (d *Daemon) queuedEntryFor(sid, entryID string) (string, bool, bool) {
+func (d *Daemon) queuedEntryFor(sid, entryID string) (string, string, bool, bool) {
 	if d.sessionStore == nil || entryID == "" {
-		return "", false, false
+		return "", "", false, false
 	}
 	state, err := d.sessionStore.State(sid)
 	if err != nil || state == nil {
-		return "", false, false
+		return "", "", false, false
 	}
 	state.RLock()
 	defer state.RUnlock()
@@ -181,14 +217,22 @@ func (d *Daemon) queuedEntryFor(sid, entryID string) (string, bool, bool) {
 			if cid == "" {
 				cid = e.ID
 			}
-			return cid, e.Inject, true
+			return e.ID, cid, e.Inject, true
 		}
 	}
-	return "", false, false
+	return "", "", false, false
 }
 
 func (d *Daemon) emitQueueCancelled(sid, appID, uid, clientMessageID string) {
-	if d == nil || d.sessionStore == nil || sid == "" || clientMessageID == "" {
+	queueID := ""
+	if qid, _, _, ok := d.queuedEntryFor(sid, clientMessageID); ok {
+		queueID = qid
+	}
+	d.emitQueueCancelledEntry(sid, appID, uid, queueID, clientMessageID)
+}
+
+func (d *Daemon) emitQueueCancelledEntry(sid, appID, uid, queueID, clientMessageID string) {
+	if d == nil || d.sessionStore == nil || sid == "" || (clientMessageID == "" && queueID == "") {
 		return
 	}
 	ev := sessionstore.Event{
@@ -197,6 +241,12 @@ func (d *Daemon) emitQueueCancelled(sid, appID, uid, clientMessageID string) {
 		AppID:         appID,
 		UserID:        uid,
 		CorrelationID: clientMessageID,
+	}
+	if queueID != "" {
+		ev.Queue = &sessionstore.QueuePayload{
+			ID:            queueID,
+			CorrelationID: clientMessageID,
+		}
 	}
 	if _, err := d.sessionStore.AppendDurable(context.Background(), ev); err != nil && d.logger != nil {
 		d.logger.Warn("queue: message_cancelled append failed",
@@ -208,10 +258,10 @@ func (d *Daemon) rehydrateQueue(sid, appID, userID, userJWT string) {
 	if d == nil || d.sessionRunner == nil || d.sessionStore == nil {
 		return
 	}
-	if !d.sessionRunner.TryMarkRehydrated(sid) {
+	if d.sessionRunner.IsRunning(sid) {
 		return
 	}
-	if d.sessionRunner.IsRunning(sid) {
+	if !d.sessionRunner.TryMarkRehydrated(sid) {
 		return
 	}
 	state, err := d.sessionStore.State(sid)
@@ -232,7 +282,7 @@ func (d *Daemon) rehydrateQueue(sid, appID, userID, userJWT string) {
 
 	for i := range orphans {
 		e := orphans[i]
-		d.emitQueueCancelled(sid, appID, userID, e.CorrelationID)
+		d.emitQueueCancelledEntry(sid, appID, userID, e.ID, e.CorrelationID)
 
 		if e.AttachmentCount > 0 {
 			if d.logger != nil {
