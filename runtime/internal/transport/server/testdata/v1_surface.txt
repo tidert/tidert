@@ -257,6 +257,8 @@ field ContextEvent.window_known
 field ContextWindow.available
 field ContextWindow.breakdown
 field ContextWindow.compact_at
+field ContextWindow.compacted_at
+field ContextWindow.compacted_at_seq
 field ContextWindow.compacting
 field ContextWindow.compactions
 field ContextWindow.cutoff_seq

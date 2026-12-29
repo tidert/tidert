@@ -49,6 +49,9 @@ func (d *Daemon) loadOrCreateSigningKey() []byte {
 }
 
 func (d *Daemon) sessionFolder(sid string) string {
+	if d == nil || d.sessionStore == nil {
+		return ""
+	}
 	lookupID := sid
 	if root, _, isSub := sessionstore.SubAgentSession(sid); isSub {
 		lookupID = root

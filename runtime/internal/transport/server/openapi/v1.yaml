@@ -760,6 +760,13 @@ components:
         cutoff_seq:
           type: integer
           description: Sequence number up to which earlier events were compacted.
+        compacted_at_seq:
+          type: integer
+          description: Sequence number at which the latest compaction event occurred.
+        compacted_at:
+          type: string
+          format: date-time
+          description: Timestamp when the latest compaction event completed.
         summary:
           type: string
           description: Active compaction handoff summary covering events up to `cutoff_seq`.
@@ -6185,6 +6192,13 @@ paths:
                   cutoff_seq:
                     description: Sequence number up to which earlier events were compacted.
                     type: integer
+                  compacted_at_seq:
+                    description: Sequence number at which the latest compaction event occurred.
+                    type: integer
+                  compacted_at:
+                    description: Timestamp when the latest compaction event completed.
+                    type: string
+                    format: date-time
                   summary:
                     description: Active compaction handoff summary covering events up to `cutoff_seq`.
                     type: string
