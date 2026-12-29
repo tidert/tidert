@@ -39,7 +39,7 @@ func DefaultSettings() Settings {
 		PassageBytes:      800,
 		ContextBytes:      400,
 		MaxSessions:       256,
-		MaxToolParts:      64,
+		MaxToolParts:      256,
 		FuseK:             60,
 		Params:            DefaultParams(),
 		QueryEmbedTimeout: 120 * time.Millisecond,
@@ -631,9 +631,9 @@ func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result
 	}
 
 	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units,
-		weightedHits{weight: 1.15, hits: ownHits},
-		weightedHits{weight: 0.90, hits: ctxHits},
-		weightedHits{weight: 1.25, hits: denseHits},
+		weightedHits{weight: 1.30, hits: ownHits},
+		weightedHits{weight: 0.85, hits: ctxHits},
+		weightedHits{weight: 1.10, hits: denseHits},
 	)
 
 	out := make([]Result, 0, min(k, len(fused)))

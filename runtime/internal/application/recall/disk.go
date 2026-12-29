@@ -65,13 +65,13 @@ func decodeRole(code uint8) string {
 func roleWeight(code uint8) float64 {
 	switch code {
 	case roleCodeUser:
-		return 1.25
-	case roleCodeEpisode:
-		return 1.22
-	case roleCodeAssistant:
-		return 1.05
+		return 1.04
 	case roleCodeTool:
-		return 0.85
+		return 1.00
+	case roleCodeAssistant:
+		return 0.97
+	case roleCodeEpisode:
+		return 0.94
 	default:
 		return 1.0
 	}
@@ -434,8 +434,8 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int) []Hit {
 		for j := 0; j < dim; j++ {
 			dot += int32(q[j]) * int32(row[j])
 		}
-		// Positive cosine similarity threshold (> ~0.25) so unrelated noise vectors do not pollute RRF.
-		if dot <= 4000 {
+		// Strong cosine similarity threshold (> ~0.55) so unrelated noise vectors never outrank lexical/concept matches.
+		if dot <= 8800 {
 			continue
 		}
 		score := float64(dot) / (127.0 * 127.0)

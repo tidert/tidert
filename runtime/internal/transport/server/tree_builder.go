@@ -217,9 +217,9 @@ func latestNodes(nodes []sessionstore.TreeNode, version int) map[summarytree.Key
 	return out
 }
 
-const treeNodePrompt = "Below is a span of a long conversation, with the date of each message. Write a dense summary of at most %d words. Keep every concrete fact: who did or said what, names, places, numbers, plans, preferences, and the exact dates. Write only the summary."
+const treeNodePrompt = "You are compacting a span of a long conversation, with the date of each message. Write a dense summary of at most %d words. Keep every concrete fact: who did or said what, names, places, numbers, plans, preferences, and the exact dates. Write only the summary."
 
-const treeChildrenPrompt = "Below are the summaries, in order, of consecutive spans of a long conversation. Write one dense summary of at most %d words that covers all of them. Keep every concrete fact: who did or said what, names, places, numbers, plans, preferences, and the exact dates. Write only the summary."
+const treeChildrenPrompt = "You are compacting the summaries, in order, of consecutive spans of a long conversation. Write one dense summary of at most %d words that covers all of them. Keep every concrete fact: who did or said what, names, places, numbers, plans, preferences, and the exact dates. Write only the summary."
 
 func renderSpan(msgs []sessionstore.Message) string {
 	var sb strings.Builder
