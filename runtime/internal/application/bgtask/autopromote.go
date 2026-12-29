@@ -68,6 +68,15 @@ func (p *PromotingDispatcher) Dispatch(ctx context.Context, call harness.ToolInv
 	}
 	st, serverURL, werr := p.waitOrPromoteDevServer(ctx, t)
 	switch {
+	case ctx.Err() != nil:
+		t.cancel(ErrSessionAborted)
+		p.mgr.discardUnpromoted(t)
+		snap := t.snapshot()
+		snap.State = stateCancelled
+		if snap.Error == "" {
+			snap.Error = ctx.Err().Error()
+		}
+		return timed(outcomeFromStatus(snap))
 	case serverURL != "" && st.State == stateRunning:
 		if p.mgr.tryPromote(t) {
 			return timed(p.promotedOutcome(t.id, false, serverURL))
@@ -84,9 +93,6 @@ func (p *PromotingDispatcher) Dispatch(ctx context.Context, call harness.ToolInv
 		p.mgr.discardUnpromoted(t)
 		return timed(outcomeFromStatus(t.snapshot()))
 	default:
-		if st.State == stateRunning && p.mgr.tryPromote(t) {
-			return timed(p.promotedOutcome(t.id, false, ""))
-		}
 		p.mgr.discardUnpromoted(t)
 		return timed(outcomeFromStatus(t.snapshot()))
 	}

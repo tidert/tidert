@@ -4,19 +4,22 @@ import (
 	"context"
 )
 
-func (e *Engine) injectBackgroundNotifications(ctx context.Context, in TurnInput, turnID string) {
+func (e *Engine) injectBackgroundNotifications(ctx context.Context, in TurnInput, turnID string) bool {
 	if e == nil || e.BackgroundNotifications == nil {
-		return
+		return false
 	}
 	pending := e.BackgroundNotifications.DrainNotifications(in.SessionID)
 	if len(pending) == 0 {
-		return
+		return false
 	}
+	injected := false
 	for _, n := range pending {
 		msg := n.Message()
 		if msg == "" {
 			continue
 		}
 		e.injectSystemDirective(ctx, in, turnID, msg, DirectiveBackgroundNotify, nil, nil)
+		injected = true
 	}
+	return injected
 }

@@ -21,8 +21,9 @@ import (
 )
 
 var (
-	ErrSignalINT  = errors.New("background: SIGINT requested")
-	ErrSignalTERM = errors.New("background: SIGTERM requested")
+	ErrSignalINT      = errors.New("background: SIGINT requested")
+	ErrSignalTERM     = errors.New("background: SIGTERM requested")
+	ErrSessionAborted = errors.New("background: session aborted")
 )
 
 type EventSink interface {
@@ -481,7 +482,8 @@ func (m *Manager) runTask(ctx context.Context, t *task) {
 		m.WorkspaceTouched(t.sessionID)
 	}
 
-	if wasPromoted && t.waiters.Load() == 0 {
+	abortedSession := errors.Is(context.Cause(ctx), ErrSessionAborted)
+	if wasPromoted && t.waiters.Load() == 0 && !abortedSession {
 		const maxNotifyOutput = 8 << 10
 		notifyOut := txt
 		if len(notifyOut) > maxNotifyOutput {
@@ -582,6 +584,20 @@ func (m *Manager) DrainNotifications(sessionID string) []CompletionNotification 
 	return q
 }
 
+func (m *Manager) HasPendingNotifications(sessionID string) bool {
+	m.notMu.Lock()
+	defer m.notMu.Unlock()
+	return len(m.notifications[sessionID]) > 0
+}
+
+func (m *Manager) ClearNotifications(sessionID string) {
+	m.notMu.Lock()
+	if m.notifications != nil {
+		delete(m.notifications, sessionID)
+	}
+	m.notMu.Unlock()
+}
+
 func (m *Manager) DrainNotificationsPeek(sessionID string) []CompletionNotification {
 	m.notMu.Lock()
 	defer m.notMu.Unlock()
@@ -680,6 +696,7 @@ func (m *Manager) Signal(_ context.Context, sessionID, taskID, sig string) error
 }
 
 func (m *Manager) CancelAllForSession(sessionID string) int {
+	m.ClearNotifications(sessionID)
 	tbl := m.tableFor(sessionID)
 	tbl.mu.Lock()
 	cancels := make([]context.CancelCauseFunc, 0, len(tbl.tasks))
@@ -690,7 +707,7 @@ func (m *Manager) CancelAllForSession(sessionID string) int {
 	}
 	tbl.mu.Unlock()
 	for _, c := range cancels {
-		c(nil)
+		c(ErrSessionAborted)
 	}
 	return len(cancels)
 }

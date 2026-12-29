@@ -1117,6 +1117,7 @@ func (d *Daemon) buildEngine() {
 	d.sessionRunner.midTurnRefire = d.midTurnRefire
 	d.sessionRunner.turnEndedHook = d.onSessionTurnEnded
 	d.sessionRunner.turnChainedHook = d.onSessionTurnChained
+	d.sessionRunner.wakeHasWork = bgMgr.HasPendingNotifications
 	bgMgr.AttachWaker(d.sessionRunner)
 	if h.Agents != nil {
 		d.agents = h.Agents

@@ -1203,16 +1203,25 @@ func (e *Engine) runPhases(
 		tr.StepID = fmt.Sprintf("%s:s%d", tr.ID, iter)
 		PingTurnKeepalive(ctx)
 
-		if e.DrainMidTurnInject != nil && e.DrainMidTurnInject(ctx, in.SessionID, in.AppID) {
+		bgInjected := false
+		if iter > 0 {
+			bgInjected = e.injectBackgroundNotifications(ctx, in, tr.ID)
+		}
+		midInjected := e.DrainMidTurnInject != nil && e.DrainMidTurnInject(ctx, in.SessionID, in.AppID)
+		if bgInjected || midInjected {
 			if st, sErr := e.Sessions.State(in.SessionID); sErr == nil && st != nil {
 				snap = st.Snapshot()
-				// A file sent while the agent works lands in attachments/ now,
-				// not at the next turn.
-				e.materializeAttachments(ctx, snap)
+				if midInjected {
+					// A file sent while the agent works lands in attachments/ now,
+					// not at the next turn.
+					e.materializeAttachments(ctx, snap)
+				}
 			}
 
-			injCount++
-			tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
+			if midInjected {
+				injCount++
+				tr.SegmentID = fmt.Sprintf("%s#i%d", tr.ID, injCount)
+			}
 		}
 
 		pp, perr := e.preparePrompt(ctx, in, agent, &snap, promptInput{conv: conv, systemPrompt: systemPrompt, turnContext: turnContext, tools: tools,

@@ -226,3 +226,85 @@ func TestPromote_DurationIsTheCommandsOwnTime(t *testing.T) {
 		t.Fatalf("a command that ran 30ms reports %dms; 0 lets the engine count the time before the call, an approval wait included", out.DurationMs)
 	}
 }
+
+type countWaker struct {
+	mu    sync.Mutex
+	wakes int
+}
+
+func (w *countWaker) WakeSession(_, _, _ string) {
+	w.mu.Lock()
+	w.wakes++
+	w.mu.Unlock()
+}
+
+func TestPromote_TurnCancellationNeverPromotesOrWakes(t *testing.T) {
+	started := make(chan struct{})
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome {
+		close(started)
+		<-ctx.Done()
+		time.Sleep(30 * time.Millisecond)
+		return harness.ToolOutcome{Status: "errored", Error: ctx.Err().Error()}
+	}}
+	mgr := newTestManager(fd)
+	w := &countWaker{}
+	mgr.AttachWaker(w)
+	pd := NewPromotingDispatcher(fd, mgr, 2*time.Minute)
+
+	turnCtx, cancelTurn := context.WithCancel(context.Background())
+	go func() {
+		<-started
+		cancelTurn()
+	}()
+
+	out := pd.Dispatch(turnCtx, harness.ToolInvocation{
+		Name: "bash.run", SessionID: "abort-fg", AppID: "app", UserID: "u",
+	})
+	if out.Metadata["promoted"] == true {
+		t.Fatalf("aborted foreground command must not be promoted to background: %+v", out)
+	}
+	time.Sleep(80 * time.Millisecond)
+	if mgr.HasPendingNotifications("abort-fg") {
+		t.Fatalf("expected 0 pending notifications after turn abort, got %+v", mgr.DrainNotifications("abort-fg"))
+	}
+	w.mu.Lock()
+	wakes := w.wakes
+	w.mu.Unlock()
+	if wakes != 0 {
+		t.Fatalf("expected 0 WakeSession calls after turn abort, got %d", wakes)
+	}
+}
+
+func TestCancelAllForSession_SuppressesWakeNotification(t *testing.T) {
+	started := make(chan struct{})
+	fd := &fakeDispatcher{bashFn: func(ctx context.Context) harness.ToolOutcome {
+		close(started)
+		<-ctx.Done()
+		return harness.ToolOutcome{Status: "errored", Error: ctx.Err().Error()}
+	}}
+	mgr := newTestManager(fd)
+	w := &countWaker{}
+	mgr.AttachWaker(w)
+
+	_, err := mgr.Launch(context.Background(), harness.LaunchRequest{
+		SessionID: "abort-bg", AppID: "app", UserID: "u", Tool: "bash.run",
+	})
+	if err != nil {
+		t.Fatalf("Launch: %v", err)
+	}
+	<-started
+
+	if n := mgr.CancelAllForSession("abort-bg"); n != 1 {
+		t.Fatalf("CancelAllForSession stopped %d tasks, want 1", n)
+	}
+	time.Sleep(60 * time.Millisecond)
+	if mgr.HasPendingNotifications("abort-bg") {
+		t.Fatalf("session abort must not leave wakeup notifications queued: %+v", mgr.DrainNotifications("abort-bg"))
+	}
+	w.mu.Lock()
+	wakes := w.wakes
+	w.mu.Unlock()
+	if wakes != 0 {
+		t.Fatalf("session abort must not call WakeSession, got %d wakes", wakes)
+	}
+}
