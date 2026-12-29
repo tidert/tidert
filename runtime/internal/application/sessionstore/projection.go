@@ -7,7 +7,49 @@ import (
 	"time"
 )
 
-const maxKeyFacts = 200
+const (
+	maxKeyFacts  = 200
+	maxAutoFacts = 40
+)
+
+func isAutoWorkLogFact(f string) bool {
+	return strings.HasPrefix(strings.TrimSpace(f), "[")
+}
+
+// trimSessionFacts caps auto-tracked work-log lines ("[...]") and durable key
+// facts independently so high-volume tool execution never evicts user or
+// compaction key facts.
+func trimSessionFacts(facts []string) []string {
+	autoCount, keyCount := 0, 0
+	for _, f := range facts {
+		if isAutoWorkLogFact(f) {
+			autoCount++
+		} else {
+			keyCount++
+		}
+	}
+	if autoCount <= maxAutoFacts && keyCount <= maxKeyFacts {
+		return facts
+	}
+	dropAuto := max(autoCount-maxAutoFacts, 0)
+	dropKey := max(keyCount-maxKeyFacts, 0)
+	out := make([]string, 0, len(facts)-dropAuto-dropKey)
+	for _, f := range facts {
+		if isAutoWorkLogFact(f) {
+			if dropAuto > 0 {
+				dropAuto--
+				continue
+			}
+		} else {
+			if dropKey > 0 {
+				dropKey--
+				continue
+			}
+		}
+		out = append(out, f)
+	}
+	return out
+}
 
 func Apply(s *SessionState, ev *Event) {
 	s.mu.Lock()
@@ -254,9 +296,7 @@ func applyLocked(s *SessionState, ev *Event) {
 			}
 		}
 		s.Facts = append(s.Facts, ev.Memory.Fact)
-		if len(s.Facts) > maxKeyFacts {
-			s.Facts = s.Facts[len(s.Facts)-maxKeyFacts:]
-		}
+		s.Facts = trimSessionFacts(s.Facts)
 
 	case EventWorkspaceWrite, EventWorkspaceEdit:
 		if ev.Workspace == nil || ev.Workspace.Path == "" {

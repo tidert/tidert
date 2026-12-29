@@ -20,6 +20,9 @@ func (d *Daemon) v1EnsureFreshContext(st *sessionstore.SessionState, snap sessio
 	if d == nil || st == nil || len(snap.Messages) == 0 || snap.AppID == "" {
 		return snap
 	}
+	if d.recall != nil && (snap.ContextCompaction != nil || len(snap.Messages) > 8) {
+		d.recall.warm(snap.SessionID)
+	}
 	if !allowDuringRun && d.sessionRunner != nil && d.sessionRunner.IsRunning(snap.SessionID) {
 		return snap
 	}

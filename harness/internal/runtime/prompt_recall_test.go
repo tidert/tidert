@@ -320,3 +320,59 @@ func TestPromptRecall_APassageFromAnEarlierConversationIsQuotedWithItsDateOnceAn
 		}
 	}
 }
+
+func TestPromptRecall_GiantMultiChunkToolDumpNeverCrowdsOutEarlyUserFact(t *testing.T) {
+	sid := "sess-recall-tool-diversity"
+	sess := newProjectingSessions(sid)
+	earlyFact := "Initial constraint from seq 1: admin email is paul.mbathe@nzela.ai on port 18920."
+	addUser(t, sess, sid, earlyFact)
+	ask := "what was the admin email and port?"
+	seedLongConversation(t, sess, sid, 60, ask)
+	if _, err := sess.AppendDurable(context.Background(), sessionstore.Event{
+		SessionID: sid,
+		Type:      sessionstore.EventContextCompacted,
+		CtxCompact: &sessionstore.ContextCompactPayload{
+			CutoffSeq: 50,
+			Strategy:  "summarize",
+			Summary:   "earlier setup notes",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	addUser(t, sess, sid, ask)
+
+	lc := &recallLLM{ceilingLLM: ceilingLLM{lastAsk: ask}}
+	e := newEngine(t, &stubApps{app: realDispatchApp()}, sess, lc)
+	e.ModelWindowLookup = func(string) int { return 80_000 }
+	e.PromptCounter = &fakeTokenizer{}
+	e.RecallMaxHits, e.RecallShare, e.RecallMaxBytes = 5, 0.1, 8000
+	e.Recall = func(sessionID, query string, k int) ([]runtime.RecallHit, bool) {
+		var hits []runtime.RecallHit
+		for part := 0; part < 12; part++ {
+			hits = append(hits, runtime.RecallHit{
+				Seq:   40,
+				Part:  part,
+				Role:  "tool",
+				Text:  fmt.Sprintf("verbose bash log chunk %d mentioning port and email keywords", part),
+				Score: 100 - float64(part),
+			})
+		}
+		hits = append(hits, runtime.RecallHit{
+			Seq:   1,
+			Part:  0,
+			Role:  "user",
+			Text:  earlyFact,
+			Score: 10,
+		})
+		return hits, true
+	}
+	if _, err := e.Run(context.Background(), runtime.TurnInput{AppID: "rt3-app", SessionID: sid, UserID: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(lc.recalled) == 0 || !strings.Contains(lc.recalled[0], "paul.mbathe@nzela.ai") {
+		t.Fatalf("early user fact at seq=1 was crowded out by multi-chunk tool dump:\n%s", strings.Join(lc.recalled, "\n"))
+	}
+	if cnt := strings.Count(lc.recalled[0], "verbose bash log chunk"); cnt > 3 {
+		t.Fatalf("expected single tool message to occupy at most 3 recall slots, got %d:\n%s", cnt, lc.recalled[0])
+	}
+}

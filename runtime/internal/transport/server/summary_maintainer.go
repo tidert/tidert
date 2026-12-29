@@ -121,6 +121,8 @@ type summaryMaintainer struct {
 
 	mu      sync.Mutex
 	pending map[string]struct{}
+	running map[string]bool
+	again   map[string]bool
 	jwts    map[string]string
 	queue   chan string
 	stop    chan struct{}
@@ -141,6 +143,8 @@ func newSummaryMaintainer(store *sessionstore.Bus, compactor *contextCompactor, 
 		logger:    logger,
 		timeout:   5 * time.Minute,
 		pending:   make(map[string]struct{}),
+		running:   make(map[string]bool),
+		again:     make(map[string]bool),
 		jwts:      make(map[string]string),
 		queue:     make(chan string, 4096),
 		stop:      make(chan struct{}),
@@ -180,14 +184,15 @@ func (m *summaryMaintainer) Stop() {
 	m.wg.Wait()
 }
 
-// Forget drops the session's token unless a pass waits for it.
+// Forget drops the session's token unless a pass waits or runs for it.
 func (m *summaryMaintainer) Forget(sessionID string) {
 	if m == nil {
 		return
 	}
 	m.mu.Lock()
-	if _, waiting := m.pending[sessionID]; !waiting {
+	if _, waiting := m.pending[sessionID]; !waiting && !m.running[sessionID] {
 		delete(m.jwts, sessionID)
+		delete(m.again, sessionID)
 	}
 	m.mu.Unlock()
 }
@@ -199,6 +204,11 @@ func (m *summaryMaintainer) Touch(sessionID, jwt string) {
 	m.mu.Lock()
 	if jwt != "" {
 		m.jwts[sessionID] = jwt
+	}
+	if m.running[sessionID] {
+		m.again[sessionID] = true
+		m.mu.Unlock()
+		return
 	}
 	if _, dup := m.pending[sessionID]; dup {
 		m.mu.Unlock()
@@ -224,8 +234,25 @@ func (m *summaryMaintainer) loop() {
 		case sid := <-m.queue:
 			m.mu.Lock()
 			delete(m.pending, sid)
+			if m.running[sid] {
+				m.again[sid] = true
+				m.mu.Unlock()
+				continue
+			}
+			m.running[sid] = true
 			m.mu.Unlock()
-			m.prepare(sid)
+			for {
+				m.prepare(sid)
+				m.mu.Lock()
+				if !m.again[sid] || !m.started {
+					delete(m.running, sid)
+					delete(m.again, sid)
+					m.mu.Unlock()
+					break
+				}
+				delete(m.again, sid)
+				m.mu.Unlock()
+			}
 		}
 	}
 }

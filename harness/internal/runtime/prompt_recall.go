@@ -207,6 +207,12 @@ func (e *Engine) newRecallBounded(
 			}
 		}
 	}
+	const maxRecallPartsPerToolMessage = 3
+	type recallMsgKey struct {
+		session string
+		seq     uint64
+	}
+	toolMsgParts := map[recallMsgKey]int{}
 	budget := room - len(recallOpen) - len(recallClose)
 	tokBudget := tokenRoom - wrapTokens
 	var picked []RecallHit
@@ -219,6 +225,9 @@ func (e *Engine) newRecallBounded(
 				continue
 			}
 		} else if _, ok := quoted[foreignRef(h)]; ok {
+			continue
+		}
+		if h.Role == "tool" && toolMsgParts[recallMsgKey{session: h.Session, seq: h.Seq}] >= maxRecallPartsPerToolMessage {
 			continue
 		}
 		line := recallLine(h)
@@ -234,6 +243,9 @@ func (e *Engine) newRecallBounded(
 		}
 		budget -= len(line)
 		tokBudget -= lineTok
+		if h.Role == "tool" {
+			toolMsgParts[recallMsgKey{session: h.Session, seq: h.Seq}]++
+		}
 		picked = append(picked, h)
 	}
 	if len(picked) == 0 {

@@ -217,6 +217,10 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	}
 	msgTokensBefore := viewTokens(snap, brain.Model)
 	contextTokensBefore := snap.ContextSystemTokens + snap.ContextToolsTokens + msgTokensBefore
+	droppableTokens := messageTokens(snap.Messages[:cut], brain.Model)
+	if pinTurn {
+		droppableTokens = unpinnedCutTokens(snap.Messages, cut, c.userReserve, brain.Model)
+	}
 	sliding := c.nonBlocking && c.slide && contextcompact.IsHotPath(ctx)
 	var ready *contextcompact.Result
 	readyMethod := ""
@@ -225,8 +229,13 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 	}
 	if ready != nil {
 		afterReady := c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn)
+		readyGain := msgTokensBefore - afterReady
+		contextAfterReady := snap.ContextSystemTokens + snap.ContextToolsTokens + afterReady
 		staleForGiantTurn := pinTurn && msgBudget > 0 && afterReady > msgBudget+need
-		if msgTokensBefore-afterReady < need || staleForGiantTurn {
+		staleForThreshold := automatic(cause) && cause.Trigger > 0 &&
+			contextAfterReady > cause.Trigger*3/4 &&
+			droppableTokens >= max(readyGain*2, readyGain+need)
+		if readyGain < need || staleForGiantTurn || staleForThreshold {
 			ready = nil
 			// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
 			// the background makes one, and the compaction that uses it frees what it must.
@@ -243,25 +252,27 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 		c.notWorthIt(sessionID, cause, need, "the model failed to summarize a moment ago and the request still fits")
 		return nil
 	}
-	droppableTokens := messageTokens(snap.Messages[:cut], brain.Model)
-	if pinTurn {
-		droppableTokens = unpinnedCutTokens(snap.Messages, cut, c.userReserve, brain.Model)
-	}
 	if ready == nil && droppableTokens < need {
 		c.notWorthIt(sessionID, cause, need, "the messages that can leave the context hold too little")
 		return nil
 	}
 
+	announcedCutoff := snap.Messages[cut-1].Seq
+	announcedDropped := cut
+	if ready != nil && ready.CutoffSeq > 0 {
+		announcedCutoff = ready.CutoffSeq
+		announcedDropped = ready.Dropped
+	}
 	if _, err = c.store.AppendDurable(ctx, sessionstore.Event{
 		Type:      sessionstore.EventContextCompacting,
 		SessionID: sessionID,
 		AppID:     snap.AppID,
 		UserID:    snap.UserID,
 		CtxCompact: withCause(cause, sessionstore.ContextCompactPayload{
-			CutoffSeq:       snap.Messages[cut-1].Seq,
+			CutoffSeq:       announcedCutoff,
 			KeepRecent:      keepRecent,
 			Strategy:        effectiveStrategy,
-			MessagesDropped: cut,
+			MessagesDropped: announcedDropped,
 			TokensBefore:    contextTokensBefore,
 		}),
 	}); err != nil {
@@ -293,15 +304,32 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sessionID, agentID: agentID, byok: byok, userJWT: llm.UserJWTFromContext(ctx), userJWTFor: c.userJWTFor, logger: c.logger, resolver: c.credResolver, secrets: c.appSecrets, userID: snap.UserID,
 				customer: c.customerOf != nil && c.customerOf(ctx, sessionID) != "", window: c.windowOf(brain, cfg, snap)}
 			prior := ""
+			curCutoff := uint64(0)
 			if snap.ContextCompaction != nil {
 				prior = contextcompact.WithoutNotes(snap.ContextCompaction.Summary)
+				curCutoff = snap.ContextCompaction.CutoffSeq
 			}
 			msgs := snap.Messages
 			owed := c.owedMessages(ctx, sessionID, snap)
 			if len(owed) > 0 {
 				msgs = append(owed, msgs...)
+				res = contextcompact.SummarizeAt(ctx, msgs, len(owed)+cut, s, summaryMax, snap.Goal, prior, c.summaryOptions(brain.Model))
+			} else if prep := snap.PreparedSummary; prep != nil && prep.CoversSeq > curCutoff && prep.CoversSeq < snap.Messages[cut-1].Seq && strings.TrimSpace(prep.Summary) != "" {
+				covered := 0
+				for covered < cut && snap.Messages[covered].Seq <= prep.CoversSeq {
+					covered++
+				}
+				if covered > 0 && covered < cut {
+					res = contextcompact.SummarizeAt(ctx, snap.Messages[covered:], cut-covered, s, summaryMax, snap.Goal, contextcompact.WithoutNotes(prep.Summary), c.summaryOptions(brain.Model))
+					if res.CutoffSeq > 0 {
+						res.Dropped = cut
+					}
+				} else {
+					res = contextcompact.SummarizeAt(ctx, msgs, cut, s, summaryMax, snap.Goal, prior, c.summaryOptions(brain.Model))
+				}
+			} else {
+				res = contextcompact.SummarizeAt(ctx, msgs, cut, s, summaryMax, snap.Goal, prior, c.summaryOptions(brain.Model))
 			}
-			res = contextcompact.SummarizeAt(ctx, msgs, len(owed)+cut, s, summaryMax, snap.Goal, prior, c.summaryOptions(brain.Model))
 			method = "model"
 			if res.SummaryFailed && ctx.Err() == nil {
 				c.summaryFailed.Store(sessionID, time.Now())

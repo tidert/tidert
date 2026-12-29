@@ -257,6 +257,7 @@ func (b *treeBuilder) run(sid string) {
 	have := latestNodes(snap.TreeNodes, treeDerivationVersion)
 	exists := func(k summarytree.Key) bool { _, ok := have[k]; return ok }
 	var full []sessionstore.Message
+	failed := map[summarytree.Key]bool{}
 	done := 0
 	for b.base.Err() == nil {
 		jobs := shape.Missing(exists, b.set.shape)
@@ -267,6 +268,9 @@ func (b *treeBuilder) run(sid string) {
 		for _, job := range jobs {
 			if b.base.Err() != nil {
 				return
+			}
+			if failed[job.Span.Key()] {
+				continue
 			}
 			if done >= b.set.jobsPerRun {
 				b.mu.Lock()
@@ -304,16 +308,18 @@ func (b *treeBuilder) run(sid string) {
 				user = renderSpan(span)
 			}
 			if strings.TrimSpace(user) == "" {
-				return
+				failed[job.Span.Key()] = true
+				continue
 			}
 			text, model, err := b.write(sid, system, user, words)
 			if err != nil || strings.TrimSpace(text) == "" {
+				failed[job.Span.Key()] = true
 				if b.logger != nil {
-					b.logger.Warn("tree: a node could not be written; it is retried at the next turn",
+					b.logger.Warn("tree: a node could not be written; continuing with remaining spans",
 						slog.String("session_id", sid), slog.Int("level", job.Span.Level),
 						slog.Uint64("from_seq", job.Span.From), slog.Uint64("to_seq", job.Span.To))
 				}
-				return
+				continue
 			}
 			node := sessionstore.TreeNodePayload{Level: job.Span.Level, FromSeq: job.Span.From, ToSeq: job.Span.To,
 				Messages: job.Span.Last - job.Span.First + 1, Text: strings.TrimSpace(text), Model: model, Source: job.Source, Version: treeDerivationVersion}
@@ -346,5 +352,5 @@ func (b *treeBuilder) write(sid, system, user string, words int) (string, string
 	b.mu.Unlock()
 	ctx, cancel := context.WithTimeout(b.base, b.set.timeout)
 	defer cancel()
-	return b.summarize(ctx, sid, jwt, system, user, words*2)
+	return b.summarize(ctx, sid, jwt, system, user, max(words*3, 600))
 }

@@ -178,9 +178,11 @@ func unframeHandoff(s string) string {
 var notableTokenRe = regexp.MustCompile(`[A-Za-z0-9][A-Za-z0-9._/-]*[A-Za-z0-9]`)
 
 // A heading is at the start of a line: a fact that speaks of a commission or of work in progress does not end the section.
+// Matches both Markdown ATX headings (## MISSION, ### LAST USER REQUEST) and bold/colon section headers (OPEN ITEMS:, **PROGRESS**),
+// while never matching bullet lines starting with "- " or "* ".
 var (
-	keyFactsHeadingRe = regexp.MustCompile(`(?im)^[ \t#*>_]*key facts`)
-	otherHeadingRe    = regexp.MustCompile(`(?im)^[ \t#*>_]*(?:mission|task (?:&|and)|progress|files (?:&|and)|open items|pitfalls|customer|what they want|orders (?:&|and)|bookings|agreed (?:&|and)|last customer message)\b[^\n]{0,40}?:`)
+	keyFactsHeadingRe = regexp.MustCompile(`(?im)^[ \t#*>_]*key facts\b`)
+	otherHeadingRe    = regexp.MustCompile(`(?im)^[ \t]*(?:#{1,6}[ \t*_]*|(?:\*\*|__)?)(?:last user request|mission|task (?:&|and)(?: plan)?|progress|files (?:&|and)(?: artifacts)?|open items|pitfalls|additional facts|key facts from the previous recap|customer|what they want(?: now)?|orders (?:&|and)(?: payments)?|bookings|agreed (?:&|and)(?: promised)?|last customer message)\b(?:[^\n]{0,40}?:(?:\*\*|__)?|(?:\*\*|__)?[ \t]*$)`)
 )
 
 func keyFactsSection(s string) string {
@@ -190,8 +192,14 @@ func keyFactsSection(s string) string {
 	} else if start = strings.Index(strings.ToLower(s), "key facts"); start < 0 {
 		return ""
 	}
-	if at := otherHeadingRe.FindStringIndex(s[start:]); at != nil {
-		return s[start : start+at[0]]
+	searchFrom := start
+	if nl := strings.IndexByte(s[start:], '\n'); nl >= 0 {
+		searchFrom = start + nl + 1
+	} else {
+		return s[start:]
+	}
+	if at := otherHeadingRe.FindStringIndex(s[searchFrom:]); at != nil {
+		return s[start : searchFrom+at[0]]
 	}
 	return s[start:]
 }

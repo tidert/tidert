@@ -233,7 +233,7 @@ func (r *recallService) observe(ev sessionstore.Event) {
 		}
 	}
 	if !r.mem.Tracked(ev.SessionID) {
-		if ev.Type == sessionstore.EventUserMessage {
+		if ev.Type == sessionstore.EventUserMessage || ev.Type == sessionstore.EventTurnStarted {
 			r.warm(ev.SessionID)
 		}
 		return

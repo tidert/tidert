@@ -41,7 +41,7 @@ func TestRenderWorkingMemory_GoalTasksFacts(t *testing.T) {
 }
 
 func TestRenderWorkingMemory_FactsCapped(t *testing.T) {
-	facts := make([]string, 30)
+	facts := make([]string, memoryFactsShown+15)
 	for i := range facts {
 		facts[i] = fmt.Sprintf("fact-%03d-unique-%d", i, i*7+1)
 	}
@@ -49,10 +49,13 @@ func TestRenderWorkingMemory_FactsCapped(t *testing.T) {
 	if n := strings.Count(got, "\n  - "); n != memoryFactsShown {
 		t.Errorf("rendered %d facts, want %d (capped)", n, memoryFactsShown)
 	}
+	if !strings.Contains(got, facts[0]) {
+		t.Error("foundational first fact should stay pinned")
+	}
+	if strings.Contains(got, facts[memoryPinnedEarlyFacts]) {
+		t.Error("oldest unpinned middle fact should have been dropped by the display cap")
+	}
 	if !strings.Contains(got, facts[len(facts)-1]) {
 		t.Error("newest fact should be shown")
-	}
-	if strings.Contains(got, facts[0]) {
-		t.Error("oldest fact should have been dropped by the display cap")
 	}
 }

@@ -1219,6 +1219,9 @@ func (e *Engine) runPhases(
 		if perr != nil {
 			return nil, hooks.Payload{}, perr
 		}
+		if iter > 0 && e.PrepareSummary != nil && pp.window > 0 && pp.measure.total()*2 >= pp.window {
+			e.PrepareSummary(in.SessionID, llm.UserJWTFromContext(ctx))
+		}
 		msgs := pp.msgs
 
 		req := &llm.ChatRequest{
