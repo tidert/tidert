@@ -119,6 +119,29 @@ func stripDocHeader(s string) string {
 	return s
 }
 
+var nonBridgeConversationalWords = map[string]struct{}{
+	"user": {}, "assistant": {}, "tool": {}, "episode": {}, "called": {},
+	"mon": {}, "tue": {}, "wed": {}, "thu": {}, "fri": {}, "sat": {}, "sun": {},
+	"jan": {}, "feb": {}, "mar": {}, "apr": {}, "may": {}, "jun": {},
+	"jul": {}, "aug": {}, "sep": {}, "oct": {}, "nov": {}, "dec": {},
+	// Generic conversational framing & filler adjectives/verbs that carry zero entity-bridge specificity:
+	"really": {}, "super": {}, "awesome": {}, "amazing": {}, "great": {}, "good": {}, "nice": {}, "cool": {},
+	"pretty": {}, "totally": {}, "definitely": {}, "actually": {}, "recently": {}, "lately": {}, "especially": {},
+	"today": {}, "yesterday": {}, "tomorrow": {}, "tonight": {}, "weekend": {}, "weekends": {},
+	"week": {}, "weeks": {}, "month": {}, "months": {}, "year": {}, "years": {}, "time": {}, "times": {},
+	"thing": {}, "things": {}, "something": {}, "anything": {}, "everything": {}, "nothing": {},
+	"someone": {}, "everyone": {}, "anyone": {}, "people": {}, "way": {}, "ways": {}, "lot": {}, "lots": {},
+	"look": {}, "looking": {}, "think": {}, "thinking": {}, "wonder": {}, "wondering": {}, "try": {}, "trying": {},
+	"going": {}, "getting": {}, "making": {}, "taking": {}, "having": {}, "doing": {}, "using": {}, "working": {},
+	"want": {}, "wanted": {}, "need": {}, "needed": {}, "know": {}, "knew": {}, "feel": {}, "felt": {},
+	"recommend": {}, "recommended": {}, "recommendation": {}, "recommendations": {}, "recomend": {},
+	"suggest": {}, "suggested": {}, "suggestion": {}, "suggestions": {},
+	"tip": {}, "tips": {}, "idea": {}, "ideas": {}, "advice": {}, "help": {}, "helpful": {},
+	"question": {}, "questions": {}, "answer": {}, "answers": {}, "info": {}, "information": {},
+	"thank": {}, "thanks": {}, "thankful": {}, "appreciate": {}, "glad": {}, "happy": {}, "excited": {},
+	"sure": {}, "yeah": {}, "yep": {}, "hey": {}, "wow": {}, "hope": {}, "talk": {}, "soon": {},
+}
+
 func isBridgeCandidateTerm(t string) bool {
 	if len(t) < 3 || strings.HasPrefix(t, "@c_") {
 		return false
@@ -127,10 +150,7 @@ func isBridgeCandidateTerm(t string) bool {
 	if t[0] >= '0' && t[0] <= '9' {
 		return false
 	}
-	switch t {
-	case "user", "assistant", "tool", "episode", "called",
-		"mon", "tue", "wed", "thu", "fri", "sat", "sun",
-		"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec":
+	if _, skip := nonBridgeConversationalWords[t]; skip {
 		return false
 	}
 	return true
@@ -289,6 +309,9 @@ func (ix *Index) Hop2BridgeTerms(query string, seedHits []Hit, maxSeeds, maxBrid
 	for _, t := range qTerms {
 		qSet[t] = struct{}{}
 		if !strings.HasPrefix(t, "@c_") && len(t) >= 3 {
+			if _, framing := nonBridgeConversationalWords[t]; framing {
+				continue
+			}
 			if plist := ix.postings[t]; len(plist) > 0 {
 				qLex[t] = struct{}{}
 				df := float64(len(plist))
@@ -389,6 +412,195 @@ func (ix *Index) Hop2BridgeTerms(query string, seedHits []Hit, maxSeeds, maxBrid
 		bridges = append(bridges, WeightedTerm{Term: lexAnchors[0].Term, Weight: 0.72})
 	}
 	return bridges
+}
+
+// CoEpisodicPPR executes 2-step Bipartite Personalized PageRank (Hippocampal Spreading
+// Activation) over the sparse (Unit <-> Salient-Entity/Term) graph without any LLM OpenIE
+// extraction at ingestion time. Energy flows from top Hop-1 seeds u into non-header terms t
+// proportional to IDF(t)^2, and diffuses back to co-episodic units d inversely weighted by
+// term fan-out df(t)^0.35 and document degree sqrt(|T(d)|).
+func (ix *Index) CoEpisodicPPR(query string, seedHits []Hit, maxSeeds, maxBridges, k int, allow func(doc int) bool) []Hit {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	n := len(ix.docs)
+	if n < 8 || len(seedHits) == 0 || maxBridges <= 0 || k <= 0 {
+		return nil
+	}
+	qTerms := ix.analyzer.Terms(query)
+	qSet := make(map[string]struct{}, len(qTerms))
+	qLex := make(map[string]struct{}, len(qTerms))
+	var lexAnchors []WeightedTerm
+	for _, t := range qTerms {
+		qSet[t] = struct{}{}
+		if !strings.HasPrefix(t, "@c_") && len(t) >= 3 {
+			if _, framing := nonBridgeConversationalWords[t]; framing {
+				continue
+			}
+			if plist := ix.postings[t]; len(plist) > 0 {
+				qLex[t] = struct{}{}
+				df := float64(len(plist))
+				idf := math.Log(1 + (float64(n)-df+0.5)/(df+0.5))
+				if idf >= 0.55 {
+					lexAnchors = append(lexAnchors, WeightedTerm{Term: t, Weight: idf})
+				}
+			}
+		}
+	}
+	if len(qLex) == 0 {
+		return nil
+	}
+	sort.Slice(lexAnchors, func(i, j int) bool { return lexAnchors[i].Weight > lexAnchors[j].Weight })
+	properAnchors := ix.extractProperAnchors(query, n)
+
+	topSeed := seedHits[0].Score
+	if topSeed <= 0 {
+		return nil
+	}
+	termEnergy := make(map[string]float64, 96)
+	limit := min(maxSeeds, len(seedHits))
+	validSeeds := 0
+	for rank := 0; rank < limit; rank++ {
+		h := seedHits[rank]
+		if h.Doc < 0 || h.Doc >= len(ix.docTerms) {
+			continue
+		}
+		if rank > 0 && h.Score < topSeed*0.38 {
+			break
+		}
+		docText := ix.docs[h.Doc].Text
+		if strings.HasPrefix(docText, "episode: ") || strings.Contains(docText, "] episode: ") {
+			continue
+		}
+		dTerms := ix.docTerms[h.Doc]
+		if len(dTerms) == 0 {
+			continue
+		}
+		// Require at least one real lexical overlap on top-2 seeds so pure concept noise never seeds PPR.
+		if validSeeds == 0 {
+			hasLex := false
+			for _, t := range dTerms {
+				if _, ok := qLex[t]; ok {
+					hasLex = true
+					break
+				}
+			}
+			if !hasLex {
+				continue
+			}
+		}
+		var normSq float64
+		for _, t := range dTerms {
+			plist := ix.postings[t]
+			df := len(plist)
+			if df < 2 || df*100 > n*22 {
+				continue
+			}
+			idf := math.Log(1 + (float64(n)-float64(df)+0.5)/(float64(df)+0.5))
+			if idf >= 1.50 {
+				normSq += idf * idf
+			}
+		}
+		if normSq <= 0 {
+			continue
+		}
+		validSeeds++
+		seedMass := (1.0 / float64(rank+2)) * min(max(h.Score/topSeed, 0.30), 1.0)
+		for _, t := range dTerms {
+			if _, inQ := qSet[t]; inQ {
+				continue
+			}
+			plist := ix.postings[t]
+			df := len(plist)
+			if df < 2 || df*100 > n*22 {
+				continue
+			}
+			idf := math.Log(1 + (float64(n)-float64(df)+0.5)/(float64(df)+0.5))
+			if idf < 1.50 {
+				continue
+			}
+			termEnergy[t] += seedMass * ((idf * idf) / normSq)
+		}
+	}
+	if validSeeds == 0 || len(termEnergy) == 0 {
+		return nil
+	}
+	bridges := make([]WeightedTerm, 0, len(termEnergy)+2)
+	for t, en := range termEnergy {
+		bridges = append(bridges, WeightedTerm{Term: t, Weight: en})
+	}
+	sort.Slice(bridges, func(i, j int) bool {
+		if bridges[i].Weight != bridges[j].Weight {
+			return bridges[i].Weight > bridges[j].Weight
+		}
+		return bridges[i].Term < bridges[j].Term
+	})
+	if len(bridges) > maxBridges {
+		bridges = bridges[:maxBridges]
+	}
+	maxE := bridges[0].Weight
+	if maxE <= 0 {
+		return nil
+	}
+	if len(properAnchors) > 0 {
+		bridges = append(bridges, WeightedTerm{Term: properAnchors[0].Term, Weight: maxE * 0.32})
+	} else if n > 450 && len(lexAnchors) > 0 {
+		bridges = append(bridges, WeightedTerm{Term: lexAnchors[0].Term, Weight: maxE * 0.42})
+	}
+
+	acc := scorePool.Get().(*scoreBuf)
+	defer scorePool.Put(acc)
+	if cap(acc.scores) < n {
+		acc.scores = make([]float64, n)
+	}
+	scores := acc.scores[:n]
+	touched := acc.touched[:0]
+	hitCounts := make([]uint8, n)
+	anchorStart := len(bridges)
+	if len(properAnchors) > 0 || (n > 450 && len(lexAnchors) > 0) {
+		anchorStart = len(bridges) - 1
+	}
+	for bi, b := range bridges {
+		if b.Weight <= 0 {
+			continue
+		}
+		plist := ix.postings[b.Term]
+		df := len(plist)
+		if df == 0 {
+			continue
+		}
+		idf := math.Log(1+(float64(n)-float64(df)+0.5)/(float64(df)+0.5)) * termQueryWeight(b.Term)
+		fanPenalty := math.Pow(float64(df), 0.35)
+		w := (b.Weight * idf) / fanPenalty
+		isTrueBridge := bi < anchorStart
+		for _, p := range plist {
+			docID := int(p.doc)
+			if allow != nil && !allow(docID) {
+				continue
+			}
+			deg := math.Sqrt(max(4.0, float64(len(ix.docTerms[docID]))))
+			if scores[docID] == 0 {
+				touched = append(touched, p.doc)
+			}
+			scores[docID] += w / deg
+			if isTrueBridge && hitCounts[docID] < 8 {
+				hitCounts[docID]++
+			}
+		}
+	}
+	// Multi-bridge co-activation synergy: documents activated simultaneously by >=2
+	// distinct non-query bridge entities ("home" + "country", "coffee" + "table", "pride" + "parade")
+	// receive superlinear reinforcement over single-term coincidences.
+	for _, d := range touched {
+		if hc := hitCounts[d]; hc >= 2 {
+			scores[d] *= 1.0 + 0.30*float64(min(int(hc)-1, 3))
+		}
+	}
+	out := topKSlice(scores, touched, k)
+	for _, d := range touched {
+		scores[d] = 0
+	}
+	acc.touched = touched
+	return out
 }
 
 // LexicalWeighted scores documents against explicit weighted expansion terms.

@@ -662,7 +662,7 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 			return true
 		}
 	}
-	depth := max(k*4, 96)
+	depth := max(k*4, 160)
 	// Automatic pre-turn recall specificity gate (beforeSeq > 0):
 	// short procedural commands without question/memory cues or rare entity anchors
 	// (e.g. "relance", "continue", "corrige ça proprement") must inject 0 bytes of noise.
@@ -671,6 +671,7 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 			return nil, true
 		}
 	}
+	prag := classifyQueryPragmatics(query)
 	ownHits := pruneLexicalTail(sm.own.LexicalFiltered(query, depth, allow))
 	ctxHits := pruneLexicalTail(sm.ctx.LexicalFiltered(query, depth, allow))
 	var denseHits []Hit
@@ -685,30 +686,31 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		weightedHits{weight: 1.25, hits: denseHits},
 	)
 	// Multi-clause sub-query decomposition for multi-hop and temporal questions.
-	subDepth := max(k*2, 36)
+	subDepth := max(k*2, 48)
 	for _, subQ := range splitRecallSubQueries(query) {
 		subHits := pruneLexicalTail(sm.own.LexicalFiltered(subQ, subDepth, allow))
 		if len(subHits) > 0 {
 			lists = append(lists, weightedHits{weight: 0.55, hits: subHits})
 		}
 	}
-	// 2-Hop Associative Bridge Activation: extract high-IDF bridge entities discovered
-	// in the top Hop-1 lexical hits (e.g. Turn 47 reveals "home country" -> Hop-2 discovers
-	// Turn 60 "home country, Sweden") and fuse as a sub-millisecond sparse activation pass.
-	if len(ownHits) > 0 && n >= 16 {
-		if bridges := sm.own.Hop2BridgeTerms(query, ownHits, 5, 7); len(bridges) >= 2 {
-			hop2Hits := pruneLexicalTail(sm.own.LexicalWeighted(bridges, max(k*2, 42), allow))
-			if len(hop2Hits) > 0 {
-				lists = append(lists, weightedHits{weight: 0.48, hits: hop2Hits})
-			}
+
+	fused := fuseWeightedWithPragmatics(m.set.FuseK, sm.units, prag, lists...)
+	fused = applySpeakerSubjectBoost(query, fused, sm.units)
+	fused = applyRelativeTemporalBoost(query, fused, sm.units, allow)
+
+	// Co-Episodic Bipartite Personalized PageRank (2-step Hippocampal Spreading Activation):
+	// runs after pragmatic role & speaker priors so top seeds are genuine first-person/subject
+	// episodes rather than verbose assistant tutorials, and blends additively so newly discovered
+	// multi-hop / co-episodic units are never truncated before submodular packing.
+	if len(fused) > 0 && n >= 16 {
+		pprHits := sm.own.CoEpisodicPPR(query, fused, 10, 18, max(k*2, 64), allow)
+		if len(pprHits) > 0 {
+			fused = blendCoEpisodicPPR(fused, pprHits, sm.units, prag, query)
 		}
 	}
 
-	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units, lists...)
-	fused = applySpeakerSubjectBoost(query, fused, sm.units)
-	fused = applyRelativeTemporalBoost(query, fused, sm.units, allow)
-	fused = expandCoherentNeighbors(fused, sm.units, allow)
-	fused = submodularDensityPack(fused, sm.units, sm.own)
+	fused = expandCoherentNeighborsWithPragmatics(fused, sm.units, prag, allow)
+	fused = submodularDensityPackWithPragmatics(fused, sm.units, sm.own, prag)
 
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
@@ -731,7 +733,111 @@ type weightedHits struct {
 	hits   []Hit
 }
 
+type queryPragmatics struct {
+	assistantTarget    bool
+	userAutobio        bool
+	personalizedAdvice bool
+	aggregation        bool
+}
+
+func classifyQueryPragmatics(query string) queryPragmatics {
+	norm := strings.ReplaceAll(strings.ToLower(query), "’", "'")
+	low := " " + norm + " "
+	var p queryPragmatics
+	for _, cue := range []string{
+		" did you ", " had you ", " have you ", " were you ",
+		" you recommended", " you suggested", " you mentioned", " you gave", " you provided",
+		" you explained", " you listed", " you shared", " you told", " you wrote", " you created",
+		" asked you ", " you to recommend", " you to suggest", " according to your",
+		" your recommendation", " your suggestion", " your list", " your recipe", " your explanation",
+		" tu m'as", " vous m'avez", " ton conseil", " ta liste", " ton explication",
+	} {
+		if strings.Contains(low, cue) {
+			p.assistantTarget = true
+			break
+		}
+	}
+	for _, cue := range []string{
+		" how many ", " how much total", " how much money", " total amount", " total cost",
+		" what activities", " what events", " what books", " what types", " in what ways",
+		" combien de ", " combien d'", " quelles activites", " quels livres",
+	} {
+		if strings.Contains(low, cue) {
+			p.aggregation = true
+			break
+		}
+	}
+	if !p.assistantTarget {
+		for _, cue := range []string{
+			" can you recommend", " could you recommend", " can you suggest", " could you suggest",
+			" any suggestions", " any tips", " helpful tips", " some tips", " any advice",
+			" what should i ", " do you think it would", " might find interesting",
+			" would i like", " likely enjoy", " me conseille", " me recommande",
+		} {
+			if strings.Contains(low, cue) {
+				p.personalizedAdvice = true
+				p.userAutobio = true
+				break
+			}
+		}
+		if !p.userAutobio {
+			for _, cue := range []string{
+				" did i ", " have i ", " had i ", " do i ", " am i ", " was i ",
+				" i bought", " i visited", " i attended", " i spent", " i used", " i made", " i took",
+				" ai-je ", " j'ai ", " suis-je ",
+			} {
+				if strings.Contains(low, cue) {
+					p.userAutobio = true
+					break
+				}
+			}
+		}
+		if !p.userAutobio && p.aggregation && (strings.Contains(low, " i ") || strings.Contains(low, " my ")) {
+			p.userAutobio = true
+		}
+	}
+	return p
+}
+
+func pragmaticRoleWeight(rc uint8, prag queryPragmatics) float64 {
+	if prag.assistantTarget {
+		switch rc {
+		case roleCodeAssistant:
+			return 1.32
+		case roleCodeUser:
+			return 0.96
+		}
+	}
+	if prag.personalizedAdvice {
+		switch rc {
+		case roleCodeUser:
+			return 1.56
+		case roleCodeAssistant:
+			return 0.56
+		}
+	}
+	if prag.userAutobio {
+		switch rc {
+		case roleCodeUser:
+			if prag.aggregation {
+				return 1.46
+			}
+			return 1.30
+		case roleCodeAssistant:
+			if prag.aggregation {
+				return 0.66
+			}
+			return 0.80
+		}
+	}
+	return roleWeight(rc)
+}
+
 func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHits) []Hit {
+	return fuseWeightedWithPragmatics(fuseK, units, queryPragmatics{}, lists...)
+}
+
+func fuseWeightedWithPragmatics(fuseK float64, units []unitEntry, prag queryPragmatics, lists ...weightedHits) []Hit {
 	if fuseK <= 0 {
 		fuseK = 60
 	}
@@ -745,8 +851,6 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 			rrf := 1.0 / (fuseK + float64(rank))
 			contrib := rrf
 			if topScore > 0 && h.Score > 0 {
-				// Score-calibrated RRF: blends rank stability with normalized BM25/cosine magnitude
-				// so rare-entity anchors stay well above single-word tail noise.
 				rel := min(h.Score/topScore, 1.0)
 				contrib = 0.50*rrf + 0.50*(rel/fuseK)
 			}
@@ -760,10 +864,7 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 	out := make([]Hit, 0, len(acc))
 	for doc, score := range acc {
 		if doc >= 0 && doc < len(units) {
-			score *= roleWeight(units[doc].roleCode)
-			// +10% temporal recency gradient breaks ties and slight length differences in favor
-			// of the latest knowledge update ("port 18920" superseding "port 8085", "moved to the suburbs")
-			// without ever letting unrelated recent filler beat older multi-term matches.
+			score *= pragmaticRoleWeight(units[doc].roleCode, prag)
 			score *= 1.0 + 0.10*(float64(doc)/totalUnits)
 		}
 		out = append(out, Hit{Doc: doc, Score: score})
@@ -775,6 +876,92 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 		return out[i].Doc > out[j].Doc
 	})
 	return out
+}
+
+func blendCoEpisodicPPR(fused []Hit, pprHits []Hit, units []unitEntry, prag queryPragmatics, query string) []Hit {
+	if len(fused) == 0 || len(pprHits) == 0 {
+		return fused
+	}
+	topFused := fused[0].Score
+	topPPR := pprHits[0].Score
+	if topFused <= 0 || topPPR <= 0 {
+		return fused
+	}
+	// Precompute speaker multipliers if the session is speaker-tagged.
+	var spCounts [256]int
+	tagged := 0
+	for i := range units {
+		if t := units[i].speakerTag; t != 0 {
+			spCounts[t]++
+			tagged++
+		}
+	}
+	var spQueried [256]bool
+	spActive := false
+	if tagged*5 >= len(units)*2 {
+		distinct, qCnt := 0, 0
+		for t := 1; t < 256; t++ {
+			if spCounts[t] >= 3 {
+				distinct++
+			}
+		}
+		if distinct >= 2 {
+			for _, raw := range strings.Fields(query) {
+				tok := strings.Trim(raw, "?!.,:;\"'()[]{}")
+				tok = strings.TrimSuffix(strings.TrimSuffix(tok, "'s"), "’s")
+				if isCapitalizedNameToken(tok) {
+					tag := hashSpeakerTag(tok)
+					if spCounts[tag] >= 3 && !spQueried[tag] {
+						spQueried[tag] = true
+						qCnt++
+					}
+				}
+			}
+			spActive = qCnt > 0 && qCnt < distinct
+		}
+	}
+
+	idxByDoc := make(map[int]int, len(fused)+len(pprHits))
+	for i, h := range fused {
+		idxByDoc[h.Doc] = i
+	}
+	pprWeight := 0.62
+	if prag.aggregation {
+		pprWeight = 0.78
+	}
+	const pprK = 60.0
+	for rank, ph := range pprHits {
+		if ph.Doc < 0 || ph.Doc >= len(units) {
+			continue
+		}
+		rel := min(ph.Score/topPPR, 1.0)
+		// Calibrate on the canonical RRF unit scale (1/pprK) rather than topFused so multi-list
+		// lexical spikes never inflate PPR tail candidates above 1-hop @c_* persona/concept hits.
+		contrib := 0.50*(1.0/(pprK+float64(rank))) + 0.50*(rel/pprK)
+		delta := pprWeight * contrib
+		u := units[ph.Doc]
+		delta *= pragmaticRoleWeight(u.roleCode, prag)
+		if spActive && u.speakerTag != 0 && spCounts[u.speakerTag] >= 3 {
+			if spQueried[u.speakerTag] {
+				delta *= 1.25
+			} else {
+				delta *= 0.88
+			}
+		}
+		if pos, ok := idxByDoc[ph.Doc]; ok {
+			fused[pos].Score += delta * 0.75
+		} else {
+			idxByDoc[ph.Doc] = len(fused)
+			fused = append(fused, Hit{Doc: ph.Doc, Score: delta})
+		}
+	}
+	sort.Slice(fused, func(i, j int) bool {
+		if fused[i].Score != fused[j].Score {
+			return fused[i].Score > fused[j].Score
+		}
+		return fused[i].Doc > fused[j].Doc
+	})
+	return fused
 }
 
 func splitRecallSubQueries(q string) []string {
@@ -842,14 +1029,14 @@ func splitRecallSubQueries(q string) []string {
 // pruneLexicalTail drops low-BM25 tail candidates before RRF fusion while keeping
 // enough depth for multi-hop evidence and conversational context hits.
 func pruneLexicalTail(hits []Hit) []Hit {
-	if len(hits) <= 8 || hits[0].Score <= 0 {
+	if len(hits) <= 12 || hits[0].Score <= 0 {
 		return hits
 	}
 	top := hits[0].Score
 	for i := 1; i < len(hits); i++ {
-		minRatio := 0.14
-		if i < 24 {
-			minRatio = 0.08
+		minRatio := 0.10
+		if i < 40 {
+			minRatio = 0.06
 		}
 		if hits[i].Score < top*minRatio {
 			return hits[:i]
@@ -874,23 +1061,27 @@ func isConversationalRole(rc uint8) bool {
 //  3. Micro-Gap Episode Stitching: when two top-6 conversational hits sit 1-2 turns apart
 //     in the same session, bridges the 1-2 sandwiched turns connecting them.
 func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int) bool) []Hit {
+	return expandCoherentNeighborsWithPragmatics(fused, units, queryPragmatics{}, allow)
+}
+
+func expandCoherentNeighborsWithPragmatics(fused []Hit, units []unitEntry, prag queryPragmatics, allow func(doc int) bool) []Hit {
 	if len(fused) == 0 {
 		return nil
 	}
 	top := fused[0].Score
-	if top > 0 && len(fused) > 48 {
-		for i := 48; i < len(fused); i++ {
-			if fused[i].Score < top*0.14 {
+	if top > 0 && len(fused) > 140 {
+		for i := 140; i < len(fused); i++ {
+			if fused[i].Score < top*0.035 {
 				fused = fused[:i]
 				break
 			}
 		}
 	}
-	primaryCount := min(6, len(fused))
-	var primaries [6]Hit
+	primaryCount := min(7, len(fused))
+	var primaries [7]Hit
 	copy(primaries[:primaryCount], fused[:primaryCount])
 
-	idxByDoc := make(map[int]int, len(fused)+16)
+	idxByDoc := make(map[int]int, len(fused)+24)
 	for i, h := range fused {
 		idxByDoc[h.Doc] = i
 	}
@@ -923,29 +1114,27 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 		if !isConversationalRole(u.roleCode) {
 			continue
 		}
-		// 1. Same-message chunk coherence (top 4 primary hits).
-		if i < 4 {
+		// 1. Same-message chunk coherence (top 4 primary hits; damped on multi-episode aggregation).
+		if i < 4 && !(prag.aggregation && u.roleCode == roleCodeAssistant) {
+			sibFactor := 0.90
+			if prag.aggregation {
+				sibFactor = 0.74
+			}
 			if prev := p.Doc - 1; prev >= 0 && units[prev].session == u.session && units[prev].seq == u.seq {
-				boost(prev, p.Score*0.91)
+				boost(prev, p.Score*sibFactor)
 			}
 			if next := p.Doc + 1; next < len(units) && units[next].session == u.session && units[next].seq == u.seq {
-				boost(next, p.Score*0.90)
+				boost(next, p.Score*sibFactor)
 			}
 			if u.part > 1 {
 				if head := p.Doc - int(u.part); head >= 0 && units[head].session == u.session && units[head].seq == u.seq && units[head].part == 0 {
-					boost(head, p.Score*0.86)
+					boost(head, p.Score*(sibFactor-0.04))
 				}
 			}
 		}
 
-		// 2. Role-Aware Asymmetric Conversational Dyad Coupling (top 5 conversational primaries):
-		//  - When an assistant reply T matches (often echoing category words like "kitchen appliance"
-		//    or "vehicle model"), couple strongly BACKWARD to the preceding user turn T-1 where the
-		//    user stated the concrete entity ("a smoker", "Ford F-150").
-		//  - When a user/speaker turn T matches, couple strongly FORWARD to the immediate reply T+1
-		//    ("road trip?" -> "Pacific Northwest"), and couple gently backward only when T-1 is also
-		//    a user/speaker turn rather than the tail of the prior unrelated assistant response.
-		if i < 5 {
+		// 2. Role-Aware & Cross-Speaker Asymmetric Dyad Coupling + Stride-2 Same-Speaker Continuation:
+		if i < 6 {
 			prevEnd := p.Doc - 1
 			for prevEnd >= 0 && units[prevEnd].session == u.session && units[prevEnd].seq == u.seq {
 				prevEnd--
@@ -956,14 +1145,34 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 				for prevStart > 0 && units[prevStart-1].session == u.session && units[prevStart-1].seq == prevSeq {
 					prevStart--
 				}
-				if u.roleCode == roleCodeAssistant && units[prevStart].roleCode == roleCodeUser {
+				pu := units[prevStart]
+				if u.roleCode == roleCodeAssistant && pu.roleCode == roleCodeUser {
 					backFactor := 0.84
 					if i >= 2 {
 						backFactor = 0.78
 					}
 					boost(prevStart, p.Score*backFactor)
-				} else if u.roleCode == roleCodeUser && units[prevStart].roleCode == roleCodeUser && i < 2 {
+				} else if u.speakerTag != 0 && pu.speakerTag != 0 && u.speakerTag != pu.speakerTag && i < 5 {
+					// Cross-speaker dialogue stimulus <- reaction ("Take a look at this" <- "Gorgeous sunrise painting!").
+					boost(prevStart, p.Score*0.80)
+				} else if u.roleCode == roleCodeUser && pu.roleCode == roleCodeUser && i < 2 {
 					boost(prevStart, p.Score*0.68)
+				}
+
+				// Stride-2 backward same-speaker episodic continuation (T-2 -> reply -> T in same scene timestamp).
+				if i < 5 {
+					p2End := prevStart - 1
+					if p2End >= 0 && units[p2End].session == u.session && isConversationalRole(units[p2End].roleCode) {
+						p2Seq := units[p2End].seq
+						p2Start := p2End
+						for p2Start > 0 && units[p2Start-1].session == u.session && units[p2Start-1].seq == p2Seq {
+							p2Start--
+						}
+						u2 := units[p2Start]
+						if u2.roleCode == u.roleCode && u2.speakerTag == u.speakerTag && u.time > 0 && u2.time == u.time {
+							boost(p2Start, p.Score*0.66)
+						}
+					}
 				}
 			}
 
@@ -972,17 +1181,23 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 				nextIdx++
 			}
 			if nextIdx < len(units) && units[nextIdx].session == u.session && isConversationalRole(units[nextIdx].roleCode) && units[nextIdx].part == 0 {
-				if u.roleCode == roleCodeUser || i < 2 {
+				nu := units[nextIdx]
+				// On first-person autobiographical fan-out aggregation or personalized advice,
+				// do NOT drag 800-byte assistant reply tutorials along behind every user turn!
+				skipAsstDyad := (prag.personalizedAdvice || (prag.userAutobio && prag.aggregation)) && u.roleCode == roleCodeUser && nu.roleCode == roleCodeAssistant
+				if !skipAsstDyad && (u.roleCode == roleCodeUser || i < 2) {
 					dyadFactor := 0.84
-					if u.roleCode == roleCodeAssistant {
+					if prag.userAutobio && u.roleCode == roleCodeUser && nu.roleCode == roleCodeAssistant {
+						dyadFactor = 0.56
+					} else if u.roleCode == roleCodeAssistant {
 						dyadFactor = 0.72
 					} else if i >= 2 {
 						dyadFactor = 0.78
 					}
 					boost(nextIdx, p.Score*dyadFactor)
-					if u.roleCode == roleCodeUser && units[nextIdx].textLen > 0 && units[nextIdx].textLen < 180 {
+					if u.roleCode == roleCodeUser && nu.textLen > 0 && nu.textLen < 180 {
 						afterReply := nextIdx + 1
-						for afterReply < len(units) && units[afterReply].session == u.session && units[afterReply].seq == units[nextIdx].seq {
+						for afterReply < len(units) && units[afterReply].session == u.session && units[afterReply].seq == nu.seq {
 							afterReply++
 						}
 						if afterReply < len(units) && units[afterReply].session == u.session && isConversationalRole(units[afterReply].roleCode) && units[afterReply].part == 0 {
@@ -990,18 +1205,54 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 						}
 					}
 				}
+
+				// Stride-2 (and on personalizedAdvice, full same-episode user-turn) continuation:
+				if i < 5 && u.time > 0 {
+					if prag.personalizedAdvice && u.roleCode == roleCodeUser {
+						// Pull sibling user disclosures from the exact same conversation episode timestamp.
+						for scan := p.Doc - 1; scan >= max(0, p.Doc-14); scan-- {
+							su := units[scan]
+							if su.session != u.session || su.time != u.time {
+								break
+							}
+							if su.roleCode == roleCodeUser && su.part == 0 {
+								boost(scan, p.Score*0.76)
+							}
+						}
+						for scan := p.Doc + 1; scan < min(len(units), p.Doc+15); scan++ {
+							su := units[scan]
+							if su.session != u.session || su.time != u.time {
+								break
+							}
+							if su.roleCode == roleCodeUser && su.part == 0 {
+								boost(scan, p.Score*0.76)
+							}
+						}
+					} else {
+						n2Idx := nextIdx + 1
+						for n2Idx < len(units) && units[n2Idx].session == u.session && units[n2Idx].seq == nu.seq {
+							n2Idx++
+						}
+						if n2Idx < len(units) && units[n2Idx].session == u.session && isConversationalRole(units[n2Idx].roleCode) && units[n2Idx].part == 0 {
+							u2 := units[n2Idx]
+							if u2.roleCode == u.roleCode && u2.speakerTag == u.speakerTag && u2.time == u.time {
+								boost(n2Idx, p.Score*0.66)
+							}
+						}
+					}
+				}
 			}
 		}
 	}
 
-	// 3. Micro-Gap Episode Stitching between nearby top-6 conversational hits.
+	// 3. Micro-Gap Episode Stitching between nearby top-7 conversational hits.
 	for i := 0; i < primaryCount; i++ {
 		for j := i + 1; j < primaryCount; j++ {
 			a, b := primaries[i], primaries[j]
 			if a.Doc > b.Doc {
 				a, b = b, a
 			}
-			if a.Doc < 0 || b.Doc >= len(units) || b.Doc-a.Doc <= 1 || b.Doc-a.Doc > 3 {
+			if a.Doc < 0 || b.Doc >= len(units) || b.Doc-a.Doc <= 1 || b.Doc-a.Doc > 4 {
 				continue
 			}
 			if units[a.Doc].session != units[b.Doc].session {
@@ -1010,9 +1261,12 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 			if !isConversationalRole(units[a.Doc].roleCode) || !isConversationalRole(units[b.Doc].roleCode) {
 				continue
 			}
-			bridgeScore := min(a.Score, b.Score) * 0.82
+			bridgeScore := min(a.Score, b.Score) * 0.80
 			for mid := a.Doc + 1; mid < b.Doc; mid++ {
 				if units[mid].session == units[a.Doc].session && isConversationalRole(units[mid].roleCode) {
+					if prag.userAutobio && prag.aggregation && units[mid].roleCode == roleCodeAssistant {
+						continue
+					}
 					boost(mid, bridgeScore)
 				}
 			}
@@ -1030,15 +1284,22 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 	return fused
 }
 
-// submodularDensityPack solves budgeted episodic selection via Submodular Marginal
-// Coverage Density: verbose multi-chunk assistant essays that repeat the same terms
-// are discounted relative to concise, information-dense turns bringing uncovered
-// terms, while keeping 2-part coherent user/assistant answers together.
 func submodularDensityPack(fused []Hit, units []unitEntry, own *Index) []Hit {
+	return submodularDensityPackWithPragmatics(fused, units, own, queryPragmatics{})
+}
+
+func episodeBucket(u unitEntry) int64 {
+	if u.time > 0 {
+		return u.time / int64(30*time.Minute)
+	}
+	return -int64(u.seq/6 + 1)
+}
+
+func submodularDensityPackWithPragmatics(fused []Hit, units []unitEntry, own *Index, prag queryPragmatics) []Hit {
 	if len(fused) <= 3 {
 		return fused
 	}
-	poolLimit := min(len(fused), 96)
+	poolLimit := min(len(fused), 128)
 	pool := make([]Hit, poolLimit)
 	copy(pool, fused[:poolLimit])
 	tail := fused[poolLimit:]
@@ -1049,8 +1310,14 @@ func submodularDensityPack(fused []Hit, units []unitEntry, own *Index) []Hit {
 	}
 	used := make([]bool, poolLimit)
 	msgCounts := make(map[msgKey]int, poolLimit)
-	coveredTerms := make(map[string]int, 128)
+	epCounts := make(map[int64]int, 32)
+	coveredTerms := make(map[string]int, 160)
 	selected := make([]Hit, 0, len(fused))
+
+	alpha := 0.16
+	if prag.aggregation {
+		alpha = 0.22
+	}
 
 	for step := 0; step < poolLimit; step++ {
 		bestIdx := -1
@@ -1067,40 +1334,52 @@ func submodularDensityPack(fused []Hit, units []unitEntry, own *Index) []Hit {
 			u := units[h.Doc]
 			util := h.Score
 
-			// 1. Per-message diminishing returns (preserves 2-part coherent answers, penalizes 3+ chunk dumps).
+			// 1. Per-message diminishing returns.
 			cnt := msgCounts[msgKey{session: u.session, seq: u.seq}]
 			if isConversationalRole(u.roleCode) {
-				if cnt == 1 {
-					util *= 0.94
-				} else if cnt >= 2 {
-					util *= 0.50
+				if prag.aggregation || (prag.personalizedAdvice && u.roleCode == roleCodeAssistant) {
+					if cnt == 1 {
+						util *= 0.56
+					} else if cnt >= 2 {
+						util *= 0.30
+					}
+				} else {
+					if cnt == 1 {
+						util *= 0.94
+					} else if cnt >= 2 {
+						util *= 0.50
+					}
 				}
 			} else if cnt >= 1 {
 				util *= 0.48
 			}
 
-			// 2. Conciseness / token-density normalization (gentle power law alpha=0.16):
-			// prevents 800-byte verbose assistant list chunks from crowding out three 220-byte factual user turns.
+			// 2. Conciseness / token-density normalization.
 			byteLen := int(u.textLen)
 			if byteLen <= 0 {
 				byteLen = len(u.inlineText)
 			}
-			if byteLen > 320 {
-				util /= math.Pow(float64(min(byteLen, 1200))/320.0, 0.16)
+			if byteLen > 300 {
+				util /= math.Pow(float64(min(byteLen, 1200))/300.0, alpha)
 			}
 
-			// 3. Submodular term-coverage novelty bonus: reward candidates introducing uncovered terms.
-			if own != nil && step > 0 {
-				terms := own.DocTermSlice(h.Doc)
-				if len(terms) > 0 {
-					novel := 0
-					for _, t := range terms {
-						if coveredTerms[t] == 0 {
-							novel++
+			// 3. Submodular term-coverage novelty + Temporal Episode Facility-Location bonus.
+			if step > 0 {
+				if own != nil {
+					terms := own.DocTermSlice(h.Doc)
+					if len(terms) > 0 {
+						novel := 0
+						for _, t := range terms {
+							if coveredTerms[t] == 0 {
+								novel++
+							}
 						}
+						novelRatio := float64(novel) / float64(len(terms))
+						util *= 0.88 + 0.18*novelRatio
 					}
-					novelRatio := float64(novel) / float64(len(terms))
-					util *= 0.88 + 0.18*novelRatio
+				}
+				if prag.aggregation && epCounts[episodeBucket(u)] == 0 {
+					util *= 1.12
 				}
 			}
 
@@ -1116,6 +1395,7 @@ func submodularDensityPack(fused []Hit, units []unitEntry, own *Index) []Hit {
 		chosen := pool[bestIdx]
 		u := units[chosen.Doc]
 		msgCounts[msgKey{session: u.session, seq: u.seq}]++
+		epCounts[episodeBucket(u)]++
 		if own != nil {
 			for _, t := range own.DocTermSlice(chosen.Doc) {
 				coveredTerms[t]++

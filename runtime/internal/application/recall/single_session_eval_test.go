@@ -396,3 +396,157 @@ func TestSingleSession_MultiPartySpeakerAttributionGrounding(t *testing.T) {
 			goldCamping, goldPottery, hits)
 	}
 }
+
+func TestSingleSession_V2CoEpisodicPPRPragmaticsAndCrossSpeakerCoupling(t *testing.T) {
+	t.Run("multi_bridge_co_episodic_ppr", func(t *testing.T) {
+		sid := "v2-ppr-multi-bridge"
+		var msgs []sessionstore.Message
+		var seq uint64
+		add := func(role, text string) uint64 {
+			seq++
+			msgs = append(msgs, sessionstore.Message{Seq: seq, Role: role, Content: text})
+			return seq
+		}
+
+		hop1 := add("user", "[2026-02-03 10:00 Tue] Our mobile checkout fallback workflow depends on internal relay talonmesh and arbiter quorumbeacon.")
+		add("assistant", "[2026-02-03 10:01 Tue] Understood, documented that architecture.")
+		for i := 0; i < 20; i++ {
+			add("user", fmt.Sprintf("[2026-02-%02d 14:00 Wed] Routine CI build #%d completed cleanly on staging runner.", (i%20)+4, i+1))
+			add("assistant", fmt.Sprintf("[2026-02-%02d 14:01 Wed] Green status recorded for pipeline #%d.", (i%20)+4, i+1))
+		}
+		// Single-bridge distractor mentioning only talonmesh without quorumbeacon.
+		add("user", "[2026-03-01 09:00 Sun] Rotated log retention metrics on talonmesh telemetry exporter.")
+		// True Hop-2 target: shares ZERO query words ("mobile", "checkout", "fallback", "cluster", "hosts"),
+		// connected exclusively by co-activating both non-query bridge entities ("talonmesh" + "quorumbeacon").
+		hop2 := add("user", "[2026-03-12 16:30 Thu] Provisioned talonmesh alongside quorumbeacon on bare-metal node lisbon-metal-04.")
+
+		mem := NewMemory(evalSliceSource(msgs), DefaultSettings())
+		mem.Warm(sid)
+
+		hits, ok := mem.Search(sid, "Which cluster node hosts our mobile checkout fallback workflow?", 4)
+		if !ok || len(hits) == 0 {
+			t.Fatalf("expected recall hits, got ok=%v len=%d", ok, len(hits))
+		}
+		foundHop1, foundHop2 := false, false
+		for _, h := range hits {
+			if h.Seq == hop1 {
+				foundHop1 = true
+			}
+			if h.Seq == hop2 && strings.Contains(h.Text, "lisbon-metal-04") {
+				foundHop2 = true
+			}
+		}
+		if !foundHop1 || !foundHop2 {
+			t.Fatalf("expected CoEpisodicPPR to surface both Hop-1 (seq=%d) and zero-overlap multi-bridge Hop-2 (seq=%d), got %+v",
+				hop1, hop2, hits)
+		}
+	})
+
+	t.Run("pragmatic_intent_polarity_and_same_episode_user_continuation", func(t *testing.T) {
+		sid := "v2-pragmatic-polarity"
+		var msgs []sessionstore.Message
+		var seq uint64
+		addTs := func(role string, ts time.Time, text string) uint64 {
+			seq++
+			msgs = append(msgs, sessionstore.Message{
+				Seq:        seq,
+				Role:       role,
+				TsUnixNano: ts.UTC().UnixNano(),
+				Content:    text,
+			})
+			return seq
+		}
+
+		ep1 := time.Date(2026, 3, 10, 18, 0, 0, 0, time.UTC)
+		userGear := addTs("user", ep1, "I started shooting street photography on a Fujifilm X-T5 with a 35mm prime lens.")
+		addTs("assistant", ep1, "Photography tips and camera lens guide: when planning a photography outing with a prime camera lens, "+
+			"consider aperture settings, shutter speed, ISO balance, street photography composition, rule of thirds, "+
+			"leading lines, lens hood usage, and extra camera batteries for extended photography sessions in the city.")
+		// Same-episode sibling user preference with zero mention of "photography":
+		userLight := addTs("user", ep1, "Also I strongly prefer moody blue-hour twilight over harsh midday sun or studio strobes.")
+		addTs("assistant", ep1, "Noted, blue-hour ambient contrast works well.")
+
+		for i := 0; i < 14; i++ {
+			ts := ep1.Add(time.Duration(i+1) * 24 * time.Hour)
+			addTs("user", ts, fmt.Sprintf("Checked backend deployment health metric #%d.", i+1))
+			addTs("assistant", ts, fmt.Sprintf("Metric #%d is within nominal latency bounds.", i+1))
+		}
+
+		epTripod := ep1.Add(20 * 24 * time.Hour)
+		addTs("user", epTripod, "I need a lightweight travel tripod for hiking.")
+		asstTripod := addTs("assistant", epTripod, "For hiking stability, I recommend the Peak Design Carbon Travel Tripod.")
+
+		mem := NewMemory(evalSliceSource(msgs), DefaultSettings())
+		mem.Warm(sid)
+
+		// 1. Personalized advice query must prioritize concise user self-disclosures + same-episode sibling turn
+		// ahead of verbose assistant photography tutorials.
+		adviceHits, ok := mem.Search(sid, "Can you recommend any tips for my next photography outing?", 3)
+		if !ok || len(adviceHits) < 2 {
+			t.Fatalf("expected advice recall hits, got ok=%v len=%d", ok, len(adviceHits))
+		}
+		if adviceHits[0].Seq != userGear {
+			t.Fatalf("expected user self-disclosure (seq=%d) at rank 1 for personalized advice query, got seq=%d (%s)",
+				userGear, adviceHits[0].Seq, adviceHits[0].Role)
+		}
+		foundSibling := false
+		for _, h := range adviceHits {
+			if h.Seq == userLight {
+				foundSibling = true
+			}
+		}
+		if !foundSibling {
+			t.Fatalf("expected same-episode sibling user preference (seq=%d) in top 3, got %+v", userLight, adviceHits)
+		}
+
+		// 2. Assistant-target query ("did you recommend") must invert polarity and rank the assistant turn #1.
+		asstHits, ok := mem.Search(sid, "Which travel tripod did you recommend to me for hiking?", 2)
+		if !ok || len(asstHits) == 0 {
+			t.Fatalf("expected assistant-target hits, got ok=%v len=%d", ok, len(asstHits))
+		}
+		if asstHits[0].Seq != asstTripod {
+			t.Fatalf("expected assistant recommendation (seq=%d) at rank 1 for assistantTarget query, got seq=%d (%s)",
+				asstTripod, asstHits[0].Seq, asstHits[0].Text)
+		}
+	})
+
+	t.Run("cross_speaker_stimulus_reaction_coupling", func(t *testing.T) {
+		sid := "v2-cross-speaker-dyad"
+		var msgs []sessionstore.Message
+		var seq uint64
+		add := func(text string) uint64 {
+			seq++
+			msgs = append(msgs, sessionstore.Message{Seq: seq, Role: "user", Content: text})
+			return seq
+		}
+
+		for i := 0; i < 10; i++ {
+			add(fmt.Sprintf("[2026-05-%02d 10:00 Mon] Clara: Morning standup update #%d.", i+1, i+1))
+			add(fmt.Sprintf("[2026-05-%02d 10:01 Mon] David: Sounds good Clara, thanks for update #%d.", i+1, i+1))
+		}
+		// Clara's stimulus turn omits "watercolor" and "Marseille harbor"; David's reaction names them.
+		claraStimulus := add("[2026-05-14 17:20 Thu] Clara: Take a look at what I just finished framing in my studio this afternoon!")
+		davidReaction := add("[2026-05-14 17:21 Thu] David: What a luminous watercolor painting of the Marseille harbor!")
+
+		mem := NewMemory(evalSliceSource(msgs), DefaultSettings())
+		mem.Warm(sid)
+
+		hits, ok := mem.Search(sid, "What did Clara finish framing in her studio, the Marseille harbor watercolor?", 4)
+		if !ok || len(hits) == 0 {
+			t.Fatalf("expected cross-speaker hits, got ok=%v len=%d", ok, len(hits))
+		}
+		foundClara, foundDavid := false, false
+		for _, h := range hits {
+			if h.Seq == claraStimulus {
+				foundClara = true
+			}
+			if h.Seq == davidReaction {
+				foundDavid = true
+			}
+		}
+		if !foundClara || !foundDavid {
+			t.Fatalf("expected cross-speaker coupling to retrieve both Clara's stimulus (seq=%d) and David's reaction (seq=%d), got %+v",
+				claraStimulus, davidReaction, hits)
+		}
+	})
+}

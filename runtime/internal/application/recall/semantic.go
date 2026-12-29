@@ -460,6 +460,16 @@ var rawConceptClusters = map[string][]string{
 		"nourriture", "diet", "regime", "health", "sante", "medical", "medicine", "medicament", "vet",
 		"doctor", "medecin", "hospital", "hopital", "clinic", "cholesterol", "blood", "symptom",
 	},
+	"@c_medical_care": {
+		"dr", "doctor", "doctors", "medecin", "medecins", "physician", "specialist", "ent",
+		"dermatologist", "cardiologist", "dentist", "optometrist", "pediatrician", "psychiatrist", "surgeon",
+		"prescription", "prescribed", "antibiotic", "antibiotics", "diagnosed", "diagnosis", "appointment",
+		"checkup", "clinic", "hospital", "sinusitis", "infection", "uti", "patient",
+	},
+	"@c_health_device": {
+		"device", "devices", "appareil", "smartwatch", "fitbit", "garmin", "hearing", "phonak",
+		"cpap", "inhaler", "inhalation", "nebulizer", "glucometer", "accu", "monitor", "thermometer",
+	},
 	"@c_pet_animal": {
 		"dog", "dogs", "chien", "chiens", "puppy", "breed", "race", "collar", "leash", "retriever",
 		"golden", "poodle", "shepherd", "labrador", "bulldog", "terrier", "beagle", "husky",
@@ -481,6 +491,31 @@ var rawConceptClusters = map[string][]string{
 		"omelette", "egg", "eggs", "oeuf", "oeufs", "meal", "grocery", "groceries", "supermarket",
 		"cooking", "cook", "bake", "baked", "baking", "cake", "dish", "icecream",
 	},
+	"@c_citrus_drink": {
+		"citrus", "lemon", "lemons", "lime", "limes", "orange", "oranges", "grapefruit", "tangerine", "yuzu",
+		"cocktail", "cocktails", "bitters", "gimlet", "margarita", "mojito", "sangria", "whiskey", "vodka",
+	},
+	"@c_food_delivery": {
+		"delivery", "deliver", "livraison", "takeout", "doordash", "ubereats", "uber", "eats",
+		"grubhub", "instacart", "postmates", "dominos", "pizza",
+	},
+	"@c_baking_bread": {
+		"bake", "baked", "baking", "bread", "sourdough", "baguette", "pastry", "croissant",
+		"muffin", "muffins", "cookie", "cookies", "cake", "pie", "tart", "dough", "crust", "flour",
+	},
+	"@c_cuisine_type": {
+		"cuisine", "cuisines", "indian", "ethiopian", "italian", "mexican", "thai", "japanese",
+		"chinese", "spanish", "korean", "mediterranean", "french", "vietnamese", "greek", "vegan", "plantbased",
+	},
+	"@c_furniture_decor": {
+		"furniture", "meuble", "meubles", "couch", "sofa", "chair", "armchair", "desk", "table",
+		"bookshelf", "bookcase", "dresser", "cabinet", "stool", "ottoman", "pillow", "pillows",
+		"mattress", "shelf", "shelves", "assemble", "assembled", "rearranged", "ikea",
+	},
+	"@c_real_estate": {
+		"property", "properties", "townhouse", "condo", "condos", "bungalow", "duplex", "house",
+		"apartment", "bedroom", "mortgage", "realtor", "offer", "househunting", "renovating", "renovation",
+	},
 	"@c_home_relocation": {
 		"move", "moved", "moving", "relocate", "relocation", "demenager", "demenagement", "apartment",
 		"appartement", "suburb", "suburbs", "banlieue", "downtown", "neighborhood", "quartier",
@@ -489,7 +524,8 @@ var rawConceptClusters = map[string][]string{
 	"@c_family_event": {
 		"relative", "relatives", "family", "fam", "famille", "parents", "mother", "father", "mom", "dad",
 		"aunt", "uncle", "cousin", "brother", "sister", "grandma", "grandmother", "grandfather",
-		"wedding", "mariage", "marriage", "parent", "kid", "kids", "child", "children", "youth", "son", "daughter",
+		"wedding", "weddings", "married", "mariage", "marriage", "parent", "kid", "kids", "child", "children",
+		"youth", "son", "daughter", "baby", "babies", "newborn", "twins",
 	},
 	"@c_marital_status": {
 		"relationship", "marital", "single", "unmarried", "married", "divorced", "engaged",
@@ -521,8 +557,8 @@ var rawConceptClusters = map[string][]string{
 		"fossil", "sculpture", "artifact", "artifacts", "conservation", "pottery", "painting", "ceramic",
 	},
 	"@c_apparel_clothes": {
-		"clothing", "clothes", "shirt", "dress", "pants", "jeans", "jacket", "coat", "boots",
-		"shoes", "sneakers", "outfit", "wardrobe",
+		"clothing", "clothes", "shirt", "dress", "pants", "jeans", "jacket", "coat", "blazer", "suit",
+		"boots", "shoes", "sneakers", "outfit", "wardrobe", "drycleaning", "tailor", "zara",
 	},
 	"@c_plant_garden": {
 		"plant", "plants", "houseplant", "succulent", "fern", "orchid", "nursery", "repot",
@@ -536,15 +572,41 @@ var rawConceptClusters = map[string][]string{
 		"activity", "activities", "activite", "activites", "partake", "hobby", "hobbies", "loisir", "loisirs",
 		"pastime", "pottery", "clay", "painting", "paint", "camping", "camp", "hiking", "hike", "swimming", "swim",
 		"running", "surfing", "gardening", "cooking", "baking", "violin", "guitar", "piano", "yoga", "basketball",
+		"museum",
 	},
 	"@c_outdoor_nature": {
-		"nature", "outdoor", "outdoors", "camping", "camp", "tent", "hiking", "hike", "trail",
-		"mountain", "mountains", "woods", "forest", "beach", "lake", "park", "marshmallow", "marshmallows",
+		"nature", "outdoor", "outdoors", "camping", "camp", "campfire", "tent", "hiking", "hike", "trail",
+		"mountain", "mountains", "woods", "forest", "beach", "lake", "park", "national", "marshmallow", "marshmallows",
+	},
+	"@c_religion_faith": {
+		"church", "religious", "religion", "temple", "mosque", "chapel", "parish", "episcopal",
+		"prayer", "faith", "spiritual", "bible", "conservative", "conservatives",
+	},
+	"@c_character_trait": {
+		"personality", "trait", "traits", "character", "thoughtful", "caring", "empathetic", "empathy",
+		"kind", "kindness", "drive", "driven", "passionate", "resilient", "resilience", "authentic",
+		"generous", "supportive", "optimistic",
+	},
+	"@c_social_support": {
+		"support", "supports", "supported", "supporting", "mentor", "mentors", "mentorship",
+		"rocks", "encourage", "encouraged", "motivate", "motivated", "ally", "allies", "accept",
+	},
+	"@c_project_research": {
+		"project", "projects", "led", "leading", "solo", "competition", "symposium", "poster",
+		"capstone", "research", "case", "experiment",
+	},
+	"@c_fitness_workout": {
+		"fitness", "workout", "workouts", "exercise", "gym", "jog", "jogging", "running", "yoga",
+		"pilates", "zumba", "bodypump", "weightlifting", "strength", "cardio", "abs",
+	},
+	"@c_aquarium_fish": {
+		"aquarium", "aquariums", "tank", "tanks", "fish", "freshwater", "tetras", "tetra",
+		"gourami", "gouramis", "catfish", "betta", "guppy", "nitrite", "gallon",
 	},
 	"@c_culture_leisure": {
-		"music", "concert", "band", "song", "album", "festival", "show", "movie", "streaming", "netflix",
-		"hulu", "disney", "spotify", "podcast", "book", "books", "novel", "read", "reading", "author",
-		"church", "religious", "religion", "temple", "mosque", "chapel", "parish", "episcopal", "prayer",
+		"music", "concert", "band", "song", "album", "festival", "festivals", "show", "movie", "film", "films",
+		"cinema", "cinematography", "streaming", "netflix", "hulu", "disney", "spotify", "podcast",
+		"book", "books", "novel", "read", "reading", "author",
 		"sport", "sports", "basketball", "surfing", "hiking", "camping", "running", "workout", "gym",
 		"swimming", "pool", "rooftop", "hotel", "trip", "vacation",
 	},
@@ -624,6 +686,16 @@ func detectStructuralConcepts(raw string, rawTokens []string, addConcept func(st
 			}
 		}
 	}
+	// Detect currency symbols attached to amounts ("$25", "$120", "€40", "£30").
+	for idx := 0; idx+1 < len(raw); idx++ {
+		if raw[idx] == '$' && raw[idx+1] >= '0' && raw[idx+1] <= '9' {
+			addConcept("@c_money_billing")
+			break
+		}
+	}
+	if strings.Contains(raw, "€") || strings.Contains(raw, "£") {
+		addConcept("@c_money_billing")
+	}
 	// Detect abbreviated weekday stamps in headers ("[2026-12-29 01:17 Tue]" or "(Sat)") and capitalized "May".
 	for _, pair := range [][2]string{
 		{" mon]", "@c_dow_mon"}, {"(mon)", "@c_dow_mon"},
@@ -671,6 +743,51 @@ func detectStructuralConcepts(raw string, rawTokens []string, addConcept func(st
 				addConcept("@c_mon_" + mm)
 			}
 			idx += 6
+		}
+	}
+	// Detect inline US slash dates like "on 2/15", "on 2/8", "on 11/24" (month 1..12 / day 1..31).
+	for _, pref := range []string{" on ", " from ", " since "} {
+		search := low
+		for {
+			pos := strings.Index(search, pref)
+			if pos < 0 {
+				break
+			}
+			rest := search[pos+len(pref):]
+			search = rest
+			sl := strings.IndexByte(rest, '/')
+			if sl < 1 || sl > 2 {
+				continue
+			}
+			mStr := rest[:sl]
+			dEnd := sl + 1
+			for dEnd < len(rest) && rest[dEnd] >= '0' && rest[dEnd] <= '9' {
+				dEnd++
+			}
+			if dEnd == sl+1 || dEnd > sl+3 {
+				continue
+			}
+			if dEnd < len(rest) && rest[dEnd] == '/' {
+				continue
+			}
+			mVal, dVal := 0, 0
+			for k := 0; k < len(mStr); k++ {
+				if mStr[k] < '0' || mStr[k] > '9' {
+					mVal = -1
+					break
+				}
+				mVal = mVal*10 + int(mStr[k]-'0')
+			}
+			for k := sl + 1; k < dEnd; k++ {
+				dVal = dVal*10 + int(rest[k]-'0')
+			}
+			if mVal >= 1 && mVal <= 12 && dVal >= 1 && dVal <= 31 {
+				if mVal < 10 {
+					addConcept("@c_mon_0" + string(rune('0'+mVal)))
+				} else {
+					addConcept("@c_mon_1" + string(rune('0'+(mVal-10))))
+				}
+			}
 		}
 	}
 	for i, tok := range rawTokens {
