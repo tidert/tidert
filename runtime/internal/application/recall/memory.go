@@ -4,7 +4,10 @@ import (
 	"container/list"
 	"context"
 	"encoding/json"
+	"hash/fnv"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -106,6 +109,7 @@ type unitEntry struct {
 	textLen    uint32
 	part       uint16
 	roleCode   uint8
+	speakerTag uint8
 	inlineText string
 }
 
@@ -423,17 +427,22 @@ func (m *Memory) replayDiskRecordLocked(sm *sessionMemory, session string, rec s
 	if rec.seq > sm.upTo[session] {
 		sm.upTo[session] = rec.seq
 	}
+	ts := rec.time
+	if ts == 0 {
+		ts = parseLeadingTimestamp(rec.text)
+	}
 	sm.units = append(sm.units, unitEntry{
 		session:    session,
 		seq:        rec.seq,
-		time:       rec.time,
+		time:       ts,
 		textOffset: rec.textOffset,
 		textLen:    rec.textLen,
 		part:       rec.part,
 		roleCode:   rec.role,
+		speakerTag: extractTurnSpeakerTag(rec.text),
 	})
-	sm.own.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: rec.time, Text: rec.text})
-	sm.ctx.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: rec.time, Text: sm.tail[session] + "\n" + rec.text})
+	sm.own.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: ts, Text: rec.text})
+	sm.ctx.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: ts, Text: sm.tail[session] + "\n" + rec.text})
 	sm.tail[session] = lastBytes(sm.tail[session]+"\n"+rec.text, m.set.ContextBytes)
 }
 
@@ -500,6 +509,11 @@ func (m *Memory) addLocked(sm *sessionMemory, session string, msg sessionstore.M
 	if strings.TrimSpace(body) == "" {
 		return 0
 	}
+	msgTime := msg.TsUnixNano
+	if msgTime == 0 {
+		msgTime = parseLeadingTimestamp(body)
+	}
+	spTag := extractTurnSpeakerTag(body)
 	header := unitHeader(msg)
 	rcode := encodeRole(msg.Role)
 	spans := selectSpansForRole(msg.Role, Split(body, m.set.PassageBytes), m.set.MaxToolParts)
@@ -507,11 +521,13 @@ func (m *Memory) addLocked(sm *sessionMemory, session string, msg sessionstore.M
 	for part, sp := range spans {
 		fullText := header + body[sp.Start:sp.End]
 		entry := unitEntry{
-			session:  session,
-			seq:      msg.Seq,
-			time:     msg.TsUnixNano,
-			part:     uint16(min(part, 65535)),
-			roleCode: rcode,
+			session:    session,
+			seq:        msg.Seq,
+			time:       msgTime,
+			textLen:    uint32(len(fullText)),
+			part:       uint16(min(part, 65535)),
+			roleCode:   rcode,
+			speakerTag: spTag,
 		}
 		if sm.seg != nil {
 			if off, tlen, err := sm.seg.appendRecord(msg.Seq, msg.TsUnixNano, part, rcode, fullText); err == nil {
@@ -646,7 +662,7 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 			return true
 		}
 	}
-	depth := max(k*4, 80)
+	depth := max(k*4, 96)
 	// Automatic pre-turn recall specificity gate (beforeSeq > 0):
 	// short procedural commands without question/memory cues or rare entity anchors
 	// (e.g. "relance", "continue", "corrige ça proprement") must inject 0 bytes of noise.
@@ -662,27 +678,37 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		denseHits = sm.vecs.search(qVec, n, depth, allow)
 	}
 
-	lists := make([]weightedHits, 0, 7)
+	lists := make([]weightedHits, 0, 9)
 	lists = append(lists,
 		weightedHits{weight: 1.30, hits: ownHits},
 		weightedHits{weight: 0.90, hits: ctxHits},
 		weightedHits{weight: 1.25, hits: denseHits},
 	)
-	// Multi-clause sub-query decomposition for multi-hop and temporal questions:
-	// each distinct sub-clause gets its own BM25 top-K so a high-IDF anchor in one
-	// half of the question ("Air Fryer", "doctor's appointment") never drowns out
-	// the complementary hop ("kitchen gadget" -> Instant Pot, "go to bed" -> 2 AM).
-	subDepth := max(k*2, 32)
+	// Multi-clause sub-query decomposition for multi-hop and temporal questions.
+	subDepth := max(k*2, 36)
 	for _, subQ := range splitRecallSubQueries(query) {
 		subHits := pruneLexicalTail(sm.own.LexicalFiltered(subQ, subDepth, allow))
 		if len(subHits) > 0 {
 			lists = append(lists, weightedHits{weight: 0.55, hits: subHits})
 		}
 	}
+	// 2-Hop Associative Bridge Activation: extract high-IDF bridge entities discovered
+	// in the top Hop-1 lexical hits (e.g. Turn 47 reveals "home country" -> Hop-2 discovers
+	// Turn 60 "home country, Sweden") and fuse as a sub-millisecond sparse activation pass.
+	if len(ownHits) > 0 && n >= 16 {
+		if bridges := sm.own.Hop2BridgeTerms(query, ownHits, 5, 7); len(bridges) >= 2 {
+			hop2Hits := pruneLexicalTail(sm.own.LexicalWeighted(bridges, max(k*2, 42), allow))
+			if len(hop2Hits) > 0 {
+				lists = append(lists, weightedHits{weight: 0.48, hits: hop2Hits})
+			}
+		}
+	}
 
 	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units, lists...)
+	fused = applySpeakerSubjectBoost(query, fused, sm.units)
+	fused = applyRelativeTemporalBoost(query, fused, sm.units, allow)
 	fused = expandCoherentNeighbors(fused, sm.units, allow)
-	fused = diversifyByMessage(fused, sm.units)
+	fused = submodularDensityPack(fused, sm.units, sm.own)
 
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
@@ -816,14 +842,14 @@ func splitRecallSubQueries(q string) []string {
 // pruneLexicalTail drops low-BM25 tail candidates before RRF fusion while keeping
 // enough depth for multi-hop evidence and conversational context hits.
 func pruneLexicalTail(hits []Hit) []Hit {
-	if len(hits) <= 4 || hits[0].Score <= 0 {
+	if len(hits) <= 8 || hits[0].Score <= 0 {
 		return hits
 	}
 	top := hits[0].Score
 	for i := 1; i < len(hits); i++ {
-		minRatio := 0.20
-		if i < 12 {
-			minRatio = 0.10
+		minRatio := 0.14
+		if i < 24 {
+			minRatio = 0.08
 		}
 		if hits[i].Score < top*minRatio {
 			return hits[:i]
@@ -852,9 +878,9 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 		return nil
 	}
 	top := fused[0].Score
-	if top > 0 && len(fused) > 10 {
-		for i := 10; i < len(fused); i++ {
-			if fused[i].Score < top*0.30 {
+	if top > 0 && len(fused) > 48 {
+		for i := 48; i < len(fused); i++ {
+			if fused[i].Score < top*0.14 {
 				fused = fused[:i]
 				break
 			}
@@ -1004,43 +1030,371 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 	return fused
 }
 
-// diversifyByMessage prevents a single multi-chunk verbose message (e.g. a 6-part
-// recommendation list or tool dump) from monopolizing the top recall slots before
-// distinct evidence turns get a chance to appear. Pass 1 allows up to 2 parts per
-// user/assistant message (preserving Part 0 + Part 1 coherence) and 1 part per
-// tool/episode message; Pass 2 appends remaining parts in score order.
-func diversifyByMessage(fused []Hit, units []unitEntry) []Hit {
-	if len(fused) <= 2 {
+// submodularDensityPack solves budgeted episodic selection via Submodular Marginal
+// Coverage Density: verbose multi-chunk assistant essays that repeat the same terms
+// are discounted relative to concise, information-dense turns bringing uncovered
+// terms, while keeping 2-part coherent user/assistant answers together.
+func submodularDensityPack(fused []Hit, units []unitEntry, own *Index) []Hit {
+	if len(fused) <= 3 {
 		return fused
 	}
+	poolLimit := min(len(fused), 96)
+	pool := make([]Hit, poolLimit)
+	copy(pool, fused[:poolLimit])
+	tail := fused[poolLimit:]
+
 	type msgKey struct {
 		session string
 		seq     uint64
 	}
-	counts := make(map[msgKey]int, len(fused))
-	pass1 := make([]Hit, 0, len(fused))
-	var pass2 []Hit
-	for _, h := range fused {
-		if h.Doc < 0 || h.Doc >= len(units) {
+	used := make([]bool, poolLimit)
+	msgCounts := make(map[msgKey]int, poolLimit)
+	coveredTerms := make(map[string]int, 128)
+	selected := make([]Hit, 0, len(fused))
+
+	for step := 0; step < poolLimit; step++ {
+		bestIdx := -1
+		bestUtil := -1.0
+		for i := 0; i < poolLimit; i++ {
+			if used[i] {
+				continue
+			}
+			h := pool[i]
+			if h.Doc < 0 || h.Doc >= len(units) {
+				used[i] = true
+				continue
+			}
+			u := units[h.Doc]
+			util := h.Score
+
+			// 1. Per-message diminishing returns (preserves 2-part coherent answers, penalizes 3+ chunk dumps).
+			cnt := msgCounts[msgKey{session: u.session, seq: u.seq}]
+			if isConversationalRole(u.roleCode) {
+				if cnt == 1 {
+					util *= 0.94
+				} else if cnt >= 2 {
+					util *= 0.50
+				}
+			} else if cnt >= 1 {
+				util *= 0.48
+			}
+
+			// 2. Conciseness / token-density normalization (gentle power law alpha=0.16):
+			// prevents 800-byte verbose assistant list chunks from crowding out three 220-byte factual user turns.
+			byteLen := int(u.textLen)
+			if byteLen <= 0 {
+				byteLen = len(u.inlineText)
+			}
+			if byteLen > 320 {
+				util /= math.Pow(float64(min(byteLen, 1200))/320.0, 0.16)
+			}
+
+			// 3. Submodular term-coverage novelty bonus: reward candidates introducing uncovered terms.
+			if own != nil && step > 0 {
+				terms := own.DocTermSlice(h.Doc)
+				if len(terms) > 0 {
+					novel := 0
+					for _, t := range terms {
+						if coveredTerms[t] == 0 {
+							novel++
+						}
+					}
+					novelRatio := float64(novel) / float64(len(terms))
+					util *= 0.88 + 0.18*novelRatio
+				}
+			}
+
+			if util > bestUtil {
+				bestUtil = util
+				bestIdx = i
+			}
+		}
+		if bestIdx < 0 {
+			break
+		}
+		used[bestIdx] = true
+		chosen := pool[bestIdx]
+		u := units[chosen.Doc]
+		msgCounts[msgKey{session: u.session, seq: u.seq}]++
+		if own != nil {
+			for _, t := range own.DocTermSlice(chosen.Doc) {
+				coveredTerms[t]++
+			}
+		}
+		selected = append(selected, chosen)
+	}
+	if len(tail) > 0 {
+		selected = append(selected, tail...)
+	}
+	return selected
+}
+
+func hashSpeakerTag(s string) uint8 {
+	h := fnv.New32a()
+	for _, r := range s {
+		fr := foldRune(r)
+		if fr >= 'a' && fr <= 'z' {
+			var b [1]byte
+			b[0] = byte(fr)
+			_, _ = h.Write(b[:])
+		}
+	}
+	return uint8(h.Sum32()%251) + 1
+}
+
+func isCapitalizedNameToken(w string) bool {
+	if len(w) < 2 || len(w) > 18 || w[0] < 'A' || w[0] > 'Z' {
+		return false
+	}
+	hasLower := false
+	for i := 1; i < len(w); i++ {
+		c := w[i]
+		if c >= 'a' && c <= 'z' {
+			hasLower = true
 			continue
 		}
-		u := units[h.Doc]
-		key := msgKey{session: u.session, seq: u.seq}
-		capPass1 := 1
-		if isConversationalRole(u.roleCode) {
-			capPass1 = 2
+		if c >= 'A' && c <= 'Z' {
+			continue
 		}
-		if counts[key] < capPass1 {
-			counts[key]++
-			pass1 = append(pass1, h)
+		return false
+	}
+	return hasLower
+}
+
+func extractTurnSpeakerTag(s string) uint8 {
+	s = stripDocHeader(s)
+	// Strip optional leading bracketed timestamp inside message body, e.g. "[1:56 pm on 8 May, 2023] Speaker: ...".
+	if strings.HasPrefix(s, "[") {
+		if idx := strings.Index(s, "] "); idx > 0 && idx < 48 {
+			s = s[idx+2:]
+		}
+	}
+	colon := strings.Index(s, ": ")
+	if colon < 2 || colon > 24 {
+		return 0
+	}
+	label := strings.TrimSpace(s[:colon])
+	words := strings.Fields(label)
+	if len(words) == 0 || len(words) > 2 {
+		return 0
+	}
+	// Require every word before ": " to be a TitleCase name token (rejects "Iteration 1.0:", "Pause perso:", "HTTP:").
+	for _, w := range words {
+		if !isCapitalizedNameToken(w) {
+			return 0
+		}
+	}
+	first := words[0]
+	switch strings.ToLower(first) {
+	case "user", "assistant", "tool", "system", "episode", "error", "warning", "note",
+		"step", "part", "summary", "context", "result", "output", "status", "iteration",
+		"phase", "section", "update", "question", "answer", "option", "choice":
+		return 0
+	}
+	return hashSpeakerTag(first)
+}
+
+// applySpeakerSubjectBoost grounds multi-party / named-speaker transcripts using
+// First-Person Speaker Attribution: when a session has >=2 recurring speakers and
+// the query names a specific subset of them, turns authored BY the queried speaker
+// are boosted over short vocative backchannels ("Wow X, cool!") authored by others.
+// Zero-cost no-op on standard single-user/assistant sessions without speaker prefixes.
+func applySpeakerSubjectBoost(query string, fused []Hit, units []unitEntry) []Hit {
+	if len(fused) == 0 || len(units) < 6 {
+		return fused
+	}
+	var counts [256]int
+	taggedUnits := 0
+	for i := range units {
+		if tag := units[i].speakerTag; tag != 0 {
+			counts[tag]++
+			taggedUnits++
+		}
+	}
+	// Only activate speaker attribution when the transcript actually uses explicit speaker
+	// prefixes on >= 40% of units (prevents accidental activation on "Title: ..." headings).
+	if taggedUnits*5 < len(units)*2 {
+		return fused
+	}
+	distinct := 0
+	for tag := 1; tag < 256; tag++ {
+		if counts[tag] >= 3 {
+			distinct++
+		}
+	}
+	if distinct < 2 {
+		return fused
+	}
+	var queried [256]bool
+	queriedCount := 0
+	for _, raw := range strings.Fields(query) {
+		tok := strings.Trim(raw, "?!.,:;\"'()[]{}")
+		tok = strings.TrimSuffix(strings.TrimSuffix(tok, "'s"), "’s")
+		if !isCapitalizedNameToken(tok) {
+			continue
+		}
+		tag := hashSpeakerTag(tok)
+		if counts[tag] >= 3 && !queried[tag] {
+			queried[tag] = true
+			queriedCount++
+		}
+	}
+	if queriedCount == 0 || queriedCount >= distinct {
+		return fused
+	}
+	for i := range fused {
+		d := fused[i].Doc
+		if d < 0 || d >= len(units) {
+			continue
+		}
+		tag := units[d].speakerTag
+		if tag == 0 || counts[tag] < 3 {
+			continue
+		}
+		if queried[tag] {
+			fused[i].Score *= 1.28
 		} else {
-			pass2 = append(pass2, h)
+			fused[i].Score *= 0.88
 		}
 	}
-	if len(pass2) == 0 {
-		return pass1
+	sort.Slice(fused, func(i, j int) bool {
+		if fused[i].Score != fused[j].Score {
+			return fused[i].Score > fused[j].Score
+		}
+		return fused[i].Doc > fused[j].Doc
+	})
+	return fused
+}
+
+func parseLeadingTimestamp(s string) int64 {
+	s = strings.TrimSpace(s)
+	if len(s) < 10 || s[0] != '[' {
+		return 0
 	}
-	return append(pass1, pass2...)
+	end := strings.IndexByte(s, ']')
+	if end <= 4 || end > 44 {
+		return 0
+	}
+	stamp := strings.TrimSpace(s[1:end])
+	// Strip parenthesized day-of-week like "2023/05/20 (Sat) 14:38".
+	if lp := strings.IndexByte(stamp, '('); lp >= 0 {
+		if rp := strings.IndexByte(stamp[lp:], ')'); rp > 0 {
+			stamp = strings.TrimSpace(stamp[:lp]) + " " + strings.TrimSpace(stamp[lp+rp+1:])
+		}
+	}
+	// Strip "7:55 pm on 9 June, 2023" prefix before "on ".
+	if onIdx := strings.Index(stamp, " on "); onIdx >= 0 {
+		stamp = strings.TrimSpace(stamp[onIdx+4:])
+	}
+	for _, layout := range []string{
+		"2006-01-02 15:04 Mon",
+		"2006-01-02 15:04",
+		"2006/01/02 15:04",
+		"2006-01-02",
+		"2006/01/02",
+		"2 January, 2006",
+		"2 January 2006",
+		"January 2, 2006",
+	} {
+		if t, err := time.Parse(layout, stamp); err == nil {
+			return t.UTC().UnixNano()
+		}
+	}
+	return 0
+}
+
+func detectRelativeTimeWindow(query string, refUnixNano int64) (loNano, hiNano int64, ok bool) {
+	if refUnixNano <= 0 {
+		return 0, 0, false
+	}
+	low := strings.ToLower(query)
+	const day = int64(24 * time.Hour)
+	switch {
+	case strings.Contains(low, "yesterday") || strings.Contains(low, " hier"):
+		return refUnixNano - 3*day, refUnixNano, true
+	case strings.Contains(low, "couple of days ago") || strings.Contains(low, "few days ago") || strings.Contains(low, "quelques jours"):
+		return refUnixNano - 5*day, refUnixNano, true
+	case strings.Contains(low, "last week") || strings.Contains(low, "a week ago") || strings.Contains(low, "past week") || strings.Contains(low, "semaine derniere") || strings.Contains(low, "semaine dernière"):
+		return refUnixNano - 12*day, refUnixNano - 2*day, true
+	case strings.Contains(low, "last month") || strings.Contains(low, "past month") || strings.Contains(low, "mois dernier"):
+		return refUnixNano - 42*day, refUnixNano, true
+	case strings.Contains(low, "past three months") || strings.Contains(low, "last three months") || strings.Contains(low, "last 3 months") || strings.Contains(low, "trois derniers mois"):
+		return refUnixNano - 100*day, refUnixNano, true
+	}
+	// Match numeric "N days/weeks/months ago" or "il y a N jours/semaines/mois".
+	fields := strings.FieldsFunc(low, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
+	})
+	wordNums := map[string]int{
+		"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+		"deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8, "neuf": 9, "dix": 10,
+	}
+	for i := 0; i+1 < len(fields); i++ {
+		n, err := strconv.Atoi(fields[i])
+		if err != nil {
+			n = wordNums[fields[i]]
+		}
+		if n <= 0 || n > 120 {
+			continue
+		}
+		unit := fields[i+1]
+		hasAgo := i+2 < len(fields) && (fields[i+2] == "ago" || fields[i+2] == "last" || fields[i+2] == "past")
+		hasIlYA := i >= 1 && (fields[i-1] == "a" || fields[i-1] == "past" || fields[i-1] == "last")
+		if !hasAgo && !hasIlYA {
+			continue
+		}
+		switch unit {
+		case "day", "days", "jour", "jours":
+			d := int64(n) * day
+			return refUnixNano - d - 4*day, refUnixNano - max(d-4*day, 0), true
+		case "week", "weeks", "semaine", "semaines":
+			d := int64(n*7) * day
+			return refUnixNano - d - 7*day, refUnixNano, true
+		case "month", "months", "mois":
+			d := int64(n*31) * day
+			return refUnixNano - d - 15*day, refUnixNano, true
+		}
+	}
+	return 0, 0, false
+}
+
+func applyRelativeTemporalBoost(query string, fused []Hit, units []unitEntry, allow func(doc int) bool) []Hit {
+	if len(fused) == 0 || len(units) == 0 {
+		return fused
+	}
+	var refTime int64
+	for i := len(units) - 1; i >= 0; i-- {
+		if allow != nil && !allow(i) {
+			continue
+		}
+		if units[i].time > refTime {
+			refTime = units[i].time
+		}
+	}
+	lo, hi, ok := detectRelativeTimeWindow(query, refTime)
+	if !ok {
+		return fused
+	}
+	changed := false
+	for i := range fused {
+		d := fused[i].Doc
+		if d >= 0 && d < len(units) {
+			ts := units[d].time
+			if ts >= lo && ts <= hi {
+				fused[i].Score *= 1.18
+				changed = true
+			}
+		}
+	}
+	if changed {
+		sort.Slice(fused, func(i, j int) bool {
+			if fused[i].Score != fused[j].Score {
+				return fused[i].Score > fused[j].Score
+			}
+			return fused[i].Doc > fused[j].Doc
+		})
+	}
+	return fused
 }
 
 func isLowSpecificityProceduralTurn(q string) bool {

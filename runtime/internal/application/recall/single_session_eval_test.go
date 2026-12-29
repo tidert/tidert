@@ -116,6 +116,10 @@ func TestSingleSession_50CompactionsComprehensiveSemanticEval(t *testing.T) {
 	appendMsgAt(satApril, "user", "Deploiement canari valide sur la region Frankfurt fra-02 avec zero erreur 502.")
 	appendMsgAt(satApril.Add(time.Minute), "assistant", "Region Frankfurt fra-02 confirmee stable.")
 
+	// 8. True 2-Hop Indirect Bridge (Hop 1 mentions bridge "passerelle-kestrel", Hop 2 reveals its upstream host "helsinki-edge-09" with zero words from the query!):
+	appendMsg("user", "Depuis 4 mois tout le trafic monetaire critique transite par notre relais interne passerelle-kestrel.")
+	appendMsg("assistant", "Relais passerelle-kestrel enregistre.")
+
 	clock = time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
 
 	// --- Run 50 compactions across 1,500+ distractor turns + 50x32KB noisy tool outputs ---
@@ -154,6 +158,9 @@ func TestSingleSession_50CompactionsComprehensiveSemanticEval(t *testing.T) {
 			if comp == 32 && step == 20 {
 				appendMsg("user", "Le redeploiement global des Cloudflare Workers est fixe a mercredi 03h30 UTC.")
 				appendMsg("assistant", "Fenetre Cloudflare Workers enregistree pour mercredi 03h30 UTC.")
+				// Hop 2 of the indirect bridge ("passerelle-kestrel" -> "helsinki-edge-09", sharing ZERO words with "trafic monetaire critique depuis 4 mois"!):
+				appendMsg("user", "Note topologie: le noeud passerelle-kestrel est heberge physiquement sur helsinki-edge-09.")
+				appendMsg("assistant", "Topologie passerelle-kestrel sur helsinki-edge-09 notee.")
 			}
 
 			// Inject Knowledge-Update Supersession at Compaction #37 (replaces port 8085 with 18920):
@@ -268,6 +275,11 @@ func TestSingleSession_50CompactionsComprehensiveSemanticEval(t *testing.T) {
 			query:      "Quelle region avait ete validee lors du deploiement canari un samedi en avril ?",
 			wantPieces: []string{"Frankfurt fra-02"},
 		},
+		{
+			name:       "6b_true_two_hop_indirect_entity_bridge",
+			query:      "Sur quelle machine physique tourne le relais qui porte le trafic monetaire critique depuis 4 mois ?",
+			wantPieces: []string{"passerelle-kestrel", "helsinki-edge-09"},
+		},
 	}
 
 	totalBytesUsed := 0
@@ -334,4 +346,53 @@ func TestSingleSession_50CompactionsComprehensiveSemanticEval(t *testing.T) {
 	}
 	t.Logf("[8_zero_bloat_silence_gate] PASS: 12/12 procedural/phatic messages injected 0 bytes; mean active recall footprint=%d bytes",
 		totalBytesUsed/len(evalCases))
+}
+
+type evalSliceSource []sessionstore.Message
+
+func (s evalSliceSource) Transcript(string) ([]sessionstore.Message, error) { return s, nil }
+
+func TestSingleSession_MultiPartySpeakerAttributionGrounding(t *testing.T) {
+	sid := "multi-party-speaker-attribution"
+	var msgs []sessionstore.Message
+	var seq uint64
+	addTurn := func(text string) uint64 {
+		seq++
+		msgs = append(msgs, sessionstore.Message{Seq: seq, Role: "user", Content: text})
+		return seq
+	}
+
+	// Simulate a multi-party team transcript where Bob frequently addresses Alice in short
+	// vocative backchannels ("Thanks Alice!", "Awesome Alice, what activities did you try?")
+	// that would normally receive higher BM25 length-normalized scores for "Alice" than
+	// Alice's own longer first-person factual self-disclosures.
+	goldCamping := addTurn("[2026-03-02 10:00 Mon] Alice: Last weekend I went camping in the Pyrenees mountains with my kids and practiced classical violin by the lake.")
+	addTurn("[2026-03-02 10:01 Mon] Bob: Wow Alice, that sounds super fun!")
+	for i := 0; i < 18; i++ {
+		addTurn(fmt.Sprintf("[2026-03-%02d 11:00 Tue] Bob: Hey Alice, quick sync on ticket #%d?", (i%20)+3, 100+i))
+		addTurn(fmt.Sprintf("[2026-03-%02d 11:02 Tue] Alice: Ticket #%d reviewed and merged into staging branch.", (i%20)+3, 100+i))
+	}
+	goldPottery := addTurn("[2026-04-05 16:00 Sun] Alice: Outside work I also started a ceramic pottery workshop and Saturday morning swimming.")
+	addTurn("[2026-04-05 16:02 Sun] Bob: Nice Alice! Glad you enjoy those activities.")
+
+	mem := NewMemory(evalSliceSource(msgs), DefaultSettings())
+	mem.Warm(sid)
+
+	hits, ok := mem.Search(sid, "What activities does Alice partake in?", 4)
+	if !ok || len(hits) == 0 {
+		t.Fatalf("expected recall hits, got ok=%v len=%d", ok, len(hits))
+	}
+	foundCamp, foundPot := false, false
+	for _, h := range hits {
+		if h.Seq == goldCamping {
+			foundCamp = true
+		}
+		if h.Seq == goldPottery {
+			foundPot = true
+		}
+	}
+	if !foundCamp || !foundPot {
+		t.Fatalf("expected both of Alice's first-person activity turns (seq=%d, seq=%d) in top 4 ahead of Bob's short vocative mentions, got %+v",
+			goldCamping, goldPottery, hits)
+	}
 }

@@ -164,9 +164,60 @@ func scanTokens(s string) []string {
 	return out
 }
 
+func isASCIIVowel(b byte) bool {
+	return b == 'a' || b == 'e' || b == 'i' || b == 'o' || b == 'u'
+}
+
+func hasASCIIVowel(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if isASCIIVowel(s[i]) || s[i] == 'y' {
+			return true
+		}
+	}
+	return false
+}
+
+func needsSilentERestoration(stem string) bool {
+	n := len(stem)
+	if n < 3 || strings.HasSuffix(stem, "e") {
+		return false
+	}
+	if n == 3 {
+		// 3-letter CVC bases from 5/6-letter silent-e verbs (mov->move, liv->live, cod->code, mak->make, hik->hike).
+		return !isASCIIVowel(stem[0]) && isASCIIVowel(stem[1]) && !isASCIIVowel(stem[2]) &&
+			stem[2] != 'w' && stem[2] != 'x' && stem[2] != 'y'
+	}
+	for _, suf := range []string{"at", "ur", "ir", "iv", "ar", "su", "lu", "ud", "os", "iz", "is"} {
+		if strings.HasSuffix(stem, suf) {
+			return true
+		}
+	}
+	return false
+}
+
+var protectedShortS = map[string]struct{}{
+	"mars": {}, "hors": {}, "vers": {}, "dans": {}, "sans": {}, "lard": {},
+	"news": {}, "lens": {}, "ours": {}, "hers": {}, "less": {}, "pass": {}, "loss": {}, "boss": {}, "miss": {},
+}
+
+func collapseDoubleConsonant(base string) string {
+	n := len(base)
+	if n < 3 {
+		return base
+	}
+	c := base[n-1]
+	if c != base[n-2] || isASCIIVowel(c) {
+		return base
+	}
+	if c == 'l' || c == 's' || c == 'z' || c == 'f' {
+		return base
+	}
+	return base[:n-1]
+}
+
 func stemFREN(w string) string {
 	n := len(w)
-	if n <= 4 {
+	if n <= 3 {
 		return w
 	}
 	// Do not stem pure numbers, alphanumeric codes with digits, or compound domains/identifiers.
@@ -175,6 +226,17 @@ func stemFREN(w string) string {
 		if (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' {
 			return w
 		}
+	}
+	// Safe 4-letter plural -s stripping (e.g. kids->kid, pets->pet, bugs->bug, logs->log, keys->key, days->day)
+	// while protecting French/English words ending in vowel+s (mois, fois, bois, avis, gris, plus, thus, bias).
+	if n == 4 && w[3] == 's' {
+		if _, skip := protectedShortS[w]; !skip && !isASCIIVowel(w[2]) {
+			return w[:3]
+		}
+		return w
+	}
+	if n <= 4 {
+		return w
 	}
 	for _, suf := range []string{
 		"issements", "issement", "isations", "isation", "ifications", "ification",
@@ -191,6 +253,9 @@ func stemFREN(w string) string {
 		if suf == "ment" || suf == "ments" {
 			// Avoid false English noun stems like movement -> move, apartment -> apart, comment -> com.
 			minBase = 5
+		} else if suf == "ed" || suf == "ing" {
+			// Support 5-6 letter CVCe / doubled verbs (moved/moving -> move, coded/coding -> code, making -> make).
+			minBase = 3
 		}
 		if strings.HasSuffix(w, suf) && n-len(suf) >= minBase {
 			base := w[:n-len(suf)]
@@ -199,6 +264,15 @@ func stemFREN(w string) string {
 				return base + "y"
 			case "aux":
 				return base + "al"
+			case "ed", "ing":
+				if suf == "ed" && strings.HasSuffix(w, "eed") {
+					return w
+				}
+				if !hasASCIIVowel(base) {
+					return w
+				}
+				base = collapseDoubleConsonant(base)
+				return base
 			case "s":
 				if strings.HasSuffix(base, "s") {
 					return w
@@ -413,15 +487,66 @@ var rawConceptClusters = map[string][]string{
 		"country", "hometown", "city", "house", "maison", "live", "living", "habiter",
 	},
 	"@c_family_event": {
-		"relative", "relatives", "family", "famille", "parents", "mother", "father", "mom", "dad",
+		"relative", "relatives", "family", "fam", "famille", "parents", "mother", "father", "mom", "dad",
 		"aunt", "uncle", "cousin", "brother", "sister", "grandma", "grandmother", "grandfather",
-		"wedding", "mariage", "marriage", "single", "relationship", "married", "divorced", "parent",
+		"wedding", "mariage", "marriage", "parent", "kid", "kids", "child", "children", "youth", "son", "daughter",
+	},
+	"@c_marital_status": {
+		"relationship", "marital", "single", "unmarried", "married", "divorced", "engaged",
+		"fiance", "fiancee", "spouse", "partner", "boyfriend", "girlfriend", "husband", "wife", "widowed",
+		"breakup", "dating", "couple",
+	},
+	"@c_lgbtq_identity": {
+		"identity", "transgender", "trans", "lgbt", "lgbtq", "queer", "pride", "parade", "gender",
+	},
+	"@c_edu_career": {
+		"education", "educaton", "edu", "degree", "university", "college", "major", "study", "studying",
+		"career", "profession", "counseling", "counselor", "psychology", "mental", "therapist",
+		"thesis", "conference", "publication", "publications", "paper", "research", "workshop",
+	},
+	"@c_photo_camera": {
+		"photography", "photographer", "camera", "cameras", "lens", "lenses", "flash", "tripod",
+		"shutter", "aperture", "dslr", "mirrorless", "nikon", "canon", "sony", "fujifilm",
+	},
+	"@c_stress_wellness": {
+		"destress", "stress", "stressed", "relax", "relaxing", "unwind", "winding", "headspace",
+		"meditation", "mindfulness", "peace",
+	},
+	"@c_charity_volunteer": {
+		"charity", "charities", "volunteer", "volunteered", "volunteering", "fundraiser", "fundraising",
+		"nonprofit", "donate", "donation", "shelter",
+	},
+	"@c_museum_art": {
+		"museum", "museums", "exhibition", "exhibit", "exhibits", "gallery", "dinosaur", "dinosaurs",
+		"fossil", "sculpture", "artifact", "artifacts", "conservation", "pottery", "painting", "ceramic",
+	},
+	"@c_apparel_clothes": {
+		"clothing", "clothes", "shirt", "dress", "pants", "jeans", "jacket", "coat", "boots",
+		"shoes", "sneakers", "outfit", "wardrobe",
+	},
+	"@c_plant_garden": {
+		"plant", "plants", "houseplant", "succulent", "fern", "orchid", "nursery", "repot",
+		"fertilizer", "garden", "gardening",
+	},
+	"@c_classical_music": {
+		"classical", "orchestra", "symphony", "violin", "cello", "piano", "clarinet", "guitar",
+		"vivaldi", "bach", "mozart", "beethoven", "composer",
+	},
+	"@c_hobby_activity": {
+		"activity", "activities", "activite", "activites", "partake", "hobby", "hobbies", "loisir", "loisirs",
+		"pastime", "pottery", "clay", "painting", "paint", "camping", "camp", "hiking", "hike", "swimming", "swim",
+		"running", "surfing", "gardening", "cooking", "baking", "violin", "guitar", "piano", "yoga", "basketball",
+	},
+	"@c_outdoor_nature": {
+		"nature", "outdoor", "outdoors", "camping", "camp", "tent", "hiking", "hike", "trail",
+		"mountain", "mountains", "woods", "forest", "beach", "lake", "park", "marshmallow", "marshmallows",
 	},
 	"@c_culture_leisure": {
-		"music", "concert", "band", "song", "album", "festival", "show", "streaming", "netflix",
+		"music", "concert", "band", "song", "album", "festival", "show", "movie", "streaming", "netflix",
 		"hulu", "disney", "spotify", "podcast", "book", "books", "novel", "read", "reading", "author",
 		"church", "religious", "religion", "temple", "mosque", "chapel", "parish", "episcopal", "prayer",
 		"sport", "sports", "basketball", "surfing", "hiking", "camping", "running", "workout", "gym",
+		"swimming", "pool", "rooftop", "hotel", "trip", "vacation",
 	},
 	// Unambiguous bilingual FR/EN weekday & month temporal grounding (abbreviated header forms
 	// like "Mon]" / "(Sat)" and capitalized "May" are matched structurally to avoid French "mon" or English modal "may").
@@ -516,6 +641,21 @@ func detectStructuralConcepts(raw string, rawTokens []string, addConcept func(st
 	if strings.Contains(raw, "May ") || strings.Contains(raw, " May") {
 		addConcept("@c_mon_05")
 	}
+	// Persona / self-disclosure <-> personalized open-ended recommendation grounding:
+	// links explicit user trait/preference statements ("as an aspiring...", "I prefer...", "fan of...")
+	// with open-ended recommendation queries ("recommend... for me", "might find interesting", "likely enjoy").
+	for _, marker := range []string{
+		"as a ", "as an ", "i prefer ", "i also like ", "i really like ", "i love ", "i enjoy ",
+		"fan of ", "my favorite ", "keen on ", "interested in ", "aspiring ",
+		"je prefere ", "je préfère ", "j'aime ", "j'adore ", "en tant que ", "mon prefere ",
+		"recommend ", "suggest ", "might find interesting", "would i like", "likely enjoy",
+		"likely to pursue", "likely have", "me conseille", "me recommande",
+	} {
+		if strings.Contains(low, marker) {
+			addConcept("@c_persona_pref")
+			break
+		}
+	}
 	// Detect ISO / slash calendar dates (e.g. "[2026-12-29" or "[2023/04/15") so month queries
 	// in French or English ("en avril", "in March and April") match timestamped session events.
 	for idx := 0; idx+7 <= len(low); idx++ {
@@ -598,8 +738,20 @@ func analyzeText(s string, includeConcepts bool) []string {
 		contentCount++
 		out = append(out, w)
 		stem := stemFREN(w)
+		var silentE string
 		if stem != w {
 			out = append(out, stem)
+			// Restore English silent -e base for -ed / -ing inflections (moved/moving -> move,
+			// shared/sharing -> share, participated -> participate, created -> create) without
+			// stripping -e from bare French words like "porte" or "carte".
+			if (strings.HasSuffix(w, "ed") || strings.HasSuffix(w, "ing")) && needsSilentERestoration(stem) {
+				silentE = stem + "e"
+				if silentE != w {
+					out = append(out, silentE)
+				} else {
+					silentE = ""
+				}
+			}
 		}
 		if includeConcepts {
 			for _, c := range conceptLexicon[w] {
@@ -607,6 +759,11 @@ func analyzeText(s string, includeConcepts bool) []string {
 			}
 			if stem != w {
 				for _, c := range conceptLexicon[stem] {
+					addConcept(c)
+				}
+			}
+			if silentE != "" {
+				for _, c := range conceptLexicon[silentE] {
 					addConcept(c)
 				}
 			}

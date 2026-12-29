@@ -34,10 +34,16 @@ type posting struct {
 	tf  uint16
 }
 
+type WeightedTerm struct {
+	Term   string
+	Weight float64
+}
+
 type Index struct {
 	mu       sync.RWMutex
 	params   Params
 	docs     []Doc
+	docTerms [][]string
 	lens     []int32
 	total    int64
 	postings map[string][]posting
@@ -97,6 +103,39 @@ func (ix *Index) MaxTermIDF(query string) float64 {
 	return maxIDF
 }
 
+func stripDocHeader(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "[") {
+		if idx := strings.Index(s, "] "); idx > 0 && idx < 48 {
+			s = s[idx+2:]
+		}
+	}
+	for _, prefix := range []string{"user: ", "assistant: ", "tool: ", "episode: "} {
+		if strings.HasPrefix(s, prefix) {
+			s = s[len(prefix):]
+			break
+		}
+	}
+	return s
+}
+
+func isBridgeCandidateTerm(t string) bool {
+	if len(t) < 3 || strings.HasPrefix(t, "@c_") {
+		return false
+	}
+	// Never bridge on leading digits / dates / clock stamps ("2026-01-10", "14", "2023").
+	if t[0] >= '0' && t[0] <= '9' {
+		return false
+	}
+	switch t {
+	case "user", "assistant", "tool", "episode", "called",
+		"mon", "tue", "wed", "thu", "fri", "sat", "sun",
+		"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec":
+		return false
+	}
+	return true
+}
+
 func (ix *Index) Add(docs ...Doc) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
@@ -114,6 +153,19 @@ func (ix *Index) Add(docs ...Doc) {
 			}
 			ix.postings[t] = append(ix.postings[t], posting{doc: id, tf: uint16(n)})
 		}
+		bodyTerms := ix.analyzer.Terms(stripDocHeader(d.Text))
+		seenBody := make(map[string]struct{}, len(bodyTerms))
+		uniq := make([]string, 0, len(bodyTerms))
+		for _, t := range bodyTerms {
+			if !isBridgeCandidateTerm(t) {
+				continue
+			}
+			if _, dup := seenBody[t]; !dup {
+				seenBody[t] = struct{}{}
+				uniq = append(uniq, t)
+			}
+		}
+		ix.docTerms = append(ix.docTerms, uniq)
 		ix.lens = append(ix.lens, int32(len(terms)))
 		ix.total += int64(len(terms))
 	}
@@ -182,6 +234,221 @@ func (ix *Index) LexicalFiltered(query string, k int, allow func(doc int) bool) 
 	}
 	acc.touched = touched
 	return out
+}
+
+// extractProperAnchors finds non-initial capitalized proper nouns in query (such as a person,
+// service, or place name) without capturing query verbs/predicates that Hop-2 documents omit.
+func (ix *Index) extractProperAnchors(query string, n int) []WeightedTerm {
+	fields := strings.Fields(query)
+	if len(fields) <= 1 {
+		return nil
+	}
+	var out []WeightedTerm
+	seen := map[string]struct{}{}
+	for i := 1; i < len(fields); i++ {
+		tok := strings.Trim(fields[i], "?!.,:;\"'()[]{}")
+		if len(tok) < 3 {
+			continue
+		}
+		// Strip trailing possessive 's / ’s.
+		tok = strings.TrimSuffix(strings.TrimSuffix(tok, "'s"), "’s")
+		r0 := rune(tok[0])
+		if r0 < 'A' || r0 > 'Z' {
+			continue
+		}
+		low := strings.ToLower(tok)
+		if _, dup := seen[low]; dup || isStopword(low) {
+			continue
+		}
+		seen[low] = struct{}{}
+		if plist := ix.postings[low]; len(plist) > 0 {
+			df := float64(len(plist))
+			idf := math.Log(1 + (float64(n)-df+0.5)/(df+0.5))
+			if idf >= 0.35 {
+				out = append(out, WeightedTerm{Term: low, Weight: 0.42})
+			}
+		}
+	}
+	return out
+}
+
+// Hop2BridgeTerms extracts the highest-salience non-query bridge entities/terms
+// from the top Hop-1 seed hits (2-hop associative activation), without forcing
+// Hop-1 verbs/predicates onto Hop-2 indirect evidence documents.
+func (ix *Index) Hop2BridgeTerms(query string, seedHits []Hit, maxSeeds, maxBridges int) []WeightedTerm {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	n := len(ix.docs)
+	if n < 8 || len(seedHits) == 0 || maxBridges <= 0 {
+		return nil
+	}
+	qTerms := ix.analyzer.Terms(query)
+	qSet := make(map[string]struct{}, len(qTerms))
+	qLex := make(map[string]struct{}, len(qTerms))
+	var lexAnchors []WeightedTerm
+	for _, t := range qTerms {
+		qSet[t] = struct{}{}
+		if !strings.HasPrefix(t, "@c_") && len(t) >= 3 {
+			if plist := ix.postings[t]; len(plist) > 0 {
+				qLex[t] = struct{}{}
+				df := float64(len(plist))
+				idf := math.Log(1 + (float64(n)-df+0.5)/(df+0.5))
+				if idf >= 0.55 {
+					lexAnchors = append(lexAnchors, WeightedTerm{Term: t, Weight: idf})
+				}
+			}
+		}
+	}
+	// Pure concept-only queries (zero literal lexical anchor in index) are 1-hop paraphrases;
+	// running 2-hop expansion on them would harvest unrelated words from secondary tail hits.
+	if len(qLex) == 0 {
+		return nil
+	}
+	sort.Slice(lexAnchors, func(i, j int) bool { return lexAnchors[i].Weight > lexAnchors[j].Weight })
+	properAnchors := ix.extractProperAnchors(query, n)
+
+	candScore := make(map[string]float64, 64)
+	limit := min(maxSeeds, len(seedHits))
+	topSeed := seedHits[0].Score
+	if topSeed <= 0 {
+		return nil
+	}
+	topSeedContributed := false
+	for rank := 0; rank < limit; rank++ {
+		h := seedHits[rank]
+		if h.Doc < 0 || h.Doc >= len(ix.docTerms) {
+			continue
+		}
+		if rank > 0 && h.Score < topSeed*0.55 {
+			break
+		}
+		// Do not harvest 2-hop bridges from compaction recap summaries ("episode:").
+		docText := ix.docs[h.Doc].Text
+		if strings.HasPrefix(docText, "episode: ") || strings.Contains(docText, "] episode: ") {
+			continue
+		}
+		hasLexOverlap := false
+		for _, t := range ix.docTerms[h.Doc] {
+			if _, ok := qLex[t]; ok {
+				hasLexOverlap = true
+				break
+			}
+		}
+		if !hasLexOverlap {
+			continue
+		}
+		docWeight := (1.0 / float64(rank+2)) * min(max(h.Score/topSeed, 0.35), 1.0)
+		for _, t := range ix.docTerms[h.Doc] {
+			if len(t) < 3 {
+				continue
+			}
+			if _, inQ := qSet[t]; inQ {
+				continue
+			}
+			plist := ix.postings[t]
+			df := len(plist)
+			if df < 2 || df*100 > n*24 {
+				continue
+			}
+			idf := math.Log(1 + (float64(n)-float64(df)+0.5)/(float64(df)+0.5))
+			if idf < 1.65 {
+				continue
+			}
+			candScore[t] += docWeight * idf
+			if rank <= 1 {
+				topSeedContributed = true
+			}
+		}
+	}
+	if !topSeedContributed || len(candScore) == 0 {
+		return nil
+	}
+	bridges := make([]WeightedTerm, 0, len(candScore)+len(properAnchors))
+	for t, sc := range candScore {
+		bridges = append(bridges, WeightedTerm{Term: t, Weight: sc})
+	}
+	sort.Slice(bridges, func(i, j int) bool {
+		if bridges[i].Weight != bridges[j].Weight {
+			return bridges[i].Weight > bridges[j].Weight
+		}
+		return bridges[i].Term < bridges[j].Term
+	})
+	if len(bridges) > maxBridges {
+		bridges = bridges[:maxBridges]
+	}
+	maxW := bridges[0].Weight
+	if maxW <= 0 {
+		return nil
+	}
+	for i := range bridges {
+		bridges[i].Weight = 0.45 + 0.55*(bridges[i].Weight/maxW)
+	}
+	if len(properAnchors) > 0 {
+		bridges = append(bridges, properAnchors[0])
+	} else if len(lexAnchors) > 0 {
+		bridges = append(bridges, WeightedTerm{Term: lexAnchors[0].Term, Weight: 0.72})
+	}
+	return bridges
+}
+
+// LexicalWeighted scores documents against explicit weighted expansion terms.
+func (ix *Index) LexicalWeighted(terms []WeightedTerm, k int, allow func(doc int) bool) []Hit {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	n := len(ix.docs)
+	if n == 0 || k <= 0 || len(terms) == 0 {
+		return nil
+	}
+	avg := float64(ix.total) / float64(n)
+	if avg <= 0 {
+		avg = 1
+	}
+	acc := scorePool.Get().(*scoreBuf)
+	defer scorePool.Put(acc)
+	if cap(acc.scores) < n {
+		acc.scores = make([]float64, n)
+	}
+	scores := acc.scores[:n]
+	touched := acc.touched[:0]
+	k1, b := ix.params.K1, ix.params.B
+	c0, c1 := k1*(1-b), k1*b/avg
+	for _, wt := range terms {
+		if wt.Weight <= 0 {
+			continue
+		}
+		plist := ix.postings[wt.Term]
+		if len(plist) == 0 {
+			continue
+		}
+		df := float64(len(plist))
+		idf := math.Log(1+(float64(n)-df+0.5)/(df+0.5)) * wt.Weight * termQueryWeight(wt.Term)
+		for _, p := range plist {
+			if allow != nil && !allow(int(p.doc)) {
+				continue
+			}
+			f := float64(p.tf)
+			if scores[p.doc] == 0 {
+				touched = append(touched, p.doc)
+			}
+			scores[p.doc] += idf * f * (k1 + 1) / (f + c0 + c1*float64(ix.lens[p.doc]))
+		}
+	}
+	out := topKSlice(scores, touched, k)
+	for _, d := range touched {
+		scores[d] = 0
+	}
+	acc.touched = touched
+	return out
+}
+
+// DocTermSlice returns the unique non-concept terms indexed for doc i (read-only view).
+func (ix *Index) DocTermSlice(doc int) []string {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	if doc < 0 || doc >= len(ix.docTerms) {
+		return nil
+	}
+	return ix.docTerms[doc]
 }
 
 type scoreBuf struct {
