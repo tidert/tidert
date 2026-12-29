@@ -2609,6 +2609,9 @@ components:
         status:
           type: string
           description: '`streaming` while the arguments are written; `completed` or `errored` for a finished sub-call.'
+        intent:
+          type: string
+          description: Live status phrase describing what the call is doing, streamed as soon as available.
         detail:
           type: string
           description: A short preview, such as a path or a command.

@@ -807,6 +807,7 @@ field ToolProgressEvent.at
 field ToolProgressEvent.conversation
 field ToolProgressEvent.detail
 field ToolProgressEvent.id
+field ToolProgressEvent.intent
 field ToolProgressEvent.live_tokens
 field ToolProgressEvent.name
 field ToolProgressEvent.parent

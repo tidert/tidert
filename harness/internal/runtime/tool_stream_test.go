@@ -96,3 +96,32 @@ func TestEmitToolCallStreamDeltas_TheStreamingNameIsTheOneTheCallGets(t *testing
 		}
 	}
 }
+
+func TestEmitToolCallStreamDeltas_ExtractsStreamedIntentImmediately(t *testing.T) {
+	cap := &capturingSessions{}
+	e := &Engine{Sessions: cap}
+	tr := &turn.Turn{ID: "corr"}
+	in := TurnInput{SessionID: "s", AppID: "a", UserID: "u"}
+	live := map[int]*liveToolCall{}
+
+	// First chunk has call ID + name + partial intent (no closing quote yet).
+	e.emitToolCallStreamDeltas(context.Background(), tr, in, live, []llm.ChatToolCallDelta{
+		{Index: 0, ID: "call_9", Name: "bash.run", ArgsChars: 24, Args: `{"intent":"Verification `},
+	}, 10, "gpt-4o", nil)
+
+	// Second chunk finishes "intent" well below the 256-char threshold; freshIntent must still emit immediately.
+	e.emitToolCallStreamDeltas(context.Background(), tr, in, live, []llm.ChatToolCallDelta{
+		{Index: 0, ArgsChars: 34, Args: `des tests Go","command":"go test"}`},
+	}, 22, "gpt-4o", nil)
+
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	if len(cap.events) != 2 {
+		t.Fatalf("expected 2 streaming events (initial + fresh intent), got %d", len(cap.events))
+	}
+	second := cap.events[1].Tool
+	if second == nil || second.Arguments["intent"] != "Verification des tests Go" {
+		t.Fatalf("expected streamed intent on second frame, got %+v", second)
+	}
+}
+

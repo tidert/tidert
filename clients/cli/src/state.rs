@@ -2091,15 +2091,27 @@ impl AppState {
                     .get("id")
                     .and_then(Value::as_str)
                     .unwrap_or_default();
+                let intent = env
+                    .data
+                    .get("intent")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
                 let detail = env.data.get("detail").and_then(Value::as_str);
                 let output = env.data.get("output").and_then(Value::as_str);
                 let live_tok = env.data.get("live_tokens").and_then(Value::as_u64);
 
                 if let Some(turn) = self.turns.last_mut() {
+                    if let Some(intent_text) = intent {
+                        close_streaming_reasoning(&mut turn.steps);
+                        turn.focus_goal = Some(intent_text.to_string());
+                    }
                     for step in turn.steps.iter_mut().rev() {
                         if let AgentStepItem::Tool(t) = step {
                             if t.id == id {
-                                if let Some(d) = detail.filter(|s| !s.is_empty()) {
+                                if let Some(intent_text) = intent {
+                                    t.detail = Some(intent_text.to_string());
+                                } else if let Some(d) = detail.filter(|s| !s.is_empty()) {
                                     t.detail = Some(d.to_string());
                                 }
                                 if let Some(lt) = live_tok {

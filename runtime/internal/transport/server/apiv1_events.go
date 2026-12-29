@@ -102,11 +102,14 @@ func v1PublicEvent(ev sessionstore.Event) (string, map[string]any, bool) {
 			return "", nil, false
 		}
 		if t.Status == "streaming" {
-			name, _ := v1ShownTool(t.Name, t.Arguments)
+			name, args := v1ShownTool(t.Name, t.Arguments)
 			if name == "" || toolname.Canonicalize(name) == "context_builder.execute_tool" {
 				return "", nil, false
 			}
 			out := map[string]any{"id": t.CallID, "name": name, "status": "streaming"}
+			if intent, _ := args["intent"].(string); intent != "" {
+				out["intent"] = intent
+			}
 			if t.Detail != "" {
 				out["detail"] = t.Detail
 			}

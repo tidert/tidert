@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use crate::config::{config_dir, tide_home_dir};
 use crate::daemon::resolve_app_yaml_target;
 
-pub const EMBEDDED_TIDECODE_VERSION: &str = "2.0.1";
+pub const EMBEDDED_TIDECODE_VERSION: &str = "2.0.2";
 
 pub const EMBEDDED_APP_YAML: &str = r###"schema_version: 1
 
 app:
   app_id: tide-build
   name: Tide Build
-  version: "2.0.1"
+  version: "2.0.2"
   category: coding
   description: "Full-stack agentic system architect, SaaS and frontend integrator, /v1 client builder, and coding studio."
   author: "dev@tidert.dev"
@@ -61,6 +61,8 @@ ui:
   thinking:
     visible: true
     collapsed_default: false
+  tool_calls:
+    inject_intent: true
   context_ring:
     enabled: true
     detail: true
