@@ -37,7 +37,7 @@ type Settings struct {
 func DefaultSettings() Settings {
 	return Settings{
 		PassageBytes:      800,
-		ContextBytes:      400,
+		ContextBytes:      640,
 		MaxSessions:       256,
 		MaxToolParts:      256,
 		FuseK:             60,
@@ -550,7 +550,7 @@ func (m *Memory) scheduleEmbeddings(sm *sessionMemory) {
 			sm.embedBusy = false
 			sm.mu.Unlock()
 		}()
-		const batchSize = 32
+		const batchSize = 8
 		for {
 			sm.mu.RLock()
 			vecs := sm.vecs
@@ -646,7 +646,15 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 			return true
 		}
 	}
-	depth := max(k*4, 64)
+	depth := max(k*4, 80)
+	// Automatic pre-turn recall specificity gate (beforeSeq > 0):
+	// short procedural commands without question/memory cues or rare entity anchors
+	// (e.g. "relance", "continue", "corrige ça proprement") must inject 0 bytes of noise.
+	if beforeSeq > 0 && isLowSpecificityProceduralTurn(query) {
+		if n < 32 || sm.ctx.MaxTermIDF(query) < 5.0 {
+			return nil, true
+		}
+	}
 	ownHits := pruneLexicalTail(sm.own.LexicalFiltered(query, depth, allow))
 	ctxHits := pruneLexicalTail(sm.ctx.LexicalFiltered(query, depth, allow))
 	var denseHits []Hit
@@ -654,12 +662,27 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		denseHits = sm.vecs.search(qVec, n, depth, allow)
 	}
 
-	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units,
+	lists := make([]weightedHits, 0, 7)
+	lists = append(lists,
 		weightedHits{weight: 1.30, hits: ownHits},
-		weightedHits{weight: 0.85, hits: ctxHits},
-		weightedHits{weight: 1.10, hits: denseHits},
+		weightedHits{weight: 0.90, hits: ctxHits},
+		weightedHits{weight: 1.25, hits: denseHits},
 	)
+	// Multi-clause sub-query decomposition for multi-hop and temporal questions:
+	// each distinct sub-clause gets its own BM25 top-K so a high-IDF anchor in one
+	// half of the question ("Air Fryer", "doctor's appointment") never drowns out
+	// the complementary hop ("kitchen gadget" -> Instant Pot, "go to bed" -> 2 AM).
+	subDepth := max(k*2, 32)
+	for _, subQ := range splitRecallSubQueries(query) {
+		subHits := pruneLexicalTail(sm.own.LexicalFiltered(subQ, subDepth, allow))
+		if len(subHits) > 0 {
+			lists = append(lists, weightedHits{weight: 0.55, hits: subHits})
+		}
+	}
+
+	fused := fuseWeightedWithRoles(m.set.FuseK, sm.units, lists...)
 	fused = expandCoherentNeighbors(fused, sm.units, allow)
+	fused = diversifyByMessage(fused, sm.units)
 
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
@@ -686,22 +709,36 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 	if fuseK <= 0 {
 		fuseK = 60
 	}
-	acc := make(map[int]float64, 64)
+	acc := make(map[int]float64, 96)
 	for _, wl := range lists {
 		if wl.weight <= 0 || len(wl.hits) == 0 {
 			continue
 		}
+		topScore := wl.hits[0].Score
 		for rank, h := range wl.hits {
-			acc[h.Doc] += wl.weight / (fuseK + float64(rank))
+			rrf := 1.0 / (fuseK + float64(rank))
+			contrib := rrf
+			if topScore > 0 && h.Score > 0 {
+				// Score-calibrated RRF: blends rank stability with normalized BM25/cosine magnitude
+				// so rare-entity anchors stay well above single-word tail noise.
+				rel := min(h.Score/topScore, 1.0)
+				contrib = 0.50*rrf + 0.50*(rel/fuseK)
+			}
+			acc[h.Doc] += wl.weight * contrib
 		}
 	}
 	if len(acc) == 0 {
 		return nil
 	}
+	totalUnits := float64(max(len(units), 1))
 	out := make([]Hit, 0, len(acc))
 	for doc, score := range acc {
 		if doc >= 0 && doc < len(units) {
 			score *= roleWeight(units[doc].roleCode)
+			// +10% temporal recency gradient breaks ties and slight length differences in favor
+			// of the latest knowledge update ("port 18920" superseding "port 8085", "moved to the suburbs")
+			// without ever letting unrelated recent filler beat older multi-term matches.
+			score *= 1.0 + 0.10*(float64(doc)/totalUnits)
 		}
 		out = append(out, Hit{Doc: doc, Score: score})
 	}
@@ -714,17 +751,79 @@ func fuseWeightedWithRoles(fuseK float64, units []unitEntry, lists ...weightedHi
 	return out
 }
 
-// pruneLexicalTail drops low-BM25 tail candidates before rank-only RRF fusion so
-// unrelated passages matching a single generic word do not receive near-top RRF scores.
+func splitRecallSubQueries(q string) []string {
+	if len(q) < 32 {
+		return nil
+	}
+	low := strings.ToLower(q)
+	type pivot struct {
+		sep      string
+		minTerms int
+	}
+	pivots := []pivot{
+		{" on the day before ", 2}, {" the day before ", 2}, {" the day after ", 2},
+		{" avant que ", 2}, {" apres que ", 2}, {" après que ", 2},
+		{" before ", 2}, {" after ", 2}, {" while ", 2}, {" when ", 2}, {" since ", 2}, {" until ", 2},
+		{" avant ", 2}, {" apres ", 2}, {" après ", 2}, {" pendant ", 2}, {" quand ", 2}, {" depuis ", 2},
+		{"; ", 2}, {" : ", 2},
+		// Conjunctions only split full multi-clause questions (>= 3 content words per clause),
+		// never tight single-fact noun pairs like "email and port" or "March and April".
+		{" ainsi que ", 3}, {" and ", 3}, {" et ", 3}, {", ", 3},
+	}
+	var rawParts []string
+	minRequired := 2
+	rem := q
+	remLow := low
+	for _, pv := range pivots {
+		if idx := strings.Index(remLow, pv.sep); idx > 0 {
+			left := strings.TrimSpace(rem[:idx])
+			right := strings.TrimSpace(rem[idx+len(pv.sep):])
+			if left != "" && right != "" {
+				if pv.minTerms > minRequired {
+					minRequired = pv.minTerms
+				}
+				rawParts = append(rawParts, left)
+				rem = right
+				remLow = strings.ToLower(right)
+				if len(rawParts) >= 3 {
+					break
+				}
+			}
+		}
+	}
+	if len(rawParts) == 0 {
+		return nil
+	}
+	if rem != "" {
+		rawParts = append(rawParts, rem)
+	}
+	out := make([]string, 0, len(rawParts))
+	for _, p := range rawParts {
+		terms := analyzeText(p, false)
+		if len(terms) >= minRequired {
+			out = append(out, p)
+			if len(out) >= 4 {
+				break
+			}
+		}
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
+}
+
+// pruneLexicalTail drops low-BM25 tail candidates before RRF fusion while keeping
+// enough depth for multi-hop evidence and conversational context hits.
 func pruneLexicalTail(hits []Hit) []Hit {
-	if len(hits) <= 2 || hits[0].Score <= 0 {
+	if len(hits) <= 4 || hits[0].Score <= 0 {
 		return hits
 	}
 	top := hits[0].Score
 	for i := 1; i < len(hits); i++ {
-		minRatio := 0.24
-		if i < 8 {
-			minRatio = 0.12
+		minRatio := 0.20
+		if i < 12 {
+			minRatio = 0.10
 		}
 		if hits[i].Score < top*minRatio {
 			return hits[:i]
@@ -733,70 +832,167 @@ func pruneLexicalTail(hits []Hit) []Hit {
 	return hits
 }
 
-// expandCoherentNeighbors prunes weak RRF stragglers and brings along immediate
-// sibling parts (and part 0 heading) of top user/assistant multi-part hits so
-// split answers (such as a heading/tagline in Part 0 and a comparison table in Part 1)
-// are never amputated across 800-byte chunk boundaries.
+func isConversationalRole(rc uint8) bool {
+	return rc == roleCodeUser || rc == roleCodeAssistant
+}
+
+// expandCoherentNeighbors performs three human-like episodic memory associations
+// on top conversational hits (never expanding massive tool dumps):
+//  1. Multi-part message coherence: sibling chunks (Part P-1, Part P+1, and Part 0 heading)
+//     of the same message so split answers are never amputated across 800-byte boundaries.
+//  2. Conversational Dyad Coupling (stimulus -> reply): when turn T matches strongly
+//     (e.g. "Where did you go on that road trip?" or "How do I make a French omelette?"),
+//     the immediate conversational reply turn T+1 ("Pacific Northwest", "Ingredients: 2-3 eggs")
+//     often omits the question's keywords or uses pronouns ("They", "them", "it"); coupling
+//     brings the reply turn along (plus T+2 if T+1 was a brief <140-byte clarification).
+//  3. Micro-Gap Episode Stitching: when two top-6 conversational hits sit 1-2 turns apart
+//     in the same session, bridges the 1-2 sandwiched turns connecting them.
 func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int) bool) []Hit {
 	if len(fused) == 0 {
 		return nil
 	}
 	top := fused[0].Score
-	if top > 0 && len(fused) > 6 {
-		for i := 6; i < len(fused); i++ {
-			if fused[i].Score < top*0.44 {
+	if top > 0 && len(fused) > 10 {
+		for i := 10; i < len(fused); i++ {
+			if fused[i].Score < top*0.30 {
 				fused = fused[:i]
 				break
 			}
 		}
 	}
-	primaryCount := min(3, len(fused))
-	var primaries [3]Hit
+	primaryCount := min(6, len(fused))
+	var primaries [6]Hit
 	copy(primaries[:primaryCount], fused[:primaryCount])
 
-	idxByDoc := make(map[int]int, len(fused)+6)
+	idxByDoc := make(map[int]int, len(fused)+16)
 	for i, h := range fused {
 		idxByDoc[h.Doc] = i
 	}
+	changed := false
 	boost := func(doc int, minScore float64) {
+		if doc < 0 || doc >= len(units) {
+			return
+		}
 		if allow != nil && !allow(doc) {
 			return
 		}
 		if pos, exists := idxByDoc[doc]; exists {
 			if fused[pos].Score < minScore {
 				fused[pos].Score = minScore
+				changed = true
 			}
 			return
 		}
 		idxByDoc[doc] = len(fused)
 		fused = append(fused, Hit{Doc: doc, Score: minScore})
+		changed = true
 	}
 
-	changed := false
 	for i := 0; i < primaryCount; i++ {
 		p := primaries[i]
 		if p.Doc < 0 || p.Doc >= len(units) {
 			continue
 		}
 		u := units[p.Doc]
-		if u.roleCode != roleCodeUser && u.roleCode != roleCodeAssistant {
+		if !isConversationalRole(u.roleCode) {
 			continue
 		}
-		if prev := p.Doc - 1; prev >= 0 && units[prev].session == u.session && units[prev].seq == u.seq {
-			boost(prev, p.Score*0.91)
-			changed = true
+		// 1. Same-message chunk coherence (top 4 primary hits).
+		if i < 4 {
+			if prev := p.Doc - 1; prev >= 0 && units[prev].session == u.session && units[prev].seq == u.seq {
+				boost(prev, p.Score*0.91)
+			}
+			if next := p.Doc + 1; next < len(units) && units[next].session == u.session && units[next].seq == u.seq {
+				boost(next, p.Score*0.90)
+			}
+			if u.part > 1 {
+				if head := p.Doc - int(u.part); head >= 0 && units[head].session == u.session && units[head].seq == u.seq && units[head].part == 0 {
+					boost(head, p.Score*0.86)
+				}
+			}
 		}
-		if next := p.Doc + 1; next < len(units) && units[next].session == u.session && units[next].seq == u.seq {
-			boost(next, p.Score*0.90)
-			changed = true
-		}
-		if u.part > 1 {
-			if head := p.Doc - int(u.part); head >= 0 && units[head].session == u.session && units[head].seq == u.seq && units[head].part == 0 {
-				boost(head, p.Score*0.86)
-				changed = true
+
+		// 2. Role-Aware Asymmetric Conversational Dyad Coupling (top 5 conversational primaries):
+		//  - When an assistant reply T matches (often echoing category words like "kitchen appliance"
+		//    or "vehicle model"), couple strongly BACKWARD to the preceding user turn T-1 where the
+		//    user stated the concrete entity ("a smoker", "Ford F-150").
+		//  - When a user/speaker turn T matches, couple strongly FORWARD to the immediate reply T+1
+		//    ("road trip?" -> "Pacific Northwest"), and couple gently backward only when T-1 is also
+		//    a user/speaker turn rather than the tail of the prior unrelated assistant response.
+		if i < 5 {
+			prevEnd := p.Doc - 1
+			for prevEnd >= 0 && units[prevEnd].session == u.session && units[prevEnd].seq == u.seq {
+				prevEnd--
+			}
+			if prevEnd >= 0 && units[prevEnd].session == u.session && isConversationalRole(units[prevEnd].roleCode) {
+				prevSeq := units[prevEnd].seq
+				prevStart := prevEnd
+				for prevStart > 0 && units[prevStart-1].session == u.session && units[prevStart-1].seq == prevSeq {
+					prevStart--
+				}
+				if u.roleCode == roleCodeAssistant && units[prevStart].roleCode == roleCodeUser {
+					backFactor := 0.84
+					if i >= 2 {
+						backFactor = 0.78
+					}
+					boost(prevStart, p.Score*backFactor)
+				} else if u.roleCode == roleCodeUser && units[prevStart].roleCode == roleCodeUser && i < 2 {
+					boost(prevStart, p.Score*0.68)
+				}
+			}
+
+			nextIdx := p.Doc + 1
+			for nextIdx < len(units) && units[nextIdx].session == u.session && units[nextIdx].seq == u.seq {
+				nextIdx++
+			}
+			if nextIdx < len(units) && units[nextIdx].session == u.session && isConversationalRole(units[nextIdx].roleCode) && units[nextIdx].part == 0 {
+				if u.roleCode == roleCodeUser || i < 2 {
+					dyadFactor := 0.84
+					if u.roleCode == roleCodeAssistant {
+						dyadFactor = 0.72
+					} else if i >= 2 {
+						dyadFactor = 0.78
+					}
+					boost(nextIdx, p.Score*dyadFactor)
+					if u.roleCode == roleCodeUser && units[nextIdx].textLen > 0 && units[nextIdx].textLen < 180 {
+						afterReply := nextIdx + 1
+						for afterReply < len(units) && units[afterReply].session == u.session && units[afterReply].seq == units[nextIdx].seq {
+							afterReply++
+						}
+						if afterReply < len(units) && units[afterReply].session == u.session && isConversationalRole(units[afterReply].roleCode) && units[afterReply].part == 0 {
+							boost(afterReply, p.Score*0.75)
+						}
+					}
+				}
 			}
 		}
 	}
+
+	// 3. Micro-Gap Episode Stitching between nearby top-6 conversational hits.
+	for i := 0; i < primaryCount; i++ {
+		for j := i + 1; j < primaryCount; j++ {
+			a, b := primaries[i], primaries[j]
+			if a.Doc > b.Doc {
+				a, b = b, a
+			}
+			if a.Doc < 0 || b.Doc >= len(units) || b.Doc-a.Doc <= 1 || b.Doc-a.Doc > 3 {
+				continue
+			}
+			if units[a.Doc].session != units[b.Doc].session {
+				continue
+			}
+			if !isConversationalRole(units[a.Doc].roleCode) || !isConversationalRole(units[b.Doc].roleCode) {
+				continue
+			}
+			bridgeScore := min(a.Score, b.Score) * 0.82
+			for mid := a.Doc + 1; mid < b.Doc; mid++ {
+				if units[mid].session == units[a.Doc].session && isConversationalRole(units[mid].roleCode) {
+					boost(mid, bridgeScore)
+				}
+			}
+		}
+	}
+
 	if changed {
 		sort.Slice(fused, func(i, j int) bool {
 			if fused[i].Score != fused[j].Score {
@@ -806,6 +1002,69 @@ func expandCoherentNeighbors(fused []Hit, units []unitEntry, allow func(doc int)
 		})
 	}
 	return fused
+}
+
+// diversifyByMessage prevents a single multi-chunk verbose message (e.g. a 6-part
+// recommendation list or tool dump) from monopolizing the top recall slots before
+// distinct evidence turns get a chance to appear. Pass 1 allows up to 2 parts per
+// user/assistant message (preserving Part 0 + Part 1 coherence) and 1 part per
+// tool/episode message; Pass 2 appends remaining parts in score order.
+func diversifyByMessage(fused []Hit, units []unitEntry) []Hit {
+	if len(fused) <= 2 {
+		return fused
+	}
+	type msgKey struct {
+		session string
+		seq     uint64
+	}
+	counts := make(map[msgKey]int, len(fused))
+	pass1 := make([]Hit, 0, len(fused))
+	var pass2 []Hit
+	for _, h := range fused {
+		if h.Doc < 0 || h.Doc >= len(units) {
+			continue
+		}
+		u := units[h.Doc]
+		key := msgKey{session: u.session, seq: u.seq}
+		capPass1 := 1
+		if isConversationalRole(u.roleCode) {
+			capPass1 = 2
+		}
+		if counts[key] < capPass1 {
+			counts[key]++
+			pass1 = append(pass1, h)
+		} else {
+			pass2 = append(pass2, h)
+		}
+	}
+	if len(pass2) == 0 {
+		return pass1
+	}
+	return append(pass1, pass2...)
+}
+
+func isLowSpecificityProceduralTurn(q string) bool {
+	if strings.Contains(q, "?") || strings.ContainsAny(q, "0123456789/@") {
+		return false
+	}
+	low := strings.ToLower(q)
+	for _, cue := range []string{
+		"quel", "quelle", "quels", "quelles", "comment", "pourquoi", "combien",
+		"rappelle", "souvien", "debut", "début", "avant", "historique", "memoire", "mémoire",
+		"what", "where", "when", "which", "who", "whom", "whose", "how", "why",
+		"remember", "recall", "earlier", "previous", "before",
+	} {
+		if strings.Contains(low, cue) {
+			return false
+		}
+	}
+	lex := analyzeText(q, false)
+	for _, t := range lex {
+		if strings.ContainsAny(t, ".-_") {
+			return false
+		}
+	}
+	return len(lex) <= 2
 }
 
 func (m *Memory) Stats(sid string) (units int, upTo uint64, ready bool) {

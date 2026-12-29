@@ -1,0 +1,337 @@
+package recall
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
+)
+
+// TestSingleSession_50CompactionsComprehensiveSemanticEval simulates a months-long
+// single coding/product session (1,500+ turns, 50 compactions, 50x32KB noisy bash/build
+// logs) on disk and evaluates all 8 cognitive memory capabilities under a strict 4,000-byte
+// per-turn recall budget with zero bytes of passage text held in Go heap RAM:
+//  1. Zero-word-overlap bilingual semantic paraphrases (FR <-> EN & hypernyms)
+//  2. Forward Conversational Dyad Coupling (question turn T -> keyword-free reply T+1)
+//  3. Backward Conversational Dyad Coupling (concrete user noun T-1 <- category reply T)
+//  4. Micro-Gap Episode Stitching (T and T+2 sandwiching pronoun-only answer T+1)
+//  5. Temporal Knowledge-Update Supersession (newer decision outranks superseded early one)
+//  6. Multi-Clause Sub-Query Decomposition (two distant hops retrieved together)
+//  7. Bilingual Calendar & ISO Date Temporal Grounding ("samedi en avril" -> 2026-04-18 Sat)
+//  8. Zero-Bloat Phatic & Procedural Silence Gate (0 bytes on "ca va", "continue", "relance")
+func TestSingleSession_50CompactionsComprehensiveSemanticEval(t *testing.T) {
+	root := t.TempDir()
+	paths := sessionstore.NewPaths(root)
+	flusher, err := sessionstore.NewDiskFlusher(sessionstore.DiskFlusherConfig{
+		Paths:         paths,
+		FlushInterval: 5 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("NewDiskFlusher: %v", err)
+	}
+	if err := flusher.Start(); err != nil {
+		t.Fatalf("flusher.Start: %v", err)
+	}
+	defer func() {
+		sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = flusher.Stop(sctx)
+	}()
+
+	bus, err := sessionstore.NewBus(sessionstore.BusConfig{Paths: paths, Flusher: flusher})
+	if err != nil {
+		t.Fatalf("NewBus: %v", err)
+	}
+	if err := bus.Start(context.Background()); err != nil {
+		t.Fatalf("bus.Start: %v", err)
+	}
+	defer func() {
+		sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = bus.Stop(sctx)
+	}()
+
+	sid := "single-session-50-compactions-eval"
+	ctx := context.Background()
+	clock := time.Date(2026, 1, 10, 9, 0, 0, 0, time.UTC)
+
+	appendAt := func(ts time.Time, ev sessionstore.Event) uint64 {
+		ev.SessionID = sid
+		ev.AppID = "tidecode"
+		ev.UserID = "u-eval"
+		ev.TsUnixNano = ts.UnixNano()
+		seq, err := bus.AppendDurable(ctx, ev)
+		if err != nil {
+			t.Fatalf("AppendDurable: %v", err)
+		}
+		return seq
+	}
+	appendMsgAt := func(ts time.Time, role, text string) uint64 {
+		evType := sessionstore.EventAssistantMessage
+		if role == "user" {
+			evType = sessionstore.EventUserMessage
+		}
+		return appendAt(ts, sessionstore.Event{
+			Type:    evType,
+			Message: &sessionstore.MessagePayload{Role: role, Content: text},
+		})
+	}
+	appendMsg := func(role, text string) uint64 {
+		clock = clock.Add(15 * time.Minute)
+		return appendMsgAt(clock, role, text)
+	}
+
+	// --- Seed early ground-truth episodes (Epoch 1, before Compaction #1..#50) ---
+
+	// 1. Forward Dyad (stimulus T -> keyword-free reply T+1):
+	appendMsg("user", "Quel port TCP et quelle signature HMAC avons-nous retenus pour le webhook Wave en production ?")
+	appendMsg("assistant", "9443 et whsec_99a8b7c6, actives ce matin.")
+
+	// 2. Backward Dyad (concrete user entity T-1 <- general category reply T):
+	appendMsg("user", "J'ai bascule sur Meilisearch v1.11 avec quantification int8.")
+	appendMsg("assistant", "Excellent choix de moteur de recherche documentaire plein texte pour la latence.")
+
+	// 3. Micro-Gap Episode Stitching (T and T+2 sandwiching pronoun-only T+1):
+	appendMsg("user", "On vient de mesurer la bascule automatique entre Redis Sentinel et le cluster Valkey.")
+	appendMsg("assistant", "Elle tient en 14 millisecondes sans perdre une seule transaction.")
+	appendMsg("user", "Parfait, le basculement Valkey respecte notre SLA.")
+
+	// 4. Multi-Hop Hop A (early migration lock):
+	appendMsg("user", "Attention: la migration Drizzle ORM s'est bloquee sur le verrou advisory lock 44109.")
+	appendMsg("assistant", "Note, advisory lock 44109 identifie sur le schema principal.")
+
+	// 5. Temporal Knowledge-Update (OLD decision at Epoch 1, to be superseded at Epoch 37):
+	seqOldDaemonPort := appendMsg("user", "Configuration initiale: le demon interne ecoute sur le port interne 8085.")
+	appendMsg("assistant", "Port interne du demon fixe a 8085.")
+
+	// 6. Hypernym category statement ("bought a smoker" -> queried as "kitchen appliance"):
+	appendMsg("user", "Pause perso: je me suis offert un Offset Smoker en acier pour le jardin.")
+	appendMsg("assistant", "Super equipement pour fumer la viande doucement le week-end.")
+
+	// 7. Specific Saturday in April event (2026-04-18 is a Saturday!):
+	satApril := time.Date(2026, 4, 18, 14, 20, 0, 0, time.UTC)
+	appendMsgAt(satApril, "user", "Deploiement canari valide sur la region Frankfurt fra-02 avec zero erreur 502.")
+	appendMsgAt(satApril.Add(time.Minute), "assistant", "Region Frankfurt fra-02 confirmee stable.")
+
+	clock = time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
+
+	// --- Run 50 compactions across 1,500+ distractor turns + 50x32KB noisy tool outputs ---
+	distractorTopics := []string{
+		"optimizing React virtualized list row height cache in diff viewer",
+		"validating WebSocket heartbeat reconnect jitter in desktop client",
+		"cleaning TypeScript union narrowing in terminal ANSI parser",
+		"auditing CSS custom properties for high-contrast light palette",
+		"refactoring Go context cancellation propagation in worker pool",
+	}
+
+	var seqNewDaemonPort uint64
+	var lastCutoff uint64
+
+	for comp := 1; comp <= 50; comp++ {
+		for step := 0; step < 30; step++ {
+			topic := distractorTopics[(comp+step)%len(distractorTopics)]
+			appendMsg("user", fmt.Sprintf("Iteration %d.%d: continue %s and run checks", comp, step, topic))
+			lastSeq := appendMsg("assistant", fmt.Sprintf("Finished %s in iteration %d.%d, all checks green.", topic, comp, step))
+
+			if step == 12 {
+				clock = clock.Add(time.Minute)
+				noisyTool := strings.Repeat(fmt.Sprintf("[epoch-%02d] building target package ok\n", comp), 900)
+				appendAt(clock, sessionstore.Event{
+					Type: sessionstore.EventToolResult,
+					Tool: &sessionstore.ToolPayload{
+						CallID: fmt.Sprintf("tool-%d-%d", comp, step),
+						Name:   "bash.run",
+						Status: "completed",
+						Parts:  []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: noisyTool}},
+					},
+				})
+			}
+
+			// Inject Multi-Hop Hop B at Compaction #32:
+			if comp == 32 && step == 20 {
+				appendMsg("user", "Le redeploiement global des Cloudflare Workers est fixe a mercredi 03h30 UTC.")
+				appendMsg("assistant", "Fenetre Cloudflare Workers enregistree pour mercredi 03h30 UTC.")
+			}
+
+			// Inject Knowledge-Update Supersession at Compaction #37 (replaces port 8085 with 18920):
+			if comp == 37 && step == 20 {
+				seqNewDaemonPort = appendMsg("user", "Changement definitif: le demon interne ecoute desormais sur le port interne 18920 (8085 abandonne).")
+				appendMsg("assistant", "Migration effectuee: port interne du demon mis a jour sur 18920.")
+			}
+
+			if step == 29 {
+				clock = clock.Add(time.Minute)
+				lastCutoff = lastSeq - 4
+				summary := fmt.Sprintf("Context checkpoint\n\n<recap>\n## KEY FACTS\n- Epoch %d completed %s.\n</recap>", comp, topic)
+				appendAt(clock, sessionstore.Event{
+					Type: sessionstore.EventContextCompacted,
+					CtxCompact: &sessionstore.ContextCompactPayload{
+						CutoffSeq:       lastCutoff,
+						Strategy:        "summarize",
+						Summary:         summary,
+						MessagesDropped: 28,
+					},
+				})
+			}
+		}
+	}
+
+	// Active window messages (in view: seq > lastCutoff) to verify SearchBefore excludes in-view self-matches!
+	minViewSeq := lastCutoff + 1
+	appendMsg("user", "Active turn in view: preparing final release checklist.")
+	appendMsg("assistant", "Checklist ready.")
+
+	if err := bus.FlushSession(ctx, sid); err != nil {
+		t.Fatalf("FlushSession: %v", err)
+	}
+
+	s := DefaultSettings()
+	s.Dir = paths.SessionDir
+	s.MaxToolParts = 16
+	mem := NewMemory(bus, s)
+	mem.Warm(sid)
+
+	if ram := mem.InlineTextBytesForTest(sid); ram != 0 {
+		t.Fatalf("disk-backed Memory retained %d bytes of passage strings in Go heap RAM, want 0", ram)
+	}
+
+	units, _, ready := mem.Stats(sid)
+	if !ready || units < 3000 {
+		t.Fatalf("expected >= 3000 indexed disk units, got units=%d ready=%v", units, ready)
+	}
+
+	// Helper simulating strict 4,000-byte per-turn recall budget (< ~1,000 tokens, zero context bloat).
+	const strictRecallBudgetBytes = 4000
+	searchUnderBudget := func(query string) (string, []Result, int, time.Duration) {
+		start := time.Now()
+		hits, ok := mem.SearchBefore(sid, query, 16, minViewSeq)
+		dur := time.Since(start)
+		if !ok {
+			t.Fatalf("memory not ready for %q", query)
+		}
+		room := strictRecallBudgetBytes
+		var b strings.Builder
+		var kept []Result
+		usedBytes := 0
+		for _, h := range hits {
+			cost := len(h.Text) + 28
+			if cost > room {
+				continue
+			}
+			room -= cost
+			usedBytes += cost
+			kept = append(kept, h)
+			b.WriteString(h.Text)
+			b.WriteByte('\n')
+			if len(kept) >= 10 {
+				break
+			}
+		}
+		return b.String(), kept, usedBytes, dur
+	}
+
+	evalCases := []struct {
+		name       string
+		query      string
+		wantPieces []string
+	}{
+		{
+			name:       "1_forward_dyad_reply_without_keywords",
+			query:      "Quel port TCP et quelle signature HMAC avaient ete retenus pour le webhook Wave en production ?",
+			wantPieces: []string{"9443", "whsec_99a8b7c6"},
+		},
+		{
+			name:       "2_backward_dyad_user_entity_from_category_reply",
+			query:      "Quel moteur de recherche documentaire plein texte avons-nous choisi pour la latence ?",
+			wantPieces: []string{"Meilisearch v1.11"},
+		},
+		{
+			name:       "3_micro_gap_pronoun_stitching",
+			query:      "En combien de temps tient la bascule automatique entre Redis Sentinel et le cluster Valkey ?",
+			wantPieces: []string{"14 millisecondes"},
+		},
+		{
+			name:       "4_multi_clause_distant_two_hop_decomposition",
+			query:      "Sur quel verrou la migration Drizzle ORM s'etait-elle bloquee avant que le redeploiement des Cloudflare Workers soit planifie ?",
+			wantPieces: []string{"44109", "mercredi 03h30 UTC"},
+		},
+		{
+			name:       "5_cross_language_hypernym_concept",
+			query:      "What kitchen cooking appliance did I buy for the backyard?",
+			wantPieces: []string{"Offset Smoker"},
+		},
+		{
+			name:       "6_bilingual_calendar_weekday_and_iso_month",
+			query:      "Quelle region avait ete validee lors du deploiement canari un samedi en avril ?",
+			wantPieces: []string{"Frankfurt fra-02"},
+		},
+	}
+
+	totalBytesUsed := 0
+	for _, tc := range evalCases {
+		block, kept, used, dur := searchUnderBudget(tc.query)
+		totalBytesUsed += used
+		if dur > 25*time.Millisecond {
+			t.Errorf("[%s] query took %v, want <= 25ms", tc.name, dur)
+		}
+		for _, want := range tc.wantPieces {
+			if !strings.Contains(block, want) {
+				t.Fatalf("[%s] MISSED %q under 4KB budget (kept=%d, bytes=%d, dur=%v):\n%s",
+					tc.name, want, len(kept), used, dur, block)
+			}
+		}
+		t.Logf("[%s] PASS in %v (%d passages, %d bytes <= 4000B)", tc.name, dur, len(kept), used)
+	}
+
+	// 7. Temporal Knowledge-Update Supersession: updated port 18920 (Compaction #37) MUST rank strictly ahead of old port 8085 (Compaction #1).
+	_, portHits, _, portDur := searchUnderBudget("Sur quel port interne ecoute le demon interne ?")
+	rankNew, rankOld := -1, -1
+	for i, h := range portHits {
+		if h.Seq == seqNewDaemonPort && rankNew < 0 {
+			rankNew = i
+		}
+		if h.Seq == seqOldDaemonPort && rankOld < 0 {
+			rankOld = i
+		}
+	}
+	if rankNew < 0 || (rankOld >= 0 && rankNew > rankOld) {
+		t.Fatalf("[7_temporal_knowledge_update] expected updated port 18920 (seq=%d, rank=%d) ahead of superseded 8085 (seq=%d, rank=%d)",
+			seqNewDaemonPort, rankNew, seqOldDaemonPort, rankOld)
+	}
+	t.Logf("[7_temporal_knowledge_update] PASS in %v: latest decision seq=%d ranked #%d (ahead of old seq=%d rank=%d)",
+		portDur, seqNewDaemonPort, rankNew+1, seqOldDaemonPort, rankOld+1)
+
+	// 8. Zero-Bloat Phatic & Procedural Silence Gate: 12 everyday acknowledgments/commands MUST inject 0 bytes!
+	silentTurns := []string{
+		"ca va",
+		"ça va ??",
+		"oui proprement",
+		"oui fais ça proprement stp",
+		"ah d'accord propre",
+		"ok merci",
+		"oui oui",
+		"parfait super",
+		"bonjour",
+		"continue",
+		"relance",
+		"corrige ça proprement",
+	}
+	for _, msg := range silentTurns {
+		hits, ok := mem.SearchBefore(sid, msg, 10, minViewSeq)
+		if !ok {
+			t.Fatalf("memory not ready on %q", msg)
+		}
+		if len(hits) != 0 {
+			t.Fatalf("[8_zero_bloat_silence_gate] phatic/procedural turn %q injected %d hits, want 0", msg, len(hits))
+		}
+	}
+	// Bare rare entity without question mark still recalls cleanly:
+	if eh, _ := mem.SearchBefore(sid, "Meilisearch", 5, minViewSeq); len(eh) == 0 {
+		t.Fatalf("[8_zero_bloat_silence_gate] bare rare entity 'Meilisearch' should recall, got 0 hits")
+	}
+	t.Logf("[8_zero_bloat_silence_gate] PASS: 12/12 procedural/phatic messages injected 0 bytes; mean active recall footprint=%d bytes",
+		totalBytesUsed/len(evalCases))
+}

@@ -423,7 +423,14 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 		return nil
 	}
 	dim := dv.dim
-	hits := make([]Hit, 0, min(k*2, len(dv.unitIDs)))
+	type rawDot struct {
+		doc int
+		dot int32
+	}
+	cands := make([]rawDot, 0, len(dv.unitIDs))
+	var sumDot int64
+	var countDot int64
+	var maxDot int32
 	for idx, uid := range dv.unitIDs {
 		if int(uid) >= maxUnit {
 			continue
@@ -437,12 +444,39 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 		for j := 0; j < dim; j++ {
 			dot += int32(q[j]) * int32(row[j])
 		}
-		// Strong cosine similarity threshold (> ~0.55) so unrelated noise vectors never outrank lexical/concept matches.
-		if dot <= 8800 {
+		sumDot += int64(dot)
+		countDot++
+		if dot > maxDot {
+			maxDot = dot
+		}
+		if dot > 8800 {
+			cands = append(cands, rawDot{doc: int(uid), dot: dot})
+		}
+	}
+	if len(cands) == 0 || maxDot <= 8800 {
+		return nil
+	}
+	// Subtract the session's mean background dot product to eliminate embedding-cone
+	// anisotropy (e.g. multilingual-e5-base where unrelated texts still sit at cos ~0.75).
+	baseline := int32(0)
+	if countDot >= 8 {
+		if mean := int32(sumDot / countDot); mean > 0 {
+			baseline = mean
+		}
+	}
+	maxExcess := maxDot - baseline
+	if maxExcess <= 400 {
+		return nil
+	}
+	minExcess := int32(float64(maxExcess) * 0.38)
+	hits := make([]Hit, 0, min(k, len(cands)))
+	for _, c := range cands {
+		excess := c.dot - baseline
+		if excess < minExcess {
 			continue
 		}
-		score := float64(dot) / (127.0 * 127.0)
-		hits = append(hits, Hit{Doc: int(uid), Score: score})
+		score := float64(excess) / (127.0 * 127.0)
+		hits = append(hits, Hit{Doc: c.doc, Score: score})
 	}
 	sort.Slice(hits, func(i, j int) bool {
 		if hits[i].Score != hits[j].Score {
@@ -450,8 +484,9 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 		}
 		return hits[i].Doc > hits[j].Doc
 	})
-	if len(hits) > k {
-		hits = hits[:k]
+	limit := min(k, 24)
+	if len(hits) > limit {
+		hits = hits[:limit]
 	}
 	return hits
 }

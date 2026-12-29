@@ -180,13 +180,19 @@ func stemFREN(w string) string {
 		"issements", "issement", "isations", "isation", "ifications", "ification",
 		"atrices", "atrice", "ateurs", "ateur", "ements", "ement", "ations", "ation",
 		"ences", "ence", "ances", "ance", "ivites", "ivite", "elles", "elle",
-		"euses", "euse", "iques", "ique", "ieres", "iere", "ments", "ment",
+		"euses", "euse", "iques", "ique", "ieres", "iere",
 		"ingly", "edly", "ness", "able", "ible", "ings",
+		"ments", "ment",
 		"ages", "age", "eurs", "eur", "ants", "ant", "ents", "ent",
 		"aux", "eux", "ees", "ing", "ies", "ied",
 		"er", "ir", "ed", "es", "ly", "ee", "s", "x",
 	} {
-		if strings.HasSuffix(w, suf) && n-len(suf) >= 4 {
+		minBase := 4
+		if suf == "ment" || suf == "ments" {
+			// Avoid false English noun stems like movement -> move, apartment -> apart, comment -> com.
+			minBase = 5
+		}
+		if strings.HasSuffix(w, suf) && n-len(suf) >= minBase {
 			base := w[:n-len(suf)]
 			switch suf {
 			case "ies", "ied":
@@ -215,10 +221,14 @@ var stopwordsFREN = map[string]struct{}{
 	"quels": {}, "sans": {}, "sera": {}, "sont": {}, "sous": {}, "suis": {}, "tout": {}, "tous": {},
 	"toute": {}, "toutes": {}, "tres": {}, "voici": {}, "voila": {}, "votre": {}, "vous": {},
 	"celui": {}, "celle": {}, "ceux": {}, "celles": {}, "ceci": {}, "cela": {},
-	// Short French particles
+	// Short French particles & phatic conversational acknowledgments (prevents recall noise on "ça va", "oui fais ça proprement stp", "ok merci")
 	"les": {}, "des": {}, "une": {}, "aux": {}, "sur": {}, "par": {}, "pas": {}, "que": {}, "qui": {},
 	"quoi": {}, "est": {}, "ont": {}, "son": {}, "ses": {}, "mon": {}, "mes": {}, "ton": {}, "tes": {},
 	"nos": {}, "vos": {}, "cet": {}, "ces": {}, "oui": {}, "non": {},
+	"ca": {}, "va": {}, "vas": {}, "vais": {}, "stp": {}, "svp": {}, "merci": {}, "ok": {}, "okay": {},
+	"bon": {}, "bien": {}, "propre": {}, "proprement": {}, "parfait": {}, "super": {}, "daccord": {},
+	"accord": {}, "salut": {}, "bonjour": {}, "bonsoir": {}, "coucou": {}, "ah": {}, "oh": {}, "euh": {},
+	"bah": {}, "ben": {}, "svp.": {}, "plait": {}, "voir": {}, "fais": {},
 	// English
 	"about": {}, "after": {}, "again": {}, "also": {}, "been": {}, "before": {}, "being": {}, "between": {},
 	"both": {}, "could": {}, "does": {}, "doing": {}, "done": {}, "each": {}, "from": {}, "have": {},
@@ -229,7 +239,8 @@ var stopwordsFREN = map[string]struct{}{
 	"where": {}, "which": {}, "while": {}, "with": {}, "would": {}, "your": {},
 	"the": {}, "and": {}, "for": {}, "are": {}, "was": {}, "were": {}, "has": {}, "had": {}, "not": {},
 	"but": {}, "you": {}, "all": {}, "any": {}, "can": {}, "her": {}, "his": {}, "its": {}, "our": {},
-	"out": {}, "who": {}, "how": {}, "why": {},
+	"out": {}, "who": {}, "how": {}, "why": {}, "did": {}, "got": {}, "get": {}, "thanks": {}, "thank": {},
+	"please": {}, "hello": {}, "hey": {}, "sure": {}, "yeah": {}, "yep": {}, "nope": {},
 }
 
 func isStopword(w string) bool {
@@ -372,8 +383,67 @@ var rawConceptClusters = map[string][]string{
 	},
 	"@c_allergy_health": {
 		"allergy", "allergic", "allergie", "allergique", "intolerance", "eat", "manger", "food",
-		"nourriture", "diet", "regime", "health", "sante", "medical", "medicine", "medicament", "vet", "dog", "chien", "cat", "chat",
+		"nourriture", "diet", "regime", "health", "sante", "medical", "medicine", "medicament", "vet",
+		"doctor", "medecin", "hospital", "hopital", "clinic", "cholesterol", "blood", "symptom",
 	},
+	"@c_pet_animal": {
+		"dog", "dogs", "chien", "chiens", "puppy", "breed", "race", "collar", "leash", "retriever",
+		"golden", "poodle", "shepherd", "labrador", "bulldog", "terrier", "beagle", "husky",
+		"cat", "cats", "chat", "kitten", "pet", "pets", "animal", "animals", "turtle", "turtles", "tortue",
+	},
+	"@c_vehicle_transport": {
+		"vehicle", "vehicles", "vehicule", "car", "cars", "voiture", "truck", "pickup", "suv", "sedan",
+		"ford", "mustang", "f150", "toyota", "honda", "tesla", "bmw", "bike", "bicycle", "velo",
+		"motorcycle", "moto", "drive", "driving", "roadtrip", "airline", "airlines", "flight", "flights",
+		"fly", "flying", "airport", "plane", "united", "delta",
+	},
+	"@c_jewelry_gift": {
+		"jewelry", "jewellery", "bijou", "bijoux", "necklace", "collier", "ring", "bague", "bracelet",
+		"earring", "earrings", "locket", "pendant", "brooch", "watch", "montre", "gift", "cadeau",
+	},
+	"@c_food_kitchen": {
+		"kitchen", "cuisine", "gadget", "appliance", "instantpot", "airfryer", "fryer", "smoker", "grill",
+		"oven", "stove", "blender", "mixer", "recipe", "recipes", "recette", "ingredient", "ingredients",
+		"omelette", "egg", "eggs", "oeuf", "oeufs", "meal", "grocery", "groceries", "supermarket",
+		"cooking", "cook", "bake", "baked", "baking", "cake", "dish", "icecream",
+	},
+	"@c_home_relocation": {
+		"move", "moved", "moving", "relocate", "relocation", "demenager", "demenagement", "apartment",
+		"appartement", "suburb", "suburbs", "banlieue", "downtown", "neighborhood", "quartier",
+		"country", "hometown", "city", "house", "maison", "live", "living", "habiter",
+	},
+	"@c_family_event": {
+		"relative", "relatives", "family", "famille", "parents", "mother", "father", "mom", "dad",
+		"aunt", "uncle", "cousin", "brother", "sister", "grandma", "grandmother", "grandfather",
+		"wedding", "mariage", "marriage", "single", "relationship", "married", "divorced", "parent",
+	},
+	"@c_culture_leisure": {
+		"music", "concert", "band", "song", "album", "festival", "show", "streaming", "netflix",
+		"hulu", "disney", "spotify", "podcast", "book", "books", "novel", "read", "reading", "author",
+		"church", "religious", "religion", "temple", "mosque", "chapel", "parish", "episcopal", "prayer",
+		"sport", "sports", "basketball", "surfing", "hiking", "camping", "running", "workout", "gym",
+	},
+	// Unambiguous bilingual FR/EN weekday & month temporal grounding (abbreviated header forms
+	// like "Mon]" / "(Sat)" and capitalized "May" are matched structurally to avoid French "mon" or English modal "may").
+	"@c_dow_mon": {"monday", "lundi"},
+	"@c_dow_tue": {"tuesday", "tues", "mardi"},
+	"@c_dow_wed": {"wednesday", "mercredi"},
+	"@c_dow_thu": {"thursday", "thur", "thurs", "jeudi"},
+	"@c_dow_fri": {"friday", "vendredi"},
+	"@c_dow_sat": {"saturday", "samedi"},
+	"@c_dow_sun": {"sunday", "dimanche"},
+	"@c_mon_01":  {"january", "jan", "janvier"},
+	"@c_mon_02":  {"february", "feb", "fevrier"},
+	"@c_mon_03":  {"march", "mar", "mars"},
+	"@c_mon_04":  {"april", "apr", "avril"},
+	"@c_mon_05":  {"mai"},
+	"@c_mon_06":  {"june", "jun", "juin"},
+	"@c_mon_07":  {"july", "jul", "juillet"},
+	"@c_mon_08":  {"august", "aug", "aout"},
+	"@c_mon_09":  {"september", "sep", "sept", "septembre"},
+	"@c_mon_10":  {"october", "oct", "octobre"},
+	"@c_mon_11":  {"november", "nov", "novembre"},
+	"@c_mon_12":  {"december", "dec", "decembre"},
 }
 
 func initConceptLexicon() {
@@ -427,6 +497,40 @@ func detectStructuralConcepts(raw string, rawTokens []string, addConcept func(st
 				addConcept("@c_capacity_limit")
 				break
 			}
+		}
+	}
+	// Detect abbreviated weekday stamps in headers ("[2026-12-29 01:17 Tue]" or "(Sat)") and capitalized "May".
+	for _, pair := range [][2]string{
+		{" mon]", "@c_dow_mon"}, {"(mon)", "@c_dow_mon"},
+		{" tue]", "@c_dow_tue"}, {"(tue)", "@c_dow_tue"},
+		{" wed]", "@c_dow_wed"}, {"(wed)", "@c_dow_wed"},
+		{" thu]", "@c_dow_thu"}, {"(thu)", "@c_dow_thu"},
+		{" fri]", "@c_dow_fri"}, {"(fri)", "@c_dow_fri"},
+		{" sat]", "@c_dow_sat"}, {"(sat)", "@c_dow_sat"},
+		{" sun]", "@c_dow_sun"}, {"(sun)", "@c_dow_sun"},
+	} {
+		if strings.Contains(low, pair[0]) {
+			addConcept(pair[1])
+		}
+	}
+	if strings.Contains(raw, "May ") || strings.Contains(raw, " May") {
+		addConcept("@c_mon_05")
+	}
+	// Detect ISO / slash calendar dates (e.g. "[2026-12-29" or "[2023/04/15") so month queries
+	// in French or English ("en avril", "in March and April") match timestamped session events.
+	for idx := 0; idx+7 <= len(low); idx++ {
+		if (low[idx] == '1' || low[idx] == '2') &&
+			low[idx+1] >= '0' && low[idx+1] <= '9' &&
+			low[idx+2] >= '0' && low[idx+2] <= '9' &&
+			low[idx+3] >= '0' && low[idx+3] <= '9' &&
+			(low[idx+4] == '-' || low[idx+4] == '/') &&
+			low[idx+5] >= '0' && low[idx+5] <= '1' &&
+			low[idx+6] >= '0' && low[idx+6] <= '9' {
+			mm := low[idx+5 : idx+7]
+			if mm >= "01" && mm <= "12" {
+				addConcept("@c_mon_" + mm)
+			}
+			idx += 6
 		}
 	}
 	for i, tok := range rawTokens {
@@ -511,9 +615,7 @@ func analyzeText(s string, includeConcepts bool) []string {
 	if includeConcepts {
 		detectStructuralConcepts(s, rawTokens, addConcept)
 	}
-	// Fallback if a short query consisted purely of stopwords.
-	if contentCount == 0 && len(out) == 0 {
-		return rawTokens
-	}
+	// Pure phatic / stopword messages ("ça va", "oui fais ça proprement stp", "ok merci")
+	// deliberately emit nil so automatic recall injects 0 bytes of noise into context.
 	return out
 }

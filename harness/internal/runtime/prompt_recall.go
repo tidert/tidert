@@ -239,9 +239,13 @@ func (e *Engine) newRecallBounded(
 	budget := room - len(recallOpen) - len(recallClose)
 	tokBudget := tokenRoom - wrapTokens
 	var picked []RecallHit
+	topPickedScore := 0.0
 	for _, h := range hits {
 		if len(picked) >= e.RecallMaxHits {
 			break
+		}
+		if len(picked) >= 4 && topPickedScore > 0 && h.Score > 0 && h.Score < topPickedScore*0.52 {
+			continue
 		}
 		if h.Session == "" {
 			if _, ok := inView[h.Seq]; ok || h.Seq >= target {
@@ -283,6 +287,9 @@ func (e *Engine) newRecallBounded(
 		}
 		if hasSig {
 			seenBodies[bodySig] = struct{}{}
+		}
+		if h.Score > topPickedScore {
+			topPickedScore = h.Score
 		}
 		picked = append(picked, h)
 	}

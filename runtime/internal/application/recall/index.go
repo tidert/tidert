@@ -69,6 +69,34 @@ func (ix *Index) Doc(i int) Doc {
 	return ix.docs[i]
 }
 
+// MaxTermIDF returns the highest unweighted BM25 IDF among the analyzed terms of query
+// present in the index (0 if no term matches). Used to distinguish rare entities/identifiers
+// from common procedural verbs in short imperative turns.
+func (ix *Index) MaxTermIDF(query string) float64 {
+	ix.mu.RLock()
+	defer ix.mu.RUnlock()
+	n := len(ix.docs)
+	if n == 0 {
+		return 0
+	}
+	maxIDF := 0.0
+	for _, t := range ix.analyzer.Terms(query) {
+		if strings.HasPrefix(t, "@c_") {
+			continue
+		}
+		plist := ix.postings[t]
+		if len(plist) == 0 {
+			continue
+		}
+		df := float64(len(plist))
+		idf := math.Log(1 + (float64(n)-df+0.5)/(df+0.5))
+		if idf > maxIDF {
+			maxIDF = idf
+		}
+	}
+	return maxIDF
+}
+
 func (ix *Index) Add(docs ...Doc) {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
