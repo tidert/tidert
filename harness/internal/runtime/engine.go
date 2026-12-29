@@ -2278,6 +2278,9 @@ func buildToolNameIndex(sets ...[]llm.ToolSpec) toolNameIndex {
 }
 
 func canonicalizeToolCallNames(calls []llm.ChatToolCall, offered []llm.ToolSpec, reachable ...[]llm.ToolSpec) {
+	if len(calls) == 0 {
+		return
+	}
 	offeredIdx := buildToolNameIndex(offered)
 	hasReachable := false
 	for _, r := range reachable {

@@ -259,6 +259,7 @@ func (e *Engine) callLLM(
 type liveToolCall struct {
 	id           string
 	name         string
+	sentName     string // as the model wrote it: some providers repeat it on every chunk
 	argChars     int
 	args         strings.Builder
 	argsPrefix   string
@@ -351,7 +352,8 @@ func (e *Engine) emitToolCallStreamDeltas(
 		if d.ID != "" {
 			lt.id = d.ID
 		}
-		if d.Name != "" {
+		if d.Name != "" && d.Name != lt.sentName {
+			lt.sentName = d.Name
 			named := []llm.ChatToolCall{{Name: d.Name}}
 			canonicalizeToolCallNames(named, offered, reachable...)
 			lt.name = named[0].Name
