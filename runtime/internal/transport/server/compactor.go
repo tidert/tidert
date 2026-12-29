@@ -34,6 +34,7 @@ type contextCompactor struct {
 	logger       *slog.Logger
 	credResolver *credentials.Resolver
 	appSecrets   appSecretGetter
+	userJWTFor   func(ctx context.Context, userID string) string
 	touch        func(sessionID string)
 	touchSync    func(sessionID string)
 	modelWindow  func(model string) int
@@ -278,7 +279,7 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 			}
 		}
 		if !applied {
-			s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sessionID, agentID: agentID, byok: byok, userJWT: llm.UserJWTFromContext(ctx), logger: c.logger, resolver: c.credResolver, secrets: c.appSecrets, userID: snap.UserID,
+			s := &llmSummarizer{client: c.llm, brain: brain, appID: snap.AppID, sessionID: sessionID, agentID: agentID, byok: byok, userJWT: llm.UserJWTFromContext(ctx), userJWTFor: c.userJWTFor, logger: c.logger, resolver: c.credResolver, secrets: c.appSecrets, userID: snap.UserID,
 				customer: c.customerOf != nil && c.customerOf(ctx, sessionID) != "", window: c.windowOf(brain, cfg, snap)}
 			prior := ""
 			if snap.ContextCompaction != nil {
@@ -720,9 +721,10 @@ type llmSummarizer struct {
 	appID     string
 	sessionID string
 	agentID   string
-	byok      bool
-	userJWT   string
-	logger    *slog.Logger
+	byok       bool
+	userJWT    string
+	userJWTFor func(ctx context.Context, userID string) string
+	logger     *slog.Logger
 	resolver  *credentials.Resolver
 	secrets   appSecretGetter
 	userID    string
@@ -916,6 +918,10 @@ func (s *llmSummarizer) complete(ctx context.Context, system, user string, maxTo
 			}
 		}
 	}
+	userJWT := s.userJWT
+	if userJWT == "" && !s.byok && s.userJWTFor != nil && s.userID != "" {
+		userJWT = s.userJWTFor(ctx, s.userID)
+	}
 	budget := s.answerBudget(maxTokens)
 	req := &llm.ChatRequest{
 		BYOK:      s.byok,
@@ -923,7 +929,7 @@ func (s *llmSummarizer) complete(ctx context.Context, system, user string, maxTo
 		Model:     s.brain.Model,
 		APIKey:    apiKey,
 		BaseURL:   baseURL,
-		UserJWT:   s.userJWT,
+		UserJWT:   userJWT,
 		MaxTokens: &budget,
 		Messages: []llm.ChatMessage{
 			{Role: "system", Content: system},

@@ -136,6 +136,23 @@ func (d *Daemon) resolveGatewayJWT(r *http.Request) string {
 	return tok
 }
 
+// backgroundGatewayJWT resolves a gateway JWT for background/proactive tasks
+// (compactor, summaryMaintainer, treeBuilder) that run outside an HTTP request.
+func (d *Daemon) backgroundGatewayJWT(ctx context.Context, userID string) string {
+	if userID == "" || userID == "anonymous" {
+		return ""
+	}
+	if tok := d.signedGatewayToken(ctx, userID); tok != "" {
+		return tok
+	}
+	if d.accountGatewayTokens() {
+		if tok, err := d.accessTokenForUser(ctx, userID); err == nil && tok != "" {
+			return tok
+		}
+	}
+	return ""
+}
+
 func (d *Daemon) accountGatewayTokens() bool {
 	return d != nil && d.cfg != nil && d.cfg.Auth.AccountGatewayTokens
 }

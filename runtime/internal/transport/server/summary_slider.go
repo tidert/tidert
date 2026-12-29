@@ -258,9 +258,10 @@ func (m *summarySlider) pass(sid string, r slideRange) {
 		appID:     snap.AppID,
 		sessionID: sid,
 		agentID:   agentID,
-		byok:      byok,
-		userJWT:   jwt,
-		logger:    m.logger,
+		byok:       byok,
+		userJWT:    jwt,
+		userJWTFor: m.compactor.userJWTFor,
+		logger:     m.logger,
 		resolver:  m.compactor.credResolver,
 		userID:    snap.UserID,
 		customer:  m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
@@ -334,7 +335,7 @@ func (m *summarySlider) consolidate(sid string) {
 		defer func() { <-m.sem }()
 		s := &llmSummarizer{
 			client: m.llm, brain: brain, appID: snap.AppID, sessionID: sid, agentID: agentID, byok: byok,
-			userJWT: jwt, logger: m.logger, resolver: m.compactor.credResolver, userID: snap.UserID,
+			userJWT: jwt, userJWTFor: m.compactor.userJWTFor, logger: m.logger, resolver: m.compactor.credResolver, userID: snap.UserID,
 			customer: m.compactor.customerOf != nil && m.compactor.customerOf(m.base, sid) != "",
 		}
 		ctx, cancel := context.WithTimeout(m.base, m.timeout)
