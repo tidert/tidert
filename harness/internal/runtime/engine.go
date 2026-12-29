@@ -874,8 +874,9 @@ func (e *Engine) Run(ctx context.Context, in TurnInput) (*TurnResult, error) {
 				reason = cerr.Error()
 			}
 			if errors.Is(context.Cause(ctx), ErrTurnSafetyCutoff) {
-				e.persistInterruptedAssistant(tr, in,
-					"[Turn stopped: no progress for the safety window — the task may be stuck (a tool that never returned, or a hung model call). Send another message to continue.]")
+				e.persistSystemNote(closeCtx, tr, in, "turn_safety_cutoff",
+					wrapRuntimeDirective("interrupted", "high",
+						"Turn stopped: no progress for the safety window. Wait for the user's next instruction before resuming."))
 				e.emitTurnError(closeCtx, in, tr, context.Cause(ctx))
 			}
 			e.Logger.Warn("runtime: turn interrupted before completion",
@@ -1359,8 +1360,10 @@ func (e *Engine) runPhases(
 			}
 			if err != nil {
 				if r != nil && strings.TrimSpace(r.Content) != "" {
-					e.persistInterruptedAssistant(tr, in,
-						r.Content+interruptMarker(err))
+					e.persistInterruptedAssistant(tr, in, r.Content)
+					saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					e.persistSystemNote(saveCtx, tr, in, "interrupted_generation", strings.TrimSpace(interruptMarker(err)))
+					cancel()
 				}
 				return nil, hooks.Payload{}, fmt.Errorf("runtime: llm chat (iter %d): %w", iter, err)
 			}
@@ -2149,6 +2152,10 @@ func interruptMarker(cause error) string {
 }
 
 func (e *Engine) persistInterruptedAssistant(tr *turn.Turn, in TurnInput, content string) {
+	clean := sessionstore.StripRuntimeDirectives(content)
+	if strings.TrimSpace(clean) == "" {
+		return
+	}
 	saveCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	ev := sessionstore.Event{
@@ -2160,13 +2167,37 @@ func (e *Engine) persistInterruptedAssistant(tr *turn.Turn, in TurnInput, conten
 		StepID:        tr.StepID,
 		Message: &sessionstore.MessagePayload{
 			Role:    "assistant",
-			Content: content,
-			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: content}},
+			Content: clean,
+			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: clean}},
 		},
 	}
 	if _, err := e.Sessions.AppendDurable(saveCtx, ev); err != nil && e.Logger != nil {
 		e.Logger.Warn("runtime: persist interrupted partial failed",
 			slog.String("turn_id", tr.ID), slog.String("err", err.Error()))
+	}
+}
+
+func (e *Engine) persistSystemNote(ctx context.Context, tr *turn.Turn, in TurnInput, source, content string) {
+	if strings.TrimSpace(content) == "" {
+		return
+	}
+	ev := sessionstore.Event{
+		Type:          sessionstore.EventSystemMessage,
+		SessionID:     in.SessionID,
+		AppID:         in.AppID,
+		UserID:        in.UserID,
+		CorrelationID: tr.Corr(),
+		StepID:        tr.StepID,
+		Message: &sessionstore.MessagePayload{
+			Role:    "system",
+			Content: content,
+			Parts:   []sessionstore.MessagePart{{Type: sessionstore.PartTypeText, Text: content}},
+			Extra:   map[string]any{"source": source, "position": "append"},
+		},
+	}
+	if _, err := e.Sessions.AppendDurable(ctx, ev); err != nil && e.Logger != nil {
+		e.Logger.Warn("runtime: persist system note failed",
+			slog.String("turn_id", tr.ID), slog.String("source", source), slog.String("err", err.Error()))
 	}
 }
 

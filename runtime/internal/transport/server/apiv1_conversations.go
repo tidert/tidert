@@ -232,6 +232,7 @@ func (d *Daemon) v1Progress(sid string, after uint64) (running bool, replies []v
 		if m.Seq <= after || m.Role != "assistant" || m.Internal || sessionstore.SilentReply(m.Content) {
 			continue
 		}
+		m.Content = sessionstore.StripRuntimeDirectives(m.Content)
 		if strings.TrimSpace(m.Content) != "" {
 			replies = append(replies, v1MessageOf(m))
 		}

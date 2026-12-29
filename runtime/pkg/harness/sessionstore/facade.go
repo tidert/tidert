@@ -107,6 +107,7 @@ const SpeakerRuntime = sessionstore.SpeakerRuntime
 const SpeakerTrigger = sessionstore.SpeakerTrigger
 const SpeakerUser = sessionstore.SpeakerUser
 
+var StripRuntimeDirectives = sessionstore.StripRuntimeDirectives
 var SubAgentSession = sessionstore.SubAgentSession
 
 type Todo = sessionstore.Todo
