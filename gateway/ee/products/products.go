@@ -546,6 +546,16 @@ func grantedFrom(p *Product, tier *Tier, pay Payment, cur Subscription, had bool
 			from = cur.PeriodEnd
 		case cur.Tier == tier.ID:
 			next.PeriodStart = cur.PeriodStart
+			for k := 1; k <= 240; k++ {
+				cand := cur.PeriodStart.AddDate(0, k, 0)
+				if cand.Equal(cur.PeriodEnd) {
+					next.PeriodEnd = cur.PeriodStart.AddDate(0, k+pay.Months, 0)
+					return next, nil
+				}
+				if cand.After(cur.PeriodEnd) {
+					break
+				}
+			}
 			from = cur.PeriodEnd
 		default:
 			if old := p.Tier(cur.Tier); old != nil && old.PriceMonthCents > 0 && tier.PriceMonthCents > 0 {
