@@ -41,11 +41,22 @@ type Manager struct {
 	opened map[string]Wanted
 	keys   map[string]string
 
+	wantedErr string
+	problems  map[string]string
+
 	accounts *accounts
 }
 
 func NewManager(people *Directory, wanted func() ([]Wanted, error), every time.Duration) *Manager {
-	return &Manager{people: people, wanted: wanted, every: every, again: make(chan struct{}, 1), opened: map[string]Wanted{}, keys: map[string]string{}}
+	return &Manager{
+		people:   people,
+		wanted:   wanted,
+		every:    every,
+		again:    make(chan struct{}, 1),
+		opened:   map[string]Wanted{},
+		keys:     map[string]string{},
+		problems: map[string]string{},
+	}
 }
 
 // Serve gives the manager its host and its API, which takes its keys from Key.
@@ -99,22 +110,38 @@ func (m *Manager) reconcile(ctx context.Context) {
 	log := m.host.set.Plugin.Log
 	list, err := m.wanted()
 	if err != nil {
-		log.Warn("channel: the apps could not be read", "err", err.Error())
+		if msg := err.Error(); m.wantedErr != msg {
+			m.wantedErr = msg
+			log.Warn("channel: the apps could not be read", "err", msg)
+		}
 		return
 	}
+	m.wantedErr = ""
 	now := map[string]Wanted{}
+	seen := make(map[string]struct{}, len(list))
 	for _, w := range list {
 		id := w.Spec.ID
+		seen[id] = struct{}{}
 		if w.Err != nil {
-			log.Warn("channel: the settings of an instance could not be read", "instance", id, "err", w.Err.Error())
+			if problem := "settings:" + w.Err.Error(); m.problems[id] != problem {
+				m.problems[id] = problem
+				log.Warn("channel: the settings of an instance could not be read", "instance", id, "err", w.Err.Error())
+			}
 			was, ok := m.opened[id]
 			if !ok {
 				continue
 			}
 			w = was
+		} else if strings.HasPrefix(m.problems[id], "settings:") {
+			delete(m.problems, id)
 		}
 		w.Spec.Instance.Shared = w.Accounts
 		now[id] = w
+	}
+	for id := range m.problems {
+		if _, ok := seen[id]; !ok {
+			delete(m.problems, id)
+		}
 	}
 	m.mu.Lock()
 	for id := range m.keys {
@@ -150,7 +177,16 @@ func (m *Manager) reconcile(ctx context.Context) {
 		opening.Go(func() {
 			if err := m.host.Open(ctx, w.Spec, w.Values); err != nil {
 				if ctx.Err() == nil {
-					log.Error("channel: instance not opened", "instance", id, "channel", w.Spec.Channel, "err", err.Error())
+					problem := "open:" + err.Error()
+					mu.Lock()
+					changed := m.problems[id] != problem
+					if changed {
+						m.problems[id] = problem
+					}
+					mu.Unlock()
+					if changed {
+						log.Error("channel: instance not opened", "instance", id, "channel", w.Spec.Channel, "err", err.Error())
+					}
 				}
 				return
 			}
@@ -158,6 +194,7 @@ func (m *Manager) reconcile(ctx context.Context) {
 			mu.Lock()
 			defer mu.Unlock()
 			m.opened[id] = w
+			delete(m.problems, id)
 		})
 	}
 	opening.Wait()
