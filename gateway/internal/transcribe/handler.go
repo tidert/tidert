@@ -342,7 +342,7 @@ func (h *Handler) forward(ctx context.Context, resolved *credentials.Resolved, a
 
 	baseURL := "https://api.openai.com"
 	if resolved != nil && resolved.BaseURL != "" {
-		baseURL = strings.TrimRight(resolved.BaseURL, "/")
+		baseURL = strings.TrimSuffix(strings.TrimRight(resolved.BaseURL, "/"), "/v1")
 	}
 	url := baseURL + m.upstreamPath
 

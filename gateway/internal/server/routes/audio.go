@@ -274,7 +274,7 @@ func (h *AudioHandler) forward(ctx context.Context, resolved *credentials.Resolv
 
 	baseURL := "https://api.openai.com"
 	if resolved != nil && resolved.BaseURL != "" {
-		baseURL = strings.TrimRight(resolved.BaseURL, "/")
+		baseURL = strings.TrimSuffix(strings.TrimRight(resolved.BaseURL, "/"), "/v1")
 	}
 
 	// Cloudflare Workers AI does not expose /v1/audio/transcriptions on its
@@ -288,7 +288,7 @@ func (h *AudioHandler) forward(ctx context.Context, resolved *credentials.Resolv
 
 	url := baseURL + "/v1/audio/transcriptions"
 
-	req, err := http.NewRequest(http.MethodPost, url, &buf)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &buf)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -337,7 +337,7 @@ func isCloudflareAI(baseURL string) bool {
 // The provider base_url is .../ai/v1 (the OpenAI-compat surface); the native
 // run path is .../ai/run/<model>. whisper-large-v3-turbo accepts a JSON body
 // with base64 audio and returns { result: { text, words, vtt }, success, ... }.
-func (h *AudioHandler) forwardCloudflare(_ interface{ Done() <-chan struct{} }, resolved *credentials.Resolved, audio []byte, realModel, language string) ([]byte, int64, int, error) {
+func (h *AudioHandler) forwardCloudflare(ctx context.Context, resolved *credentials.Resolved, audio []byte, realModel, language string) ([]byte, int64, int, error) {
 	base := strings.TrimRight(resolved.BaseURL, "/")
 	base = strings.TrimSuffix(base, "/v1") // .../ai/v1 -> .../ai
 	runURL := base + "/run/" + realModel
@@ -358,7 +358,7 @@ func (h *AudioHandler) forwardCloudflare(_ interface{ Done() <-chan struct{} }, 
 		return nil, 0, 0, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, runURL, bytes.NewReader(reqBody))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, runURL, bytes.NewReader(reqBody))
 	if err != nil {
 		return nil, 0, 0, err
 	}
