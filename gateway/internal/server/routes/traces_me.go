@@ -231,13 +231,18 @@ func (h *TracesHandler) FailuresMine(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	causes, sampled, err := h.Store.FailuresFiltered(r.Context(), win.From.UnixNano(), win.To.UnixNano(), owner, limit)
+	appID := appIDQuery(r)
+	causes, sampled, err := h.Store.FailuresByApp(r.Context(), win.From.UnixNano(), win.To.UnixNano(), appID, owner, limit)
 	if err != nil {
 		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not group the failures"))
 		return
 	}
-	writeJSON(w, http.StatusOK, h.windowFields(win, map[string]any{"causes": causes, "summary": traces.SummarizeFailures(causes), "spans": sampled, "complete": sampled < limit}))
+	out := map[string]any{"causes": causes, "summary": traces.SummarizeFailures(causes), "spans": sampled, "complete": sampled < limit}
+	if appID != "" {
+		out["app_id"] = appID
+	}
+	writeJSON(w, http.StatusOK, h.windowFields(win, out))
 }
 
 func (h *TracesHandler) FailureOccurrencesMine(w http.ResponseWriter, r *http.Request) {
@@ -270,6 +275,7 @@ func (h *TracesHandler) FailureOccurrencesMine(w http.ResponseWriter, r *http.Re
 	}
 	items, next, err := h.Store.Occurrences(r.Context(), traces.OccurrenceQuery{
 		OwnerID:  owner,
+		AppID:    appIDQuery(r),
 		SinceNs:  win.From.UnixNano(),
 		BeforeNs: before,
 		Kind:     q.Get("kind"),
