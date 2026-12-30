@@ -103,6 +103,9 @@ func (d *Daemon) startBackgroundSupervisor(ctx context.Context) {
 	if bg.PublicURL != "" {
 		env = append(env, "TIDE_BG_PUBLIC_URL="+bg.PublicURL)
 	}
+	if bg.AuthURL != "" {
+		env = append(env, "TIDE_BG_AUTH_URL="+bg.AuthURL)
+	}
 	if bg.PauseAfterFailures != 0 {
 		env = append(env, fmt.Sprintf("TIDE_BG_PAUSE_AFTER_FAILURES=%d", bg.PauseAfterFailures))
 	}
