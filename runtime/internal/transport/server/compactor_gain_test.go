@@ -196,3 +196,50 @@ func TestCompactionGain_ARequestThatDoesNotFitWaitsForTheRunningCompaction(t *te
 		})
 	}
 }
+
+// The summary tree can be blocks behind the conversation while the background's summary is up to date. A cut of the tree
+// that leaves the context near its compaction point gives way to that summary, and the turn is not left waiting.
+func TestCompactionGain_ATreeTooFarBehindGivesWayToTheNewerPreparedSummary(t *testing.T) {
+	g := newGainCase(t, "SUMMARY FROM THE MODEL")
+	g.sid = "tree-behind"
+	say := func(from, to int) {
+		for i := from; i <= to; i++ {
+			role, kind := "user", sessionstore.EventUserMessage
+			if i%2 == 0 {
+				role, kind = "assistant", sessionstore.EventAssistantMessage
+			}
+			g.add(t, sessionstore.Event{Type: kind, Message: &sessionstore.MessagePayload{Role: role, Content: strings.Repeat("hello ", 210)}})
+		}
+	}
+	say(1, 30)
+	tree := newTreeBuilder(g.bus, (&fakeSpanSummarizer{}).fn, discardLog(), treeTestSettings(), 1)
+	defer tree.Stop()
+	tree.Touch(g.sid, "")
+	waitTree(t, g.bus, g.sid, 1)
+	say(31, 70)
+	g.c.tree, g.c.treeShare = tree, 0.3
+
+	msgs := mustSnap(t, g.bus, g.sid).Messages
+	if err := g.c.CompactSession(byItself(true, 14_800), g.sid, "summarize", 2); err != nil {
+		t.Fatal(err)
+	}
+	if cc := mustSnap(t, g.bus, g.sid).ContextCompaction; cc != nil {
+		t.Fatalf("the tree covers 20 messages of 70 and nothing newer is ready: the turn goes on as it is, got a cut at %d", cc.CutoffSeq)
+	}
+
+	newer := msgs[53].Seq
+	injectPrepared(t, g.bus, g.sid, contextcompact.FrameSummary("what the first 54 messages said"), newer)
+	if err := g.c.CompactSession(byItself(true, 14_800), g.sid, "summarize", 2); err != nil {
+		t.Fatal(err)
+	}
+	cc := mustSnap(t, g.bus, g.sid).ContextCompaction
+	if cc == nil {
+		t.Fatal("a summary of 54 messages of 70 is ready and the context stays over its compaction point")
+	}
+	if cc.CutoffSeq != newer || !strings.Contains(cc.Summary, "what the first 54 messages said") {
+		t.Fatalf("the newer summary is the one applied: cut at %d, want %d", cc.CutoffSeq, newer)
+	}
+	if n := g.llm.callCount(); n != 0 {
+		t.Fatalf("the summary was ready, %d model calls", n)
+	}
+}
