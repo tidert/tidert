@@ -103,32 +103,35 @@ func (s *Store) FailuresFiltered(ctx context.Context, sinceNs, untilNs int64, ow
 	return s.FailuresByApp(ctx, sinceNs, untilNs, "", ownerID, limit)
 }
 
+// FailuresByApp counts a step that names no app under the app of its trace. The failed steps are few: they are read
+// first, as without an app, and the app is matched on them alone. Looked up inside that read, step by step, over a table
+// with a partition per day, it takes many times longer.
 func (s *Store) FailuresByApp(ctx context.Context, sinceNs, untilNs int64, appID, ownerID string, limit int) ([]Cause, int, error) {
 	var q string
 	var args []any
-	rootSinceNs := sinceNs - int64(24*time.Hour)
 	switch {
-	case ownerID != "" && appID != "":
-		q = `WITH e AS (
-				SELECT s.trace_id, s.name, s.start_ns, s.status_message, s.session_id, s.user_id, CASE WHEN s.is_error THEN NULL ELSE s.attributes END AS attributes
-				FROM gateway_trace_spans s
-				WHERE s.owner_id = $4 AND s.start_ns >= $1 AND s.start_ns < $3 AND (s.is_error OR s.name LIKE 'tool %report_problem')
-				  AND (s.app_id = $5 OR (s.app_id IS NULL AND EXISTS (
-				  	SELECT 1 FROM gateway_trace_spans r
-				  	WHERE r.owner_id = $4 AND r.trace_id = s.trace_id AND r.start_ns >= $6 AND r.app_id = $5
-				  )))
-				ORDER BY s.start_ns DESC LIMIT $2
-			), t AS (
-				SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id
+	case appID != "":
+		owned := ""
+		args = []any{sinceNs, limit, untilNs, appID}
+		if ownerID != "" {
+			owned = "owner_id = $5 AND "
+			args = append(args, ownerID)
+		}
+		q = `WITH e AS MATERIALIZED (
+				SELECT trace_id, name, start_ns, status_message, session_id, user_id, app_id, CASE WHEN is_error THEN NULL ELSE attributes END AS attributes
 				FROM gateway_trace_spans
-				WHERE owner_id = $4 AND trace_id IN (SELECT DISTINCT trace_id FROM e)
+				WHERE ` + owned + `start_ns >= $1 AND start_ns < $3 AND (is_error OR name LIKE 'tool %report_problem')
+			), t AS (
+				SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id, MAX(CASE WHEN app_id = $4 THEN 1 ELSE 0 END) AS of_app
+				FROM gateway_trace_spans
+				WHERE ` + owned + `trace_id IN (SELECT DISTINCT trace_id FROM e)
 				GROUP BY trace_id
 			)
 			SELECT e.trace_id, e.name, e.start_ns, COALESCE(e.status_message, ''),
 			       COALESCE(NULLIF(e.session_id, ''), t.session_id, ''), COALESCE(NULLIF(e.user_id, ''), t.user_id, ''), e.attributes
 			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
-			ORDER BY e.start_ns DESC`
-		args = []any{sinceNs, limit, untilNs, ownerID, appID, rootSinceNs}
+			WHERE e.app_id = $4 OR (e.app_id IS NULL AND t.of_app = 1)
+			ORDER BY e.start_ns DESC LIMIT $2`
 	case ownerID != "":
 		q = `WITH e AS (
 				SELECT trace_id, name, start_ns, status_message, session_id, user_id, CASE WHEN is_error THEN NULL ELSE attributes END AS attributes
@@ -146,27 +149,6 @@ func (s *Store) FailuresByApp(ctx context.Context, sinceNs, untilNs int64, appID
 			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
 			ORDER BY e.start_ns DESC`
 		args = []any{sinceNs, limit, untilNs, ownerID}
-	case appID != "":
-		q = `WITH e AS (
-				SELECT s.trace_id, s.name, s.start_ns, s.status_message, s.session_id, s.user_id, CASE WHEN s.is_error THEN NULL ELSE s.attributes END AS attributes
-				FROM gateway_trace_spans s
-				WHERE s.start_ns >= $1 AND s.start_ns < $3 AND (s.is_error OR s.name LIKE 'tool %report_problem')
-				  AND (s.app_id = $4 OR (s.app_id IS NULL AND EXISTS (
-				  	SELECT 1 FROM gateway_trace_spans r
-				  	WHERE r.trace_id = s.trace_id AND r.start_ns >= $5 AND r.app_id = $4
-				  )))
-				ORDER BY s.start_ns DESC LIMIT $2
-			), t AS (
-				SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id
-				FROM gateway_trace_spans
-				WHERE trace_id IN (SELECT DISTINCT trace_id FROM e)
-				GROUP BY trace_id
-			)
-			SELECT e.trace_id, e.name, e.start_ns, COALESCE(e.status_message, ''),
-			       COALESCE(NULLIF(e.session_id, ''), t.session_id, ''), COALESCE(NULLIF(e.user_id, ''), t.user_id, ''), e.attributes
-			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
-			ORDER BY e.start_ns DESC`
-		args = []any{sinceNs, limit, untilNs, appID, rootSinceNs}
 	default:
 		q = `WITH e AS (
 				SELECT trace_id, name, start_ns, status_message, session_id, user_id, CASE WHEN is_error THEN NULL ELSE attributes END AS attributes
