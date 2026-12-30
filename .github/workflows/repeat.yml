@@ -1,15 +1,15 @@
 name: repeat
 on:
   push:
-    branches: [test/repeat-long-conversations]
+    branches: [test/repeat-on-earlier-base]
 jobs:
   repeat:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: without, ref: 103543da8924208092a96f4722d7bcf2de50e72b}
-          - {name: with, ref: 62b1e3f9264157de8b8f0efd3f1ea51e78454bdc}
+          - {name: without, ref: 2566cbd72c20205e05873c1d1e362364ad78c8dd}
+          - {name: with, ref: 9ea5621fce733f668b789a7ab13767a4bdcf2106}
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -26,3 +26,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: make build
       - run: TIDE_E2E_BIN=$PWD/bin go test -tags e2e -count=60 -timeout 30m -v -run 'TestCompaction_NothingToRememberIsLostWhenSummariesFail/no_fault' ./e2e/ | grep -E "RESULT|lost:|^(ok|FAIL|PASS)"
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9ea5621fce733f668b789a7ab13767a4bdcf2106
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+      - run: for m in . ../harness cmd/tided; do go vet -C $m ./... || exit 1; done
+      - run: go test -short -timeout 50m ./internal/...
