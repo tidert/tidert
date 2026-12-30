@@ -247,6 +247,14 @@ func (h *TracesHandler) Tools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, report)
 }
 
+func appIDQuery(r *http.Request) string {
+	q := r.URL.Query()
+	if v := strings.TrimSpace(q.Get("app_id")); v != "" {
+		return v
+	}
+	return strings.TrimSpace(q.Get("app"))
+}
+
 func (h *TracesHandler) Failures(w http.ResponseWriter, r *http.Request) {
 	if !h.RequireAdmin(w, r) {
 		return
@@ -259,13 +267,18 @@ func (h *TracesHandler) Failures(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	causes, sampled, err := h.Store.Failures(r.Context(), win.From.UnixNano(), win.To.UnixNano(), limit)
+	appID := appIDQuery(r)
+	causes, sampled, err := h.Store.FailuresByApp(r.Context(), win.From.UnixNano(), win.To.UnixNano(), appID, "", limit)
 	if err != nil {
 		log.Error().Err(err).Str("path", r.URL.Path).Msg("query_failed")
 		writeJSON(w, http.StatusInternalServerError, errPayload("query_failed", "could not group the failures"))
 		return
 	}
-	writeJSON(w, http.StatusOK, h.windowFields(win, map[string]any{"causes": causes, "summary": traces.SummarizeFailures(causes), "spans": sampled, "complete": sampled < limit}))
+	out := map[string]any{"causes": causes, "summary": traces.SummarizeFailures(causes), "spans": sampled, "complete": sampled < limit}
+	if appID != "" {
+		out["app_id"] = appID
+	}
+	writeJSON(w, http.StatusOK, h.windowFields(win, out))
 }
 
 // traceWindow reads the period of a traces request: from and to, or hours back from now. Without them, and at most
@@ -380,6 +393,7 @@ func (h *TracesHandler) FailureOccurrences(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	items, next, err := h.Store.Occurrences(r.Context(), traces.OccurrenceQuery{
+		AppID:   appIDQuery(r),
 		SinceNs: win.From.UnixNano(), BeforeNs: before,
 		Kind: q.Get("kind"), Step: q.Get("step"), Code: q.Get("code"), Message: q.Get("message"),
 		UserID: q.Get("user_id"), Session: q.Get("session"), Limit: limit,

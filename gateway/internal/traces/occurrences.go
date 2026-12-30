@@ -3,14 +3,17 @@ package traces
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // OccurrenceQuery picks the failures of one cause, newest first. BeforeNs
 // pages: pass the NextBeforeNs of the previous page.
 type OccurrenceQuery struct {
 	OwnerID  string
+	AppID    string
 	SinceNs  int64
 	BeforeNs int64
 	Kind     string
@@ -65,7 +68,7 @@ func (s *Store) Occurrences(ctx context.Context, q OccurrenceQuery) ([]Occurrenc
 	before := q.BeforeNs
 	var out []Occurrence
 	for len(out) <= q.Limit {
-		batch, scanned, err := s.failedSpans(ctx, q.Kind == "reported", name, q.OwnerID, q.SinceNs, before)
+		batch, scanned, err := s.failedSpans(ctx, q.Kind == "reported", name, q.AppID, q.OwnerID, q.SinceNs, before)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -82,7 +85,7 @@ func (s *Store) Occurrences(ctx context.Context, q OccurrenceQuery) ([]Occurrenc
 			return nil, 0, err
 		}
 		for _, o := range match {
-			if (q.UserID == "" || o.UserID == q.UserID) && (q.Session == "" || o.Conversation == q.Session) {
+			if (q.AppID == "" || o.AppID == q.AppID) && (q.UserID == "" || o.UserID == q.UserID) && (q.Session == "" || o.Conversation == q.Session) {
 				out = append(out, o)
 			}
 		}
@@ -104,29 +107,34 @@ type spanBatch struct {
 
 // failedSpans reads a batch of the failed spans named name or, for
 // problems agents report, of the report spans, with each one's cause.
-func (s *Store) failedSpans(ctx context.Context, reported bool, name, ownerID string, sinceNs, beforeNs int64) (spanBatch, int, error) {
+func (s *Store) failedSpans(ctx context.Context, reported bool, name, appID, ownerID string, sinceNs, beforeNs int64) (spanBatch, int, error) {
 	var b spanBatch
-	which := `is_error AND name = $1`
+	which := `s.is_error AND s.name = $1`
 	if reported {
-		which = `name LIKE 'tool %report_problem' AND $1 <> ''`
+		which = `s.name LIKE 'tool %report_problem' AND $1 <> ''`
 	}
-	var q string
-	var args []any
+	where := which + ` AND s.start_ns >= $2 AND s.start_ns < $3`
+	args := []any{name, sinceNs, beforeNs, occurrenceScan}
+	ownerIdx := 0
 	if ownerID != "" {
-		q = `SELECT trace_id, span_id, COALESCE(parent_span_id, ''), start_ns, end_ns, COALESCE(status_message, ''),
-				COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), attributes, name
-			FROM gateway_trace_spans
-			WHERE owner_id = $5 AND ` + which + ` AND start_ns >= $2 AND start_ns < $3
-			ORDER BY start_ns DESC LIMIT $4`
-		args = []any{name, sinceNs, beforeNs, occurrenceScan, ownerID}
-	} else {
-		q = `SELECT trace_id, span_id, COALESCE(parent_span_id, ''), start_ns, end_ns, COALESCE(status_message, ''),
-				COALESCE(session_id, ''), COALESCE(user_id, ''), COALESCE(app_id, ''), attributes, name
-			FROM gateway_trace_spans
-			WHERE ` + which + ` AND start_ns >= $2 AND start_ns < $3
-			ORDER BY start_ns DESC LIMIT $4`
-		args = []any{name, sinceNs, beforeNs, occurrenceScan}
+		args = append(args, ownerID)
+		ownerIdx = len(args)
+		where = fmt.Sprintf(`s.owner_id = $%d AND `, ownerIdx) + where
 	}
+	if appID != "" {
+		args = append(args, appID, sinceNs-int64(24*time.Hour))
+		appIdx, rootIdx := len(args)-1, len(args)
+		if ownerIdx > 0 {
+			where += fmt.Sprintf(` AND (s.app_id = $%d OR (s.app_id IS NULL AND EXISTS (SELECT 1 FROM gateway_trace_spans r WHERE r.owner_id = $%d AND r.trace_id = s.trace_id AND r.start_ns >= $%d AND r.app_id = $%d)))`, appIdx, ownerIdx, rootIdx, appIdx)
+		} else {
+			where += fmt.Sprintf(` AND (s.app_id = $%d OR (s.app_id IS NULL AND EXISTS (SELECT 1 FROM gateway_trace_spans r WHERE r.trace_id = s.trace_id AND r.start_ns >= $%d AND r.app_id = $%d)))`, appIdx, rootIdx, appIdx)
+		}
+	}
+	q := `SELECT s.trace_id, s.span_id, COALESCE(s.parent_span_id, ''), s.start_ns, s.end_ns, COALESCE(s.status_message, ''),
+			COALESCE(s.session_id, ''), COALESCE(s.user_id, ''), COALESCE(s.app_id, ''), s.attributes, s.name
+		FROM gateway_trace_spans s
+		WHERE ` + where + `
+		ORDER BY s.start_ns DESC LIMIT $4`
 	rows, err := s.pool.Query(ctx, q, args...)
 	if err != nil {
 		return b, 0, err
