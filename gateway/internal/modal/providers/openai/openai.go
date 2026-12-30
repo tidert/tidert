@@ -288,7 +288,7 @@ func filenameOr(name, fallback string) string {
 // the provider's struct default if non-empty, else api.openai.com.
 func pickBaseURL(_ *Provider, perRequest string) string {
 	if perRequest != "" {
-		return strings.TrimRight(perRequest, "/")
+		return strings.TrimSuffix(strings.TrimRight(perRequest, "/"), "/v1")
 	}
 	return defaultBaseURL
 }
