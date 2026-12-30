@@ -149,13 +149,16 @@ func runBudget(t *testing.T, b budgetRun) {
 		}
 	}
 	// A turn faster than the background summary goes on while its request fits, and the next compaction uses that summary.
-	// Any other reason, or the same wait twice in a row, leaves the context over its compaction point.
-	waiting := false
+	// A compaction at rest may also end while a turn that measured the context before it starts its own: nothing is left to
+	// free. Any other reason, or the same wait twice in a row, leaves the context over its compaction point.
+	waiting, rested := false, false
 	for _, line := range regexp.MustCompile(`.*(?:free too little|context compacted).*`).FindAllString(string(log), -1) {
 		switch {
 		case b.lookBack == 0:
 		case strings.Contains(line, "context compacted"):
-			waiting = false
+			waiting, rested = false, strings.Contains(line, "threshold_at_rest")
+		case rested && strings.Contains(line, "the messages that can leave the context hold too little"):
+			rested = false
 		case waiting || !strings.Contains(line, "the prepared summary covers too little"):
 			t.Errorf("the context is over its compaction point and no message leaves it: %s", line)
 		default:
