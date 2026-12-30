@@ -1,0 +1,34 @@
+name: repeat
+on:
+  push:
+    branches: [test/repeat-context-budget]
+jobs:
+  repeat:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    name: part-${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: runtime/go.mod
+      - uses: dtolnay/rust-toolchain@stable
+      - run: make build && go test -c -tags e2e -o /tmp/e2e.test ./e2e/
+      - name: repeat
+        working-directory: runtime/e2e
+        run: |
+          fails=0
+          for i in $(seq 1 40); do
+            if ! TIDE_E2E_BIN=$PWD/../bin TIDE_E2E_KEEP_LOG=/tmp/k.log /tmp/e2e.test -test.v -test.run 'TestContextBudget_ToolResultsWithRecallAndTheSummaryTree$' > /tmp/out.txt 2>&1; then
+              fails=$((fails+1)); echo "FAILED run $i"; grep -E "context_budget_test.go:[0-9]+: (the|an|a|[0-9])" /tmp/out.txt | cut -c1-500
+              [ $fails -le 2 ] && { sed 's/\x1b\[[0-9;]*m//g' /tmp/k.log | grep -iE "compact|tree|recall" | cut -c1-420 | sed 's/^/LOG /'; }
+            fi
+          done
+          echo "TOTAL failed $fails of 40"
