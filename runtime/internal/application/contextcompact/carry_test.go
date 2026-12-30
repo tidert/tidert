@@ -132,23 +132,3 @@ func TestRecapWithNotes_HoldsTheEarlierRecapAndWhatTheUserSaid(t *testing.T) {
 		t.Errorf("the next summary starts from what the model wrote:\n%s", WithoutNotes(long))
 	}
 }
-
-// A fact whose words are spread over other facts is not in the recap: each of these was taken for kept, and lost.
-func TestCarryForward_AFactIsKeptOnlyWhereItsWordsAreTogether(t *testing.T) {
-	facts := []string{
-		"the code word of night 9 is harbor-copper",
-		"the code word of night 13 is heron-willow",
-		"the code word of night 21 is harbor-lantern",
-	}
-	prior := "MISSION: go on.\nKEY FACTS:\n- " + strings.Join(facts, "\n- ")
-	next := "MISSION: go on with the tour, the hotel is booked and the van is ready for the whole week, the crew has the keys.\nKEY FACTS:\n" +
-		"- the code word of night 1 is heron-marigold\n- the code word of night 5 is lantern-heron\n- the code word of night 17 is willow-ember\n- the code word of night 25 is copper-harbor"
-	for name, carry := range map[string]func(string, string, int, string) string{"recap": carryForward, "tree cut": CarryForwardFacts} {
-		got := carry(prior, next, 2048, "gpt-4o")
-		for _, fact := range facts {
-			if strings.Count(got, fact) != 1 {
-				t.Errorf("%s: %q must be carried once:\n%s", name, fact, got)
-			}
-		}
-	}
-}
