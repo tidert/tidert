@@ -15,7 +15,7 @@ import (
 )
 
 func (e *Engine) chatOrStream(
-	ctx context.Context, tr *turn.Turn, in TurnInput, req *llm.ChatRequest,
+	ctx context.Context, tr *turn.Turn, in TurnInput, req *llm.ChatRequest, reachable ...[]llm.ToolSpec,
 ) (*llm.ChatResponse, error) {
 	if e.LLMSem != nil {
 		p := PriorityNormal
@@ -27,7 +27,7 @@ func (e *Engine) chatOrStream(
 		}
 		defer e.LLMSem.Release()
 	}
-	resp, err := e.callLLM(ctx, tr, in, req)
+	resp, err := e.callLLM(ctx, tr, in, req, reachable...)
 	if err == nil && resp != nil {
 		if r := RecorderFromContext(ctx); r != nil {
 			// Fallback ONLY when the provider streamed no usage: count the
@@ -50,7 +50,7 @@ func (e *Engine) chatOrStream(
 }
 
 func (e *Engine) callLLM(
-	ctx context.Context, tr *turn.Turn, in TurnInput, req *llm.ChatRequest,
+	ctx context.Context, tr *turn.Turn, in TurnInput, req *llm.ChatRequest, reachable ...[]llm.ToolSpec,
 ) (*llm.ChatResponse, error) {
 	if !e.Streaming {
 		return e.LLM.Chat(ctx, req)
@@ -240,7 +240,7 @@ func (e *Engine) callLLM(
 					toolArgsBuilder.WriteString(chunk.ToolCallDeltas[i].Args)
 				}
 				liveOut = liveOutOf()
-				e.emitToolCallStreamDeltas(ctx, tr, in, liveTools, chunk.ToolCallDeltas, liveOut, req.Model, req.Tools)
+				e.emitToolCallStreamDeltas(ctx, tr, in, liveTools, chunk.ToolCallDeltas, liveOut, req.Model, req.Tools, reachable...)
 			}
 			if len(chunk.ToolCalls) > 0 {
 				emitReasoningEnd()
@@ -259,6 +259,7 @@ func (e *Engine) callLLM(
 type liveToolCall struct {
 	id           string
 	name         string
+	sentName     string // as the model wrote it: some providers repeat it on every chunk
 	argChars     int
 	args         strings.Builder
 	argsPrefix   string
@@ -339,7 +340,7 @@ const streamToolEmitChars = 256
 
 func (e *Engine) emitToolCallStreamDeltas(
 	ctx context.Context, tr *turn.Turn, in TurnInput,
-	live map[int]*liveToolCall, deltas []llm.ChatToolCallDelta, liveOut int, model string, offered []llm.ToolSpec,
+	live map[int]*liveToolCall, deltas []llm.ChatToolCallDelta, liveOut int, model string, offered []llm.ToolSpec, reachable ...[]llm.ToolSpec,
 ) {
 	for i := range deltas {
 		d := &deltas[i]
@@ -351,9 +352,10 @@ func (e *Engine) emitToolCallStreamDeltas(
 		if d.ID != "" {
 			lt.id = d.ID
 		}
-		if d.Name != "" {
+		if d.Name != "" && d.Name != lt.sentName {
+			lt.sentName = d.Name
 			named := []llm.ChatToolCall{{Name: d.Name}}
-			canonicalizeToolCallNames(named, offered)
+			canonicalizeToolCallNames(named, offered, reachable...)
 			lt.name = named[0].Name
 		}
 		lt.argChars += d.ArgsChars

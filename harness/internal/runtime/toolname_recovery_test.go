@@ -135,3 +135,10 @@ func TestUnprefix_ABuiltinToolUnderAServersPrefixIsReached(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalize_AnAnswerWithoutToolCallsCostsNothing(t *testing.T) {
+	reachable := []llm.ToolSpec{{Name: "shop__archive_order"}, {Name: "shop__find_order"}}
+	if n := testing.AllocsPerRun(100, func() { canonicalizeToolCallNames(nil, reachable[:1], reachable) }); n != 0 {
+		t.Fatalf("no tool call to name: %v allocations, want none", n)
+	}
+}
