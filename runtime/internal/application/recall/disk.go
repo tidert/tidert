@@ -412,6 +412,36 @@ func (dv *diskVectors) addBatch(unitIDs []uint32, vecs [][]float32) {
 	}
 }
 
+func (dv *diskVectors) unitVectorFloat32(docID int) []float32 {
+	dv.mu.RLock()
+	defer dv.mu.RUnlock()
+	if dv.dim <= 0 || len(dv.unitIDs) == 0 {
+		return nil
+	}
+	// Fast direct lookup when unitIDs are dense sequential [0..N-1], fallback to linear scan.
+	idx := -1
+	if docID >= 0 && docID < len(dv.unitIDs) && int(dv.unitIDs[docID]) == docID {
+		idx = docID
+	} else {
+		for i, uid := range dv.unitIDs {
+			if int(uid) == docID {
+				idx = i
+				break
+			}
+		}
+	}
+	if idx < 0 {
+		return nil
+	}
+	base := idx * dv.dim
+	row := dv.data[base : base+dv.dim]
+	out := make([]float32, dv.dim)
+	for j := 0; j < dv.dim; j++ {
+		out[j] = float32(row[j]) / 127.0
+	}
+	return out
+}
+
 func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func(doc int) bool) []Hit {
 	q, ok := quantizeInt8(queryVec)
 	if !ok || k <= 0 {
@@ -429,8 +459,9 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 	}
 	cands := make([]rawDot, 0, len(dv.unitIDs))
 	var sumDot int64
+	var sumSq float64
 	var countDot int64
-	var maxDot int32
+	var maxDot int32 = math.MinInt32
 	for idx, uid := range dv.unitIDs {
 		if int(uid) >= maxUnit {
 			continue
@@ -445,34 +476,37 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 			dot += int32(q[j]) * int32(row[j])
 		}
 		sumDot += int64(dot)
+		sumSq += float64(dot) * float64(dot)
 		countDot++
 		if dot > maxDot {
 			maxDot = dot
 		}
-		if dot > 8800 {
-			cands = append(cands, rawDot{doc: int(uid), dot: dot})
-		}
+		cands = append(cands, rawDot{doc: int(uid), dot: dot})
 	}
-	if len(cands) == 0 || maxDot <= 8800 {
+	if len(cands) == 0 || countDot == 0 {
 		return nil
 	}
-	// Subtract the session's mean background dot product to eliminate embedding-cone
-	// anisotropy (e.g. multilingual-e5-base where unrelated texts still sit at cos ~0.75).
+	// Distribution-aware anisotropy centering & Z-score calibration:
+	// works across high-anisotropy encoders (e5-base, mean cos ~0.75) and lower-background
+	// encoders (BGE-M3 / OpenAI, mean cos ~0.18..0.43) without hardcoded cosine cutoffs.
+	meanF := float64(sumDot) / float64(countDot)
+	variance := max(sumSq/float64(countDot)-meanF*meanF, 1.0)
+	stdF := math.Sqrt(variance)
 	baseline := int32(0)
-	if countDot >= 8 {
-		if mean := int32(sumDot / countDot); mean > 0 {
-			baseline = mean
-		}
+	if countDot >= 6 && meanF > 0 {
+		baseline = int32(meanF)
 	}
 	maxExcess := maxDot - baseline
-	if maxExcess <= 400 {
+	if maxExcess <= 250 {
 		return nil
 	}
-	minExcess := int32(float64(maxExcess) * 0.38)
+	// Retain candidates at least +0.55 sigma above session mean (and >= 18% of peak excess)
+	// so multi-hop / multi-session secondary episodes are never prematurely truncated.
+	sigmaFloor := int32(max(0.55*stdF, float64(maxExcess)*0.18))
 	hits := make([]Hit, 0, min(k, len(cands)))
 	for _, c := range cands {
 		excess := c.dot - baseline
-		if excess < minExcess {
+		if excess < sigmaFloor || excess <= 0 {
 			continue
 		}
 		score := float64(excess) / (127.0 * 127.0)
@@ -484,7 +518,7 @@ func (dv *diskVectors) search(queryVec []float32, maxUnit int, k int, allow func
 		}
 		return hits[i].Doc > hits[j].Doc
 	})
-	limit := min(k, 24)
+	limit := min(k, 160)
 	if len(hits) > limit {
 		hits = hits[:limit]
 	}

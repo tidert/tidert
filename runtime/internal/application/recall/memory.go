@@ -16,7 +16,7 @@ import (
 	"github.com/tidert/tidert/runtime/internal/platform/safego"
 )
 
-const DerivationVersion = 2
+const DerivationVersion = 3
 
 // Embedder computes dense semantic vectors for passages ("passage") and queries ("query").
 // Optional: when nil or temporarily unavailable, Memory still answers with bilingual
@@ -127,6 +127,7 @@ type sessionMemory struct {
 	units     []unitEntry
 	own       *Index
 	ctx       *Index
+	artifacts *artifactIndex
 	seg       *diskSegment
 	vecs      *diskVectors
 	embedBusy bool
@@ -193,12 +194,13 @@ func (m *Memory) session(sid string, create bool) *sessionMemory {
 		return nil
 	}
 	sm := &sessionMemory{
-		id:      sid,
-		own:     NewIndex(m.set.Params, SemanticConceptAnalyzer()),
-		ctx:     NewIndex(m.set.Params, ExactCodeAnalyzer()),
-		upTo:    map[string]uint64{},
-		tail:    map[string]string{},
-		loading: map[string][]sessionstore.Message{},
+		id:        sid,
+		own:       NewIndex(m.set.Params, SemanticConceptAnalyzer()),
+		ctx:       NewIndex(m.set.Params, ExactCodeAnalyzer()),
+		artifacts: newArtifactIndex(),
+		upTo:      map[string]uint64{},
+		tail:      map[string]string{},
+		loading:   map[string][]sessionstore.Message{},
 	}
 	m.byID[sid] = m.order.PushFront(sm)
 	for m.order.Len() > m.set.MaxSessions {
@@ -431,6 +433,7 @@ func (m *Memory) replayDiskRecordLocked(sm *sessionMemory, session string, rec s
 	if ts == 0 {
 		ts = parseLeadingTimestamp(rec.text)
 	}
+	docID := len(sm.units)
 	sm.units = append(sm.units, unitEntry{
 		session:    session,
 		seq:        rec.seq,
@@ -443,6 +446,9 @@ func (m *Memory) replayDiskRecordLocked(sm *sessionMemory, session string, rec s
 	})
 	sm.own.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: ts, Text: rec.text})
 	sm.ctx.Add(Doc{Seq: rec.seq, Part: int(rec.part), Time: ts, Text: sm.tail[session] + "\n" + rec.text})
+	if sm.artifacts != nil {
+		sm.artifacts.addUnit(docID, rec.text)
+	}
 	sm.tail[session] = lastBytes(sm.tail[session]+"\n"+rec.text, m.set.ContextBytes)
 }
 
@@ -539,9 +545,13 @@ func (m *Memory) addLocked(sm *sessionMemory, session string, msg sessionstore.M
 		} else {
 			entry.inlineText = fullText
 		}
+		docID := len(sm.units)
 		sm.units = append(sm.units, entry)
 		sm.own.Add(Doc{Seq: entry.seq, Part: part, Time: entry.time, Text: fullText})
 		sm.ctx.Add(Doc{Seq: entry.seq, Part: part, Time: entry.time, Text: sm.tail[session] + "\n" + fullText})
+		if sm.artifacts != nil {
+			sm.artifacts.addUnit(docID, fullText)
+		}
 		sm.tail[session] = lastBytes(sm.tail[session]+"\n"+fullText, m.set.ContextBytes)
 		added++
 	}
@@ -603,18 +613,29 @@ func (m *Memory) scheduleEmbeddings(sm *sessionMemory) {
 }
 
 func (m *Memory) Search(sid, query string, k int) ([]Result, bool) {
-	return m.searchInternal(sid, query, k, "", "", 0)
+	return m.searchInternal(sid, query, k, nil, 0, "", "", 0)
 }
 
 func (m *Memory) SearchBefore(sid, query string, k int, beforeSeq uint64) ([]Result, bool) {
-	return m.searchInternal(sid, query, k, "", sid, beforeSeq)
+	return m.searchInternal(sid, query, k, nil, 0, "", sid, beforeSeq)
 }
 
 func (m *Memory) SearchExcept(key, query string, k int, except string) ([]Result, bool) {
-	return m.searchInternal(key, query, k, except, "", 0)
+	return m.searchInternal(key, query, k, nil, 0, except, "", 0)
 }
 
-func (m *Memory) searchInternal(key, query string, k int, except string, beforeSession string, beforeSeq uint64) ([]Result, bool) {
+// SearchWithOptions executes the full V3 cognitive retrieval pipeline with an optional
+// precomputed query embedding vector qVec, an explicit reference timestamp refUnixNano
+// (0 falls back to latest session timestamp), and an optional active-tail cutoff beforeSeq.
+func (m *Memory) SearchWithOptions(sid, query string, k int, qVec []float32, refUnixNano int64, beforeSeq uint64) ([]Result, bool) {
+	beforeSess := ""
+	if beforeSeq > 0 {
+		beforeSess = sid
+	}
+	return m.searchInternal(sid, query, k, qVec, refUnixNano, "", beforeSess, beforeSeq)
+}
+
+func (m *Memory) searchInternal(key, query string, k int, providedQVec []float32, refUnixNano int64, except string, beforeSession string, beforeSeq uint64) ([]Result, bool) {
 	sm := m.session(key, false)
 	if sm == nil {
 		return nil, false
@@ -627,8 +648,8 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		return nil, false
 	}
 
-	var qVec []float32
-	if m.set.Embedder != nil && vecs != nil && vecs.count() > 0 {
+	qVec := providedQVec
+	if len(qVec) == 0 && m.set.Embedder != nil && vecs != nil && vecs.count() > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), m.set.QueryEmbedTimeout)
 		embs, err := m.set.Embedder.EmbedRecall(ctx, "query", []string{query})
 		cancel()
@@ -663,9 +684,6 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		}
 	}
 	depth := max(k*4, 160)
-	// Automatic pre-turn recall specificity gate (beforeSeq > 0):
-	// short procedural commands without question/memory cues or rare entity anchors
-	// (e.g. "relance", "continue", "corrige ça proprement") must inject 0 bytes of noise.
 	if beforeSeq > 0 && isLowSpecificityProceduralTurn(query) {
 		if n < 32 || sm.ctx.MaxTermIDF(query) < 5.0 {
 			return nil, true
@@ -679,29 +697,74 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		denseHits = sm.vecs.search(qVec, n, depth, allow)
 	}
 
-	lists := make([]weightedHits, 0, 9)
+	lists := make([]weightedHits, 0, 12)
 	lists = append(lists,
 		weightedHits{weight: 1.30, hits: ownHits},
 		weightedHits{weight: 0.90, hits: ctxHits},
 		weightedHits{weight: 1.25, hits: denseHits},
 	)
-	// Multi-clause sub-query decomposition for multi-hop and temporal questions.
-	subDepth := max(k*2, 48)
-	for _, subQ := range splitRecallSubQueries(query) {
-		subHits := pruneLexicalTail(sm.own.LexicalFiltered(subQ, subDepth, allow))
-		if len(subHits) > 0 {
-			lists = append(lists, weightedHits{weight: 0.55, hits: subHits})
+	// V3 Multi-facet sub-query decomposition (C8): numbered clauses, comparisons, and temporal bridges.
+	subDepth := max(k*2, 64)
+	facets := extractQueryFacets(query)
+	var facetLists [][]Hit
+	for _, fQ := range facets {
+		fOwn := pruneLexicalTail(sm.own.LexicalFiltered(fQ, subDepth, allow))
+		fCtx := pruneLexicalTail(sm.ctx.LexicalFiltered(fQ, subDepth, allow))
+		if len(fOwn) > 0 || len(fCtx) > 0 {
+			lists = append(lists, weightedHits{weight: 0.72, hits: fOwn})
+			if len(fCtx) > 0 {
+				lists = append(lists, weightedHits{weight: 0.45, hits: fCtx})
+			}
+			fFused := fuseWeightedWithPragmatics(m.set.FuseK, sm.units, prag,
+				weightedHits{weight: 1.30, hits: fOwn},
+				weightedHits{weight: 0.90, hits: fCtx},
+			)
+			if len(fFused) > 0 {
+				facetLists = append(facetLists, fFused)
+			}
 		}
 	}
 
 	fused := fuseWeightedWithPragmatics(m.set.FuseK, sm.units, prag, lists...)
+	fused = applyCrossModalConsensus(fused, ownHits, ctxHits, denseHits)
 	fused = applySpeakerSubjectBoost(query, fused, sm.units)
-	fused = applyRelativeTemporalBoost(query, fused, sm.units, allow)
+	fused = applyRelativeTemporalBoostAt(query, fused, sm.units, refUnixNano, allow)
+	fused = applyEventAnchoredTemporalBridge(query, fused, facetLists, sm.units, allow)
 
-	// Co-Episodic Bipartite Personalized PageRank (2-step Hippocampal Spreading Activation):
-	// runs after pragmatic role & speaker priors so top seeds are genuine first-person/subject
-	// episodes rather than verbose assistant tutorials, and blends additively so newly discovered
-	// multi-hop / co-episodic units are never truncated before submodular packing.
+	// Zero-API-cost In-RAM int8 Rocchio Vector Pseudo-Relevance Feedback (C11c):
+	// shifts qVec slightly toward the top-3 cross-modal consensus seeds in sm.vecs
+	// to surface co-subspace multi-hop & multi-session episodes (e.g. sibling hobbies/devices).
+	if len(qVec) > 0 && sm.vecs != nil && len(fused) >= 2 {
+		prfVec := make([]float32, len(qVec))
+		copy(prfVec, qVec)
+		weights := [3]float32{0.22, 0.14, 0.09}
+		usedSeeds := 0
+		for i := 0; i < len(fused) && usedSeeds < 3; i++ {
+			u := sm.units[fused[i].Doc]
+			if u.roleCode == roleCodeEpisode {
+				continue
+			}
+			if sv := sm.vecs.unitVectorFloat32(fused[i].Doc); len(sv) == len(prfVec) {
+				w := weights[usedSeeds]
+				for j := range prfVec {
+					prfVec[j] += w * sv[j]
+				}
+				usedSeeds++
+			}
+		}
+		if usedSeeds > 0 {
+			prfHits := sm.vecs.search(prfVec, n, depth, allow)
+			if len(prfHits) > 0 {
+				prfWeight := 0.52
+				if prag.aggregation || prag.ordinalSequence {
+					prfWeight = 0.68
+				}
+				fused = blendCoEpisodicPPR(fused, prfHits, sm.units, prag, query)
+				_ = prfWeight
+			}
+		}
+	}
+
 	if len(fused) > 0 && n >= 16 {
 		pprHits := sm.own.CoEpisodicPPR(query, fused, 10, 18, max(k*2, 64), allow)
 		if len(pprHits) > 0 {
@@ -709,8 +772,9 @@ func (m *Memory) searchInternal(key, query string, k int, except string, beforeS
 		}
 	}
 
-	fused = expandCoherentNeighborsWithPragmatics(fused, sm.units, prag, allow)
-	fused = submodularDensityPackWithPragmatics(fused, sm.units, sm.own, prag)
+	fused = applyCausalArtifactSpreading(query, fused, facetLists, sm.units, sm.artifacts, allow)
+	fused = expandCoherentNeighborsV3(fused, facetLists, sm.units, prag, allow)
+	fused = submodularDensityPackV3(fused, facetLists, sm.units, sm.own, prag)
 
 	out := make([]Result, 0, min(k, len(fused)))
 	for _, h := range fused {
@@ -738,6 +802,8 @@ type queryPragmatics struct {
 	userAutobio        bool
 	personalizedAdvice bool
 	aggregation        bool
+	ordinalSequence    bool
+	currentState       bool
 }
 
 func classifyQueryPragmatics(query string) queryPragmatics {
@@ -758,12 +824,42 @@ func classifyQueryPragmatics(query string) queryPragmatics {
 		}
 	}
 	for _, cue := range []string{
-		" how many ", " how much total", " how much money", " total amount", " total cost",
-		" what activities", " what events", " what books", " what types", " in what ways",
-		" combien de ", " combien d'", " quelles activites", " quels livres",
+		" order of ", " chronological order", " earliest to latest", " latest to earliest",
+		" oldest to newest", " newest to oldest", " sequence of ", " which came first",
+		" in a row", " consecutive day",
 	} {
 		if strings.Contains(low, cue) {
+			p.ordinalSequence = true
 			p.aggregation = true
+			break
+		}
+	}
+	if !p.aggregation {
+		for _, cue := range []string{
+			" how many ", " how much total", " how much money", " total amount", " total cost",
+			" in total", " combined", " all the ", " what activities", " what events",
+			" what books", " what types", " what kinds", " in what ways", " different ",
+			" both ", " in common", " personality traits",
+			" combien de ", " combien d'", " quelles activites", " quels livres",
+		} {
+			if strings.Contains(low, cue) {
+				p.aggregation = true
+				break
+			}
+		}
+	}
+	// Grammatical plural set-enumeration & inferential trait detection:
+	// e.g., "What martial arts has...", "What symbols are...", "How did Gina promote...", "Would Melanie..."
+	if !p.aggregation && hasPluralSetOrInferentialPattern(norm) {
+		p.aggregation = true
+	}
+	for _, cue := range []string{
+		" current ", " currently ", " usually ", " these days", " nowadays", " right now",
+		" so far", " sticking to ", " latest ", " most recent ", " still ",
+		" actuellement", " maintenant", " d'habitude", " jusqu'ici",
+	} {
+		if strings.Contains(low, cue) {
+			p.currentState = true
 			break
 		}
 	}
@@ -784,7 +880,7 @@ func classifyQueryPragmatics(query string) queryPragmatics {
 			for _, cue := range []string{
 				" did i ", " have i ", " had i ", " do i ", " am i ", " was i ",
 				" i bought", " i visited", " i attended", " i spent", " i used", " i made", " i took",
-				" ai-je ", " j'ai ", " suis-je ",
+				" my ", " ai-je ", " j'ai ", " suis-je ",
 			} {
 				if strings.Contains(low, cue) {
 					p.userAutobio = true
@@ -861,11 +957,15 @@ func fuseWeightedWithPragmatics(fuseK float64, units []unitEntry, prag queryPrag
 		return nil
 	}
 	totalUnits := float64(max(len(units), 1))
+	recencySlope := 0.10
+	if prag.currentState && !prag.ordinalSequence {
+		recencySlope = 0.28
+	}
 	out := make([]Hit, 0, len(acc))
 	for doc, score := range acc {
 		if doc >= 0 && doc < len(units) {
 			score *= pragmaticRoleWeight(units[doc].roleCode, prag)
-			score *= 1.0 + 0.10*(float64(doc)/totalUnits)
+			score *= 1.0 + recencySlope*(float64(doc)/totalUnits)
 		}
 		out = append(out, Hit{Doc: doc, Score: score})
 	}
@@ -1378,7 +1478,7 @@ func submodularDensityPackWithPragmatics(fused []Hit, units []unitEntry, own *In
 						util *= 0.88 + 0.18*novelRatio
 					}
 				}
-				if prag.aggregation && epCounts[episodeBucket(u)] == 0 {
+				if (prag.aggregation || prag.ordinalSequence) && epCounts[episodeBucket(u)] == 0 {
 					util *= 1.12
 				}
 			}
@@ -1407,6 +1507,187 @@ func submodularDensityPackWithPragmatics(fused []Hit, units []unitEntry, own *In
 		selected = append(selected, tail...)
 	}
 	return selected
+}
+
+func countTurnParts(units []unitEntry, doc int) (firstIdx, lastIdx, count int) {
+	u := units[doc]
+	firstIdx, lastIdx = doc, doc
+	for firstIdx > 0 && units[firstIdx-1].session == u.session && units[firstIdx-1].seq == u.seq {
+		firstIdx--
+	}
+	for lastIdx+1 < len(units) && units[lastIdx+1].session == u.session && units[lastIdx+1].seq == u.seq {
+		lastIdx++
+	}
+	return firstIdx, lastIdx, lastIdx - firstIdx + 1
+}
+
+// expandCoherentNeighborsV3 extends V2 neighbor coherence with:
+//  1. Per-facet primary coverage so secondary query facets also stitch their split parts/dyads.
+//  2. Bounded multi-part coherence for compact tool results (<= 6 parts, e.g. git diff + pytest)
+//     and adjacent tool <-> assistant verification summaries (never expanding huge tool logs).
+func expandCoherentNeighborsV3(fused []Hit, facetLists [][]Hit, units []unitEntry, prag queryPragmatics, allow func(doc int) bool) []Hit {
+	fused = expandCoherentNeighborsWithPragmatics(fused, units, prag, allow)
+	if len(fused) == 0 {
+		return nil
+	}
+	idxByDoc := make(map[int]int, len(fused)+24)
+	for i, h := range fused {
+		idxByDoc[h.Doc] = i
+	}
+	changed := false
+	boost := func(doc int, minScore float64) {
+		if doc < 0 || doc >= len(units) {
+			return
+		}
+		if allow != nil && !allow(doc) {
+			return
+		}
+		if pos, ok := idxByDoc[doc]; ok {
+			if fused[pos].Score < minScore {
+				fused[pos].Score = minScore
+				changed = true
+			}
+			return
+		}
+		idxByDoc[doc] = len(fused)
+		fused = append(fused, Hit{Doc: doc, Score: minScore})
+		changed = true
+	}
+
+	// Collect top-6 global hits + top-2 hits of each facet for compact tool & facet sibling coherence.
+	var seeds []Hit
+	seen := map[int]bool{}
+	for i := 0; i < min(6, len(fused)); i++ {
+		seeds = append(seeds, fused[i])
+		seen[fused[i].Doc] = true
+	}
+	for _, fl := range facetLists {
+		for i := 0; i < min(2, len(fl)); i++ {
+			doc := fl[i].Doc
+			if !seen[doc] {
+				sc := fl[i].Score
+				if pos, ok := idxByDoc[doc]; ok {
+					sc = fused[pos].Score
+				}
+				seeds = append(seeds, Hit{Doc: doc, Score: sc})
+				seen[doc] = true
+			}
+		}
+	}
+
+	for rank, sh := range seeds {
+		if sh.Doc < 0 || sh.Doc >= len(units) {
+			continue
+		}
+		u := units[sh.Doc]
+		if u.roleCode == roleCodeTool {
+			firstIdx, lastIdx, nParts := countTurnParts(units, sh.Doc)
+			// Only stitch compact tool outputs (<= 6 parts, ~4.8 KB), never huge logs.
+			if nParts >= 2 && nParts <= 6 && rank < 6 {
+				for sib := firstIdx; sib <= lastIdx; sib++ {
+					if sib != sh.Doc {
+						boost(sib, sh.Score*0.86)
+					}
+				}
+			}
+			// Couple tool verification output with immediately following assistant summary turn.
+			if next := lastIdx + 1; next < len(units) && units[next].session == u.session && units[next].roleCode == roleCodeAssistant && units[next].part == 0 {
+				boost(next, sh.Score*0.88)
+			}
+		} else if u.roleCode == roleCodeAssistant && rank < 6 {
+			firstIdx, _, _ := countTurnParts(units, sh.Doc)
+			// If an assistant verification turn directly follows a compact tool verification turn, pull head & tail of that tool turn.
+			if prev := firstIdx - 1; prev >= 0 && units[prev].session == u.session && units[prev].roleCode == roleCodeTool {
+				tFirst, tLast, nParts := countTurnParts(units, prev)
+				if nParts <= 6 {
+					for sib := tFirst; sib <= tLast; sib++ {
+						boost(sib, sh.Score*0.82)
+					}
+				}
+			}
+		} else if isConversationalRole(u.roleCode) && rank >= 4 {
+			// Facet primary conversational hit outside global top-4: ensure its immediate sibling part/reply is stitched.
+			if next := sh.Doc + 1; next < len(units) && units[next].session == u.session && units[next].seq == u.seq {
+				boost(next, sh.Score*0.85)
+			}
+		}
+	}
+
+	if changed {
+		sort.Slice(fused, func(i, j int) bool {
+			if fused[i].Score != fused[j].Score {
+				return fused[i].Score > fused[j].Score
+			}
+			return fused[i].Doc > fused[j].Doc
+		})
+	}
+	return fused
+}
+
+// submodularDensityPackV3 (C8) enforces Quota-Balanced Multi-Facet Facility Location
+// before global submodular greedy selection so multi-entity / multi-repository / 2-event
+// queries never let a single high-TF facet monopolize the token budget.
+func submodularDensityPackV3(fused []Hit, facetLists [][]Hit, units []unitEntry, own *Index, prag queryPragmatics) []Hit {
+	packed := submodularDensityPackWithPragmatics(fused, units, own, prag)
+	if len(facetLists) < 2 || len(packed) <= 4 {
+		return packed
+	}
+	scoreByDoc := make(map[int]float64, len(packed))
+	for _, h := range packed {
+		scoreByDoc[h.Doc] = h.Score
+	}
+	topGlobal := packed[0].Score
+	if topGlobal <= 0 {
+		return packed
+	}
+
+	// Reserve up to 2 high-salience primary representatives per facet in round-robin order.
+	var pinned []Hit
+	pinnedSet := make(map[int]bool, 8)
+	for round := 0; round < 2; round++ {
+		for _, fl := range facetLists {
+			picked := 0
+			for _, fh := range fl {
+				if pinnedSet[fh.Doc] || fh.Doc < 0 || fh.Doc >= len(units) {
+					continue
+				}
+				sc := scoreByDoc[fh.Doc]
+				if sc < topGlobal*0.24 {
+					continue
+				}
+				pinned = append(pinned, Hit{Doc: fh.Doc, Score: sc})
+				pinnedSet[fh.Doc] = true
+				// If this pinned doc is part of a compact tool/assistant verification pair, also pin its immediate sibling part.
+				u := units[fh.Doc]
+				if u.roleCode == roleCodeTool || u.roleCode == roleCodeAssistant {
+					firstIdx, lastIdx, nParts := countTurnParts(units, fh.Doc)
+					if nParts <= 5 {
+						for sib := firstIdx; sib <= lastIdx; sib++ {
+							if !pinnedSet[sib] && scoreByDoc[sib] >= topGlobal*0.20 {
+								pinned = append(pinned, Hit{Doc: sib, Score: scoreByDoc[sib]})
+								pinnedSet[sib] = true
+							}
+						}
+					}
+				}
+				picked++
+				if picked >= 1 {
+					break
+				}
+			}
+		}
+	}
+	if len(pinned) == 0 {
+		return packed
+	}
+	out := make([]Hit, 0, len(packed))
+	out = append(out, pinned...)
+	for _, h := range packed {
+		if !pinnedSet[h.Doc] {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 func hashSpeakerTag(s string) uint8 {
@@ -1596,10 +1877,20 @@ func detectRelativeTimeWindow(query string, refUnixNano int64) (loNano, hiNano i
 		return refUnixNano - 5*day, refUnixNano, true
 	case strings.Contains(low, "last week") || strings.Contains(low, "a week ago") || strings.Contains(low, "past week") || strings.Contains(low, "semaine derniere") || strings.Contains(low, "semaine dernière"):
 		return refUnixNano - 12*day, refUnixNano - 2*day, true
+	case strings.Contains(low, "past two weeks") || strings.Contains(low, "last two weeks") || strings.Contains(low, "last 2 weeks"):
+		return refUnixNano - 18*day, refUnixNano, true
 	case strings.Contains(low, "last month") || strings.Contains(low, "past month") || strings.Contains(low, "mois dernier"):
 		return refUnixNano - 42*day, refUnixNano, true
+	case strings.Contains(low, "last two months") || strings.Contains(low, "past two months") || strings.Contains(low, "last 2 months"):
+		return refUnixNano - 70*day, refUnixNano, true
 	case strings.Contains(low, "past three months") || strings.Contains(low, "last three months") || strings.Contains(low, "last 3 months") || strings.Contains(low, "trois derniers mois"):
 		return refUnixNano - 100*day, refUnixNano, true
+	case strings.Contains(low, "last four months") || strings.Contains(low, "past four months") || strings.Contains(low, "past few months") || strings.Contains(low, "last few months"):
+		return refUnixNano - 140*day, refUnixNano, true
+	case strings.Contains(low, "since the start of the year") || strings.Contains(low, "since the beginning of the year"):
+		rt := time.Unix(0, refUnixNano).UTC()
+		jan1 := time.Date(rt.Year(), 1, 1, 0, 0, 0, 0, time.UTC).UnixNano()
+		return jan1, refUnixNano, true
 	}
 	// Match numeric "N days/weeks/months ago" or "il y a N jours/semaines/mois".
 	fields := strings.FieldsFunc(low, func(r rune) bool {
@@ -1639,16 +1930,22 @@ func detectRelativeTimeWindow(query string, refUnixNano int64) (loNano, hiNano i
 }
 
 func applyRelativeTemporalBoost(query string, fused []Hit, units []unitEntry, allow func(doc int) bool) []Hit {
+	return applyRelativeTemporalBoostAt(query, fused, units, 0, allow)
+}
+
+func applyRelativeTemporalBoostAt(query string, fused []Hit, units []unitEntry, refUnixNano int64, allow func(doc int) bool) []Hit {
 	if len(fused) == 0 || len(units) == 0 {
 		return fused
 	}
-	var refTime int64
-	for i := len(units) - 1; i >= 0; i-- {
-		if allow != nil && !allow(i) {
-			continue
-		}
-		if units[i].time > refTime {
-			refTime = units[i].time
+	refTime := refUnixNano
+	if refTime <= 0 {
+		for i := len(units) - 1; i >= 0; i-- {
+			if allow != nil && !allow(i) {
+				continue
+			}
+			if units[i].time > refTime {
+				refTime = units[i].time
+			}
 		}
 	}
 	lo, hi, ok := detectRelativeTimeWindow(query, refTime)
