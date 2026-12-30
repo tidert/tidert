@@ -3,6 +3,8 @@ package contextcompact
 import (
 	"regexp"
 	"strings"
+
+	"github.com/tidert/tidert/runtime/internal/application/tokencount"
 )
 
 const earlierFactsHeader = "KEY FACTS FROM THE PREVIOUS RECAP (not repeated above; where they disagree, the recap above is newer):"
@@ -32,28 +34,34 @@ func carryForward(prior, next string, maxTokens int, model string) string {
 	return out
 }
 
-// CarryForwardFacts appends structured KEY FACTS from prior that are absent in next
-// (such as a summary tree cut), without falling back to non-fact narrative lines.
-func CarryForwardFacts(prior, next string, maxTokens int, model string) string {
+// CarryForwardFacts appends the KEY FACTS of prior that next, such as a cut of the summary tree, does not hold; the
+// narrative lines of prior are left out. It also says whether every fact found its place under maxTokens.
+func CarryForwardFacts(prior, next string, maxTokens int, model string) (string, bool) {
 	next = strings.TrimSpace(next)
-	lines := factLines(prior)
-	if len(lines) == 0 {
-		return next
-	}
 	seen := strings.ToLower(next)
-	out, header := next, "\n\n"+earlierFactsHeader
-	for _, line := range lines {
+	out, header, all := next, "\n\n"+earlierFactsHeader, true
+	for _, line := range factLines(prior) {
 		if factKept(line, seen) {
 			continue
 		}
 		with := out + header + "\n- " + line
 		if !fitsRecap(with, maxTokens, model) {
+			all = false
 			continue
 		}
 		out, header = with, ""
 		seen += "\n" + strings.ToLower(line)
 	}
-	return out
+	return out, all
+}
+
+// FactsCost is how many tokens the KEY FACTS of prior take when CarryForwardFacts adds them all.
+func FactsCost(prior, model string) int {
+	lines := factLines(prior)
+	if len(lines) == 0 {
+		return 0
+	}
+	return tokencount.NearestCount("\n\n"+earlierFactsHeader+"\n- "+strings.Join(lines, "\n- "), model)
 }
 
 // factLines are the facts of a recap, those it carried from an earlier one included.

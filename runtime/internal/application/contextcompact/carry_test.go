@@ -100,7 +100,7 @@ Prove TideRT turns any SaaS into an agentic app.
 	}
 
 	treeNext := "[messages seq 1 to 40] Discussed SaaS integration."
-	carried := CarryForwardFacts(md, treeNext, 2048, "gpt-4o")
+	carried, _ := CarryForwardFacts(md, treeNext, 2048, "gpt-4o")
 	if !strings.Contains(carried, "18920") || !strings.Contains(carried, "orchid.db") {
 		t.Fatalf("CarryForwardFacts missed key facts into tree summary:\n%s", carried)
 	}
