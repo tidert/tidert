@@ -96,13 +96,40 @@ func causeOf(name, msg string) [4]string {
 const noReason = "no reason recorded"
 
 func (s *Store) Failures(ctx context.Context, sinceNs, untilNs int64, limit int) ([]Cause, int, error) {
-	return s.FailuresFiltered(ctx, sinceNs, untilNs, "", limit)
+	return s.FailuresByApp(ctx, sinceNs, untilNs, "", "", limit)
 }
 
 func (s *Store) FailuresFiltered(ctx context.Context, sinceNs, untilNs int64, ownerID string, limit int) ([]Cause, int, error) {
+	return s.FailuresByApp(ctx, sinceNs, untilNs, "", ownerID, limit)
+}
+
+func (s *Store) FailuresByApp(ctx context.Context, sinceNs, untilNs int64, appID, ownerID string, limit int) ([]Cause, int, error) {
 	var q string
 	var args []any
-	if ownerID != "" {
+	rootSinceNs := sinceNs - int64(24*time.Hour)
+	switch {
+	case ownerID != "" && appID != "":
+		q = `WITH e AS (
+				SELECT s.trace_id, s.name, s.start_ns, s.status_message, s.session_id, s.user_id, CASE WHEN s.is_error THEN NULL ELSE s.attributes END AS attributes
+				FROM gateway_trace_spans s
+				WHERE s.owner_id = $4 AND s.start_ns >= $1 AND s.start_ns < $3 AND (s.is_error OR s.name LIKE 'tool %report_problem')
+				  AND (s.app_id = $5 OR (s.app_id IS NULL AND EXISTS (
+				  	SELECT 1 FROM gateway_trace_spans r
+				  	WHERE r.owner_id = $4 AND r.trace_id = s.trace_id AND r.start_ns >= $6 AND r.app_id = $5
+				  )))
+				ORDER BY s.start_ns DESC LIMIT $2
+			), t AS (
+				SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id
+				FROM gateway_trace_spans
+				WHERE owner_id = $4 AND trace_id IN (SELECT DISTINCT trace_id FROM e)
+				GROUP BY trace_id
+			)
+			SELECT e.trace_id, e.name, e.start_ns, COALESCE(e.status_message, ''),
+			       COALESCE(NULLIF(e.session_id, ''), t.session_id, ''), COALESCE(NULLIF(e.user_id, ''), t.user_id, ''), e.attributes
+			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
+			ORDER BY e.start_ns DESC`
+		args = []any{sinceNs, limit, untilNs, ownerID, appID, rootSinceNs}
+	case ownerID != "":
 		q = `WITH e AS (
 				SELECT trace_id, name, start_ns, status_message, session_id, user_id, CASE WHEN is_error THEN NULL ELSE attributes END AS attributes
 				FROM gateway_trace_spans
@@ -119,7 +146,28 @@ func (s *Store) FailuresFiltered(ctx context.Context, sinceNs, untilNs int64, ow
 			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
 			ORDER BY e.start_ns DESC`
 		args = []any{sinceNs, limit, untilNs, ownerID}
-	} else {
+	case appID != "":
+		q = `WITH e AS (
+				SELECT s.trace_id, s.name, s.start_ns, s.status_message, s.session_id, s.user_id, CASE WHEN s.is_error THEN NULL ELSE s.attributes END AS attributes
+				FROM gateway_trace_spans s
+				WHERE s.start_ns >= $1 AND s.start_ns < $3 AND (s.is_error OR s.name LIKE 'tool %report_problem')
+				  AND (s.app_id = $4 OR (s.app_id IS NULL AND EXISTS (
+				  	SELECT 1 FROM gateway_trace_spans r
+				  	WHERE r.trace_id = s.trace_id AND r.start_ns >= $5 AND r.app_id = $4
+				  )))
+				ORDER BY s.start_ns DESC LIMIT $2
+			), t AS (
+				SELECT trace_id, MAX(session_id) AS session_id, MAX(user_id) AS user_id
+				FROM gateway_trace_spans
+				WHERE trace_id IN (SELECT DISTINCT trace_id FROM e)
+				GROUP BY trace_id
+			)
+			SELECT e.trace_id, e.name, e.start_ns, COALESCE(e.status_message, ''),
+			       COALESCE(NULLIF(e.session_id, ''), t.session_id, ''), COALESCE(NULLIF(e.user_id, ''), t.user_id, ''), e.attributes
+			FROM e LEFT JOIN t ON t.trace_id = e.trace_id
+			ORDER BY e.start_ns DESC`
+		args = []any{sinceNs, limit, untilNs, appID, rootSinceNs}
+	default:
 		q = `WITH e AS (
 				SELECT trace_id, name, start_ns, status_message, session_id, user_id, CASE WHEN is_error THEN NULL ELSE attributes END AS attributes
 				FROM gateway_trace_spans
@@ -204,7 +252,15 @@ func (s *Store) FailuresFiltered(ctx context.Context, sinceNs, untilNs int64, ow
 		if err != nil {
 			return nil, 0, err
 		}
-		out = applyStates(out, states, sinceNs, s.opt.Now().UnixNano(), s.opt.VerifyAfter)
+		if appID == "" {
+			out = applyStates(out, states, sinceNs, s.opt.Now().UnixNano(), s.opt.VerifyAfter)
+		} else {
+			nowNs := s.opt.Now().UnixNano()
+			for i := range out {
+				key := CauseKey(out[i].Kind, out[i].Step, out[i].Code, out[i].Message)
+				applyState(&out[i], states[key], sinceNs, nowNs, s.opt.VerifyAfter)
+			}
+		}
 	} else {
 		for i := range out {
 			out[i].Status = "open"
