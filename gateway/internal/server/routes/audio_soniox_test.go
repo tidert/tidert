@@ -39,3 +39,33 @@ func TestTranscriptionSpeaksTheProvidersDialect(t *testing.T) {
 		t.Fatalf("openai: status %d, calls %v, language %q, prompt %q", status, paths, language, prompt)
 	}
 }
+
+func TestTranscriptionStripsTrailingV1FromOpenAICompatBaseURL(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.Method+" "+r.URL.Path)
+		if r.URL.Path == "/openai/v1/audio/transcriptions" {
+			_, _ = io.WriteString(w, `{"text":"ok","duration":1}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	h := &AudioHandler{}
+	cred := &credentials.Resolved{Compat: "openai", APIKey: "k", BaseURL: srv.URL + "/openai/v1"}
+	_, _, status, err := h.forward(context.Background(), cred, []byte("a"), "a.ogg", "whisper-large-v3", nil, nil, "", "json", nil)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("expected 200 without /v1/v1 duplication, got status=%d err=%v paths=%v", status, err, paths)
+	}
+	if len(paths) != 1 || paths[0] != "POST /openai/v1/audio/transcriptions" {
+		t.Fatalf("unexpected upstream paths: %v", paths)
+	}
+
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, _, err = h.forward(canceled, cred, []byte("a"), "a.ogg", "whisper-large-v3", nil, nil, "", "json", nil)
+	if err == nil || len(paths) != 1 {
+		t.Fatalf("expected canceled context to abort before upstream call, err=%v paths=%v", err, paths)
+	}
+}
