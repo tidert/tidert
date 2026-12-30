@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 )
 
 // OccurrenceQuery picks the failures of one cause, newest first. BeforeNs
@@ -68,7 +67,7 @@ func (s *Store) Occurrences(ctx context.Context, q OccurrenceQuery) ([]Occurrenc
 	before := q.BeforeNs
 	var out []Occurrence
 	for len(out) <= q.Limit {
-		batch, scanned, err := s.failedSpans(ctx, q.Kind == "reported", name, q.AppID, q.OwnerID, q.SinceNs, before)
+		batch, scanned, err := s.failedSpans(ctx, q.Kind == "reported", name, q.OwnerID, q.SinceNs, before)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -107,7 +106,7 @@ type spanBatch struct {
 
 // failedSpans reads a batch of the failed spans named name or, for
 // problems agents report, of the report spans, with each one's cause.
-func (s *Store) failedSpans(ctx context.Context, reported bool, name, appID, ownerID string, sinceNs, beforeNs int64) (spanBatch, int, error) {
+func (s *Store) failedSpans(ctx context.Context, reported bool, name, ownerID string, sinceNs, beforeNs int64) (spanBatch, int, error) {
 	var b spanBatch
 	which := `s.is_error AND s.name = $1`
 	if reported {
@@ -120,15 +119,6 @@ func (s *Store) failedSpans(ctx context.Context, reported bool, name, appID, own
 		args = append(args, ownerID)
 		ownerIdx = len(args)
 		where = fmt.Sprintf(`s.owner_id = $%d AND `, ownerIdx) + where
-	}
-	if appID != "" {
-		args = append(args, appID, sinceNs-int64(24*time.Hour))
-		appIdx, rootIdx := len(args)-1, len(args)
-		if ownerIdx > 0 {
-			where += fmt.Sprintf(` AND (s.app_id = $%d OR (s.app_id IS NULL AND EXISTS (SELECT 1 FROM gateway_trace_spans r WHERE r.owner_id = $%d AND r.trace_id = s.trace_id AND r.start_ns >= $%d AND r.app_id = $%d)))`, appIdx, ownerIdx, rootIdx, appIdx)
-		} else {
-			where += fmt.Sprintf(` AND (s.app_id = $%d OR (s.app_id IS NULL AND EXISTS (SELECT 1 FROM gateway_trace_spans r WHERE r.trace_id = s.trace_id AND r.start_ns >= $%d AND r.app_id = $%d)))`, appIdx, rootIdx, appIdx)
-		}
 	}
 	q := `SELECT s.trace_id, s.span_id, COALESCE(s.parent_span_id, ''), s.start_ns, s.end_ns, COALESCE(s.status_message, ''),
 			COALESCE(s.session_id, ''), COALESCE(s.user_id, ''), COALESCE(s.app_id, ''), s.attributes, s.name
