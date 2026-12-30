@@ -222,30 +222,32 @@ func (c *contextCompactor) CompactSession(ctx context.Context, sessionID, strate
 		droppableTokens = unpinnedCutTokens(snap.Messages, cut, c.userReserve, brain.Model)
 	}
 	sliding := c.nonBlocking && c.slide && contextcompact.IsHotPath(ctx)
+	// freesEnough is the one rule for a summary that is ready: it frees the least gain, and does not leave the context close
+	// to its compaction point while much more could leave it.
+	freesEnough := func(r contextcompact.Result) bool {
+		after := c.tokensAfterWithPin(snap, r, brain.Model, pinTurn)
+		gain := msgTokensBefore - after
+		staleForGiantTurn := pinTurn && msgBudget > 0 && after > msgBudget+need
+		staleForThreshold := automatic(cause) && cause.Trigger > 0 &&
+			snap.ContextSystemTokens+snap.ContextToolsTokens+after > cause.Trigger*3/4 &&
+			droppableTokens >= max(gain*2, gain+need)
+		return gain >= need && !staleForGiantTurn && !staleForThreshold
+	}
 	var ready *contextcompact.Result
 	readyMethod := ""
 	if strategy == contextcompact.StrategySummarize && !sliding {
-		ready, readyMethod = c.readyCutWithPin(snap, cut, treeRecap, need, brain.Model, pinTurn)
+		ready, readyMethod = c.readyCut(snap, cut, treeRecap, brain.Model, freesEnough)
 	}
-	if ready != nil {
-		afterReady := c.tokensAfterWithPin(snap, *ready, brain.Model, pinTurn)
-		readyGain := msgTokensBefore - afterReady
-		contextAfterReady := snap.ContextSystemTokens + snap.ContextToolsTokens + afterReady
-		staleForGiantTurn := pinTurn && msgBudget > 0 && afterReady > msgBudget+need
-		staleForThreshold := automatic(cause) && cause.Trigger > 0 &&
-			contextAfterReady > cause.Trigger*3/4 &&
-			droppableTokens >= max(readyGain*2, readyGain+need)
-		if readyGain < need || staleForGiantTurn || staleForThreshold {
-			ready = nil
-			// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
-			// the background makes one, and the compaction that uses it frees what it must.
-			if contextcompact.IsHotPath(ctx) && cause.Limit > 0 && cause.Measured < cause.Limit {
-				c.notWorthIt(sessionID, cause, need, "the prepared summary covers too little")
-				if c.prepare != nil {
-					c.prepare(sessionID, llm.UserJWTFromContext(ctx))
-				}
-				return nil
+	if ready != nil && !freesEnough(*ready) {
+		ready = nil
+		// What is ready frees too little. While the next request still fits, a turn does not wait for a better summary:
+		// the background makes one, and the compaction that uses it frees what it must.
+		if contextcompact.IsHotPath(ctx) && cause.Limit > 0 && cause.Measured < cause.Limit {
+			c.notWorthIt(sessionID, cause, need, "the prepared summary covers too little")
+			if c.prepare != nil {
+				c.prepare(sessionID, llm.UserJWTFromContext(ctx))
 			}
+			return nil
 		}
 	}
 	if failed, ok := c.summaryFailed.Load(sessionID); ok && ready == nil && automatic(cause) && cause.Measured < cause.Limit && time.Since(failed.(time.Time)) < summaryRetryAfter {
@@ -1179,19 +1181,15 @@ func plainText(m sessionstore.Message) string {
 }
 
 // readyCut is the compaction that needs no model call: a cut of the summary tree, or the summary prepared in the
-// background.
-func (c *contextCompactor) readyCut(snap sessionstore.SessionSnapshot, cut, treeRecap, need int, model string) (*contextcompact.Result, string) {
-	return c.readyCutWithPin(snap, cut, treeRecap, need, model, c.pin)
-}
-
-func (c *contextCompactor) readyCutWithPin(snap sessionstore.SessionSnapshot, cut, treeRecap, need int, model string, pin bool) (*contextcompact.Result, string) {
+// background. The tree's comes first when it frees enough.
+func (c *contextCompactor) readyCut(snap sessionstore.SessionSnapshot, cut, treeRecap int, model string, freesEnough func(contextcompact.Result) bool) (*contextcompact.Result, string) {
 	var fromTree *contextcompact.Result
 	if c.tree != nil {
 		if r, ok := c.tree.cut(&snap, snap.Messages[cut-1].Seq, treeRecap, model); ok {
 			fromTree = &r
 		}
 	}
-	if fromTree != nil && viewTokens(snap, model)-c.tokensAfterWithPin(snap, *fromTree, model, pin) >= need {
+	if fromTree != nil && freesEnough(*fromTree) {
 		return fromTree, "tree"
 	}
 	if c.nonBlocking {
