@@ -38,13 +38,32 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 		return tokencount.NearestCount(treePiece(n)+"\n\n", model), true
 	}
 	budget -= tokencount.NearestCount(contextcompact.FrameSummary(""), model)
-	priorFacts := ""
-	cutBudget := budget
+	prior, factsCost := "", 0
 	if cc := snap.ContextCompaction; cc != nil && strings.TrimSpace(cc.Summary) != "" {
-		priorFacts = contextcompact.UnframeSummary(cc.Summary)
-		if strings.Contains(strings.ToLower(priorFacts), "key facts") && budget > 1024 {
-			cutBudget = budget - min(budget/6, 512)
+		prior = contextcompact.UnframeSummary(cc.Summary)
+		factsCost = contextcompact.FactsCost(prior, model)
+	}
+	// The pieces of a cut and the facts of the earlier recap they do not hold share the budget. A cut that leaves no room
+	// for those facts would lose them for good: it is taken again beside them, or not at all.
+	recapOf := func(upTo uint64) ([]summarytree.Piece, string, bool) {
+		for _, room := range []int{budget, budget - factsCost} {
+			pieces, ok := shape.Cut(upTo, room, cost)
+			if !ok {
+				return nil, "", false
+			}
+			parts := make([]string, len(pieces))
+			for j, p := range pieces {
+				parts[j] = treePiece(have[p.Span.Key()])
+			}
+			body, all := strings.Join(parts, "\n\n"), true
+			if factsCost > 0 {
+				body, all = contextcompact.CarryForwardFacts(prior, body, budget, model)
+			}
+			if all {
+				return pieces, body, true
+			}
 		}
+		return nil, "", false
 	}
 	bounds := shape.Boundaries()
 	for i := len(bounds) - 1; i >= 0; i-- {
@@ -55,16 +74,9 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 		if upTo < floor {
 			break
 		}
-		pieces, ok := shape.Cut(upTo, cutBudget, cost)
-		if !ok && cutBudget < budget {
-			pieces, ok = shape.Cut(upTo, budget, cost)
-		}
+		pieces, body, ok := recapOf(upTo)
 		if !ok {
 			continue
-		}
-		parts := make([]string, len(pieces))
-		for j, p := range pieces {
-			parts[j] = treePiece(have[p.Span.Key()])
 		}
 		kept := make([]sessionstore.Message, 0, len(snap.Messages))
 		dropped := 0
@@ -86,10 +98,6 @@ func (b *treeBuilder) cut(snap *sessionstore.SessionSnapshot, wantUpTo uint64, b
 			b.logger.Info("tree: compaction uses a cut of the summary tree, no model call",
 				slog.String("session_id", snap.SessionID), slog.Uint64("cutoff_seq", upTo),
 				slog.Int("pieces", len(pieces)), slog.Any("pieces_per_level", levels), slog.Int("budget", budget))
-		}
-		body := strings.Join(parts, "\n\n")
-		if priorFacts != "" {
-			body = contextcompact.CarryForwardFacts(priorFacts, body, budget, model)
 		}
 		return contextcompact.Result{
 			Messages:  kept,
