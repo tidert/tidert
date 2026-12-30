@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"mime"
+	"net/http"
 	"path"
 	"sort"
 	"strings"
@@ -243,11 +244,16 @@ func (p *ChannelProcessor) recordRun(rr runInfo, started time.Time, err error) {
 	if e := p.store.RecordRun(rctx, rec); e != nil {
 		p.log.Warn("background: record run failed", "job", rr.jobID, "err", e.Error())
 	}
-	if outcome == "failed" && p.pauseAfter > 0 && p.pause != nil && rr.triggerID != "" {
+	if outcome == "failed" && !isDaemonAuthError(err) && p.pauseAfter > 0 && p.pause != nil && rr.triggerID != "" {
 		if n, e := p.store.ConsecutiveFailures(rctx, rr.triggerID, p.pauseAfter); e == nil && n >= p.pauseAfter {
 			p.pause(rctx, rr.triggerID, n, errStr)
 		}
 	}
+}
+
+func isDaemonAuthError(err error) bool {
+	var ae *daemonclient.APIError
+	return errors.As(err, &ae) && (ae.Status == http.StatusUnauthorized || ae.Status == http.StatusForbidden)
 }
 
 func runPreview(s string) string {

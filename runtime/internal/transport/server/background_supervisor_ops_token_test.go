@@ -1,10 +1,15 @@
 package server
 
 import (
+	"context"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/tidert/tidert/runtime/internal/platform/config"
 )
@@ -59,5 +64,52 @@ func TestStartBackgroundSupervisor_AutoProvisionsOpsTokenWhenUnset(t *testing.T)
 
 	if d.cfg.Background.OpsToken == "" {
 		t.Fatal("startBackgroundSupervisor must auto-provision an ops token when none is configured")
+	}
+}
+
+func TestStartBackgroundSupervisor_PropagatesAuthURL(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script helper requires POSIX sh")
+	}
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("TIDE_BG_AUTH_URL", "")
+
+	outPath := filepath.Join(dir, "captured-env.txt")
+	binPath := filepath.Join(dir, "fake-tide-background")
+	script := "#!/bin/sh\nprintf 'auth_url=%s\\n' \"$TIDE_BG_AUTH_URL\" > \"" + outPath + "\"\nsleep 5\n"
+	if err := os.WriteFile(binPath, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake binary: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	d := &Daemon{
+		cfg: &config.Config{
+			Background: config.Background{
+				Manage:   true,
+				Binary:   binPath,
+				AuthURL:  "http://127.0.0.1:19090",
+				OpsToken: "ops-token-test",
+			},
+		},
+		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	d.startBackgroundSupervisor(ctx)
+
+	var captured string
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if raw, err := os.ReadFile(outPath); err == nil && len(raw) > 0 {
+			captured = strings.TrimSpace(string(raw))
+			break
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+	cancel()
+
+	if captured != "auth_url=http://127.0.0.1:19090" {
+		t.Fatalf("expected TIDE_BG_AUTH_URL propagated to managed background process, got %q", captured)
 	}
 }

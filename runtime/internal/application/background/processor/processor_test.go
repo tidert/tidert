@@ -239,3 +239,65 @@ func TestNoTrigger_Terminal(t *testing.T) {
 		t.Fatal("job with no trigger must error terminally")
 	}
 }
+
+func TestAutoPause_SkipsInternalDaemonAuthFailures(t *testing.T) {
+	st := newStore(t)
+
+	var statusCode int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, statusCode, map[string]any{"code": "rejected", "message": "daemon rejected request"})
+	}))
+	t.Cleanup(srv.Close)
+
+	client := daemonclient.New(srv.URL, "")
+	p := New(st, client, nil, nil, discard())
+
+	paused := map[string]int{}
+	p.SetAutoPause(2, func(_ context.Context, triggerID string, _ int, _ string) {
+		paused[triggerID]++
+	})
+
+	authTrig := armTrigger(t, st, TriggerSpec{
+		AppID: "demo", Provider: "cron-a", Adapter: "cron",
+		Activation: channels.ActivationConfig{Message: "scheduled check"},
+	})
+	statusCode = http.StatusUnauthorized
+	for i := 0; i < 2; i++ {
+		job := store.Job{
+			ID:          "auth-job-" + string(rune('a'+i)),
+			AppID:       "demo",
+			TriggerID:   authTrig,
+			Provider:    "cron-a",
+			Attempts:    5,
+			PayloadJSON: `{"provider":"cron-a","adapter":"cron"}`,
+		}
+		if err := p.Process(context.Background(), job); err == nil {
+			t.Fatal("expected daemon 401 to return an error")
+		}
+	}
+	if paused[authTrig] != 0 {
+		t.Fatalf("internal daemon 401/403 auth errors must not auto-pause user triggers, got paused=%d", paused[authTrig])
+	}
+
+	badSpecTrig := armTrigger(t, st, TriggerSpec{
+		AppID: "demo", Provider: "cron-b", Adapter: "cron",
+		Activation: channels.ActivationConfig{Message: "scheduled check"},
+	})
+	statusCode = http.StatusUnprocessableEntity
+	for i := 0; i < 2; i++ {
+		job := store.Job{
+			ID:          "bad-job-" + string(rune('a'+i)),
+			AppID:       "demo",
+			TriggerID:   badSpecTrig,
+			Provider:    "cron-b",
+			Attempts:    5,
+			PayloadJSON: `{"provider":"cron-b","adapter":"cron"}`,
+		}
+		if err := p.Process(context.Background(), job); err == nil {
+			t.Fatal("expected daemon 422 to return an error")
+		}
+	}
+	if paused[badSpecTrig] != 1 {
+		t.Fatalf("non-auth terminal errors must still auto-pause after threshold, got paused=%d", paused[badSpecTrig])
+	}
+}
