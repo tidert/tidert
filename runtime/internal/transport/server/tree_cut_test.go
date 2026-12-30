@@ -6,6 +6,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/tidert/tidert/runtime/internal/application/contextcompact"
+	"github.com/tidert/tidert/runtime/internal/application/sessionstore"
 )
 
 var pieceRe = regexp.MustCompile(`\[messages seq (\d+) to (\d+)\]`)
@@ -103,5 +106,37 @@ func TestTreeCut_ACutNeverStopsBeforeAnEarlierCompaction(t *testing.T) {
 	snap := mustSnap(t, bus, sid)
 	if _, ok := b.cut(&snap, prev, 1<<20, "gpt-4o"); ok {
 		t.Fatal("a cut ending before the previous cutoff would leave the messages between them represented nowhere")
+	}
+}
+
+// A cut taken with no room left for the facts of the recap before it loses them for good, whatever the budget.
+func TestTreeCut_NoFactOfTheEarlierRecapIsLostWhateverTheBudget(t *testing.T) {
+	bus := newCompactorTestBus(t)
+	sid := "tree-cut-facts"
+	seedWithApp(t, bus, sid, "app1", 90)
+	b := newTreeBuilder(bus, (&fakeSpanSummarizer{}).fn, discardLog(), treeTestSettings(), 2)
+	defer b.Stop()
+	b.Touch(sid, "")
+	waitTree(t, bus, sid, 5)
+	snap := mustSnap(t, bus, sid)
+	full, _ := bus.Transcript(sid)
+	facts := []string{"the code word of night 9 is harbor-copper", "the code word of night 13 is heron-willow", "the code word of night 21 is harbor-lantern"}
+	snap.ContextCompaction = &sessionstore.ContextCompactionState{CutoffSeq: full[0].Seq,
+		Summary: contextcompact.FrameSummary("MISSION: go on.\nKEY FACTS:\n- " + strings.Join(facts, "\n- "))}
+	cuts := 0
+	for budget := 50; budget <= 4000; budget += 10 {
+		r, ok := b.cut(&snap, full[79].Seq, budget, "gpt-4o")
+		if !ok {
+			continue
+		}
+		cuts++
+		for _, fact := range facts {
+			if !strings.Contains(r.Summary, fact) {
+				t.Fatalf("budget %d: %q is lost:\n%s", budget, fact, r.Summary)
+			}
+		}
+	}
+	if cuts == 0 {
+		t.Fatal("test setup: no budget gave a cut")
 	}
 }
