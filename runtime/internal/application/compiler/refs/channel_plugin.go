@@ -50,7 +50,15 @@ func (c *checker) checkChannelPlugin(base, name string, p map[string]any) {
 		stopWords = append(stopWords, fmt.Sprint(w))
 	}
 	pause, _ := conversation["human_pause"].(string)
-	checked := bgchannels.ConversationConfig{Answers: answers, StopWords: stopWords, HumanPause: pause, Events: bgchannels.EventsConfig{Types: types}}
+	heldLast := 0
+	if v, set := conversation["held_last"]; set {
+		n, whole := v.(int)
+		if !whole {
+			c.emit(diagnostic.CodeBadEnum, base+".conversation.held_last", fmt.Sprintf("provider %q: held_last %v is not a number of messages", name, v), "")
+		}
+		heldLast = n
+	}
+	checked := bgchannels.ConversationConfig{Answers: answers, StopWords: stopWords, HumanPause: pause, HeldLast: heldLast, Events: bgchannels.EventsConfig{Types: types}}
 	if err := checked.Validate(); err != nil {
 		c.emit(diagnostic.CodeBadEnum, base+".conversation", fmt.Sprintf("provider %q: %v", name, err), "")
 	}

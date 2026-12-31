@@ -2,6 +2,7 @@ package channelstore
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,7 +34,7 @@ func TestAHeldMessageWaitsForItsPersonAndNothingElse(t *testing.T) {
 	if len(behind) != 1 || string(behind[0].Payload) != "second" || !behind[0].Link.Heard.IsZero() {
 		t.Fatalf("what follows a held message must go: %+v", behind)
 	}
-	if err := q.Heard(ctx, "one", "ana", time.Now()); err != nil {
+	if err := q.Heard(ctx, "one", "ana", time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := claim(t, q, cq.Outbound, time.Minute); len(got) != 0 {
@@ -42,7 +43,7 @@ func TestAHeldMessageWaitsForItsPersonAndNothingElse(t *testing.T) {
 	if o, err := q.Outcomes(ctx, "one", []string{"first"}); err != nil || !o[0].Held || o[0].Done {
 		t.Fatalf("outcome: %+v, %v", o, err)
 	}
-	if err := q.Heard(ctx, "one", "sam", time.Now()); err != nil {
+	if err := q.Heard(ctx, "one", "sam", time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	// Whoever claimed the second one before the person wrote must not hold it now: nobody would free it.
@@ -127,7 +128,7 @@ func TestAMessageOutlivesItsInvitation(t *testing.T) {
 	if err := q.SaveLink(ctx, cq.Link{Instance: "one", Sender: "sam", UserID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := q.Heard(ctx, "one", "sam", time.Now()); err != nil {
+	if err := q.Heard(ctx, "one", "sam", time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if got := claim(t, q, cq.Outbound, time.Minute); len(got) != 1 || string(got[0].Payload) != "news" {
@@ -170,6 +171,63 @@ func TestAMessageIsFoundByItsPlatformID(t *testing.T) {
 		got, err := q.Message(ctx, c.instance, c.sender, c.id)
 		if err != nil || (got == nil) != (c.want == "") || (got != nil && string(got.Payload) != c.want) {
 			t.Errorf("%+v: %+v, %v", c, got, err)
+		}
+	}
+}
+
+func TestOnlyTheNewestHeldMessagesAreSentWhenTheAppAsksForThem(t *testing.T) {
+	t.Parallel()
+	for last, want := range map[int]string{0: "abcd", 1: "d", 2: "cd", 9: "abcd"} {
+		q, ctx := newStore(t), context.Background()
+		for _, who := range []string{"sam", "ana"} {
+			if err := q.SaveLink(ctx, cq.Link{Instance: "one", Sender: who, UserID: who}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := q.Add(ctx, out("sam", "a"), out("sam", "b"), out("sam", "c"), out("sam", "d"), out("ana", "hers")); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			items := claim(t, q, cq.Outbound, time.Minute)
+			if len(items) == 0 {
+				break
+			}
+			for _, it := range items {
+				if held, err := q.Hold(ctx, it, time.Now().Add(-24*time.Hour)); !held || err != nil {
+					t.Fatal(held, err)
+				}
+			}
+		}
+		if err := q.Heard(ctx, "one", "sam", time.Now(), last); err != nil {
+			t.Fatal(err)
+		}
+		sent := ""
+		for {
+			items := claim(t, q, cq.Outbound, time.Minute)
+			if len(items) == 0 {
+				break
+			}
+			for _, it := range items {
+				sent += string(it.Payload)
+				if err := q.Finish(ctx, it); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if sent != want {
+			t.Errorf("last %d: sent %q, want %q", last, sent, want)
+		}
+		got, err := q.Outcomes(ctx, "one", []string{"a", "b", "c", "d", "hers"})
+		if err != nil || len(got) != 5 {
+			t.Fatal(got, err)
+		}
+		for _, o := range got {
+			if o.Key == "hers" && !o.Held {
+				t.Errorf("last %d: the message of another person: %+v", last, o)
+			}
+			if o.Key != "hers" && o.Failed == strings.Contains(want, o.Key) {
+				t.Errorf("last %d: %+v", last, o)
+			}
 		}
 	}
 }

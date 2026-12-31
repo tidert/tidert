@@ -104,8 +104,9 @@ type Store interface {
 	// Hold keeps an outbound item until its person writes, and frees its chat. It returns false, and does nothing, when
 	// the person has written since a time.
 	Hold(ctx context.Context, it Item, since time.Time) (bool, error)
-	// Heard records that a person wrote, and gives back the outbound items held for them.
-	Heard(ctx context.Context, instance, sender string, at time.Time) error
+	// Heard records that a person wrote, and gives back the outbound items held for them: the newest last ones, or all of
+	// them when last is 0. The older ones are failed.
+	Heard(ctx context.Context, instance, sender string, at time.Time, last int) error
 	// Invited says whether the platform took an invitation to write for a person since a time, and something waits for them.
 	Invited(ctx context.Context, instance, sender string, since time.Time) (bool, error)
 	// Undelivered marks as failed the outbound item sent under a platform's message id, and returns it, or nil when there

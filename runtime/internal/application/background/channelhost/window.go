@@ -52,7 +52,7 @@ func (h *Host) hold(ctx context.Context, it *cq.Item, out outbound, since time.T
 
 // heard records that a person wrote, on a channel where that opens a window, and frees what was held for them.
 func (h *Host) heard(ctx context.Context, it cq.Item) {
-	_, plugin, ok := h.instance(it.Instance)
+	spec, plugin, ok := h.instance(it.Instance)
 	if !ok {
 		return
 	}
@@ -71,7 +71,7 @@ func (h *Host) heard(ctx context.Context, it cq.Item) {
 	if it.Link != nil && at.Sub(it.Link.Heard) < heardAgain {
 		return
 	}
-	if err := h.queue.Heard(ctx, it.Instance, it.Sender, at); err != nil {
+	if err := h.queue.Heard(ctx, it.Instance, it.Sender, at, spec.HeldLast); err != nil {
 		h.set.Plugin.Log.Warn("channel: the time of a message was not recorded", "instance", it.Instance, "err", err.Error())
 	}
 }
