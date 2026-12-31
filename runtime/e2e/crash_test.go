@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"bufio"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -127,6 +128,7 @@ func TestCrash_ATurnCutByACrashEndsAndTheConversationGoesOn(t *testing.T) {
 type event struct {
 	seq  int
 	kind string
+	data map[string]any
 }
 
 // readEvents reads every event recorded after since, then returns.
@@ -151,10 +153,17 @@ func readEvents(t *testing.T, rt *runtime, c call, id string, since int) []event
 			cur.seq, _ = strconv.Atoi(strings.TrimPrefix(line, "id: "))
 		case strings.HasPrefix(line, "event: "):
 			cur.kind = strings.TrimPrefix(line, "event: ")
+		case strings.HasPrefix(line, "data: "):
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &cur.data); err != nil {
+				t.Fatalf("decode event %q: %v", cur.kind, err)
+			}
 		case line == "" && cur.kind != "":
 			out = append(out, cur)
 			cur = event{}
 		}
+	}
+	if err := sc.Err(); err != nil {
+		t.Fatal(err)
 	}
 	return out
 }

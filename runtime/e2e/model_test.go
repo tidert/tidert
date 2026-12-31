@@ -62,9 +62,12 @@ type model struct {
 	unseen int
 	// summaryFault says how the nth summary call goes wrong: "error", "empty", "cut" at the length limit, "slow", "late" by 150 ms, or "".
 	summaryFault func(n int) string
-	refused      int
-	sizes        []int
-	summaries    int
+	// faultPlan is evaluated under mu for each chat request (not model discovery).
+	faultPlan func(modelCall) providerFault
+	faults    []injectedFault
+	refused   int
+	sizes     []int
+	summaries int
 	// delay holds each answer back, so a test can act while a turn runs.
 	delay time.Duration
 	calls int
@@ -92,6 +95,21 @@ func (m *model) setDelay(d time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.delay = d
+}
+
+// setFaultPlan replaces the schedule atomically. A schedule can match a call
+// number, the last message of a turn, or maintain a count of matching requests.
+// It runs under the model lock; it must not call methods that take that lock.
+func (m *model) setFaultPlan(plan func(modelCall) providerFault) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.faultPlan = plan
+}
+
+func (m *model) injectedFaults() []injectedFault {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]injectedFault(nil), m.faults...)
 }
 
 func (m *model) callCount() int {
@@ -251,9 +269,25 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 			size += n + 8
 		}
 	}
+	last := chatMessage{}
+	if n := len(req.Messages); n > 0 {
+		last = req.Messages[n-1]
+	}
+	text := textOf(last.Content)
+	if _, words, ok := strings.Cut(text, "</turn_context>"); ok {
+		text = strings.TrimLeft(words, "\n")
+	}
 	m.mu.Lock()
 	m.auth = append(m.auth, r.Header.Get("Authorization"))
 	m.calls++
+	call := modelCall{Number: m.calls, Role: last.Role, Text: text, Stream: req.Stream}
+	fault := providerFault{}
+	if m.faultPlan != nil {
+		fault = m.faultPlan(call)
+		if fault.Kind != noProviderFault {
+			m.faults = append(m.faults, injectedFault{Call: call, Fault: fault})
+		}
+	}
 	if len(req.Messages) > 0 && strings.Contains(textOf(req.Messages[0].Content), "You are compacting") {
 		m.summaries++
 	}
@@ -269,6 +303,9 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		m.refused++
 	}
 	m.mu.Unlock()
+	if fault.Kind != malformedToolArguments && serveProviderFault(w, r, req.Stream, fault) {
+		return
+	}
 	if delay > 0 && req.Stream {
 		select {
 		case <-time.After(delay):
@@ -286,14 +323,6 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	last := chatMessage{}
-	if n := len(req.Messages); n > 0 {
-		last = req.Messages[n-1]
-	}
-	text := textOf(last.Content)
-	if _, words, ok := strings.Cut(text, "</turn_context>"); ok {
-		text = strings.TrimLeft(words, "\n") // a model answers what the user wrote, not the context in front of it
-	}
 	reply, tool, args := "Echo: "+text, "", map[string]any{}
 	if last.Role == "tool" {
 		reply = "Done: " + text
@@ -350,13 +379,26 @@ func (m *model) serve(w http.ResponseWriter, r *http.Request) {
 		out, _ := tokencount.OfflineExactCount(reply, tokenizer)
 		usage = map[string]int{"prompt_tokens": size, "completion_tokens": out, "total_tokens": size + out}
 	}
+	if fault.Kind == malformedToolArguments {
+		if tool == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			writeJSONBody(w, map[string]any{"error": map[string]any{"message": "fault schedule requires an offered tool matched by a rule"}})
+			return
+		}
+		writeCompletionArgs(w, req.Stream, reply, tool, "{invalid-json", usage, finish)
+		return
+	}
 	writeCompletion(w, req.Stream, reply, tool, args, usage, finish)
 }
 
 func writeCompletion(w http.ResponseWriter, stream bool, reply, tool string, args map[string]any, usage map[string]int, finish string) {
-	id := fmt.Sprintf("chatcmpl-%d", time.Now().UnixNano())
 	argText, _ := json.Marshal(args)
-	call := map[string]any{"id": id + "-call", "type": "function", "function": map[string]any{"name": tool, "arguments": string(argText)}}
+	writeCompletionArgs(w, stream, reply, tool, string(argText), usage, finish)
+}
+
+func writeCompletionArgs(w http.ResponseWriter, stream bool, reply, tool, argText string, usage map[string]int, finish string) {
+	id := fmt.Sprintf("chatcmpl-%d", time.Now().UnixNano())
+	call := map[string]any{"id": id + "-call", "type": "function", "function": map[string]any{"name": tool, "arguments": argText}}
 	if !stream {
 		msg := map[string]any{"role": "assistant", "content": reply}
 		if tool != "" {
