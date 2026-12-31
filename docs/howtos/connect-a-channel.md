@@ -212,6 +212,9 @@ take only a template, a message that the platform approved before. Give one with
 - If not, the template goes out, and your message is `waiting`. It is sent as soon as they write, before the answer to
   what they wrote. A message that waits for more than 7 days is deleted.
 - The template goes out once per window: the messages that follow wait behind the same one.
+- By default, every message that waited is sent when the person writes. After a week of routines, that is many at once.
+  Set `held_last: 3` under `conversation` to send the 3 newest only. The older ones are `failed`, and their `error` says
+  that newer messages were sent in their place.
 - If the platform cannot deliver the template, your message keeps waiting, and its `error` says why.
 - Without a template, the message is `failed`.
 - With a template and no text or file, the template is always sent.

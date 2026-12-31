@@ -325,14 +325,25 @@ func (s *Store) Hold(ctx context.Context, it cq.Item, since time.Time) (bool, er
 	return kept && err == nil, err
 }
 
-func (s *Store) Heard(ctx context.Context, instance, sender string, at time.Time) error {
+func (s *Store) Heard(ctx context.Context, instance, sender string, at time.Time, last int) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&linkRow{}).Where("instance = ? AND sender = ?", instance, sender).Update("heard_at", at.UTC())
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error
 		}
-		return tx.Model(&row{}).Where("instance = ? AND sender = ? AND state = 'held'", instance, sender).
-			Updates(map[string]any{"state": itemPending, "run_after": time.Now().UTC()}).Error
+		now := time.Now().UTC()
+		waiting := func() *gorm.DB {
+			return tx.Model(&row{}).Where("instance = ? AND sender = ? AND state = 'held'", instance, sender)
+		}
+		if last > 0 {
+			newest := waiting().Select("id").Order("id DESC").Limit(last)
+			err := waiting().Where("id NOT IN (?)", newest).
+				Updates(map[string]any{"state": itemFailed, "ended_at": now, "last_error": "newer messages were sent in its place"}).Error
+			if err != nil {
+				return err
+			}
+		}
+		return waiting().Updates(map[string]any{"state": itemPending, "run_after": now}).Error
 	})
 }
 

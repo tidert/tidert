@@ -77,6 +77,7 @@ func channelPlugins(cfg service.Config, db *gorm.DB, client *daemonclient.Client
 			spec.LastOnly = p.Conversation.Answers == channels.AnswersLast
 			spec.StopWords = p.Conversation.StopWords
 			spec.HumanPause, _ = p.Conversation.HumanPauseFor()
+			spec.HeldLast = p.Conversation.HeldLast
 			if cfg.PublicURL != "" {
 				spec.Instance.WebhookURL = strings.TrimRight(cfg.PublicURL, "/") + "/channels/" + id
 			}

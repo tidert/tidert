@@ -113,6 +113,8 @@ type InstanceSpec struct {
 	StopWords []string
 	// HumanPause is how long the agent leaves a chat to the human who wrote in it. 0: it goes on answering.
 	HumanPause time.Duration
+	// HeldLast is how many of the messages that waited for a person are sent when they write, newest first. 0: all of them.
+	HeldLast int
 	// Owner is the user of the app whose account the instance is. Empty when the instance is the app's.
 	Owner    string
 	Instance channel.Instance

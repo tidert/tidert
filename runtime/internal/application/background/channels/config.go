@@ -54,6 +54,9 @@ type ConversationConfig struct {
 	// HumanPause is how long the agent stays silent in a chat after a human of the business wrote in it, such as 4h.
 	// Empty: it goes on answering.
 	HumanPause string `yaml:"human_pause"`
+	// HeldLast is how many of the messages that waited for a person are sent when they write: the newest ones. The older
+	// ones are given up. 0: all of them.
+	HeldLast int `yaml:"held_last"`
 }
 
 // HumanPauseFor reads the pause. 0 when it is not set.
@@ -83,6 +86,9 @@ func (c ConversationConfig) Validate() error {
 	}
 	if _, err := c.HumanPauseFor(); err != nil {
 		return err
+	}
+	if c.HeldLast < 0 {
+		return fmt.Errorf("conversation.held_last: %d is not a number of messages", c.HeldLast)
 	}
 	for _, word := range c.StopWords {
 		if strings.TrimRight(strings.TrimSpace(word), " .!") != word || word == "" {
