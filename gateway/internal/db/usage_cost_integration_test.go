@@ -94,3 +94,18 @@ func TestIntegration_AUsageRowKeepsTheTimeOfItsCall(t *testing.T) {
 		}
 	}
 }
+
+// The first days of a month still write and read calls of the month before, so a new database has room for both.
+func TestIntegration_ANewDatabaseTakesACallOfTheMonthBefore(t *testing.T) {
+	pool, ctx := dbtest.Open(t)
+	repo := db.NewUsageRepo(pool)
+	now := time.Now().UTC()
+	lastOfTheMonthBefore := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).Add(-time.Second)
+	if err := repo.InsertBatch(ctx, []db.UsageEvent{{UserID: "u-before", Provider: "openai", Model: "gpt", PromptTokens: 7, At: lastOfTheMonthBefore}}); err != nil {
+		t.Fatalf("a call made at %s is refused: %v", lastOfTheMonthBefore, err)
+	}
+	var calls int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM gateway_usage_events WHERE user_id = 'u-before'`).Scan(&calls); err != nil || calls != 1 {
+		t.Fatalf("the call of the month before is stored once: %d %v", calls, err)
+	}
+}
