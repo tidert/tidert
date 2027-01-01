@@ -395,7 +395,7 @@ describe("Tools and models in Traces", () => {
     state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [] } };
     try {
       render(<MemoryRouter initialEntries={["/traces?view=failures&app_id=support"]}><TracesList /></MemoryRouter>);
-      expect(screen.getByRole("tab", { name: /Failures/ })).toHaveAttribute("aria-selected", "true");
+      expect(within(screen.getByRole("tablist", { name: "Traces views" })).getByRole("tab", { name: /Failures/ })).toHaveAttribute("aria-selected", "true");
       expect(screen.getByRole("combobox", { name: "app" })).toHaveTextContent("support");
       expect(state.failuresAsked).toContainEqual({ h: { hours: 24 }, app: "support" });
 
