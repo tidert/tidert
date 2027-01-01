@@ -413,6 +413,6 @@ ALTER TABLE ONLY public.gateway_user_plans
 
 CREATE TRIGGER trg_gateway_usage_events_recompute_cost BEFORE INSERT OR UPDATE OF cost_breakdown ON public.gateway_usage_events FOR EACH ROW EXECUTE FUNCTION public.gateway_usage_events_recompute_cost();
 
-PERFORM gateway_create_usage_partition((date_trunc('month', NOW()) + make_interval(months => m))::date) FROM generate_series(0, 2) AS m;
+PERFORM gateway_create_usage_partition((date_trunc('month', NOW()) + make_interval(months => m))::date) FROM generate_series(-1, 2) AS m;
 END
 $baseline$;
