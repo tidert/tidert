@@ -85,6 +85,7 @@ vi.mock("@/lib/api/traces", async (orig) => {
       (state.occurrencesAsked as unknown[]).push(opts);
       return state.occurrences;
     },
+    useSetFailureState: () => ({ mutate: vi.fn(), isPending: false, error: null }),
     useToolInsights: (h: unknown, app?: string) => { (state.toolsAsked as unknown[]).push({ h, app }); return state.tools; },
     useCallContent: (_t: string, span: string) => (state.contents as Record<string, unknown>)[span] ?? state.content,
   };
