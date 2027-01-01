@@ -204,13 +204,14 @@ export type FailureOccurrence = {
 
 export type OccurrencePage = { items: FailureOccurrence[]; next_before?: string; content_kept: boolean };
 
-/** One page of the failed steps of a cause, newest first, optionally for one user or conversation. */
-export function useFailureOccurrences(c: Pick<FailureCause, "kind" | "step" | "code" | "message">, when: number | Span, opts: { before?: string; user?: string; session?: string; limit?: number }) {
+/** One page of the failed steps of a cause, newest first, optionally for one app, user or conversation. */
+export function useFailureOccurrences(c: Pick<FailureCause, "kind" | "step" | "code" | "message">, when: number | Span, opts: { before?: string; user?: string; session?: string; appId?: string; limit?: number }) {
   const p = new URLSearchParams(spanQuery(traceSpan(when)));
   for (const [k, v] of Object.entries({ kind: c.kind, step: c.step, code: c.code, message: c.message, limit: String(opts.limit ?? 10) })) p.set(k, v);
   if (opts.before) p.set("before", opts.before);
   if (opts.user) p.set("user_id", opts.user);
   if (opts.session) p.set("session", opts.session);
+  if (opts.appId) p.set("app_id", opts.appId);
   return useQuery({
     queryKey: ["traces", "failures", "occurrences", p.toString()],
     queryFn: () => api<OccurrencePage>(`/admin/traces/failures/occurrences?${p.toString()}`),
@@ -219,13 +220,20 @@ export function useFailureOccurrences(c: Pick<FailureCause, "kind" | "step" | "c
   });
 }
 
-/** Every failed step of the window, grouped by what failed, its code and its message. */
-export function useTraceFailures(when?: number | Span, enabled = true) {
+/** Every failed step of the window, grouped by what failed, its code and its message, optionally for one app. */
+export function useTraceFailures(when?: number | Span, appId?: string, enabled = true) {
   const span = when === undefined ? undefined : traceSpan(when);
   return useQuery({
-    queryKey: ["traces", "failures", span ? spanKey(span) : ""],
+    queryKey: ["traces", "failures", span ? spanKey(span) : "", appId ?? ""],
     enabled,
-    queryFn: () => api<Covered & { causes: FailureCause[]; summary?: FailureSummary; spans: number; complete: boolean }>(`/admin/traces/failures${span ? `?${spanQuery(span)}` : ""}`),
+    queryFn: () => {
+      const qs = new URLSearchParams(span ? spanQuery(span) : "");
+      if (appId) qs.set("app_id", appId);
+      const query = qs.toString();
+      return api<Covered & { causes: FailureCause[]; summary?: FailureSummary; spans: number; complete: boolean }>(
+        `/admin/traces/failures${query ? `?${query}` : ""}`,
+      );
+    },
     refetchInterval: 60_000,
     retry: (n, e) => !tracesDisabled(e) && n < 2,
   });

@@ -72,7 +72,7 @@ export default function TracesList() {
   const view = (params.get("view") ?? "messages") as "messages" | "tools" | "models" | "failures" | "feedback";
   const toolStats = useTraceStats(period.span);
   const failingTools = (toolStats.data?.tools ?? []).filter((t) => t.errors > 0).length;
-  const failures = useTraceFailures(period.span);
+  const failures = useTraceFailures(period.span, appId || undefined);
   const openCauses = (failures.data?.causes ?? []).filter((c) => stateOf(c) === "open");
   const failedSteps = openCauses.filter((c) => c.kind !== "reported").reduce((n, c) => n + c.count, 0);
   const reportedProblems = openCauses.filter((c) => c.kind === "reported").reduce((n, c) => n + c.count, 0);
@@ -149,13 +149,13 @@ export default function TracesList() {
         ))}
       </div>
       <div className="ml-auto flex items-center gap-2 py-1.5">
-        {view === "tools" && <SearchPicker compact width="w-40" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["tool_name"])} />}
+        {(view === "tools" || view === "failures") && <SearchPicker compact width="w-40" label="app" placeholder="Any app" options={appOptions} value={appId} onSelect={(v) => pick("app_id", v, ["tool_name"])} />}
         <PeriodControl compact control={control} presets={presetsKept(q.data?.retention_days)} />
       </div>
       </div>
       {view !== "messages" ? (
         <>
-          {view === "failures" ? <FailuresView period={period} /> : view === "feedback" ? <FeedbackView period={period} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} period={period} appId={appId} />}
+          {view === "failures" ? <FailuresView period={period} appId={appId} /> : view === "feedback" ? <FeedbackView period={period} /> : <ToolsView kind={view === "tools" ? "tool" : "model"} period={period} appId={appId} />}
         </>
       ) : (
       <>

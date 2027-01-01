@@ -235,9 +235,9 @@ function Flow({ title, items }: { title: string; items: { name: string; count: n
   );
 }
 
-function ToolDetail({ tool, bucket, period }: { tool: ToolUsage; bucket: "hour" | "day"; period: Period }) {
+function ToolDetail({ tool, bucket, period, appId }: { tool: ToolUsage; bucket: "hour" | "day"; period: Period; appId?: string }) {
   const peak = Math.max(1, ...tool.next_input.sizes);
-  const link = (failed = false) => `/traces?${periodParams(period)}&tool=${encodeURIComponent(tool.name)}${failed ? "&tool_failed=true" : ""}`;
+  const link = (failed = false) => `/traces?${periodParams(period)}${appId ? `&app_id=${encodeURIComponent(appId)}` : ""}&tool=${encodeURIComponent(tool.name)}${failed ? "&tool_failed=true" : ""}`;
   return (
     <div className="space-y-6 pb-8">
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -416,7 +416,7 @@ export function ToolInsightsView({ period, appId }: { period: Period; appId?: st
               <SheetHeader className="mb-4">
                 <SheetTitle className="break-all font-mono text-base">{tool.name}</SheetTitle>
               </SheetHeader>
-              <ToolDetail tool={tool} bucket={data.bucket} period={period} />
+              <ToolDetail tool={tool} bucket={data.bucket} period={period} appId={appId} />
             </>
           )}
         </SheetContent>

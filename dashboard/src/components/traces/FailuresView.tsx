@@ -74,8 +74,9 @@ function Days({ perDay, period, reported }: { perDay: Record<string, number>; pe
   );
 }
 
-function tracesLink(c: FailureCause, period: Period): string {
+function tracesLink(c: FailureCause, period: Period, appId?: string): string {
   const p = new URLSearchParams(periodParams(period));
+  if (appId) p.set("app_id", appId);
   if (c.kind === "reported") {
     if (c.reporter) p.set("tool", c.reporter);
     return `/traces?${p.toString()}`;
@@ -120,9 +121,9 @@ function Progress({ summary, onPick }: { summary: FailureSummary; onPick: (s: St
 type Key = "count" | "traces" | "sessions" | "users" | "first" | "last" | "step";
 
 /** What fails, grouped by cause: how often, for how many conversations and users, since when, and the traces to open. */
-export function FailuresView({ period }: { period: Period }) {
-  const q = useTraceFailures(period.span);
-  const before = useTraceFailures(period.previous.span, period.compare);
+export function FailuresView({ period, appId }: { period: Period; appId?: string }) {
+  const q = useTraceFailures(period.span, appId || undefined);
+  const before = useTraceFailures(period.previous.span, appId || undefined, period.compare);
   const [sort, onSort] = useSort<Key>({ key: "count", dir: "desc" });
   const [show, setShow] = useState<Show>("all");
   const [state, setState] = useState<State>("open");
@@ -242,10 +243,10 @@ export function FailuresView({ period }: { period: Period }) {
                   <td className="whitespace-nowrap px-3 py-1.5 text-right text-xs">
                     <Link to={`/traces/${c.recent_traces[0]}`} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">Latest</Link>
                     <span className="mx-1 text-muted-foreground">·</span>
-                    <Link to={tracesLink(c, period)} onClick={(e) => e.stopPropagation()} title="All its traces" aria-label="All traces" className="text-primary hover:underline">All</Link>
+                    <Link to={tracesLink(c, period, appId)} onClick={(e) => e.stopPropagation()} title="All its traces" aria-label="All traces" className="text-primary hover:underline">All</Link>
                   </td>
                 </tr>
-                {isOpen && <tr><td colSpan={10} className="p-0"><ReportDetails cause={c} /><FailureStateBar cause={c} /><FailureOccurrences cause={c} period={period} /></td></tr>}
+                {isOpen && <tr><td colSpan={10} className="p-0"><ReportDetails cause={c} /><FailureStateBar cause={c} /><FailureOccurrences key={appId ?? ""} cause={c} period={period} appId={appId} /></td></tr>}
                 </Fragment>
               );
             })}
