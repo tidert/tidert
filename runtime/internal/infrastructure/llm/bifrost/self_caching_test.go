@@ -30,16 +30,20 @@ func wireMessages(t *testing.T, model string, rounds int) []string {
 	return out
 }
 
-// DeepSeek caches the longest prefix it has already read. A marker that moves as the conversation grows rewrote the
-// messages it left, and the cache stopped at the first of them, about half-way through the conversation.
+// DeepSeek and Gemini cache the longest prefix they have already read. A marker that moves as the conversation grows
+// rewrites the messages it leaves, and the cache stops at the first of them.
 func TestBuildChatRequest_AModelThatCachesByItselfGetsEachMessageUnchanged(t *testing.T) {
-	for rounds := 1; rounds < 12; rounds++ {
-		before, after := wireMessages(t, "deepseek/deepseek-v4.1-flash", rounds), wireMessages(t, "deepseek/deepseek-v4.1-flash", rounds+1)
-		for i := range before {
-			if before[i] != after[i] {
-				t.Fatalf("after round %d, message %d of %d was sent differently:\nbefore: %s\nafter:  %s", rounds+1, i, len(before), before[i], after[i])
+	for _, model := range []string{"deepseek/deepseek-v4.1-flash", "google/gemini-3.8-flash"} {
+		t.Run(model, func(t *testing.T) {
+			for rounds := 1; rounds < 12; rounds++ {
+				before, after := wireMessages(t, model, rounds), wireMessages(t, model, rounds+1)
+				for i := range before {
+					if before[i] != after[i] {
+						t.Fatalf("after round %d, message %d of %d was sent differently:\nbefore: %s\nafter:  %s", rounds+1, i, len(before), before[i], after[i])
+					}
+				}
 			}
-		}
+		})
 	}
 }
 
