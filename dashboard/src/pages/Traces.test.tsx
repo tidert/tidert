@@ -29,6 +29,10 @@ const state = {
   content: {} as Record<string, unknown>,
   tools: {} as Record<string, unknown>,
   toolsAsked: [] as unknown[],
+  failures: { data: { causes: [] } } as Record<string, unknown>,
+  failuresAsked: [] as unknown[],
+  occurrences: { isLoading: false, isFetching: false, error: null, data: { items: [], content_kept: false } } as Record<string, unknown>,
+  occurrencesAsked: [] as unknown[],
   stats: { isLoading: false, error: null, data: { hours: 168, spans: 40, complete: true, tools: [draftStats, { ...draftStats, name: "mcp.search_directory", errors: 0, top_errors: [] }], models: [{ ...draftStats, name: "anthropic/claude-sonnet-5.5", errors: 0, top_errors: [], cost_usd: 1.2 }] } } as Record<string, unknown>,
 };
 vi.mock("@/lib/api/usage", async (orig) => ({
@@ -68,7 +72,22 @@ vi.mock("@/lib/api/feedback", () => ({
 }));
 vi.mock("@/lib/api/traces", async (orig) => {
   const real = await orig<typeof import("@/lib/api/traces")>();
-  return { ...real, useTraces: (f: unknown) => { state.lastFilters = f; return state.list; }, useTrace: () => state.detail, useTraceStats: () => state.stats, useTraceFailures: () => ({ data: { causes: [] } }), useToolInsights: (h: unknown, app?: string) => { (state.toolsAsked as unknown[]).push({ h, app }); return state.tools; }, useCallContent: (_t: string, span: string) => (state.contents as Record<string, unknown>)[span] ?? state.content };
+  return {
+    ...real,
+    useTraces: (f: unknown) => { state.lastFilters = f; return state.list; },
+    useTrace: () => state.detail,
+    useTraceStats: () => state.stats,
+    useTraceFailures: (...args: unknown[]) => {
+      (state.failuresAsked as unknown[]).push({ h: args[0], app: typeof args[1] === "string" ? args[1] : undefined });
+      return state.failures;
+    },
+    useFailureOccurrences: (_c: unknown, _w: unknown, opts: unknown) => {
+      (state.occurrencesAsked as unknown[]).push(opts);
+      return state.occurrences;
+    },
+    useToolInsights: (h: unknown, app?: string) => { (state.toolsAsked as unknown[]).push({ h, app }); return state.tools; },
+    useCallContent: (_t: string, span: string) => (state.contents as Record<string, unknown>)[span] ?? state.content,
+  };
 });
 
 beforeEach(() => {
@@ -335,7 +354,59 @@ describe("Tools and models in Traces", () => {
     const row = screen.getByText("mcp.gmail_create_draft").closest("tr")!;
     expect(within(row).getByText("25%")).toBeInTheDocument();
     fireEvent.click(row);
-    expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Traces where it failed" })).toHaveAttribute("href", "/traces?period=24h&tool=mcp.gmail_create_draft&tool_failed=true");
+    const failedHref = within(screen.getByRole("dialog")).getByRole("link", { name: "Traces where it failed" }).getAttribute("href")!;
+    expect(new URLSearchParams(failedHref.split("?")[1]).get("tool")).toBe("mcp.gmail_create_draft");
+    expect(new URLSearchParams(failedHref.split("?")[1]).get("tool_failed")).toBe("true");
+    expect(new URLSearchParams(failedHref.split("?")[1]).get("app_id")).toBe("shop");
+    const allHref = within(screen.getByRole("dialog")).getByRole("link", { name: "All its traces" }).getAttribute("href")!;
+    expect(new URLSearchParams(allHref.split("?")[1]).get("app_id")).toBe("shop");
+  });
+
+  it("filters failures and occurrences by the selected app and preserves app_id in drill-down links", () => {
+    state.failuresAsked = [];
+    state.occurrencesAsked = [];
+    const nowNs = Date.now() * 1e6;
+    state.failures = {
+      isLoading: false,
+      error: null,
+      data: {
+        complete: true,
+        spans: 12,
+        summary: { open: 1, regressed: 0, watching: 0, verified: 0, archived: 0, avoided: 0 },
+        causes: [
+          {
+            kind: "tool",
+            step: "billing.lookup_invoice",
+            code: "unavailable",
+            message: "Invoice service unavailable",
+            count: 4,
+            traces: 4,
+            sessions: 2,
+            users: 1,
+            first_ns: nowNs - 3e12,
+            last_ns: nowNs - 6e10,
+            per_day: { [new Date().toISOString().slice(0, 10)]: 4 },
+            recent_traces: ["t-inv-1"],
+            status: "open",
+          },
+        ],
+      },
+    };
+    state.list = { isLoading: false, error: null, isFetching: false, refetch: vi.fn(), data: { has_more: false, items: [] } };
+    try {
+      render(<MemoryRouter initialEntries={["/traces?view=failures&app_id=support"]}><TracesList /></MemoryRouter>);
+      expect(screen.getByRole("tab", { name: /Failures/ })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("combobox", { name: "app" })).toHaveTextContent("support");
+      expect(state.failuresAsked).toContainEqual({ h: { hours: 24 }, app: "support" });
+
+      const allHref = screen.getByRole("link", { name: "All traces" }).getAttribute("href")!;
+      expect(new URLSearchParams(allHref.split("?")[1]).get("app_id")).toBe("support");
+
+      fireEvent.click(screen.getByText("Invoice service unavailable"));
+      expect(state.occurrencesAsked).toContainEqual(expect.objectContaining({ appId: "support" }));
+    } finally {
+      state.failures = { data: { causes: [] } };
+    }
   });
 });
 
