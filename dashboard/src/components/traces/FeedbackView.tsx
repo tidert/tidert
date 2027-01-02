@@ -7,7 +7,7 @@ import { TableEmpty, TableError, TableLoading } from "@/components/admin/TableSt
 import { useFeedbackList, useFeedbackSummary, useReviewFeedback, type Feedback, type FeedbackFilter } from "@/lib/api/feedback";
 import { useUserDirectory } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
-import { previousKept, type Period } from "@/lib/period";
+import { periodParams, previousKept, type Period } from "@/lib/period";
 import { DeltaLine } from "@/components/admin/PeriodControl";
 import { delta, type Better } from "@/lib/delta";
 
@@ -47,8 +47,10 @@ function LabelEditor({ f }: { f: Feedback }) {
 
 /** Users' ratings and reviewers' notes, with the queue of bad ratings nobody has looked at yet. */
 export function FeedbackView({ period }: { period: Period }) {
+  const periodKey = periodParams(period);
   const [filter, setFilter] = useState("to_review");
-  const [cursors, setCursors] = useState<string[]>([]);
+  const [pageState, setPageState] = useState<{ periodKey: string; cursors: string[] }>({ periodKey, cursors: [] });
+  const cursors = pageState.periodKey === periodKey ? pageState.cursors : [];
   const f = FILTERS.find((x) => x.value === filter)!.f;
   const sum = useFeedbackSummary(period.span);
   const sumBefore = useFeedbackSummary(period.previous.span, period.compare);
@@ -88,7 +90,7 @@ export function FeedbackView({ period }: { period: Period }) {
           <span className="text-muted-foreground">Ratings sent by your application (POST /v1/feedback) and notes written here</span>
           <div role="radiogroup" aria-label="Show" className="flex gap-1">
             {FILTERS.map((x) => (
-              <button key={x.value} type="button" role="radio" aria-checked={filter === x.value} onClick={() => { setFilter(x.value); setCursors([]); }}
+              <button key={x.value} type="button" role="radio" aria-checked={filter === x.value} onClick={() => { setFilter(x.value); setPageState({ periodKey, cursors: [] }); }}
                 className={cn("rounded-md px-2 py-1", filter === x.value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
                 {x.label}
               </button>
@@ -147,8 +149,8 @@ export function FeedbackView({ period }: { period: Period }) {
             hasPrevious={cursors.length > 0}
             hasNext={!!q.data?.next_before}
             loading={q.isFetching}
-            onPrevious={() => setCursors(cursors.slice(0, -1))}
-            onNext={() => q.data?.next_before && setCursors([...cursors, q.data.next_before])}
+            onPrevious={() => setPageState({ periodKey, cursors: cursors.slice(0, -1) })}
+            onNext={() => q.data?.next_before && setPageState({ periodKey, cursors: [...cursors, q.data.next_before] })}
           />
         )}
       </div>

@@ -22,13 +22,14 @@ const occurrence = (n: number, over: Record<string, unknown> = {}) => ({
 });
 const asked = JSON.stringify({ to: "lena@club.de", subject: "Offre du 14 mars" });
 let contentKept = true;
+let extraCauses: ReturnType<typeof cause>[] = [];
 
 vi.mock("@/lib/api/auth", () => ({ useUserDirectory: () => ({ data: new Map([["u-ada", { email: "ada@acme.test" }]]) }) }));
 
 vi.mock("@/lib/api/traces", () => ({
   useSetFailureState: () => ({ mutate: stateSaved, isPending: false, error: null }),
-  useFailureOccurrences: (_c: unknown, _h: number, opts: { user?: string; before?: string }) => {
-    occurrencesAsked(opts);
+  useFailureOccurrences: (_c: unknown, span: unknown, opts: { user?: string; before?: string }) => {
+    occurrencesAsked({ ...opts, span });
     const items = opts.before ? [occurrence(3, { user_id: "u-bob", conversation: "conv-2", session_id: "conv-2", sub_agent: false, agent: "assistant" })] : [occurrence(1), occurrence(2)];
     return { isLoading: false, isFetching: false, error: null, data: { items: opts.user === "u-bob" ? items.slice(0, 0) : items, next_before: opts.before ? undefined : "123", content_kept: contentKept } };
   },
@@ -53,6 +54,7 @@ vi.mock("@/lib/api/traces", () => ({
         { ...cause("mcp.fetch_thread", "tool", "not_found", "Thread gone", 1, 1), status: "archived", status_by: "paul", status_ns: now - 1e12 },
         cause("mcp.find_deal", "tool", "", "no reason recorded", 3, 2),
         { ...cause("mcp.gmail_create_draft", "reported", "blocking", "The draft tool refuses every mail to this promoter", 2, 1), tried: "Answer the Lyon offer", blocker: "Write this mail in English", needs: "The contact's language", reporter: "context_builder__report_problem" },
+        ...extraCauses,
       ],
     },
   }),
@@ -113,6 +115,41 @@ describe("Each failure of a cause", () => {
     const list = screen.getByLabelText("Failures of mcp.gmail_create_draft");
     fireEvent.click(within(list).getAllByRole("button", { name: "Show this failure" })[0]);
     expect(within(list).getByText(/does not keep what model calls receive and answer/)).toBeInTheDocument();
+  });
+
+  it("resets pagination cursors back to page 1 when the period changes", () => {
+    contentKept = true;
+    occurrencesAsked.mockClear();
+    const period30d = periodOf(new URLSearchParams("period=30d"), "7d", new Date("2026-12-20T12:00:00Z"));
+    const period24h = periodOf(new URLSearchParams("period=24h"), "7d", new Date("2026-12-20T12:00:00Z"));
+    const { rerender } = render(<MemoryRouter><FailuresView period={period30d} /></MemoryRouter>);
+    fireEvent.click(screen.getAllByText("Write this mail in English").find((e) => !e.closest("tr")?.textContent?.includes("Blocked by"))!);
+    const list = screen.getByLabelText("Failures of mcp.gmail_create_draft");
+    fireEvent.click(within(list).getByRole("button", { name: "Next →" }));
+    expect(occurrencesAsked).toHaveBeenLastCalledWith(expect.objectContaining({ before: "123", span: period30d.span }));
+
+    occurrencesAsked.mockClear();
+    rerender(<MemoryRouter><FailuresView period={period24h} /></MemoryRouter>);
+    expect(occurrencesAsked).not.toHaveBeenCalledWith(expect.objectContaining({ before: "123", span: period24h.span }));
+    expect(occurrencesAsked).toHaveBeenLastCalledWith(expect.objectContaining({ before: undefined, span: period24h.span }));
+    expect(within(screen.getByLabelText("Failures of mcp.gmail_create_draft")).getAllByRole("row").slice(1)).toHaveLength(2);
+  });
+});
+
+describe("Historical failure sparklines", () => {
+  it("anchors the per-day bars to period.to rather than Date.now() on historical ranges", () => {
+    extraCauses = [{ ...cause("mcp.historical_step", "tool", "timeout", "Historical failure in May 2025", 14, 2), per_day: { "2025-05-03": 5, "2025-05-07": 9 } }];
+    try {
+      const historical = periodOf(new URLSearchParams("from=2025-05-01&to=2025-05-07"), "7d", new Date("2026-12-20T12:00:00Z"));
+      render(<MemoryRouter><FailuresView period={historical} /></MemoryRouter>);
+      const row = screen.getByText("Historical failure in May 2025").closest("tr")!;
+      const spark = within(row).getByLabelText("Failures per day");
+      expect(within(spark).getByTitle("2025-05-01: 0")).toBeInTheDocument();
+      expect(within(spark).getByTitle("2025-05-03: 5").children).toHaveLength(1);
+      expect(within(spark).getByTitle("2025-05-07: 9").children).toHaveLength(1);
+    } finally {
+      extraCauses = [];
+    }
   });
 });
 
