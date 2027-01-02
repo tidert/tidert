@@ -8,7 +8,7 @@ import { useCallContent, useFailureOccurrences, type FailureCause, type FailureO
 import { useUserDirectory } from "@/lib/api/auth";
 import { when } from "@/lib/traces/when";
 import { argsPreview, readInput, readOutput, toolExchange } from "@/lib/traces/content";
-import type { Period } from "@/lib/period";
+import { periodParams, type Period } from "@/lib/period";
 
 const PAGE = 10;
 
@@ -90,10 +90,12 @@ function Details({ o, step, kept, reported }: { o: FailureOccurrence; step: stri
 
 /** Every failure of one cause, newest first: who, which conversation, which agent and model, what the agent sent, and a link to the step. */
 export function FailureOccurrences({ cause, period, appId }: { cause: FailureCause; period: Period; appId?: string }) {
-  const [cursors, setCursors] = useState<string[]>([]);
+  const periodKey = periodParams(period);
+  const [pageState, setPageState] = useState<{ periodKey: string; cursors: string[]; open: string | null }>({ periodKey, cursors: [], open: null });
+  const cursors = pageState.periodKey === periodKey ? pageState.cursors : [];
+  const open = pageState.periodKey === periodKey ? pageState.open : null;
   const [user, setUser] = useState("");
   const [session, setSession] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   const q = useFailureOccurrences(cause, period.span, { before: cursors.at(-1), user, session, appId: appId || undefined, limit: PAGE });
   const users = useUserDirectory();
   const step = stepOf(cause);
@@ -101,8 +103,7 @@ export function FailureOccurrences({ cause, period, appId }: { cause: FailureCau
   const who = (id: string) => users.data?.get(id)?.email || users.data?.get(id)?.display_name || id;
   const filter = (set: (v: string) => void, v: string) => {
     set(v);
-    setCursors([]);
-    setOpen(null);
+    setPageState({ periodKey, cursors: [], open: null });
   };
   const items = q.data?.items ?? [];
   return (
@@ -134,7 +135,7 @@ export function FailureOccurrences({ cause, period, appId }: { cause: FailureCau
                 const isOpen = open === o.span_id + o.trace_id;
                 return (
                   <Fragment key={o.trace_id + o.span_id}>
-                    <tr className="cursor-pointer border-b border-border/50 align-top hover:bg-muted/30" onClick={() => setOpen(isOpen ? null : o.span_id + o.trace_id)}>
+                    <tr className="cursor-pointer border-b border-border/50 align-top hover:bg-muted/30" onClick={() => setPageState({ periodKey, cursors, open: isOpen ? null : o.span_id + o.trace_id })}>
                       <td className="px-2 py-2">
                         <button type="button" aria-expanded={isOpen} aria-label={isOpen ? "Hide this failure" : "Show this failure"} className="text-muted-foreground">
                           {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -180,8 +181,8 @@ export function FailureOccurrences({ cause, period, appId }: { cause: FailureCau
           hasPrevious={cursors.length > 0}
           hasNext={!!q.data?.next_before}
           loading={q.isFetching}
-          onPrevious={() => { setCursors(cursors.slice(0, -1)); setOpen(null); }}
-          onNext={() => { if (q.data?.next_before) { setCursors([...cursors, q.data.next_before]); setOpen(null); } }}
+          onPrevious={() => setPageState({ periodKey, cursors: cursors.slice(0, -1), open: null })}
+          onNext={() => { if (q.data?.next_before) setPageState({ periodKey, cursors: [...cursors, q.data.next_before], open: null }); }}
         />
       )}
     </div>

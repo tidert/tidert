@@ -58,8 +58,10 @@ function ReportDetails({ cause: c }: { cause: FailureCause }) {
 
 function Days({ perDay, period, reported }: { perDay: Record<string, number>; period: Period; reported?: boolean }) {
   const days = Math.min(30, period.days);
+  const lastLocal = new Date(Math.max(0, period.to.getTime() - 1));
+  const endMs = period.id === "custom" ? Date.UTC(lastLocal.getFullYear(), lastLocal.getMonth(), lastLocal.getDate()) : period.to.getTime();
   const bars = Array.from({ length: days }, (_, i) => {
-    const d = new Date(Date.now() - (days - 1 - i) * 86400000).toISOString().slice(0, 10);
+    const d = new Date(endMs - (days - 1 - i) * 86400000).toISOString().slice(0, 10);
     return { d, n: perDay[d] ?? 0 };
   });
   const top = Math.max(1, ...bars.map((b) => b.n));
