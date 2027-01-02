@@ -59,12 +59,23 @@ const feedback = {
   added: [] as unknown[],
   reviewed: [] as unknown[],
   list: [] as unknown[],
+  nextBefore: undefined as string | undefined,
+  asked: [] as { span: unknown; filter: Record<string, unknown> }[],
   lastFilter: undefined as unknown,
 };
 const rating = { id: 7, trace_id: T, kind: "feedback", score: -1, comment: "It wrote to the wrong promoter", author: "app", user_id: "u1", session_id: "s1", app_id: "support", created_at: "2026-12-13T05:00:00Z" };
 vi.mock("@/lib/api/feedback", () => ({
   useFeedbackSummary: () => ({ data: { summary: { positive: 3, negative: 2, notes: 1, to_review: 1, labels: { "wrong recipient": 2 }, per_day: {} } } }),
-  useFeedbackList: (_h: number, f: unknown) => { feedback.lastFilter = f; return { isLoading: false, error: null, isFetching: false, data: { items: feedback.list } }; },
+  useFeedbackList: (span: unknown, f: Record<string, unknown>) => {
+    feedback.lastFilter = f;
+    feedback.asked.push({ span, filter: f });
+    return {
+      isLoading: false,
+      error: null,
+      isFetching: false,
+      data: { items: feedback.list, next_before: f.before ? undefined : feedback.nextBefore },
+    };
+  },
   useTraceFeedback: () => ({ isLoading: false, error: null, data: { items: [rating] } }),
   useAddNote: () => ({ mutate: (n: unknown) => feedback.added.push(n), isPending: false, error: null }),
   useReviewFeedback: () => ({ mutate: (r: unknown) => feedback.reviewed.push(r) }),
@@ -633,5 +644,27 @@ describe("Feedback", () => {
     expect(feedback.reviewed).toEqual([{ id: 7, reviewed: true }]);
     fireEvent.click(screen.getByRole("radio", { name: "Reviewers' notes" }));
     expect(feedback.lastFilter).toEqual(expect.objectContaining({ kind: "note" }));
+  });
+
+  it("resets feedback pagination cursors to page 1 when the period changes", async () => {
+    const { FeedbackView } = await import("@/components/traces/FeedbackView");
+    const { periodOf } = await import("@/lib/period");
+    feedback.list = [rating];
+    feedback.nextBefore = "99";
+    feedback.asked = [];
+    try {
+      const period30d = periodOf(new URLSearchParams("period=30d"), "7d", new Date("2026-12-20T12:00:00Z"));
+      const period24h = periodOf(new URLSearchParams("period=24h"), "7d", new Date("2026-12-20T12:00:00Z"));
+      const { rerender } = render(<MemoryRouter><FeedbackView period={period30d} /></MemoryRouter>);
+      fireEvent.click(screen.getByRole("button", { name: "Next →" }));
+      expect(feedback.lastFilter).toEqual(expect.objectContaining({ before: "99" }));
+
+      feedback.asked = [];
+      rerender(<MemoryRouter><FeedbackView period={period24h} /></MemoryRouter>);
+      expect(feedback.asked.some((c) => c.span === period24h.span && c.filter.before === "99")).toBe(false);
+      expect(feedback.lastFilter).toEqual(expect.objectContaining({ before: undefined }));
+    } finally {
+      feedback.nextBefore = undefined;
+    }
   });
 });
